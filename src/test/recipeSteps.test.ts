@@ -78,7 +78,7 @@ test('a value wandas picks itself (None) is an empty field, not a number', () =>
     const { recipe, id } = withOperation('wandas.audio.coherence');
     const coherence = recipeSteps(recipe).find(step => step.id === id)!;
     assert.deepEqual(coherence.editable.find(param => param.name === 'window'), { name: 'window', kind: 'enum', options: ['hann', 'hamming', 'blackman', 'boxcar'], default: 'hann' });
-    assert.deepEqual(coherence.editable.find(param => param.name === 'detrend'), { name: 'detrend', kind: 'enum', options: ['constant', 'linear'], default: 'constant', nullable: true });
+    assert.deepEqual(coherence.editable.find(param => param.name === 'detrend'), { name: 'detrend', kind: 'str', default: 'constant' });
 });
 
 test('a changed value is written in wandas\' encoding: on/off as true/false, none as null, text as it is', () => {

@@ -994,12 +994,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "name": "detrend",
                 "required": false,
                 "default": "constant",
-                "choices": [
-                    "constant",
-                    "linear"
-                ],
-                "kind": "enum",
-                "nullable": true
+                "kind": "str"
             }
         ]
     },
@@ -1051,12 +1046,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "name": "detrend",
                 "required": false,
                 "default": "constant",
-                "choices": [
-                    "constant",
-                    "linear"
-                ],
-                "kind": "enum",
-                "nullable": true
+                "kind": "str"
             },
             {
                 "name": "scaling",
@@ -1114,12 +1104,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "name": "detrend",
                 "required": false,
                 "default": "constant",
-                "choices": [
-                    "constant",
-                    "linear"
-                ],
-                "kind": "enum",
-                "nullable": true
+                "kind": "str"
             },
             {
                 "name": "scaling",

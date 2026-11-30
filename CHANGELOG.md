@@ -4,7 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
-- Updated to wandas 0.14.1 (bundled constraints and the browser version's runtime). Its WDF save() takes a subclass of a built-in Frame, and its errors for a too-short STFT hop, an unregistered Recipe operation and apply(sampling_rate=...) say how to fix them; computed values are unchanged. A step's ⚙ for coherence, CSD and transfer function offers detrend as a choice of constant or linear, as wandas 0.14.1 describes it, instead of a text box (#864).
+- Updated to wandas 0.14.1 (bundled constraints and the browser version's runtime). Its WDF save() takes a subclass of a built-in Frame, and its errors for a too-short STFT hop, an unregistered Recipe operation and apply(sampling_rate=...) say how to fix them; computed values are unchanged (#864).
 
 ## 0.0.17
 
