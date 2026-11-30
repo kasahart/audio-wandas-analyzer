@@ -4,6 +4,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Updated to wandas 0.14.1 (bundled constraints and the browser version's runtime). Its WDF save() takes a subclass of a built-in Frame, and its errors for a too-short STFT hop, an unregistered Recipe operation and apply(sampling_rate=...) say how to fix them; computed values are unchanged (#864).
+
 ## 0.0.17
 
 - Compare and Tracks: while the recordings chosen are still being read (the browser version's Python still starting, or the host still reading the files), the comparison and the track area say "Reading the recordings 0 / 2" (録音を読み込み中 0 / 2). The comparison said "This step cannot be shown ()" with nothing in the brackets, and the track area said to click ☐ on a row, for up to about 15 s. In VS Code, cancelling the analysis of files just checked now unchecks the files not analysed (they kept their ☑ with no track) (#853).

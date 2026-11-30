@@ -241,6 +241,10 @@ def test_a_parameters_field_kind_is_read_from_its_wandas_annotation() -> None:
     assert kinds("wandas.frame.time_slice")["start"][0] is None
     sound_level = {param["name"]: param for param in _by_id()["wandas.audio.sound_level"]["params"]}
     assert sound_level["freq_weighting"]["choices"] == ["A", "C", "Z"]
+    # Words beside False (detrend: "constant", "linear" or False) stay a text field: a list of the
+    # words could not show a Recipe's False.
+    coherence = {param["name"]: param for param in _by_id()["wandas.audio.coherence"]["params"]}
+    assert coherence["detrend"]["kind"] == "str" and "choices" not in coherence["detrend"]
 
 
 _EXAMPLE_INPUTS = ("ChannelFrame", "SpectralFrame", "SpectrogramFrame", "CepstralFrame", "CepstrogramFrame")

@@ -145,6 +145,12 @@ def param_kind(parameter: RecipeParameterDescription) -> tuple[str | None, bool]
     choices = parameter.choices or ()
     if choices and all(isinstance(choice, str) or choice is None for choice in choices):
         return "enum", None in choices or parameter.default is None
+    # Words beside False (detrend: "constant", "linear" or False) stay a text field, as before wandas
+    # described them: a list of the words could not show a Recipe's False, and would write a word over it.
+    if any(isinstance(choice, str) for choice in choices) and all(
+        isinstance(choice, str | bool) or choice is None for choice in choices
+    ):
+        return "str", False
     parts = _annotation_parts(parameter.annotation or "")
     nullable = "None" in parts or (parameter.default is None and not parameter.required)
     return _PLAIN_KINDS.get(frozenset(part for part in parts if part != "None")), nullable
@@ -154,10 +160,10 @@ def _param(parameter: RecipeParameterDescription) -> CatalogParam:
     entry: CatalogParam = {"name": parameter.name, "required": parameter.required}
     if isinstance(parameter.default, int | float | str | bool):
         entry["default"] = parameter.default
-    choices = [choice for choice in parameter.choices or () if isinstance(choice, str)]
-    if choices:
-        entry["choices"] = choices
     kind, nullable = param_kind(parameter)
+    choices = [choice for choice in parameter.choices or () if isinstance(choice, str)]
+    if choices and kind == "enum":
+        entry["choices"] = choices
     if kind is not None:
         entry["kind"] = kind  # type: ignore[typeddict-item]
         if nullable:
