@@ -4,6 +4,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+## 0.0.18
+
 - Updated to wandas 0.14.1 (bundled constraints and the browser version's runtime). Its WDF save() takes a subclass of a built-in Frame, and its errors for a too-short STFT hop, an unregistered Recipe operation and apply(sampling_rate=...) say how to fix them; computed values are unchanged (#864).
 
 ## 0.0.17
