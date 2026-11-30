@@ -143,7 +143,11 @@ def _annotation_parts(annotation: str) -> list[str]:
 def param_kind(parameter: RecipeParameterDescription) -> tuple[str | None, bool]:
     """A parameter's field kind and whether it takes None; no kind when it is not one plain value."""
     choices = parameter.choices or ()
-    if choices and all(isinstance(choice, str) or choice is None for choice in choices):
+    # A choice of False beside the words (detrend: "constant", "linear" or False) is not offered:
+    # the field lists the words, as it did when wandas described the parameter as a plain str.
+    if any(isinstance(choice, str) for choice in choices) and all(
+        isinstance(choice, str | bool) or choice is None for choice in choices
+    ):
         return "enum", None in choices or parameter.default is None
     parts = _annotation_parts(parameter.annotation or "")
     nullable = "None" in parts or (parameter.default is None and not parameter.required)

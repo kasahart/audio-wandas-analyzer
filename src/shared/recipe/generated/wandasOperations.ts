@@ -2,7 +2,7 @@
 // Do not edit; run `python -m services.operation_catalog --write` in python-backend/.
 import type { CatalogFrame, CatalogOperation } from '../recipeCatalog';
 
-export const WANDAS_VERSION = "0.14.0";
+export const WANDAS_VERSION = "0.14.1";
 
 export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     {
@@ -994,7 +994,12 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "name": "detrend",
                 "required": false,
                 "default": "constant",
-                "kind": "str"
+                "choices": [
+                    "constant",
+                    "linear"
+                ],
+                "kind": "enum",
+                "nullable": true
             }
         ]
     },
@@ -1046,7 +1051,12 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "name": "detrend",
                 "required": false,
                 "default": "constant",
-                "kind": "str"
+                "choices": [
+                    "constant",
+                    "linear"
+                ],
+                "kind": "enum",
+                "nullable": true
             },
             {
                 "name": "scaling",
@@ -1104,7 +1114,12 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "name": "detrend",
                 "required": false,
                 "default": "constant",
-                "kind": "str"
+                "choices": [
+                    "constant",
+                    "linear"
+                ],
+                "kind": "enum",
+                "nullable": true
             },
             {
                 "name": "scaling",
