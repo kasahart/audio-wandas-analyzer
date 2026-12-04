@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile as sf
+import wandas as wd
+
+from services.analysis_engine import source_dtype
+from services.summary_index import (
+    BAND_CENTRE_LIMIT,
+    DEFAULT_DEFINITION,
+    SummaryIndex,
+    Target,
+    exact_centre,
+    summarize,
+)
+
+
+def _write(path: Path, fs: int = 16000, seconds: float = 1.0, freq: float = 1000.0, amplitude: float = 0.25) -> Path:
+    t = np.arange(int(fs * seconds)) / fs
+    tone = amplitude * np.sin(2 * np.pi * freq * t)
+    sf.write(path, np.stack([tone, 0.5 * tone], axis=1), fs, subtype="PCM_16")
+    return path
+
+
+def _target(root: Path, name: str, channel: int = 0) -> Target:
+    stat = (root / name).stat()
+    return Target(name, channel, stat.st_size, stat.st_mtime_ns)
+
+
+def test_a_row_holds_wandas_own_answers_for_the_channel_as_read(tmp_path: Path) -> None:
+    file = _write(tmp_path / "a.wav")
+    summary = summarize(file, 1, DEFAULT_DEFINITION)
+
+    frame = wd.read(file, dtype=source_dtype(file)).get_channel(1)
+    assert summary["leq"] == {"A": float(frame.leq("A")[0]), "Z": float(frame.leq("Z")[0])}
+    third = frame.noct_spectrum(fmin=25.0, fmax=6300.0, n=3)
+    assert summary["bands"][0]["freqs"] == [float(f) for f in third.freqs]
+    assert summary["bands"][0]["db"] == [float(v) for v in third.dB[0]]
+    assert (summary["fs"], summary["durationS"], summary["unit"]) == (16000, 1.0, frame.channels[0].unit)
+
+
+def test_bands_above_what_the_rate_can_hold_are_absent_not_low(tmp_path: Path) -> None:
+    low = summarize(_write(tmp_path / "low.wav", fs=16000), 0, DEFAULT_DEFINITION)
+    high = summarize(_write(tmp_path / "high.wav", fs=48000), 0, DEFAULT_DEFINITION)
+
+    for low_bands, high_bands in zip(low["bands"], high["bands"], strict=True):
+        n = low_bands["n"]
+        assert max(exact_centre(f, n) for f in low_bands["freqs"]) <= BAND_CENTRE_LIMIT * 8000
+        assert len(low_bands["freqs"]) < len(high_bands["freqs"])
+        assert high_bands["freqs"][: len(low_bands["freqs"])] == low_bands["freqs"]
+    assert low["bands"][1]["freqs"][-1] == 4000.0  # the 8 kHz octave's exact centre (7943 Hz) is above 0.88 x 8 kHz
+
+
+def test_the_plan_names_new_changed_unchanged_failed_and_missing_recordings(tmp_path: Path) -> None:
+    for name in ("a.wav", "b.wav", "gone.wav"):
+        _write(tmp_path / name)
+    (tmp_path / "bad.wav").write_bytes(b"not audio")
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    first = [_target(tmp_path, name) for name in ("a.wav", "b.wav", "gone.wav", "bad.wav")]
+    assert len(index.plan(first).todo) == 4
+    index.build(tmp_path, first)
+
+    _write(tmp_path / "b.wav", amplitude=0.5)
+    os.utime(tmp_path / "b.wav", ns=(1, 1))
+    _write(tmp_path / "c.wav")
+    now = [_target(tmp_path, name) for name in ("a.wav", "b.wav", "bad.wav", "c.wav")]
+    plan = index.plan(now)
+
+    assert [t.path for t in plan.new] == ["c.wav"]
+    assert [t.path for t in plan.changed] == ["b.wav"]
+    assert (plan.unchanged, plan.failed, plan.missing) == (1, 1, 1)
+
+
+def test_a_recording_that_cannot_be_read_is_a_failed_row_with_its_reason(tmp_path: Path) -> None:
+    (tmp_path / "bad.wav").write_bytes(b"not audio")
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    index.build(tmp_path, [_target(tmp_path, "bad.wav")])
+
+    [row] = index.rows()
+    assert row["status"] == "failed" and row["summary"] is None
+    assert row["reason"]
+
+
+def test_a_stopped_build_keeps_the_rows_it_wrote_and_the_next_plan_asks_only_the_rest(tmp_path: Path) -> None:
+    names = [f"r{i}.wav" for i in range(4)]
+    for name in names:
+        _write(tmp_path / name)
+    targets = [_target(tmp_path, name) for name in names]
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    written: list[int] = []
+    index.build(
+        tmp_path, targets, should_stop=lambda: len(written) >= 2, on_row=lambda done, total: written.append(done)
+    )
+
+    index.close()
+    reopened = SummaryIndex(tmp_path / "summary.sqlite")
+    assert [row["path"] for row in reopened.rows()] == names[:2]
+    assert [t.path for t in reopened.plan(targets).todo] == names[2:]
+
+
+def test_rows_built_in_parallel_are_the_rows_built_one_by_one(tmp_path: Path) -> None:
+    names = [f"r{i}.wav" for i in range(3)]
+    for i, name in enumerate(names):
+        _write(tmp_path / name, freq=500.0 * (i + 1))
+    targets = [_target(tmp_path, name) for name in names]
+    serial = SummaryIndex(tmp_path / "serial.sqlite")
+    serial.build(tmp_path, targets)
+    parallel = SummaryIndex(tmp_path / "parallel.sqlite")
+    parallel.build(tmp_path, targets, jobs=2)
+
+    assert [row["summary"] for row in parallel.rows()] == [row["summary"] for row in serial.rows()]
+
+
+def test_a_table_written_under_another_schema_is_refused(tmp_path: Path) -> None:
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    index._db.execute("UPDATE meta SET value = '0' WHERE key = 'schema'")
+    index._db.commit()
+    index.close()
+
+    with pytest.raises(ValueError, match="schema 0"):
+        SummaryIndex(tmp_path / "summary.sqlite")
+
+
+def test_a_file_changed_after_it_was_planned_is_not_kept_as_its_answer(tmp_path: Path) -> None:
+    file = _write(tmp_path / "a.wav")
+    planned = _target(tmp_path, "a.wav")
+    _write(file, amplitude=0.5)
+    os.utime(file, ns=(planned.mtime_ns + 10**9, planned.mtime_ns + 10**9))
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    index.build(tmp_path, [planned])
+
+    [row] = index.rows()
+    assert (row["status"], row["summary"]) == ("failed", None)
+    assert [t.path for t in index.plan([_target(tmp_path, "a.wav")]).changed] == ["a.wav"]
