@@ -136,3 +136,37 @@ def test_a_file_changed_after_it_was_planned_is_not_kept_as_its_answer(tmp_path:
     [row] = index.rows()
     assert (row["status"], row["summary"]) == ("failed", None)
     assert [t.path for t in index.plan([_target(tmp_path, "a.wav")]).changed] == ["a.wav"]
+
+
+def test_a_band_whose_upper_edge_reaches_nyquist_is_absent(tmp_path: Path) -> None:
+    # At 44.1 kHz the 16 kHz octave's centre (15849 Hz) is below 0.88 x Nyquist but its upper edge (22387 Hz) is not.
+    summary = summarize(_write(tmp_path / "cd.wav", fs=44100), 0, DEFAULT_DEFINITION)
+
+    assert summary["bands"][1]["freqs"][-1] == 8000.0
+    assert len(summary["bands"][1]["db"]) == len(summary["bands"][1]["freqs"])
+
+
+def test_a_recording_removed_after_it_was_read_is_a_failed_row_and_the_build_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import services.summary_index as summary_index
+
+    _write(tmp_path / "gone.wav")
+    _write(tmp_path / "kept.wav")
+    targets = [_target(tmp_path, "gone.wav"), _target(tmp_path, "kept.wav")]
+    original = summary_index.summarize
+
+    def summarize_then_remove(file: str | Path, channel: int, definition: summary_index.Definition) -> summary_index.Summary:
+        summary = original(file, channel, definition)
+        if Path(file).name == "gone.wav":
+            Path(file).unlink()
+        return summary
+
+    monkeypatch.setattr(summary_index, "summarize", summarize_then_remove)
+    index = SummaryIndex(tmp_path / "table.sqlite")
+    index.build(tmp_path, targets)
+
+    rows = {row["path"]: row for row in index.rows()}
+    assert rows["gone.wav"]["status"] == "failed"
+    assert rows["gone.wav"]["reason"].startswith("FileNotFoundError")
+    assert rows["kept.wav"]["status"] == "ok"

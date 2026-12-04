@@ -108,12 +108,19 @@ def exact_centre(nominal: float, n: int) -> float:
 def band_fmax(frame: wd.ChannelFrame, spec: BandSpec) -> float | None:
     """The highest nominal centre to ask ``noct_spectrum`` for at the frame's rate, or None when no band fits.
 
-    wandas cannot design a band whose exact centre is above ``BAND_CENTRE_LIMIT`` of the Nyquist frequency, and
-    it rounds ``fmax`` to the nearest band, so the limit is applied to the exact centres of the bands it names.
+    wandas cannot design a band whose exact centre is above ``BAND_CENTRE_LIMIT`` of the Nyquist frequency or whose
+    upper edge reaches it (the same two limits as ``analysis_service.octave_bands``), and it rounds ``fmax`` to the
+    nearest band, so the limits are applied to the exact centres of the bands it names.
     """
-    limit = BAND_CENTRE_LIMIT * frame.sampling_rate / 2
+    nyquist = frame.sampling_rate / 2
+    half_band = 10 ** (0.15 / spec["n"])
+
+    def fits(nominal: float) -> bool:
+        centre = exact_centre(nominal, spec["n"])
+        return centre <= BAND_CENTRE_LIMIT * nyquist and centre * half_band < nyquist
+
     named = frame.noct_spectrum(fmin=spec["fmin"], fmax=spec["fmax"], n=spec["n"]).freqs
-    fitting = [float(f) for f in named if exact_centre(float(f), spec["n"]) <= limit]
+    fitting = [float(f) for f in named if fits(float(f))]
     return fitting[-1] if fitting else None
 
 
@@ -144,9 +151,10 @@ def _summarize_task(root: str, target: Target, definition: Definition) -> tuple[
     file = Path(root) / target.path
     try:
         summary = summarize(file, target.channel, definition)
+        # Read again after the answers: a file moved or deleted meanwhile is this row's failure, not the build's.
+        stat = file.stat()
     except Exception as error:  # noqa: BLE001 - a recording that cannot be summarised is a row, not a failed build
         return target, None, f"{type(error).__name__}: {error}".splitlines()[0]
-    stat = file.stat()
     if (stat.st_size, stat.st_mtime_ns) != (target.size, target.mtime_ns):
         # Answers of a file that is not the version planned: the next plan sees it as changed and asks again.
         return target, None, "the file changed while it was read"
