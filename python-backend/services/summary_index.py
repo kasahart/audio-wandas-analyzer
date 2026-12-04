@@ -138,11 +138,16 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         bands.append(
             {"n": spec["n"], "freqs": [float(f) for f in octave.freqs], "db": [float(v) for v in octave.dB[0]]}
         )
+    leq = {weighting: float(frame.leq(weighting)[0]) for weighting in definition["levels"]}  # pyright: ignore[reportArgumentType]
+    values = [*leq.values(), *(value for band in bands for value in band["db"])]
+    if not all(math.isfinite(value) for value in values):
+        # A NaN or inf sample makes every answer NaN; such a row could not be stored or sent as JSON.
+        raise ValueError("the answers are not finite numbers (the recording holds NaN or inf samples)")
     return {
         "durationS": float(frame.duration),
         "fs": fs,
         "unit": frame.channels[0].unit,
-        "leq": {weighting: float(frame.leq(weighting)[0]) for weighting in definition["levels"]},  # pyright: ignore[reportArgumentType]
+        "leq": leq,
         "bands": bands,
     }
 
@@ -277,7 +282,7 @@ class SummaryIndex:
                 target.mtime_ns,
                 "ok" if summary is not None else "failed",
                 reason,
-                json.dumps(summary) if summary is not None else None,
+                json.dumps(summary, allow_nan=False) if summary is not None else None,
                 time.time(),
                 wd.__version__,
             ),

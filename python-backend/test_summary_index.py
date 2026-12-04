@@ -156,7 +156,9 @@ def test_a_recording_removed_after_it_was_read_is_a_failed_row_and_the_build_goe
     targets = [_target(tmp_path, "gone.wav"), _target(tmp_path, "kept.wav")]
     original = summary_index.summarize
 
-    def summarize_then_remove(file: str | Path, channel: int, definition: summary_index.Definition) -> summary_index.Summary:
+    def summarize_then_remove(
+        file: str | Path, channel: int, definition: summary_index.Definition
+    ) -> summary_index.Summary:
         summary = original(file, channel, definition)
         if Path(file).name == "gone.wav":
             Path(file).unlink()
@@ -170,3 +172,15 @@ def test_a_recording_removed_after_it_was_read_is_a_failed_row_and_the_build_goe
     assert rows["gone.wav"]["status"] == "failed"
     assert rows["gone.wav"]["reason"].startswith("FileNotFoundError")
     assert rows["kept.wav"]["status"] == "ok"
+
+
+def test_a_recording_with_a_nan_sample_is_a_failed_row_not_nan_answers(tmp_path: Path) -> None:
+    tone = 0.25 * np.sin(2 * np.pi * 1000 * np.arange(16000) / 16000)
+    tone[100] = np.nan
+    sf.write(tmp_path / "nan.wav", tone, 16000, subtype="FLOAT")
+    index = SummaryIndex(tmp_path / "table.sqlite")
+    index.build(tmp_path, [_target(tmp_path, "nan.wav")])
+
+    (row,) = index.rows()
+    assert (row["status"], row["summary"]) == ("failed", None)
+    assert "not finite" in row["reason"]
