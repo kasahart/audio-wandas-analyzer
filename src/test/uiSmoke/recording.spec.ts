@@ -49,6 +49,30 @@ test('static page: ● Record records the microphone, and Stop adds the take as 
     await expect(page.locator('span[role="status"]')).toContainText(download.suggestedFilename());
 });
 
+test('static page: while recording, the strip under the bar shows the take\'s newest seconds, made by the Worker from what the page sent', async ({ page }) => {
+    close = await openServedStaticPage(page);
+    const WEB_FIX = 'Fix: see src/webview/runtime/browserCapture.ts (live: the newest seconds sent), staticHost.ts (the Worker asked) and browser_service.keep_live_json';
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000 }).toContain('0:01');
+    await expect(page.locator('[data-recording-live]'), `the strip under the bar did not show on the Web. ${WEB_FIX}`).toBeVisible();
+    type Ask = { cmd: string; owner?: string; startFrame?: number; channels?: number; rate?: number; bytes?: number; keys: string[] };
+    const asks = async (): Promise<Ask[]> => page.evaluate(() => (window as unknown as { __stripAsks?: Ask[] }).__stripAsks ?? []);
+    await expect.poll(async () => (await asks()).some(ask => ask.cmd === 'figure-draw' && ask.keys.includes('live-signal-0')),
+        { message: `the strip asks the figure service for the take's waveform. ${WEB_FIX}` }).toBe(true);
+    const sent = (await asks()).filter(ask => ask.cmd === 'live');
+    const last = sent.at(-1)!;
+    const channels = last.channels ?? 0;
+    await expect(page.locator('[data-recording-live-row]')).toHaveCount(channels);
+    expect(last.bytes, 'the page sends its samples as 32-bit floats, channel after channel').toBe(4 * channels * Math.floor((last.bytes ?? 0) / 4 / channels));
+    expect((last.bytes ?? 0) / 4 / channels / (last.rate ?? 1), 'no more than the newest 12 s are sent').toBeLessThanOrEqual(12);
+    expect(new Set(sent.map(ask => ask.owner)).size, 'one take, one owner').toBe(1);
+    await bar.locator('[data-action="recording-cancel"]').click();
+    await expect(bar).toBeHidden();
+    await expect.poll(async () => (await asks()).filter(ask => ask.cmd === 'live-end').map(ask => ask.owner),
+        { message: `the Worker lets the take's answers go when it ends. ${WEB_FIX}` }).toEqual([last.owner]);
+});
+
 test('static page: changing the input keeps the take so far (added and downloaded) and records on as a new take', async ({ page }) => {
     close = await openServedStaticPage(page);
     await page.locator('[data-action="record-audio"]').click();

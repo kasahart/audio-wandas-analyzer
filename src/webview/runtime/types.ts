@@ -1,3 +1,4 @@
+import type { RecordingPort } from './recordingSession';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { AnalysisResultWithError, SpectrogramSettings } from '../../shared/analysis/analysisTypes';
 
@@ -65,8 +66,18 @@ export interface WebviewHostApi {
     selectionPanel?: boolean;
     /** Loads short synthetic recordings to try the app with; offered on the empty view while nothing is listed. */
     openSamples?(): void;
-    /** Records from a microphone into a new added file (the browser version; VS Code's webview gets no microphone). */
-    startRecording?(): void;
+    /**
+     * The browser version's microphone (browserCapture.ts) and where its choices are kept; the page makes the one
+     * recording session of every host from it (VS Code's webview gets no microphone: the panel records through the
+     * extension). `busy`: why a take cannot start now (files still loading), or undefined.
+     */
+    recording?: {
+        port: RecordingPort;
+        announce(text: string): void;
+        readSaved(key: string): unknown;
+        save(key: string, value: unknown): void;
+        busy?(): string | undefined;
+    };
 }
 
 export interface ComparisonBootstrap {

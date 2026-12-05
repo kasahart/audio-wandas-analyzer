@@ -607,6 +607,22 @@ test('after a change that only takes tracks off, the status says the tracks now,
     assert.equal(app.status, now(2));
 });
 
+test('● Record while files load: the host says "Preparing…" in the footer\'s visible status, not only to a screen reader', async () => {
+    const app = harness();
+    const strings = app.browser.__APP_STRINGS__;
+    const folderPicker = app.elements.find(element => element.tag === 'input' && 'webkitdirectory' in element.attributes)!;
+    folderPicker.files = [{ size: 100, name: 'a.wav', webkitRelativePath: 'rec/a.wav', arrayBuffer: async () => new ArrayBuffer(100) }];
+    folderPicker.onchange!();
+    const recording = app.host.recording!;
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r1', filePaths: ['/sources/rec/a.wav'] });
+    const busy = recording.busy?.();
+    assert.equal(busy, strings.browserPreparing, 'Fix: staticHost.ts recording.busy names the load under way');
+    recording.announce(busy ?? '');
+    assert.equal(app.status, strings.browserPreparing, 'Fix: comparisonRuntime record-audio says busy through the host announce (the footer), not #a11y-announce');
+    await flush(); await flush(); await flush();
+    assert.equal(recording.busy?.(), undefined, 'once loaded, ● Record starts');
+});
+
 test('a load failure unchecks that tree file and keeps the others', async () => {
     const app = harness();
     const folderPicker = app.elements.find(element => element.tag === 'input' && 'webkitdirectory' in element.attributes)!;

@@ -8,9 +8,11 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
-from browser_service import BrowserService, create_service
+from browser_service import BrowserService, create_service, end_live_json, keep_live_json
 from conftest import cursor_lines
 from services.answer_store import STORE
+from services.backend_errors import INTERNAL_ERROR
+from services.live_answers import LIVE_HELD_SECONDS
 from services.tracks_answers import ImageData
 from transport.protocol_schema import DEFINITIONS, first_violation
 
@@ -436,3 +438,27 @@ def test_csv_is_bounded_before_it_is_parsed(monkeypatch) -> None:
     monkeypatch.setattr(browser.wd, "read", unexpected_read)
     with pytest.raises(ValueError, match="memory budget"):
         service.engine.load("big.csv", b"time,x\n0,0\n")
+
+
+def test_the_page_s_newest_seconds_become_the_strip_s_answers_and_go_when_the_take_ends() -> None:
+    """The Web version's strip (#874): the page sends a take's newest samples, channel after channel; the Worker keeps
+    only the newest LIVE_HELD_SECONDS of them as a Tracks row's answers, placed at their time in the take."""
+    rate = 8000
+    sent = int((LIVE_HELD_SECONDS + 1) * rate)
+    t = np.arange(sent) / rate
+    samples = np.stack([0.3 * np.sin(2 * np.pi * 440 * t), 0.2 * np.sin(2 * np.pi * 880 * t)]).astype("<f4")
+    start = 5 * rate
+    live = json.loads(keep_live_json("take-9", start, rate, 2, samples.tobytes()))
+    held = int(round(LIVE_HELD_SECONDS * rate))
+    fix = "Fix: python-backend/browser_service.py keep_live_json"
+    assert first_violation(DEFINITIONS["RecordLiveResult"], live) is None, fix
+    assert live["fromSeconds"] == (start + sent - held) / rate, f"{fix}: only the newest held seconds are kept"
+    assert abs(live["toSeconds"] - (start + sent) / rate) < 1e-9
+    keys = [key for channel in live["channels"] for key in channel.values()]
+    assert len(live["channels"]) == 2 and len(keys) == 4 and all(STORE.get(key) is not None for key in keys)
+    assert json.loads(end_live_json("take-9")) == {}
+    assert all(STORE.get(key) is None for key in keys), f"{fix}: end_live_json lets the take's answers go"
+
+    for bad in [(3, samples.tobytes()), (2, b"\0\0\0")]:
+        reply = json.loads(keep_live_json("take-9", 0, rate, *bad))
+        assert reply["error"]["code"] != INTERNAL_ERROR, "a malformed snapshot is turned down as input"

@@ -19,6 +19,7 @@ from services.analysis_service import AnalysisService, pair_overlap, pair_stft_p
 from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
 from services.calibration_profile import finite_source_channel_peaks
+from services.live_answers import LIVE_HELD_SECONDS, keep_live, let_go
 from transport.command_dispatch import dispatch, validate_request
 
 MIB = 1024 * 1024
@@ -324,6 +325,32 @@ def prepare_export_json(raw: str) -> str:
     estimated = engine.estimated_bytes(sum(sizes) * 4 + max(sizes) * 6)
     if estimated > MAX_ESTIMATED_BYTES or sum(sizes) > MAX_EXPORT_BYTES:
         raise MemoryBudgetError("Export exceeds browser memory budget; choose a smaller region or fewer tracks")
+    return "{}"
+
+
+@_json_reply
+def keep_live_json(
+    owner: str, start_frame: int, rate: int, channels: int, payload: bytes | bytearray | memoryview
+) -> str:
+    """The recording strip's picture of a take made in the page (#874): ``payload`` is its newest samples, 32-bit
+    float, channel after channel, the first ``start_frame`` frames into the take. The page keeps the take; nothing of
+    it stays here but the snapshot's answers (live_answers.py, as the VS Code backend keeps them)."""
+    count = int(channels)
+    if not 1 <= count <= 2 or int(rate) <= 0 or int(start_frame) < 0:
+        raise InputError("Invalid recording snapshot")
+    raw = bytes(payload)
+    if len(raw) % (4 * count):
+        raise InputError("Invalid recording snapshot")
+    samples = np.frombuffer(raw, dtype="<f4").reshape(count, -1)
+    held = int(round(LIVE_HELD_SECONDS * int(rate)))
+    cut = max(0, samples.shape[1] - held)
+    return json.dumps(keep_live(str(owner), int(start_frame) + cut, samples[:, cut:], int(rate)), allow_nan=False)
+
+
+@_json_reply
+def end_live_json(owner: str) -> str:
+    """The take ended: its strip's answers are let go."""
+    let_go(str(owner))
     return "{}"
 
 

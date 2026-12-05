@@ -22,7 +22,6 @@ import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
 import { sampleRecordings } from './sampleRecordings';
 import { createBrowserCapture } from './browserCapture';
-import { createRecordingSession } from './recordingSession';
 import { clockText, WAV_HEADER_BYTES } from './recordingWav';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
@@ -421,9 +420,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (loading) { announce(strings.browserPreparing); return; }
             openFiles(sampleRecordings().map(sample => new File([sample.bytes as BlobPart], sample.name, { type: 'audio/wav' })));
         },
-        startRecording: (): void => {
-            if (loading) { announce(strings.browserPreparing); return; }
-            recorder.start();
+        // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
+        // (Read once the page starts, after the microphone below is made.)
+        get recording() {
+            return { port: microphone, announce, readSaved, save, busy: () => (loading ? strings.browserPreparing : undefined) };
         },
     };
     browserWindow.__AWA_HOST__ = host;
@@ -515,7 +515,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             add();
         });
     }
-    // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
     const microphone = createBrowserCapture({
         window, document, strings,
         budget: async () => {
@@ -527,8 +526,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             return { maxBytes: Math.min(limit.maxInputBytes, left), maxSampleRateHz: limit.maxSampleRateHz, refused };
         },
         deliver: addRecording,
+        // The strip under the bar (#874): the page keeps the take; the Worker's wandas makes each picture's answers.
+        live: ({ owner, startFrame, rate, channels, samples }) => audioWorker.request(
+            { cmd: 'live', owner, startFrame, rate, channels }, samples.buffer.slice(samples.byteOffset, samples.byteOffset + samples.byteLength) as ArrayBuffer),
+        endLive: owner => { void audioWorker.request({ cmd: 'live-end', owner }).catch(() => undefined); },
     });
-    const recorder = createRecordingSession({ window, document, strings, port: microphone, announce, readSaved, save });
     const dropTarget = document.createElement('div');
     dropTarget.setAttribute('data-drop-target', '');
     dropTarget.style.cssText = 'display:none;position:fixed;inset:0;border:3px dashed #3b82f6;pointer-events:none;z-index:2147483647';

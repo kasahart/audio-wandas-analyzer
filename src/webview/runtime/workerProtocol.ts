@@ -1,7 +1,7 @@
 import {
     BackendProtocolError, isBackendCommand, isJsonObject, parseBackendResult, type BackendCommand, type BackendResult,
 } from '../../shared/protocol/backendProtocol';
-import type { BrowserLimits } from '../../shared/protocol/generated/backendProtocolSchema';
+import type { BrowserLimits, RecordLiveResult } from '../../shared/protocol/generated/backendProtocolSchema';
 import { schemaViolation, withoutResponseEnvelope } from '../../shared/protocol/schemaValidation';
 
 /** Commands only the audio Worker answers (browser/audio.worker.js → browser_service.py), beside the shared ten. */
@@ -11,6 +11,9 @@ export interface WorkerOnlyResults {
     clear: Record<never, never>;
     'export-plan': Record<never, never>;
     limits: BrowserLimits;
+    /** The recording strip (#874): a take's newest samples in, the snapshot's kept answers (their keys) out. */
+    live: RecordLiveResult;
+    'live-end': Record<never, never>;
 }
 export type WorkerCommand = BackendCommand | keyof WorkerOnlyResults;
 export type WorkerResult<K extends WorkerCommand> = K extends BackendCommand ? BackendResult<K>
@@ -27,6 +30,8 @@ const WORKER_ONLY_VALIDATORS: { [K in keyof WorkerOnlyResults]: (value: unknown)
     clear: isEmptyReply,
     'export-plan': isEmptyReply,
     limits: (value): value is BrowserLimits => schemaViolation('BrowserLimits', value) === null,
+    live: (value): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
+    'live-end': isEmptyReply,
 };
 
 /** The Worker's success result for `command`, through the shared validator for the shared commands. */
