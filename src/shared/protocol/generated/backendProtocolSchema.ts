@@ -1396,6 +1396,13 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "items": {
                         "$ref": "#/$defs/FigureKey"
                     }
+                },
+                "frequencyScale": {
+                    "type": "string",
+                    "enum": [
+                        "log",
+                        "linear"
+                    ]
                 }
             },
             "additionalProperties": false
@@ -3768,6 +3775,7 @@ export interface FigureColumn {
 export interface FigureSpec {
     lanes: FigureLane[];
     keys: FigureKey[];
+    frequencyScale?: "log" | "linear";
 }
 
 export interface FigureView {

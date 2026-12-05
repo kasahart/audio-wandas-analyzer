@@ -18,6 +18,9 @@
  * - A number column of the user's table is named in a spec by a versioned key, and its values are handed once: with
  *   the first request whose spec names it (第 5 節). A picture that counts the column as not kept is asked once more
  *   with the column handed again.
+ * - The frequency axis (log or linear) is one display setting of the page, shared by every Figure: answers/ puts it
+ *   in every draw's and export's spec (`frequencyScale`), and a change of it asks every Figure to draw again. The
+ *   figure service draws every frequency axis on it (figures/answers.py `on_frequency_axis`).
  * - Web (spec 4): while a long computation (a scan, a recipe recomputed, an export) is under way no read is sent, the
  *   replies to reads sent before it began are not used, and when the last one ends the Figures read again.
  */
@@ -25,6 +28,9 @@ import type {
     FigureColumn, FigureCountPayload, FigureCountResult, FigureDrawPayload, FigureDrawResult, FigureExportPayload, FigureExportResult, FigureReadPayload, FigureReadResult,
 } from '../../shared/protocol/generated/backendProtocolSchema';
 import type { FigureCancelMessage, FigureCommand, FigureRequestMessage, FigureResultMessage } from '../../shared/protocol/figureMessages';
+
+/** How a frequency axis is drawn: the page's one display setting, the same for every Figure. */
+export type FrequencyScale = 'log' | 'linear';
 
 /** How figure requests reach the host (the webview's post), and what the host can do with them. */
 export interface FigureHostChannel {
@@ -80,6 +86,8 @@ export interface FigureRequests {
     resetRetries(): void;
     /** Told when reads are held (a long computation began, spec 4) and when they may be sent again: read once at the pointer then. */
     onReadsHeld(listener: (held: boolean) => void): () => void;
+    /** Told when the page's frequency axis setting changed: the Figure draws again (its next draw carries the new one). */
+    onFrequencyScale(listener: () => void): () => void;
     /** Releases the Figure's holdings; no reply is used after it. */
     dispose(): void;
     /** How many of each kind run and wait now (for tests and measurements). */
@@ -97,6 +105,10 @@ export interface FigureAnswers {
      */
     column(column: FigureColumn): void;
     readonly computations: LongComputations;
+    /** How every Figure draws a frequency axis (the page's one display setting; linear until set). */
+    frequencyScale(): FrequencyScale;
+    /** A new setting: every Figure draws again with it. */
+    setFrequencyScale(scale: FrequencyScale): void;
 }
 
 interface Request<K extends RequestKind> {
@@ -123,8 +135,12 @@ export const BUSY_WAIT_MS = 400;
 const COMMAND: Record<RequestKind, FigureCommand> = { draw: 'figure-draw', read: 'figure-read', clickRead: 'figure-read', export: 'figure-export', count: 'figure-count' };
 
 /** The page's figure requests: one per webview, shared by every Figure on it. */
-export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); }): FigureAnswers {
+export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); }, initialScale: FrequencyScale = 'linear'): FigureAnswers {
     let figures = 0, ids = 0;
+    let scale: FrequencyScale = initialScale;
+    const scaleListeners = new Set<() => void>();
+    /** `payload` with the page's frequency axis setting in its spec. */
+    const withScale = <P extends { spec: FigureDrawPayload['spec'] }>(payload: P): P => ({ ...payload, spec: { ...payload.spec, frequencyScale: scale } });
     // Every request on its way, by its id: what to do with its reply.
     const onWay = new Map<string, { request: Request<RequestKind>; settle: (reply: unknown, failed: boolean) => void }>();
     const computations = createComputations();
@@ -168,6 +184,12 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
         column(column) {
             columns.set(column.key, column);
         },
+        frequencyScale: () => scale,
+        setFrequencyScale(next) {
+            if (next === scale) return;
+            scale = next;
+            for (const listener of [...scaleListeners]) listener();
+        },
         figure() {
             const figureId = `${prefix}-${Date.now().toString(36)}-${++figures}`;
             const numbers: Record<'draw' | 'read' | 'export', number> = { draw: 0, read: 0, export: 0 };
@@ -180,6 +202,7 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
             let disposed = false;
             let noPictures = 0;
             const ownHolders = new Set<(held: boolean) => void>();
+            const ownScaleListeners = new Set<() => void>();
             const release = (): void => { channel.post({ type: 'figure-request', requestId: `${prefix}-r${++ids}`, command: 'figure-release', payload: { figureId } }); };
 
             const isRead = (kind: RequestKind): boolean => kind === 'read' || kind === 'clickRead';
@@ -270,7 +293,7 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
                     const number = ++numbers.draw;
                     if (!moved) movedFrom = number;
                     if (disposed) return number;
-                    enqueue({ ...make('draw', withColumns({ ...payload, figureId, requestNumber: number }), number, deliver), moved } as Request<RequestKind>);
+                    enqueue({ ...make('draw', withColumns(withScale({ ...payload, figureId, requestNumber: number })), number, deliver), moved } as Request<RequestKind>);
                     return number;
                 },
                 read(payload, deliver) {
@@ -304,7 +327,7 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
                 export(payload, deliver, dropped) {
                     const number = ++numbers.export;
                     if (disposed) { dropped?.('disposed'); return number; }
-                    const request = make('export', withColumns({ ...payload, requestNumber: number }), number, deliver);
+                    const request = make('export', withColumns(withScale({ ...payload, requestNumber: number })), number, deliver);
                     if (dropped) request.dropped = dropped;
                     // An export is a long computation (spec 4): reads are held until it is answered.
                     request.ended = computations.begin();
@@ -326,11 +349,18 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
                     ownHolders.add(listener);
                     return () => { holders.delete(listener); ownHolders.delete(listener); };
                 },
+                onFrequencyScale(listener) {
+                    scaleListeners.add(listener);
+                    ownScaleListeners.add(listener);
+                    return () => { scaleListeners.delete(listener); ownScaleListeners.delete(listener); };
+                },
                 dispose() {
                     if (disposed) return;
                     disposed = true;
                     for (const listener of ownHolders) holders.delete(listener);
                     ownHolders.clear();
+                    for (const listener of ownScaleListeners) scaleListeners.delete(listener);
+                    ownScaleListeners.clear();
                     const running = Object.values(slots).flatMap(slot => (slot.running ? [slot.running] : []));
                     for (const slot of Object.values(slots)) { slot.waiting?.ended?.(); slot.waiting?.dropped?.('disposed'); slot.waiting = null; }
                     // An export on its way is never answered now (its reply is not used after dispose): its long

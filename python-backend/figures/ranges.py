@@ -125,7 +125,13 @@ def _ends(specified: Ends, auto: tuple[float, float], log: bool = False) -> tupl
     cross the specified end (the answers changed under a range specified at one end only), the other end is the
     specified one widened by the automatic range's own extent (on a log axis, by its ratio): a confirmed range is
     never inverted. The one place this is decided (class 3); both ends specified are the
-    request's own (service.py refuses them inverted)."""
+    request's own (service.py refuses them inverted). On a log axis an end at or under 0 is no place on it (a range
+    typed from 0 Hz while the frequency axis was linear, R18): it counts as not specified."""
+    if log:
+        specified = Ends(
+            specified.low if specified.low is None or specified.low > 0 else None,
+            specified.high if specified.high is None or specified.high > 0 else None,
+        )
     low = specified.low if specified.low is not None else auto[0]
     high = specified.high if specified.high is not None else auto[1]
     if high > low or (specified.low is not None and specified.high is not None):

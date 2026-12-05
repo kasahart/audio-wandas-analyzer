@@ -54,7 +54,7 @@ const ready = (): boolean => {
 type Point = [number, number];
 interface Seen {
     waiting: boolean; held: boolean; pictureId: string | null; readout: string; headline: string; generation: number;
-    lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; axisNames: { x: string; y: string }; order: string[]; lines: Array<{ id: string; colour: string; points: Array<Point | null> }> }>;
+    lanes: Array<{ id: string; xLog?: boolean; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; axisNames: { x: string; y: string }; order: string[]; lines: Array<{ id: string; colour: string; points: Array<Point | null> }> }>;
     mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null;
 }
 const FIGURE = '[data-stage-figure] canvas[data-figure]';
@@ -201,6 +201,9 @@ test('a narrow tone is drawn at its full level on the thinned whole spectrum, an
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
     const stop = await openComparison(page);
+    // On a log frequency axis (R18), where six notches bring the window down onto the 1.5 kHz tone.
+    await page.locator('#toolbar [data-action="frequency-scale"]').click();
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[0].xLog; }, { timeout: 30_000 }).toBe(true);
     const whole = await seen(page);
     const frame = whole.lanes[0].frame;
     const drawnPoints = Math.max(...whole.lanes[0].lines.map(line => line.points.filter(Boolean).length));
@@ -213,7 +216,9 @@ test('a narrow tone is drawn at its full level on the thinned whole spectrum, an
     expect(Math.abs(narrow.x - 1500)).toBeLessThan(10);
     expect(loud.value - narrow.value, 'the narrow tone keeps its level when thinned: 34 dB under the loud one').toBeLessThan(36);
     // The whole spectrum's drawn points placed on the frequency axis, to count how many of them a window held.
-    const across = (x: number, range: [number, number], left: number, width: number): number => range[0] * (range[1] / range[0]) ** ((x - left) / width);
+    const across = (x: number, range: [number, number], left: number, width: number): number => (whole.lanes[0].xLog
+        ? range[0] * (range[1] / range[0]) ** ((x - left) / width)
+        : range[0] + (range[1] - range[0]) * ((x - left) / width));
     const wholeX = whole.lanes[0].range!.x;
     const wholeIn = (low: number, high: number): number => Math.max(...whole.lanes[0].lines.map(line => line.points.filter((point): point is Point => !!point && across(point[0], wholeX, frame.left, frame.width) >= low && across(point[0], wholeX, frame.left, frame.width) <= high).length));
     /** Ctrl+wheel about the narrow tone, `notches` times, until the Figure has drawn the new range. */

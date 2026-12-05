@@ -67,6 +67,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'zoom-in',
     'zoom-reset',
     'link-scales',
+    'frequency-scale',
     'spec-zoom-out',
     'spec-zoom-in',
     'spec-zoom-reset',
@@ -394,6 +395,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Link the amplitude, colour and frequency scales of all displayed tracks',
         entryPoints: ['results-toolbar'],
         triggers: ['link-scales'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'frequency-scale',
+        label: 'Draw every figure\'s frequency axis log or linear (one setting for all figures)',
+        entryPoints: ['results-toolbar'],
+        triggers: ['frequency-scale'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

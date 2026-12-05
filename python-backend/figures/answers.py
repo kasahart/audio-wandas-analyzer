@@ -9,7 +9,7 @@ Arrays are typed loosely (``Values``) so this file imports no numpy (rule A: num
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, Protocol
 
 #: A float64 array of answers or of their axis (a numpy array, held as the answer gives it).
@@ -184,6 +184,32 @@ class EventsAnswer:
 
 #: Whatever is held under a key. 計算ア reads only what they share: version, identity, axis, channels.
 AnyAnswer = Answer | ImageAnswer | SignalAnswer | ColumnAnswer | EventsAnswer
+
+
+#: A frequency axis's lower end where nothing is specified, by scale: a log axis starts at 20 Hz (it has no 0 Hz), a
+#: linear one at 0 Hz.
+FREQUENCY_FLOOR_HZ: Mapping[str, float] = {"log": 20.0, "linear": 0.0}
+
+
+def on_frequency_axis(answer: AnyAnswer | None, scale: Literal["log", "linear"] | None) -> AnyAnswer | None:
+    """``answer`` as a figure drawing its frequency axes on ``scale`` (the user's display setting) holds it: a line
+    over frequency, or an image whose rows are over frequency, takes that scale and that scale's lower end (20 Hz
+    log, 0 Hz linear). Its values are untouched. 1/N-octave bands stay on their log axis (their bars are a band's
+    width on it), and an axis other than a frequency keeps its own. None: every answer as it is."""
+    if scale is None or answer is None:
+        return answer
+    if isinstance(answer, Answer) and answer.x_kind == "frequency" and answer.x_scale != scale:
+        return replace(answer, x_scale=scale, x_limits=(_floor(scale, answer.x_limits[1]), answer.x_limits[1]))
+    if isinstance(answer, ImageAnswer) and answer.y_kind == "frequency" and answer.y_scale != scale:
+        return replace(answer, y_scale=scale, y_limits=(_floor(scale, answer.y_limits[1]), answer.y_limits[1]))
+    return answer
+
+
+def _floor(scale: Literal["log", "linear"], top: float) -> float:
+    """A frequency axis's lower end on ``scale`` under its upper end ``top``: 20 Hz log, 0 Hz linear; a low-rate
+    recording's log axis (Nyquist at or under 20 Hz) spans the two decades under its top."""
+    floor = FREQUENCY_FLOOR_HZ[scale]
+    return top / 100 if scale == "log" and 0 < top <= floor else floor
 
 
 class AnswerSource(Protocol):
