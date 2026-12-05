@@ -160,21 +160,26 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         requestAnimationFrame(function () { el.textContent = msg; });
     }
     /**
-     * Recording in the VS Code version: the same bar and rules as the browser version (recordingSession.ts), with the
-     * extension recording through the Python backend (panelCapture.ts). Offered where the page lists a folder; the
-     * browser host brings its own (`startRecording`). What a take came to is shown as a notification too, since the
-     * VS Code panel has no status line of its own.
+     * Recording, one session for every host (recordingSession.ts: the bar and the rules of a take): the browser host
+     * brings its microphone (`recording`, browserCapture.ts); in VS Code the extension records through the Python
+     * backend (panelCapture.ts), offered where the page lists a folder, and what a take came to is shown as a
+     * notification too, since the VS Code panel has no status line of its own. Under the bar, the take's newest seconds
+     * are drawn as a Tracks row is (#874).
      */
-    const panelRecording = !browserHost && typeof vscode.startRecording !== 'function' && hasPythonEnvironmentPicker
-        ? (() => {
+    const recording = ((): { session: ReturnType<typeof createRecordingSession>; busy?: () => string | undefined } | undefined => {
+        const own = vscode.recording;
+        const panel = !own && !browserHost && hasPythonEnvironmentPicker ? (() => {
             const say = (text: string): void => { announce(text); messaging.post({ type: 'show-info', message: text }); };
             const port = createPanelCapture({ window, strings: STR, post: message => messaging.post(message), announce: say });
             messaging.onMessage(message => { if (message.type === 'recording-result') port.receive(message); });
             const kept = new Map<string, unknown>();
-            return createRecordingSession({
-                window, document, strings: STR, port, announce: say,
-                readSaved: key => kept.get(key), save: (key, value) => { kept.set(key, value); },
-                // The take's newest seconds under the bar, drawn as a Tracks row is (#874).
+            return { port, announce: say, readSaved: (key: string) => kept.get(key), save: (key: string, value: unknown) => { kept.set(key, value); } };
+        })() : undefined;
+        const from = own ?? panel;
+        if (!from) return undefined;
+        const session = createRecordingSession({
+                window, document, strings: STR, port: from.port, announce: text => from.announce(text),
+                readSaved: key => from.readSaved(key), save: (key, value) => from.save(key, value),
                 liveView: host => createRecordingLiveFigure({
                     document, window, host, answers: figures, axisWidth: AXIS_W,
                     label: channel => STR.recordingLiveLabel.replace('{channel}', String(channel)),
@@ -183,8 +188,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
                 }),
             });
-        })()
-        : undefined;
+        return { session, ...(own?.busy ? { busy: () => own.busy?.() } : {}) };
+    })();
     // ── Runtime state ──
     const layout = new LayoutSettings(persistedWebviewState, persistWebviewState);
     const spectrogramSettings = new SpectrogramSettingsStore(state.spectrogramSettings);
@@ -1653,7 +1658,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             isEmpty: !selection.listedCount,
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
-            record: typeof vscode.startRecording === 'function' || !!panelRecording,
+            record: !!recording,
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -2423,7 +2428,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return true;
         }
         if (action === 'record-audio') {
-            if (vscode.startRecording) vscode.startRecording(); else panelRecording?.start();
+            const busy = recording?.busy?.();
+            if (busy) announce(busy); else recording?.session.start();
             return true;
         }
         if (action === 'toggle-selection-sidebar') {

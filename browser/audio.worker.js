@@ -114,6 +114,15 @@ self.onmessage = ({ data }) => {
                 const release = pyodide.globals.get('release_source');
                 try { output = release(data.filePath); }
                 finally { release.destroy(); }
+            } else if (data.cmd === 'live' || data.cmd === 'live-end') {
+                // The recording strip (#874): the page's newest samples of a take, and its end. Imported on use, as clear.
+                const service = pyodide.pyimport('browser_service');
+                const samples = data.cmd === 'live' ? pyodide.toPy(new Uint8Array(data.bytes)) : undefined;
+                try {
+                    output = data.cmd === 'live'
+                        ? service.keep_live_json(data.owner, data.startFrame, data.rate, data.channels, samples)
+                        : service.end_live_json(data.owner);
+                } finally { samples?.destroy(); service.destroy(); }
             } else if (data.cmd === 'clear') {
                 // Imported on use, so a stale cached browser_service.py without it fails only this command, not the boot.
                 output = pyodide.runPython('import browser_service; browser_service.release_all_sources()');

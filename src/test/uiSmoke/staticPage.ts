@@ -32,9 +32,17 @@ function staticWorkerInit(detail: 'spectrogram' | 'none' = 'spectrogram'): strin
             terminate() {}
             postMessage(command) {
                 if (command.cmd === 'track-answers') window.__rowAsks = (window.__rowAsks ?? 0) + 1;
+                // The recording strip (#874): what the page sent of a take, and the keys of what the figure service drew.
+                if (['live', 'live-end', 'figure-draw'].includes(command.cmd)) (window.__stripAsks ??= []).push({ cmd: command.cmd, owner: command.owner,
+                    startFrame: command.startFrame, channels: command.channels, rate: command.rate, bytes: command.bytes?.byteLength, keys: (command.spec?.keys ?? []).map(key => key.key) });
                 const result = command.cmd === 'load' ? { filePath: '/sources/' + command.sourceId }
                     : command.cmd === 'limits' ? { maxInputBytes: 16777216, maxSources: 8, maxTotalInputBytes: 67108864, maxExportBytes: 33554432 }
-                    : ['unload', 'clear', 'export-plan'].includes(command.cmd) ? {}
+                    : ['unload', 'clear', 'export-plan', 'live-end'].includes(command.cmd) ? {}
+                    // The strip's pictures are answered as overtaken (no picture, no failure): what is checked is what is asked.
+                    : command.cmd === 'figure-draw' && (command.spec?.keys ?? []).some(key => String(key.key).startsWith('live-'))
+                        ? { status: 'superseded', figureId: command.figureId, generation: command.generation, requestNumber: command.requestNumber }
+                    : command.cmd === 'live' ? { fromSeconds: command.startFrame / command.rate, toSeconds: command.startFrame / command.rate + command.bytes.byteLength / 4 / command.channels / command.rate,
+                        windowSeconds: 10, channels: Array.from({ length: command.channels }, (_, index) => ({ signal: 'live-signal-' + index, image: 'live-image-' + index })) }
                     // A row's answers (the keys its Figure is drawn from): with detail 'none', a valid answer with no channel.
                     : command.cmd === 'track-answers' && ${detail === 'none'} ? { filePath: command.filePath, channels: [], sampleRateHz: 16000, durationSeconds: 2, windowSize: 1024, hopSize: 256, windowed: false, calibrationSignature: '', analysisRevision: 1, sourceVersion: command.sourceVersion ?? '', stftSignature: '' }
                     : command.cmd === 'scan' ? { ok: true, input: { id: 'i', fs: 16000, channels: [0], durationS: 2, unit: 'FS', ref: 1, levelReferenceLabel: 'dBFS', calibrationStatus: 'uncalibrated', fullScale: true },

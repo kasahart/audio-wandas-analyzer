@@ -22,6 +22,11 @@ test('Worker-only replies are checked against their own shapes', () => {
     assert.throws(() => parseWorkerResult('export-plan', []), /Invalid export-plan success response/);
     assert.throws(() => parseWorkerResult('limits', { ...limits, maxSources: '8' }), /Invalid limits response from the audio Worker/);
     assert.throws(() => parseWorkerResult('limits', { ...limits, maxSources: 0 }), BackendProtocolError);
+    const live = { fromSeconds: 2, toSeconds: 12, windowSeconds: 10, channels: [] };
+    assert.deepEqual(parseWorkerResult('live', live), live);
+    assert.deepEqual(parseWorkerResult('live-end', {}), {});
+    assert.throws(() => parseWorkerResult('live', { ...live, fromSeconds: 'x' }), /Invalid live success response/);
+    assert.throws(() => parseWorkerResult('live-end', { owner: 'take-1' }), /Invalid live-end success response/);
 });
 
 test('the shared commands go through the native validator', () => {

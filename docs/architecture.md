@@ -93,6 +93,8 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   `answer_store` に置く。画面は `screens/recordingLiveFigure.ts` が Tracks の行と同じ Figure（`charts/trackRow.ts`）で
   描くだけ。帯の決まり（前の絵が描けてから次を、多くて約 3 回/秒、折りたたみの記憶）は `recordingSession.ts` の
   `followLive`。host が違うのは `Capture.live` だけで、VS Code は `record-live`（録音中の段階を止めない別レーン）。
+  Web は `browserCapture.ts` がページの持つ録音の直近 12 秒を Worker へ送り（`cmd: 'live'`、録音の終わりに
+  `live-end`）、Worker の `browser_service.keep_live_json` が同じ `live_answers.keep_live` を呼ぶ。録音そのものはページだけが持つ。
 
 校正設定 UI、フォルダ選択、codec の Web 対応範囲は増やしていない。
 新しい共通処理は両 host が実際に参照する。host 名による分岐で共通ファイルを膨らませない。

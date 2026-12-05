@@ -1,6 +1,6 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 import { blockPeakDbfs, floatWavBytes } from './recordingWav';
-import { RecordingRefused, type Capture, type RecordingBudget, type RecordingInput, type RecordingPort } from './recordingSession';
+import { RecordingRefused, type Capture, type LiveSnapshot, type RecordingBudget, type RecordingInput, type RecordingPort } from './recordingSession';
 
 /**
  * The browser version's microphone, behind the shared recording session (recordingSession.ts). It only opens an
@@ -13,6 +13,35 @@ import { RecordingRefused, type Capture, type RecordingBudget, type RecordingInp
 
 /** Where the worklet is served beside the page (scripts/build-browser.js copies it). */
 export const RECORDER_WORKLET_URL = './recorder.worklet.js';
+/**
+ * How much of a take's newest sound is sent for the strip's picture (s): at least what a snapshot holds
+ * (python-backend/services/live_answers.py LIVE_HELD_SECONDS; the Worker keeps the newest that much of it).
+ */
+export const LIVE_SEND_SECONDS = 12;
+
+/** A take's newest samples for the strip under the bar (#874): channel after channel, `startFrame` frames into it. */
+export interface LiveSamples {
+    owner: string;
+    startFrame: number;
+    rate: number;
+    channels: number;
+    samples: Float32Array;
+}
+
+/** The newest `count` frames of `chunks` (blocks of channel arrays, oldest first), channel after channel. */
+export function newestSamples(chunks: readonly Float32Array[][], count: number, channels: number): Float32Array {
+    const out = new Float32Array(channels * count);
+    let at = count;
+    for (let index = chunks.length - 1; index >= 0 && at > 0; index--) {
+        const chunk = chunks[index];
+        const length = chunk[0]?.length ?? 0;
+        const part = Math.min(length, at);
+        at -= part;
+        for (let channel = 0; channel < channels; channel++) out.set((chunk[channel] ?? chunk[0]).subarray(length - part), channel * count + at);
+    }
+    return out;
+}
+let takes = 0;
 
 export interface BrowserCaptureDeps {
     window: Window;
@@ -25,6 +54,12 @@ export interface BrowserCaptureDeps {
      * settling once it is in the session or turned down (see Capture.keep).
      */
     deliver: (take: { file: File; seconds: number; limitReached: boolean }) => Promise<void>;
+    /**
+     * The strip's picture of a take's newest seconds, made by wandas in the Worker (browser_service.keep_live_json),
+     * and the end of a take (its answers let go). Left out, the strip is not offered.
+     */
+    live?: (samples: LiveSamples) => Promise<LiveSnapshot>;
+    endLive?: (owner: string) => void;
 }
 
 function errorKind(error: unknown): 'denied' | 'no-device' | undefined {
@@ -115,7 +150,10 @@ export function createBrowserCapture(deps: BrowserCaptureDeps): RecordingPort {
                 context.createMediaStreamSource(stream).connect(node);
                 node.connect(silent).connect(context.destination);
             } catch (error) { release(); throw error; }
+            const owner = `take-${++takes}`;
+            const send = deps.live;
             const stopNode = (): void => {
+                deps.endLive?.(owner);
                 node.port.onmessage = null;
                 try { node.disconnect(); } catch { /* already disconnected */ }
                 release();
@@ -158,6 +196,13 @@ export function createBrowserCapture(deps: BrowserCaptureDeps): RecordingPort {
                     return seconds;
                 },
                 discard: stopNode,
+                ...(send ? {
+                    live: (): Promise<LiveSnapshot> => {
+                        const count = Math.min(frames, Math.ceil(LIVE_SEND_SECONDS * rate));
+                        const kept = channels || 1;
+                        return send({ owner, startFrame: frames - count, rate, channels: kept, samples: newestSamples(chunks, count, kept) });
+                    },
+                } : {}),
             };
         },
     };

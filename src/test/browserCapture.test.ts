@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { createBrowserCapture } from '../webview/runtime/browserCapture';
+import { createBrowserCapture, LIVE_SEND_SECONDS, newestSamples, type BrowserCaptureDeps, type LiveSamples } from '../webview/runtime/browserCapture';
 import { RecordingRefused } from '../webview/runtime/recordingSession';
 
 const strings = getStrings('en');
@@ -12,7 +12,7 @@ const RATE = 48000;
  * The browser's microphone port on a page whose getUserMedia, AudioContext and worklet are stand-ins: what it opens,
  * releases and turns into a file. The real capture is the smoke's (uiSmoke/recording.spec.ts).
  */
-function page(options: { getUserMedia?: () => Promise<unknown>; addModule?: () => Promise<void> } = {}) {
+function page(options: { getUserMedia?: () => Promise<unknown>; addModule?: () => Promise<void> } & Pick<BrowserCaptureDeps, 'live' | 'endLive'> = {}) {
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
     const window = dom.window as unknown as Window & Record<string, unknown>;
     const counts = { opened: 0, stopped: 0, closed: 0 };
@@ -56,6 +56,7 @@ function page(options: { getUserMedia?: () => Promise<unknown>; addModule?: () =
     const port = createBrowserCapture({
         window, document: dom.window.document, strings,
         budget: async () => ({ maxBytes: 1e9 }), deliver: async take => { delivered.push(take); await accepted.wait; },
+        live: options.live, endLive: options.endLive,
     });
     return { port, counts, ports, delivered, accepted };
 }
@@ -114,4 +115,43 @@ test('keeping a take settles only once the host has taken the file in, so the ne
     accept();
     await kept;
     assert.equal(settled, true);
+});
+
+test('newestSamples keeps the newest frames of the blocks, channel after channel, mono copied to a missing channel', () => {
+    const blocks = [
+        [Float32Array.from([1, 2, 3]), Float32Array.from([-1, -2, -3])],
+        [Float32Array.from([4, 5]), Float32Array.from([-4, -5])],
+    ];
+    assert.deepEqual([...newestSamples(blocks, 4, 2)], [2, 3, 4, 5, -2, -3, -4, -5]);
+    assert.deepEqual([...newestSamples([[Float32Array.from([7, 8])]], 2, 2)], [7, 8, 7, 8]);
+    assert.deepEqual([...newestSamples(blocks, 0, 2)], []);
+});
+
+test('a take with a strip sends its newest seconds to the Worker under its own owner, and lets them go when it ends', async () => {
+    const sent: LiveSamples[] = [];
+    const ended: string[] = [];
+    const p = page({
+        live: async samples => { sent.push(samples); return { fromSeconds: 0, toSeconds: 0, windowSeconds: 10, channels: [] }; },
+        endLive: owner => { ended.push(owner); },
+    });
+    const capture = await p.port.open(undefined, () => undefined);
+    const live = capture.live?.bind(capture);
+    assert.ok(live, 'the strip is offered when the host can make its picture (Fix: browserCapture.ts open adds live)');
+    const second = RATE;
+    for (let index = 0; index < 13; index++) p.ports[0].onmessage?.({ data: { channels: [new Float32Array(second).fill(index), new Float32Array(second).fill(-index)] } });
+    await live();
+    const last = sent[0];
+    assert.equal(last.channels, 2);
+    assert.equal(last.rate, RATE);
+    assert.equal(last.startFrame, 13 * second - LIVE_SEND_SECONDS * second, 'only the newest LIVE_SEND_SECONDS are sent');
+    assert.equal(last.samples.length, 2 * LIVE_SEND_SECONDS * second);
+    assert.equal(last.samples[0], 1);
+    assert.equal(last.samples[last.samples.length - 1], -12);
+    await capture.keep({ maxFrames: RATE * 60, name: 'rec.wav', limitReached: false });
+    assert.deepEqual(ended, [last.owner], 'the Worker lets the take go when it ends (Fix: stopNode calls endLive)');
+});
+
+test('without a picture maker the take offers no strip', async () => {
+    const capture = await page().port.open(undefined, () => undefined);
+    assert.equal('live' in capture, false);
 });
