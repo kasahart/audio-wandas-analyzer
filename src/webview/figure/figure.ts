@@ -1885,7 +1885,7 @@ export function createFigure(options: FigureOptions): Figure {
         const wholeNow = (): AxisScale => { const now = laneViews().find(item => item.id === lane.id); return now ? wholeScale(now, axis) : whole; };
         openAxisPart(popover, {
             mapping: { at: fraction => wholeNow().at(fraction), of: value => wholeNow().fraction(value), label: axis === 'colour' ? levelName(lane.lane) : axisNames(lane.lane)[axis] },
-            horizontal: axis === 'x', current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid,
+            horizontal: axis === 'x', current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid, outside: words.range.outside,
             // Up a waveform or a lane of lines any values may be typed: wider than the automatic range too (to full
             // scale, a level range fixed for every comparison). Frequency up an image, and counts, end where they do.
             past: axis === 'y' && ['band', 'lines', undefined].includes(spec?.lanes.find(item => item.id === lane.id)?.kind),
