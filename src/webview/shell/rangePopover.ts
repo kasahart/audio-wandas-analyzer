@@ -11,6 +11,8 @@ export interface RangePopoverStrings {
     auto: string;
     close: string;
     invalid: string;
+    /** A typed range wholly past one end of an axis that ends where its data does. */
+    outside: string;
 }
 
 export interface RangePopoverConfig {
@@ -64,6 +66,8 @@ export function openAxisPart(popover: RangePopover, axis: {
     shown: { min: number; max: number };
     /** Shown when the typed minimum is not below the maximum. */
     invalid: string;
+    /** Shown when the typed range lies wholly past one end of an axis that holds typed ends to itself: nothing of it can be drawn. */
+    outside: string;
     /**
      * A typed end may lie past the axis's own ends (a part under 0 or over 1): an axis with no end of its own to stop
      * at, such as the amplitudes up a waveform, which are widened as well as narrowed. Otherwise a typed end is held
@@ -82,7 +86,10 @@ export function openAxisPart(popover: RangePopover, axis: {
             const start = min === null ? 0 : min === shown.min ? current.start : mapping.of(min);
             const end = max === null ? 1 : max === shown.max ? current.end : mapping.of(max);
             if (!(end > start)) return axis.invalid;
-            set(axis.past ? { start, end } : { start: Math.max(0, Math.min(1, start)), end: Math.max(0, Math.min(1, end)) });
+            if (axis.past) { set({ start, end }); return; }
+            const held = { start: Math.max(0, Math.min(1, start)), end: Math.max(0, Math.min(1, end)) };
+            if (!(held.end > held.start)) return axis.outside;
+            set(held);
         },
         auto() { set({ start: 0, end: 1 }); },
     });

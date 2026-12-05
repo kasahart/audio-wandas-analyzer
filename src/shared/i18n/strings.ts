@@ -766,6 +766,7 @@ export interface UiStrings {
     specRangeMax: string;
     specRangeAuto: string;
     specRangeErrorMinMax: string;
+    specRangeErrorOutside: string;
     specRangeClose: string;
     rangeAxisX: string;
     rangeAxisY: string;
@@ -1595,6 +1596,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specRangeMax: 'Max',
         specRangeAuto: 'Auto',
         specRangeErrorMinMax: 'Min must be smaller than Max',
+        specRangeErrorOutside: 'This range is outside the axis',
         specRangeClose: 'Close',
         rangeAxisX: 'X axis',
         rangeAxisY: 'Y axis',
@@ -2421,6 +2423,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specRangeMax: 'Max',
         specRangeAuto: '自動',
         specRangeErrorMinMax: 'Min は Max より小さい値を入力してください',
+        specRangeErrorOutside: 'この範囲は軸の外です',
         specRangeClose: '閉じる',
         rangeAxisX: 'X 軸',
         rangeAxisY: 'Y 軸',
@@ -2572,6 +2575,7 @@ export function rangePopoverStrings(strings: UiStrings) {
         auto: strings.specRangeAuto,
         close: strings.specRangeClose,
         invalid: strings.specRangeErrorMinMax,
+        outside: strings.specRangeErrorOutside,
         axisX: strings.rangeAxisX,
         axisY: strings.rangeAxisY,
         axisColor: strings.rangeAxisColor,
