@@ -198,12 +198,18 @@ def on_frequency_axis(answer: AnyAnswer | None, scale: Literal["log", "linear"] 
     width on it), and an axis other than a frequency keeps its own. None: every answer as it is."""
     if scale is None or answer is None:
         return answer
-    floor = FREQUENCY_FLOOR_HZ[scale]
     if isinstance(answer, Answer) and answer.x_kind == "frequency" and answer.x_scale != scale:
-        return replace(answer, x_scale=scale, x_limits=(floor, answer.x_limits[1]))
+        return replace(answer, x_scale=scale, x_limits=(_floor(scale, answer.x_limits[1]), answer.x_limits[1]))
     if isinstance(answer, ImageAnswer) and answer.y_kind == "frequency" and answer.y_scale != scale:
-        return replace(answer, y_scale=scale, y_limits=(floor, answer.y_limits[1]))
+        return replace(answer, y_scale=scale, y_limits=(_floor(scale, answer.y_limits[1]), answer.y_limits[1]))
     return answer
+
+
+def _floor(scale: Literal["log", "linear"], top: float) -> float:
+    """A frequency axis's lower end on ``scale`` under its upper end ``top``: 20 Hz log, 0 Hz linear; a low-rate
+    recording's log axis (Nyquist at or under 20 Hz) spans the two decades under its top."""
+    floor = FREQUENCY_FLOOR_HZ[scale]
+    return top / 100 if scale == "log" and 0 < top <= floor else floor
 
 
 class AnswerSource(Protocol):

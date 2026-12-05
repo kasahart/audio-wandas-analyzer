@@ -48,17 +48,24 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, spacedTicks, valueAxisTicks } from './ticks';
+import { alongAxisTicks, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
 /**
- * A log row axis's ticks (a spectrogram's frequency up a short lane): a label that would touch the one below it is
- * left blank (R4: labels never overlap), its grid line kept, so the round values still show where they are.
+ * A log row axis's ticks (a spectrogram's frequency up a short lane): a label that would touch another is left blank
+ * (R4: labels never overlap), its grid line kept, so the round values still show where they are. The decades (100,
+ * 1k, 10k) are labelled first, then each other value that fits between them.
  */
 function logRowTicks(ticks: Array<{ value: number; text: string; px: number }>, frame: { top: number; height: number }): Array<{ value: number; text: string; px: number }> {
     const placed = ticks.map(tick => ({ ...tick, fraction: (frame.top + frame.height - tick.px) / frame.height }));
-    const shown = new Set(spacedTicks(placed, frame.height).map(tick => tick.value));
+    const decade = (value: number): boolean => value > 0 && Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-9;
+    const kept = spacedTicks(placed.filter(tick => decade(tick.value)), frame.height);
+    for (const tick of placed) {
+        if (decade(tick.value) || tick.fraction < -1e-9 || tick.fraction > 1 + 1e-9) continue;
+        if (ticksFit([...kept, tick], frame.height)) kept.push(tick);
+    }
+    const shown = new Set(kept.map(tick => tick.value));
     return ticks.map(tick => (shown.has(tick.value) ? tick : { ...tick, text: '' }));
 }
 

@@ -108,6 +108,27 @@ def test_a_spectrogram_s_rows_are_drawn_on_the_setting(kept: str, setting: str) 
     assert lane["range"]["y"][0] == pytest.approx(20.0 if setting == "log" else 0.0)
 
 
+def test_a_low_rate_recording_s_log_axis_spans_two_decades_under_its_nyquist_frequency() -> None:
+    # A 10 Hz-rate CSV: Nyquist 5 Hz is under the log axis's usual 20 Hz start, so the axis is 0.05–5 Hz, never [20, 5].
+    low_rate = Answer(
+        "c",
+        "c",
+        np.linspace(0.0, 5.0, 33),
+        np.full(33, -40.0),
+        FS,
+        "ax",
+        "level",
+        "linear",
+        (0.0, 5.0),
+        528,
+        x_kind="frequency",
+    )
+    assert on_frequency_axis(low_rate, "log").x_limits == pytest.approx((0.05, 5.0))  # type: ignore[union-attr]
+    picture = _draw({"c": low_rate}, _spec("lines", ["c"], "log"))
+    low, high = picture["lanes"][0]["range"]["x"]
+    assert 0 < low < high <= 5.0
+
+
 def test_without_the_setting_each_answer_keeps_its_own_scale() -> None:
     lines = _draw({"a": _line("a", "linear")}, _spec("lines", ["a"], None))
     image = _draw({"s": _image("s", "log")}, _spec("image", ["s"], None))

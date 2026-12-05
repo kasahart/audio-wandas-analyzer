@@ -451,6 +451,9 @@ test('the frequency axis button draws the row\'s spectrogram on a log axis and b
         const now = await seenFigure(page, ROW).catch(() => null);
         return now && !now.waiting ? [now.lanes[1]?.yLog, now.lanes[1]?.range?.y] : null;
     }, { timeout: 30_000, message: 'the row drew its spectrogram again on a log axis, from 20 Hz' }).toEqual([true, [20, RATE / 2]]);
+    // On the short row, the decades are the labels written first (logRowTicks, R4): 100 and 1k read, never left blank.
+    const labelled = (await seenFigure(page, ROW)).lanes[1].yTicks.filter(tick => tick.text).map(tick => tick.value);
+    expect(labelled, 'the decades are labelled').toEqual(expect.arrayContaining([100, 1000]));
     // Only the picture is drawn again: the row asks the backend for no new answers (the setting is the figure's).
     expect(await details()).toBe(asked);
 
