@@ -364,3 +364,26 @@ def test_the_raw_file_goes_even_when_closing_it_fails() -> None:
     with pytest.raises(OSError):
         recorder.cancel(take_id)
     assert not Path(name).exists(), "Fix: recorder.py _Take.discard_raw unlinks in a finally"
+
+
+def test_the_strip_s_picture_is_of_the_take_s_newest_seconds_and_goes_with_the_take(tmp_path: Path) -> None:
+    # #874: record-live keeps the window's answers under keys the figure service finds; a take that ends lets them go.
+    from services import live_answers
+    from services.answer_store import STORE
+
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start("ALSA/Mic")["takeId"])
+    streams[-1].feed(14.0, 0.25)
+    live = recorder.live(take)
+    assert live["fromSeconds"] == pytest.approx(14.0 - live_answers.LIVE_HELD_SECONDS)
+    assert live["toSeconds"] == pytest.approx(14.0)
+    assert len(live["channels"]) == 2 and all("signal" in c and "image" in c for c in live["channels"])
+    keys = [key for channel in live["channels"] for key in channel.values()]
+    assert all(STORE.get(key) is not None for key in keys)
+    recorder.stop(take, str(tmp_path / "rec.wav"), RATE * 20)
+    assert all(STORE.get(key) is None for key in keys), (
+        "Fix: services/recorder.py _Take.discard_raw lets the take's live answers go (live_answers.let_go)"
+    )
+    with pytest.raises(InputError):
+        recorder.live(take)

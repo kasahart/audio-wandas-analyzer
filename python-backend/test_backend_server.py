@@ -2173,3 +2173,43 @@ def test_a_recording_s_steps_keep_their_order_on_a_lane_of_their_own() -> None:
     assert _lanes_of({"cmd": "figure-count"}).isdisjoint(_RECORDING_LANE), (
         "Fix: backend_server._lanes_of gives record-* commands their own lane"
     )
+
+
+def test_the_strip_s_picture_of_a_take_never_holds_up_its_status_or_stop() -> None:
+    # #874: record-live runs an STFT; on the recording's barrier lane it would hold the bar's clock and Stop behind it.
+    from backend_server import _RECORDING_LANE, _lanes_of
+
+    live = _lanes_of({"cmd": "record-live", "takeId": "t"})
+    assert live.isdisjoint(_RECORDING_LANE), "Fix: backend_server._lanes_of gives record-live a lane of its own"
+    assert live.isdisjoint(_lanes_of({"cmd": "figure-draw"}))
+
+
+def test_a_recording_s_steps_run_while_the_strip_s_picture_holds_the_only_analysis_worker(monkeypatch, capsys):
+    # #874 (Codex P2): with one analysis worker (two cores, or AWA_BACKEND_WORKERS=1) the strip's STFT must not hold up
+    # the bar's status or Stop. The picture here waits until the status has run: it returns only if both ran at once.
+    from transport import command_dispatch
+
+    status_ran = threading.Event()
+
+    class FakeRecorder:
+        def live(self, take_id):
+            return {"fromSeconds": 0, "toSeconds": 0, "windowSeconds": 10, "channels": [], "ran": status_ran.wait(10)}
+
+        def status(self, take_id):
+            status_ran.set()
+            return {"frames": 0, "channels": 1, "peakDbfs": None}
+
+    monkeypatch.setattr(command_dispatch, "recorder", lambda: FakeRecorder())
+    requests = [
+        {"cmd": "record-live", "requestId": "live", "takeId": "t"},
+        {"cmd": "record-status", "requestId": "status", "takeId": "t"},
+    ]
+    monkeypatch.setattr(sys, "stdin", io.StringIO("".join(json.dumps(r) + "\n" for r in requests)))
+
+    main(object(), workers=1, drain=True)  # type: ignore[arg-type]
+
+    replies = {reply["requestId"]: reply for reply in _replies(capsys.readouterr().out)}
+    assert replies["status"].get("frames") == 0
+    assert replies["live"].get("ran") is True, (
+        "Fix: backend_server.main runs record-* steps other than record-live on a worker of their own (recording)"
+    )

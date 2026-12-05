@@ -32,6 +32,7 @@ from typing import Any
 
 import numpy as np
 
+from services import live_answers
 from services.backend_errors import InputError
 from services.recording_wav import write_float_wav
 
@@ -110,6 +111,8 @@ class _Take:
         self.failure: str | None = None
         # The input is stopped (``stop`` without a path): the take waits for where to save it, or to be dropped.
         self.ended = False
+        # The newest seconds, for the strip that shows the take while it is made (live_answers.py).
+        self.window = live_answers.LiveWindow(rate, channels)
         self.raw = tempfile.NamedTemporaryFile(prefix=_RAW_PREFIX, suffix=".f32", delete=False)  # noqa: SIM115
         self.writer = threading.Thread(target=self._write, name="awa-recording", daemon=True)
         self.writer.start()
@@ -136,6 +139,7 @@ class _Take:
             self.frames += frames
             self.peak = max(self.peak, peak)
         self.blocks.put(block)
+        self.window.append(block)
 
     def close(self) -> None:
         """Stops the input and the writer, once; the raw file stays until ``discard_raw``."""
@@ -151,6 +155,7 @@ class _Take:
             self.raw.flush()
 
     def discard_raw(self) -> None:
+        live_answers.let_go(self.take_id)
         try:
             self.raw.close()  # may fail on a full disk, flushing what was buffered: the file still goes
         finally:
@@ -251,6 +256,15 @@ class Recorder:
             "channels": take.channels,
             "peakDbfs": 20 * math.log10(peak) if peak > 0 else None,
         }
+
+    def live(self, take_id: str) -> live_answers.LiveAnswers:
+        """The answers of the take's newest seconds, for the strip under the recording bar (#874)."""
+        take = self._current(take_id)
+        start_frame, samples = take.window.snapshot()
+        answers = live_answers.keep_live(take.take_id, start_frame, samples, take.rate)
+        if take.ended and self._take is not take:
+            live_answers.let_go(take.take_id)  # the take ended while this was made: nothing will ask for these
+        return answers
 
     def stop(self, take_id: str, path: str | None, max_frames: int, *, overwrite: bool = False) -> dict[str, object]:
         """Ends the take and writes at most ``max_frames`` frames of it to ``path``.

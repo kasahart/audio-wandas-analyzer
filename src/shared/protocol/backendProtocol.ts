@@ -37,6 +37,8 @@ import type {
     RecordStopResult,
     RecordCancelPayload,
     RecordCancelResult,
+    RecordLivePayload,
+    RecordLiveResult,
     RegionPeakPayload,
     RegionPeakResult,
     ReleaseTrackDetailPayload,
@@ -107,6 +109,7 @@ export interface BackendCommandMap {
     'record-status': { payload: RecordStatusPayload; result: RecordStatusResult };
     'record-stop': { payload: RecordStopPayload; result: RecordStopResult };
     'record-cancel': { payload: RecordCancelPayload; result: RecordCancelResult };
+    'record-live': { payload: RecordLivePayload; result: RecordLiveResult };
 }
 
 export const BACKEND_COMMANDS = [
@@ -129,6 +132,7 @@ export const BACKEND_COMMANDS = [
     'record-status',
     'record-stop',
     'record-cancel',
+    'record-live',
 ] as const satisfies ReadonlyArray<keyof BackendCommandMap>;
 
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
@@ -267,6 +271,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'record-status': (value: unknown): value is RecordStatusResult => schemaViolation('RecordStatusResult', value) === null,
     'record-stop': (value: unknown): value is RecordStopResult => schemaViolation('RecordStopResult', value) === null,
     'record-cancel': (value: unknown): value is RecordCancelResult => schemaViolation('RecordCancelResult', value) === null,
+    'record-live': (value: unknown): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
 };
 
 export function parseBackendResult<K extends BackendCommand>(command: K, value: unknown): BackendResult<K> {

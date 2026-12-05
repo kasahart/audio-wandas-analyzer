@@ -438,6 +438,12 @@ export interface Figure {
      * says nothing of it.
      */
     follow(x: number | null): void;
+    /**
+     * Shows the picture drawn last over this range across, asking for nothing (null ends it): a picture that moves
+     * on between pictures, as a recording's newest seconds do (the recording strip). It is the last picture mapped,
+     * as while a picture is on its way, and nothing is read on it meanwhile: the confirmed range is not on screen.
+     */
+    slide(x: readonly [number, number] | null): void;
     on<K extends keyof FigureSignals>(signal: K, listener: FigureSignals[K]): () => void;
     inspect(): FigureInspection;
     /**
@@ -590,7 +596,9 @@ export function createFigure(options: FigureOptions): Figure {
 
     const ground = { generation: () => generation, disposed: () => disposed };
     const held = (): boolean => requests.readsHeld();
-    const current = (): Picture | null => (waiting ? null : last);
+    /** A range across the last picture is shown over without asking for one (`slide`): nothing is read meanwhile. */
+    let glide: readonly [number, number] | null = null;
+    const current = (): Picture | null => (waiting || glide ? null : last);
 
     // ── Geometry ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -632,7 +640,7 @@ export function createFigure(options: FigureOptions): Figure {
             // starts from the view asked for.
             const specX = view.x ?? [null, null], specY = specifiedY(lane.id);
             const wholeAcross = lane.whole?.x ?? lane.range.x, wholeUp = lane.whole?.y ?? lane.range.y;
-            const x: [number, number] = waiting ? [specX[0] ?? wholeAcross[0], specX[1] ?? wholeAcross[1]] : [lane.range.x[0], lane.range.x[1]];
+            const x: [number, number] = glide ? [glide[0], glide[1]] : waiting ? [specX[0] ?? wholeAcross[0], specX[1] ?? wholeAcross[1]] : [lane.range.x[0], lane.range.x[1]];
             const y: [number, number] = waiting ? [specY[0] ?? wholeUp[0], specY[1] ?? wholeUp[1]] : [lane.range.y[0], lane.range.y[1]];
             const up = axisScale(y[0], y[1], lane.axis.yScale === 'log');
             return [{ id: lane.id, frame, lane, range: { x, y }, x: axisScale(x[0], x[1], lane.axis.xScale === 'log'), y: up.log ? upScale(up, frame) : valueScale({ min: y[0], max: y[1] }, frame), up }];
@@ -1603,7 +1611,7 @@ export function createFigure(options: FigureOptions): Figure {
         if (selected?.by === 'keys') readAgain(selected);
         else if (pointer) readAt(pointer.x, pointer.y);
     };
-    const tellPicture = (): void => { for (const listener of [...listeners.picture]) listener(current()?.members ?? null); };
+    const tellPicture = (): void => { for (const listener of [...listeners.picture]) listener((waiting ? null : last)?.members ?? null); };
 
     // ── Gestures ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -2046,6 +2054,11 @@ export function createFigure(options: FigureOptions): Figure {
             redraw(lanesSame && keys !== 'changed');
         },
         zoom(action) { zoomBy(action); },
+        slide(x) {
+            if (disposed || (glide === x || (glide && x && glide[0] === x[0] && glide[1] === x[1]))) return;
+            glide = x ? [x[0], x[1]] : null;
+            paint();
+        },
         follow(x) {
             if (x === followed || disposed) return;
             followed = x;

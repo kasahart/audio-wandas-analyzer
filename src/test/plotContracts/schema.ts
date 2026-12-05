@@ -23,6 +23,10 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'RecordStatusResult.channels': 'the channels recorded, for the recording bar\'s format and the longest take that fits',
     'RecordStatusResult.peakDbfs': 'the recording bar\'s input peak meter, a guide to set the gain while recording; analysis levels come from wandas',
     'RecordStopResult.frames': 'how many frames the saved take holds: its length in the message that says it was saved',
+    // The strip under the recording bar (#874): keys of kept answers and the time it shows, no value of a lane.
+    'RecordLiveResult.fromSeconds': 'where the snapshot\'s window starts in the take; the strip places its time from toSeconds and windowSeconds; not shown',
+    'RecordLiveResult.toSeconds': 'the newest instant of the take, the right end of the strip\'s time axis (a range asked for, not a value drawn)',
+    'RecordLiveResult.windowSeconds': 'how many seconds the strip\'s time axis spans (a range asked for, not a value drawn)',
     'RecordStopResult.overflows': 'how many input blocks were dropped while recording: the saved message says the take has gaps',
     'AnalysisResult.channelCount': ['track-header.meta'],
     'AnalysisResult.durationSeconds': ['time-ruler.ticks', 'analysis-report.export'],
