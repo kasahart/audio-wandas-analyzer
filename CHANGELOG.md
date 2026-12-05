@@ -4,7 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
-- Browser version: **● Record** (● 録音) beside "＋ Add files" records from a microphone. A bar at the top shows the time and the longest take that fits the 80 MiB file limit, the input, a peak meter, "■ Stop and add" and "Cancel". The browser's echo cancellation, noise suppression and automatic gain are turned off (the bar says so, in amber when the browser keeps them on); the sound is taken at the device's sample rate and saved as 32-bit float WAV. Stop adds the take to the table's added files, shows it as a track and downloads it. It needs the page over https or from localhost. The VS Code extension has no Record yet: VS Code does not give its webviews the microphone (#870).
+- Browser version: **● Record** (● 録音) beside "＋ Add files" records from a microphone. A bar at the top shows the time and the longest take that fits the 80 MiB file limit, the input, a peak meter, "■ Stop and add" and "Cancel". The browser's echo cancellation, noise suppression and automatic gain are turned off (the bar says so, in amber when the browser keeps them on); the sound is taken at the device's sample rate and saved as 32-bit float WAV. Stop adds the take to the table's added files, shows it as a track and downloads it. Choosing another input while recording keeps the take so far the same way and records on from the new input. It needs the page over https or from localhost. The VS Code extension has no Record yet: VS Code does not give its webviews the microphone (#870).
 
 ## 0.0.18
 

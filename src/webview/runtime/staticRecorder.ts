@@ -115,6 +115,7 @@ export function createStaticRecorder(deps: StaticRecorderDeps): StaticRecorder {
     let session = 0;
     let open = false;
     let started = new Date();
+    let finishing = false;
     let peakHeld = -Infinity;
     let peakAt = 0;
 
@@ -270,12 +271,15 @@ export function createStaticRecorder(deps: StaticRecorderDeps): StaticRecorder {
         return out;
     }
 
-    async function stop(limitReached = false): Promise<void> {
-        const target = capture;
-        if (!target) { close(); return; }
-        capture = undefined;
-        session++;
-        // The worklet sends what it still holds before it answers, so the last samples are kept.
+    /** While a take is being finished: Stop, Cancel and the input wait, so a take is never both kept and cancelled. */
+    function setFinishing(value: boolean): void {
+        finishing = value;
+        parts.stop.disabled = value; parts.cancel.disabled = value; parts.input.disabled = value || parts.input.options.length < 2;
+    }
+
+    /** Ends a take: the worklet sends what it still holds before it answers, so the last samples are kept. */
+    async function finishTake(target: Capture, limitReached: boolean): Promise<void> {
+        const takeStarted = started;
         await new Promise<void>(resolve => {
             const timer = window.setTimeout(resolve, 1000);
             target.node.port.onmessage = (event: MessageEvent<{ channels?: Float32Array[]; done?: boolean }>) => {
@@ -289,18 +293,47 @@ export function createStaticRecorder(deps: StaticRecorderDeps): StaticRecorder {
             target.node.port.postMessage('stop');
         });
         release(target);
-        open = false;
-        parts.bar.style.display = 'none';
         const channels = collect(target);
         if (!channels.length || !channels[0].length) { announce(strings.recordingEmpty); return; }
         const bytes = floatWavBytes(channels, target.rate);
-        const file = new File([bytes as Uint8Array<ArrayBuffer>], recordingFileName(started), { type: 'audio/wav' });
+        const file = new File([bytes as Uint8Array<ArrayBuffer>], recordingFileName(takeStarted), { type: 'audio/wav' });
         deps.finished({ file, seconds: channels[0].length / target.rate, limitReached });
     }
 
+    async function stop(limitReached = false): Promise<void> {
+        if (finishing) return;
+        const target = capture;
+        if (!target) { close(); return; }
+        capture = undefined;
+        session++;
+        setFinishing(true);
+        try { await finishTake(target, limitReached); } finally {
+            setFinishing(false);
+            open = false;
+            parts.bar.style.display = 'none';
+        }
+    }
+
+    /**
+     * Another input: a take already under way is kept (added and downloaded as on Stop), then recording goes on from
+     * the new input as a new take. Nothing recorded is dropped by a change of input.
+     */
+    async function switchInput(deviceId: string): Promise<void> {
+        if (finishing) return;
+        const target = capture;
+        if (target && target.frames > 0) {
+            capture = undefined;
+            session++;
+            setFinishing(true);
+            try { await finishTake(target, false); } finally { setFinishing(false); }
+            if (!open) return;
+        }
+        await begin(deviceId);
+    }
+
     parts.stop.onclick = () => { void stop(); };
-    parts.cancel.onclick = () => { close(); announce(strings.recordingCancelled); };
-    parts.input.onchange = () => { void begin(parts.input.value).catch(fail); };
+    parts.cancel.onclick = () => { if (finishing) return; close(); announce(strings.recordingCancelled); };
+    parts.input.onchange = () => { void switchInput(parts.input.value).catch(fail); };
 
     return {
         get active() { return open; },

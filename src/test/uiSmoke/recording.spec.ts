@@ -49,6 +49,23 @@ test('static page: ● Record records the microphone, and Stop adds the take as 
     await expect(page.locator('span[role="status"]')).toContainText(download.suggestedFilename());
 });
 
+test('static page: changing the input keeps the take so far (added and downloaded) and records on as a new take', async ({ page }) => {
+    close = await openServedStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000 }).toContain('0:01');
+    const downloaded = page.waitForEvent('download');
+    // The stand-in device may be the only input: a change event on the select is what choosing another one sends.
+    await bar.locator('[data-recording-input]').dispatchEvent('change');
+    await downloaded;
+    await expect(page.locator('.track-row'), `the take recorded before the input changed must be kept, not dropped. ${FIX}`).toHaveCount(1);
+    await expect(bar, 'recording goes on from the input chosen').toBeVisible();
+    await expect.poll(async () => bar.locator('[data-recording-format]').textContent(), { timeout: 10000 }).toContain('Hz');
+    await bar.locator('[data-action="recording-cancel"]').click();
+    await expect(bar).toBeHidden();
+    await expect(page.locator('.track-row')).toHaveCount(1);
+});
+
 test('static page: Cancel closes the bar and keeps nothing', async ({ page }) => {
     close = await openServedStaticPage(page);
     await page.locator('[data-action="record-audio"]').click();
