@@ -166,7 +166,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * notification too, since the VS Code panel has no status line of its own. Under the bar, the take's newest seconds
      * are drawn as a Tracks row is (#874).
      */
-    const recording = ((): { session: ReturnType<typeof createRecordingSession>; busy?: () => string | undefined } | undefined => {
+    const recording = ((): { session: ReturnType<typeof createRecordingSession>; announce: (text: string) => void; busy?: () => string | undefined } | undefined => {
         const own = vscode.recording;
         const panel = !own && !browserHost && hasPythonEnvironmentPicker ? (() => {
             const say = (text: string): void => { announce(text); messaging.post({ type: 'show-info', message: text }); };
@@ -188,7 +188,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
                 }),
             });
-        return { session, ...(own?.busy ? { busy: () => own.busy?.() } : {}) };
+        // The host's own announce (the browser footer's visible status), not the page's screen-reader-only region.
+        return { session, announce: text => from.announce(text), ...(own?.busy ? { busy: () => own.busy?.() } : {}) };
     })();
     // ── Runtime state ──
     const layout = new LayoutSettings(persistedWebviewState, persistWebviewState);
@@ -2429,7 +2430,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         if (action === 'record-audio') {
             const busy = recording?.busy?.();
-            if (busy) announce(busy); else recording?.session.start();
+            if (busy) recording?.announce(busy); else recording?.session.start();
             return true;
         }
         if (action === 'toggle-selection-sidebar') {
