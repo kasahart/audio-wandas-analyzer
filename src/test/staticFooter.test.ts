@@ -54,7 +54,7 @@ test('About closes on Escape, giving focus back to its toggle, and on a press ou
     const about = document.querySelector<HTMLDetailsElement>('[data-browser-about]')!;
     const toggle = about.querySelector<HTMLElement>('summary')!;
     assert.equal(toggle.textContent, strings.browserAbout);
-    assert.equal(about.querySelectorAll('li').length, 5);
+    assert.equal(about.querySelectorAll('li').length, 6);
     about.open = true;
     dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     assert.equal(about.open, false);

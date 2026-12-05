@@ -65,6 +65,8 @@ export interface WebviewHostApi {
     selectionPanel?: boolean;
     /** Loads short synthetic recordings to try the app with; offered on the empty view while nothing is listed. */
     openSamples?(): void;
+    /** Records from a microphone into a new added file (the browser version; VS Code's webview gets no microphone). */
+    startRecording?(): void;
 }
 
 export interface ComparisonBootstrap {

@@ -21,6 +21,26 @@ export interface UiStrings {
     browserAboutSessionLimits: string;
     browserAboutRecipes: string;
     browserAboutUnsupported: string;
+    /** The Web version's recording from a microphone (staticRecorder.ts). */
+    btnRecord: string;
+    hintRecord: string;
+    recordingStarting: string;
+    recordingLive: string;
+    recordingInput: string;
+    recordingRaw: string;
+    recordingProcessed: string;
+    recordingLevel: string;
+    recordingStop: string;
+    recordingCancel: string;
+    recordingAdded: string;
+    recordingLimitReached: string;
+    recordingCancelled: string;
+    recordingDenied: string;
+    recordingNoDevice: string;
+    recordingInsecure: string;
+    recordingFailed: string;
+    recordingEmpty: string;
+    browserAboutRecording: string;
     browserPreparing: string;
     browserInputTooLarge: string;
     browserAggregateLimit: string;
@@ -869,6 +889,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutSessionLimits: 'Comparison: up to 8 tracks, 256 MiB of input and about 17 min of 48 kHz stereo in total.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
         browserAboutUnsupported: 'Not available here: WDF, calibration configuration, vscode.dev.',
+        btnRecord: '● Record',
+        hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
+        recordingStarting: 'Opening the microphone…',
+        recordingLive: '● Recording {time} / up to {max}',
+        recordingInput: 'Input',
+        recordingRaw: '{rate} Hz · {channels} ch · unprocessed',
+        recordingProcessed: '{rate} Hz · {channels} ch · the browser is processing the sound (echo or noise removal, automatic gain)',
+        recordingLevel: 'Peak',
+        recordingStop: '■ Stop and add',
+        recordingCancel: 'Cancel',
+        recordingAdded: 'Recorded {name} ({time}): added to the table and downloaded.',
+        recordingLimitReached: 'The recording reached the {mib} MiB file limit and stopped. ',
+        recordingCancelled: 'Recording cancelled.',
+        recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
+        recordingNoDevice: 'No microphone was found.',
+        recordingInsecure: 'The microphone can be used only when this page is opened over https or from localhost.',
+        recordingFailed: 'Recording failed: {error}',
+        recordingEmpty: 'Nothing was recorded: the microphone sent no sound.',
+        browserAboutRecording: 'Recording: from a microphone the browser allows, unprocessed, at the device\'s sample rate, as 32-bit float WAV.',
         browserInputTooLarge: 'Each file must be {mib} MiB or smaller.',
         browserAggregateLimit: 'Browser session limit: up to {count} files / {mib} MiB total input. Remove a track first.',
         browserPreparing: 'Preparing local Python Worker / adding files…',
@@ -1654,6 +1693,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutSessionLimits: '比較: 最大8トラック・入力合計256 MiB・48 kHzステレオで合計約17分まで',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
         browserAboutUnsupported: '未対応: WDF・校正設定・vscode.dev',
+        btnRecord: '● 録音',
+        hintRecord: 'マイクから録音。止めると一覧の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
+        recordingStarting: 'マイクを開いています…',
+        recordingLive: '● 録音中 {time} / 最長 {max}',
+        recordingInput: '入力',
+        recordingRaw: '{rate} Hz · {channels} ch · 加工なし',
+        recordingProcessed: '{rate} Hz · {channels} ch · ブラウザが音を加工しています (エコー・雑音の除去、音量の自動調整)',
+        recordingLevel: 'ピーク',
+        recordingStop: '■ 止めて一覧に入れる',
+        recordingCancel: '取り消し',
+        recordingAdded: '{name} ({time}) を録音しました。一覧に入れ、ダウンロードにも保存しました。',
+        recordingLimitReached: 'ファイルの上限 {mib} MiB に達したので録音を止めました。',
+        recordingCancelled: '録音を取り消しました。',
+        recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
+        recordingNoDevice: 'マイクが見つかりません。',
+        recordingInsecure: 'マイクは、このページを https か localhost で開いたときだけ使えます。',
+        recordingFailed: '録音できませんでした: {error}',
+        recordingEmpty: 'マイクから音が届かなかったので、何も録音していません。',
+        browserAboutRecording: '録音: ブラウザが許可したマイクから、加工なし・装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
         browserInputTooLarge: '1ファイル{mib} MiB以下を選択してください。',
         browserAggregateLimit: 'ブラウザ上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを削除してください。',
         browserPreparing: 'ローカルPython Workerを準備・ファイルを追加しています…',
