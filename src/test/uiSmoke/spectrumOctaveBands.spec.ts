@@ -41,6 +41,9 @@ test('the docked spectrum switches to 1/3 octave bands on a log axis and back to
         const requests = await sliceRequests(page);
         return requests.length > 0 && requests[requests.length - 1].bandsPerOctave === undefined;
     }).toBe(true);
+    // The FFT is drawn on the frequency axis setting (R18): log until the toolbar's button makes it linear.
+    await expect.poll(async () => (await seenFigure(page)).lanes[0]?.xLog).toBe(true);
+    await page.locator('#toolbar [data-action="frequency-scale"]').click();
     // The middle of the 0–4 kHz axis is a bin beside 2 kHz (every bin of the FFT is kept, 0.98 Hz apart).
     await expect.poll(async () => (await seenFigure(page)).lanes[0]?.xLog).toBe(false);
     await hoverOverlayAt(page, 0.5);

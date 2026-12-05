@@ -78,7 +78,8 @@ test('the spectrogram frequency axis and colour bar set the range of every track
     await page.setContent(buildUiSmokeTwoLevelsHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row')).toHaveCount(2);
     const frequency = await rangeAt(page, 'frequency', 0);
-    expect(frequency.min).toBe('0');
+    // The frequency axis setting's default is log (R18): it starts at 20 Hz.
+    expect(frequency.min).toBe('20');
 
     const band = await openRowRange(page, 'frequency', 0);
     await band.min.fill('500');

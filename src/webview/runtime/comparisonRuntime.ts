@@ -102,7 +102,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // The figure service's requests (answers/): the Figures on this page send them through the host. The browser build's
     // Worker cannot cancel a running request, and holds reads during a long computation (spec 4); VS Code does neither.
     const browserHost = !!(window as { __AWA_HOST__?: unknown }).__AWA_HOST__;
-    const figures = createFigureAnswers({ post: message => messaging.post(message), cancels: !browserHost, holdsReadsWhileComputing: browserHost });
+    // The frequency axis (log or linear) is one setting for every Figure, kept with the view state.
+    const persistedStore = new PersistedStateStore(vscode);
+    const savedScale = persistedStore.snapshot.frequencyScale ?? 'log';
+    const figures = createFigureAnswers({ post: message => messaging.post(message), cancels: !browserHost, holdsReadsWhileComputing: browserHost }, undefined, undefined, savedScale);
     const longComputations = watchLongComputations(figures.computations);
     const messaging = new HostMessenger(vscode, window, message => longComputations.posted(message));
     const testBridge = new ComparisonTestBridge(window, messaging);
@@ -127,7 +130,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         listsFiles: isSelectionMode,
     });
     const allSelectableFilePaths = selection.listedFilePaths;
-    const persistedStore = new PersistedStateStore(vscode);
     let persistedWebviewState = persistedStore.snapshot;
     function persistWebviewState(patch: Partial<PersistedWebviewState>): void {
         persistedStore.update(patch);
@@ -398,6 +400,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         syncLinkScalesButton();
         scheduleRender();
         scheduleSpectrumRefresh('immediate');
+    }
+    /** Every figure's frequency axis to the other scale: each Figure draws again on it, and the setting is kept. */
+    function toggleFrequencyScale(): void {
+        const next = figures.frequencyScale() === 'log' ? 'linear' : 'log';
+        figures.setFrequencyScale(next);
+        persistWebviewState({ frequencyScale: next });
+        for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="frequency-scale"]'))) {
+            button.setAttribute('data-frequency-scale', next);
+            button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
+        }
     }
     function syncLinkScalesButton(): void {
         const button = buttonMatching(document, '[data-action="link-scales"]');
@@ -1733,6 +1745,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return toolbarHtml({
             contentType,
             linkScales: scalesLinked,
+            frequencyScale: figures.frequencyScale(),
         }, STR);
     }
     function buildChannelLane(result: ComparisonTrackState, trackIndex: number, channelIndex: number) {
@@ -2668,6 +2681,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'toggle-spectrum-maximize': () => setSpectrumMaximized(!layout.spectrumMaximized),
             'toggle-follow-cursor': toggleFollowCursor,
             'link-scales': toggleLinkedScales,
+            'frequency-scale': toggleFrequencyScale,
             'zoom-to-selection': zoomToSelection,
             'open-recipe': openRecipe,
             'save-recipe': saveRecipe,

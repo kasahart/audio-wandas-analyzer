@@ -48,6 +48,7 @@ export function sanitizePersistedState(saved: unknown): PersistedWebviewState {
         ...(typeof raw['sidebarCollapsed'] === 'boolean' ? { sidebarCollapsed: raw['sidebarCollapsed'] } : {}),
         ...(typeof raw['spectrumCollapsed'] === 'boolean' ? { spectrumCollapsed: raw['spectrumCollapsed'] } : {}),
         ...(typeof raw['linkScales'] === 'boolean' ? { linkScales: raw['linkScales'] } : {}),
+        ...(raw['frequencyScale'] === 'log' || raw['frequencyScale'] === 'linear' ? { frequencyScale: raw['frequencyScale'] } : {}),
         ...(Array.isArray(slots) && slots.every(slot => slot === null || typeof slot === 'string') ? { entrySlots: slots as (string | null)[] } : {}),
         ...(raw['entryRecipe'] !== undefined && raw['entryRecipe'] !== null ? { entryRecipe: raw['entryRecipe'] } : {}),
         ...(csv && typeof csv.name === 'string' && typeof csv.text === 'string' ? { entryCsv: { name: csv.name, text: csv.text } } : {}),

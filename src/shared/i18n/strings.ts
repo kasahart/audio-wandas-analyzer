@@ -648,6 +648,9 @@ export interface UiStrings {
     btnFollowCursorTitle: string;
     btnLinkScales: string;
     hintLinkScales: string;
+    btnFrequencyLog: string;
+    btnFrequencyLinear: string;
+    hintFrequencyScale: string;
     specSettingsAuto: string;
     specSettingsStftLegend: string;
     specSettingsNFft: string;
@@ -1479,6 +1482,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
         btnLinkScales: 'Link scales',
         hintLinkScales: 'Same amplitude, colour (dB) and frequency scale on all tracks (per unit)',
+        btnFrequencyLog: 'Freq: log',
+        btnFrequencyLinear: 'Freq: linear',
+        hintFrequencyScale: 'Frequency axis log or linear (every figure)',
         specSettingsAuto: 'Use the default analysis',
         specSettingsStftLegend: 'Analysis',
         specSettingsNFft: 'FFT size',
@@ -2302,6 +2308,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
         btnLinkScales: 'スケール連動',
         hintLinkScales: '全トラックで振幅・カラー (dB)・周波数のスケールを揃える（単位ごと）',
+        btnFrequencyLog: '周波数: 対数',
+        btnFrequencyLinear: '周波数: リニア',
+        hintFrequencyScale: '周波数軸を対数とリニアで切り替える（すべての図）',
         specSettingsAuto: '既定の解析設定を使う',
         specSettingsStftLegend: '解析',
         specSettingsNFft: 'FFT サイズ',
