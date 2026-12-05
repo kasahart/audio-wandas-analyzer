@@ -190,9 +190,10 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
      * The page moves down by the bar's height while it is open, so the bar (and the strip under it, up to two
      * channels' rows) never covers the toolbar or the table; the page's own padding comes back when it closes.
      */
-    const pagePadding = document.body.style.paddingTop;
+    const pageStyle: CSSStyleDeclaration | undefined = document.body.style;
+    const pagePadding = pageStyle?.paddingTop ?? '';
     const fitPage = (): void => {
-        document.body.style.paddingTop = parts.bar.style.display === 'none' ? pagePadding : `${parts.bar.offsetHeight}px`;
+        if (pageStyle) pageStyle.paddingTop = parts.bar.style.display === 'none' ? pagePadding : `${parts.bar.offsetHeight}px`;
     };
     const Observer = document.defaultView?.ResizeObserver;
     if (Observer) new Observer(fitPage).observe(parts.bar);

@@ -8,11 +8,15 @@
  * Time is the take's own: seconds from its start. Until the window is full the strip shows its first seconds and
  * fills from the left; then the newest sample is at the right edge and the picture moves left as the take goes on.
  * A gesture on the strip (a zoom, a pan) holds only until the next picture: the strip always follows the take.
+ * The strip has no time ruler over it, as the Tracks rows do: its last row ticks and names the time itself (R4).
+ *
+ * `show` settles once each row's Figure told its picture, drawn or failed (`drawn`), never on a timer: the next
+ * snapshot's keys would replace a draw still on its way, and under a slow backend the strip would never be drawn.
  */
 import type { FigureAnswers } from '../answers/figureRequests';
 import { trackRow, TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
 import type { FigureWords } from '../figure/index';
-import { createTrackRowFigure, type TrackRowFigureScreen } from './trackRowFigure';
+import { createTrackRowFigure, TRACK_ROW_TIME_AXIS_PX, type TrackRowFigureScreen } from './trackRowFigure';
 
 /** The strip's lanes are shorter than a Tracks row's: it sits over the page while a take runs. */
 const WAVE_PX = 48;
@@ -20,8 +24,6 @@ const SPECTROGRAM_PX = 72;
 const LANE_GAP_PX = 4;
 /** The colour of a recording in progress: the bar's. */
 const LIVE_COLOUR = '#e5534b';
-/** A picture that does not come (the backend let its answers go as the take ended) does not hold up the next one. */
-const DRAWN_WAIT_MS = 2000;
 
 /** A snapshot's keys and times, as recordingSession.ts `LiveSnapshot` names them. */
 export interface LiveRowsSnapshot {
@@ -38,7 +40,6 @@ export interface RecordingLiveFigure {
 
 export interface RecordingLiveFigureDeps {
     document: Document;
-    window: Pick<Window, 'setTimeout' | 'clearTimeout'>;
     host: HTMLElement;
     answers: FigureAnswers;
     words: FigureWords;
@@ -57,13 +58,14 @@ export function liveWindow(snapshot: Pick<LiveRowsSnapshot, 'toSeconds' | 'windo
 }
 
 export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): RecordingLiveFigure {
-    const rows: Array<{ box: HTMLElement; screen: TrackRowFigureScreen; drawn?: () => void }> = [];
+    const rows: Array<{ box: HTMLElement; screen: TrackRowFigureScreen; drawn?: () => void; shown?: string }> = [];
 
-    const rowFor = (channel: number): (typeof rows)[number] => {
+    const rowFor = (channel: number, count: number): (typeof rows)[number] => {
         const had = rows[channel];
         if (had) return had;
         const box = deps.document.createElement('div');
-        box.style.cssText = `position:relative;width:100%;height:${WAVE_PX + SPECTROGRAM_PX + LANE_GAP_PX}px`;
+        const timeAxis = channel === count - 1;
+        box.style.cssText = `position:relative;width:100%;height:${WAVE_PX + SPECTROGRAM_PX + LANE_GAP_PX + (timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0)}px`;
         box.setAttribute('data-recording-live-row', String(channel));
         deps.host.append(box);
         const row: (typeof rows)[number] = {
@@ -71,7 +73,7 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
             screen: createTrackRowFigure({
                 document: deps.document, host: box, answers: deps.answers, words: deps.words,
                 label: deps.label(channel + 1),
-                margin: { left: deps.axisWidth, right: 0 }, laneGap: LANE_GAP_PX,
+                margin: { left: deps.axisWidth, right: 0 }, laneGap: LANE_GAP_PX, timeAxis,
                 laneHeights: () => ({ [TRACK_WAVE_LANE]: WAVE_PX, [TRACK_SPECTROGRAM_LANE]: SPECTROGRAM_PX }),
                 colour: () => LIVE_COLOUR, name: () => deps.name(channel + 1),
                 ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
@@ -90,18 +92,21 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
 
     return {
         show(snapshot): Promise<void> {
-            drop(snapshot.channels.length);
+            // Only the last row names the time: another count of channels lays the rows out again.
+            if (rows.length !== snapshot.channels.length) drop(0);
             const x = liveWindow(snapshot);
             const waits = snapshot.channels.map((channel, index) => {
-                const row = rowFor(index);
+                const row = rowFor(index, snapshot.channels.length);
                 // A recording is uncalibrated: its axes say so, as a row of the saved file's would (R4).
                 const spec = trackRow({ ...channel, calibrated: false }, { waveform: true, spectrogram: true });
                 row.drawn?.();
-                if (!spec) { row.screen.show(null, null); return Promise.resolve(); }
+                if (!spec) { row.shown = undefined; row.screen.show(null, null); return Promise.resolve(); }
+                // The same keys again (no sound arrived since): the picture is already the one on screen.
+                const keys = spec.keys.map(key => key.key).join('\n');
+                if (keys === row.shown) return Promise.resolve();
+                row.shown = keys;
                 return new Promise<void>(resolve => {
-                    const timer = deps.window.setTimeout(() => { if (row.drawn === settle) row.drawn = undefined; resolve(); }, DRAWN_WAIT_MS);
-                    const settle = (): void => { deps.window.clearTimeout(timer); resolve(); };
-                    row.drawn = settle;
+                    row.drawn = resolve;
                     row.screen.show(spec, { x });
                 });
             });

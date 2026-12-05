@@ -197,8 +197,9 @@ def _lane(path: str) -> str:
 # A recording's steps run one after another in the order sent (each a barrier on the recording's own lane), so a stop
 # or a cancel never overtakes the start before it; they wait for no analysis, and no analysis waits for them.
 _RECORDING_LANE = frozenset({"<recording>"})
-# The strip's picture of a take (record-live) is made on a lane of its own, not a barrier: its STFT never holds up
-# the bar's status or a stop, and the page asks for the next picture only once the last one is shown.
+# The strip's picture of a take (record-live) is an STFT, made with the analyses on a lane of its own, not a barrier;
+# the recording's other steps run on a worker of their own (serve), so it never holds up the bar's status or a stop.
+# The page asks for the next picture only once the last one is shown.
 _LIVE_LANE = frozenset({"<recording-live>"})
 
 
@@ -310,6 +311,9 @@ def main(
     active_service = service or _load_default_service()
     _start_heartbeat()
     lanes = _Lanes(workers or _worker_count())
+    # A recording's steps have a worker of their own: the bar's clock, meter and Stop never wait for an analysis or
+    # for the strip's STFT (record-live), however few workers the machine gives the analyses (one on two cores).
+    recording = _Lanes(1)
     perf_log("startup_ready", _PROCESS_STARTED)
     _emit({"type": "ready"})
     try:
@@ -325,6 +329,7 @@ def main(
                     raise InputError(f"request is not valid JSON: {error}") from error
                 if isinstance(parsed, dict) and parsed.get("cmd") == "cancel":
                     lanes.cancel(_cancelled_ids(parsed))
+                    recording.cancel(_cancelled_ids(parsed))
                     continue
                 if isinstance(parsed, dict) and isinstance(parsed.get("requestId"), str):
                     request_id = parsed["requestId"]
@@ -333,7 +338,7 @@ def main(
             except Exception as error:
                 _emit({"requestId": request_id, "error": error_payload(error)}, ensure_ascii=True)
                 continue
-            lanes.submit(
+            (recording if request_lanes == _RECORDING_LANE else lanes).submit(
                 request_id,
                 request_lanes,
                 lambda job, command=command: _run(command, job, active_service),
@@ -341,6 +346,7 @@ def main(
                 interactive=command["cmd"] in _INTERACTIVE_COMMANDS,
             )
     finally:
+        recording.close(drain=drain)
         lanes.close(drain=drain)
 
 

@@ -176,7 +176,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 readSaved: key => kept.get(key), save: (key, value) => { kept.set(key, value); },
                 // The take's newest seconds under the bar, drawn as a Tracks row is (#874).
                 liveView: host => createRecordingLiveFigure({
-                    document, window, host, answers: figures, axisWidth: AXIS_W,
+                    document, host, answers: figures, axisWidth: AXIS_W,
                     label: channel => STR.recordingLiveLabel.replace('{channel}', String(channel)),
                     name: channel => STR.recordingLiveName.replace('{channel}', String(channel)),
                     words: { ...STR, stageTooLarge: STR.rowTooLarge, stageCombineFailed: STR.rowDrawFailed, range: rangePopoverStrings(STR) },

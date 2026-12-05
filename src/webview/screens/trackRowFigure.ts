@@ -36,6 +36,11 @@ export interface TrackRowFigureDeps {
     margin: { left: number; right: number };
     /** The rows' time ruler's ticks, as fractions of the plot's width (a faint line down the row at each). */
     grid?: () => readonly number[];
+    /**
+     * The row ticks and names its own time axis under its last lane (R4), where no time ruler of the screen's is over
+     * it (the recording strip, #874). Left out, the screen's ruler names the time, as over the Tracks rows.
+     */
+    timeAxis?: boolean;
     /** The room between the waveform and the spectrogram (the split the user drags). */
     laneGap: number;
     /** Each lane's height for the box's height (the split's place). */
@@ -90,6 +95,8 @@ const LINE_WIDTH = 1.5;
 const ROW_AHEAD = 1;
 /** How often one kept answer is told as let go (screens/tracksFigure.ts says why). */
 const LET_GO_ASKS = 2;
+/** The room under the last lane for the time axis's ticks and name, where the row draws its own (`timeAxis`). */
+export const TRACK_ROW_TIME_AXIS_PX = 30;
 
 export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureScreen {
     let figure: Figure | null = null;
@@ -107,14 +114,14 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
      */
     const sizeOf = (): { width: number; height: number } => {
         const lanes = Object.values(deps.laneHeights(0));
-        const set = lanes.reduce((sum, height) => sum + height, 0) + deps.laneGap * Math.max(0, lanes.length - 1);
+        const set = lanes.reduce((sum, height) => sum + height, 0) + deps.laneGap * Math.max(0, lanes.length - 1) + (deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0);
         return { width: Math.max(1, deps.host.clientWidth || 600), height: Math.max(1, set, deps.host.clientHeight || set || 160) };
     };
 
     const make = (): Figure => {
         const made = createFigure({
             document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
-            margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: 0 }, acrossAxis: false, imagePalette: 'viridis', pressFocuses: true, leaveForgets: true,
+            margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0 }, acrossAxis: deps.timeAxis === true, imagePalette: 'viridis', pressFocuses: true, leaveForgets: true,
             laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepWhileWaiting: true, ahead: ROW_AHEAD, lineUnder: true,
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),

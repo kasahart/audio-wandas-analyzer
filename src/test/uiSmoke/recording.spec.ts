@@ -122,6 +122,9 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
     const LIVE_FIX = 'Fix: see src/webview/runtime/recordingSession.ts (followLive) and src/webview/screens/recordingLiveFigure.ts';
     await expect(page.locator('[data-recording-live]'), `the strip under the bar did not show. ${LIVE_FIX}`).toBeVisible();
     await expect(page.locator('[data-recording-live-row]')).toHaveCount(2);
+    // No time ruler is over the strip: its last row has room for its own time axis (R4), the others none.
+    const heights = await page.locator('[data-recording-live-row]').evaluateAll(rows => rows.map(row => (row as HTMLElement).offsetHeight));
+    expect(heights[1] - heights[0], `the strip's last row names the time itself. ${LIVE_FIX}`).toBe(30);
     // The page moves down under the bar and its strip: nothing of the page is covered while recording.
     await expect.poll(async () => page.evaluate(() => {
         const bar = document.querySelector<HTMLElement>('[data-recording-bar]')!;
