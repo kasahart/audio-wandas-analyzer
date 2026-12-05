@@ -23,7 +23,10 @@ export interface UiStrings {
     browserAboutUnsupported: string;
     /** The Web version's recording from a microphone (recordingSession.ts, browserCapture.ts). */
     btnRecord: string;
+    /** The browser version's hint (the take is downloaded). */
     hintRecord: string;
+    /** VS Code's hint (the take is saved into the folder, #886). */
+    hintRecordSaved: string;
     recordingStarting: string;
     recordingAdding: string;
     recordingLive: string;
@@ -916,6 +919,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutUnsupported: 'Not available here: WDF, calibration configuration, vscode.dev.',
         btnRecord: '● Record',
         hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
+        hintRecordSaved: 'Record from a microphone: when you stop, the recording is saved as WAV in the opened folder (or where you choose when none is open), joins the table\'s "Added files" and is shown as a track',
         recordingStarting: 'Opening the microphone…',
         recordingAdding: 'Adding the recording…',
         recordingLive: '● Recording {time} / up to {max}',
@@ -1742,6 +1746,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutUnsupported: '未対応: WDF・校正設定・vscode.dev',
         btnRecord: '● 録音',
         hintRecord: 'マイクから録音。止めると一覧の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
+        hintRecordSaved: 'マイクから録音。止めると WAV として開いているフォルダ（開いていなければ選んだ場所）に保存され、一覧の「追加したファイル」に入り、すぐトラックとして表示される',
         recordingStarting: 'マイクを開いています…',
         recordingAdding: '録音を一覧に入れています…',
         recordingLive: '● 録音中 {time} / 最長 {max}',

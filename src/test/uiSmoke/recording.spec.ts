@@ -20,6 +20,7 @@ test.afterEach(async () => { await close?.(); close = undefined; });
 
 test('static page: ● Record records the microphone, and Stop adds the take as a track and downloads it as float WAV', async ({ page }) => {
     close = await openServedStaticPage(page);
+    await expect(page.locator('[data-action="record-audio"]'), `the browser version downloads the take; its hint says so. ${FIX}`).toHaveAttribute('data-hint', en.hintRecord);
     await page.locator('[data-action="record-audio"]').click();
     const bar = page.locator('[data-recording-bar]');
     await expect(bar, `the recording bar did not open. ${FIX}`).toBeVisible();
@@ -147,6 +148,8 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
         }, 20);
     });
     const VS_FIX = 'Fix: see src/webview/runtime/panelCapture.ts (the VS Code port) and comparisonRuntime.ts (panelRecording)';
+    await expect(page.locator('[data-action="record-audio"]'), `VS Code saves the take into the folder; its hint must not say it is downloaded (#886). ${VS_FIX}`)
+        .toHaveAttribute('data-hint', en.hintRecordSaved);
     await page.locator('[data-action="record-audio"]').click();
     const bar = page.locator('[data-recording-bar]');
     await expect(bar, `the shared recording bar did not open in VS Code. ${VS_FIX}`).toBeVisible();
