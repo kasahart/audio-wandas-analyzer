@@ -96,7 +96,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         const seen = document.querySelector('[data-stage-figure] canvas[data-figure]')?.__figureInspect?.();
         if (!seen || seen.waiting || seen.pictureId === null || seen.pictureId === previous) return null;
         const lane = seen.lanes[0];
-        return lane ? { pictureId: seen.pictureId, lines: lane.lines.length, xLog: !!lane.xLog } : null;
+        return lane ? { pictureId: seen.pictureId, lines: lane.lines.length, xName: lane.axisNames?.x ?? '' } : null;
     }, other, { timeout: 120000 })).jsonValue();
 
     try {
@@ -155,7 +155,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 await bar.locator('.step-chip').last().and(bar.locator('.is-current')).waitFor();
                 spectrum = await drawn(filtered.pictureId);
                 assert.equal(spectrum.lines, 2, 'the last step shows both recordings');
-                assert.ok(spectrum.xLog, 'the last step is a spectrum (a log frequency axis)');
+                assert.match(spectrum.xName, /^(Frequency|周波数)/u, 'the last step is a spectrum (a frequency axis, linear until the toolbar sets log: R18)');
             });
 
         let files;
