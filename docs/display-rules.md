@@ -465,9 +465,11 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 設定は表示だけのものです。webview は設定を持って、どの図の要求（`figure-draw`・`figure-export`）の spec にも `frequencyScale` として入れるだけです（`src/webview/answers/figureRequests.ts`）。設定が変わると、どの Figure も同じ spec を描き直し、答えを頼み直しません。
 - 図のサービスが 1 か所（`python-backend/figures/answers.py` の `on_frequency_axis`）で、周波数の上の線（`x_kind` が frequency）と行が周波数の熱図に、その目盛りとその目盛りの下の端（対数 20 Hz、リニア 0 Hz）を持たせます。値は変えません。間引き（R2）、セルの区切り、マウスが読む点、範囲は、どれも答えの目盛りに従うので、そのまま設定に従います。
 - 低い行のスペクトログラムの対数の周波数軸では、下の数字に触れる数字を書かず、目盛りの線は残します（R4。`src/webview/figure/figure.ts` の `logRowTicks`）。
+- リニアの軸で 0 Hz から指定した範囲（下端を残したズームも）は、対数の軸では下端を「指定なし」として軸の下端（20 Hz）から描きます。対数の軸に 0 Hz の位置はないからです（`python-backend/figures/ranges.py` の `_ends`）。
 - 1/N オクターブの帯はいつも対数の軸です（棒は帯の幅で描くため）。ケフレンシーや時間など、周波数でない軸は設定に関わりません。
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrum_is_drawn_on_the_setting_whatever_scale_it_was_kept_with
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrogram_s_rows_are_drawn_on_the_setting
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_octave_bands_and_other_axes_are_not_changed_by_the_setting
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_a_range_from_0_hz_drawn_on_a_log_axis_starts_at_the_axis_s_own_low_end
 - テスト: `src/test/figureRequests.test.ts` › the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frequency axis button draws the row's spectrogram on a linear axis and back on a log one, the same STFT levels (R18)

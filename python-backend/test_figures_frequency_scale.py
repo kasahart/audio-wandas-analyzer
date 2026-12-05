@@ -134,3 +134,33 @@ def test_the_setting_changes_the_axis_only_never_the_values() -> None:
 def test_a_spec_with_another_frequency_scale_is_refused() -> None:
     with pytest.raises(SpecError, match="frequencyScale"):
         parse_spec(_spec("lines", ["a"], "mel"))
+
+
+@pytest.mark.parametrize("kind", ["lines", "image"])
+def test_a_range_from_0_hz_drawn_on_a_log_axis_starts_at_the_axis_s_own_low_end(kind: str) -> None:
+    """A range typed or zoomed from 0 Hz on a linear axis (or a row zoomed with its low edge kept) has no place on a
+    log axis: the 0 counts as not specified, the high end is kept (R18)."""
+    if kind == "lines":
+        spec, view = _spec("lines", ["a"], "log"), {"x": [0.0, 4000.0], "lanes": []}
+        answers: dict[str, Any] = {"a": _line("a", "linear")}
+    else:
+        spec, view = _spec("image", ["s"], "log"), {"lanes": [{"lane": "s", "y": [0.0, 4000.0]}]}
+        answers = {"s": _image("s", "linear")}
+    service = FigureService(Source(answers), CombineOps())
+    heights = [{"lane": "s", "height": 120}] if kind == "image" else []
+    picture = service.draw(
+        {
+            "figureId": "f",
+            "generation": 1,
+            "requestNumber": 1,
+            "spec": spec,
+            "view": view,
+            "width": 600,
+            "height": 240,
+            **({"laneHeights": heights} if heights else {}),
+        }
+    )
+    assert picture["status"] == "picture", picture
+    (lane,) = picture["lanes"]
+    ends = lane["range"]["x" if kind == "lines" else "y"]
+    assert ends == pytest.approx([20.0, 4000.0])
