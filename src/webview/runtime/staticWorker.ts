@@ -98,10 +98,15 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             deps.crashed();
         };
     }
+    /**
+     * Commands that need no selected file, so they may start a Worker: a load, the limits, and the recording strip's
+     * picture (a take can run after a Clear stopped the Worker, with nothing loaded, #874).
+     */
+    const STARTS_A_WORKER: ReadonlySet<WorkerCommand> = new Set<WorkerCommand>(['load', 'limits', 'live']);
     /** Every success reply is checked before it settles: the shared commands by the native validator, the Worker's own by theirs. */
     function send<K extends WorkerCommand>(command: WorkerRequest<K>, bytes?: ArrayBuffer, forcedRequestId?: string): Promise<WorkerResult<K>> {
         if (!worker) {
-            if (command.cmd !== 'load' && command.cmd !== 'limits') throw new Error('No selected source; choose the file again.');
+            if (!STARTS_A_WORKER.has(command.cmd)) throw new Error('No selected source; choose the file again.');
             worker = startWorker();
         }
         const target = worker;
