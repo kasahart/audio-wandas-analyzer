@@ -105,7 +105,7 @@ export interface FigureAnswers {
      */
     column(column: FigureColumn): void;
     readonly computations: LongComputations;
-    /** How every Figure draws a frequency axis (the page's one display setting; log until set). */
+    /** How every Figure draws a frequency axis (the page's one display setting; linear until set). */
     frequencyScale(): FrequencyScale;
     /** A new setting: every Figure draws again with it. */
     setFrequencyScale(scale: FrequencyScale): void;
@@ -135,7 +135,7 @@ export const BUSY_WAIT_MS = 400;
 const COMMAND: Record<RequestKind, FigureCommand> = { draw: 'figure-draw', read: 'figure-read', clickRead: 'figure-read', export: 'figure-export', count: 'figure-count' };
 
 /** The page's figure requests: one per webview, shared by every Figure on it. */
-export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); }, initialScale: FrequencyScale = 'log'): FigureAnswers {
+export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); }, initialScale: FrequencyScale = 'linear'): FigureAnswers {
     let figures = 0, ids = 0;
     let scale: FrequencyScale = initialScale;
     const scaleListeners = new Set<() => void>();

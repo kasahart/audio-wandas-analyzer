@@ -45,15 +45,23 @@ const rowZoomed = async (page: Page, lane: string): Promise<boolean> => { const 
 
 // ── The spectrum overlay on the new path: one Figure (src/webview/figure/), its overlay and Δ lanes ──
 const FIGURE = '[data-stage-figure] canvas[data-figure]';
-type FigureSeen = { waiting: boolean; mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; part: { x: { start: number; end: number } } | null }> };
+type FigureSeen = { waiting: boolean; mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; part: { x: { start: number; end: number } } | null; lines?: Array<{ points: Array<[number, number] | null> }> }> };
 /** What the overlay's Figure drew and reads now (its inspection, src/webview/figure/figure.ts). */
 const figureSeen = (page: Page): Promise<FigureSeen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => FigureSeen }).__figureInspect());
-/** The pointer on lane `lane` of the Figure, `across` and `down` its frame, once it has drawn, and the point it reads there. */
+/**
+ * The pointer on lane `lane` of the Figure, once it has drawn, and the point it reads there: on the drawn point nearest
+ * `across` of its frame and with a point after it for → to step to (where the line is, on a log or a linear frequency
+ * axis alike), else at `down` of its frame.
+ */
 async function hoverFigure(page: Page, lane: string, across: number, down = 0.5): Promise<NonNullable<FigureSeen['mark']>> {
     await expect.poll(async () => { const now = await figureSeen(page); return !now.waiting && now.lanes.some(item => item.id === lane); }, { timeout: 15_000 }).toBe(true);
-    const frame = (await figureSeen(page)).lanes.find(item => item.id === lane)!.frame;
+    const seen = (await figureSeen(page)).lanes.find(item => item.id === lane)!;
+    const frame = seen.frame;
+    const target = frame.left + frame.width * across;
+    const inside = (seen.lines ?? []).flatMap(line => line.points.slice(0, -1)).filter((point): point is [number, number] => !!point && point[0] > frame.left && point[0] < frame.left + frame.width && point[1] >= frame.top && point[1] <= frame.top + frame.height);
+    const near = inside.length ? inside.reduce((best, point) => (Math.abs(point[0] - target) < Math.abs(best[0] - target) ? point : best)) : null;
     const box = (await page.locator(FIGURE).boundingBox())!;
-    await page.mouse.move(box.x + frame.left + frame.width * across, box.y + frame.top + frame.height * down);
+    await page.mouse.move(box.x + (near ? near[0] : target), box.y + (near ? near[1] : frame.top + frame.height * down));
     await expect.poll(async () => (await figureSeen(page)).mark !== null, { timeout: 15_000 }).toBe(true);
     return (await figureSeen(page)).mark!;
 }
@@ -433,9 +441,10 @@ const ROWS: Row[] = [
             await page.setViewportSize({ width: 1280, height: 620 });
             await openTrigger(page, scanned!, 2);
             const wrapper = page.locator('#tracks-wrapper');
-            await hoverFigure(page, 'overlay', 0.5, 0.85);
-            const frame = (await figureSeen(page)).lanes[0].frame, first = (await page.locator(FIGURE).boundingBox())!;
-            const pointer = { x: first.x + frame.left + frame.width * 0.5, y: first.y + frame.top + frame.height * 0.85 };
+            const read = await hoverFigure(page, 'overlay', 0.5, 0.85);
+            const first = (await page.locator(FIGURE).boundingBox())!;
+            // The pointer is on the point read (hoverFigure puts it on a drawn point).
+            const pointer = { x: first.x + read.px, y: first.y + read.py };
             const slot = page.locator(FIGURE_READOUT);
             await expect(slot).toContainText(/\d/u);
             // Scrolled until the events' plot is off the pointer: the lanes under it (another Figure) or the page.

@@ -104,7 +104,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const browserHost = !!(window as { __AWA_HOST__?: unknown }).__AWA_HOST__;
     // The frequency axis (log or linear) is one setting for every Figure, kept with the view state.
     const persistedStore = new PersistedStateStore(vscode);
-    const savedScale = persistedStore.snapshot.frequencyScale ?? 'log';
+    const savedScale = persistedStore.snapshot.frequencyScale ?? 'linear';
     const figures = createFigureAnswers({ post: message => messaging.post(message), cancels: !browserHost, holdsReadsWhileComputing: browserHost }, undefined, undefined, savedScale);
     const longComputations = watchLongComputations(figures.computations);
     const messaging = new HostMessenger(vscode, window, message => longComputations.posted(message));

@@ -17,6 +17,20 @@ const FIGURE = '[data-stage-figure] canvas[data-figure]';
 /** What the overlay's Figure drew and reads now (its inspection, src/webview/figure/figure.ts). */
 const figureSeen = (page: Page): Promise<{ mark: unknown; box: unknown }> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { mark: unknown; box: unknown } }).__figureInspect());
 
+/**
+ * The page place of the overlay's drawn point nearest the middle of its first lane across (where its line is, on a
+ * log or a linear frequency axis alike, R18): a hover there reads a point.
+ */
+async function pointOnLine(page: Page): Promise<{ x: number; y: number }> {
+    const box = (await page.locator(FIGURE).boundingBox())!;
+    const lane = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { left: number; top: number; width: number; height: number }; lines: Array<{ points: Array<[number, number] | null> }> }> } }).__figureInspect().lanes[0]);
+    const { frame } = lane;
+    const middle = frame.left + frame.width / 2;
+    const inside = lane.lines.flatMap(line => line.points).filter((point): point is [number, number] => !!point && point[0] > frame.left && point[0] < frame.left + frame.width && point[1] > frame.top && point[1] < frame.top + frame.height);
+    const near = inside.reduce((best, point) => (Math.abs(point[0] - middle) < Math.abs(best[0] - middle) ? point : best));
+    return { x: box.x + near[0], y: box.y + near[1] };
+}
+
 /** Answers the last steps-mode scan as a host does: each file's scan result carrying `view` (shifted for the first file). */
 async function answer(page: Page, view: Record<string, unknown> = spectrum): Promise<Posted> {
     const request = (await stageScans(page)).at(-1)!;
@@ -436,7 +450,8 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     const frameOf = (): Promise<{ left: number; top: number; width: number; height: number } | undefined> => plot.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; lanes: Array<{ frame: { left: number; top: number; width: number; height: number } }> } }).__figureInspect().lanes[0]?.frame);
     await expect.poll(async () => !!(await frameOf())).toBe(true);
     const frame = (await frameOf())!;
-    const middle = { x: box.x + frame.left + frame.width / 2, y: box.y + frame.top + frame.height / 2 };
+    const middle = await pointOnLine(page);
+    expect(middle.x - box.x).toBeGreaterThan(frame.left);
     await page.mouse.move(middle.x, middle.y);
     await expect(page.locator('#hint-footer')).toHaveText(STR.compareHintPlot);
     // As on the spectrum overlay under the tracks: the line nearest the pointer drawn thicker, the cursor at its
@@ -473,11 +488,15 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     await page.mouse.dblclick(middle.x, box.y + box.height - 5);
     const popover = page.locator('[id$="range-popover"]:visible');
     await expect(popover).toHaveCount(1);
-    await popover.locator('input[id$="-range-min"]').fill('200');
-    await popover.locator('input[id$="-range-max"]').fill('2000');
+    // Its middle half, on the linear frequency axis the comparison starts on (R18).
+    const low = Number(await popover.locator('input[id$="-range-min"]').inputValue()), high = Number(await popover.locator('input[id$="-range-max"]').inputValue());
+    await popover.locator('input[id$="-range-min"]').fill(String(low + (high - low) * 0.25));
+    await popover.locator('input[id$="-range-max"]').fill(String(low + (high - low) * 0.75));
     await popover.locator('button[id$="-range-apply"]').click();
     await expect.poll(async () => { const [start, end] = (await root.getAttribute('data-x-window'))!.split('-').map(Number); return start > 0.1 && end < 0.9; }).toBe(true);
     await page.mouse.dblclick(middle.x, middle.y);
+    // Ctrl+wheel about the frame's middle: the window shrinks evenly on both sides.
+    await page.mouse.move(box.x + frame.left + frame.width / 2, box.y + frame.top + frame.height / 2);
     await page.keyboard.down('Control');
     await page.mouse.wheel(0, -100);
     await page.keyboard.up('Control');
@@ -722,7 +741,9 @@ test('the readout row above the comparison keeps the values whole at any width, 
         const row = page.locator('.track-stage-controls');
         const plot = page.locator(FIGURE);
         const before = (await plot.boundingBox())!;
-        await page.mouse.move(before.x + 52 + (before.width - 56) / 2, before.y + before.height / 2);
+        await expect.poll(async () => (await plot.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean } }).__figureInspect().waiting))).toBe(false);
+        const onLine = await pointOnLine(page);
+        await page.mouse.move(onLine.x, onLine.y);
         const readout = page.locator('.track-stage-controls [data-plot-readout]');
         await expect(readout).toHaveText(/ \/ [\d.]+ k?Hz \/ −?\d+\.\d dBFS$/);
         // The values end inside the row and the window (the canvas audit checks this in every test too); the row is above the plot.
