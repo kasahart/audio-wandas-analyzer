@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from services.backend_errors import InputError
+from services.recorder import recorder
 from transport.protocol_schema import COMMANDS as SCHEMA_COMMANDS
 from transport.protocol_schema import payload_violation
 
@@ -218,6 +219,28 @@ def handle_figure_count(_service: AnalysisService, command: Command) -> Mapping[
     return _figure(FIGURES.count, command)
 
 
+# Recording (services/recorder.py): input for the VS Code version, outside the analysis service.
+def handle_record_inputs(_service: AnalysisService, _command: Command) -> Mapping[str, object]:
+    return recorder().inputs()
+
+
+def handle_record_start(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    input_id = command.get("inputId")
+    return recorder().start(input_id if isinstance(input_id, str) else None)
+
+
+def handle_record_status(_service: AnalysisService, _command: Command) -> Mapping[str, object]:
+    return recorder().status()
+
+
+def handle_record_stop(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return recorder().stop(str(command["path"]), int(command["maxFrames"]))
+
+
+def handle_record_cancel(_service: AnalysisService, _command: Command) -> Mapping[str, object]:
+    return recorder().cancel()
+
+
 COMMANDS: dict[str, CommandHandler] = {
     "analyze": handle_analyze,
     "release-track-detail": handle_release_track_detail,
@@ -233,6 +256,11 @@ COMMANDS: dict[str, CommandHandler] = {
     "figure-export": handle_figure_export,
     "figure-release": handle_figure_release,
     "figure-count": handle_figure_count,
+    "record-inputs": handle_record_inputs,
+    "record-start": handle_record_start,
+    "record-status": handle_record_status,
+    "record-stop": handle_record_stop,
+    "record-cancel": handle_record_cancel,
 }
 
 

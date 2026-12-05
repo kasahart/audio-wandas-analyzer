@@ -16,6 +16,13 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'ChannelSummary.peakLevelDb': ['track-header.peak', 'analysis-report.export'],
     'ChannelSummary.rawPeakFullScale': ['track-header.peak', 'analysis-report.export'],
     'AnalysisResult.sampleRateHz': ['track-header.meta'],
+    // Recording (VS Code): the bar's clock, format and input-gain meter while a take runs, never an analysis value.
+    'RecordStartResult.rate': 'the open input\'s sample rate, shown on the recording bar as the take\'s format',
+    'RecordStartResult.channels': 'the open input\'s channels, shown on the recording bar as the take\'s format',
+    'RecordStatusResult.frames': 'the frames recorded so far: the recording bar\'s clock, and when the take stops at its limit',
+    'RecordStatusResult.channels': 'the channels recorded, for the recording bar\'s format and the longest take that fits',
+    'RecordStatusResult.peakDbfs': 'the recording bar\'s input peak meter, a guide to set the gain while recording; analysis levels come from wandas',
+    'RecordStopResult.frames': 'how many frames the saved take holds: its length in the message that says it was saved',
     'AnalysisResult.channelCount': ['track-header.meta'],
     'AnalysisResult.durationSeconds': ['time-ruler.ticks', 'analysis-report.export'],
     'AnalysisResult.sampleCount': 'the file\'s sample count; the webview does not read it',

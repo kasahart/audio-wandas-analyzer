@@ -4,6 +4,7 @@ import { isEntryRegion, type CompareScanMessage, type EntrySaveSessionMessage, t
 import type { BuildRecipePayload } from './backendProtocol';
 import { isFigureCancelMessage, isFigureRequestMessage, type FigureCancelMessage, type FigureRequestMessage } from './figureMessages';
 import { schemaViolation } from './schemaValidation';
+import { isRecordingRequestMessage, type RecordingRequestMessage } from './recordingMessages';
 import type {
     ComparisonPanelReadyMessage,
     RequestReanalyzeMessage,
@@ -71,7 +72,8 @@ export type PanelMessage =
     | FigureRequestMessage
     | FigureCancelMessage
     | SaveReportFolderMessage
-    | ConfigureCalibrationMessage;
+    | ConfigureCalibrationMessage
+    | RecordingRequestMessage;
 
 function hasType(value: unknown, type: string): boolean {
     return !!value && typeof value === 'object' && (value as { type?: unknown }).type === type;
@@ -186,6 +188,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         case 'figure-cancel': return isFigureCancelMessage(value) ? value : undefined;
         case 'save-report-folder': return isSaveReportFolderMessage(value) ? value : undefined;
         case 'configure-calibration': return isConfigureCalibrationMessage(value) ? value : undefined;
+        case 'recording': return isRecordingRequestMessage(value) ? value : undefined;
         case 'show-info': {
             const message = (value as { message?: unknown }).message;
             return typeof message === 'string' ? { type: 'show-info', message } : undefined;

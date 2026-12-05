@@ -23,6 +23,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
+import { RecordingHost } from './recordingHost';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { PanelMessage } from '../shared/protocol/panelMessages';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../shared/session/comparisonSessionController';
@@ -59,7 +60,8 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'scan'
     | 'figure'
     | 'abandonRequests'
-    | 'calibrationFor'> {}
+    | 'calibrationFor'
+    | 'record'> {}
 
 export interface PanelAnalysis {
     analyzeFiles: AnalysisOrchestrator['analyzeFiles'];
@@ -163,7 +165,8 @@ const defaultHost: PanelControllerHost = {
 export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>;
 
 /** The Python environment status a panel shows, and its change events. */
-export type PanelPythonEnvironment = Pick<PythonEnvironment, 'getCurrentPythonEnvironmentState' | 'onDidChangePythonEnvironmentState'>;
+export type PanelPythonEnvironment = Pick<PythonEnvironment, 'getCurrentPythonEnvironmentState' | 'onDidChangePythonEnvironmentState'>
+    & Partial<Pick<PythonEnvironment, 'installOptionalPackage' | 'interpreterLabel'>>;
 
 /**
  * A file's version as the stored scans are kept under, as the backend's file_version knows it (size, ns mtime, ns ctime,
@@ -195,6 +198,8 @@ export class PanelController implements vscode.Disposable {
     private readonly calibrationChangeDisposable: vscode.Disposable;
     /** Each panel's watched folders (the folders of every file it may name), so a file rewritten on disk is told. */
     private readonly watchers = new WeakMap<PanelSession<PanelHandle>, Map<string, vscode.Disposable>>();
+    /** Each panel's recording (recordingHost.ts): a take still open when the panel closes is dropped. */
+    private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
 
     constructor(
         private readonly context: SpectrogramSettingsContext & { extensionUri: vscode.Uri; storageUri?: vscode.Uri; globalStorageUri?: vscode.Uri },
@@ -439,6 +444,7 @@ export class PanelController implements vscode.Disposable {
             this.postPythonEnvironmentState(session, state);
         }));
         panel.onDidDispose(() => {
+            void this.recordings.get(session)?.cancel().catch(() => undefined);
             this.disposeWatchers(session);
             session.dispose();
             this.sessions.delete(panel);
@@ -484,6 +490,7 @@ export class PanelController implements vscode.Disposable {
                 if (result) { await this.calibration.configureTrack(result); }
             },
             panelReady: (message) => this.handlePanelReady(session, message),
+            recording: (message) => this.recordingOf(session).handle(message),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {
@@ -529,6 +536,30 @@ export class PanelController implements vscode.Disposable {
                 write: (key, value) => (this.folderStore && isFolderKey(key) ? this.folderStore.write(key, value) : this.context.workspaceState.update(key, value)),
             },
         };
+    }
+
+    private recordingOf(session: PanelSession<PanelHandle>): RecordingHost {
+        let recording = this.recordings.get(session);
+        if (recording) return recording;
+        recording = new RecordingHost({
+            backend: this.backend,
+            strings: () => this.strings(),
+            pythonLabel: () => this.pythonEnvironment.interpreterLabel?.() ?? 'Python',
+            offerInstall: async (message, install) => {
+                const answer = await vscode.window.showWarningMessage(message, install);
+                if (answer !== install || !this.pythonEnvironment.installOptionalPackage) return;
+                if (await this.pythonEnvironment.installOptionalPackage('sounddevice')) this.host.showInformation(this.strings().pyInstallSucceeded);
+            },
+            showWarning: (message) => { void vscode.window.showWarningMessage(message); },
+            folder: () => session.directorySelection?.rootPath,
+            saveAs: async (name) => (await vscode.window.showSaveDialog({
+                defaultUri: vscode.Uri.file(name), filters: { WAV: ['wav'] }, saveLabel: this.strings().recordingSaveLabel,
+            }))?.fsPath,
+            exists: async (filePath) => fs.access(filePath).then(() => true, () => false),
+            addFile: (filePath) => this.addFiles(session, [filePath]),
+        });
+        this.recordings.set(session, recording);
+        return recording;
     }
 
     /** The webview names files by path; only the ones this panel listed or shows may reach the disk or the backend. */

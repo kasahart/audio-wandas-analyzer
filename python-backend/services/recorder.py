@@ -1,0 +1,245 @@
+"""Recording from a microphone in the VS Code version (the webview is given no microphone there).
+
+The panel's recording bar and every rule of a take live in the webview (``recordingSession.ts``); this is only the
+VS Code version's input, behind the ``record-*`` commands: list the inputs, open one at its own sample rate with no
+processing, report what arrived (frames and the peak since the last ask, for the bar's meter), and keep the take as
+a 32-bit float WAV (``recording_wav.py``) or drop it.
+
+Recording is input, not an analysis: nothing here is a numeric answer, and wandas is not involved until the file is
+opened like any other. python-sounddevice (PortAudio) is optional: analysis never needs it, so ``inputs()`` says
+what is missing instead of failing, and the host offers to install it.
+
+PortAudio calls ``_callback`` on its own thread: it only copies the block onto a queue and counts it. A thread of
+our own ("awa-recording") writes the blocks to a temporary file, so a long take is not held in memory and the
+callback never waits on a disk. The backend's request pipe is not the process's standard input any more
+(``backend_server._request_stream``), so PortAudio's thread cannot hang on it on Windows.
+"""
+
+from __future__ import annotations
+
+import importlib
+import math
+import queue
+import tempfile
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import numpy as np
+
+from services.backend_errors import InputError
+from services.recording_wav import write_float_wav
+
+_MAX_CHANNELS = 2
+
+
+def _import_sounddevice() -> ModuleType:
+    importlib.invalidate_caches()  # installed while the backend runs: look again
+    return importlib.import_module("sounddevice")
+
+
+def missing_package(load: Callable[[], ModuleType] = _import_sounddevice) -> str | None:
+    """'sounddevice' when the package is not installed, 'portaudio' when it is but the PortAudio library is not
+    (Ubuntu: ``sudo apt install libportaudio2``), else None."""
+    try:
+        load()
+    except ImportError:
+        return "sounddevice"
+    except OSError:
+        return "portaudio"
+    return None
+
+
+def _device_id(device: dict[str, Any], hostapis: Any) -> str:
+    # By name, not index: PortAudio renumbers the devices when one is plugged in or out.
+    hostapi = hostapis[device["hostapi"]]["name"] if hostapis is not None else ""
+    return f"{hostapi}/{device['name']}"
+
+
+class _Take:
+    def __init__(self, stream: Any, rate: int, channels: int, input_id: str) -> None:
+        self.stream = stream
+        self.rate = rate
+        self.channels = channels
+        self.input_id = input_id
+        self.blocks: queue.Queue[np.ndarray | None] = queue.Queue()
+        self.lock = threading.Lock()
+        self.frames = 0
+        self.peak = 0.0
+        self.raw = tempfile.NamedTemporaryFile(prefix="awa-recording-", suffix=".f32", delete=False)  # noqa: SIM115
+        self.writer = threading.Thread(target=self._write, name="awa-recording", daemon=True)
+        self.writer.start()
+
+    def _write(self) -> None:
+        while (block := self.blocks.get()) is not None:
+            self.raw.write(np.ascontiguousarray(block, dtype="<f4").tobytes())
+
+    def callback(self, indata: np.ndarray, frames: int, _time: object, _status: object) -> None:
+        block = np.array(indata[:, : self.channels], dtype=np.float32, copy=True)
+        peak = float(np.max(np.abs(block))) if block.size else 0.0
+        with self.lock:
+            self.frames += frames
+            self.peak = max(self.peak, peak)
+        self.blocks.put(block)
+
+    def close(self) -> None:
+        """Stops the input and the writer; the raw file stays until ``discard_raw``."""
+        try:
+            self.stream.stop()
+        finally:
+            self.stream.close()
+            self.blocks.put(None)
+            self.writer.join()
+            self.raw.flush()
+
+    def discard_raw(self) -> None:
+        self.raw.close()
+        Path(self.raw.name).unlink(missing_ok=True)
+
+
+class Recorder:
+    """At most one take at a time, for the one backend process."""
+
+    def __init__(self, load: Callable[[], ModuleType] = _import_sounddevice) -> None:
+        self._load = load
+        self._take: _Take | None = None
+        self._lock = threading.Lock()
+
+    def _sounddevice(self) -> ModuleType:
+        missing = missing_package(self._load)
+        if missing is not None:
+            raise InputError(f"recording needs {missing}")
+        return self._load()
+
+    def inputs(self) -> dict[str, object]:
+        missing = missing_package(self._load)
+        if missing is not None:
+            return {"missing": missing, "inputs": []}
+        sd = self._load()
+        hostapis = sd.query_hostapis()
+        devices = [dict(device, index=index) for index, device in enumerate(sd.query_devices())]
+        default_index = sd.default.device[0] if isinstance(sd.default.device, (list, tuple)) else sd.default.device
+        listed: list[dict[str, str]] = []
+        default_id: str | None = None
+        for device in devices:
+            if int(device.get("max_input_channels", 0)) < 1:
+                continue
+            device_id = _device_id(device, hostapis)
+            if any(item["id"] == device_id for item in listed):
+                continue
+            label = f"{device['name']} ({hostapis[device['hostapi']]['name']})"
+            listed.append({"id": device_id, "label": label})
+            if device["index"] == default_index:
+                default_id = device_id
+        return {"inputs": listed, **({"defaultId": default_id} if default_id else {})}
+
+    def start(self, input_id: str | None) -> dict[str, object]:
+        sd = self._sounddevice()
+        with self._lock:
+            if self._take is not None:
+                self._drop(self._take)
+                self._take = None
+            hostapis = sd.query_hostapis()
+            devices = list(enumerate(sd.query_devices()))
+            chosen = next(
+                (
+                    (index, device)
+                    for index, device in devices
+                    if input_id is not None
+                    and int(device.get("max_input_channels", 0)) > 0
+                    and _device_id(device, hostapis) == input_id
+                ),
+                None,
+            )
+            if chosen is None:
+                # The input chosen last time is gone (unplugged): the default input instead.
+                index = sd.default.device[0] if isinstance(sd.default.device, (list, tuple)) else sd.default.device
+                if index is None or index < 0:
+                    raise InputError("no microphone input was found")
+                chosen = (index, sd.query_devices(index))
+            index, device = chosen
+            channels = max(1, min(_MAX_CHANNELS, int(device["max_input_channels"])))
+            rate = int(round(float(device["default_samplerate"])))
+            holder: dict[str, _Take] = {}
+            stream = sd.InputStream(
+                device=index,
+                channels=channels,
+                samplerate=rate,
+                dtype="float32",
+                callback=lambda indata, frames, time, status: holder["take"].callback(indata, frames, time, status),
+            )
+            take = _Take(stream, rate, channels, _device_id(device, hostapis))
+            holder["take"] = take
+            try:
+                stream.start()
+            except Exception:
+                self._drop(take)
+                raise
+            self._take = take
+            return {"rate": rate, "channels": channels, "inputId": take.input_id}
+
+    def status(self) -> dict[str, object]:
+        take = self._current()
+        with take.lock:
+            frames, peak = take.frames, take.peak
+            take.peak = 0.0
+        return {
+            "frames": frames,
+            "channels": take.channels,
+            "peakDbfs": 20 * math.log10(peak) if peak > 0 else None,
+        }
+
+    def stop(self, path: str, max_frames: int) -> dict[str, object]:
+        """Ends the take and writes at most ``max_frames`` frames of it to ``path``, which must not exist yet."""
+        with self._lock:
+            take = self._current()
+            self._take = None
+        try:
+            take.close()
+            with take.lock:
+                frames = min(take.frames, max_frames)
+            if frames == 0:
+                return {"frames": 0}
+            target = Path(path)
+            with open(take.raw.name, "rb") as raw, target.open("xb") as out:
+                write_float_wav(out, raw, frames, take.channels, take.rate)
+            return {"frames": frames}
+        finally:
+            take.discard_raw()
+
+    def cancel(self) -> dict[str, object]:
+        with self._lock:
+            take, self._take = self._take, None
+        if take is not None:
+            self._drop(take)
+        return {"cancelled": take is not None}
+
+    def _current(self) -> _Take:
+        take = self._take
+        if take is None:
+            raise InputError("no recording is running")
+        return take
+
+    @staticmethod
+    def _drop(take: _Take) -> None:
+        try:
+            take.close()
+        finally:
+            take.discard_raw()
+
+
+RECORDER = Recorder()
+
+
+def reset_for_tests(load: Callable[[], ModuleType]) -> Recorder:
+    """A fresh recorder on ``load`` (a stand-in sounddevice); the module's own is cancelled first."""
+    global RECORDER
+    RECORDER.cancel()
+    RECORDER = Recorder(load)
+    return RECORDER
+
+
+def recorder() -> Recorder:
+    return RECORDER

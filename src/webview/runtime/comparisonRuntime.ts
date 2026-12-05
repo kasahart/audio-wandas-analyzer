@@ -91,6 +91,8 @@ import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
 import { triggerAnchorDownload as downloadEntryCsv } from './exportDownloads';
 import { loopRegionClockText, ZOOM_IN_FACTOR } from './waveformInteraction';
+import { createPanelCapture } from './panelCapture';
+import { createRecordingSession } from './recordingSession';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import type { ComparisonBootstrap, ComparisonTrackState, CursorAnswers, LazyRequestState, LoopRegion, PersistedWebviewState, TestAction, TrackFileView, TrackId, TrackRuntimeState } from './types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
@@ -156,6 +158,24 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         el.textContent = '';
         requestAnimationFrame(function () { el.textContent = msg; });
     }
+    /**
+     * Recording in the VS Code version: the same bar and rules as the browser version (recordingSession.ts), with the
+     * extension recording through the Python backend (panelCapture.ts). Offered where the page lists a folder; the
+     * browser host brings its own (`startRecording`). What a take came to is shown as a notification too, since the
+     * VS Code panel has no status line of its own.
+     */
+    const panelRecording = !browserHost && typeof vscode.startRecording !== 'function' && hasPythonEnvironmentPicker
+        ? (() => {
+            const say = (text: string): void => { announce(text); messaging.post({ type: 'show-info', message: text }); };
+            const port = createPanelCapture({ window, strings: STR, post: message => messaging.post(message), announce: say });
+            messaging.onMessage(message => { if (message.type === 'recording-result') port.receive(message); });
+            const kept = new Map<string, unknown>();
+            return createRecordingSession({
+                window, document, strings: STR, port, announce: say,
+                readSaved: key => kept.get(key), save: (key, value) => { kept.set(key, value); },
+            });
+        })()
+        : undefined;
     // ── Runtime state ──
     const layout = new LayoutSettings(persistedWebviewState, persistWebviewState);
     const spectrogramSettings = new SpectrogramSettingsStore(state.spectrogramSettings);
@@ -1624,7 +1644,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             isEmpty: !selection.listedCount,
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
-            record: typeof vscode.startRecording === 'function',
+            record: typeof vscode.startRecording === 'function' || !!panelRecording,
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -2394,7 +2414,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return true;
         }
         if (action === 'record-audio') {
-            vscode.startRecording?.();
+            if (vscode.startRecording) vscode.startRecording(); else panelRecording?.start();
             return true;
         }
         if (action === 'toggle-selection-sidebar') {

@@ -34,6 +34,14 @@ export interface UiStrings {
     recordingStop: string;
     recordingCancel: string;
     recordingAdded: string;
+    /** VS Code: the take was saved into the opened folder ({path}) and added. */
+    recordingSaved: string;
+    recordingLimitReachedFile: string;
+    recordingNeedsSounddevice: string;
+    recordingNeedsPortAudio: string;
+    recordingInstall: string;
+    recordingNotSaved: string;
+    recordingSaveLabel: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -903,6 +911,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStop: '■ Stop and add',
         recordingCancel: 'Cancel',
         recordingAdded: 'Recorded {name} ({time}) and downloaded it.',
+        recordingSaved: 'Recorded {name} ({time}) and saved it as {path}.',
+        recordingLimitReachedFile: 'The recording reached the largest WAV file (4 GiB) and stopped. ',
+        recordingNeedsSounddevice: 'Recording needs the Python package sounddevice in {command}. Analysis does not need it.',
+        recordingNeedsPortAudio: 'Recording needs the PortAudio library, which sounddevice uses. On Ubuntu: sudo apt install libportaudio2',
+        recordingInstall: 'Install sounddevice',
+        recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
+        recordingSaveLabel: 'Save recording',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -1709,6 +1724,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStop: '■ 止めて一覧に入れる',
         recordingCancel: '取り消し',
         recordingAdded: '{name} ({time}) を録音し、ダウンロードに保存しました。',
+        recordingSaved: '{name} ({time}) を録音し、{path} に保存しました。',
+        recordingLimitReachedFile: 'WAV ファイルの大きさの上限 (4 GiB) に達したので録音を止めました。',
+        recordingNeedsSounddevice: '録音には {command} に Python パッケージ sounddevice が要ります。解析には要りません。',
+        recordingNeedsPortAudio: '録音には sounddevice が使う PortAudio ライブラリが要ります。Ubuntu では sudo apt install libportaudio2 で入ります。',
+        recordingInstall: 'sounddevice を入れる',
+        recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
+        recordingSaveLabel: '録音を保存',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',

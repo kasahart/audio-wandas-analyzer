@@ -825,6 +825,22 @@ export class PythonEnvironment implements vscode.Disposable {
         void this.showProblem('error', message, ['show-log', 'select'], statusBarItem);
     }
 
+    /**
+     * Installs an optional package (one analysis never needs, such as sounddevice for recording) into the interpreter
+     * in use, with the same progress and log as the required ones. Whether it went in; a failure is shown with the log.
+     */
+    async installOptionalPackage(requirement: string): Promise<boolean> {
+        try {
+            await this.installPackages(this.interpreterInUse(), [requirement]);
+            return true;
+        } catch (error) {
+            const message = error instanceof SetupError ? error.message : strings().pyInstallFailed;
+            if (!(error instanceof SetupError)) this.pythonSetupLog().appendLine(error instanceof Error ? error.message : String(error));
+            void vscode.window.showErrorMessage(message);
+            return false;
+        }
+    }
+
     private async installPackages(python: PythonInvocation, packages: string[]): Promise<void> {
         const resolved = resolveConfiguredInvocation(python);
         const pythonCommand = invocationText(python);

@@ -10,6 +10,7 @@ import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEnt
 import { backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
 import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
 import type { FigureResultMessage } from '../protocol/figureMessages';
+import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
 import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
 
@@ -27,7 +28,8 @@ export type SessionPublication =
     | EntryPublication
     | EntryProbePublication
     | ComparePublication
-    | FigureResultMessage;
+    | FigureResultMessage
+    | RecordingResultMessage;
 
 export type PairSpectrumPublication =
     /** The pair figure's answers kept by key (asked by a `request-pair-spectrum`); a failure is a `pair-spectrum-error`. */
@@ -104,6 +106,11 @@ export interface ComparisonSessionPorts {
     entry?: EntryScanPorts;
     /** A track's calibration button; the Web version has no calibration and routes it to `unsupported`. */
     configureCalibration?(message: ConfigureCalibrationMessage): Promise<void>;
+    /**
+     * One step of a recording (the VS Code version records through the backend; the browser version records in the
+     * page and never sends these). Throws with a sentence for the person when the step fails.
+     */
+    recording?(message: RecordingRequestMessage): Promise<RecordingValues[RecordingRequestMessage['op']]>;
 }
 
 // Synchronous ports keep the message pipeline synchronous: a host that stores settings in memory and
@@ -219,10 +226,29 @@ export class ComparisonSessionController {
                     if (this.ports.configureCalibration) await this.ports.configureCalibration(message);
                     else this.ports.unsupported(message.type);
                     return;
+                case 'recording': await this.recording(message); return;
             }
         } catch (error) {
             if (scope.isCurrent()) this.ports.showError(this.reasonOf(error));
         }
+    }
+
+    /** A recording step always gets its reply, so the webview's take never waits for nothing. */
+    private async recording(message: RecordingRequestMessage): Promise<void> {
+        const { requestId } = message;
+        let reply: RecordingResultMessage;
+        if (!this.ports.recording) {
+            this.ports.unsupported(message.type);
+            reply = { type: 'recording-result', requestId, error: 'Recording is not available here' };
+        } else {
+            try {
+                reply = { type: 'recording-result', requestId, value: await this.ports.recording(message) };
+            } catch (error) {
+                reply = { type: 'recording-result', requestId, error: this.reasonOf(error) };
+            }
+        }
+        const pending = this.ports.publish(reply);
+        if (thenable(pending)) await pending;
     }
 
     private async reanalyze(settings: SpectrogramSettings, scope: SessionScope): Promise<void> {

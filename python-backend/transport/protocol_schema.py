@@ -1302,6 +1302,64 @@ DEFINITIONS: dict[str, Schema] = {
             "requestIds": {"type": "array", "items": {"type": "string"}},
         },
     },
+    # Recording from a microphone in the VS Code version (services/recorder.py); the browser version records in the
+    # page. ``missing`` says what to install first: the sounddevice package, or the PortAudio library under it.
+    "RecordInputsPayload": {"type": "object", "properties": {}},
+    "RecordInputsResult": {
+        "type": "object",
+        "required": ["inputs"],
+        "properties": {
+            "missing": {"type": "string", "enum": ["sounddevice", "portaudio"]},
+            "inputs": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["id", "label"],
+                    "properties": {"id": {"type": "string"}, "label": {"type": "string"}},
+                },
+            },
+            "defaultId": {"type": "string"},
+        },
+    },
+    "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
+    "RecordStartResult": {
+        "type": "object",
+        "required": ["rate", "channels", "inputId"],
+        "properties": {
+            "rate": {"type": "integer", "minimum": 1},
+            "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+            "inputId": {"type": "string"},
+        },
+    },
+    "RecordStatusPayload": {"type": "object", "properties": {}},
+    # What arrived so far; ``peakDbfs`` is the largest sample since the last ask (null: silence), a guide for the
+    # input gain on the bar's meter, not an analysis value.
+    "RecordStatusResult": {
+        "type": "object",
+        "required": ["frames", "channels", "peakDbfs"],
+        "properties": {
+            "frames": {"type": "integer", "minimum": 0},
+            "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+            "peakDbfs": {"anyOf": [{"type": "number"}, _NULL]},
+        },
+    },
+    # Ends the take and writes at most ``maxFrames`` frames of it to ``path`` (which must not exist yet).
+    "RecordStopPayload": {
+        "type": "object",
+        "required": ["path", "maxFrames"],
+        "properties": {"path": {"type": "string"}, "maxFrames": {"type": "integer", "minimum": 0}},
+    },
+    "RecordStopResult": {
+        "type": "object",
+        "required": ["frames"],
+        "properties": {"frames": {"type": "integer", "minimum": 0}},
+    },
+    "RecordCancelPayload": {"type": "object", "properties": {}},
+    "RecordCancelResult": {
+        "type": "object",
+        "required": ["cancelled"],
+        "properties": {"cancelled": {"type": "boolean"}},
+    },
     # browser_service.browser_limits(); bounded so a skewed Worker cannot disable the host's pre-checks.
     "BrowserLimits": {
         "type": "object",
@@ -1348,6 +1406,11 @@ COMMANDS: dict[str, dict[str, str]] = {
     "figure-export": {"payload": "FigureExportPayload", "result": "FigureExportResult"},
     "figure-release": {"payload": "FigureReleasePayload", "result": "FigureReleaseResult"},
     "figure-count": {"payload": "FigureCountPayload", "result": "FigureCountResult"},
+    "record-inputs": {"payload": "RecordInputsPayload", "result": "RecordInputsResult"},
+    "record-start": {"payload": "RecordStartPayload", "result": "RecordStartResult"},
+    "record-status": {"payload": "RecordStatusPayload", "result": "RecordStatusResult"},
+    "record-stop": {"payload": "RecordStopPayload", "result": "RecordStopResult"},
+    "record-cancel": {"payload": "RecordCancelPayload", "result": "RecordCancelResult"},
 }
 
 

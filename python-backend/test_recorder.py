@@ -1,0 +1,171 @@
+"""Recording in the VS Code version (services/recorder.py) on a stand-in sounddevice: what opens, what is kept, and
+that every way out releases the input."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from services import recorder as recorder_module
+from services.backend_errors import InputError
+from services.recorder import Recorder, missing_package
+
+RATE = 48000
+
+
+class _Stream:
+    def __init__(self, device: int, channels: int, samplerate: int, dtype: str, callback: Any) -> None:
+        self.device, self.channels, self.samplerate, self.callback = device, channels, samplerate, callback
+        self.started = self.stopped = self.closed = False
+        assert dtype == "float32"
+
+    def start(self) -> None:
+        self.started = True
+
+    def stop(self) -> None:
+        self.stopped = True
+
+    def close(self) -> None:
+        self.closed = True
+
+    def feed(self, seconds: float, value: float, channels: int = 2) -> None:
+        """PortAudio's thread delivering a block (the device may deliver more channels than asked: cut to them)."""
+        frames = int(RATE * seconds)
+        thread = threading.Thread(
+            target=self.callback, args=(np.full((frames, channels), value, dtype=np.float32), frames, None, None)
+        )
+        thread.start()
+        thread.join()
+
+
+def _sounddevice(devices: list[dict[str, Any]] | None = None, default: int = 1) -> tuple[ModuleType, list[_Stream]]:
+    streams: list[_Stream] = []
+    listed = devices or [
+        {"name": "Speakers", "hostapi": 0, "max_input_channels": 0, "default_samplerate": 48000.0},
+        {"name": "Mic", "hostapi": 0, "max_input_channels": 2, "default_samplerate": float(RATE)},
+        {"name": "Interface", "hostapi": 0, "max_input_channels": 8, "default_samplerate": 96000.0},
+    ]
+    module = ModuleType("sounddevice")
+
+    def make(**kwargs: Any) -> _Stream:
+        stream = _Stream(**kwargs)
+        streams.append(stream)
+        return stream
+
+    module.__dict__.update(
+        query_devices=lambda index=None: listed if index is None else listed[index],
+        query_hostapis=lambda: [{"name": "ALSA"}],
+        default=SimpleNamespace(device=[default, 0]),
+        InputStream=make,
+    )
+    return module, streams
+
+
+def test_what_is_missing_is_named_not_raised() -> None:
+    def no_package() -> ModuleType:
+        raise ModuleNotFoundError("No module named 'sounddevice'")
+
+    def no_portaudio() -> ModuleType:
+        raise OSError("PortAudio library not found")
+
+    assert missing_package(no_package) == "sounddevice"
+    assert missing_package(no_portaudio) == "portaudio", "Ubuntu: sudo apt install libportaudio2"
+    assert Recorder(no_portaudio).inputs() == {"missing": "portaudio", "inputs": []}
+    with pytest.raises(InputError):
+        Recorder(no_package).start(None)
+
+
+def test_inputs_lists_only_devices_with_input_channels_and_names_the_default() -> None:
+    module, _ = _sounddevice()
+    listed = Recorder(lambda: module).inputs()
+    assert listed == {
+        "inputs": [{"id": "ALSA/Mic", "label": "Mic (ALSA)"}, {"id": "ALSA/Interface", "label": "Interface (ALSA)"}],
+        "defaultId": "ALSA/Mic",
+    }
+
+
+def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    assert recorder.start("ALSA/Interface") == {"rate": 96000, "channels": 2, "inputId": "ALSA/Interface"}
+    recorder.cancel()
+    assert recorder.start("ALSA/Mic") == {"rate": RATE, "channels": 2, "inputId": "ALSA/Mic"}
+    stream = streams[-1]
+    stream.feed(1.0, 0.5)
+    status = recorder.status()
+    assert status["frames"] == RATE and status["channels"] == 2
+    assert status["peakDbfs"] == pytest.approx(20 * np.log10(0.5))
+    assert recorder.status()["peakDbfs"] is None, "the peak is the one since the last ask"
+    stream.feed(1.0, -0.25)
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(str(target), int(RATE * 1.5)) == {"frames": int(RATE * 1.5)}
+    assert stream.stopped and stream.closed, "Fix: recorder.py stop closes the stream"
+    samples, rate = sf.read(target, dtype="float32")
+    assert rate == RATE and samples.shape == (int(RATE * 1.5), 2)
+    assert sf.info(target).subtype == "FLOAT"
+    np.testing.assert_array_equal(samples[:RATE], 0.5)
+    np.testing.assert_array_equal(samples[RATE:], -0.25)
+    assert not any(thread.name == "awa-recording" for thread in threading.enumerate())
+
+
+def test_cancel_and_a_new_start_release_the_input_and_leave_no_file(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    recorder.start(None)
+    streams[0].feed(0.1, 0.1)
+    raw = Path(recorder._current().raw.name)
+    recorder.start(None)
+    assert streams[0].closed, "a second start releases the first input"
+    assert not raw.exists(), "and drops its samples"
+    assert recorder.cancel() == {"cancelled": True}
+    assert streams[1].closed
+    assert recorder.cancel() == {"cancelled": False}
+    with pytest.raises(InputError):
+        recorder.status()
+
+
+def test_an_input_that_is_gone_falls_back_to_the_default_and_an_existing_file_is_never_overwritten(
+    tmp_path: Path,
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    assert recorder.start("ALSA/Unplugged")["inputId"] == "ALSA/Mic"
+    streams[0].feed(0.1, 0.1)
+    target = tmp_path / "rec.wav"
+    target.write_bytes(b"mine")
+    with pytest.raises(FileExistsError):
+        recorder.stop(str(target), RATE)
+    assert target.read_bytes() == b"mine"
+    assert streams[0].closed
+
+
+def test_a_stream_that_fails_to_start_is_released() -> None:
+    module, streams = _sounddevice()
+
+    def broken(**kwargs: Any) -> _Stream:
+        stream = _Stream(**kwargs)
+        streams.append(stream)
+
+        def refuse() -> None:
+            raise RuntimeError("Device unavailable")
+
+        stream.start = refuse  # type: ignore[method-assign]
+        return stream
+
+    module.InputStream = broken  # type: ignore[attr-defined]
+    recorder = Recorder(lambda: module)
+    with pytest.raises(RuntimeError):
+        recorder.start(None)
+    assert streams[0].closed
+    with pytest.raises(InputError):
+        recorder.status()
+
+
+def test_the_backend_has_one_recorder() -> None:
+    assert isinstance(recorder_module.recorder(), Recorder)

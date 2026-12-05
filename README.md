@@ -52,6 +52,8 @@ If that button does not appear (an untrusted workspace, or a `.venv` already the
 pip install "wandas[psychoacoustic,effects]>=0.14.0,<0.15.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
 ```
 
+Recording from a microphone (**● Record** in the folder view) also needs `sounddevice`, which analysis does not: **● Record** offers to install it, or run `pip install sounddevice`. On Ubuntu its PortAudio library comes from the system: `sudo apt install libportaudio2`.
+
 Files and folders can also be opened from the **Audio Analyzer** view in the Activity Bar (or by dropping them on it), or with **Audio Analyzer: Analyze File or Folder**.
 
 ## Reference

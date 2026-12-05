@@ -27,6 +27,16 @@ import type {
     FigureReleaseResult,
     PairAnswersPayload,
     PairAnswersResult,
+    RecordInputsPayload,
+    RecordInputsResult,
+    RecordStartPayload,
+    RecordStartResult,
+    RecordStatusPayload,
+    RecordStatusResult,
+    RecordStopPayload,
+    RecordStopResult,
+    RecordCancelPayload,
+    RecordCancelResult,
     RegionPeakPayload,
     RegionPeakResult,
     ReleaseTrackDetailPayload,
@@ -91,6 +101,12 @@ export interface BackendCommandMap {
     'figure-export': { payload: FigureExportPayload; result: FigureExportResult };
     'figure-release': { payload: FigureReleasePayload; result: FigureReleaseResult };
     'figure-count': { payload: FigureCountPayload; result: FigureCountResult };
+    // Recording in the VS Code version (python-backend/services/recorder.py); the browser version records in the page.
+    'record-inputs': { payload: RecordInputsPayload; result: RecordInputsResult };
+    'record-start': { payload: RecordStartPayload; result: RecordStartResult };
+    'record-status': { payload: RecordStatusPayload; result: RecordStatusResult };
+    'record-stop': { payload: RecordStopPayload; result: RecordStopResult };
+    'record-cancel': { payload: RecordCancelPayload; result: RecordCancelResult };
 }
 
 export const BACKEND_COMMANDS = [
@@ -108,9 +124,16 @@ export const BACKEND_COMMANDS = [
     'figure-export',
     'figure-release',
     'figure-count',
+    'record-inputs',
+    'record-start',
+    'record-status',
+    'record-stop',
+    'record-cancel',
 ] as const satisfies ReadonlyArray<keyof BackendCommandMap>;
 
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
+/** The recording steps (VS Code only: the browser version records in the page). */
+export type RecordCommand = Extract<BackendCommand, `record-${string}`>;
 export type BackendPayload<K extends BackendCommand> = BackendCommandMap[K]['payload'];
 export type BackendResult<K extends BackendCommand> = BackendCommandMap[K]['result'];
 export type BackendRequest<K extends BackendCommand> = { cmd: K; requestId: string } & BackendPayload<K>;
@@ -239,6 +262,11 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'figure-export': (value: unknown): value is FigureExportResult => schemaViolation('FigureExportResult', value) === null,
     'figure-release': (value: unknown): value is FigureReleaseResult => schemaViolation('FigureReleaseResult', value) === null,
     'figure-count': (value: unknown): value is FigureCountResult => schemaViolation('FigureCountResult', value) === null,
+    'record-inputs': (value: unknown): value is RecordInputsResult => schemaViolation('RecordInputsResult', value) === null,
+    'record-start': (value: unknown): value is RecordStartResult => schemaViolation('RecordStartResult', value) === null,
+    'record-status': (value: unknown): value is RecordStatusResult => schemaViolation('RecordStatusResult', value) === null,
+    'record-stop': (value: unknown): value is RecordStopResult => schemaViolation('RecordStopResult', value) === null,
+    'record-cancel': (value: unknown): value is RecordCancelResult => schemaViolation('RecordCancelResult', value) === null,
 };
 
 export function parseBackendResult<K extends BackendCommand>(command: K, value: unknown): BackendResult<K> {

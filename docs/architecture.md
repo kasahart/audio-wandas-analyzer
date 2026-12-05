@@ -78,10 +78,16 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   `Capture.keep` / `discard`）だけで、port は画面に出すことを何も決めない。
   Web は `browserCapture.ts`（getUserMedia を通話向け処理なしで開き、AudioWorklet `browser/recorder.worklet.js`
   で 32-bit float のまま受けて WAV にし、ダウンロードしてから追加）。VS Code の Webview にはマイクが渡されない
-  （VS Code の permissions policy）ので、VS Code 版の port は Python backend が音を取り、開いているフォルダへ保存する
-  形で足す。そのとき両 host の WAV が同じ形式になることを、TS と Python の書き出しを突き合わせる検査で守る。
+  （VS Code の permissions policy）ので、VS Code 版の port `panelCapture.ts` は各段階を `recording` メッセージで
+  拡張へ送り、`src/extension/recordingHost.ts` が Python backend の `record-*` コマンド
+  （`python-backend/services/recorder.py`、python-sounddevice / PortAudio。任意の依存で、無ければ入れるか案内する）で
+  音を取り、開いているフォルダへ保存して「＋ファイルを追加」と同じく加える。録音は入力であって答えではないので
+  wandas は通らない。両 host の WAV は同じバイト列で、`src/test/fixtures/recording-wav-parity.json` の 1 つの
+  ハッシュに TS（`recordingWav.ts`）と Python（`recording_wav.py`）の両方を合わせる。
   帯の文言と決まりを host ごとに複製しない。決まりの検査は `src/test/recordingSession.test.ts`（偽の port）、
-  port ごとの検査は `browserCapture.test.ts` と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク）。
+  port ごとの検査は `browserCapture.test.ts`、`panelCapture.test.ts`、`recordingHost.test.ts`、
+  `python-backend/test_recorder.py`（偽の sounddevice）と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク、
+  VS Code は偽の拡張）。
 
 校正設定 UI、フォルダ選択、codec の Web 対応範囲は増やしていない。
 新しい共通処理は両 host が実際に参照する。host 名による分岐で共通ファイルを膨らませない。

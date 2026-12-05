@@ -6,6 +6,7 @@ import type { PairSpectrumPublication, RegionPeakPublication } from '../../share
 import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication } from '../../shared/analysis/entryScan';
 import { parseBackendResult } from '../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol/figureMessages';
+import type { RecordingResultMessage } from '../../shared/protocol/recordingMessages';
 import type { RuntimeWindow, WebviewHostApi } from './types';
 
 export type HostOutboundMessage = PanelMessage
@@ -83,6 +84,7 @@ export type HostInboundMessage =
     | EntryProbePublication
     | ComparePublication
     | FigureResultMessage
+    | RecordingResultMessage
     | AnalysisUpdateMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,6 +124,9 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
     if (value.staleSource !== undefined && value.staleSource !== true) return false;
     if (value.stftSignature !== undefined && typeof value.stftSignature !== 'string') return false;
     switch (value.type) {
+        // A recording step's reply: its value is checked by the step that asked (panelCapture.ts).
+        case 'recording-result':
+            return hasString(value, 'requestId') && (hasString(value, 'error') !== isRecord(value.value));
         case 'track-detail-error':
             return hasString(value, 'requestId') && hasString(value, 'analysisId')
                 && hasString(value, 'settingsSignature') && hasNumber(value, 'trackIndex')
