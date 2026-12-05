@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { createStaticRecorder, type FinishedRecording } from '../webview/runtime/staticRecorder';
+import { createStaticRecorder, type FinishedRecording, type RecordingBudget } from '../webview/runtime/staticRecorder';
 
 const strings = getStrings('en');
 const RATE = 48000;
@@ -12,7 +12,7 @@ const RATE = 48000;
  * blocks itself and answers the worklet's "stop" only when it says so, so what a press does while a take is being
  * finished can be seen. The real capture is the smoke's (uiSmoke/recording.spec.ts).
  */
-async function recording() {
+async function recording(budget: () => Promise<RecordingBudget> = async () => ({ maxBytes: 80 * 1024 * 1024, maxSampleRateHz: 96000 })) {
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
     const window = dom.window as unknown as Window & Record<string, unknown>;
     const ports: Array<{ onmessage: ((event: { data: unknown }) => void) | null; sent: unknown[] }> = [];
@@ -44,12 +44,13 @@ async function recording() {
     const finished: FinishedRecording[] = [];
     const recorder = createStaticRecorder({
         window, document: dom.window.document, strings, announce: text => { said.push(text); },
-        finished: take => { finished.push(take); }, maxBytes: async () => 80 * 1024 * 1024,
+        finished: take => { finished.push(take); }, budget: async () => budget(),
         readSaved: () => undefined, save: () => undefined,
     });
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
     recorder.start();
     for (let i = 0; i < 10 && !ports.length; i++) await settle();
+    await settle();
     await settle();
     const port = () => ports.at(-1)!;
     /** A second of samples from the worklet. */
@@ -99,4 +100,25 @@ test('another input during a take keeps that take and records on from the new in
     assert.equal(Math.round(r.finished[0].seconds), 1);
     assert.equal(r.recorder.active, true, 'recording goes on');
     assert.equal(r.ports.length, 2, 'from a newly opened input');
+});
+
+test('a budget that fails or refuses opens no microphone, and the refusal is said as it is', async () => {
+    const failed = await recording(async () => { throw new Error('Python did not start'); });
+    for (let i = 0; i < 5; i++) await failed.settle();
+    assert.equal(failed.counts().opened, 0, 'Fix: staticRecorder.ts begin asks the budget before getUserMedia');
+    assert.equal(failed.recorder.active, false);
+    assert.match(failed.said.join(), /Python did not start/);
+    const full = await recording(async () => ({ maxBytes: 1, refused: 'Comparison: up to 8 files' }));
+    for (let i = 0; i < 5; i++) await full.settle();
+    assert.equal(full.counts().opened, 0);
+    assert.deepEqual(full.said, ['Comparison: up to 8 files']);
+});
+
+test('an input faster than the browser version reads is closed at once and says so', async () => {
+    const r = await recording(async () => ({ maxBytes: 80 * 1024 * 1024, maxSampleRateHz: 44100 }));
+    for (let i = 0; i < 5; i++) await r.settle();
+    const { opened, stopped } = r.counts();
+    assert.equal(opened, 1); assert.equal(stopped, 1, 'the microphone is released');
+    assert.equal(r.recorder.active, false);
+    assert.equal(r.said[0], strings.recordingRateTooHigh.replace('{rate}', '48000').replace('{max}', '44100'));
 });

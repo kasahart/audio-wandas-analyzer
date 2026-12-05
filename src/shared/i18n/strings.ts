@@ -40,6 +40,7 @@ export interface UiStrings {
     recordingInsecure: string;
     recordingFailed: string;
     recordingEmpty: string;
+    recordingRateTooHigh: string;
     browserAboutRecording: string;
     browserPreparing: string;
     browserInputTooLarge: string;
@@ -899,14 +900,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLevel: 'Peak',
         recordingStop: '■ Stop and add',
         recordingCancel: 'Cancel',
-        recordingAdded: 'Recorded {name} ({time}): added to the table and downloaded.',
-        recordingLimitReached: 'The recording reached the {mib} MiB file limit and stopped. ',
+        recordingAdded: 'Recorded {name} ({time}) and downloaded it.',
+        recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
         recordingNoDevice: 'No microphone was found.',
         recordingInsecure: 'The microphone can be used only when this page is opened over https or from localhost.',
         recordingFailed: 'Recording failed: {error}',
         recordingEmpty: 'Nothing was recorded: the microphone sent no sound.',
+        recordingRateTooHigh: 'This input runs at {rate} Hz; the browser version reads up to {max} Hz. Choose another input, or set the device to a lower sample rate in the system\'s sound settings.',
         browserAboutRecording: 'Recording: from a microphone the browser allows, unprocessed, at the device\'s sample rate, as 32-bit float WAV.',
         browserInputTooLarge: 'Each file must be {mib} MiB or smaller.',
         browserAggregateLimit: 'Browser session limit: up to {count} files / {mib} MiB total input. Remove a track first.',
@@ -1703,14 +1705,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLevel: 'ピーク',
         recordingStop: '■ 止めて一覧に入れる',
         recordingCancel: '取り消し',
-        recordingAdded: '{name} ({time}) を録音しました。一覧に入れ、ダウンロードにも保存しました。',
-        recordingLimitReached: 'ファイルの上限 {mib} MiB に達したので録音を止めました。',
+        recordingAdded: '{name} ({time}) を録音し、ダウンロードに保存しました。',
+        recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
         recordingNoDevice: 'マイクが見つかりません。',
         recordingInsecure: 'マイクは、このページを https か localhost で開いたときだけ使えます。',
         recordingFailed: '録音できませんでした: {error}',
         recordingEmpty: 'マイクから音が届かなかったので、何も録音していません。',
+        recordingRateTooHigh: 'この入力は {rate} Hz で動いています。ブラウザ版で読めるのは {max} Hz までです。別の入力を選ぶか、OS の音の設定で装置のサンプリング周波数を下げてください。',
         browserAboutRecording: '録音: ブラウザが許可したマイクから、加工なし・装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
         browserInputTooLarge: '1ファイル{mib} MiB以下を選択してください。',
         browserAggregateLimit: 'ブラウザ上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを削除してください。',

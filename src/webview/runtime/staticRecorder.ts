@@ -26,12 +26,22 @@ export interface FinishedRecording {
     limitReached: boolean;
 }
 
+export interface RecordingBudget {
+    maxBytes: number;
+    maxSampleRateHz?: number;
+    /** Set when the session is full: said instead of opening the microphone. */
+    refused?: string;
+}
+
 export interface StaticRecorderDeps {
     window: Window;
     document: Document;
     strings: UiStrings;
-    /** The largest file the browser version reads (browser_service.py's limit, through the Worker). */
-    maxBytes: () => Promise<number>;
+    /**
+     * What one more take may be (browser_service.py's limits, through the Worker): the bytes it may reach (one file's
+     * limit, or what the session has left), the highest sample rate read, or why no take can be added at all.
+     */
+    budget: () => Promise<RecordingBudget>;
     announce: (text: string) => void;
     finished: (recording: FinishedRecording) => void;
     readSaved: (key: string) => unknown;
@@ -60,6 +70,9 @@ interface Capture {
 }
 
 type MicrophoneError = 'denied' | 'no-device' | 'insecure';
+
+/** A take the browser version could not add, said as it is (the session's limit, the input's rate). */
+class RecordingRefused extends Error {}
 
 /** The bar's own parts: built once, shown while a recording is open. */
 function createBar(document: Document, strings: UiStrings) {
@@ -161,6 +174,7 @@ export function createStaticRecorder(deps: StaticRecorderDeps): StaticRecorder {
 
     function fail(error: unknown): void {
         close();
+        if (error instanceof RecordingRefused) { announce(error.message); return; }
         const kind = errorKind(error);
         announce(kind === 'denied' ? strings.recordingDenied
             : kind === 'no-device' ? strings.recordingNoDevice
@@ -203,6 +217,10 @@ export function createStaticRecorder(deps: StaticRecorderDeps): StaticRecorder {
         peakHeld = -Infinity;
         showTime(); showLevel(-Infinity);
         parts.format.textContent = '';
+        // Asked before the microphone opens: a budget that fails or refuses leaves nothing open.
+        const budget = await deps.budget();
+        if (mine !== session) return;
+        if (budget.refused) throw new RecordingRefused(budget.refused);
         const stream = await getStream(deviceId);
         if (mine !== session) { stream.getTracks().forEach(track => track.stop()); return; }
         const [track] = stream.getAudioTracks();
@@ -218,9 +236,13 @@ export function createStaticRecorder(deps: StaticRecorderDeps): StaticRecorder {
         } catch (error) { stream.getTracks().forEach(item => item.stop()); void context.close().catch(() => undefined); throw error; }
         if (mine !== session) { stream.getTracks().forEach(item => item.stop()); void context.close().catch(() => undefined); return; }
         const Node = (window as unknown as { AudioWorkletNode: typeof AudioWorkletNode }).AudioWorkletNode;
+        // An input faster than the browser version reads (a 192 kHz interface) would record a take it cannot open.
+        if (budget.maxSampleRateHz && context.sampleRate > budget.maxSampleRateHz) {
+            stream.getTracks().forEach(item => item.stop()); void context.close().catch(() => undefined);
+            throw new RecordingRefused(strings.recordingRateTooHigh.replace('{rate}', String(context.sampleRate)).replace('{max}', String(budget.maxSampleRateHz)));
+        }
         const node = new Node(context, 'awa-recorder');
-        const maxBytes = await deps.maxBytes();
-        if (mine !== session) { stream.getTracks().forEach(item => item.stop()); void context.close().catch(() => undefined); return; }
+        const maxBytes = budget.maxBytes;
         const processed = settings.echoCancellation === true || settings.noiseSuppression === true || settings.autoGainControl === true;
         Object.assign(opened, { node, rate: context.sampleRate, chunks: [], frames: 0, maxBytes, channels: 0, limit: Infinity, processed });
         capture = opened;

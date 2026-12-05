@@ -22,7 +22,7 @@ import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
 import { sampleRecordings } from './sampleRecordings';
 import { createStaticRecorder, type FinishedRecording } from './staticRecorder';
-import { clockText } from './recordingWav';
+import { clockText, WAV_HEADER_BYTES } from './recordingWav';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
@@ -502,7 +502,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** A finished recording is downloaded at once (a browser keeps no file otherwise), then added like an opened file. */
     function addRecording({ file, seconds, limitReached }: FinishedRecording): void {
         void file.arrayBuffer().then(buffer => downloads.bytes(new Uint8Array(buffer), file.name, 'audio/wav'));
-        const lead = (limitReached ? strings.recordingLimitReached.replace('{mib}', String((browserLimits?.maxInputBytes ?? 0) / (1024 * 1024))) : '')
+        const lead = (limitReached ? strings.recordingLimitReached : '')
             + strings.recordingAdded.replace('{name}', file.name).replace('{time}', clockText(seconds)) + ' ';
         // A load that started while the recording ran (a drop) finishes first: the recording joins after it.
         const add = (): void => { if (loading) setTimeout(add, 200); else openFiles([file], lead); };
@@ -510,7 +510,14 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     const recorder = createStaticRecorder({
         window, document, strings, announce, readSaved, save,
-        maxBytes: async () => (await limits()).maxInputBytes,
+        budget: async () => {
+            const limit = await limits();
+            const loaded = sources.snapshot(source => source.inputBytes);
+            const left = limit.maxTotalInputBytes - loaded.reduce((sum, bytes) => sum + bytes, 0);
+            // A take needs a source left and room for at least its header; then it may grow to one file's limit or what is left.
+            const refused = sessionFull(WAV_HEADER_BYTES, loaded, limit, strings);
+            return { maxBytes: Math.min(limit.maxInputBytes, left), maxSampleRateHz: limit.maxSampleRateHz, refused };
+        },
         finished: addRecording,
     });
     const dropTarget = document.createElement('div');
