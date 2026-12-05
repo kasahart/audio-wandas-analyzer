@@ -20,8 +20,11 @@ export interface BrowserCaptureDeps {
     strings: UiStrings;
     /** browser_service.py's limits, through the Worker: see RecordingBudget. */
     budget: () => Promise<RecordingBudget>;
-    /** A kept take: the host downloads it (a browser keeps no file otherwise) and adds it like an opened file. */
-    deliver: (take: { file: File; seconds: number; limitReached: boolean }) => void;
+    /**
+     * A kept take: the host downloads it (a browser keeps no file otherwise) and adds it like an opened file,
+     * settling once it is in the session or turned down (see Capture.keep).
+     */
+    deliver: (take: { file: File; seconds: number; limitReached: boolean }) => Promise<void>;
 }
 
 function errorKind(error: unknown): 'denied' | 'no-device' | undefined {
@@ -151,7 +154,7 @@ export function createBrowserCapture(deps: BrowserCaptureDeps): RecordingPort {
                     const bytes = floatWavBytes(samples, rate);
                     const file = new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'audio/wav' });
                     const seconds = samples[0].length / rate;
-                    deps.deliver({ file, seconds, limitReached });
+                    await deps.deliver({ file, seconds, limitReached });
                     return seconds;
                 },
                 discard: stopNode,

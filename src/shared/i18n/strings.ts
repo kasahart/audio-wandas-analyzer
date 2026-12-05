@@ -25,6 +25,7 @@ export interface UiStrings {
     btnRecord: string;
     hintRecord: string;
     recordingStarting: string;
+    recordingAdding: string;
     recordingLive: string;
     recordingInput: string;
     recordingRaw: string;
@@ -893,6 +894,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnRecord: '● Record',
         hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
         recordingStarting: 'Opening the microphone…',
+        recordingAdding: 'Adding the recording…',
         recordingLive: '● Recording {time} / up to {max}',
         recordingInput: 'Input',
         recordingRaw: '{rate} Hz · {channels} ch · unprocessed',
@@ -1698,6 +1700,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnRecord: '● 録音',
         hintRecord: 'マイクから録音。止めると一覧の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
         recordingStarting: 'マイクを開いています…',
+        recordingAdding: '録音を一覧に入れています…',
         recordingLive: '● 録音中 {time} / 最長 {max}',
         recordingInput: '入力',
         recordingRaw: '{rate} Hz · {channels} ch · 加工なし',

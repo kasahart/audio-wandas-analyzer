@@ -46,7 +46,8 @@ export interface Capture {
     readonly processed: boolean;
     /**
      * Stops taking samples and keeps the take, cut at `maxFrames`, as the file `name` that the host adds (and, in the
-     * browser, downloads). Resolves to the seconds kept, 0 when nothing arrived.
+     * browser, downloads). Resolves to the seconds kept, 0 when nothing arrived, and only once the host has taken
+     * the file in (or turned it down): the next take's budget then counts it, so takes never overrun the session.
      */
     keep(take: { maxFrames: number; name: string; limitReached: boolean }): Promise<number>;
     /** Stops taking samples and drops them; releases the input. */
@@ -207,6 +208,16 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     /** Opens the input and starts a take; a newer open, stop or cancel discards this one. */
     async function begin(inputId: string | undefined): Promise<void> {
         const mine = ++generation;
+        try {
+            await openTake(mine, inputId);
+        } catch (error) {
+            // An attempt the person already moved on from (cancelled, or started again) fails quietly: its failure is
+            // not the newer take's, which it must not close.
+            if (mine === generation) throw error;
+        }
+    }
+
+    async function openTake(mine: number, inputId: string | undefined): Promise<void> {
         take?.capture.discard();
         take = undefined;
         peakHeld = -Infinity;
@@ -246,6 +257,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
 
     /** Keeps a take: the port stops the input, cuts the take at the limit and hands the file to the host. */
     async function keep(current: Take, limitReached: boolean): Promise<void> {
+        parts.time.textContent = strings.recordingAdding;
         const seconds = await current.capture.keep({
             maxFrames: limitOf(current), name: recordingFileName(current.started), limitReached,
         });

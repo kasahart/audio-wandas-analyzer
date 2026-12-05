@@ -170,3 +170,34 @@ test('a refusal from the port (microphone blocked) is said as the port words it'
     assert.deepEqual(said, [strings.recordingDenied]);
     assert.equal(session.active, false);
 });
+
+test('an attempt cancelled while its input was opening fails quietly: the newer take stays open', async () => {
+    const dom = new JSDOM('<!doctype html><body></body>');
+    const said: string[] = [];
+    let rejectFirst = (_error: Error): void => undefined;
+    let opens = 0;
+    const discarded: number[] = [];
+    const session = createRecordingSession({
+        window: dom.window, document: dom.window.document, strings,
+        port: {
+            unavailable: () => undefined, budget: async () => ({ maxBytes: 1e9 }), inputs: async () => [],
+            open: async () => {
+                const mine = ++opens;
+                if (mine === 1) return new Promise<Capture>((_resolve, reject) => { rejectFirst = reject; });
+                return { rate: RATE, processed: false, keep: async () => 0, discard: () => { discarded.push(mine); } };
+            },
+        },
+        announce: text => { said.push(text); }, readSaved: () => undefined, save: () => undefined,
+    });
+    const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+    session.start();
+    await settle();
+    dom.window.document.querySelector<HTMLButtonElement>('[data-action="recording-cancel"]')?.click();
+    session.start();
+    await settle();
+    rejectFirst(new Error('the first input failed late'));
+    await settle();
+    assert.equal(session.active, true, 'Fix: recordingSession.ts begin ignores a failure of an attempt that is no longer the current generation');
+    assert.deepEqual(discarded, [], 'the newer take is not discarded');
+    assert.deepEqual(said, [strings.recordingCancelled]);
+});

@@ -500,14 +500,20 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         enqueueBatch(() => loadBatch(added, () => myRequest === selectionRequests, lead));
     }
     pick.onchange = (): void => { openFiles(Array.from(pick.files || [])); };
-    /** A finished recording is downloaded at once (a browser keeps no file otherwise), then added like an opened file. */
-    function addRecording({ file, seconds, limitReached }: { file: File; seconds: number; limitReached: boolean }): void {
+    /**
+     * A finished recording is downloaded at once (a browser keeps no file otherwise), then added like an opened file.
+     * Settles once its load is over, so the next take's budget counts it.
+     */
+    function addRecording({ file, seconds, limitReached }: { file: File; seconds: number; limitReached: boolean }): Promise<void> {
         void file.arrayBuffer().then(buffer => downloads.bytes(new Uint8Array(buffer), file.name, 'audio/wav'));
         const lead = (limitReached ? strings.recordingLimitReached : '')
             + strings.recordingAdded.replace('{name}', file.name).replace('{time}', clockText(seconds)) + ' ';
         // A load that started while the recording ran (a drop) finishes first: the recording joins after it.
-        const add = (): void => { if (loading) setTimeout(add, 200); else openFiles([file], lead); };
-        add();
+        return new Promise(resolve => {
+            const loaded = (): void => { if (loading) setTimeout(loaded, 200); else resolve(); };
+            const add = (): void => { if (loading) setTimeout(add, 200); else { openFiles([file], lead); loaded(); } };
+            add();
+        });
     }
     // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
     const microphone = createBrowserCapture({

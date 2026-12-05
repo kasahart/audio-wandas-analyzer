@@ -51,11 +51,13 @@ function page(options: { getUserMedia?: () => Promise<unknown>; addModule?: () =
         disconnect() {}
     };
     const delivered: Array<{ file: File; seconds: number; limitReached: boolean }> = [];
+    /** Set by a test to hold the host's acceptance of a kept take. */
+    const accepted: { wait?: Promise<void> } = {};
     const port = createBrowserCapture({
         window, document: dom.window.document, strings,
-        budget: async () => ({ maxBytes: 1e9 }), deliver: take => { delivered.push(take); },
+        budget: async () => ({ maxBytes: 1e9 }), deliver: async take => { delivered.push(take); await accepted.wait; },
     });
-    return { port, counts, ports, delivered };
+    return { port, counts, ports, delivered, accepted };
 }
 
 test('a kept take becomes a 32-bit float WAV at the input rate, with the samples the worklet still held, and the microphone is released', async () => {
@@ -96,4 +98,20 @@ test('a blocked microphone is refused in words; a worklet that fails to load lea
 
 test('only audio inputs are listed', async () => {
     assert.deepEqual(await page().port.inputs(), [{ id: 'mic', label: 'Mic' }]);
+});
+
+test('keeping a take settles only once the host has taken the file in, so the next budget counts it', async () => {
+    const p = page();
+    let accept = (): void => undefined;
+    p.accepted.wait = new Promise<void>(resolve => { accept = resolve; });
+    const capture = await p.port.open(undefined, () => undefined);
+    p.ports[0].onmessage?.({ data: { channels: [new Float32Array(RATE)] } });
+    let settled = false;
+    const kept = capture.keep({ maxFrames: RATE * 10, name: 'rec.wav', limitReached: false }).then(() => { settled = true; });
+    for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(p.delivered.length, 1);
+    assert.equal(settled, false, 'Fix: browserCapture.ts keep awaits deps.deliver (staticHost addRecording settles after the load)');
+    accept();
+    await kept;
+    assert.equal(settled, true);
 });
