@@ -325,8 +325,9 @@ def test_a_new_file_that_could_not_be_finished_is_removed_and_an_existing_one_is
     assert existing.read_bytes() == b"old", "a file that was already there is never removed"
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows refuses to remove an open file, so cleanup cannot take it")
-def test_a_frozen_take_whose_raw_file_another_window_removed_by_name_is_still_saved(tmp_path: Path) -> None:
+def test_a_frozen_take_is_saved_through_its_own_handle_not_by_name(tmp_path: Path) -> None:
+    """Another window's cleanup may unlink a frozen take's name while the save dialog waits 10+ minutes; on Linux
+    and macOS the open handle still reads it (Windows refuses to remove an open file). Here the name points nowhere."""
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
     take_id = str(recorder.start(None)["takeId"])
@@ -334,11 +335,15 @@ def test_a_frozen_take_whose_raw_file_another_window_removed_by_name_is_still_sa
     recorder.stop(take_id, None, 10**9)
     take = recorder._take
     assert take is not None
-    Path(take.raw.name).unlink()  # another window's remove_stale_raw_files, the save dialog open 10+ minutes
+    real_name = take.raw.name
+    take.raw.name = str(tmp_path / "removed-by-another-window.f32")
     target = tmp_path / "rec.wav"
-    assert recorder.stop(take_id, str(target), 10**9)["frames"] == RATE // 2, (
-        "Fix: recorder.py stop reads the take through its open handle, not by name"
-    )
+    try:
+        assert recorder.stop(take_id, str(target), 10**9)["frames"] == RATE // 2, (
+            "Fix: recorder.py stop reads the take through its open handle, not by name"
+        )
+    finally:
+        Path(real_name).unlink(missing_ok=True)
     np.testing.assert_array_equal(sf.read(target, dtype="float32")[0], 0.25)
 
 
