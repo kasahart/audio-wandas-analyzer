@@ -9,7 +9,7 @@ const strings = getStrings('en');
 const FIX = 'Fix: src/extension/recordingHost.ts';
 
 /** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
-function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void> } = {}) {
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number } = {}) {
     const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
     const added: string[] = [];
     const offered: string[] = [];
@@ -20,7 +20,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
             record: (async (command: RecordCommand, payload: Record<string, unknown>) => {
                 asked.push({ command, payload });
                 switch (command) {
-                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
+                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
                     case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
                     case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6 };
                     case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
@@ -30,6 +30,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
         },
         strings: () => strings,
         pythonLabel: () => '.venv',
+        remote: () => options.remote,
         offerInstall: async message => { offered.push(message); },
         showWarning: message => { warned.push(message); },
         folder: () => options.folder,
@@ -52,6 +53,19 @@ test('without sounddevice the take is refused in words, and installing it is off
     const refused = await portaudio.recording.handle({ type: 'recording', requestId: 'b', op: 'budget' });
     assert.equal((refused as { refused?: string }).refused, strings.recordingNeedsPortAudio);
     assert.match(portaudio.warned[0], /libportaudio2/, 'Ubuntu is told the system package to install');
+});
+
+test('a window opened on another machine (Remote-SSH, WSL, a container) says the microphone is that machine\'s', async () => {
+    const budget = { type: 'recording', requestId: 'b', op: 'budget' } as const;
+    const remote = host({ remote: 'ssh-remote' });
+    assert.deepEqual(await remote.recording.handle(budget), { maxBytes: RECORDING_MAX_BYTES });
+    assert.match(remote.warned[0] ?? '', /ssh-remote.*that machine's microphone/u, `${FIX}: budget warns that the take comes from the connected machine`);
+    const none = host({ remote: 'wsl', inputs: 0 });
+    const refused = (await none.recording.handle(budget) as { refused?: string }).refused ?? '';
+    assert.match(refused, /wsl.*it has none/u, `${FIX}: with no input there, the refusal says why and where to record instead`);
+    const local = host();
+    await local.recording.handle(budget);
+    assert.deepEqual(local.warned, [], 'a local window says nothing');
 });
 
 test('a kept take is saved into the opened folder under a name not taken yet, then added like an opened file', async () => {

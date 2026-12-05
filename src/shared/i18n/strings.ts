@@ -50,6 +50,8 @@ export interface UiStrings {
     recordingCancelled: string;
     recordingDenied: string;
     recordingNoDevice: string;
+    recordingRemoteNoDevice: string;
+    recordingRemoteInput: string;
     recordingInsecure: string;
     recordingFailed: string;
     recordingEmpty: string;
@@ -930,6 +932,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
         recordingNoDevice: 'No microphone was found.',
+        recordingRemoteNoDevice: 'This window is opened on {remote}, so recording uses that machine\'s microphone, and it has none. Record in a local window or in the browser version.',
+        recordingRemoteInput: 'This window is opened on {remote}: the recording comes from that machine\'s microphone, not this computer\'s.',
         recordingInsecure: 'The microphone can be used only when this page is opened over https or from localhost.',
         recordingFailed: 'Recording failed: {error}',
         recordingEmpty: 'Nothing was recorded: the microphone sent no sound.',
@@ -1747,6 +1751,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
         recordingNoDevice: 'マイクが見つかりません。',
+        recordingRemoteNoDevice: 'このウィンドウは {remote} 上で開いているため、録音はその接続先のマイクを使いますが、接続先にマイクがありません。手元のウィンドウかブラウザー版で録音してください。',
+        recordingRemoteInput: 'このウィンドウは {remote} 上で開いています。録音は手元ではなく、その接続先のマイクから取ります。',
         recordingInsecure: 'マイクは、このページを https か localhost で開いたときだけ使えます。',
         recordingFailed: '録音できませんでした: {error}',
         recordingEmpty: 'マイクから音が届かなかったので、何も録音していません。',

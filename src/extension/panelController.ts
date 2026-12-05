@@ -565,6 +565,7 @@ export class PanelController implements vscode.Disposable {
                 if (answer !== install || !this.pythonEnvironment.installOptionalPackage) return;
                 if (await this.pythonEnvironment.installOptionalPackage('sounddevice')) this.host.showInformation(this.strings().pyInstallSucceeded);
             },
+            remote: () => vscode.env.remoteName,
             showWarning: (message) => { void vscode.window.showWarningMessage(message); },
             folder: () => session.directorySelection?.rootPath,
             saveAs: async (name) => (await vscode.window.showSaveDialog({

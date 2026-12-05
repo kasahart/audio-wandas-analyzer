@@ -25,6 +25,11 @@ export interface RecordingHostDeps {
     pythonLabel(): string;
     /** Offers to install sounddevice; resolves when the person answered (and any install finished). */
     offerInstall(message: string, install: string): Promise<void>;
+    /**
+     * The machine the window is opened on when it is not this computer (`vscode.env.remoteName`: ssh-remote, wsl,
+     * dev-container…). The extension and Python run there, so a take is recorded from that machine's microphone.
+     */
+    remote(): string | undefined;
     /** Says what the person must do outside VS Code (PortAudio on Ubuntu). */
     showWarning(message: string): void;
     /** The folder the panel lists, if it lists one. */
@@ -151,7 +156,12 @@ export class RecordingHost {
             this.deps.showWarning(text.recordingNeedsPortAudio);
             return { maxBytes: RECORDING_MAX_BYTES, refused: text.recordingNeedsPortAudio };
         }
-        if (!inputs.length) return { maxBytes: RECORDING_MAX_BYTES, refused: text.recordingNoDevice };
+        const remote = this.deps.remote();
+        if (!inputs.length) {
+            return { maxBytes: RECORDING_MAX_BYTES, refused: remote ? fillTemplate(text.recordingRemoteNoDevice, { remote }) : text.recordingNoDevice };
+        }
+        // Remote-SSH, WSL, a container: the microphone is the connected machine's, not the one in front of the person.
+        if (remote) this.deps.showWarning(fillTemplate(text.recordingRemoteInput, { remote }));
         return { maxBytes: RECORDING_MAX_BYTES };
     }
 
