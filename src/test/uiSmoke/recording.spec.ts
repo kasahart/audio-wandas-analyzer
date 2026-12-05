@@ -122,6 +122,11 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
     const LIVE_FIX = 'Fix: see src/webview/runtime/recordingSession.ts (followLive) and src/webview/screens/recordingLiveFigure.ts';
     await expect(page.locator('[data-recording-live]'), `the strip under the bar did not show. ${LIVE_FIX}`).toBeVisible();
     await expect(page.locator('[data-recording-live-row]')).toHaveCount(2);
+    // The page moves down under the bar and its strip: nothing of the page is covered while recording.
+    await expect.poll(async () => page.evaluate(() => {
+        const bar = document.querySelector<HTMLElement>('[data-recording-bar]')!;
+        return Math.abs(parseFloat(document.body.style.paddingTop || '0') - bar.offsetHeight);
+    }), { message: `the page is not moved down by the bar's height. ${LIVE_FIX}` }).toBeLessThan(1);
     const drawn = async (): Promise<Array<{ keys: string[]; x: unknown }>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type?: string; command?: string; payload?: { spec?: { keys?: Array<{ key: string }> }; view?: { x?: unknown } } }> }).__uiSmokePostedMessages
         .filter(message => message.type === 'figure-request' && message.command === 'figure-draw')
         .map(message => ({ keys: (message.payload?.spec?.keys ?? []).map(key => key.key), x: message.payload?.view?.x })));
@@ -133,6 +138,7 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
     await expect(page.locator('[data-recording-live]')).toBeVisible();
     await page.locator('[data-action="recording-stop"]').click();
     await expect(bar).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.paddingTop), 'the page\'s own padding comes back when the bar closes').toBe('');
     const steps = await page.evaluate(() => (window as unknown as { __recordingSteps: string[] }).__recordingSteps);
     expect(steps.filter(step => step !== 'live').slice(0, 3), 'the budget is asked before the input opens').toEqual(['budget', 'open', 'inputs']);
     expect(steps.at(-1)).toBe('keep');

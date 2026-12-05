@@ -186,6 +186,16 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     let finishing = false;
     let peakHeld = -Infinity;
     let peakAt = 0;
+    /**
+     * The page moves down by the bar's height while it is open, so the bar (and the strip under it, up to two
+     * channels' rows) never covers the toolbar or the table; the page's own padding comes back when it closes.
+     */
+    const pagePadding = document.body.style.paddingTop;
+    const fitPage = (): void => {
+        document.body.style.paddingTop = parts.bar.style.display === 'none' ? pagePadding : `${parts.bar.offsetHeight}px`;
+    };
+    const Observer = document.defaultView?.ResizeObserver;
+    if (Observer) new Observer(fitPage).observe(parts.bar);
     const liveView = deps.liveView?.(parts.live);
     let liveHidden = deps.readSaved(RECORDING_LIVE_KEY) === true;
     /** The take whose pictures the strip is asking for: one round of asking at a time. */
@@ -198,6 +208,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
             ? strings.recordingLiveShow.replace('{seconds}', String(LIVE_WINDOW_WORDS)) : strings.recordingLiveHide;
         parts.liveToggle.setAttribute('aria-expanded', String(!liveHidden));
         parts.live.style.display = offered && !liveHidden ? 'flex' : 'none';
+        fitPage();
     }
 
     const pause = (ms: number): Promise<void> => new Promise(resolve => { window.setTimeout(resolve, ms); });
@@ -259,6 +270,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
         parts.bar.style.display = 'none';
         liveView?.clear();
         showLiveToggle();
+        fitPage();
     }
 
     function close(): void {
@@ -395,6 +407,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
             if (reason) { announce(reason); return; }
             open = true;
             parts.bar.style.display = 'flex';
+            fitPage();
             parts.stop.focus();
             const saved = deps.readSaved(RECORDING_INPUT_KEY);
             void begin(typeof saved === 'string' && saved ? saved : undefined).catch(fail);
