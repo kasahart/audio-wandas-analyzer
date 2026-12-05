@@ -121,7 +121,9 @@ test('a hidden panel (VS Code discards its page) ends the take and keeps it, say
     await h.recording.endHidden();
     const stop = h.asked.at(-1);
     assert.equal(stop?.command, 'record-stop', `${FIX}: endHidden keeps the take`);
-    assert.match(String(stop?.payload['path']), /^\/a\/rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/u);
+    const saved = String(stop?.payload['path']);
+    assert.equal(path.dirname(saved), '/a'.replace(/\//gu, path.sep));
+    assert.match(path.basename(saved), /^rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/u);
     assert.equal(stop?.payload['maxFrames'], Math.floor((RECORDING_MAX_BYTES - 44) / 8));
     assert.equal(h.added.length, 1);
     assert.match(h.notified[0], /^The panel was hidden, so recording stopped\. Recorded rec-.* and saved it as .*\. The input dropped 3 block/u);
