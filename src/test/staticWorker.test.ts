@@ -88,7 +88,7 @@ test('without a Worker only load, limits and the recording strip start one', asy
     FakeWorker.answer = command => (command.cmd === 'live' ? { result: live } : defaultAnswer(command, FakeWorker.all[0]));
     const fresh = connection();
     assert.deepEqual(await fresh.audio.request({ cmd: 'live', owner: 'take-1', startFrame: 0, rate: 48000, channels: 1 }, new ArrayBuffer(4)), live,
-        'Fix: staticWorker.ts STARTS_A_WORKER lists live');
+        'Fix: staticWorker.ts startsAWorker names live');
     assert.equal(FakeWorker.all.length, 1);
     FakeWorker.answer = defaultAnswer;
 });
