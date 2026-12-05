@@ -211,3 +211,25 @@ test('the answers a picture counted as let go are those declared usable: by thei
     assert.deepEqual(answersLetGo(excluded, declared), ['a', 'step']);
     assert.deepEqual(answersLetGo([], declared), []);
 });
+
+test('the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)', () => {
+    const { answers, requests } = host(true);
+    const one = answers.figure(), other = answers.figure();
+    const told: string[] = [];
+    one.onFrequencyScale(() => told.push('one'));
+    const stopOther = other.onFrequencyScale(() => told.push('other'));
+    assert.equal(answers.frequencyScale(), 'linear', 'linear until set');
+    one.draw({ generation: 1, spec: SPEC, width: 100, height: 50 }, () => undefined);
+    assert.equal((requests('figure-draw')[0].payload as { spec: FigureSpec }).spec.frequencyScale, 'linear');
+    answers.setFrequencyScale('log');
+    assert.deepEqual(told, ['one', 'other'], 'every Figure is told, to draw again');
+    other.export({ spec: SPEC, dataId: 'd' }, () => undefined);
+    assert.equal((requests('figure-export')[0].payload as { spec: FigureSpec }).spec.frequencyScale, 'log');
+    answers.setFrequencyScale('log');
+    assert.deepEqual(told, ['one', 'other'], 'the same setting again tells no one');
+    stopOther();
+    one.dispose();
+    answers.setFrequencyScale('linear');
+    assert.deepEqual(told, ['one', 'other'], 'a disposed Figure and one that stopped listening are not told');
+    assert.equal(SPEC.frequencyScale, undefined, 'the Figure\'s own spec is not changed');
+});

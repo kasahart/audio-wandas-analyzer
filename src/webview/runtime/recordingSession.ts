@@ -100,8 +100,19 @@ export interface RecordingPort {
     open(inputId: string | undefined, progress: (update: CaptureProgress) => void): Promise<Capture>;
 }
 
-/** A refusal a port or the budget explains in a sentence of the UI's language, shown as it is. */
-export class RecordingRefused extends Error {}
+/**
+ * A refusal a port or the budget explains in a sentence of the UI's language, shown as it is.
+ *
+ * Told by `isRecordingRefused`, never by `instanceof`: the browser version builds its port into another bundle
+ * (staticHost.js) than this session (comparisonRuntime.js), and each bundle has its own copy of this class (#885).
+ */
+export class RecordingRefused extends Error {
+    readonly recordingRefused = true;
+}
+
+export function isRecordingRefused(error: unknown): error is RecordingRefused {
+    return error instanceof Error && (error as { recordingRefused?: unknown }).recordingRefused === true;
+}
 
 export interface RecordingSessionDeps {
     window: Pick<Window, 'performance' | 'setTimeout'>;
@@ -283,7 +294,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
 
     function fail(error: unknown): void {
         close();
-        announce(error instanceof RecordingRefused ? error.message
+        announce(isRecordingRefused(error) ? error.message
             : strings.recordingFailed.replace('{error}', () => (error instanceof Error ? error.message : String(error))));
     }
 

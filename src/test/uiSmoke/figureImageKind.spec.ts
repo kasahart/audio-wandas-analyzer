@@ -123,7 +123,8 @@ test('the recordings\' spectrograms are lanes of the one Figure of the new path:
     expect(image.rows).toBeGreaterThan(20);
     expect(image.rows).toBeLessThanOrEqual(Math.ceil(lane.frame.height / 2));
     expect(image.colour[1] - image.colour[0], 'the colour range is at most 100 dB').toBeLessThanOrEqual(100);
-    expect(lane.range!.y).toEqual([20, 8000]);
+    // Up: 0 Hz to Nyquist, on the frequency axis setting's default, a linear axis (R18).
+    expect(lane.range!.y).toEqual([0, 8000]);
     // The cells fill the plot across (the first and last frame's own edges reach just past the axis's ends).
     expect(image.edges.left).toBeLessThanOrEqual(lane.frame.left + 1);
     expect(image.edges.right).toBeGreaterThanOrEqual(lane.frame.left + lane.frame.width - 1);

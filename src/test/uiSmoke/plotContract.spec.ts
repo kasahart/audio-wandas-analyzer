@@ -103,7 +103,7 @@ const narrower = (part: Part): boolean => part.end - part.start < 0.999;
  * readout above it, ← / → step one point and back, Ctrl+wheel zoom about the pointer and over the axis, + / − / 0, a
  * box zoom and a double click that resets it, a drag whose release is lost doing nothing, the axis's range typed and
  * Auto, both axes named with their quantity and unit, and each tick written at the place its axis paints its value.
- * A spectrum's lane is read in Hz and dB on a log axis; any other line's (a cepstrum's, a metric's over time) at its
+ * A spectrum's lane is read in Hz and dB, on a log or a linear axis; any other line's (a cepstrum's, a metric's over time) at its
  * place in seconds with its value, on a linear axis; an image's lane (a recording's spectrogram, roughness or
  * cepstrogram) at its cell's time and row with its value, its rows on a log axis when they are frequencies.
  */
@@ -111,6 +111,8 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     test.info().setTimeout(test.info().timeout + 30_000);
     const seen = await figureDrawn(page, lane, on.canvas);
     const frame = seen.lanes.find(item => item.id === lane)!.frame;
+    // Read in Hz where the axis across is a frequency (on a log or a linear axis, R18), else at its place in seconds.
+    const hz = /^(Frequency|周波数)/u.test(seen.lanes.find(item => item.id === lane)!.axisNames.x) || seen.lanes.find(item => item.id === lane)!.xLog;
     const log = seen.lanes.find(item => item.id === lane)!.xLog;
     const inDb = /\[dB[^\]]*\]$/u.test(seen.lanes.find(item => item.id === lane)!.axisNames.y);
     const image = !!seen.lanes.find(item => item.id === lane)!.image;
@@ -118,8 +120,8 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     const at = (across: number, down: number): { x: number; y: number } => ({ x: box.x + frame.left + frame.width * across, y: box.y + frame.top + frame.height * down });
     const whole = async (): Promise<void> => { await page.mouse.move(at(0.5, 0.5).x, at(0.5, 0.5).y); await page.keyboard.press('0'); await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false); };
     // Readout: the point read, in the row above the plots, its mark at it. The pointer on a point drawn near the middle
-    // across (a line of a few points has none under most places).
-    const points = seen.lanes.find(item => item.id === lane)!.lines.flatMap(line => line.points).filter((point): point is [number, number] => !!point && point[0] > frame.left && point[0] < frame.left + frame.width && point[1] > frame.top && point[1] < frame.top + frame.height);
+    // across (a line of a few points has none under most places), one with a point after it for → to step to.
+    const points = seen.lanes.find(item => item.id === lane)!.lines.flatMap(line => line.points.slice(0, -1)).filter((point): point is [number, number] => !!point && point[0] > frame.left && point[0] < frame.left + frame.width && point[1] > frame.top && point[1] < frame.top + frame.height);
     if (!image) expect(points.length, 'the lane drew points inside its frame').toBeGreaterThan(0);
     // An image has a cell under every place of its frame.
     const near = image ? [frame.left + frame.width * 0.45, frame.top + frame.height * 0.4] as [number, number] : points.reduce((best, point) => (Math.abs(point[0] - (frame.left + frame.width * 0.45)) < Math.abs(best[0] - (frame.left + frame.width * 0.45)) ? point : best));
@@ -128,7 +130,7 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     await expect.poll(async () => (await figureSeen(page, on.canvas)).mark?.lane, { timeout: 15_000 }).toBe(lane);
     const readout = page.locator(on.readout);
     if (image) await expect(readout).toHaveText(/ \/ [−-]?[\d.]+ m?s \/ [\d.]+ \S+ \/ [+−-]?\d/u);
-    else await expect(readout).toHaveText(new RegExp(` / ${log ? '[\\d.]+ k?Hz' : '[−-]?[\\d.]+ m?s'} / ${inDb ? '[+−-]?\\d+\\.\\d dB' : '[+−-]?\\d[\\d.]*(e[+−-]?\\d+)?( \\S+)?$'}`, 'u'));
+    else await expect(readout).toHaveText(new RegExp(` / ${hz ? '[\\d.]+ k?Hz' : '[−-]?[\\d.]+ m?s'} / ${inDb ? '[+−-]?\\d+\\.\\d dB' : '[+−-]?\\d[\\d.]*(e[+−-]?\\d+)?( \\S+)?$'}`, 'u'));
     const row = (await page.locator(on.row).boundingBox())!;
     expect(row.y + row.height, 'the readout row is above the plot').toBeLessThanOrEqual(box.y + frame.top + 1);
     // Step: → reads the next point of the line read, ← back. With the focus nowhere: a Tracks row that a press gave the

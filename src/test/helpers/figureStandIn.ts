@@ -18,7 +18,7 @@ export const WORDS: FigureWords = {
     axisQuefrency: 'Quefrency [s]', axisBand: 'Band centre [Hz]', axisTriggerTime: 'Time from trigger [s]', axisBark: 'Critical band [Bark]', axisLag: 'Lag [s]', axisGain: 'Gain [dB]', axisTransferLevel: 'Transfer level [{unit}]', axisCoherence: 'Coherence γ² [–]', pairPhaseLabel: 'Phase [°]', axisCepstrum: 'Real cepstrum [–]', axisCorrelation: 'Correlation coefficient [–]',
     axisLevelOf: 'Level', axisRms: 'RMS', axisRmsTimeWeighted: 'Time-weighted RMS', axisPower: 'Power', axisRaised: '{quantity}^{p}', axisQuantityUnknown: 'Value',
     axisLoudness: 'Loudness', axisSharpness: 'Sharpness', axisRoughness: 'Roughness', axisSpecificRoughness: 'Specific roughness', stagePairBase: 'vs base',
-    range: { title: 'Range', min: 'Min', max: 'Max', apply: 'Apply', auto: 'Auto', close: '×', invalid: 'Min must be smaller than Max' },
+    range: { title: 'Range', min: 'Min', max: 'Max', apply: 'Apply', auto: 'Auto', close: '×', invalid: 'Min must be smaller than Max', outside: 'This range is outside the axis' },
 };
 export const LABELS: Record<string, string> = { median: 'median', compare: 'compare', other: 'other', delta: 'Δ' };
 

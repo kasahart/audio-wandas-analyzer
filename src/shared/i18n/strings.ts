@@ -648,6 +648,9 @@ export interface UiStrings {
     btnFollowCursorTitle: string;
     btnLinkScales: string;
     hintLinkScales: string;
+    btnFrequencyLog: string;
+    btnFrequencyLinear: string;
+    hintFrequencyScale: string;
     specSettingsAuto: string;
     specSettingsStftLegend: string;
     specSettingsNFft: string;
@@ -763,6 +766,7 @@ export interface UiStrings {
     specRangeMax: string;
     specRangeAuto: string;
     specRangeErrorMinMax: string;
+    specRangeErrorOutside: string;
     specRangeClose: string;
     rangeAxisX: string;
     rangeAxisY: string;
@@ -1479,6 +1483,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
         btnLinkScales: 'Link scales',
         hintLinkScales: 'Same amplitude, colour (dB) and frequency scale on all tracks (per unit)',
+        btnFrequencyLog: 'Hz log',
+        btnFrequencyLinear: 'Hz linear',
+        hintFrequencyScale: 'Frequency axis log or linear (every figure)',
         specSettingsAuto: 'Use the default analysis',
         specSettingsStftLegend: 'Analysis',
         specSettingsNFft: 'FFT size',
@@ -1589,6 +1596,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specRangeMax: 'Max',
         specRangeAuto: 'Auto',
         specRangeErrorMinMax: 'Min must be smaller than Max',
+        specRangeErrorOutside: 'This range is outside the axis',
         specRangeClose: 'Close',
         rangeAxisX: 'X axis',
         rangeAxisY: 'Y axis',
@@ -2302,6 +2310,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
         btnLinkScales: 'スケール連動',
         hintLinkScales: '全トラックで振幅・カラー (dB)・周波数のスケールを揃える（単位ごと）',
+        btnFrequencyLog: 'Hz 対数',
+        btnFrequencyLinear: 'Hz リニア',
+        hintFrequencyScale: '周波数軸を対数とリニアで切り替える（すべての図）',
         specSettingsAuto: '既定の解析設定を使う',
         specSettingsStftLegend: '解析',
         specSettingsNFft: 'FFT サイズ',
@@ -2412,6 +2423,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specRangeMax: 'Max',
         specRangeAuto: '自動',
         specRangeErrorMinMax: 'Min は Max より小さい値を入力してください',
+        specRangeErrorOutside: 'この範囲は軸の外です',
         specRangeClose: '閉じる',
         rangeAxisX: 'X 軸',
         rangeAxisY: 'Y 軸',
@@ -2563,6 +2575,7 @@ export function rangePopoverStrings(strings: UiStrings) {
         auto: strings.specRangeAuto,
         close: strings.specRangeClose,
         invalid: strings.specRangeErrorMinMax,
+        outside: strings.specRangeErrorOutside,
         axisX: strings.rangeAxisX,
         axisY: strings.rangeAxisY,
         axisColor: strings.rangeAxisColor,

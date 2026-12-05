@@ -43,6 +43,8 @@ export interface PersistedWebviewState {
     spectrumBandsPerOctave?: 0 | 1 | 3;
     /** The track lanes share one amplitude scale, colour scale and frequency range. */
     linkScales?: boolean;
+    /** How every figure draws a frequency axis (one setting for all of them); absent: linear. */
+    frequencyScale?: 'log' | 'linear';
     sidebarCollapsed?: boolean;
     spectrumCollapsed?: boolean;
     /** Entry table slots 0–3 by file path. */

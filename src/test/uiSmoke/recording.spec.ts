@@ -101,6 +101,18 @@ test('static page: Cancel closes the bar and keeps nothing', async ({ page }) =>
     await expect(page.locator('.track-row')).toHaveCount(0);
 });
 
+test('static page: a microphone the browser refuses is said in the refusal\'s own sentence, not as a failure (#885)', async ({ page }) => {
+    await page.addInitScript(() => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    close = await openServedStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    await expect(page.locator('span[role="status"]'),
+        `the port (staticHost.js) and the session (comparisonRuntime.js) are two bundles: a refusal must be told without instanceof. ${FIX}`)
+        .toHaveText(en.recordingDenied);
+    await expect(page.locator('[data-recording-bar]')).toBeHidden();
+});
+
 test('static page: on a page that is not a secure context the button says why it cannot record', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('[data-action="record-audio"]').click();

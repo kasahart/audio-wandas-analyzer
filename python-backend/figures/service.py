@@ -44,6 +44,7 @@ from figures.answers import (
     LayerOne,
     SignalAnswer,
     Values,
+    on_frequency_axis,
 )
 from figures.budget import Budget, Verdict
 from figures.headline import Headline, delta_peak, signal_peak
@@ -349,11 +350,13 @@ class FigureService:
             raise FigureRequestError(str(error)) from error
         across, ups, colours = _view(view_raw, spec)
         keys = spec.keys_in_order()
-        looked = {key: self._source.answer(key) for key in keys}
+        # Every answer as this figure draws it: a frequency axis on the user's one setting (spec.frequencyScale).
+        scale = spec.frequency_scale
+        looked = {key: on_frequency_axis(self._source.answer(key), scale) for key in keys}
         # The answers guide lines are made of (a trigger's events): no line and no member of 計算ア.
         guiding = {key: self._source.answer(key) for key in spec.guide_keys()}
         # The answers of other figures' lanes a lane's automatic scale is shared with: no line, no member either.
-        scaling = {key: self._source.answer(key) for key in spec.scale_keys()}
+        scaling = {key: on_frequency_axis(self._source.answer(key), scale) for key in spec.scale_keys()}
         found = members(spec, looked)
         held = {key: answer for key, answer in looked.items() if answer is not None and key in found.shown.used}
         # The answers of the line lanes: lines over one axis (a spectrum).

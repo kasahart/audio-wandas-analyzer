@@ -137,22 +137,26 @@ function axisLabelProblems(waveform: readonly string[], spectrogram: readonly st
     const frequencyName = /^Frequency \[Hz\]$/;
     const levelName = /^Level\b.*\[dB[^\]]*\]$/;
     const amplitudeName = /^Amplitude\b.*\[[^\]]+\]$/;
-    const check = (plot: string, labels: readonly string[], names: readonly RegExp[]): void => {
+    // A log frequency axis writes kHz as "1k" (display rule R18 makes log the default); a tick whose label would
+    // touch its neighbour is left blank (R4), so blanks are no text.
+    const tickText = (label: string): boolean => isPlainNumber(label) || /^\d+(\.\d+)?k$/.test(label);
+    const check = (plot: string, all: readonly string[], names: readonly RegExp[]): void => {
+        const labels = all.filter((label) => label !== '');
         for (const name of names) {
             if (!labels.some((label) => name.test(label))) { problems.push(`${plot}: no axis named ${name}`); }
         }
         const ticks = labels.filter((label) => !names.some((name) => name.test(label)));
-        const unitTicks = ticks.filter((label) => !isPlainNumber(label));
+        const unitTicks = ticks.filter((label) => !tickText(label));
         if (unitTicks.length) { problems.push(`${plot}: ticks must be plain numbers: ${JSON.stringify(unitTicks)}`); }
     };
     check('waveform', waveform, [amplitudeName]);
     if (!waveformTicksSpanZero(waveform)) { problems.push('waveform: amplitude ticks must span zero'); }
     check('spectrogram', spectrogram, [frequencyName, levelName]);
-    if (!spectrogram.includes('0') || !spectrogram.some((label) => isPlainNumber(label) && Number(label.replace('−', '-')) > 0)) {
-        problems.push('spectrogram: frequency ticks must include 0 and a non-zero frequency');
-    }
+    // The frequency ticks: round frequencies above 0 (on the default log axis there is no 0 Hz tick).
+    const aboveZero = (label: string): boolean => /^\d+(\.\d+)?k$/.test(label) || (isPlainNumber(label) && Number(label.replace('−', '-')) >= 20);
+    if (!spectrogram.some(aboveZero)) { problems.push('spectrogram: frequency ticks must include a frequency above 0'); }
     check('spectrum', spectrum, [frequencyName, levelName]);
-    if (!spectrum.includes('0')) { problems.push('spectrum: frequency ticks must include 0'); }
+    if (!spectrum.some(aboveZero)) { problems.push('spectrum: frequency ticks must include a frequency above 0'); }
     return problems;
 }
 
@@ -266,6 +270,8 @@ export async function run(): Promise<void> {
                     'zoom-in',
                     'zoom-reset',
                     'link-scales',
+                    // One setting for every figure's frequency axis (log or linear, display rule R18).
+                    'frequency-scale',
                     'zoom-to-selection',
                     'toggle-follow-cursor',
                     // Track and spectrum heights are set by dragging their edges; there is no spec-copy button.

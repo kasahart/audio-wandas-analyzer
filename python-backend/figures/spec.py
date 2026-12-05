@@ -25,6 +25,9 @@ in the spec), ``rows`` the table rows of the lane's group (each counted once). I
 that hold a role (``{"key": row}``), each drawn as a line at its value; a figure of bins lanes has no other
 kind of lane (they share the value axis).
 
+``frequencyScale`` (``"log"`` or ``"linear"``) is how every frequency axis of the figure is drawn: the user's one
+display setting, the same for every figure. Absent, each answer's own scale is kept.
+
 A ``band`` or ``image`` lane may say ``"scaleWith": [k, ...]``: the answers of other figures' lanes its automatic
 scale is shared with (the Tracks rows' linked scales: a row a figure). They are no line and no member of 計算ア;
 each is listed in ``keys``. The figure service takes of them only those of the lane's own unit and reference.
@@ -45,6 +48,7 @@ from figures.answers import KEY_STATES, KeyState, LevelIdentity
 LineOf = Literal["key", "median", "delta"]
 LaneKind = Literal["lines", "image", "band", "bins"]
 LANE_KINDS: tuple[LaneKind, ...] = ("lines", "image", "band", "bins")
+FrequencyScale = Literal["log", "linear"]
 
 
 class SpecError(ValueError):
@@ -129,6 +133,9 @@ def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
 class FigureSpec:
     lanes: tuple[LaneSpec, ...]
     keys: Mapping[str, KeyEntry]
+    #: How the figure draws a frequency axis (the user's one display setting, shared by every figure): "log" or
+    #: "linear". None: as each answer says (answers.on_frequency_axis).
+    frequency_scale: FrequencyScale | None = None
 
     def lane(self, lane_id: str) -> LaneSpec | None:
         return next((lane for lane in self.lanes if lane.id == lane_id), None)
@@ -347,7 +354,10 @@ def parse_spec(raw: object) -> FigureSpec:
             counts["channel"],
             counts["channels"],
         )
-    figure = FigureSpec(tuple(lanes), keys)
+    scale = spec.get("frequencyScale")
+    if scale is not None and scale not in ("log", "linear"):
+        raise SpecError("spec.frequencyScale: expected log or linear")
+    figure = FigureSpec(tuple(lanes), keys, cast(FrequencyScale | None, scale))
     for lane in figure.lanes:
         others = tuple(other for other in figure.lanes if other is not lane)
         shared = set(keys_of((lane,))) & set(keys_of(others)) if lane.own_axis else set()

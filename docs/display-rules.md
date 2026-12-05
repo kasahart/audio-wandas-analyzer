@@ -314,6 +314,10 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 **比較台のスペクトルの重ね図。** 自動の端は図のサービスが決めます（`python-backend/figures/ranges.py`）。範囲の入力欄やズームで指定した端は、Webview がこれまでの規則（`fieldWindow`、`src/webview/figure/fieldWindow.ts`）で作り、図のサービスはそれを丸め直さずにそのまま使います。123.456789 Hz と打てば、確定範囲は 123.457 Hz です。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a range typed in the axis's popover is the confirmed range today's rule makes, taken by the figure service as given (R9)
 
+**範囲の入力欄に、軸の外の範囲を打ったとき。** データのあるところで終わる軸（時間、熱図の周波数、色）は、打った端を軸の端で止めます。打った範囲がまるごと軸の片側の外にあると、両端が同じ端に止まって長さのない軸になるので、適用せずに「この範囲は軸の外です」と欄に出します。広げられる軸（波形の振幅、線の図の値の軸）は、外の範囲も打ったとおりに描きます（`src/webview/shell/rangePopover.ts` の `openAxisPart`）。
+- テスト: `src/test/rangeFieldOutside.test.ts` › a range typed wholly past one end of an axis that ends where its data does is refused with a message, not drawn as an axis of no length (R9)
+- テスト: `src/test/rangeFieldOutside.test.ts` › an axis that may be widened takes a range typed wholly past its drawn ends as typed (R9)
+
 自動の範囲の端は、描くために間引いた点や平均したマスではなく、全データ（間引く前のすべての点・すべてのマス）の最小と最大から決めます。dB の熱図（トラックのスペクトログラム、比較の熱図、入口の一覧の帯）の自動の色の範囲は、丸めたあとの幅が 100 dB を超えません。上は全データの最大を切りのよい刻みへ上に丸めた値、下は全データの最小を同じ刻みへ下に丸めた値ですが、丸めた上の端から 100 dB より下にはしません（`python-backend/figures/ranges.py` の `colour_range`）。−240〜−0.4 dB は −100〜0 dB で、−105〜0 dB ではありません。デジタル無音（−240 dB や −300 dB）があっても、下の端はそこまで下がりません。上を先に丸めてから 100 dB で止めるのは、丸める前に 100 dB で止めると、丸めで両端が広がって 100 dB を超える（−100.4〜−0.4 が −105〜0）からです。dB の線の軸も同じく、上を全データの最大、下を max(全データの最小, 上 − 100 dB) として、両端をそれぞれ外へ切りのよい刻みに丸めます（刻みの上にある端はそのまま）。刻みは 5・10・20・25 dB のうち 6 目盛り以下になる一番細かいもので、両端の余りは 1 刻みまでです。ただし幅は 100 dB を超えません。丸めた上の端から下へちょうど 100 dB で止めます（−149.5〜−9.5 dB は −100〜0 dB、−100〜0 dB はそのまま）。100 dB の中の全データの値が軸の外に出ることはなく、余白で図の半分を使うこともありません（−49.5〜−9.5 dB は −50〜0 dB）。
 - 目盛りの数はどれも、その数を絵が描く位置に書きます。熱図の行の軸でも、どの拡大でも同じです（R14「目盛りは、その数を絵が描く位置に置きます」）。
 
@@ -456,3 +460,22 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 図の部品（`src/webview/figure/figure.ts`）は、画面が `ranging` を聞いているときだけ、ドラッグの間の区間を知らせて矩形を描きません。聞いていない図（入口の分布図の値の範囲選び）は、今までどおり離したときの `range` だけです。どのループにするかは画面（`src/webview/screens/trackRowsScreen.ts`）が、押したときのループから毎回決めます（`loopDrag.ts` の `loopAfterDrag`）。
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag on a row shows the loop while it is dragged, never a zoom box; dragging an end moves that end; let go where pressed puts the loop back (R17)
 - テスト: `src/test/figureComponent.test.ts` › an Alt+drag where the screen listens to ranging is told at every move with no box, and ends in a range, or in null when it picks nothing, its release is lost or its Figure goes (R17)
+
+## R18 周波数軸は 1 つの設定で、どの図も同じ目盛り
+
+周波数の軸を対数で描くかリニアで描くかは、画面に 1 つの設定です（ツールバーの「Hz 対数 / Hz リニア」。最初はリニアで、ビューの状態として保存します）。トラックの行のスペクトログラム、画面下のカーソル位置のスペクトル、伝達関数の図、比較台のスペクトルと熱図、録音中のスペクトログラムの帯のどれも、この設定で描きます。
+
+- 並べた図で同じ周波数が同じ位置に来ないと、図をまたいで見比べられません。図ごとに決めていたころは、比較台が対数、トラックと画面下がリニアでした（issue #879）。
+- 設定は表示だけのものです。webview は設定を持って、どの図の要求（`figure-draw`・`figure-export`）の spec にも `frequencyScale` として入れるだけです（`src/webview/answers/figureRequests.ts`）。設定が変わると、どの Figure も同じ spec を描き直し、答えを頼み直しません。
+- 図のサービスが 1 か所（`python-backend/figures/answers.py` の `on_frequency_axis`）で、周波数の上の線（`x_kind` が frequency）と行が周波数の熱図に、その目盛りとその目盛りの下の端（対数 20 Hz、リニア 0 Hz）を持たせます。値は変えません。間引き（R2）、セルの区切り、マウスが読む点、範囲は、どれも答えの目盛りに従うので、そのまま設定に従います。
+- 低い行のスペクトログラムの対数の周波数軸では、ほかの数字に触れる数字を書かず、目盛りの線は残します。数字は 100・1k・10k のような 10 の累乗を先に書き、その間に入るものだけを足します（R4。`src/webview/figure/figure.ts` の `logRowTicks`）。
+- 標本化周波数の低い記録（ナイキスト周波数が 20 Hz 以下）の対数の軸は、20 Hz からではなく、上の端の 2 桁下から描きます（`answers.py` の `_floor`）。
+- リニアの軸で 0 Hz から指定した範囲（下端を残したズームも）は、対数の軸では下端を「指定なし」として軸の下端（20 Hz）から描きます。対数の軸に 0 Hz の位置はないからです（`python-backend/figures/ranges.py` の `_ends`）。
+- 1/N オクターブの帯はいつも対数の軸です（棒は帯の幅で描くため）。ケフレンシーや時間など、周波数でない軸は設定に関わりません。
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrum_is_drawn_on_the_setting_whatever_scale_it_was_kept_with
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrogram_s_rows_are_drawn_on_the_setting
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_octave_bands_and_other_axes_are_not_changed_by_the_setting
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_a_range_from_0_hz_drawn_on_a_log_axis_starts_at_the_axis_s_own_low_end
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_a_low_rate_recording_s_log_axis_spans_two_decades_under_its_nyquist_frequency
+- テスト: `src/test/figureRequests.test.ts` › the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frequency axis button draws the row's spectrogram on a log axis and back on a linear one, the same STFT levels (R18)

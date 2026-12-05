@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
+import { getStrings } from '../../shared/i18n/strings';
 import { buildUiSmokeRowFiguresHtml } from './buildHtml';
 import { backendRequired } from './entryHelpers';
 import { bridgeComparison, backendPython, RealBackend } from './realBackend';
@@ -87,7 +88,7 @@ test('a row on the Figure path draws its waveform and spectrogram from the answe
     expect(seen.lanes[1].frame.left).toBe(64);
     expect(seen.lanes[0].range?.x).toEqual([0, SECONDS]);
     expect(seen.lanes[1].range?.x).toEqual([0, SECONDS]);
-    // Up the spectrogram: 0 Hz to Nyquist, on a linear axis.
+    // Up the spectrogram: 0 Hz to Nyquist, on the frequency axis setting's default, a linear axis (R18).
     expect(seen.lanes[1].range?.y).toEqual([0, RATE / 2]);
     expect(seen.lanes[1].yLog).toBe(false);
     // The time grid down the waveform is drawn over its band, as the old lanes drew it: a tone fills the lane, and a
@@ -429,3 +430,35 @@ test('the PNG of the rows is the ruler over each row\'s name and its Figure as d
     expect(await stop()).toEqual([]);
 });
 
+
+test('the frequency axis button draws the row\'s spectrogram on a log axis and back on a linear one, the same STFT levels (R18)', async ({ page }) => {
+    test.skip(!ready(), 'no Python backend here');
+    const stop = await openRows(page);
+    const button = page.locator('#toolbar [data-action="frequency-scale"]');
+    const words = getStrings('en');
+    await expect(button).toHaveAttribute('data-frequency-scale', 'linear');
+    await expect(button).toHaveText(words.btnFrequencyLinear);
+    const linear = await drawnRow(page);
+    expect([linear.lanes[1].yLog, linear.lanes[1].range?.y]).toEqual([false, [0, RATE / 2]]);
+    const details = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages
+        .filter(message => message.type === 'request-track-detail').length);
+    const asked = await details();
+
+    await button.click();
+    await expect(button).toHaveAttribute('data-frequency-scale', 'log');
+    await expect(button).toHaveText(words.btnFrequencyLog);
+    await expect.poll(async () => {
+        const now = await seenFigure(page, ROW).catch(() => null);
+        return now && !now.waiting ? [now.lanes[1]?.yLog, now.lanes[1]?.range?.y] : null;
+    }, { timeout: 30_000, message: 'the row drew its spectrogram again on a log axis, from 20 Hz' }).toEqual([true, [20, RATE / 2]]);
+    // On the short row, the decades are the labels written first (logRowTicks, R4): 100 and 1k read, never left blank.
+    const labelled = (await seenFigure(page, ROW)).lanes[1].yTicks.filter(tick => tick.text).map(tick => tick.value);
+    expect(labelled, 'the decades are labelled').toEqual(expect.arrayContaining([100, 1000]));
+    // Only the picture is drawn again: the row asks the backend for no new answers (the setting is the figure's).
+    expect(await details()).toBe(asked);
+
+    await button.click();
+    await expect.poll(async () => (await seenFigure(page, ROW)).lanes[1]?.yLog, { timeout: 30_000 }).toBe(false);
+    await settled(page);
+    expect(await stop()).toEqual([]);
+});

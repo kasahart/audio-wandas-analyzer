@@ -732,6 +732,8 @@ DEFINITIONS: dict[str, Schema] = {
         "properties": {
             "lanes": {"type": "array", "items": {"$ref": "#/$defs/FigureLane"}},
             "keys": {"type": "array", "items": {"$ref": "#/$defs/FigureKey"}},
+            # How every frequency axis of the figure is drawn: the user's one display setting (figures/spec.py).
+            "frequencyScale": {"type": "string", "enum": ["log", "linear"]},
         },
     },
     # The specified range (指定範囲): layer 3's ends (fieldWindow), used exactly; an end not specified is null.

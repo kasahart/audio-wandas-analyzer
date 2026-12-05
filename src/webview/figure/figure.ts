@@ -48,9 +48,26 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, valueAxisTicks } from './ticks';
+import { alongAxisTicks, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
+
+/**
+ * A log row axis's ticks (a spectrogram's frequency up a short lane): a label that would touch another is left blank
+ * (R4: labels never overlap), its grid line kept, so the round values still show where they are. The decades (100,
+ * 1k, 10k) are labelled first, then each other value that fits between them.
+ */
+function logRowTicks(ticks: Array<{ value: number; text: string; px: number }>, frame: { top: number; height: number }): Array<{ value: number; text: string; px: number }> {
+    const placed = ticks.map(tick => ({ ...tick, fraction: (frame.top + frame.height - tick.px) / frame.height }));
+    const decade = (value: number): boolean => value > 0 && Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-9;
+    const kept = spacedTicks(placed.filter(tick => decade(tick.value)), frame.height);
+    for (const tick of placed) {
+        if (decade(tick.value) || tick.fraction < -1e-9 || tick.fraction > 1 + 1e-9) continue;
+        if (ticksFit([...kept, tick], frame.height)) kept.push(tick);
+    }
+    const shown = new Set(kept.map(tick => tick.value));
+    return ticks.map(tick => (shown.has(tick.value) ? tick : { ...tick, text: '' }));
+}
 
 /**
  * The words a Figure writes: axis names, the readout's states, the Δ headline, the range popover's. Named as the UI's
@@ -979,7 +996,7 @@ export function createFigure(options: FigureOptions): Figure {
                     // The axis across is shared: its ticks are written under the last lane, at its places on each.
                     xTicks: options.acrossAxis === false ? [] : alongAxisTicks(lane.range.x[0], lane.range.x[1], lane.x.log).map(tick => ({ ...tick, px: xPx(lane, tick.value) })),
                     yTicks: lane.up.log
-                        ? alongAxisTicks(lane.range.y[0], lane.range.y[1], true).map(tick => ({ ...tick, px: lane.y.yOf(tick.value) }))
+                        ? logRowTicks(alongAxisTicks(lane.range.y[0], lane.range.y[1], true).map(tick => ({ ...tick, px: lane.y.yOf(tick.value) })), lane.frame)
                         : valueAxisTicks({ min: lane.range.y[0], max: lane.range.y[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: lane.y.yOf(tick.value) })),
                     ...(imageOf(lane) ? { image: imageOf(lane) } : {}),
                     ...(options.acrossGrid ? { grid: gridOf(lane.frame) } : {}),
@@ -1343,7 +1360,7 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             // (A name at the lane's end is kept in the canvas and out of the next lane: tickNameAt.)
-            for (const tick of lane.yTicks) ctx.fillText(tick.text, frame.left - 4, tickNameAt(tick.px, frame, seen.lanes[index - 1]?.frame, seen.lanes[index + 1]?.frame, size.height));
+            for (const tick of lane.yTicks) if (tick.text) ctx.fillText(tick.text, frame.left - 4, tickNameAt(tick.px, frame, seen.lanes[index - 1]?.frame, seen.lanes[index + 1]?.frame, size.height));
             if (index === seen.lanes.length - 1 && options.acrossAxis !== false) {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'top';
@@ -1885,7 +1902,7 @@ export function createFigure(options: FigureOptions): Figure {
         const wholeNow = (): AxisScale => { const now = laneViews().find(item => item.id === lane.id); return now ? wholeScale(now, axis) : whole; };
         openAxisPart(popover, {
             mapping: { at: fraction => wholeNow().at(fraction), of: value => wholeNow().fraction(value), label: axis === 'colour' ? levelName(lane.lane) : axisNames(lane.lane)[axis] },
-            horizontal: axis === 'x', current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid,
+            horizontal: axis === 'x', current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid, outside: words.range.outside,
             // Up a waveform or a lane of lines any values may be typed: wider than the automatic range too (to full
             // scale, a level range fixed for every comparison). Frequency up an image, and counts, end where they do.
             past: axis === 'y' && ['band', 'lines', undefined].includes(spec?.lanes.find(item => item.id === lane.id)?.kind),
@@ -2022,6 +2039,8 @@ export function createFigure(options: FigureOptions): Figure {
     doc.defaultView?.addEventListener('blur', onLost);
     doc.addEventListener('mousedown', onSecondPress, true);
     doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    // The page's frequency axis setting changed: the same spec on the new axis (answers/ puts the setting in it).
+    const stopScale = requests.onFrequencyScale(() => redraw(false));
     const stopHold = requests.onReadsHeld(nowHeld => {
         // Spec 4: a read on its way when the computations began, or answered while they run, is dropped by answers/
         // (its reply never comes): its place is not "asked already". Once they are over, the pointer's place is read
@@ -2108,6 +2127,7 @@ export function createFigure(options: FigureOptions): Figure {
             forgetClick(presses, token);
             requests.dispose();
             stopHold();
+            stopScale();
             removeKeys();
             canvas.removeEventListener('mouseleave', onLeave);
             canvas.removeEventListener('mousedown', onDown);
