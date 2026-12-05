@@ -56,6 +56,12 @@ export interface UiStrings {
     recordingFailed: string;
     recordingEmpty: string;
     recordingRateTooHigh: string;
+    /** The strip under the recording bar (#874): the take's newest seconds as a waveform and a spectrogram. */
+    recordingLiveShow: string;
+    recordingLiveHide: string;
+    /** The strip's canvas (accessible name) and its line, per channel. */
+    recordingLiveLabel: string;
+    recordingLiveName: string;
     browserAboutRecording: string;
     browserPreparing: string;
     browserInputTooLarge: string;
@@ -938,6 +944,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingFailed: 'Recording failed: {error}',
         recordingEmpty: 'Nothing was recorded: the microphone sent no sound.',
         recordingRateTooHigh: 'This input runs at {rate} Hz; the browser version reads up to {max} Hz. Choose another input, or set the device to a lower sample rate in the system\'s sound settings.',
+        recordingLiveShow: '▸ Show the last {seconds} s',
+        recordingLiveHide: '▾ Hide the waveform',
+        recordingLiveLabel: 'The recording\'s last seconds, channel {channel}',
+        recordingLiveName: 'Recording ch {channel}',
         browserAboutRecording: 'Recording: from a microphone the browser allows, unprocessed, at the device\'s sample rate, as 32-bit float WAV.',
         browserInputTooLarge: 'Each file must be {mib} MiB or smaller.',
         browserAggregateLimit: 'Browser session limit: up to {count} files / {mib} MiB total input. Remove a track first.',
@@ -1757,6 +1767,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingFailed: '録音できませんでした: {error}',
         recordingEmpty: 'マイクから音が届かなかったので、何も録音していません。',
         recordingRateTooHigh: 'この入力は {rate} Hz で動いています。ブラウザ版で読めるのは {max} Hz までです。別の入力を選ぶか、OS の音の設定で装置のサンプリング周波数を下げてください。',
+        recordingLiveShow: '▸ 直近 {seconds} 秒を表示',
+        recordingLiveHide: '▾ 波形を隠す',
+        recordingLiveLabel: '録音中の直近の音、チャンネル {channel}',
+        recordingLiveName: '録音 ch {channel}',
         browserAboutRecording: '録音: ブラウザが許可したマイクから、加工なし・装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
         browserInputTooLarge: '1ファイル{mib} MiB以下を選択してください。',
         browserAggregateLimit: 'ブラウザ上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを削除してください。',

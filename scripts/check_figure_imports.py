@@ -63,6 +63,7 @@ FRAME_READERS = {
     "services/analysis_service.py": "the Tracks rows' samples and STFT levels, the region peak, the WAV export",
     "services/analyzer.py": "a recording's summary: each channel's peak, raw and calibrated",
     "services/calibration_profile.py": "the calibration's peak check of the source samples",
+    "services/live_answers.py": "the recording strip's STFT levels of a take's newest seconds (#874)",
     "services/scan_service.py": "the scan's power mean of a step's channels",
 }
 #: Expressions named like a Frame's array that are not a Frame's (rule R).

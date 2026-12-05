@@ -83,6 +83,8 @@ export function createPanelCapture(deps: PanelCaptureDeps): PanelCapture {
                     stopPolling();
                     void ask('discard').catch(() => undefined);
                 },
+                // The strip under the bar: the backend keeps the take's newest seconds as answers to draw (#874).
+                live: () => ask('live'),
             };
         },
     };

@@ -25,6 +25,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
                     case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6 };
                     case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
                     case 'record-cancel': return { cancelled: true };
+                    case 'record-live': return { fromSeconds: 0, toSeconds: 0.1, windowSeconds: 10, channels: [{ signal: 'k' }] };
                 }
             }),
         },
@@ -152,4 +153,13 @@ test('a hidden panel (VS Code discards its page) ends the take and keeps it, say
     assert.match(h.notified[0], /^The panel was hidden, so recording stopped\. Recorded rec-.* and saved it as .*\. The input dropped 3 block/u);
     await h.recording.endPage('hidden');
     assert.equal(h.notified.length, 1, 'nothing more once the take is kept');
+});
+
+test('the strip under the bar asks Python for the open take\'s newest seconds, by its id (#874)', async () => {
+    const h = host();
+    await assert.rejects(h.recording.handle({ type: 'recording', requestId: 'l', op: 'live' }), /no recording is running/u);
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    const live = await h.recording.handle({ type: 'recording', requestId: 'l', op: 'live' });
+    assert.deepEqual(h.asked.at(-1), { command: 'record-live', payload: { takeId: 't1' } }, 'Fix: src/extension/recordingHost.ts handle(\'live\') names the take');
+    assert.deepEqual((live as { channels: unknown[] }).channels, [{ signal: 'k' }]);
 });

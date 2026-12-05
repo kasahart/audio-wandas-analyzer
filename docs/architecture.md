@@ -88,6 +88,11 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   port ごとの検査は `browserCapture.test.ts`、`panelCapture.test.ts`、`recordingHost.test.ts`、
   `python-backend/test_recorder.py`（偽の sounddevice）と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク、
   VS Code は偽の拡張）。
+  録音中の帯（#874）：バーの下に録音の直近 10 秒の波形とスペクトログラムを出す。数値はすべて wandas が作り
+  （`python-backend/services/live_answers.py`：Tracks の行と同じ 2 つの答え、同じ STFT の決め方）、鍵で
+  `answer_store` に置く。画面は `screens/recordingLiveFigure.ts` が Tracks の行と同じ Figure（`charts/trackRow.ts`）で
+  描くだけ。帯の決まり（前の絵が描けてから次を、多くて約 3 回/秒、折りたたみの記憶）は `recordingSession.ts` の
+  `followLive`。host が違うのは `Capture.live` だけで、VS Code は `record-live`（録音中の段階を止めない別レーン）。
 
 校正設定 UI、フォルダ選択、codec の Web 対応範囲は増やしていない。
 新しい共通処理は両 host が実際に参照する。host 名による分岐で共通ファイルを膨らませない。

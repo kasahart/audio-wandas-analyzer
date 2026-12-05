@@ -3236,6 +3236,57 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "RecordLivePayload": {
+            "type": "object",
+            "required": [
+                "takeId"
+            ],
+            "properties": {
+                "takeId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordLiveResult": {
+            "type": "object",
+            "required": [
+                "fromSeconds",
+                "toSeconds",
+                "windowSeconds",
+                "channels"
+            ],
+            "properties": {
+                "fromSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "toSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "windowSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "signal": {
+                                "type": "string"
+                            },
+                            "image": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "BrowserLimits": {
             "type": "object",
             "required": [
@@ -3360,6 +3411,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "record-cancel": {
             "payload": "RecordCancelPayload",
             "result": "RecordCancelResult"
+        },
+        "record-live": {
+            "payload": "RecordLivePayload",
+            "result": "RecordLiveResult"
         }
     },
     "x-requestEnvelopeKeys": [
@@ -3371,7 +3426,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live';
 
 export interface StftOptions {
     nFft: number;
@@ -4117,6 +4172,20 @@ export interface RecordCancelPayload {
 
 export interface RecordCancelResult {
     cancelled: boolean;
+}
+
+export interface RecordLivePayload {
+    takeId: string;
+}
+
+export interface RecordLiveResult {
+    fromSeconds: number;
+    toSeconds: number;
+    windowSeconds: number;
+    channels: {
+    signal?: string;
+    image?: string;
+}[];
 }
 
 export interface BrowserLimits {

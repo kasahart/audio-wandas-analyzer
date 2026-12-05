@@ -93,6 +93,7 @@ import { triggerAnchorDownload as downloadEntryCsv } from './exportDownloads';
 import { loopRegionClockText, ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
 import { createRecordingSession } from './recordingSession';
+import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import type { ComparisonBootstrap, ComparisonTrackState, CursorAnswers, LazyRequestState, LoopRegion, PersistedWebviewState, TestAction, TrackFileView, TrackId, TrackRuntimeState } from './types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
@@ -173,6 +174,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return createRecordingSession({
                 window, document, strings: STR, port, announce: say,
                 readSaved: key => kept.get(key), save: (key, value) => { kept.set(key, value); },
+                // The take's newest seconds under the bar, drawn as a Tracks row is (#874).
+                liveView: host => createRecordingLiveFigure({
+                    document, window, host, answers: figures, axisWidth: AXIS_W,
+                    label: channel => STR.recordingLiveLabel.replace('{channel}', String(channel)),
+                    name: channel => STR.recordingLiveName.replace('{channel}', String(channel)),
+                    words: { ...STR, stageTooLarge: STR.rowTooLarge, stageCombineFailed: STR.rowDrawFailed, range: rangePopoverStrings(STR) },
+                    ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
+                }),
             });
         })()
         : undefined;

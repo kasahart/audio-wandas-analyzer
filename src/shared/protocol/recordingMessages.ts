@@ -3,8 +3,9 @@
  * panelCapture.ts) and the extension (recordingHost.ts), which records through the Python backend: the webview is
  * given no microphone there. One request names the step of a take; the reply carries what that step returns.
  */
+import type { RecordLiveResult } from './generated/backendProtocolSchema';
 
-export type RecordingOp = 'budget' | 'inputs' | 'open' | 'status' | 'keep' | 'discard';
+export type RecordingOp = 'budget' | 'inputs' | 'open' | 'status' | 'live' | 'keep' | 'discard';
 
 export interface RecordingRequestMessage {
     type: 'recording';
@@ -24,6 +25,8 @@ export interface RecordingValues {
     inputs: { inputs: Array<{ id: string; label: string }> };
     open: { rate: number; channels: number; inputId: string };
     status: { frames: number; channels: number; peakDbfs: number | null };
+    /** The take's newest seconds as kept answers (their keys), for the strip under the bar (#874). */
+    live: RecordLiveResult;
     /** seconds 0: nothing arrived, so no file was written. */
     keep: { seconds: number; path?: string; gaps?: number };
     discard: Record<string, never>;
@@ -34,7 +37,7 @@ export type RecordingResultMessage =
     | { type: 'recording-result'; requestId: string; value: RecordingValues[RecordingOp] }
     | { type: 'recording-result'; requestId: string; error: string };
 
-const OPS: readonly RecordingOp[] = ['budget', 'inputs', 'open', 'status', 'keep', 'discard'];
+const OPS: readonly RecordingOp[] = ['budget', 'inputs', 'open', 'status', 'live', 'keep', 'discard'];
 const SAFE_NAME = /^(?!\.{1,2}$)[^\\/:*?"<>|\u0000-\u001f]+\.wav$/u;
 
 export function isRecordingRequestMessage(value: unknown): value is RecordingRequestMessage {

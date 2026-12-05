@@ -93,6 +93,8 @@ export class PythonBackendServer extends AnalysisClient {
         'record-status': 30_000,
         'record-stop': 300_000,
         'record-cancel': 30_000,
+        // The strip's picture of a take's newest seconds: one STFT of 10 s.
+        'record-live': 30_000,
     };
 
     constructor(
