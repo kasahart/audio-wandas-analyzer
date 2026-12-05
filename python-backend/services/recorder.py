@@ -23,6 +23,7 @@ import os
 import queue
 import tempfile
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -60,6 +61,37 @@ def _device_id(device: dict[str, Any], hostapis: Any) -> str:
     return f"{hostapi}/{device['name']}"
 
 
+def _default_input(sd: ModuleType) -> int | None:
+    """The default input device's index: sounddevice's ``default.device`` is an input/output pair (indexable, not a
+    tuple), or one number when set to one; PortAudio says -1 when there is none."""
+    device = sd.default.device
+    try:
+        index = device[0]
+    except TypeError:
+        index = device
+    return int(index) if index is not None and int(index) >= 0 else None
+
+
+_RAW_PREFIX = "awa-recording-"
+# A take's raw file is written every block (a fraction of a second); one left untouched this long belongs to no
+# running take: a backend that was killed mid-take (a restart, VS Code closing) never got to remove it.
+_STALE_RAW_SECONDS = 600
+
+
+def remove_stale_raw_files(folder: str | None = None, now: float | None = None) -> int:
+    """Removes the raw files of takes whose backend is gone; how many were removed."""
+    removed = 0
+    moment = time.time() if now is None else now
+    for raw in Path(folder or tempfile.gettempdir()).glob(f"{_RAW_PREFIX}*.f32"):
+        try:
+            if moment - raw.stat().st_mtime > _STALE_RAW_SECONDS:
+                raw.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
 class _Take:
     def __init__(self, stream: Any, rate: int, channels: int, input_id: str) -> None:
         # Every step after start names its take: a step meant for an earlier one never reaches this one.
@@ -72,15 +104,30 @@ class _Take:
         self.lock = threading.Lock()
         self.frames = 0
         self.peak = 0.0
-        self.raw = tempfile.NamedTemporaryFile(prefix="awa-recording-", suffix=".f32", delete=False)  # noqa: SIM115
+        # Blocks PortAudio dropped because they were not taken in time (input_overflow): gaps in the take.
+        self.overflows = 0
+        # Why the raw file could not be written (a full disk): the take stops taking samples and says so.
+        self.failure: str | None = None
+        self.raw = tempfile.NamedTemporaryFile(prefix=_RAW_PREFIX, suffix=".f32", delete=False)  # noqa: SIM115
         self.writer = threading.Thread(target=self._write, name="awa-recording", daemon=True)
         self.writer.start()
 
     def _write(self) -> None:
         while (block := self.blocks.get()) is not None:
-            self.raw.write(np.ascontiguousarray(block, dtype="<f4").tobytes())
+            if self.failure is not None:
+                continue
+            try:
+                self.raw.write(np.ascontiguousarray(block, dtype="<f4").tobytes())
+            except OSError as error:
+                with self.lock:
+                    self.failure = str(error) or type(error).__name__
 
-    def callback(self, indata: np.ndarray, frames: int, _time: object, _status: object) -> None:
+    def callback(self, indata: np.ndarray, frames: int, _time: object, status: object) -> None:
+        with self.lock:
+            if self.failure is not None:
+                return  # nothing more is kept once the file cannot be written; status() says why
+            if getattr(status, "input_overflow", False):
+                self.overflows += 1
         block = np.array(indata[:, : self.channels], dtype=np.float32, copy=True)
         peak = float(np.max(np.abs(block))) if block.size else 0.0
         with self.lock:
@@ -124,7 +171,7 @@ class Recorder:
         sd = self._load()
         hostapis = sd.query_hostapis()
         devices = [dict(device, index=index) for index, device in enumerate(sd.query_devices())]
-        default_index = sd.default.device[0] if isinstance(sd.default.device, (list, tuple)) else sd.default.device
+        default_index = _default_input(sd)
         listed: list[dict[str, str]] = []
         default_id: str | None = None
         for device in devices:
@@ -141,6 +188,7 @@ class Recorder:
 
     def start(self, input_id: str | None) -> dict[str, object]:
         sd = self._sounddevice()
+        remove_stale_raw_files()
         with self._lock:
             if self._take is not None:
                 self._drop(self._take)
@@ -159,8 +207,8 @@ class Recorder:
             )
             if chosen is None:
                 # The input chosen last time is gone (unplugged): the default input instead.
-                index = sd.default.device[0] if isinstance(sd.default.device, (list, tuple)) else sd.default.device
-                if index is None or index < 0:
+                index = _default_input(sd)
+                if index is None:
                     raise InputError("no microphone input was found")
                 chosen = (index, sd.query_devices(index))
             index, device = chosen
@@ -187,8 +235,10 @@ class Recorder:
     def status(self, take_id: str) -> dict[str, object]:
         take = self._current(take_id)
         with take.lock:
-            frames, peak = take.frames, take.peak
+            frames, peak, failure = take.frames, take.peak, take.failure
             take.peak = 0.0
+        if failure is not None:
+            raise InputError(f"the recording could not be written to a temporary file: {failure}")
         return {
             "frames": frames,
             "channels": take.channels,
@@ -207,9 +257,11 @@ class Recorder:
         try:
             take.close()
             with take.lock:
-                frames = min(take.frames, max_frames)
+                frames, overflows, failure = min(take.frames, max_frames), take.overflows, take.failure
+            if failure is not None:
+                raise InputError(f"the recording could not be written to a temporary file: {failure}")
             if frames == 0:
-                return {"frames": 0}
+                return {"frames": 0, "overflows": 0}
             target = Path(path)
             written = target.with_name(f".{target.name}.recording") if overwrite else target
             try:
@@ -221,7 +273,7 @@ class Recorder:
                 if overwrite:
                     written.unlink(missing_ok=True)
                 raise
-            return {"frames": frames}
+            return {"frames": frames, "overflows": overflows}
         finally:
             take.discard_raw()
 

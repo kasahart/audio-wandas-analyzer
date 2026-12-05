@@ -1358,10 +1358,11 @@ DEFINITIONS: dict[str, Schema] = {
             "overwrite": {"type": "boolean"},
         },
     },
+    # ``overflows``: blocks the input dropped because they were not taken in time, gaps the person is told about.
     "RecordStopResult": {
         "type": "object",
-        "required": ["frames"],
-        "properties": {"frames": {"type": "integer", "minimum": 0}},
+        "required": ["frames", "overflows"],
+        "properties": {"frames": {"type": "integer", "minimum": 0}, "overflows": {"type": "integer", "minimum": 0}},
     },
     "RecordCancelPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
     "RecordCancelResult": {

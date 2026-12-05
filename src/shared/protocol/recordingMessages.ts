@@ -25,7 +25,7 @@ export interface RecordingValues {
     open: { rate: number; channels: number; inputId: string };
     status: { frames: number; channels: number; peakDbfs: number | null };
     /** seconds 0: nothing arrived, so no file was written. */
-    keep: { seconds: number; path?: string };
+    keep: { seconds: number; path?: string; gaps?: number };
     discard: Record<string, never>;
 }
 

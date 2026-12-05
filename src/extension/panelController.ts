@@ -70,6 +70,8 @@ export interface PanelAnalysis {
 
 export interface PanelHandle extends PanelPort {
     onDidDispose(listener: () => unknown): DisposableLike;
+    /** VS Code's: the page is discarded while the panel is hidden (a recording then ends and is kept). */
+    onDidChangeViewState?(listener: (event: { webviewPanel: { visible: boolean } }) => unknown): DisposableLike;
 }
 
 export interface PanelFactory {
@@ -445,6 +447,9 @@ export class PanelController implements vscode.Disposable {
         session.bindPythonEnvironment(this.pythonEnvironment.onDidChangePythonEnvironmentState((state) => {
             this.postPythonEnvironmentState(session, state);
         }));
+        panel.onDidChangeViewState?.((event) => {
+            if (!event.webviewPanel.visible) void this.recordings.get(session)?.endHidden();
+        });
         panel.onDidDispose(() => {
             void this.recordings.get(session)?.cancel().catch(() => undefined);
             this.disposeWatchers(session);
@@ -558,6 +563,7 @@ export class PanelController implements vscode.Disposable {
                 defaultUri: vscode.Uri.file(name), filters: { WAV: ['wav'] }, saveLabel: this.strings().recordingSaveLabel,
             }))?.fsPath,
             exists: async (filePath) => fs.access(filePath).then(() => true, () => false),
+            notify: (message) => this.host.showInformation(message),
             addFile: (filePath) => this.addFiles(session, [filePath]),
         }, this.recordingClaim);
         this.recordings.set(session, recording);

@@ -43,6 +43,8 @@ export interface UiStrings {
     recordingNotSaved: string;
     recordingSaveLabel: string;
     recordingElsewhere: string;
+    recordingGaps: string;
+    recordingStoppedHidden: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -920,6 +922,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
         recordingSaveLabel: 'Save recording',
         recordingElsewhere: 'Another Audio Analyzer panel is recording. Stop or cancel that recording first.',
+        recordingGaps: ' The input dropped {count} block(s) that were not taken in time, so the take has gaps there.',
+        recordingStoppedHidden: 'The panel was hidden, so recording stopped. ',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -1734,6 +1738,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
         recordingSaveLabel: '録音を保存',
         recordingElsewhere: '別の Audio Analyzer のパネルで録音中です。先にそちらを止めるか取り消してください。',
+        recordingGaps: '取り込みが間に合わず入力が {count} 回落ちたので、録音にはその分の抜けがあります。',
+        recordingStoppedHidden: 'パネルが隠れたので録音を止めました。',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',

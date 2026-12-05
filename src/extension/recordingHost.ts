@@ -3,6 +3,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { fillTemplate, type UiStrings } from '../shared/i18n/strings';
 import type { RecordStartResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { RecordingRequestMessage, RecordingValues } from '../shared/protocol/recordingMessages';
+import { clockText, maxFrames, recordingFileName } from '../webview/runtime/recordingWav';
 
 /**
  * The VS Code version's side of recording: VS Code gives its webview no microphone, so the panel's recording
@@ -31,6 +32,8 @@ export interface RecordingHostDeps {
     /** Asks where to save `name` when no folder is open; undefined if the person cancelled. */
     saveAs(name: string): Promise<string | undefined>;
     exists(filePath: string): Promise<boolean>;
+    /** Says something to the person when the panel cannot (it is hidden). */
+    notify(message: string): void;
     /** Adds the saved take to the panel like "＋ Add files", settling once it is listed and analysed. */
     addFile(filePath: string): Promise<void>;
 }
@@ -53,7 +56,7 @@ export class RecordingClaim {
 
 export class RecordingHost {
     /** The open take (its id names it in every later step, its rate times it), from `open` until kept or dropped. */
-    private take: { id: string; rate: number } | undefined;
+    private take: { id: string; rate: number; channels: number; started: Date } | undefined;
     /** Set by `cancel` while `open` waits for the input: the take it opens is dropped as soon as it exists. */
     private dropOnOpen = false;
     private opening = false;
@@ -69,6 +72,27 @@ export class RecordingHost {
             case 'status': return backend.record('record-status', { takeId: this.current().id });
             case 'keep': return this.keep(message.name ?? '', message.maxFrames ?? 0);
             case 'discard': await this.cancel(); return {};
+        }
+    }
+
+    /**
+     * The panel was hidden: VS Code discards a hidden webview's page (and with it the bar, its clock and the limit),
+     * so the take is ended and kept as on Stop, and the person is told where it went.
+     */
+    async endHidden(): Promise<void> {
+        const take = this.take;
+        if (!take) { if (this.opening) this.dropOnOpen = true; return; }
+        const text = this.deps.strings();
+        const name = recordingFileName(take.started);
+        try {
+            const kept = await this.keep(name, maxFrames(RECORDING_MAX_BYTES, take.channels));
+            if (kept.seconds > 0) {
+                this.deps.notify(text.recordingStoppedHidden + fillTemplate(text.recordingSaved, {
+                    name, time: clockText(kept.seconds), path: kept.path ?? name,
+                }) + (kept.gaps ? fillTemplate(text.recordingGaps, { count: kept.gaps }) : ''));
+            }
+        } catch (error) {
+            this.deps.notify(text.recordingStoppedHidden + (error instanceof Error ? error.message : String(error)));
         }
     }
 
@@ -104,11 +128,11 @@ export class RecordingHost {
             await this.deps.backend.record('record-cancel', { takeId: opened.takeId });
             throw new Error(this.deps.strings().recordingCancelled);
         }
-        this.take = { id: opened.takeId, rate: opened.rate };
+        this.take = { id: opened.takeId, rate: opened.rate, channels: opened.channels, started: new Date() };
         return { rate: opened.rate, channels: opened.channels, inputId: opened.inputId };
     }
 
-    private current(): { id: string; rate: number } {
+    private current(): { id: string; rate: number; channels: number; started: Date } {
         if (!this.take) throw new Error('no recording is running');
         return this.take;
     }
@@ -139,12 +163,12 @@ export class RecordingHost {
         this.take = undefined;
         this.claim.release(this);
         // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
-        const { frames } = await this.deps.backend.record('record-stop', {
+        const { frames, overflows } = await this.deps.backend.record('record-stop', {
             takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
         });
         if (!frames) return { seconds: 0 };
         await this.deps.addFile(target.path);
-        return { seconds: frames / take.rate, path: target.path };
+        return { seconds: frames / take.rate, path: target.path, ...(overflows ? { gaps: overflows } : {}) };
     }
 
     /**

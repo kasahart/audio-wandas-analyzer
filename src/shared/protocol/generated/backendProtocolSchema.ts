@@ -3198,10 +3198,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "RecordStopResult": {
             "type": "object",
             "required": [
-                "frames"
+                "frames",
+                "overflows"
             ],
             "properties": {
                 "frames": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "overflows": {
                     "type": "integer",
                     "minimum": 0
                 }
@@ -4104,6 +4109,7 @@ export interface RecordStopPayload {
 
 export interface RecordStopResult {
     frames: number;
+    overflows: number;
 }
 
 export interface RecordCancelPayload {

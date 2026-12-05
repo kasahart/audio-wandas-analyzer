@@ -3,6 +3,7 @@ that every way out releases the input."""
 
 from __future__ import annotations
 
+import os
 import threading
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -34,14 +35,24 @@ class _Stream:
     def close(self) -> None:
         self.closed = True
 
-    def feed(self, seconds: float, value: float, channels: int = 2) -> None:
+    def feed(self, seconds: float, value: float, channels: int = 2, status: object = None) -> None:
         """PortAudio's thread delivering a block (the device may deliver more channels than asked: cut to them)."""
         frames = int(RATE * seconds)
         thread = threading.Thread(
-            target=self.callback, args=(np.full((frames, channels), value, dtype=np.float32), frames, None, None)
+            target=self.callback, args=(np.full((frames, channels), value, dtype=np.float32), frames, None, status)
         )
         thread.start()
         thread.join()
+
+
+class _Pair:
+    """sounddevice's ``default.device``: an input/output pair that is indexed, not a list or a tuple."""
+
+    def __init__(self, input_index: int, output_index: int) -> None:
+        self._pair = (input_index, output_index)
+
+    def __getitem__(self, index: int | str) -> int:
+        return self._pair[{"input": 0, "output": 1}.get(index, index) if isinstance(index, str) else index]
 
 
 def _sounddevice(devices: list[dict[str, Any]] | None = None, default: int = 1) -> tuple[ModuleType, list[_Stream]]:
@@ -61,7 +72,7 @@ def _sounddevice(devices: list[dict[str, Any]] | None = None, default: int = 1) 
     module.__dict__.update(
         query_devices=lambda index=None: listed if index is None else listed[index],
         query_hostapis=lambda: [{"name": "ALSA"}],
-        default=SimpleNamespace(device=[default, 0]),
+        default=SimpleNamespace(device=_Pair(default, 0)),
         InputStream=make,
     )
     return module, streams
@@ -115,7 +126,7 @@ def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_pa
     assert recorder.status(take)["peakDbfs"] is None, "the peak is the one since the last ask"
     stream.feed(1.0, -0.25)
     target = tmp_path / "rec.wav"
-    assert recorder.stop(take, str(target), int(RATE * 1.5)) == {"frames": int(RATE * 1.5)}
+    assert recorder.stop(take, str(target), int(RATE * 1.5)) == {"frames": int(RATE * 1.5), "overflows": 0}
     assert stream.stopped and stream.closed, "Fix: recorder.py stop closes the stream"
     samples, rate = sf.read(target, dtype="float32")
     assert rate == RATE and samples.shape == (int(RATE * 1.5), 2)
@@ -193,9 +204,69 @@ def test_a_file_the_person_chose_to_replace_is_replaced_whole_and_nothing_is_lef
     streams[0].feed(1.0, 0.25)
     target = tmp_path / "existing.wav"
     target.write_bytes(b"old")
-    assert recorder.stop(take, str(target), 10**9, overwrite=True) == {"frames": RATE}, (
+    assert recorder.stop(take, str(target), 10**9, overwrite=True) == {"frames": RATE, "overflows": 0}, (
         "Fix: recorder.py stop(overwrite=True) replaces the file chosen in the save dialog"
     )
     samples, _ = sf.read(target, dtype="float32")
     np.testing.assert_array_equal(samples, 0.25)
     assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.wav"]
+
+
+def test_input_overflows_are_counted_and_reported_when_the_take_is_kept(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+    streams[0].feed(0.1, 0.1, status=SimpleNamespace(input_overflow=True))
+    assert recorder.stop(take, str(tmp_path / "rec.wav"), 10**9) == {"frames": int(RATE * 0.2), "overflows": 1}, (
+        "Fix: recorder.py _Take.callback counts input_overflow, and stop reports it"
+    )
+
+
+def test_a_temporary_file_that_cannot_be_written_stops_the_take_and_says_why(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    take = recorder._current(take_id)
+
+    class _Full:
+        name = take.raw.name
+
+        def write(self, _data: bytes) -> int:
+            raise OSError(28, "No space left on device")
+
+        def flush(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    real = take.raw
+    take.raw = _Full()  # type: ignore[assignment]
+    streams[0].feed(0.1, 0.1)
+    for _ in range(100):
+        if take.failure:
+            break
+        threading.Event().wait(0.01)
+    streams[0].feed(0.1, 0.1)
+    with pytest.raises(InputError, match="No space left"):
+        recorder.status(take_id)
+    assert take.frames == int(RATE * 0.1), "nothing more is taken once the file cannot be written"
+    real.close()
+    with pytest.raises(InputError, match="No space left"):
+        recorder.stop(take_id, str(tmp_path / "rec.wav"), 10**9)
+    assert not (tmp_path / "rec.wav").exists()
+    assert streams[0].closed
+
+
+def test_raw_files_left_by_a_killed_backend_are_removed_and_a_running_take_s_is_not(tmp_path: Path) -> None:
+    stale = tmp_path / "awa-recording-old.f32"
+    live = tmp_path / "awa-recording-live.f32"
+    other = tmp_path / "keep-me.f32"
+    for path in (stale, live, other):
+        path.write_bytes(b"x")
+    now = live.stat().st_mtime
+    os.utime(stale, (now - 3600, now - 3600))
+    os.utime(other, (now - 3600, now - 3600))
+    assert recorder_module.remove_stale_raw_files(str(tmp_path), now=now) == 1
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["awa-recording-live.f32", "keep-me.f32"]

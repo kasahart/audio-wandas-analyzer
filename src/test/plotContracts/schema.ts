@@ -23,6 +23,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'RecordStatusResult.channels': 'the channels recorded, for the recording bar\'s format and the longest take that fits',
     'RecordStatusResult.peakDbfs': 'the recording bar\'s input peak meter, a guide to set the gain while recording; analysis levels come from wandas',
     'RecordStopResult.frames': 'how many frames the saved take holds: its length in the message that says it was saved',
+    'RecordStopResult.overflows': 'how many input blocks were dropped while recording: the saved message says the take has gaps',
     'AnalysisResult.channelCount': ['track-header.meta'],
     'AnalysisResult.durationSeconds': ['time-ruler.ticks', 'analysis-report.export'],
     'AnalysisResult.sampleCount': 'the file\'s sample count; the webview does not read it',

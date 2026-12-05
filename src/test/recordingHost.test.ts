@@ -9,11 +9,12 @@ const strings = getStrings('en');
 const FIX = 'Fix: src/extension/recordingHost.ts';
 
 /** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
-function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; claim?: RecordingClaim; started?: Promise<void> } = {}) {
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void> } = {}) {
     const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
     const added: string[] = [];
     const offered: string[] = [];
     const warned: string[] = [];
+    const notified: string[] = [];
     const deps: RecordingHostDeps = {
         backend: {
             record: (async (command: RecordCommand, payload: Record<string, unknown>) => {
@@ -22,7 +23,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
                     case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
                     case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
                     case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6 };
-                    case 'record-stop': return { frames: options.frames ?? 96000 };
+                    case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
                     case 'record-cancel': return { cancelled: true };
                 }
             }),
@@ -34,9 +35,10 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
         folder: () => options.folder,
         saveAs: async () => options.saveAs,
         exists: async filePath => (options.taken ?? []).includes(filePath),
+        notify: message => { notified.push(message); },
         addFile: async filePath => { added.push(filePath); },
     };
-    return { recording: new RecordingHost(deps, options.claim), asked, added, offered, warned };
+    return { recording: new RecordingHost(deps, options.claim), asked, added, offered, warned, notified };
 }
 
 const keep = { type: 'recording', requestId: 'k', op: 'keep', name: 'rec-2026-12-05-120000.wav', maxFrames: 1000000, limitReached: false } as const;
@@ -111,4 +113,18 @@ test('a panel closed while its input is still opening drops the take as soon as 
     opened();
     await assert.rejects(open);
     assert.deepEqual(h.asked.at(-1), { command: 'record-cancel', payload: { takeId: 't1' } }, `${FIX}: open drops a take whose panel closed while it opened`);
+});
+
+test('a hidden panel (VS Code discards its page) ends the take and keeps it, saying where; gaps are told', async () => {
+    const h = host({ folder: '/a', overflows: 3 });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await h.recording.endHidden();
+    const stop = h.asked.at(-1);
+    assert.equal(stop?.command, 'record-stop', `${FIX}: endHidden keeps the take`);
+    assert.match(String(stop?.payload['path']), /^\/a\/rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/u);
+    assert.equal(stop?.payload['maxFrames'], Math.floor((RECORDING_MAX_BYTES - 44) / 8));
+    assert.equal(h.added.length, 1);
+    assert.match(h.notified[0], /^The panel was hidden, so recording stopped\. Recorded rec-.* and saved it as .*\. The input dropped 3 block/u);
+    await h.recording.endHidden();
+    assert.equal(h.notified.length, 1, 'nothing more once the take is kept');
 });
