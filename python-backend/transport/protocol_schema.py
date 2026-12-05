@@ -1349,9 +1349,10 @@ DEFINITIONS: dict[str, Schema] = {
     # unless ``overwrite``.
     "RecordStopPayload": {
         "type": "object",
-        "required": ["takeId", "path", "maxFrames"],
+        "required": ["takeId", "maxFrames"],
         "properties": {
             "takeId": {"type": "string"},
+            # Left out: the input only stops, and the take waits for a second stop that names where it goes.
             "path": {"type": "string"},
             "maxFrames": {"type": "integer", "minimum": 0},
             # The person chose to replace an existing file in the save dialog.

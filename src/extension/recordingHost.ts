@@ -76,23 +76,25 @@ export class RecordingHost {
     }
 
     /**
-     * The panel was hidden: VS Code discards a hidden webview's page (and with it the bar, its clock and the limit),
-     * so the take is ended and kept as on Stop, and the person is told where it went.
+     * The panel's page goes away with the take running: VS Code discards a hidden webview's page, and opening another
+     * folder or file replaces it. The bar, its clock and the limit go with the page, so the take is ended and kept as on
+     * Stop (where the panel's folder is now), and the person is told where it went.
      */
-    async endHidden(): Promise<void> {
+    async endPage(why: 'hidden' | 'replaced'): Promise<void> {
         const take = this.take;
         if (!take) { if (this.opening) this.dropOnOpen = true; return; }
         const text = this.deps.strings();
+        const said = why === 'hidden' ? text.recordingStoppedHidden : text.recordingStoppedReplaced;
         const name = recordingFileName(take.started);
         try {
             const kept = await this.keep(name, maxFrames(RECORDING_MAX_BYTES, take.channels));
             if (kept.seconds > 0) {
-                this.deps.notify(text.recordingStoppedHidden + fillTemplate(text.recordingSaved, {
+                this.deps.notify(said + fillTemplate(text.recordingSaved, {
                     name, time: clockText(kept.seconds), path: kept.path ?? name,
                 }) + (kept.gaps ? fillTemplate(text.recordingGaps, { count: kept.gaps }) : ''));
             }
         } catch (error) {
-            this.deps.notify(text.recordingStoppedHidden + (error instanceof Error ? error.message : String(error)));
+            this.deps.notify(said + (error instanceof Error ? error.message : String(error)));
         }
     }
 
@@ -155,20 +157,26 @@ export class RecordingHost {
 
     private async keep(name: string, maxFrames: number): Promise<RecordingValues['keep']> {
         const take = this.current();
-        const target = await this.target(name);
-        if (!target) {
-            await this.cancel();
-            throw new Error(this.deps.strings().recordingNotSaved);
-        }
         this.take = undefined;
-        this.claim.release(this);
-        // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
-        const { frames, overflows } = await this.deps.backend.record('record-stop', {
-            takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
-        });
-        if (!frames) return { seconds: 0 };
-        await this.deps.addFile(target.path);
-        return { seconds: frames / take.rate, path: target.path, ...(overflows ? { gaps: overflows } : {}) };
+        const { backend } = this.deps;
+        try {
+            // The input stops at Stop: a save dialog may wait minutes, and nothing heard then belongs to the take.
+            await backend.record('record-stop', { takeId: take.id, maxFrames });
+            const target = await this.target(name);
+            if (!target) {
+                await backend.record('record-cancel', { takeId: take.id });
+                throw new Error(this.deps.strings().recordingNotSaved);
+            }
+            // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
+            const { frames, overflows } = await backend.record('record-stop', {
+                takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
+            });
+            if (!frames) return { seconds: 0 };
+            await this.deps.addFile(target.path);
+            return { seconds: frames / take.rate, path: target.path, ...(overflows ? { gaps: overflows } : {}) };
+        } finally {
+            this.claim.release(this);
+        }
     }
 
     /**

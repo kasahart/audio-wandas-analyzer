@@ -300,6 +300,7 @@ export class PanelController implements vscode.Disposable {
                 await this.analyzeMultipleFiles(filePaths, existingPanel, revision);
                 return;
             }
+            await this.endRecording(existingPanel);
             const panel = this.panelFactory.showDirectory(
                 this.context.extensionUri,
                 targetUri.fsPath,
@@ -370,6 +371,7 @@ export class PanelController implements vscode.Disposable {
             return;
         }
         this.analysis.warmup();
+        await this.endRecording(existingPanel);
         const panel = this.panelFactory.showResults(
             this.context.extensionUri,
             results,
@@ -448,7 +450,7 @@ export class PanelController implements vscode.Disposable {
             this.postPythonEnvironmentState(session, state);
         }));
         panel.onDidChangeViewState?.((event) => {
-            if (!event.webviewPanel.visible) void this.recordings.get(session)?.endHidden();
+            if (!event.webviewPanel.visible) void this.recordings.get(session)?.endPage('hidden');
         });
         panel.onDidDispose(() => {
             void this.recordings.get(session)?.cancel().catch(() => undefined);
@@ -543,6 +545,12 @@ export class PanelController implements vscode.Disposable {
                 write: (key, value) => (this.folderStore && isFolderKey(key) ? this.folderStore.write(key, value) : this.context.workspaceState.update(key, value)),
             },
         };
+    }
+
+    /** A panel's page is about to be replaced: a take running there is ended and kept first (recordingHost.endPage). */
+    private async endRecording(panel: PanelHandle | undefined): Promise<void> {
+        const session = panel ? this.sessions.get(panel) : undefined;
+        if (session) await this.recordings.get(session)?.endPage('replaced');
     }
 
     private recordingOf(session: PanelSession<PanelHandle>): RecordingHost {

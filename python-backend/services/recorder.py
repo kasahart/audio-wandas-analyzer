@@ -108,6 +108,8 @@ class _Take:
         self.overflows = 0
         # Why the raw file could not be written (a full disk): the take stops taking samples and says so.
         self.failure: str | None = None
+        # The input is stopped (``stop`` without a path): the take waits for where to save it, or to be dropped.
+        self.ended = False
         self.raw = tempfile.NamedTemporaryFile(prefix=_RAW_PREFIX, suffix=".f32", delete=False)  # noqa: SIM115
         self.writer = threading.Thread(target=self._write, name="awa-recording", daemon=True)
         self.writer.start()
@@ -136,7 +138,10 @@ class _Take:
         self.blocks.put(block)
 
     def close(self) -> None:
-        """Stops the input and the writer; the raw file stays until ``discard_raw``."""
+        """Stops the input and the writer, once; the raw file stays until ``discard_raw``."""
+        if self.ended:
+            return
+        self.ended = True
         try:
             self.stream.stop()
         finally:
@@ -245,37 +250,52 @@ class Recorder:
             "peakDbfs": 20 * math.log10(peak) if peak > 0 else None,
         }
 
-    def stop(self, take_id: str, path: str, max_frames: int, *, overwrite: bool = False) -> dict[str, object]:
+    def stop(self, take_id: str, path: str | None, max_frames: int, *, overwrite: bool = False) -> dict[str, object]:
         """Ends the take and writes at most ``max_frames`` frames of it to ``path``.
 
+        Without ``path`` the input is only stopped, at once: the take then waits, frozen, while the person picks where
+        it goes, and a second ``stop`` with the path saves it (or ``cancel`` drops it).
+
         ``path`` must not exist yet, unless ``overwrite``: the person chose to replace that file in a save dialog. The
-        take is then written beside it first and moved over it, so the old file stays whole until the new one is.
+        take is then written beside it first and moved over it, so the old file stays whole until the new one is. A
+        file this call created and could not finish (a full disk) is removed: no cut-short take under its name.
         """
         with self._lock:
             take = self._current(take_id)
-            self._take = None
+            if path is not None:
+                self._take = None
+        waiting = False
         try:
             take.close()
             with take.lock:
                 frames, overflows, failure = min(take.frames, max_frames), take.overflows, take.failure
             if failure is not None:
                 raise InputError(f"the recording could not be written to a temporary file: {failure}")
+            if path is None:
+                waiting = True  # nothing written yet: the take is kept for the second stop
+                return {"frames": frames, "overflows": overflows}
             if frames == 0:
                 return {"frames": 0, "overflows": 0}
             target = Path(path)
             written = target.with_name(f".{target.name}.recording") if overwrite else target
+            created = False
             try:
                 with open(take.raw.name, "rb") as raw, written.open("wb" if overwrite else "xb") as out:
+                    created = True
                     write_float_wav(out, raw, frames, take.channels, take.rate)
                 if overwrite:
                     os.replace(written, target)
             except BaseException:
-                if overwrite:
+                if created:
                     written.unlink(missing_ok=True)
                 raise
             return {"frames": frames, "overflows": overflows}
         finally:
-            take.discard_raw()
+            if not waiting:
+                with self._lock:
+                    if self._take is take:
+                        self._take = None
+                take.discard_raw()
 
     def cancel(self, take_id: str | None = None) -> dict[str, object]:
         """Drops the take named ``take_id`` (any take when None, as on reset); another take is left running."""

@@ -33,7 +33,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
         offerInstall: async message => { offered.push(message); },
         showWarning: message => { warned.push(message); },
         folder: () => options.folder,
-        saveAs: async () => options.saveAs,
+        saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); return options.saveAs; },
         exists: async filePath => (options.taken ?? []).includes(filePath),
         notify: message => { notified.push(message); },
         addFile: async filePath => { added.push(filePath); },
@@ -79,6 +79,15 @@ test('with no folder open the person is asked where; cancelling that drops the t
         `${FIX}: a file chosen in the save dialog is written with overwrite`);
 });
 
+test('the input stops at Stop, before the save dialog waits for the person: nothing heard then joins the take', async () => {
+    const h = host({ saveAs: '/tmp/mine.wav' });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await h.recording.handle(keep);
+    assert.deepEqual(h.asked.slice(1).map(item => [item.command, item.payload['path']]),
+        [['record-stop', undefined], ['save-dialog', undefined], ['record-stop', '/tmp/mine.wav']],
+        `${FIX}: keep sends record-stop without a path (stops the input) before asking where`);
+});
+
 test('a take with no samples writes nothing and adds nothing; a panel closed mid-take releases the input once', async () => {
     const h = host({ folder: '/data', frames: 0 });
     await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
@@ -118,15 +127,15 @@ test('a panel closed while its input is still opening drops the take as soon as 
 test('a hidden panel (VS Code discards its page) ends the take and keeps it, saying where; gaps are told', async () => {
     const h = host({ folder: '/a', overflows: 3 });
     await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
-    await h.recording.endHidden();
+    await h.recording.endPage('hidden');
     const stop = h.asked.at(-1);
-    assert.equal(stop?.command, 'record-stop', `${FIX}: endHidden keeps the take`);
+    assert.equal(stop?.command, 'record-stop', `${FIX}: endPage keeps the take`);
     const saved = String(stop?.payload['path']);
     assert.equal(path.dirname(saved), '/a'.replace(/\//gu, path.sep));
     assert.match(path.basename(saved), /^rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/u);
     assert.equal(stop?.payload['maxFrames'], Math.floor((RECORDING_MAX_BYTES - 44) / 8));
     assert.equal(h.added.length, 1);
     assert.match(h.notified[0], /^The panel was hidden, so recording stopped\. Recorded rec-.* and saved it as .*\. The input dropped 3 block/u);
-    await h.recording.endHidden();
+    await h.recording.endPage('hidden');
     assert.equal(h.notified.length, 1, 'nothing more once the take is kept');
 });

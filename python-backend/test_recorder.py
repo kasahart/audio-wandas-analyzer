@@ -270,3 +270,56 @@ def test_raw_files_left_by_a_killed_backend_are_removed_and_a_running_take_s_is_
     os.utime(other, (now - 3600, now - 3600))
     assert recorder_module.remove_stale_raw_files(str(tmp_path), now=now) == 1
     assert sorted(path.name for path in tmp_path.iterdir()) == ["awa-recording-live.f32", "keep-me.f32"]
+
+
+def test_stop_without_a_path_stops_the_input_at_once_and_the_take_waits_frozen_for_where_it_goes(
+    tmp_path: Path,
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(1.0, 0.25)
+    assert recorder.stop(take, None, 10**9) == {"frames": RATE, "overflows": 0}
+    assert streams[0].stopped and streams[0].closed, (
+        "Fix: recorder.py stop(path=None) releases the input before the save dialog waits"
+    )
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(take, str(target), 10**9) == {"frames": RATE, "overflows": 0}
+    assert sf.info(target).frames == RATE, "Fix: recorder.py: the second stop saves the frozen take"
+    assert recorder.cancel(take) == {"cancelled": False}, "the take is gone once saved"
+
+
+def test_a_frozen_take_can_still_be_dropped(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+    recorder.stop(take, None, 10**9)
+    assert recorder.cancel(take) == {"cancelled": True}, "Fix: recorder.py: cancel drops a take waiting for its path"
+
+
+def test_a_new_file_that_could_not_be_finished_is_removed_and_an_existing_one_is_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+
+    def full_disk(out: Any, *_args: Any) -> None:
+        out.write(b"RIFF")
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(recorder_module, "write_float_wav", full_disk)
+    target = tmp_path / "rec.wav"
+    with pytest.raises(OSError):
+        recorder.stop(take, str(target), 10**9)
+    assert not target.exists(), "Fix: recorder.py stop removes a file it created and could not finish"
+
+    take = str(recorder.start(None)["takeId"])
+    streams[1].feed(0.1, 0.1)
+    existing = tmp_path / "existing.wav"
+    existing.write_bytes(b"old")
+    with pytest.raises(FileExistsError):
+        recorder.stop(take, str(existing), 10**9)
+    assert existing.read_bytes() == b"old", "a file that was already there is never removed"

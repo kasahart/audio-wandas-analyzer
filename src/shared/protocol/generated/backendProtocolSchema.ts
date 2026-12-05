@@ -3175,7 +3175,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "type": "object",
             "required": [
                 "takeId",
-                "path",
                 "maxFrames"
             ],
             "properties": {
@@ -4102,7 +4101,7 @@ export interface RecordStatusResult {
 
 export interface RecordStopPayload {
     takeId: string;
-    path: string;
+    path?: string;
     maxFrames: number;
     overwrite?: boolean;
 }
