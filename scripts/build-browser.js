@@ -12,6 +12,8 @@ for (const name of ['comparisonRuntime.js', 'staticHost.js']) {
     fs.copyFileSync(path.join(root, 'dist/webview', name), path.join(out, name));
 }
 fs.copyFileSync(path.join(root, 'browser/audio.worker.js'), path.join(out, 'audio.worker.js'));
+// The microphone recording's AudioWorklet (src/webview/runtime/browserCapture.ts loads it beside the page).
+fs.copyFileSync(path.join(root, 'browser/recorder.worklet.js'), path.join(out, 'recorder.worklet.js'));
 fs.copyFileSync(path.join(root, 'runtime/lock.json'), path.join(out, 'runtime/lock.json'));
 const recipeNames = fs.readdirSync(path.join(root, 'python-backend/recipes')).filter(name => name.endsWith('.json')).sort();
 for (const name of fs.readdirSync(path.join(out, 'recipes'))) {

@@ -1,0 +1,91 @@
+import { expect, test } from './canvasAudit';
+import { getStrings } from '../../shared/i18n/strings';
+import { buildUiSmokeSelectionHtml } from './buildHtml';
+import { openServedStaticPage, openStaticPage } from './staticPage';
+
+// Chromium's stand-in microphone (a beep) and its permission granted without a prompt: the page records for real,
+// through getUserMedia and the AudioWorklet, as it does with a person's microphone.
+test.use({
+    launchOptions: {
+        executablePath: process.env['AWA_CHROMIUM_EXECUTABLE'] || undefined,
+        args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    },
+});
+
+const en = getStrings('en');
+const FIX = 'Fix: see src/webview/runtime/recordingSession.ts (the bar and the rules of a take), browserCapture.ts (the microphone) and staticHost.ts (addRecording)';
+
+let close: (() => Promise<void>) | undefined;
+test.afterEach(async () => { await close?.(); close = undefined; });
+
+test('static page: ● Record records the microphone, and Stop adds the take as a track and downloads it as float WAV', async ({ page }) => {
+    close = await openServedStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect(bar, `the recording bar did not open. ${FIX}`).toBeVisible();
+    await expect(bar.locator('[data-recording-format]'), `the bar must say the sound is taken unprocessed (echo/noise removal and automatic gain off). ${FIX}`)
+        .toContainText('unprocessed');
+    // The clock runs on the samples received, so a second on it is a second of audio taken.
+    await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000, message: `the clock did not reach 0:01: no samples arrive from the worklet (browser/recorder.worklet.js). ${FIX}` })
+        .toContain('0:01');
+    await expect(bar.locator('[data-recording-peak]'), 'the meter shows the peak of the stand-in beep').toContainText('dBFS');
+    const format = await bar.locator('[data-recording-format]').textContent() ?? '';
+    const rate = Number(/(\d+) Hz/.exec(format)?.[1]);
+    const downloaded = page.waitForEvent('download');
+    await bar.locator('[data-action="recording-stop"]').click();
+    const download = await downloaded;
+    expect(download.suggestedFilename(), 'the take is named by the time it started').toMatch(/^rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/);
+    const bytes = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks));
+    expect(bytes.toString('ascii', 0, 4) + bytes.toString('ascii', 8, 12), 'a RIFF/WAVE file').toBe('RIFFWAVE');
+    expect(bytes.readUInt16LE(20), 'IEEE float samples (format 3), as the browser gives them').toBe(3);
+    const channels = bytes.readUInt16LE(22);
+    expect([1, 2]).toContain(channels);
+    expect(bytes.readUInt32LE(24), 'the file has the rate the bar showed').toBe(rate);
+    const seconds = bytes.readUInt32LE(40) / (rate * channels * 4);
+    expect(seconds, 'at least the second the clock showed').toBeGreaterThanOrEqual(1);
+    await expect(bar).toBeHidden();
+    await expect(page.locator('.track-row'), `the take must load as a track like an added file. ${FIX}`).toHaveCount(1);
+    await expect(page.locator('.track-row').first()).toContainText('rec-');
+    await expect(page.locator('span[role="status"]')).toContainText(download.suggestedFilename());
+});
+
+test('static page: changing the input keeps the take so far (added and downloaded) and records on as a new take', async ({ page }) => {
+    close = await openServedStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000 }).toContain('0:01');
+    const downloaded = page.waitForEvent('download');
+    // The stand-in device may be the only input: a change event on the select is what choosing another one sends.
+    await bar.locator('[data-recording-input]').dispatchEvent('change');
+    await downloaded;
+    await expect(page.locator('.track-row'), `the take recorded before the input changed must be kept, not dropped. ${FIX}`).toHaveCount(1);
+    await expect(bar, 'recording goes on from the input chosen').toBeVisible();
+    await expect.poll(async () => bar.locator('[data-recording-format]').textContent(), { timeout: 10000 }).toContain('Hz');
+    await bar.locator('[data-action="recording-cancel"]').click();
+    await expect(bar).toBeHidden();
+    await expect(page.locator('.track-row')).toHaveCount(1);
+});
+
+test('static page: Cancel closes the bar and keeps nothing', async ({ page }) => {
+    close = await openServedStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect.poll(async () => bar.locator('[data-recording-format]').textContent(), { timeout: 10000 }).toContain('Hz');
+    await bar.locator('[data-action="recording-cancel"]').click();
+    await expect(bar).toBeHidden();
+    await expect(page.locator('span[role="status"]')).toHaveText(en.recordingCancelled);
+    await expect(page.locator('.track-row')).toHaveCount(0);
+});
+
+test('static page: on a page that is not a secure context the button says why it cannot record', async ({ page }) => {
+    await openStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    await expect(page.locator('span[role="status"]'), `the browser offers no microphone over plain http: the page must say so. ${FIX}`).toHaveText(en.recordingInsecure);
+    await expect(page.locator('[data-recording-bar]')).toBeHidden();
+});
+
+test('the VS Code panel has no ● Record: its webview is never given the microphone', async ({ page }) => {
+    await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#selection-toolbar')).toBeVisible();
+    await expect(page.locator('[data-action="record-audio"]'), 'Fix: offer the button only when the host has startRecording (comparisonRuntime.ts, selectionLayoutHtml.ts)').toHaveCount(0);
+});

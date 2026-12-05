@@ -71,6 +71,18 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   表示中のファイルと同じ形の無音 frame で wandas の処理を実行し、`RecipePlan.from_frame()` で Recipe JSON にする。
   native は保存ダイアログ、Web はダウンロードで `<名前>.recipe.json` を渡す。
 
+- 録音（マイクから取って比較に加える）は、帯（経過時間・入力・レベル・「止めて一覧に入れる」・取り消し）と
+  録音の決まり（開く前に上限を聞く、読めないサンプリング周波数は閉じる、上限で自動停止、終わらせている間は
+  取り消しと入力変更を待たせる、入力を変えたら録った分を残して続ける）を `src/webview/runtime/recordingSession.ts`
+  の 1 か所に置く。host が違うのは音の受け口 `RecordingPort`（`unavailable` / `budget` / `inputs` / `open` →
+  `Capture.keep` / `discard`）だけで、port は画面に出すことを何も決めない。
+  Web は `browserCapture.ts`（getUserMedia を通話向け処理なしで開き、AudioWorklet `browser/recorder.worklet.js`
+  で 32-bit float のまま受けて WAV にし、ダウンロードしてから追加）。VS Code の Webview にはマイクが渡されない
+  （VS Code の permissions policy）ので、VS Code 版の port は Python backend が音を取り、開いているフォルダへ保存する
+  形で足す。そのとき両 host の WAV が同じ形式になることを、TS と Python の書き出しを突き合わせる検査で守る。
+  帯の文言と決まりを host ごとに複製しない。決まりの検査は `src/test/recordingSession.test.ts`（偽の port）、
+  port ごとの検査は `browserCapture.test.ts` と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク）。
+
 校正設定 UI、フォルダ選択、codec の Web 対応範囲は増やしていない。
 新しい共通処理は両 host が実際に参照する。host 名による分岐で共通ファイルを膨らませない。
 

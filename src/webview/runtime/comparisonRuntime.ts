@@ -1624,6 +1624,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             isEmpty: !selection.listedCount,
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
+            record: typeof vscode.startRecording === 'function',
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -2390,6 +2391,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         if (action === 'open-samples') {
             vscode.openSamples?.();
+            return true;
+        }
+        if (action === 'record-audio') {
+            vscode.startRecording?.();
             return true;
         }
         if (action === 'toggle-selection-sidebar') {

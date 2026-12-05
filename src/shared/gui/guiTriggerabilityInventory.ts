@@ -44,6 +44,9 @@ export const GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS = [
 export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'browser-open-wav',
     'browser-about',
+    'record-audio',
+    'recording-stop',
+    'recording-cancel',
     'open-file',
     'open-folder',
     'select-python-environment',
@@ -517,6 +520,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         entryPoints: ['dialog', 'drag-and-drop', 'selection-toolbar'],
         triggers: ['browser-open-wav', 'browser-drop-wav', 'open-file', 'open-folder', 'open-samples'],
         regressionLayers: ['ui-smoke'],
+    },
+    {
+        id: 'static-browser-recording',
+        label: 'Record from a microphone in the browser version: "● Record" opens a bar with the time, input, peak meter, Stop and Cancel; Stop adds the take as an added file shown as a track and downloads it as WAV',
+        entryPoints: ['selection-toolbar'],
+        triggers: ['record-audio', 'recording-stop', 'recording-cancel'],
+        regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
         id: 'static-browser-about',

@@ -1,20 +1,14 @@
 import { expect, settled, test, type Page } from './canvasAudit';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { renderComparisonDocument } from '../../webview/panels/comparisonDocument';
-import { DEFAULT_SPECTROGRAM_SETTINGS } from '../../shared/analysis/analysisTypes';
+import { openStaticPage, tinyWav } from './staticPage';
 import { buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, hoverLane, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
 import { LIGHT_OWN_COLORS, LIGHT_ROLE_COLORS } from '../../shared/gui/roleColors';
 
 
-// The Worker posts `{requestId, result}`; the fixture lines carry `requestId` beside the result fields.
-function workerFixture(entry: { command: string; response: Record<string, unknown> }) {
-    const { requestId: _requestId, ...response } = entry.response;
-    return { ...entry, response };
-}
 
 /** An opened folder starts with the entry table in the side panel beside the tracks (⤢ widens it). */
 async function leaveEntryTable(page: Page) {
@@ -34,14 +28,6 @@ async function folderListed(page: Page) {
 }
 
 /** A file's row in the side panel's entry table. */
-/** A mono 16-bit WAV of 28 silent samples: its header says one channel, as the entry table reads it at open. */
-function tinyWav(): Buffer {
-    const wav = Buffer.alloc(100);
-    wav.write('RIFF', 0); wav.writeUInt32LE(92, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
-    wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
-    wav.write('data', 36); wav.writeUInt32LE(56, 40);
-    return wav;
-}
 const WAV_BYTES = Array.from(tinyWav());
 const entryRow = (page: Page, filePath: string) => page.locator(`#entry-dock tr[data-file-path="${filePath}"]`);
 
@@ -61,47 +47,7 @@ async function loadUi(page: Page) {
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
 }
 
-/** `detail: 'none'`: a track's detail is answered, validly, with no channel (so no spectrogram), as the page must also take. */
-function staticWorkerInit(detail: 'spectrogram' | 'none' = 'spectrogram'): string {
-    const fixtures = JSON.parse(readFileSync(join(process.cwd(), 'src/test/fixtures/backendProtocol.json'), 'utf8')).validResponses;
-    return `window.prompt = () => '1';
-        const fixtures = ${JSON.stringify(fixtures.map(workerFixture))};
-        window.Worker = class {
-            terminate() {}
-            postMessage(command) {
-                if (command.cmd === 'track-answers') window.__rowAsks = (window.__rowAsks ?? 0) + 1;
-                const result = command.cmd === 'load' ? { filePath: '/sources/' + command.sourceId }
-                    : command.cmd === 'limits' ? { maxInputBytes: 16777216, maxSources: 8, maxTotalInputBytes: 67108864, maxExportBytes: 33554432 }
-                    : ['unload', 'clear', 'export-plan'].includes(command.cmd) ? {}
-                    // A row's answers (the keys its Figure is drawn from): with detail 'none', a valid answer with no channel.
-                    : command.cmd === 'track-answers' && ${detail === 'none'} ? { filePath: command.filePath, channels: [], sampleRateHz: 16000, durationSeconds: 2, windowSize: 1024, hopSize: 256, windowed: false, calibrationSignature: '', analysisRevision: 1, sourceVersion: command.sourceVersion ?? '', stftSignature: '' }
-                    : command.cmd === 'scan' ? { ok: true, input: { id: 'i', fs: 16000, channels: [0], durationS: 2, unit: 'FS', ref: 1, levelReferenceLabel: 'dBFS', calibrationStatus: 'uncalibrated', fullScale: true },
-                        stage: { frame: 'NOctFrame', kind: 'bar', xs: [25], values: [-40] }, specVersion: 1, wandasVersion: '0.9.0', elapsedMs: 1 }
-                    : { ...fixtures.find(entry => entry.command === command.cmd)?.response, filePath: command.filePath,
-                        ...(command.cmd === 'analyze' ? { channelCount: 1, ...(${detail === 'none'} ? { durationSeconds: 2, sampleCount: 32000 } : {}), channels: [{ label: 'Channel 1', peakAbsolute: 1, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS' }] } : {}) };
-                queueMicrotask(() => this.onmessage({ data: { requestId: command.requestId, result } }));
-            }
-        };`;
-}
 
-/** Serves the Pages build (static host + modular runtime) with a fixture Worker in place of Pyodide. */
-async function openStaticPage(page: Page, extraInit = '', detail: 'spectrogram' | 'none' = 'spectrogram'): Promise<void> {
-    const init = staticWorkerInit(detail) + extraInit;
-    const html = renderComparisonDocument({ mode: 'results', results: [], spectrogramSettings: DEFAULT_SPECTROGRAM_SETTINGS }, {
-        runtimeScriptUri: './comparisonRuntime.js', hostScriptUri: './staticHost.js', cspSource: "'self'", language: 'en', appVersion: '0.0.0',
-    });
-    await page.route('http://awa.test/**', async route => {
-        const name = new URL(route.request().url()).pathname.slice(1);
-        if (!name) { await route.fulfill({ contentType: 'text/html', body: html }); return; }
-        if (name.startsWith('recipes/')) {
-            await route.fulfill({ json: { schema: 'wandas.recipe', version: 2, inputs: [{ id: 'input-0', name: 'signal', kind: 'frame' }], nodes: [], output: 'input-0' } });
-            return;
-        }
-        const body = (name === 'staticHost.js' ? init : '') + readFileSync(join(process.cwd(), 'dist/webview', name), 'utf8');
-        await route.fulfill({ contentType: 'text/javascript', body });
-    });
-    await page.goto('http://awa.test/');
-}
 
 test('static page CSP allows the page and calibration clicks report unsupported functionality', async ({ page }) => {
     const cspErrors: string[] = [];

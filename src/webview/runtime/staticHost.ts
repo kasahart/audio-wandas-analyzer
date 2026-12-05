@@ -21,6 +21,9 @@ import type { ScanReference } from '../../shared/analysis/entryScan';
 import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
 import { sampleRecordings } from './sampleRecordings';
+import { createBrowserCapture } from './browserCapture';
+import { createRecordingSession } from './recordingSession';
+import { clockText, WAV_HEADER_BYTES } from './recordingWav';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
@@ -418,6 +421,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (loading) { announce(strings.browserPreparing); return; }
             openFiles(sampleRecordings().map(sample => new File([sample.bytes as BlobPart], sample.name, { type: 'audio/wav' })));
         },
+        startRecording: (): void => {
+            if (loading) { announce(strings.browserPreparing); return; }
+            recorder.start();
+        },
     };
     browserWindow.__AWA_HOST__ = host;
     const superseded = new Error('Superseded by a newer tree selection');
@@ -425,7 +432,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
      * Loads and analyzes files as new tracks, keeping the tracks already loaded when one file fails.
      * A newer tree selection stops the batch before its next file and settles the shared loading state itself.
      */
-    async function loadBatch(files: SourceToLoad[], isLatest: () => boolean): Promise<void> {
+    /** `lead`: said before the batch's own outcome on the status line (a recording's name and that it was downloaded). */
+    async function loadBatch(files: SourceToLoad[], isLatest: () => boolean, lead = ''): Promise<void> {
         const myGeneration = sourceGeneration.current;
         const failures = new LoadFailures();
         await runAnalysisBatch(files, {
@@ -474,10 +482,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         loading = false; pick.disabled = false; pick.value = '';
         if (!sources.size) dispose();
         snapshot();
-        announce(failures.announcement(strings, files.at(-1)?.file.name ?? '', sources.size));
+        announce(lead + failures.announcement(strings, files.at(-1)?.file.name ?? '', sources.size));
     }
     /** Adds individually opened files to the list beside what is already listed and loads them as checked tracks. */
-    function openFiles(files: File[]): void {
+    function openFiles(files: File[], lead = ''): void {
         if (loading) return;
         const readable = files.filter(file => isSupportedAudioFile(file.name));
         if (!readable.length) { announce(strings.browserDropNoWav); return; }
@@ -489,9 +497,38 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         snapshot();
         loading = true; pick.disabled = true;
         announce(strings.browserPreparing);
-        enqueueBatch(() => loadBatch(added, () => myRequest === selectionRequests));
+        enqueueBatch(() => loadBatch(added, () => myRequest === selectionRequests, lead));
     }
     pick.onchange = (): void => { openFiles(Array.from(pick.files || [])); };
+    /**
+     * A finished recording is downloaded at once (a browser keeps no file otherwise), then added like an opened file.
+     * Settles once its load is over, so the next take's budget counts it.
+     */
+    function addRecording({ file, seconds, limitReached }: { file: File; seconds: number; limitReached: boolean }): Promise<void> {
+        void file.arrayBuffer().then(buffer => downloads.bytes(new Uint8Array(buffer), file.name, 'audio/wav'));
+        const lead = (limitReached ? strings.recordingLimitReached : '')
+            + strings.recordingAdded.replace('{name}', file.name).replace('{time}', clockText(seconds)) + ' ';
+        // A load that started while the recording ran (a drop) finishes first: the recording joins after it.
+        return new Promise(resolve => {
+            const loaded = (): void => { if (loading) setTimeout(loaded, 200); else resolve(); };
+            const add = (): void => { if (loading) setTimeout(add, 200); else { openFiles([file], lead); loaded(); } };
+            add();
+        });
+    }
+    // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
+    const microphone = createBrowserCapture({
+        window, document, strings,
+        budget: async () => {
+            const limit = await limits();
+            const loaded = sources.snapshot(source => source.inputBytes);
+            const left = limit.maxTotalInputBytes - loaded.reduce((sum, bytes) => sum + bytes, 0);
+            // A take needs a source left and room for at least its header; then it may grow to one file's limit or what is left.
+            const refused = sessionFull(WAV_HEADER_BYTES, loaded, limit, strings);
+            return { maxBytes: Math.min(limit.maxInputBytes, left), maxSampleRateHz: limit.maxSampleRateHz, refused };
+        },
+        deliver: addRecording,
+    });
+    const recorder = createRecordingSession({ window, document, strings, port: microphone, announce, readSaved, save });
     const dropTarget = document.createElement('div');
     dropTarget.setAttribute('data-drop-target', '');
     dropTarget.style.cssText = 'display:none;position:fixed;inset:0;border:3px dashed #3b82f6;pointer-events:none;z-index:2147483647';

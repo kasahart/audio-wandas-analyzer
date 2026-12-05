@@ -9,11 +9,14 @@ export interface SelectionLayoutParts {
     sidebarCollapsed?: boolean;
     resultsPaneHtml: string;
     python?: { text: string; tooltip: string; warning: boolean };
+    /** The host can record from a microphone: a "● Record" button beside the file buttons. */
+    record?: boolean;
 }
 
 export type SelectionLayoutStrings = Pick<UiStrings,
     | 'selectionEmptyHint' | 'btnOpenFile' | 'btnOpenFolder' | 'btnOpenAnotherFolder'
-    | 'hintOpenFile' | 'hintOpenFolder' | 'hintBrowserOpenFolder' | 'hintTreeResizer' | 'ariaResizeSidebar'> & PanelCollapseStrings;
+    | 'hintOpenFile' | 'hintOpenFolder' | 'hintBrowserOpenFolder' | 'hintTreeResizer' | 'ariaResizeSidebar'
+    | 'btnRecord' | 'hintRecord'> & PanelCollapseStrings;
 
 /** Until the panel lists something there is no "another" folder to open. */
 export function selectionFolderButton(listed: boolean, strings: SelectionLayoutStrings): { text: string; hint: string } {
@@ -33,6 +36,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + '  <div id="selection-toolbar">'
         + '    <button class="tb-btn" data-action="open-file"' + hintAttr(strings.hintOpenFile) + '>' + escapeHtml(strings.btnOpenFile) + '</button>'
         + '    <button class="tb-btn" data-action="open-folder"' + hintAttr(folder.hint) + '>' + escapeHtml(folder.text) + '</button>'
+        + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(strings.hintRecord) + '>' + escapeHtml(strings.btnRecord) + '</button>' : '')
         + pythonButton
         + '  </div>'
         + '  <div id="selection-body">'
