@@ -96,10 +96,12 @@ test('Stop ends the asking and takes the pictures away', async () => {
 test('the fold button hides the strip, stops the asking, is remembered, and shows it again', async () => {
     const s = strip();
     await s.start();
+    const clearedBefore = s.cleared();
     s.toggle().click();
     assert.equal(s.strip().style.display, 'none');
     assert.equal(s.saved.get(RECORDING_LIVE_KEY), true, `${FIX}: the folded strip is kept for the next recording`);
     assert.equal(s.toggle().getAttribute('aria-expanded'), 'false');
+    assert.equal(s.cleared(), clearedBefore + 1, `${FIX}: folding takes the picture away, so opening again never shows old seconds`);
     await s.next();
     assert.equal(s.asks(), 1, `${FIX}: a folded strip asks for nothing`);
     s.toggle().click();

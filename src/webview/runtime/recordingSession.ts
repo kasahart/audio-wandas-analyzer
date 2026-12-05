@@ -381,6 +381,8 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     parts.liveToggle.onclick = () => {
         liveHidden = !liveHidden;
         deps.save(RECORDING_LIVE_KEY, liveHidden);
+        // A folded strip keeps no picture: opened again, it never shows seconds that are no longer the newest.
+        if (liveHidden) liveView?.clear();
         showLiveToggle();
         if (take && !liveHidden) void followLive(take);
     };
