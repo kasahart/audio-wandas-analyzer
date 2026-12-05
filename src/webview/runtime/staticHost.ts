@@ -21,7 +21,8 @@ import type { ScanReference } from '../../shared/analysis/entryScan';
 import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
 import { sampleRecordings } from './sampleRecordings';
-import { createStaticRecorder, type FinishedRecording } from './staticRecorder';
+import { createBrowserCapture } from './browserCapture';
+import { createRecordingSession } from './recordingSession';
 import { clockText, WAV_HEADER_BYTES } from './recordingWav';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
@@ -500,7 +501,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     pick.onchange = (): void => { openFiles(Array.from(pick.files || [])); };
     /** A finished recording is downloaded at once (a browser keeps no file otherwise), then added like an opened file. */
-    function addRecording({ file, seconds, limitReached }: FinishedRecording): void {
+    function addRecording({ file, seconds, limitReached }: { file: File; seconds: number; limitReached: boolean }): void {
         void file.arrayBuffer().then(buffer => downloads.bytes(new Uint8Array(buffer), file.name, 'audio/wav'));
         const lead = (limitReached ? strings.recordingLimitReached : '')
             + strings.recordingAdded.replace('{name}', file.name).replace('{time}', clockText(seconds)) + ' ';
@@ -508,8 +509,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const add = (): void => { if (loading) setTimeout(add, 200); else openFiles([file], lead); };
         add();
     }
-    const recorder = createStaticRecorder({
-        window, document, strings, announce, readSaved, save,
+    // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
+    const microphone = createBrowserCapture({
+        window, document, strings,
         budget: async () => {
             const limit = await limits();
             const loaded = sources.snapshot(source => source.inputBytes);
@@ -518,8 +520,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const refused = sessionFull(WAV_HEADER_BYTES, loaded, limit, strings);
             return { maxBytes: Math.min(limit.maxInputBytes, left), maxSampleRateHz: limit.maxSampleRateHz, refused };
         },
-        finished: addRecording,
+        deliver: addRecording,
     });
+    const recorder = createRecordingSession({ window, document, strings, port: microphone, announce, readSaved, save });
     const dropTarget = document.createElement('div');
     dropTarget.setAttribute('data-drop-target', '');
     dropTarget.style.cssText = 'display:none;position:fixed;inset:0;border:3px dashed #3b82f6;pointer-events:none;z-index:2147483647';

@@ -1,0 +1,299 @@
+import type { UiStrings } from '../../shared/i18n/strings';
+import { clockText, maxFrames, recordingFileName } from './recordingWav';
+
+/**
+ * Recording from a microphone, the same in every host: the "● Record" button opens a bar across the top of the page
+ * with the time, the longest take that fits, the input, a peak meter, "■ Stop and add" and "Cancel". This file owns
+ * the bar and every rule of a take (the budget asked before anything opens, the rate checked, the clock and the
+ * limit, Stop / Cancel / another input while a take is being finished), so the hosts cannot drift apart on them.
+ *
+ * Where the sound comes from is the host's alone, behind `RecordingPort` (docs/architecture.md, "Recording"):
+ * the browser version takes it in the page (browserCapture.ts: getUserMedia and an AudioWorklet); VS Code gives its
+ * webview no microphone, so there the Python backend takes it (#872). A port only opens an input, reports what
+ * arrives, and keeps or drops the take; it decides nothing a person sees.
+ */
+
+/** The input chosen last, kept for the next recording. */
+export const RECORDING_INPUT_KEY = 'audioWandasAnalyzer.recordingInput';
+/** How long the meter keeps showing a peak before it falls back to the newer blocks' level. */
+const PEAK_HOLD_MS = 600;
+
+/** What one more take may be: the bytes its file may reach, the highest rate the host reads, or why none fits. */
+export interface RecordingBudget {
+    maxBytes: number;
+    maxSampleRateHz?: number;
+    /** Set when no take can be added (the session full): said instead of opening the microphone. */
+    refused?: string;
+}
+
+export interface RecordingInput {
+    id: string;
+    label: string;
+}
+
+/** What has arrived so far: every update gives the total frames, the channels kept (1 or 2) and the newest block's peak. */
+export interface CaptureProgress {
+    frames: number;
+    channels: number;
+    peakDbfs: number;
+}
+
+/** An input opened by a port. */
+export interface Capture {
+    readonly rate: number;
+    readonly inputId?: string;
+    /** The input still runs the platform's call processing (echo or noise removal, automatic gain). */
+    readonly processed: boolean;
+    /**
+     * Stops taking samples and keeps the take, cut at `maxFrames`, as the file `name` that the host adds (and, in the
+     * browser, downloads). Resolves to the seconds kept, 0 when nothing arrived.
+     */
+    keep(take: { maxFrames: number; name: string; limitReached: boolean }): Promise<number>;
+    /** Stops taking samples and drops them; releases the input. */
+    discard(): void;
+}
+
+/** A host's microphone. */
+export interface RecordingPort {
+    /** Why this host cannot record at all (a page that is not a secure context), or undefined. */
+    unavailable(): string | undefined;
+    budget(): Promise<RecordingBudget>;
+    inputs(): Promise<RecordingInput[]>;
+    /** Opens `inputId` (or the default input) and calls `progress` as samples arrive. Throws RecordingRefused with a sentence to show. */
+    open(inputId: string | undefined, progress: (update: CaptureProgress) => void): Promise<Capture>;
+}
+
+/** A refusal a port or the budget explains in a sentence of the UI's language, shown as it is. */
+export class RecordingRefused extends Error {}
+
+export interface RecordingSessionDeps {
+    window: Pick<Window, 'performance' | 'setTimeout'>;
+    document: Document;
+    strings: UiStrings;
+    port: RecordingPort;
+    announce: (text: string) => void;
+    readSaved: (key: string) => unknown;
+    save: (key: string, value: unknown) => void;
+}
+
+export interface RecordingSession {
+    /** Opens the bar and starts recording; does nothing while a recording is open. */
+    start: () => void;
+    readonly active: boolean;
+}
+
+/** The bar's own parts: built once, shown while a recording is open. */
+function createBar(document: Document, strings: UiStrings) {
+    const element = <K extends keyof HTMLElementTagNameMap>(tag: K, css: string, attribute?: string): HTMLElementTagNameMap[K] => {
+        const made = document.createElement(tag);
+        made.style.cssText = css;
+        if (attribute) made.setAttribute(attribute, '');
+        return made;
+    };
+    const bar = element('div', 'position:fixed;top:0;left:0;right:0;z-index:65;display:none;flex-wrap:wrap;align-items:center;gap:6px 14px;'
+        + 'padding:6px 12px;background:#2a1d1d;border-bottom:1px solid #5a2a2a;color:var(--text);font-family:var(--font-ui);font-size:13px', 'data-recording-bar');
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', strings.btnRecord);
+    const time = element('span', 'color:#e5534b;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap', 'data-recording-time');
+    const inputLabel = element('label', 'display:flex;align-items:center;gap:6px;white-space:nowrap');
+    const input = element('select', 'max-width:260px', 'data-recording-input');
+    input.className = 'tb-btn';
+    inputLabel.append(strings.recordingInput, input);
+    const format = element('span', 'color:var(--muted)', 'data-recording-format');
+    const meter = element('span', 'display:flex;align-items:center;gap:6px;white-space:nowrap');
+    const meterTrack = element('span', 'display:inline-block;width:140px;height:8px;background:#333;border-radius:2px;overflow:hidden');
+    const meterFill = element('span', 'display:block;height:100%;width:0;background:linear-gradient(90deg,#3fb950 70%,#d29922 85%,#e5534b)');
+    meterTrack.append(meterFill);
+    const peak = element('span', 'font-family:var(--font-mono, monospace);min-width:7ch', 'data-recording-peak');
+    meter.append(strings.recordingLevel, meterTrack, peak);
+    const button = (text: string): HTMLButtonElement => {
+        const made = element('button', '');
+        made.className = 'tb-btn';
+        made.textContent = text;
+        return made;
+    };
+    // The action names stay literal here: the GUI triggerability audit finds each entry point by its data-action.
+    const stop = button(strings.recordingStop);
+    stop.setAttribute('data-action', 'recording-stop');
+    const cancel = button(strings.recordingCancel);
+    cancel.setAttribute('data-action', 'recording-cancel');
+    bar.append(time, inputLabel, format, meter, stop, cancel);
+    return { bar, time, input, format, meterFill, peak, stop, cancel };
+}
+
+interface Take {
+    capture: Capture;
+    budget: RecordingBudget;
+    started: Date;
+    frames: number;
+    /** 0 until the first block says how many arrive. */
+    channels: number;
+}
+
+export function createRecordingSession(deps: RecordingSessionDeps): RecordingSession {
+    const { window, document, strings, port, announce } = deps;
+    const parts = createBar(document, strings);
+    document.body.append(parts.bar);
+    let take: Take | undefined;
+    /** Advanced by every open, stop and cancel, so an open that finishes after the person moved on is closed again. */
+    let generation = 0;
+    let open = false;
+    /** While a take is being finished: Stop, Cancel and the input wait, so a take is never both kept and cancelled. */
+    let finishing = false;
+    let peakHeld = -Infinity;
+    let peakAt = 0;
+
+    function showLevel(db: number): void {
+        const now = window.performance?.now?.() ?? Date.now();
+        if (db >= peakHeld || now - peakAt > PEAK_HOLD_MS) { peakHeld = db; peakAt = now; }
+        // The meter spans −60 to 0 dBFS; the number is the held peak.
+        const fraction = Number.isFinite(peakHeld) ? Math.max(0, Math.min(1, (peakHeld + 60) / 60)) : 0;
+        parts.meterFill.style.width = `${(fraction * 100).toFixed(1)}%`;
+        parts.peak.textContent = Number.isFinite(peakHeld) ? `${peakHeld.toFixed(1)} dBFS` : '−∞ dBFS';
+    }
+
+    const limitOf = (current: Take): number => maxFrames(current.budget.maxBytes, current.channels || 1);
+
+    function showTime(): void {
+        if (!take) { parts.time.textContent = strings.recordingStarting; return; }
+        parts.time.textContent = strings.recordingLive
+            .replace('{time}', clockText(take.frames / take.capture.rate))
+            .replace('{max}', clockText(limitOf(take) / take.capture.rate));
+    }
+
+    /** The rate, the channels and whether the platform kept its call processing on (in amber: it changes the sound). */
+    function showFormat(current: Take): void {
+        const { rate, processed } = current.capture;
+        parts.format.textContent = (processed ? strings.recordingProcessed : strings.recordingRaw)
+            .replace('{rate}', String(rate)).replace('{channels}', String(current.channels || 1));
+        parts.format.style.color = processed ? '#d29922' : 'var(--muted)';
+    }
+
+    function setFinishing(value: boolean): void {
+        finishing = value;
+        parts.stop.disabled = value; parts.cancel.disabled = value; parts.input.disabled = value || parts.input.options.length < 2;
+    }
+
+    function hideBar(): void {
+        open = false;
+        parts.bar.style.display = 'none';
+    }
+
+    function close(): void {
+        generation++;
+        take?.capture.discard();
+        take = undefined;
+        hideBar();
+    }
+
+    function fail(error: unknown): void {
+        close();
+        announce(error instanceof RecordingRefused ? error.message
+            : strings.recordingFailed.replace('{error}', () => (error instanceof Error ? error.message : String(error))));
+    }
+
+    async function listInputs(chosen: string | undefined): Promise<void> {
+        const inputs = await port.inputs().catch(() => [] as RecordingInput[]);
+        parts.input.replaceChildren(...inputs.map((input, index) => {
+            const option = document.createElement('option');
+            option.value = input.id;
+            option.textContent = input.label || `${strings.recordingInput} ${index + 1}`;
+            option.selected = input.id === chosen;
+            return option;
+        }));
+        parts.input.disabled = inputs.length < 2;
+    }
+
+    /** Opens the input and starts a take; a newer open, stop or cancel discards this one. */
+    async function begin(inputId: string | undefined): Promise<void> {
+        const mine = ++generation;
+        take?.capture.discard();
+        take = undefined;
+        peakHeld = -Infinity;
+        showTime(); showLevel(-Infinity);
+        parts.format.textContent = '';
+        // Asked before the input opens: a budget that fails or refuses leaves nothing open.
+        const budget = await port.budget();
+        if (mine !== generation) return;
+        if (budget.refused) throw new RecordingRefused(budget.refused);
+        /** The take this input feeds, set once the input is open and checked; updates before then are counted on the next. */
+        const fed: { take?: Take } = {};
+        const capture = await port.open(inputId, update => {
+            const opened = fed.take;
+            if (!opened || take !== opened) return;
+            const first = !opened.channels;
+            opened.frames = update.frames;
+            opened.channels = update.channels;
+            if (first) showFormat(opened);
+            showLevel(update.peakDbfs);
+            showTime();
+            if (opened.frames >= limitOf(opened)) void stop(true);
+        });
+        if (mine !== generation) { capture.discard(); return; }
+        // An input faster than the host reads (a 192 kHz interface) would record a take it cannot open.
+        if (budget.maxSampleRateHz && capture.rate > budget.maxSampleRateHz) {
+            capture.discard();
+            throw new RecordingRefused(strings.recordingRateTooHigh.replace('{rate}', String(capture.rate)).replace('{max}', String(budget.maxSampleRateHz)));
+        }
+        const opened: Take = { capture, budget, started: new Date(), frames: 0, channels: 0 };
+        fed.take = opened;
+        take = opened;
+        showFormat(opened);
+        showTime();
+        await listInputs(capture.inputId);
+        if (capture.inputId) deps.save(RECORDING_INPUT_KEY, capture.inputId);
+    }
+
+    /** Keeps a take: the port stops the input, cuts the take at the limit and hands the file to the host. */
+    async function keep(current: Take, limitReached: boolean): Promise<void> {
+        const seconds = await current.capture.keep({
+            maxFrames: limitOf(current), name: recordingFileName(current.started), limitReached,
+        });
+        if (!seconds) announce(strings.recordingEmpty);
+    }
+
+    async function stop(limitReached = false): Promise<void> {
+        if (finishing) return;
+        const current = take;
+        if (!current) { close(); return; }
+        take = undefined;
+        generation++;
+        setFinishing(true);
+        try { await keep(current, limitReached); } finally { setFinishing(false); hideBar(); }
+    }
+
+    /**
+     * Another input: a take already under way is kept (as on Stop), then recording goes on from the new input as a
+     * new take. Nothing recorded is dropped by a change of input.
+     */
+    async function switchInput(inputId: string): Promise<void> {
+        if (finishing) return;
+        const current = take;
+        if (current && current.frames > 0) {
+            take = undefined;
+            generation++;
+            setFinishing(true);
+            try { await keep(current, false); } finally { setFinishing(false); }
+            if (!open) return;
+        }
+        await begin(inputId);
+    }
+
+    parts.stop.onclick = () => { void stop().catch(fail); };
+    parts.cancel.onclick = () => { if (finishing) return; close(); announce(strings.recordingCancelled); };
+    parts.input.onchange = () => { void switchInput(parts.input.value).catch(fail); };
+
+    return {
+        get active() { return open; },
+        start(): void {
+            if (open) return;
+            const reason = port.unavailable();
+            if (reason) { announce(reason); return; }
+            open = true;
+            parts.bar.style.display = 'flex';
+            parts.stop.focus();
+            const saved = deps.readSaved(RECORDING_INPUT_KEY);
+            void begin(typeof saved === 'string' && saved ? saved : undefined).catch(fail);
+        },
+    };
+}

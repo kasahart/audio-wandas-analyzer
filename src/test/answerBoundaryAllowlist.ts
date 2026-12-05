@@ -69,6 +69,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/staticHost.ts#folder': notAnswer('the files of the folder opened in the browser'),
     'src/webview/runtime/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
     'src/webview/runtime/staticDownloads.ts#entries': notAnswer('files of one download being written'),
+    'src/webview/runtime/browserCapture.ts#chunks': notAnswer('the microphone samples of the take being recorded, before they become its WAV file'),
     'src/webview/panels/ComparisonPanel.ts#testSnapshotsByActionId': notAnswer('test bridge snapshots by action id'),
     'src/webview/panels/ComparisonPanel.ts#resultsByPanel': unmigrated('host side: the analysis results each panel was last sent, to send again on reload'),
 

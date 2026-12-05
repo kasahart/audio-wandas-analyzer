@@ -28,9 +28,9 @@ export const VALUE_HELPERS: readonly string[] = [
 
 /** Functions that write a number nobody reads as a value of a chart, each with why. */
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
-    'src/webview/runtime/staticRecorder.ts:begin': 'the recording\'s silent gain (0) that keeps its AudioWorklet pulled, an audio graph setting, not shown',
-    'src/webview/runtime/staticRecorder.ts:listInputs': 'the number of an input the browser gives no name ("Input 2"), a label, not a value',
-    'src/webview/runtime/staticRecorder.ts:showLevel': 'the recording bar\'s input peak meter (dBFS of the samples arriving), a guide to set the gain while recording; analysis levels come from wandas',
+    'src/webview/runtime/browserCapture.ts:open': 'the recording\'s silent gain (0) that keeps its AudioWorklet pulled, an audio graph setting, not shown',
+    'src/webview/runtime/recordingSession.ts:listInputs': 'the number of an input the browser gives no name ("Input 2"), a label, not a value',
+    'src/webview/runtime/recordingSession.ts:showLevel': 'the recording bar\'s input peak meter (dBFS of the samples arriving), a guide to set the gain while recording; analysis levels come from wandas',
     'src/webview/runtime/comparisonRuntime.ts:zoomedAmplitude': 'the amplitude window a row\'s Figure is asked to show (the range typed, or the linked peak\'s): a view sent with the row\'s spec, which the Figure writes; not written here',
     'src/webview/runtime/comparisonRuntime.ts:moveCursor': 'the lanes\' data-cursor-at attribute (where the time cursor is on the lanes\' axis, s) for the test that a lane\'s click moves it to the time read, not shown',
     'src/webview/runtime/comparisonRuntime.ts:startComparisonRuntime': 'the page\'s layout markup (buildLayout): toolbar states and counts of the files listed, not a chart\'s value',

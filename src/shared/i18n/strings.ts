@@ -21,7 +21,7 @@ export interface UiStrings {
     browserAboutSessionLimits: string;
     browserAboutRecipes: string;
     browserAboutUnsupported: string;
-    /** The Web version's recording from a microphone (staticRecorder.ts). */
+    /** The Web version's recording from a microphone (recordingSession.ts, browserCapture.ts). */
     btnRecord: string;
     hintRecord: string;
     recordingStarting: string;

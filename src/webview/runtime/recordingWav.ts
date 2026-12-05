@@ -1,5 +1,5 @@
 /**
- * The file a microphone recording becomes in the Web version (staticRecorder.ts): the samples exactly as the browser
+ * The file a microphone recording becomes in the Web version (recordingSession.ts, browserCapture.ts): the samples exactly as the browser
  * gives them (32-bit float), so nothing is rounded before wandas reads them. Pure functions, tested without a browser.
  */
 

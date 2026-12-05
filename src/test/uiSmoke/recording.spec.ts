@@ -13,7 +13,7 @@ test.use({
 });
 
 const en = getStrings('en');
-const FIX = 'Fix: see src/webview/runtime/staticRecorder.ts (the bar and the capture) and staticHost.ts (addRecording)';
+const FIX = 'Fix: see src/webview/runtime/recordingSession.ts (the bar and the rules of a take), browserCapture.ts (the microphone) and staticHost.ts (addRecording)';
 
 let close: (() => Promise<void>) | undefined;
 test.afterEach(async () => { await close?.(); close = undefined; });
