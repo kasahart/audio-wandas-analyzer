@@ -75,6 +75,7 @@ export class RecordingHost {
             case 'inputs': return { inputs: (await backend.record('record-inputs', {})).inputs };
             case 'open': return this.open(message.inputId);
             case 'status': return backend.record('record-status', { takeId: this.current().id });
+            case 'live': return backend.record('record-live', { takeId: this.current().id });
             case 'keep': return this.keep(message.name ?? '', message.maxFrames ?? 0);
             case 'discard': await this.cancel(); return {};
         }

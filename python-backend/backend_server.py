@@ -197,10 +197,15 @@ def _lane(path: str) -> str:
 # A recording's steps run one after another in the order sent (each a barrier on the recording's own lane), so a stop
 # or a cancel never overtakes the start before it; they wait for no analysis, and no analysis waits for them.
 _RECORDING_LANE = frozenset({"<recording>"})
+# The strip's picture of a take (record-live) is made on a lane of its own, not a barrier: its STFT never holds up
+# the bar's status or a stop, and the page asks for the next picture only once the last one is shown.
+_LIVE_LANE = frozenset({"<recording-live>"})
 
 
 def _lanes_of(command: Command) -> frozenset[str]:
     """The files a request reads; one shared lane for a request without any."""
+    if command.get("cmd") == "record-live":
+        return _LIVE_LANE
     if str(command.get("cmd", "")).startswith("record-"):
         return _RECORDING_LANE
     paths: list[str] = []

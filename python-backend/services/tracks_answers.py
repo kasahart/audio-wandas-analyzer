@@ -64,13 +64,15 @@ class LineData:
 @dataclass(frozen=True)
 class SignalData:
     """One channel's samples layer 1 keeps for a Tracks row's waveform lane: every sample, in the channel's unit
-    (calibrated where the profile says so). Sample ``n`` is ``n / rate`` seconds into the file."""
+    (calibrated where the profile says so). Sample ``n`` is ``start + n / rate`` seconds into the recording."""
 
     rate: float
     values: np.ndarray
     identity: LevelIdentity
     #: The unit the samples are in ("" where it has none, "Pa" once calibrated).
     unit: str
+    #: Where the first sample is, s into the recording: 0 for a file; a recording's live window starts later.
+    start: float = 0.0
 
     @property
     def nbytes(self) -> int:
@@ -410,8 +412,10 @@ def keep_track_image_extent(key: str, extent: tuple[float, float] | None, identi
     return EXTENTS.has(key)
 
 
-def keep_track_signal(key: str, rate: float, values: np.ndarray, identity: LevelIdentity, unit: str) -> bool:
-    return _keep(key, SignalData(rate=rate, values=values, identity=identity, unit=unit))
+def keep_track_signal(
+    key: str, rate: float, values: np.ndarray, identity: LevelIdentity, unit: str, start: float = 0.0
+) -> bool:
+    return _keep(key, SignalData(rate=rate, values=values, identity=identity, unit=unit, start=start))
 
 
 def keep_track_image(
@@ -423,10 +427,12 @@ def keep_track_image(
     scale: XScale,
     duration: float,
     extent: tuple[float, float] | None,
+    start: float = 0.0,
 ) -> bool:
     """Keeps a channel's STFT levels (``levels_db``: rows of frequency × columns of frames). Across, the lane is the
     recording's own length (the first and last cells reach half a frame past it); up, as a spectrum's axis is.
-    ``extent``: the whole recording's lowest and highest level (``ImageData.extent``)."""
+    ``extent``: the whole recording's lowest and highest level (``ImageData.extent``). ``start``: where the samples
+    the levels are of begin, s into the recording (``centres`` are already of the recording's time)."""
     nyquist = float(freqs[-1]) if freqs.size else 0.0
     return _keep(
         key,
@@ -436,7 +442,7 @@ def keep_track_image(
             values=floored_db(levels_db),
             identity=identity,
             y_scale=scale,
-            x_limits=(0.0, float(duration)),
+            x_limits=(float(start), float(start) + float(duration)),
             y_limits=_limits(scale, nyquist),
             extent=extent,
         ),

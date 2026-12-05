@@ -136,11 +136,11 @@ def track_signal_answer_of(key: str, data: SignalData) -> SignalAnswer | None:
     return SignalAnswer(
         key=key,
         version=key,
-        start=0.0,
+        start=data.start,
         rate=data.rate,
         values=data.values,
         identity=data.identity,
-        axis=f"signal|{data.unit}|{data.rate:.9g}|0",
+        axis=f"signal|{data.unit}|{data.rate:.9g}|{round(data.start * data.rate)}",
         quantity="value",
         unit=data.unit,
         nbytes=data.nbytes,

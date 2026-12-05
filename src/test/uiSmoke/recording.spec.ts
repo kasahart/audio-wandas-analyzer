@@ -104,7 +104,8 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
                     : op === 'inputs' ? { inputs: [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }, { id: 'ALSA/USB', label: 'USB (ALSA)' }] }
                         : op === 'open' ? { rate: 48000, channels: 2, inputId: 'ALSA/Mic' }
                             : op === 'status' ? { frames, channels: 2, peakDbfs: -12 }
-                                : op === 'keep' ? { seconds: 1.5, path: '/preview/rec.wav' } : {};
+                                : op === 'live' ? { fromSeconds: 0, toSeconds: frames / 48000, windowSeconds: 10, channels: [{ signal: 'live-signal-0', image: 'live-image-0' }, { signal: 'live-signal-1' }] }
+                                    : op === 'keep' ? { seconds: 1.5, path: '/preview/rec.wav' } : {};
                 window.postMessage({ type: 'recording-result', requestId: message['requestId'], value }, '*');
             }
         }, 20);
@@ -117,10 +118,23 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
     await expect(page.locator('[data-recording-peak]')).toHaveText('-12.0 dBFS');
     await expect(page.locator('[data-recording-input] option')).toHaveCount(2);
     await expect.poll(() => page.locator('[data-recording-time]').textContent(), { message: `the clock follows the backend's frames. ${VS_FIX}` }).toMatch(/● .*0:0[1-9]/u);
+    // The strip under the bar (#874): the take's newest seconds, one Tracks row a channel, drawn by the figure service.
+    const LIVE_FIX = 'Fix: see src/webview/runtime/recordingSession.ts (followLive) and src/webview/screens/recordingLiveFigure.ts';
+    await expect(page.locator('[data-recording-live]'), `the strip under the bar did not show. ${LIVE_FIX}`).toBeVisible();
+    await expect(page.locator('[data-recording-live-row]')).toHaveCount(2);
+    const drawn = async (): Promise<Array<{ keys: string[]; x: unknown }>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type?: string; command?: string; payload?: { spec?: { keys?: Array<{ key: string }> }; view?: { x?: unknown } } }> }).__uiSmokePostedMessages
+        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw')
+        .map(message => ({ keys: (message.payload?.spec?.keys ?? []).map(key => key.key), x: message.payload?.view?.x })));
+    await expect.poll(async () => (await drawn()).some(item => item.keys.includes('live-signal-0') && item.keys.includes('live-image-0')), { message: `the strip asks the figure service for the take's waveform and levels. ${LIVE_FIX}` }).toBe(true);
+    expect((await drawn()).find(item => item.keys.includes('live-signal-0'))?.x, 'a take shorter than the window fills the strip from the left').toEqual([0, 10]);
+    await page.locator('[data-action="recording-live-toggle"]').click();
+    await expect(page.locator('[data-recording-live]'), `the fold button hides the strip. ${LIVE_FIX}`).toBeHidden();
+    await page.locator('[data-action="recording-live-toggle"]').click();
+    await expect(page.locator('[data-recording-live]')).toBeVisible();
     await page.locator('[data-action="recording-stop"]').click();
     await expect(bar).toBeHidden();
     const steps = await page.evaluate(() => (window as unknown as { __recordingSteps: string[] }).__recordingSteps);
-    expect(steps.slice(0, 3), 'the budget is asked before the input opens').toEqual(['budget', 'open', 'inputs']);
+    expect(steps.filter(step => step !== 'live').slice(0, 3), 'the budget is asked before the input opens').toEqual(['budget', 'open', 'inputs']);
     expect(steps.at(-1)).toBe('keep');
     const keep = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> }).__uiSmokePostedMessages
         .find(message => message['type'] === 'recording' && message['op'] === 'keep'));

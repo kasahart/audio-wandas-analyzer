@@ -246,6 +246,10 @@ def handle_record_cancel(_service: AnalysisService, command: Command) -> Mapping
     return recorder().cancel(str(command["takeId"]))
 
 
+def handle_record_live(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return recorder().live(str(command["takeId"]))
+
+
 COMMANDS: dict[str, CommandHandler] = {
     "analyze": handle_analyze,
     "release-track-detail": handle_release_track_detail,
@@ -266,6 +270,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "record-status": handle_record_status,
     "record-stop": handle_record_stop,
     "record-cancel": handle_record_cancel,
+    "record-live": handle_record_live,
 }
 
 

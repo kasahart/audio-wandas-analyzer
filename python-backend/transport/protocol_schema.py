@@ -1371,6 +1371,24 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["cancelled"],
         "properties": {"cancelled": {"type": "boolean"}},
     },
+    # The strip under the recording bar (#874): the answers of the take's newest seconds, by key (live_answers.py).
+    "RecordLivePayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
+    "RecordLiveResult": {
+        "type": "object",
+        "required": ["fromSeconds", "toSeconds", "windowSeconds", "channels"],
+        "properties": {
+            "fromSeconds": {"type": "number", "minimum": 0},
+            "toSeconds": {"type": "number", "minimum": 0},
+            "windowSeconds": {"type": "number", "minimum": 0},
+            "channels": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"signal": {"type": "string"}, "image": {"type": "string"}},
+                },
+            },
+        },
+    },
     # browser_service.browser_limits(); bounded so a skewed Worker cannot disable the host's pre-checks.
     "BrowserLimits": {
         "type": "object",
@@ -1422,6 +1440,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "record-status": {"payload": "RecordStatusPayload", "result": "RecordStatusResult"},
     "record-stop": {"payload": "RecordStopPayload", "result": "RecordStopResult"},
     "record-cancel": {"payload": "RecordCancelPayload", "result": "RecordCancelResult"},
+    "record-live": {"payload": "RecordLivePayload", "result": "RecordLiveResult"},
 }
 
 

@@ -103,6 +103,14 @@ class AnswerStore(Generic[Kept]):
         with self._lock:
             return key in self._items
 
+    def drop(self, key: str) -> None:
+        """Lets go of the answer under ``key`` now (one its owner made anew under another key: a recording's live
+        window, services/live_answers.py); nothing where none is kept."""
+        with self._lock:
+            data = self._items.pop(key, None)
+            if data is not None:
+                self._bytes -= data.nbytes
+
     def clear(self) -> None:
         with self._lock:
             self._items.clear()

@@ -2173,3 +2173,12 @@ def test_a_recording_s_steps_keep_their_order_on_a_lane_of_their_own() -> None:
     assert _lanes_of({"cmd": "figure-count"}).isdisjoint(_RECORDING_LANE), (
         "Fix: backend_server._lanes_of gives record-* commands their own lane"
     )
+
+
+def test_the_strip_s_picture_of_a_take_never_holds_up_its_status_or_stop() -> None:
+    # #874: record-live runs an STFT; on the recording's barrier lane it would hold the bar's clock and Stop behind it.
+    from backend_server import _RECORDING_LANE, _lanes_of
+
+    live = _lanes_of({"cmd": "record-live", "takeId": "t"})
+    assert live.isdisjoint(_RECORDING_LANE), "Fix: backend_server._lanes_of gives record-live a lane of its own"
+    assert live.isdisjoint(_lanes_of({"cmd": "figure-draw"}))

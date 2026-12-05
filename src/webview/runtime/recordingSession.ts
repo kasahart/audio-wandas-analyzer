@@ -11,12 +11,26 @@ import { clockText, maxFrames, recordingFileName } from './recordingWav';
  * the browser version takes it in the page (browserCapture.ts: getUserMedia and an AudioWorklet); VS Code gives its
  * webview no microphone, so there the Python backend takes it (#872). A port only opens an input, reports what
  * arrives, and keeps or drops the take; it decides nothing a person sees.
+ *
+ * Under the bar, a strip shows the take's newest seconds as a waveform and a spectrogram (#874), where the port can
+ * make them (`Capture.live`): the backend keeps them as answers, drawn as a Tracks row is (screens/recordingLiveFigure.ts).
+ * The session asks for the next picture only once the last one is drawn, at most every RECORDING_LIVE_MS, and the
+ * strip can be folded away (remembered).
  */
 
 /** The input chosen last, kept for the next recording. */
 export const RECORDING_INPUT_KEY = 'audioWandasAnalyzer.recordingInput';
 /** How long the meter keeps showing a peak before it falls back to the newer blocks' level. */
 const PEAK_HOLD_MS = 600;
+/** The seconds the strip shows, as its fold button names them (python-backend/services/live_answers.py LIVE_SECONDS). */
+const LIVE_WINDOW_WORDS = 10;
+/** Whether the strip under the bar is folded away, kept for the next recording. */
+export const RECORDING_LIVE_KEY = 'audioWandasAnalyzer.recordingLiveHidden';
+/**
+ * The strip asks for the take's next picture once the last one is drawn, and at most this often (about three a
+ * second): a slow machine then shows fewer pictures, never a queue of old ones.
+ */
+export const RECORDING_LIVE_MS = 333;
 
 /** What one more take may be: the bytes its file may reach, the highest rate the host reads, or why none fits. */
 export interface RecordingBudget {
@@ -52,6 +66,28 @@ export interface Capture {
     keep(take: { maxFrames: number; name: string; limitReached: boolean }): Promise<number>;
     /** Stops taking samples and drops them; releases the input. */
     discard(): void;
+    /** The take's newest seconds, kept as answers to draw (#874); left out where the host cannot make them. */
+    live?(): Promise<LiveSnapshot>;
+}
+
+/**
+ * The newest seconds of a take as the backend keeps them (python-backend/services/live_answers.py): per channel the
+ * keys of its samples and of its spectrogram's levels, the window's first and last instant (s into the take), and
+ * how long a window the strip shows. No value of a sample or a level is here.
+ */
+export interface LiveSnapshot {
+    fromSeconds: number;
+    toSeconds: number;
+    windowSeconds: number;
+    channels: Array<{ signal?: string; image?: string }>;
+}
+
+/** Draws snapshots in the strip (screens/recordingLiveFigure.ts): one Tracks row a channel. */
+export interface RecordingLiveView {
+    /** Shows a snapshot; settles once its picture is drawn, or could not be. */
+    show(snapshot: LiveSnapshot): Promise<void>;
+    /** Takes the pictures away (the take ended). */
+    clear(): void;
 }
 
 /** A host's microphone. */
@@ -75,6 +111,8 @@ export interface RecordingSessionDeps {
     announce: (text: string) => void;
     readSaved: (key: string) => unknown;
     save: (key: string, value: unknown) => void;
+    /** Makes the strip's view in `host`; without it there is no strip. */
+    liveView?: (host: HTMLElement) => RecordingLiveView;
 }
 
 export interface RecordingSession {
@@ -118,8 +156,13 @@ function createBar(document: Document, strings: UiStrings) {
     stop.setAttribute('data-action', 'recording-stop');
     const cancel = button(strings.recordingCancel);
     cancel.setAttribute('data-action', 'recording-cancel');
-    bar.append(time, inputLabel, format, meter, stop, cancel);
-    return { bar, time, input, format, meterFill, peak, stop, cancel };
+    const liveToggle = button('');
+    liveToggle.setAttribute('data-action', 'recording-live-toggle');
+    liveToggle.style.display = 'none';
+    // The strip: a line of its own under the bar's controls, the newest seconds of the take (#874).
+    const live = element('div', 'flex-basis:100%;display:none;flex-direction:column;gap:4px', 'data-recording-live');
+    bar.append(time, inputLabel, format, meter, stop, cancel, liveToggle, live);
+    return { bar, time, input, format, meterFill, peak, stop, cancel, liveToggle, live };
 }
 
 interface Take {
@@ -143,6 +186,42 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     let finishing = false;
     let peakHeld = -Infinity;
     let peakAt = 0;
+    const liveView = deps.liveView?.(parts.live);
+    let liveHidden = deps.readSaved(RECORDING_LIVE_KEY) === true;
+    /** The take whose pictures the strip is asking for: one round of asking at a time. */
+    let liveOf: Take | undefined;
+
+    function showLiveToggle(): void {
+        const offered = liveView !== undefined && take?.capture.live !== undefined;
+        parts.liveToggle.style.display = offered ? '' : 'none';
+        parts.liveToggle.textContent = liveHidden
+            ? strings.recordingLiveShow.replace('{seconds}', String(LIVE_WINDOW_WORDS)) : strings.recordingLiveHide;
+        parts.liveToggle.setAttribute('aria-expanded', String(!liveHidden));
+        parts.live.style.display = offered && !liveHidden ? 'flex' : 'none';
+    }
+
+    const pause = (ms: number): Promise<void> => new Promise(resolve => { window.setTimeout(resolve, ms); });
+
+    /** Asks for the take's newest seconds and draws them, again and again, while the take runs and the strip shows. */
+    async function followLive(current: Take): Promise<void> {
+        const ask = current.capture.live?.bind(current.capture);
+        if (!liveView || !ask || liveOf === current) return;
+        liveOf = current;
+        try {
+            while (take === current && !liveHidden) {
+                const began = window.performance?.now?.() ?? Date.now();
+                let snapshot: LiveSnapshot;
+                // A picture that could not be made (the take just ended) is not the take's failure: the strip waits.
+                try { snapshot = await ask(); } catch { break; }
+                if (take !== current || liveHidden) break;
+                await liveView.show(snapshot);
+                const left = RECORDING_LIVE_MS - ((window.performance?.now?.() ?? Date.now()) - began);
+                if (left > 0) await pause(left);
+            }
+        } finally {
+            if (liveOf === current) liveOf = undefined;
+        }
+    }
 
     function showLevel(db: number): void {
         const now = window.performance?.now?.() ?? Date.now();
@@ -178,6 +257,8 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     function hideBar(): void {
         open = false;
         parts.bar.style.display = 'none';
+        liveView?.clear();
+        showLiveToggle();
     }
 
     function close(): void {
@@ -220,6 +301,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     async function openTake(mine: number, inputId: string | undefined): Promise<void> {
         take?.capture.discard();
         take = undefined;
+        liveView?.clear();
         peakHeld = -Infinity;
         showTime(); showLevel(-Infinity);
         parts.format.textContent = '';
@@ -251,6 +333,8 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
         take = opened;
         showFormat(opened);
         showTime();
+        showLiveToggle();
+        void followLive(opened);
         await listInputs(capture.inputId);
         if (capture.inputId) deps.save(RECORDING_INPUT_KEY, capture.inputId);
     }
@@ -294,6 +378,12 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     parts.stop.onclick = () => { void stop().catch(fail); };
     parts.cancel.onclick = () => { if (finishing) return; close(); announce(strings.recordingCancelled); };
     parts.input.onchange = () => { void switchInput(parts.input.value).catch(fail); };
+    parts.liveToggle.onclick = () => {
+        liveHidden = !liveHidden;
+        deps.save(RECORDING_LIVE_KEY, liveHidden);
+        showLiveToggle();
+        if (take && !liveHidden) void followLive(take);
+    };
 
     return {
         get active() { return open; },

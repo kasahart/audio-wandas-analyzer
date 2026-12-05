@@ -47,6 +47,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'record-audio',
     'recording-stop',
     'recording-cancel',
+    'recording-live-toggle',
     'open-file',
     'open-folder',
     'select-python-environment',
@@ -523,9 +524,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'static-browser-recording',
-        label: 'Record from a microphone (browser version in the page; VS Code through the Python backend): "● Record" opens a bar with the time, input, peak meter, Stop and Cancel; Stop adds the take as an added file shown as a track (downloaded in the browser, saved into the opened folder in VS Code)',
+        label: 'Record from a microphone (browser version in the page; VS Code through the Python backend): "● Record" opens a bar with the time, input, peak meter, Stop and Cancel; Stop adds the take as an added file shown as a track (downloaded in the browser, saved into the opened folder in VS Code); where the host makes them, a strip under the bar shows the take\'s last 10 s as a waveform and a spectrogram, folded away and back by its button',
         entryPoints: ['selection-toolbar'],
-        triggers: ['record-audio', 'recording-stop', 'recording-cancel'],
+        triggers: ['record-audio', 'recording-stop', 'recording-cancel', 'recording-live-toggle'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
