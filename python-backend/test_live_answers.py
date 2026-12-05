@@ -13,7 +13,7 @@ from services import live_answers
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
 from services.answer_store import STORE
-from services.live_answers import LIVE_SECONDS, LiveWindow, keep_live
+from services.live_answers import LIVE_HELD_SECONDS, LIVE_SECONDS, LiveWindow, keep_live
 from services.tracks_answers import ImageData, SignalData
 from transport.figure_answers import track_signal_answer_of
 
@@ -46,14 +46,15 @@ def test_the_window_holds_the_newest_seconds_in_order_whatever_the_blocks() -> N
 
 
 def test_a_full_window_is_drawn_as_a_row_draws_the_same_seconds_saved_as_a_file(tmp_path: Path) -> None:
-    take = _take(LIVE_SECONDS + 3.2)
+    take = _take(LIVE_HELD_SECONDS + 3.2)
     window = LiveWindow(RATE, 2)
     for at in range(0, take.shape[0], 1024):
         window.append(take[at : at + 1024])
     start_frame, samples = window.snapshot()
     live = keep_live("take-a", start_frame, samples, RATE)
     start = start_frame / RATE
-    assert live["fromSeconds"] == start and abs(live["toSeconds"] - (start + LIVE_SECONDS)) < 1e-9
+    assert live["fromSeconds"] == start and abs(live["toSeconds"] - (start + LIVE_HELD_SECONDS)) < 1e-9
+    assert live["windowSeconds"] == LIVE_SECONDS, "the strip shows the newest LIVE_SECONDS of what it holds"
 
     saved = tmp_path / "window.wav"
     sf.write(saved, samples.T, RATE, subtype="FLOAT")
@@ -70,7 +71,7 @@ def test_a_full_window_is_drawn_as_a_row_draws_the_same_seconds_saved_as_a_file(
             mine_image.values, its_image.values, err_msg=f"{FIX}: the levels are wandas' STFT a row is drawn of"
         )
         np.testing.assert_allclose(mine_image.xs, its_image.xs + start, atol=1e-12)
-        assert mine_image.x_limits == (start, start + LIVE_SECONDS)
+        assert mine_image.x_limits == (start, start + LIVE_HELD_SECONDS)
         signal = track_signal_answer_of(channel["signal"], mine)
         assert signal is not None and signal.start == start, "the figure service places the samples at the take's time"
 

@@ -1,15 +1,15 @@
 """What a recording looks like while it is being made: the waveform and spectrogram of its last seconds (#874).
 
-The strip under the recording bar shows the newest ``LIVE_SECONDS`` of a take, the newest sample at its right edge,
-a few times a second. Its two lanes are a Tracks row's (charts/trackRow.ts): this file keeps the same two answers a
-row is drawn from (tracks_answers.py: each channel's samples, and the levels of its STFT made by wandas), of the
-window's samples, under keys the figure service finds. Nothing here is drawn or picked.
+The strip under the recording bar shows ``LIVE_SECONDS`` of a take, its right edge just behind the newest sample, a
+new picture a few times a second. Its two lanes are a Tracks row's (charts/trackRow.ts): this file keeps the same
+two answers a row is drawn from (tracks_answers.py: each channel's samples, and the levels of its STFT made by
+wandas), of the window's samples, under keys the figure service finds. Nothing here is drawn or picked.
 
 - ``LiveWindow`` holds the newest samples as they arrive (PortAudio's thread in VS Code, the page's blocks in the
-  browser version), at most ``LIVE_SECONDS`` of them: what the strip can show, never the take (the take is the raw
+  browser version), at most ``LIVE_HELD_SECONDS`` of them: what the strip can show, never the take (the take is the raw
   file, recorder.py).
 - ``keep_live`` keeps one snapshot's answers. The STFT's settings are those a Tracks row picks for a recording
-  ``LIVE_SECONDS`` long (analyzer.resolve_stft_params), whatever has arrived yet, so the strip's picture does not
+  ``LIVE_HELD_SECONDS`` long (analyzer.resolve_stft_params), whatever has arrived yet, so the strip's picture does not
   change its settings as it fills; once full, the picture is the one a row draws of the same seconds saved as a
   file (test_live_answers.py holds that). Times are the take's: the window starts ``start`` seconds into it.
 - Each snapshot's answers are kept under new keys; the owner's answers older than the last two are let go at once
@@ -26,8 +26,12 @@ import numpy as np
 
 from services.answer_store import STORE
 
-#: How much of the take the strip shows (s): the newest, the newest sample at its right edge.
+#: How much of the take the strip shows (s): the newest.
 LIVE_SECONDS = 10.0
+#: How much of the take a snapshot holds (s): the seconds shown and a little before them. The strip's right edge moves
+#: on smoothly a little behind the newest sample (recordingLiveFigure.ts LIVE_LAG_SECONDS), so its left edge is
+#: that much before the newest ``LIVE_SECONDS``: the picture must hold sound there too.
+LIVE_HELD_SECONDS = LIVE_SECONDS + 2.0
 #: The unit of an uncalibrated recording's samples, as wandas names a WAV file's (dBFS levels).
 _FILE_UNIT = "FS"
 #: Snapshots of one owner whose answers stay kept: the one drawn and the one on its way.
@@ -50,7 +54,7 @@ class LiveAnswers(TypedDict):
 class LiveWindow:
     """The newest ``seconds`` of a take's samples, channels first. ``append`` is called from the input's thread."""
 
-    def __init__(self, rate: int, channels: int, seconds: float = LIVE_SECONDS) -> None:
+    def __init__(self, rate: int, channels: int, seconds: float = LIVE_HELD_SECONDS) -> None:
         self.rate = rate
         self.size = max(1, int(round(seconds * rate)))
         self._ring = np.zeros((channels, self.size), dtype=np.float32)
@@ -120,7 +124,7 @@ def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> L
 
     frame = wd.ChannelFrame.from_numpy(samples, sampling_rate=rate, ch_units=_FILE_UNIT)
     identities = [_channel_identity(channel) for channel in frame.channels]
-    n_fft, hop, window = resolve_stft_params(int(round(LIVE_SECONDS * rate)), None)
+    n_fft, hop, window = resolve_stft_params(int(round(LIVE_HELD_SECONDS * rate)), None)
     levels: np.ndarray | None = None
     centres: np.ndarray | None = None
     freqs: np.ndarray | None = None

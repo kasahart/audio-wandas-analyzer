@@ -6,7 +6,12 @@
  * time on screen.
  *
  * Time is the take's own: seconds from its start. Until the window is full the strip shows its first seconds and
- * fills from the left; then the newest sample is at the right edge and the picture moves left as the take goes on.
+ * fills from the left; then it moves left as the take goes on, smoothly: a picture comes a few times a second, and
+ * between two pictures each frame shows the last one a little further on (Figure.slide: the picture mapped, nothing
+ * asked or read). The edge moves at the take's pace, sped up or slowed a little to stay a lag behind the newest
+ * sample (`liveStep`), never past that sample and never back, so a picture that comes late or early never makes it
+ * jump. The lag is the time between pictures, measured, and a half more: the edge reaches the newest sample of a
+ * picture only once the next one should be in.
  * A gesture on the strip (a zoom, a pan) holds only until the next picture: the strip always follows the take.
  * The strip has no time ruler over it, as the Tracks rows do: its last row ticks and names the time itself (R4).
  *
@@ -24,6 +29,11 @@ const SPECTROGRAM_PX = 72;
 const LANE_GAP_PX = 4;
 /** The colour of a recording in progress: the bar's. */
 const LIVE_COLOUR = '#e5534b';
+/** The least and the most the right edge stays behind the newest sample (s); the snapshot holds 2 s more than it shows. */
+export const LIVE_LAG_MIN_SECONDS = 0.6;
+export const LIVE_LAG_MAX_SECONDS = 1.8;
+/** How much faster or slower than the take the edge may move to come back to its lag (a share of the take's pace). */
+const LIVE_STEER = 0.5;
 
 /** A snapshot's keys and times, as recordingSession.ts `LiveSnapshot` names them. */
 export interface LiveRowsSnapshot {
@@ -40,6 +50,7 @@ export interface RecordingLiveFigure {
 
 export interface RecordingLiveFigureDeps {
     document: Document;
+    window: Pick<Window, 'requestAnimationFrame' | 'cancelAnimationFrame' | 'performance'>;
     host: HTMLElement;
     answers: FigureAnswers;
     words: FigureWords;
@@ -55,6 +66,22 @@ export interface RecordingLiveFigureDeps {
 export function liveWindow(snapshot: Pick<LiveRowsSnapshot, 'toSeconds' | 'windowSeconds'>): [number, number] {
     const end = Math.max(snapshot.windowSeconds, snapshot.toSeconds);
     return [end - snapshot.windowSeconds, end];
+}
+
+/** How far behind the newest sample the edge keeps, for pictures `interval` seconds apart (measured). */
+export function liveLag(interval: number): number {
+    return Math.min(LIVE_LAG_MAX_SECONDS, Math.max(LIVE_LAG_MIN_SECONDS, 1.5 * interval));
+}
+
+/**
+ * The strip's right edge `dt` seconds after it was at `edge`: on at the take's pace, steered (by at most LIVE_STEER of
+ * it) toward `target`, where the edge should be now (the newest sample less the lag, moved on since that picture came);
+ * never past `newest` (the sound the strip holds) and never back. Until a window's worth is behind the edge, the strip
+ * shows the take's first seconds.
+ */
+export function liveStep(edge: number, dt: number, target: number, newest: number, windowSeconds: number): number {
+    const pace = 1 + Math.max(-LIVE_STEER, Math.min(LIVE_STEER, target - edge));
+    return Math.max(windowSeconds, edge, Math.min(newest, edge + Math.max(0, dt) * pace));
 }
 
 export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): RecordingLiveFigure {
@@ -86,15 +113,45 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
         return row;
     };
 
+    /** The newest picture's last instant and when it came; the right edge shown on the frame before. */
+    let newest: { toSeconds: number; windowSeconds: number; at: number } | null = null;
+    let edge = 0;
+    /** When the edge was last moved, and the time between pictures (smoothed). */
+    let movedAt = 0;
+    let interval = 0.333;
+    let frame: number | null = null;
+    const now = (): number => deps.window.performance?.now?.() ?? Date.now();
+    const range = (): [number, number] | null => {
+        if (!newest) return null;
+        const at = now();
+        const target = newest.toSeconds - liveLag(interval) + (at - newest.at) / 1000;
+        edge = edge > 0 ? liveStep(edge, (at - movedAt) / 1000, target, newest.toSeconds, newest.windowSeconds)
+            : Math.max(newest.windowSeconds, Math.min(newest.toSeconds, target));
+        movedAt = at;
+        return [edge - newest.windowSeconds, edge];
+    };
+    const glide = (): void => {
+        frame = null;
+        const x = range();
+        if (!x || !rows.length) return;
+        for (const row of rows) row.screen.slide(x);
+        frame = deps.window.requestAnimationFrame(glide);
+    };
+
     const drop = (from: number): void => {
         for (const row of rows.splice(from)) { row.drawn?.(); row.screen.hide(); row.box.remove(); }
+        if (!rows.length) {
+            if (frame !== null) deps.window.cancelAnimationFrame(frame);
+            frame = null; newest = null; edge = 0; interval = 0.333;
+        }
     };
 
     return {
         show(snapshot): Promise<void> {
             // Only the last row names the time: another count of channels lays the rows out again.
             if (rows.length !== snapshot.channels.length) drop(0);
-            const x = liveWindow(snapshot);
+            const came = now();
+            const x = range() ?? liveWindow(snapshot);
             const waits = snapshot.channels.map((channel, index) => {
                 const row = rowFor(index, snapshot.channels.length);
                 // A recording is uncalibrated: its axes say so, as a row of the saved file's would (R4).
@@ -110,7 +167,14 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
                     row.screen.show(spec, { x });
                 });
             });
-            return Promise.all(waits).then(() => undefined);
+            // The edge may move onto this snapshot's sound once its picture is drawn: until then the picture on screen
+            // is the one before, which holds sound up to its own newest sample only.
+            return Promise.all(waits).then(() => {
+                if (!rows.length) return;
+                if (newest) interval += 0.3 * ((came - newest.at) / 1000 - interval);
+                newest = { toSeconds: snapshot.toSeconds, windowSeconds: snapshot.windowSeconds, at: came };
+                if (frame === null) frame = deps.window.requestAnimationFrame(glide);
+            });
         },
         clear(): void { drop(0); },
     };

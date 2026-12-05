@@ -374,10 +374,10 @@ def test_the_strip_s_picture_is_of_the_take_s_newest_seconds_and_goes_with_the_t
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
     take = str(recorder.start("ALSA/Mic")["takeId"])
-    streams[-1].feed(12.0, 0.25)
+    streams[-1].feed(14.0, 0.25)
     live = recorder.live(take)
-    assert live["fromSeconds"] == pytest.approx(12.0 - live_answers.LIVE_SECONDS)
-    assert live["toSeconds"] == pytest.approx(12.0)
+    assert live["fromSeconds"] == pytest.approx(14.0 - live_answers.LIVE_HELD_SECONDS)
+    assert live["toSeconds"] == pytest.approx(14.0)
     assert len(live["channels"]) == 2 and all("signal" in c and "image" in c for c in live["channels"])
     keys = [key for channel in live["channels"] for key in channel.values()]
     assert all(STORE.get(key) is not None for key in keys)

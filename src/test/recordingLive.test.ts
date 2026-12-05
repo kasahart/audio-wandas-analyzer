@@ -5,7 +5,7 @@ import { getStrings } from '../shared/i18n/strings';
 import {
     createRecordingSession, RECORDING_LIVE_KEY, RECORDING_LIVE_MS, type Capture, type LiveSnapshot, type RecordingPort,
 } from '../webview/runtime/recordingSession';
-import { liveWindow } from '../webview/screens/recordingLiveFigure';
+import { LIVE_LAG_MAX_SECONDS, LIVE_LAG_MIN_SECONDS, liveLag, liveStep, liveWindow } from '../webview/screens/recordingLiveFigure';
 
 const strings = getStrings('en');
 const FIX = 'Fix: src/webview/runtime/recordingSession.ts followLive (the strip under the recording bar, #874)';
@@ -136,4 +136,19 @@ test('the strip fills from the left until the window is full, then keeps the new
     assert.deepEqual(liveWindow({ toSeconds: 3, windowSeconds: 10 }), [0, 10]);
     assert.deepEqual(liveWindow({ toSeconds: 10, windowSeconds: 10 }), [0, 10]);
     assert.deepEqual(liveWindow({ toSeconds: 25.5, windowSeconds: 10 }), [15.5, 25.5]);
+});
+
+test('between pictures the strip moves on at the take\'s pace, steered to its lag, never past the newest sample and never back', () => {
+    const FIXE = 'Fix: src/webview/screens/recordingLiveFigure.ts liveStep (the strip moves smoothly between pictures)';
+    const frame = 1 / 60;
+    assert.ok(Math.abs(liveStep(20, frame, 20, 21, 10) - (20 + frame)) < 1e-9, `${FIXE}: on its lag, the edge moves at the take's pace`);
+    const behind = liveStep(20, frame, 21, 22, 10) - 20, ahead = liveStep(20, frame, 19, 22, 10) - 20;
+    assert.ok(behind > frame && behind <= 1.5 * frame + 1e-12, `${FIXE}: behind its lag it speeds up, by at most half: never a jump`);
+    assert.ok(ahead < frame && ahead >= 0.5 * frame - 1e-12, `${FIXE}: ahead of it, it slows down, never stops or goes back`);
+    assert.equal(liveStep(20.99, 0.1, 25, 21, 10), 21, `${FIXE}: never past the newest sample (a late picture: the strip waits there)`);
+    assert.equal(liveStep(20, -1, 19, 22, 10), 20, 'never back');
+    assert.equal(liveStep(4, frame, 4, 5, 10), 10, 'until a window\'s worth is behind the edge, the strip shows the take\'s first seconds');
+    assert.equal(liveLag(0.1), LIVE_LAG_MIN_SECONDS);
+    assert.ok(Math.abs(liveLag(0.8) - 1.2) < 1e-9, 'the lag is the time between pictures and a half more: the next picture comes before the edge reaches the newest sound');
+    assert.equal(liveLag(5), LIVE_LAG_MAX_SECONDS, 'within the 2 s the snapshot holds before what it shows');
 });

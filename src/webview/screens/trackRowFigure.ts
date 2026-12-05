@@ -83,6 +83,8 @@ export interface TrackRowFigureScreen {
     shown(): boolean;
     /** Marks the time another row reads, or takes the mark away. */
     follow(seconds: number | null): void;
+    /** Shows the last picture over this time across without asking for one (Figure.slide); null ends it. */
+    slide(x: readonly [number, number] | null): void;
     /** + / − / 0 with the pointer on no plot. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** What the Figure drew and reads now, for tests. */
@@ -184,6 +186,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
             followed = seconds;
             figure?.follow(seconds);
         },
+        slide(x) { figure?.slide(x); },
         zoomKey(action) {
             if (!figure) return false;
             figure.zoom(action);
