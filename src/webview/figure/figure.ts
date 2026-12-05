@@ -33,7 +33,7 @@
  *   the pointer's place is read once.
  */
 import { isDense, isThinnedAsDrawn, paintDenseLines, pixelOf, type DenseLine } from './denseLine';
-import type { ExportDropReason, FigureRequests } from '../answers/figureRequests';
+import type { ExportDropReason, FigureRequests, FrequencyScaleChoice } from '../answers/figureRequests';
 import { keysChange, unusableKeys } from '../answers/figureKeys';
 import type { FigureDrawResult, FigureExportResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
 import { isTextEntryTarget, keyRouterFor } from '../shell/keyRouter';
@@ -67,6 +67,16 @@ function logRowTicks(ticks: Array<{ value: number; text: string; px: number }>, 
     }
     const shown = new Set(kept.map(tick => tick.value));
     return ticks.map(tick => (shown.has(tick.value) ? tick : { ...tick, text: '' }));
+}
+
+/**
+ * Whether `axis` of `lane` is a frequency axis the page's frequency scale moves (R18): a line's axis across over
+ * frequency, an image's rows up over frequency. 1/N-octave bands and every other axis are not.
+ */
+function frequencyAxis(lane: PictureLane, axis: 'x' | 'y' | 'colour'): boolean {
+    if (lane.kind === 'image') return axis === 'y' && lane.axis.y === 'frequency';
+    if (lane.kind === 'band' || lane.kind === 'bins') return false;
+    return axis === 'x' && (lane.axis.x ?? 'frequency') === 'frequency';
 }
 
 /**
@@ -1895,6 +1905,7 @@ export function createFigure(options: FigureOptions): Figure {
     const fieldOpen = (): boolean => (doc.getElementById(`${requests.figureId}-range-popover`)?.style.display ?? 'none') !== 'none';
     const openRange = (lane: LaneView, axis: 'x' | 'y' | 'colour', event: { clientX: number; clientY: number }): void => {
         const whole = wholeScale(lane, axis);
+        const choice = requests.frequencyScaleChoice();
         const ends = axis === 'x' ? lane.range.x : axis === 'y' ? lane.range.y : lane.lane.range?.colour ?? lane.range.y;
         const specified = axis === 'x' ? view.x ?? [null, null] : axis === 'y' ? specifiedY(lane.id) : view.lanes?.find(item => item.lane === lane.id)?.colour ?? [null, null];
         const current = { start: specified[0] === null ? 0 : whole.fraction(ends[0]), end: specified[1] === null ? 1 : whole.fraction(ends[1]) };
@@ -1911,6 +1922,9 @@ export function createFigure(options: FigureOptions): Figure {
                 const made = endsOf(wholeNow(), part);
                 setView(axis === 'x' ? { x: made, lanes: view.lanes ?? [] } : { x: view.x ?? [null, null], lanes: withEnds(lane.id, axis, made) }, { lane: lane.id, axis });
             },
+            // A frequency axis (a spectrum's across, a spectrogram's rows up) of a Figure with a place: its scale, shared
+            // or its place's own (#882). The choice is answers/'s; the Figure draws again when it changes.
+            ...(choice !== null && frequencyAxis(lane.lane, axis) ? { scale: { choice, choose: (next: FrequencyScaleChoice) => { openField = null; requests.setFrequencyScaleChoice(next); } } } : {}),
         });
         openField = { lane: lane.id, axis, at: { clientX: event.clientX, clientY: event.clientY }, shown: { min: fieldElement('min')?.value ?? '', max: fieldElement('max')?.value ?? '' } };
     };

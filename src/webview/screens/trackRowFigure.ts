@@ -24,6 +24,8 @@ import { createFigure, type Figure, type FigureInspection, type FigurePlacedLane
 
 export interface TrackRowFigureDeps {
     document: Document;
+    /** Where on the page its Figure is drawn, for the frequency scale a place may have of its own (answers/figureRequests.ts, #882). */
+    place?: string;
     /** Where the Figure's canvas goes: it is drawn at this element's size. */
     host: HTMLElement;
     /** The row's readout (R7): the Figure writes the point it reads there. */
@@ -122,7 +124,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
 
     const make = (): Figure => {
         const made = createFigure({
-            document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
+            document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
             margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0 }, acrossAxis: deps.timeAxis === true, imagePalette: 'viridis', pressFocuses: true, leaveForgets: true,
             laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepWhileWaiting: true, ahead: ROW_AHEAD, lineUnder: true,
             ...(deps.readout ? { readout: deps.readout } : {}),

@@ -105,7 +105,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // The frequency axis (log or linear) is one setting for every Figure, kept with the view state.
     const persistedStore = new PersistedStateStore(vscode);
     const savedScale = persistedStore.snapshot.frequencyScale ?? 'linear';
-    const figures = createFigureAnswers({ post: message => messaging.post(message), cancels: !browserHost, holdsReadsWhileComputing: browserHost }, undefined, undefined, savedScale);
+    const figures = createFigureAnswers({ post: message => messaging.post(message), cancels: !browserHost, holdsReadsWhileComputing: browserHost }, undefined, undefined, savedScale, persistedStore.snapshot.frequencyScaleOwn ?? {});
+    // A place's own frequency scale, chosen in its axis's range popover (#882), is kept with the view state.
+    figures.onOwnFrequencyScales(() => persistWebviewState({ frequencyScaleOwn: figures.ownFrequencyScales() }));
     const longComputations = watchLongComputations(figures.computations);
     const messaging = new HostMessenger(vscode, window, message => longComputations.posted(message));
     const testBridge = new ComparisonTestBridge(window, messaging);
@@ -460,7 +462,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** What every Figure of the bottom panel is made with: the page's answers and words. */
     const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
         createTracksFigureScreen({
-            ...deps, document, answers: figures, words: { ...STR, range: rangePopoverStrings(STR) }, label,
+            // The cursor spectrum and the pair figure share their frequency axis (R8): one place, one scale (#882).
+            ...deps, document, place: 'cursor-spectrum', answers: figures, words: { ...STR, range: rangePopoverStrings(STR) }, label,
             ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
             hint: where => { if (where) hintFooter.show(where === 'plot' ? hints.plot : hints.axis); else hintFooter.clear(); },
         });

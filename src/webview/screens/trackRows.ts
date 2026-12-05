@@ -338,7 +338,8 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         const now = (): TrackRowsTrack => figures.get(key)?.track ?? track;
         const readout = deps.readout();
         const screen = createTrackRowFigure({
-            document: deps.document, host, answers: deps.answers, words: deps.words, label: track.label(channel),
+            // Every row one place (#882): rows read side by side keep one frequency scale.
+            document: deps.document, host, place: 'track-rows', answers: deps.answers, words: deps.words, label: track.label(channel),
             ...(readout ? { readout } : {}),
             ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),

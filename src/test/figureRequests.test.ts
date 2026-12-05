@@ -233,3 +233,35 @@ test('the frequency axis is one setting of the page: every draw and export carri
     assert.deepEqual(told, ['one', 'other'], 'a disposed Figure and one that stopped listening are not told');
     assert.equal(SPEC.frequencyScale, undefined, 'the Figure\'s own spec is not changed');
 });
+
+test('a place may have a frequency scale of its own: its Figures draw on it, the shared setting no longer moves them, and Shared gives it back (R18, #882)', () => {
+    const { answers, requests } = host(true);
+    const compare = answers.figure('compare'), png = answers.figure('compare'), rows = answers.figure('track-rows'), placeless = answers.figure();
+    const told: string[] = [];
+    compare.onFrequencyScale(() => told.push('compare'));
+    png.onFrequencyScale(() => told.push('png'));
+    rows.onFrequencyScale(() => told.push('rows'));
+    let kept = 0;
+    answers.onOwnFrequencyScales(() => { kept += 1; });
+    assert.equal(compare.frequencyScaleChoice(), 'shared');
+    assert.equal(placeless.frequencyScaleChoice(), null, 'a Figure of no place has no choice of its own');
+    compare.setFrequencyScaleChoice('log');
+    assert.deepEqual(told, ['compare', 'png'], 'every Figure of the place, and only those, draws again');
+    assert.deepEqual(answers.ownFrequencyScales(), { compare: 'log' });
+    assert.equal(kept, 1, 'the choice is told to be kept');
+    png.draw({ generation: 1, spec: SPEC, width: 100, height: 50 }, () => undefined);
+    rows.draw({ generation: 1, spec: SPEC, width: 100, height: 50 }, () => undefined);
+    assert.deepEqual(requests('figure-draw').map(message => (message.payload as { spec: FigureSpec }).spec.frequencyScale), ['log', 'linear']);
+    told.length = 0;
+    answers.setFrequencyScale('log');
+    assert.deepEqual(told, ['rows'], 'the shared setting moves the places that follow it only');
+    told.length = 0;
+    compare.setFrequencyScaleChoice('shared');
+    assert.deepEqual(told, [], 'back to Shared on the scale it already draws on: nothing to draw again');
+    assert.deepEqual(answers.ownFrequencyScales(), {});
+    answers.setFrequencyScale('linear');
+    assert.deepEqual(told, ['compare', 'png', 'rows'], 'once Shared, the place follows the setting again');
+    // A choice kept from the last session comes back with the page.
+    const again = createFigureAnswers({ cancels: true, holdsReadsWhileComputing: false, post: () => undefined }, undefined, undefined, 'linear', { 'track-rows': 'log' });
+    assert.equal(again.figure('track-rows').frequencyScaleChoice(), 'log');
+});

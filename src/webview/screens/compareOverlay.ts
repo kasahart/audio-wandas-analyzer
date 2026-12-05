@@ -74,6 +74,8 @@ export interface OverlayPaint {
 
 export interface CompareOverlayDeps {
     document: Document;
+    /** Where on the page its Figure is drawn, for the frequency scale a place may have of its own (answers/figureRequests.ts, #882). */
+    place?: string;
     /** Where the Figure's canvas goes: it is drawn at this element's size. */
     host: HTMLElement;
     /** The readout of the row above the plots (R7): the Figure writes the point it reads there. */
@@ -257,7 +259,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
 
     const make = (): Figure => {
         const made = createFigure({
-            document: deps.document, host: deps.host, readout: deps.readout, headlineHost: deps.headlineHost, requests: deps.answers.figure(), words: deps.words, label: deps.label, size: sizeOf(),
+            document: deps.document, host: deps.host, readout: deps.readout, headlineHost: deps.headlineHost, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
             ...(deps.hint ? { hint: deps.hint } : {}),
             // Sized by the page's stylesheet to its box, so it follows the layout at once; told its size here.
             fill: true,
@@ -424,7 +426,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // With its calibration word, which the page says in its legend beside the canvas.
             const lanesTaken = new Map(lastSpec.lanes.map(lane => { const line = imageLaneLine(lane.id); return [lane.id, line ? nameOfLine({ id: line }) + wordOf(counted, line) : lane.id] as const; }));
             const png = createFigure({
-                document: deps.document, host, requests: deps.answers.figure(), words: deps.words, label: deps.label, size,
+                document: deps.document, host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size,
                 laneHeights: height => ({ delta: Math.round(height * DELTA_SHARE) }),
                 deltaSlot: () => recordings.comparedSlot,
                 lineLabel: line => taken.get(line.id)?.name ?? line.id,

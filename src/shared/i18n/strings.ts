@@ -651,6 +651,11 @@ export interface UiStrings {
     btnFrequencyLog: string;
     btnFrequencyLinear: string;
     hintFrequencyScale: string;
+    /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
+    rangeScaleTitle: string;
+    rangeScaleShared: string;
+    rangeScaleLog: string;
+    rangeScaleLinear: string;
     specSettingsAuto: string;
     specSettingsStftLegend: string;
     specSettingsNFft: string;
@@ -1485,6 +1490,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFrequencyLog: 'Hz log',
         btnFrequencyLinear: 'Hz linear',
         hintFrequencyScale: 'Frequency axis log or linear (every figure)',
+        rangeScaleTitle: 'Scale',
+        rangeScaleShared: 'Shared',
+        rangeScaleLog: 'Log',
+        rangeScaleLinear: 'Linear',
         specSettingsAuto: 'Use the default analysis',
         specSettingsStftLegend: 'Analysis',
         specSettingsNFft: 'FFT size',
@@ -2311,6 +2320,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFrequencyLog: 'Hz 対数',
         btnFrequencyLinear: 'Hz リニア',
         hintFrequencyScale: '周波数軸を対数とリニアで切り替える（すべての図）',
+        rangeScaleTitle: '目盛り',
+        rangeScaleShared: '共通',
+        rangeScaleLog: '対数',
+        rangeScaleLinear: 'リニア',
         specSettingsAuto: '既定の解析設定を使う',
         specSettingsStftLegend: '解析',
         specSettingsNFft: 'FFT サイズ',
@@ -2572,6 +2585,10 @@ export function rangePopoverStrings(strings: UiStrings) {
         auto: strings.specRangeAuto,
         close: strings.specRangeClose,
         invalid: strings.specRangeErrorMinMax,
+        scaleTitle: strings.rangeScaleTitle,
+        scaleShared: strings.rangeScaleShared,
+        scaleLog: strings.rangeScaleLog,
+        scaleLinear: strings.rangeScaleLinear,
         axisX: strings.rangeAxisX,
         axisY: strings.rangeAxisY,
         axisColor: strings.rangeAxisColor,
