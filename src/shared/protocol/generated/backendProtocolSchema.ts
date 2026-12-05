@@ -3173,6 +3173,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "maxFrames": {
                     "type": "integer",
                     "minimum": 0
+                },
+                "overwrite": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -4072,6 +4075,7 @@ export interface RecordStatusResult {
 export interface RecordStopPayload {
     path: string;
     maxFrames: number;
+    overwrite?: boolean;
 }
 
 export interface RecordStopResult {

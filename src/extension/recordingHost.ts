@@ -88,21 +88,29 @@ export class RecordingHost {
             throw new Error(this.deps.strings().recordingNotSaved);
         }
         this.rate = undefined;
-        const { frames } = await this.deps.backend.record('record-stop', { path: target, maxFrames });
+        // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
+        const { frames } = await this.deps.backend.record('record-stop', {
+            path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
+        });
         if (!frames) return { seconds: 0 };
-        await this.deps.addFile(target);
-        return { seconds: frames / rate, path: target };
+        await this.deps.addFile(target.path);
+        return { seconds: frames / rate, path: target.path };
     }
 
-    /** Where the take goes: the opened folder, under a name no file there has yet; else where the person says. */
-    private async target(name: string): Promise<string | undefined> {
+    /**
+     * Where the take goes: the opened folder, under a name no file there has yet; else where the person says
+     * (`chosen`: the save dialog has already asked them about replacing a file there).
+     */
+    private async target(name: string): Promise<{ path: string; chosen: boolean } | undefined> {
         const folder = this.deps.folder();
-        if (!folder) return this.deps.saveAs(name);
-        const stem = name.replace(/\.wav$/u, '');
-        for (let n = 1; n < 100; n++) {
-            const candidate = path.join(folder, n === 1 ? name : `${stem}-${n}.wav`);
-            if (!await this.deps.exists(candidate)) return candidate;
+        if (folder) {
+            const stem = name.replace(/\.wav$/u, '');
+            for (let n = 1; n < 100; n++) {
+                const candidate = path.join(folder, n === 1 ? name : `${stem}-${n}.wav`);
+                if (!await this.deps.exists(candidate)) return { path: candidate, chosen: false };
+            }
         }
-        return this.deps.saveAs(name);
+        const chosen = await this.deps.saveAs(name);
+        return chosen ? { path: chosen, chosen: true } : undefined;
     }
 }

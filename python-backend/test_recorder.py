@@ -169,3 +169,18 @@ def test_a_stream_that_fails_to_start_is_released() -> None:
 
 def test_the_backend_has_one_recorder() -> None:
     assert isinstance(recorder_module.recorder(), Recorder)
+
+
+def test_a_file_the_person_chose_to_replace_is_replaced_whole_and_nothing_is_left_beside_it(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    recorder.start(None)
+    streams[0].feed(1.0, 0.25)
+    target = tmp_path / "existing.wav"
+    target.write_bytes(b"old")
+    assert recorder.stop(str(target), 10**9, overwrite=True) == {"frames": RATE}, (
+        "Fix: recorder.py stop(overwrite=True) replaces the file chosen in the save dialog"
+    )
+    samples, _ = sf.read(target, dtype="float32")
+    np.testing.assert_array_equal(samples, 0.25)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.wav"]

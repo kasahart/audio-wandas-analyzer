@@ -234,7 +234,7 @@ def handle_record_status(_service: AnalysisService, _command: Command) -> Mappin
 
 
 def handle_record_stop(_service: AnalysisService, command: Command) -> Mapping[str, object]:
-    return recorder().stop(str(command["path"]), int(command["maxFrames"]))
+    return recorder().stop(str(command["path"]), int(command["maxFrames"]), overwrite=command.get("overwrite") is True)
 
 
 def handle_record_cancel(_service: AnalysisService, _command: Command) -> Mapping[str, object]:

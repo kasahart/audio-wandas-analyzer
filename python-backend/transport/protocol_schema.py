@@ -1343,11 +1343,17 @@ DEFINITIONS: dict[str, Schema] = {
             "peakDbfs": {"anyOf": [{"type": "number"}, _NULL]},
         },
     },
-    # Ends the take and writes at most ``maxFrames`` frames of it to ``path`` (which must not exist yet).
+    # Ends the take and writes at most ``maxFrames`` frames of it to ``path``, which must not exist yet
+    # unless ``overwrite``.
     "RecordStopPayload": {
         "type": "object",
         "required": ["path", "maxFrames"],
-        "properties": {"path": {"type": "string"}, "maxFrames": {"type": "integer", "minimum": 0}},
+        "properties": {
+            "path": {"type": "string"},
+            "maxFrames": {"type": "integer", "minimum": 0},
+            # The person chose to replace an existing file in the save dialog.
+            "overwrite": {"type": "boolean"},
+        },
     },
     "RecordStopResult": {
         "type": "object",

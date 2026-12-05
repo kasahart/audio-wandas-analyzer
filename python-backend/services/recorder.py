@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib
 import math
+import os
 import queue
 import tempfile
 import threading
@@ -191,8 +192,12 @@ class Recorder:
             "peakDbfs": 20 * math.log10(peak) if peak > 0 else None,
         }
 
-    def stop(self, path: str, max_frames: int) -> dict[str, object]:
-        """Ends the take and writes at most ``max_frames`` frames of it to ``path``, which must not exist yet."""
+    def stop(self, path: str, max_frames: int, *, overwrite: bool = False) -> dict[str, object]:
+        """Ends the take and writes at most ``max_frames`` frames of it to ``path``.
+
+        ``path`` must not exist yet, unless ``overwrite``: the person chose to replace that file in a save dialog. The
+        take is then written beside it first and moved over it, so the old file stays whole until the new one is.
+        """
         with self._lock:
             take = self._current()
             self._take = None
@@ -203,8 +208,16 @@ class Recorder:
             if frames == 0:
                 return {"frames": 0}
             target = Path(path)
-            with open(take.raw.name, "rb") as raw, target.open("xb") as out:
-                write_float_wav(out, raw, frames, take.channels, take.rate)
+            written = target.with_name(f".{target.name}.recording") if overwrite else target
+            try:
+                with open(take.raw.name, "rb") as raw, written.open("wb" if overwrite else "xb") as out:
+                    write_float_wav(out, raw, frames, take.channels, take.rate)
+                if overwrite:
+                    os.replace(written, target)
+            except BaseException:
+                if overwrite:
+                    written.unlink(missing_ok=True)
+                raise
             return {"frames": frames}
         finally:
             take.discard_raw()

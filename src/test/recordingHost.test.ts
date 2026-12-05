@@ -72,6 +72,9 @@ test('with no folder open the person is asked where; cancelling that drops the t
     const chosen = host({ saveAs: '/tmp/mine.wav' });
     await chosen.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
     assert.deepEqual(await chosen.recording.handle(keep), { seconds: 2, path: '/tmp/mine.wav' });
+    // The save dialog has asked the person about replacing a file there: Python may replace it (#873 review).
+    assert.deepEqual(chosen.asked.at(-1), { command: 'record-stop', payload: { path: '/tmp/mine.wav', maxFrames: 1000000, overwrite: true } },
+        `${FIX}: a file chosen in the save dialog is written with overwrite`);
 });
 
 test('a take with no samples writes nothing and adds nothing; a panel closed mid-take releases the input once', async () => {
