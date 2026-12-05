@@ -9,6 +9,7 @@ import soundfile as sf
 import wandas as wd
 
 from services.analysis_engine import source_dtype
+from services.calibration_profile import source_channel_peaks
 from services.summary_index import (
     BAND_CENTRE_LIMIT,
     DEFAULT_DEFINITION,
@@ -41,6 +42,16 @@ def test_a_row_holds_wandas_own_answers_for_the_channel_as_read(tmp_path: Path) 
     assert summary["bands"][0]["freqs"] == [float(f) for f in third.freqs]
     assert summary["bands"][0]["db"] == [float(v) for v in third.dB[0]]
     assert (summary["fs"], summary["durationS"], summary["unit"]) == (16000, 1.0, frame.channels[0].unit)
+
+
+def test_a_row_holds_what_a_calibration_of_the_channel_is_checked_against(tmp_path: Path) -> None:
+    file = _write(tmp_path / "a.wav")
+    summary = summarize(file, 1, DEFAULT_DEFINITION)
+
+    source = wd.read(file, dtype=source_dtype(file))
+    assert summary["labels"] == [str(label) for label in source.labels]
+    assert len(summary["labels"]) == source.n_channels
+    assert summary["peak"] == source_channel_peaks(source)[1] > 0.0
 
 
 def test_bands_above_what_the_rate_can_hold_are_absent_not_low(tmp_path: Path) -> None:

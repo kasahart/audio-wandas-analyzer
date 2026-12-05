@@ -27,6 +27,7 @@ from typing import TypedDict
 import wandas as wd
 
 from services.analysis_engine import source_dtype
+from services.calibration_profile import source_channel_peaks
 
 #: Bump when the table's columns change; a table of another version is not read.
 SCHEMA_VERSION = 1
@@ -65,6 +66,10 @@ class Summary(TypedDict):
     durationS: float
     fs: int
     unit: str
+    #: Every channel's name as wandas reads the file: a calibration profile names them all (``expectedLabel``).
+    labels: list[str]
+    #: The summarized channel's largest absolute sample as read: what a calibration factor is checked against.
+    peak: float
     #: Equivalent level per weighting in ``Definition.levels`` [dB re the channel's reference as read].
     leq: dict[str, float]
     bands: list[Bands]
@@ -126,7 +131,9 @@ def band_fmax(frame: wd.ChannelFrame, spec: BandSpec) -> float | None:
 
 def summarize(file: str | Path, channel: int, definition: Definition) -> Summary:
     """wandas' answers for one channel of one recording, as read (before calibration)."""
-    frame = wd.read(file, dtype=source_dtype(file)).get_channel(channel)
+    source = wd.read(file, dtype=source_dtype(file))
+    labels = [str(label) for label in source.labels]
+    frame = source.get_channel(channel)
     fs = int(frame.sampling_rate)
     bands: list[Bands] = []
     for spec in definition["bands"]:
@@ -147,6 +154,8 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         "durationS": float(frame.duration),
         "fs": fs,
         "unit": frame.channels[0].unit,
+        "labels": labels,
+        "peak": source_channel_peaks(frame)[0],
         "leq": leq,
         "bands": bands,
     }
