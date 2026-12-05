@@ -1,6 +1,7 @@
 import * as path from 'path';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { fillTemplate, type UiStrings } from '../shared/i18n/strings';
+import type { RecordStartResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { RecordingRequestMessage, RecordingValues } from '../shared/protocol/recordingMessages';
 
 /**
@@ -34,33 +35,82 @@ export interface RecordingHostDeps {
     addFile(filePath: string): Promise<void>;
 }
 
-export class RecordingHost {
-    /** The open take's sample rate, known from `open` until it is kept or dropped. */
-    private rate: number | undefined;
+/**
+ * The one backend process serves every panel and records one take at a time: the panel recording holds it, and
+ * another panel's Record is refused until that take is kept or dropped (never taking the microphone from it).
+ */
+export class RecordingClaim {
+    private holder: RecordingHost | undefined;
+    take(host: RecordingHost): boolean {
+        if (this.holder && this.holder !== host) return false;
+        this.holder = host;
+        return true;
+    }
+    release(host: RecordingHost): void {
+        if (this.holder === host) this.holder = undefined;
+    }
+}
 
-    constructor(private readonly deps: RecordingHostDeps) {}
+export class RecordingHost {
+    /** The open take (its id names it in every later step, its rate times it), from `open` until kept or dropped. */
+    private take: { id: string; rate: number } | undefined;
+    /** Set by `cancel` while `open` waits for the input: the take it opens is dropped as soon as it exists. */
+    private dropOnOpen = false;
+    private opening = false;
+
+    constructor(private readonly deps: RecordingHostDeps, private readonly claim: RecordingClaim = new RecordingClaim()) {}
 
     async handle(message: RecordingRequestMessage): Promise<RecordingValues[RecordingRequestMessage['op']]> {
         const { backend } = this.deps;
         switch (message.op) {
             case 'budget': return this.budget();
             case 'inputs': return { inputs: (await backend.record('record-inputs', {})).inputs };
-            case 'open': {
-                const opened = await backend.record('record-start', message.inputId ? { inputId: message.inputId } : {});
-                this.rate = opened.rate;
-                return opened;
-            }
-            case 'status': return backend.record('record-status', {});
+            case 'open': return this.open(message.inputId);
+            case 'status': return backend.record('record-status', { takeId: this.current().id });
             case 'keep': return this.keep(message.name ?? '', message.maxFrames ?? 0);
             case 'discard': await this.cancel(); return {};
         }
     }
 
-    /** Stops a take still open (the panel closed): the input is released, nothing is kept. */
+    /** Stops a take still open, or still opening (the panel closed): the input is released, nothing is kept. */
     async cancel(): Promise<void> {
-        if (this.rate === undefined) return;
-        this.rate = undefined;
-        await this.deps.backend.record('record-cancel', {});
+        const take = this.take;
+        this.take = undefined;
+        if (!take) {
+            // Still opening: `open` drops the take once the backend has it (and releases the claim then).
+            if (this.opening) this.dropOnOpen = true;
+            return;
+        }
+        this.claim.release(this);
+        await this.deps.backend.record('record-cancel', { takeId: take.id });
+    }
+
+    private async open(inputId: string | undefined): Promise<RecordingValues['open']> {
+        if (!this.claim.take(this)) throw new Error(this.deps.strings().recordingElsewhere);
+        this.dropOnOpen = false;
+        this.opening = true;
+        let opened: RecordStartResult;
+        try {
+            opened = await this.deps.backend.record('record-start', inputId ? { inputId } : {});
+        } catch (error) {
+            this.claim.release(this);
+            throw error;
+        } finally {
+            this.opening = false;
+        }
+        if (this.dropOnOpen) {
+            this.dropOnOpen = false;
+            this.claim.release(this);
+            await this.deps.backend.record('record-cancel', { takeId: opened.takeId });
+            throw new Error(this.deps.strings().recordingCancelled);
+        }
+        this.take = { id: opened.takeId, rate: opened.rate };
+        return { rate: opened.rate, channels: opened.channels, inputId: opened.inputId };
+    }
+
+    private current(): { id: string; rate: number } {
+        if (!this.take) throw new Error('no recording is running');
+        return this.take;
     }
 
     private async budget(): Promise<RecordingValues['budget']> {
@@ -80,21 +130,21 @@ export class RecordingHost {
     }
 
     private async keep(name: string, maxFrames: number): Promise<RecordingValues['keep']> {
-        const rate = this.rate;
-        if (rate === undefined) throw new Error('no recording is running');
+        const take = this.current();
         const target = await this.target(name);
         if (!target) {
             await this.cancel();
             throw new Error(this.deps.strings().recordingNotSaved);
         }
-        this.rate = undefined;
+        this.take = undefined;
+        this.claim.release(this);
         // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
         const { frames } = await this.deps.backend.record('record-stop', {
-            path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
+            takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
         });
         if (!frames) return { seconds: 0 };
         await this.deps.addFile(target.path);
-        return { seconds: frames / rate, path: target.path };
+        return { seconds: frames / take.rate, path: target.path };
     }
 
     /**

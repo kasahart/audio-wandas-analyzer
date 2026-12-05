@@ -3107,7 +3107,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "required": [
                 "rate",
                 "channels",
-                "inputId"
+                "inputId",
+                "takeId"
             ],
             "properties": {
                 "rate": {
@@ -3121,13 +3122,23 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "inputId": {
                     "type": "string"
+                },
+                "takeId": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
         },
         "RecordStatusPayload": {
             "type": "object",
-            "properties": {},
+            "required": [
+                "takeId"
+            ],
+            "properties": {
+                "takeId": {
+                    "type": "string"
+                }
+            },
             "additionalProperties": false
         },
         "RecordStatusResult": {
@@ -3163,10 +3174,14 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "RecordStopPayload": {
             "type": "object",
             "required": [
+                "takeId",
                 "path",
                 "maxFrames"
             ],
             "properties": {
+                "takeId": {
+                    "type": "string"
+                },
                 "path": {
                     "type": "string"
                 },
@@ -3195,7 +3210,14 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         },
         "RecordCancelPayload": {
             "type": "object",
-            "properties": {},
+            "required": [
+                "takeId"
+            ],
+            "properties": {
+                "takeId": {
+                    "type": "string"
+                }
+            },
             "additionalProperties": false
         },
         "RecordCancelResult": {
@@ -4060,10 +4082,11 @@ export interface RecordStartResult {
     rate: number;
     channels: number;
     inputId: string;
+    takeId: string;
 }
 
 export interface RecordStatusPayload {
-
+    takeId: string;
 }
 
 export interface RecordStatusResult {
@@ -4073,6 +4096,7 @@ export interface RecordStatusResult {
 }
 
 export interface RecordStopPayload {
+    takeId: string;
     path: string;
     maxFrames: number;
     overwrite?: boolean;
@@ -4083,7 +4107,7 @@ export interface RecordStopResult {
 }
 
 export interface RecordCancelPayload {
-
+    takeId: string;
 }
 
 export interface RecordCancelResult {

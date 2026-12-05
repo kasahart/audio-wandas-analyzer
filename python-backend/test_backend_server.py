@@ -2162,3 +2162,14 @@ def test_what_a_request_writes_to_the_standard_output_lands_in_the_log_and_never
     finally:
         process.kill()
         process.wait()
+
+
+def test_a_recording_s_steps_keep_their_order_on_a_lane_of_their_own() -> None:
+    # A stop or a cancel must never overtake the start before it, and no analysis waits for a recording's steps.
+    from backend_server import _RECORDING_LANE, _lanes_of
+
+    assert _lanes_of({"cmd": "record-start"}) == _RECORDING_LANE
+    assert _lanes_of({"cmd": "record-cancel", "takeId": "t"}) == _RECORDING_LANE
+    assert _lanes_of({"cmd": "figure-count"}).isdisjoint(_RECORDING_LANE), (
+        "Fix: backend_server._lanes_of gives record-* commands their own lane"
+    )

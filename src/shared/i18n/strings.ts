@@ -42,6 +42,7 @@ export interface UiStrings {
     recordingInstall: string;
     recordingNotSaved: string;
     recordingSaveLabel: string;
+    recordingElsewhere: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -918,6 +919,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingInstall: 'Install sounddevice',
         recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
         recordingSaveLabel: 'Save recording',
+        recordingElsewhere: 'Another Audio Analyzer panel is recording. Stop or cancel that recording first.',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -1731,6 +1733,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingInstall: 'sounddevice を入れる',
         recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
         recordingSaveLabel: '録音を保存',
+        recordingElsewhere: '別の Audio Analyzer のパネルで録音中です。先にそちらを止めるか取り消してください。',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',

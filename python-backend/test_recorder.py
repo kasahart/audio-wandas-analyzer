@@ -93,18 +93,29 @@ def test_inputs_lists_only_devices_with_input_channels_and_names_the_default() -
 def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_path: Path) -> None:
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
-    assert recorder.start("ALSA/Interface") == {"rate": 96000, "channels": 2, "inputId": "ALSA/Interface"}
-    recorder.cancel()
-    assert recorder.start("ALSA/Mic") == {"rate": RATE, "channels": 2, "inputId": "ALSA/Mic"}
+    first = recorder.start("ALSA/Interface")
+    assert {key: first[key] for key in ("rate", "channels", "inputId")} == {
+        "rate": 96000,
+        "channels": 2,
+        "inputId": "ALSA/Interface",
+    }
+    recorder.cancel(str(first["takeId"]))
+    opened = recorder.start("ALSA/Mic")
+    take = str(opened["takeId"])
+    assert {key: opened[key] for key in ("rate", "channels", "inputId")} == {
+        "rate": RATE,
+        "channels": 2,
+        "inputId": "ALSA/Mic",
+    }
     stream = streams[-1]
     stream.feed(1.0, 0.5)
-    status = recorder.status()
+    status = recorder.status(take)
     assert status["frames"] == RATE and status["channels"] == 2
     assert status["peakDbfs"] == pytest.approx(20 * np.log10(0.5))
-    assert recorder.status()["peakDbfs"] is None, "the peak is the one since the last ask"
+    assert recorder.status(take)["peakDbfs"] is None, "the peak is the one since the last ask"
     stream.feed(1.0, -0.25)
     target = tmp_path / "rec.wav"
-    assert recorder.stop(str(target), int(RATE * 1.5)) == {"frames": int(RATE * 1.5)}
+    assert recorder.stop(take, str(target), int(RATE * 1.5)) == {"frames": int(RATE * 1.5)}
     assert stream.stopped and stream.closed, "Fix: recorder.py stop closes the stream"
     samples, rate = sf.read(target, dtype="float32")
     assert rate == RATE and samples.shape == (int(RATE * 1.5), 2)
@@ -117,17 +128,21 @@ def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_pa
 def test_cancel_and_a_new_start_release_the_input_and_leave_no_file(tmp_path: Path) -> None:
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
-    recorder.start(None)
+    first = str(recorder.start(None)["takeId"])
     streams[0].feed(0.1, 0.1)
-    raw = Path(recorder._current().raw.name)
-    recorder.start(None)
+    raw = Path(recorder._current(first).raw.name)
+    second = str(recorder.start(None)["takeId"])
     assert streams[0].closed, "a second start releases the first input"
     assert not raw.exists(), "and drops its samples"
-    assert recorder.cancel() == {"cancelled": True}
-    assert streams[1].closed
-    assert recorder.cancel() == {"cancelled": False}
+    assert recorder.cancel(first) == {"cancelled": False}, "a step meant for an earlier take never reaches this one"
+    assert not streams[1].closed
     with pytest.raises(InputError):
-        recorder.status()
+        recorder.status(first)
+    assert recorder.cancel(second) == {"cancelled": True}
+    assert streams[1].closed
+    assert recorder.cancel(second) == {"cancelled": False}
+    with pytest.raises(InputError):
+        recorder.status(second)
 
 
 def test_an_input_that_is_gone_falls_back_to_the_default_and_an_existing_file_is_never_overwritten(
@@ -135,12 +150,13 @@ def test_an_input_that_is_gone_falls_back_to_the_default_and_an_existing_file_is
 ) -> None:
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
-    assert recorder.start("ALSA/Unplugged")["inputId"] == "ALSA/Mic"
+    opened = recorder.start("ALSA/Unplugged")
+    assert opened["inputId"] == "ALSA/Mic"
     streams[0].feed(0.1, 0.1)
     target = tmp_path / "rec.wav"
     target.write_bytes(b"mine")
     with pytest.raises(FileExistsError):
-        recorder.stop(str(target), RATE)
+        recorder.stop(str(opened["takeId"]), str(target), RATE)
     assert target.read_bytes() == b"mine"
     assert streams[0].closed
 
@@ -163,8 +179,7 @@ def test_a_stream_that_fails_to_start_is_released() -> None:
     with pytest.raises(RuntimeError):
         recorder.start(None)
     assert streams[0].closed
-    with pytest.raises(InputError):
-        recorder.status()
+    assert recorder.cancel() == {"cancelled": False}, "no take was left behind"
 
 
 def test_the_backend_has_one_recorder() -> None:
@@ -174,11 +189,11 @@ def test_the_backend_has_one_recorder() -> None:
 def test_a_file_the_person_chose_to_replace_is_replaced_whole_and_nothing_is_left_beside_it(tmp_path: Path) -> None:
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
-    recorder.start(None)
+    take = str(recorder.start(None)["takeId"])
     streams[0].feed(1.0, 0.25)
     target = tmp_path / "existing.wav"
     target.write_bytes(b"old")
-    assert recorder.stop(str(target), 10**9, overwrite=True) == {"frames": RATE}, (
+    assert recorder.stop(take, str(target), 10**9, overwrite=True) == {"frames": RATE}, (
         "Fix: recorder.py stop(overwrite=True) replaces the file chosen in the save dialog"
     )
     samples, _ = sf.read(target, dtype="float32")

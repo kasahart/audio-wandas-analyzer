@@ -1324,14 +1324,16 @@ DEFINITIONS: dict[str, Schema] = {
     "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
     "RecordStartResult": {
         "type": "object",
-        "required": ["rate", "channels", "inputId"],
+        "required": ["rate", "channels", "inputId", "takeId"],
         "properties": {
             "rate": {"type": "integer", "minimum": 1},
             "channels": {"type": "integer", "minimum": 1, "maximum": 2},
             "inputId": {"type": "string"},
+            # Named by every later step, so a step meant for an earlier take never reaches this one.
+            "takeId": {"type": "string"},
         },
     },
-    "RecordStatusPayload": {"type": "object", "properties": {}},
+    "RecordStatusPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
     # What arrived so far; ``peakDbfs`` is the largest sample since the last ask (null: silence), a guide for the
     # input gain on the bar's meter, not an analysis value.
     "RecordStatusResult": {
@@ -1347,8 +1349,9 @@ DEFINITIONS: dict[str, Schema] = {
     # unless ``overwrite``.
     "RecordStopPayload": {
         "type": "object",
-        "required": ["path", "maxFrames"],
+        "required": ["takeId", "path", "maxFrames"],
         "properties": {
+            "takeId": {"type": "string"},
             "path": {"type": "string"},
             "maxFrames": {"type": "integer", "minimum": 0},
             # The person chose to replace an existing file in the save dialog.
@@ -1360,7 +1363,7 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["frames"],
         "properties": {"frames": {"type": "integer", "minimum": 0}},
     },
-    "RecordCancelPayload": {"type": "object", "properties": {}},
+    "RecordCancelPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
     "RecordCancelResult": {
         "type": "object",
         "required": ["cancelled"],

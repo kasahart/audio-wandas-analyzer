@@ -23,6 +23,7 @@ import os
 import queue
 import tempfile
 import threading
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -61,6 +62,8 @@ def _device_id(device: dict[str, Any], hostapis: Any) -> str:
 
 class _Take:
     def __init__(self, stream: Any, rate: int, channels: int, input_id: str) -> None:
+        # Every step after start names its take: a step meant for an earlier one never reaches this one.
+        self.take_id = uuid.uuid4().hex[:12]
         self.stream = stream
         self.rate = rate
         self.channels = channels
@@ -179,10 +182,10 @@ class Recorder:
                 self._drop(take)
                 raise
             self._take = take
-            return {"rate": rate, "channels": channels, "inputId": take.input_id}
+            return {"rate": rate, "channels": channels, "inputId": take.input_id, "takeId": take.take_id}
 
-    def status(self) -> dict[str, object]:
-        take = self._current()
+    def status(self, take_id: str) -> dict[str, object]:
+        take = self._current(take_id)
         with take.lock:
             frames, peak = take.frames, take.peak
             take.peak = 0.0
@@ -192,14 +195,14 @@ class Recorder:
             "peakDbfs": 20 * math.log10(peak) if peak > 0 else None,
         }
 
-    def stop(self, path: str, max_frames: int, *, overwrite: bool = False) -> dict[str, object]:
+    def stop(self, take_id: str, path: str, max_frames: int, *, overwrite: bool = False) -> dict[str, object]:
         """Ends the take and writes at most ``max_frames`` frames of it to ``path``.
 
         ``path`` must not exist yet, unless ``overwrite``: the person chose to replace that file in a save dialog. The
         take is then written beside it first and moved over it, so the old file stays whole until the new one is.
         """
         with self._lock:
-            take = self._current()
+            take = self._current(take_id)
             self._take = None
         try:
             take.close()
@@ -222,16 +225,19 @@ class Recorder:
         finally:
             take.discard_raw()
 
-    def cancel(self) -> dict[str, object]:
+    def cancel(self, take_id: str | None = None) -> dict[str, object]:
+        """Drops the take named ``take_id`` (any take when None, as on reset); another take is left running."""
         with self._lock:
-            take, self._take = self._take, None
-        if take is not None:
-            self._drop(take)
-        return {"cancelled": take is not None}
+            take = self._take
+            if take is None or (take_id is not None and take.take_id != take_id):
+                return {"cancelled": False}
+            self._take = None
+        self._drop(take)
+        return {"cancelled": True}
 
-    def _current(self) -> _Take:
+    def _current(self, take_id: str) -> _Take:
         take = self._take
-        if take is None:
+        if take is None or take.take_id != take_id:
             raise InputError("no recording is running")
         return take
 

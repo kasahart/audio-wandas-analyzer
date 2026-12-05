@@ -23,7 +23,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
-import { RecordingHost } from './recordingHost';
+import { RecordingClaim, RecordingHost } from './recordingHost';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { PanelMessage } from '../shared/protocol/panelMessages';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../shared/session/comparisonSessionController';
@@ -200,6 +200,8 @@ export class PanelController implements vscode.Disposable {
     private readonly watchers = new WeakMap<PanelSession<PanelHandle>, Map<string, vscode.Disposable>>();
     /** Each panel's recording (recordingHost.ts): a take still open when the panel closes is dropped. */
     private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
+    /** The backend records one take at a time, for one panel (recordingHost.ts). */
+    private readonly recordingClaim = new RecordingClaim();
 
     constructor(
         private readonly context: SpectrogramSettingsContext & { extensionUri: vscode.Uri; storageUri?: vscode.Uri; globalStorageUri?: vscode.Uri },
@@ -557,7 +559,7 @@ export class PanelController implements vscode.Disposable {
             }))?.fsPath,
             exists: async (filePath) => fs.access(filePath).then(() => true, () => false),
             addFile: (filePath) => this.addFiles(session, [filePath]),
-        });
+        }, this.recordingClaim);
         this.recordings.set(session, recording);
         return recording;
     }
