@@ -1,6 +1,6 @@
 import type { StftOptions } from './analysisTypes';
 import type {
-    AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult,
+    AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand,
     CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, RegionPeakResult, TrackAnswersResult,
     ExportWavLoopResult,
 } from '../protocol/backendProtocol';
@@ -72,6 +72,11 @@ export abstract class AnalysisClient {
     protected abstract request<K extends BackendCommand>(
         command: K, payload: BackendPayload<K>, requestId?: string, cancellation?: AnalysisCancellationSignal,
     ): Promise<BackendResult<K>>;
+
+    /** A step of a recording (python-backend/services/recorder.py): VS Code records through the backend. */
+    record<K extends RecordCommand>(command: K, payload: BackendPayload<K>): Promise<BackendResult<K>> {
+        return this.request(command, payload);
+    }
 
     analyze(filePath: string, options: AnalyzeOptions): Promise<BackendResult<'analyze'>> {
         return this.analyzeWithContext(filePath, options, resolved => this.request('analyze', analysisPayload(filePath, resolved)));

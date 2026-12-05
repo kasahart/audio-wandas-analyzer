@@ -84,8 +84,48 @@ test('static page: on a page that is not a secure context the button says why it
     await expect(page.locator('[data-recording-bar]')).toBeHidden();
 });
 
-test('the VS Code panel has no ● Record: its webview is never given the microphone', async ({ page }) => {
+test('VS Code panel: ● Record opens the same bar, and Stop asks the extension to keep the take (it records through Python)', async ({ page }) => {
     await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#selection-toolbar')).toBeVisible();
-    await expect(page.locator('[data-action="record-audio"]'), 'Fix: offer the button only when the host has startRecording (comparisonRuntime.ts, selectionLayoutHtml.ts)').toHaveCount(0);
+    // A stand-in extension: answers each recording step the way recordingHost.ts does, from the messages the page posts.
+    await page.evaluate(() => {
+        const w = window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>>; __recordingSteps: string[] };
+        w.__recordingSteps = [];
+        let seen = 0;
+        let frames = 0;
+        window.setInterval(() => {
+            const posted = w.__uiSmokePostedMessages;
+            for (; seen < posted.length; seen++) {
+                const message = posted[seen];
+                if (message['type'] !== 'recording') continue;
+                const op = String(message['op']);
+                w.__recordingSteps.push(op);
+                frames += 4800;
+                const value = op === 'budget' ? { maxBytes: 0xFFFFFFFF }
+                    : op === 'inputs' ? { inputs: [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }, { id: 'ALSA/USB', label: 'USB (ALSA)' }] }
+                        : op === 'open' ? { rate: 48000, channels: 2, inputId: 'ALSA/Mic' }
+                            : op === 'status' ? { frames, channels: 2, peakDbfs: -12 }
+                                : op === 'keep' ? { seconds: 1.5, path: '/preview/rec.wav' } : {};
+                window.postMessage({ type: 'recording-result', requestId: message['requestId'], value }, '*');
+            }
+        }, 20);
+    });
+    const VS_FIX = 'Fix: see src/webview/runtime/panelCapture.ts (the VS Code port) and comparisonRuntime.ts (panelRecording)';
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect(bar, `the shared recording bar did not open in VS Code. ${VS_FIX}`).toBeVisible();
+    await expect(page.locator('[data-recording-format]')).toHaveText(en.recordingRaw.replace('{rate}', '48000').replace('{channels}', '2'));
+    await expect(page.locator('[data-recording-peak]')).toHaveText('-12.0 dBFS');
+    await expect(page.locator('[data-recording-input] option')).toHaveCount(2);
+    await expect.poll(() => page.locator('[data-recording-time]').textContent(), { message: `the clock follows the backend's frames. ${VS_FIX}` }).toMatch(/● .*0:0[1-9]/u);
+    await page.locator('[data-action="recording-stop"]').click();
+    await expect(bar).toBeHidden();
+    const steps = await page.evaluate(() => (window as unknown as { __recordingSteps: string[] }).__recordingSteps);
+    expect(steps.slice(0, 3), 'the budget is asked before the input opens').toEqual(['budget', 'open', 'inputs']);
+    expect(steps.at(-1)).toBe('keep');
+    const keep = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> }).__uiSmokePostedMessages
+        .find(message => message['type'] === 'recording' && message['op'] === 'keep'));
+    expect(keep?.['name']).toMatch(/^rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/u);
+    const shown = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> }).__uiSmokePostedMessages
+        .filter(message => message['type'] === 'show-info').map(message => message['message']));
+    expect(shown.at(-1), 'the saved take is shown as a notification').toBe(en.recordingSaved.replace('{name}', String(keep?.['name'])).replace('{time}', '0:01').replace('{path}', '/preview/rec.wav'));
 });

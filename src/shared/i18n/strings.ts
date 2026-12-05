@@ -34,10 +34,24 @@ export interface UiStrings {
     recordingStop: string;
     recordingCancel: string;
     recordingAdded: string;
+    /** VS Code: the take was saved into the opened folder ({path}) and added. */
+    recordingSaved: string;
+    recordingLimitReachedFile: string;
+    recordingNeedsSounddevice: string;
+    recordingNeedsPortAudio: string;
+    recordingInstall: string;
+    recordingNotSaved: string;
+    recordingSaveLabel: string;
+    recordingElsewhere: string;
+    recordingGaps: string;
+    recordingStoppedHidden: string;
+    recordingStoppedReplaced: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
     recordingNoDevice: string;
+    recordingRemoteNoDevice: string;
+    recordingRemoteInput: string;
     recordingInsecure: string;
     recordingFailed: string;
     recordingEmpty: string;
@@ -903,10 +917,23 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStop: '■ Stop and add',
         recordingCancel: 'Cancel',
         recordingAdded: 'Recorded {name} ({time}) and downloaded it.',
+        recordingSaved: 'Recorded {name} ({time}) and saved it as {path}.',
+        recordingLimitReachedFile: 'The recording reached the largest WAV file (4 GiB) and stopped. ',
+        recordingNeedsSounddevice: 'Recording needs the Python package sounddevice in {command}. Analysis does not need it.',
+        recordingNeedsPortAudio: 'Recording needs the PortAudio library, which sounddevice uses. On Ubuntu: sudo apt install libportaudio2',
+        recordingInstall: 'Install sounddevice',
+        recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
+        recordingSaveLabel: 'Save recording',
+        recordingElsewhere: 'Another Audio Analyzer panel is recording. Stop or cancel that recording first.',
+        recordingGaps: ' The input dropped {count} block(s) that were not taken in time, so the take has gaps there.',
+        recordingStoppedHidden: 'The panel was hidden, so recording stopped. ',
+        recordingStoppedReplaced: 'Something else was opened in the panel, so recording stopped. ',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
         recordingNoDevice: 'No microphone was found.',
+        recordingRemoteNoDevice: 'This window is opened on {remote}, so recording uses that machine\'s microphone, and it has none. Record in a local window or in the browser version.',
+        recordingRemoteInput: 'This window is opened on {remote}: the recording comes from that machine\'s microphone, not this computer\'s.',
         recordingInsecure: 'The microphone can be used only when this page is opened over https or from localhost.',
         recordingFailed: 'Recording failed: {error}',
         recordingEmpty: 'Nothing was recorded: the microphone sent no sound.',
@@ -1709,10 +1736,23 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStop: '■ 止めて一覧に入れる',
         recordingCancel: '取り消し',
         recordingAdded: '{name} ({time}) を録音し、ダウンロードに保存しました。',
+        recordingSaved: '{name} ({time}) を録音し、{path} に保存しました。',
+        recordingLimitReachedFile: 'WAV ファイルの大きさの上限 (4 GiB) に達したので録音を止めました。',
+        recordingNeedsSounddevice: '録音には {command} に Python パッケージ sounddevice が要ります。解析には要りません。',
+        recordingNeedsPortAudio: '録音には sounddevice が使う PortAudio ライブラリが要ります。Ubuntu では sudo apt install libportaudio2 で入ります。',
+        recordingInstall: 'sounddevice を入れる',
+        recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
+        recordingSaveLabel: '録音を保存',
+        recordingElsewhere: '別の Audio Analyzer のパネルで録音中です。先にそちらを止めるか取り消してください。',
+        recordingGaps: '取り込みが間に合わず入力が {count} 回落ちたので、録音にはその分の抜けがあります。',
+        recordingStoppedHidden: 'パネルが隠れたので録音を止めました。',
+        recordingStoppedReplaced: 'パネルで別のものを開いたので録音を止めました。',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
         recordingNoDevice: 'マイクが見つかりません。',
+        recordingRemoteNoDevice: 'このウィンドウは {remote} 上で開いているため、録音はその接続先のマイクを使いますが、接続先にマイクがありません。手元のウィンドウかブラウザー版で録音してください。',
+        recordingRemoteInput: 'このウィンドウは {remote} 上で開いています。録音は手元ではなく、その接続先のマイクから取ります。',
         recordingInsecure: 'マイクは、このページを https か localhost で開いたときだけ使えます。',
         recordingFailed: '録音できませんでした: {error}',
         recordingEmpty: 'マイクから音が届かなかったので、何も録音していません。',

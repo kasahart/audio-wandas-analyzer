@@ -1302,6 +1302,75 @@ DEFINITIONS: dict[str, Schema] = {
             "requestIds": {"type": "array", "items": {"type": "string"}},
         },
     },
+    # Recording from a microphone in the VS Code version (services/recorder.py); the browser version records in the
+    # page. ``missing`` says what to install first: the sounddevice package, or the PortAudio library under it.
+    "RecordInputsPayload": {"type": "object", "properties": {}},
+    "RecordInputsResult": {
+        "type": "object",
+        "required": ["inputs"],
+        "properties": {
+            "missing": {"type": "string", "enum": ["sounddevice", "portaudio"]},
+            "inputs": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["id", "label"],
+                    "properties": {"id": {"type": "string"}, "label": {"type": "string"}},
+                },
+            },
+            "defaultId": {"type": "string"},
+        },
+    },
+    "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
+    "RecordStartResult": {
+        "type": "object",
+        "required": ["rate", "channels", "inputId", "takeId"],
+        "properties": {
+            "rate": {"type": "integer", "minimum": 1},
+            "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+            "inputId": {"type": "string"},
+            # Named by every later step, so a step meant for an earlier take never reaches this one.
+            "takeId": {"type": "string"},
+        },
+    },
+    "RecordStatusPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
+    # What arrived so far; ``peakDbfs`` is the largest sample since the last ask (null: silence), a guide for the
+    # input gain on the bar's meter, not an analysis value.
+    "RecordStatusResult": {
+        "type": "object",
+        "required": ["frames", "channels", "peakDbfs"],
+        "properties": {
+            "frames": {"type": "integer", "minimum": 0},
+            "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+            "peakDbfs": {"anyOf": [{"type": "number"}, _NULL]},
+        },
+    },
+    # Ends the take and writes at most ``maxFrames`` frames of it to ``path``, which must not exist yet
+    # unless ``overwrite``.
+    "RecordStopPayload": {
+        "type": "object",
+        "required": ["takeId", "maxFrames"],
+        "properties": {
+            "takeId": {"type": "string"},
+            # Left out: the input only stops, and the take waits for a second stop that names where it goes.
+            "path": {"type": "string"},
+            "maxFrames": {"type": "integer", "minimum": 0},
+            # The person chose to replace an existing file in the save dialog.
+            "overwrite": {"type": "boolean"},
+        },
+    },
+    # ``overflows``: blocks the input dropped because they were not taken in time, gaps the person is told about.
+    "RecordStopResult": {
+        "type": "object",
+        "required": ["frames", "overflows"],
+        "properties": {"frames": {"type": "integer", "minimum": 0}, "overflows": {"type": "integer", "minimum": 0}},
+    },
+    "RecordCancelPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
+    "RecordCancelResult": {
+        "type": "object",
+        "required": ["cancelled"],
+        "properties": {"cancelled": {"type": "boolean"}},
+    },
     # browser_service.browser_limits(); bounded so a skewed Worker cannot disable the host's pre-checks.
     "BrowserLimits": {
         "type": "object",
@@ -1348,6 +1417,11 @@ COMMANDS: dict[str, dict[str, str]] = {
     "figure-export": {"payload": "FigureExportPayload", "result": "FigureExportResult"},
     "figure-release": {"payload": "FigureReleasePayload", "result": "FigureReleaseResult"},
     "figure-count": {"payload": "FigureCountPayload", "result": "FigureCountResult"},
+    "record-inputs": {"payload": "RecordInputsPayload", "result": "RecordInputsResult"},
+    "record-start": {"payload": "RecordStartPayload", "result": "RecordStartResult"},
+    "record-status": {"payload": "RecordStatusPayload", "result": "RecordStatusResult"},
+    "record-stop": {"payload": "RecordStopPayload", "result": "RecordStopResult"},
+    "record-cancel": {"payload": "RecordCancelPayload", "result": "RecordCancelResult"},
 }
 
 

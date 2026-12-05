@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { blockPeakDbfs, clockText, floatWavBytes, maxFrames, recordingFileName, WAV_HEADER_BYTES } from '../webview/runtime/recordingWav';
 
@@ -43,4 +46,16 @@ test('names, clock and meter text', () => {
     assert.equal(blockPeakDbfs([Float32Array.from([0.5, -1])]), 0);
     assert.equal(Math.round(blockPeakDbfs([Float32Array.from([0.1])])), -20);
     assert.equal(blockPeakDbfs([new Float32Array(4)]), -Infinity);
+});
+
+test('the browser writer makes the same bytes as the VS Code version\'s Python writer (recording-wav-parity.json)', () => {
+    const fixture = JSON.parse(readFileSync(path.resolve(process.cwd(), 'src/test/fixtures/recording-wav-parity.json'), 'utf8')) as {
+        sampleRate: number; frames: number[][]; bytes: number; sha256: string;
+    };
+    const channels = [0, 1].map(c => Float32Array.from(fixture.frames.map(frame => frame[c])));
+    const bytes = floatWavBytes(channels, fixture.sampleRate);
+    assert.equal(bytes.length, fixture.bytes);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), fixture.sha256,
+        'Rule: both versions record the same 32-bit float WAV (see docs/architecture.md). '
+        + 'Fix: src/webview/runtime/recordingWav.ts must write what python-backend/services/recording_wav.py writes');
 });

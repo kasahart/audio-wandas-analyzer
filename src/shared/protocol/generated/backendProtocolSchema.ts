@@ -3050,6 +3050,192 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "RecordInputsPayload": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+        },
+        "RecordInputsResult": {
+            "type": "object",
+            "required": [
+                "inputs"
+            ],
+            "properties": {
+                "missing": {
+                    "type": "string",
+                    "enum": [
+                        "sounddevice",
+                        "portaudio"
+                    ]
+                },
+                "inputs": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "id",
+                            "label"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "label": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "defaultId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordStartPayload": {
+            "type": "object",
+            "properties": {
+                "inputId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordStartResult": {
+            "type": "object",
+            "required": [
+                "rate",
+                "channels",
+                "inputId",
+                "takeId"
+            ],
+            "properties": {
+                "rate": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "channels": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2
+                },
+                "inputId": {
+                    "type": "string"
+                },
+                "takeId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordStatusPayload": {
+            "type": "object",
+            "required": [
+                "takeId"
+            ],
+            "properties": {
+                "takeId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordStatusResult": {
+            "type": "object",
+            "required": [
+                "frames",
+                "channels",
+                "peakDbfs"
+            ],
+            "properties": {
+                "frames": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "channels": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2
+                },
+                "peakDbfs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordStopPayload": {
+            "type": "object",
+            "required": [
+                "takeId",
+                "maxFrames"
+            ],
+            "properties": {
+                "takeId": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "maxFrames": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "overwrite": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordStopResult": {
+            "type": "object",
+            "required": [
+                "frames",
+                "overflows"
+            ],
+            "properties": {
+                "frames": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "overflows": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordCancelPayload": {
+            "type": "object",
+            "required": [
+                "takeId"
+            ],
+            "properties": {
+                "takeId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RecordCancelResult": {
+            "type": "object",
+            "required": [
+                "cancelled"
+            ],
+            "properties": {
+                "cancelled": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
         "BrowserLimits": {
             "type": "object",
             "required": [
@@ -3154,6 +3340,26 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "figure-count": {
             "payload": "FigureCountPayload",
             "result": "FigureCountResult"
+        },
+        "record-inputs": {
+            "payload": "RecordInputsPayload",
+            "result": "RecordInputsResult"
+        },
+        "record-start": {
+            "payload": "RecordStartPayload",
+            "result": "RecordStartResult"
+        },
+        "record-status": {
+            "payload": "RecordStatusPayload",
+            "result": "RecordStatusResult"
+        },
+        "record-stop": {
+            "payload": "RecordStopPayload",
+            "result": "RecordStopResult"
+        },
+        "record-cancel": {
+            "payload": "RecordCancelPayload",
+            "result": "RecordCancelResult"
         }
     },
     "x-requestEnvelopeKeys": [
@@ -3165,7 +3371,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel';
 
 export interface StftOptions {
     nFft: number;
@@ -3857,6 +4063,60 @@ export interface BackendStartedNotification {
 export interface BackendCancelControl {
     cmd: "cancel";
     requestIds: string[];
+}
+
+export interface RecordInputsPayload {
+
+}
+
+export interface RecordInputsResult {
+    missing?: "sounddevice" | "portaudio";
+    inputs: {
+    id: string;
+    label: string;
+}[];
+    defaultId?: string;
+}
+
+export interface RecordStartPayload {
+    inputId?: string;
+}
+
+export interface RecordStartResult {
+    rate: number;
+    channels: number;
+    inputId: string;
+    takeId: string;
+}
+
+export interface RecordStatusPayload {
+    takeId: string;
+}
+
+export interface RecordStatusResult {
+    frames: number;
+    channels: number;
+    peakDbfs: number | null;
+}
+
+export interface RecordStopPayload {
+    takeId: string;
+    path?: string;
+    maxFrames: number;
+    overwrite?: boolean;
+}
+
+export interface RecordStopResult {
+    frames: number;
+    overflows: number;
+}
+
+export interface RecordCancelPayload {
+    takeId: string;
+}
+
+export interface RecordCancelResult {
+    cancelled: boolean;
 }
 
 export interface BrowserLimits {

@@ -1,0 +1,366 @@
+"""Recording in the VS Code version (services/recorder.py) on a stand-in sounddevice: what opens, what is kept, and
+that every way out releases the input."""
+
+from __future__ import annotations
+
+import os
+import threading
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from services import recorder as recorder_module
+from services.backend_errors import InputError
+from services.recorder import Recorder, missing_package
+
+RATE = 48000
+
+
+class _Stream:
+    def __init__(self, device: int, channels: int, samplerate: int, dtype: str, callback: Any) -> None:
+        self.device, self.channels, self.samplerate, self.callback = device, channels, samplerate, callback
+        self.started = self.stopped = self.closed = False
+        assert dtype == "float32"
+
+    def start(self) -> None:
+        self.started = True
+
+    def stop(self) -> None:
+        self.stopped = True
+
+    def close(self) -> None:
+        self.closed = True
+
+    def feed(self, seconds: float, value: float, channels: int = 2, status: object = None) -> None:
+        """PortAudio's thread delivering a block (the device may deliver more channels than asked: cut to them)."""
+        frames = int(RATE * seconds)
+        thread = threading.Thread(
+            target=self.callback, args=(np.full((frames, channels), value, dtype=np.float32), frames, None, status)
+        )
+        thread.start()
+        thread.join()
+
+
+class _Pair:
+    """sounddevice's ``default.device``: an input/output pair that is indexed, not a list or a tuple."""
+
+    def __init__(self, input_index: int, output_index: int) -> None:
+        self._pair = (input_index, output_index)
+
+    def __getitem__(self, index: int | str) -> int:
+        return self._pair[{"input": 0, "output": 1}.get(index, index) if isinstance(index, str) else index]
+
+
+def _sounddevice(devices: list[dict[str, Any]] | None = None, default: int = 1) -> tuple[ModuleType, list[_Stream]]:
+    streams: list[_Stream] = []
+    listed = devices or [
+        {"name": "Speakers", "hostapi": 0, "max_input_channels": 0, "default_samplerate": 48000.0},
+        {"name": "Mic", "hostapi": 0, "max_input_channels": 2, "default_samplerate": float(RATE)},
+        {"name": "Interface", "hostapi": 0, "max_input_channels": 8, "default_samplerate": 96000.0},
+    ]
+    module = ModuleType("sounddevice")
+
+    def make(**kwargs: Any) -> _Stream:
+        stream = _Stream(**kwargs)
+        streams.append(stream)
+        return stream
+
+    module.__dict__.update(
+        query_devices=lambda index=None: listed if index is None else listed[index],
+        query_hostapis=lambda: [{"name": "ALSA"}],
+        default=SimpleNamespace(device=_Pair(default, 0)),
+        InputStream=make,
+    )
+    return module, streams
+
+
+def test_what_is_missing_is_named_not_raised() -> None:
+    def no_package() -> ModuleType:
+        raise ModuleNotFoundError("No module named 'sounddevice'")
+
+    def no_portaudio() -> ModuleType:
+        raise OSError("PortAudio library not found")
+
+    assert missing_package(no_package) == "sounddevice"
+    assert missing_package(no_portaudio) == "portaudio", "Ubuntu: sudo apt install libportaudio2"
+    assert Recorder(no_portaudio).inputs() == {"missing": "portaudio", "inputs": []}
+    with pytest.raises(InputError):
+        Recorder(no_package).start(None)
+
+
+def test_inputs_lists_only_devices_with_input_channels_and_names_the_default() -> None:
+    module, _ = _sounddevice()
+    listed = Recorder(lambda: module).inputs()
+    assert listed == {
+        "inputs": [{"id": "ALSA/Mic", "label": "Mic (ALSA)"}, {"id": "ALSA/Interface", "label": "Interface (ALSA)"}],
+        "defaultId": "ALSA/Mic",
+    }
+
+
+def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    first = recorder.start("ALSA/Interface")
+    assert {key: first[key] for key in ("rate", "channels", "inputId")} == {
+        "rate": 96000,
+        "channels": 2,
+        "inputId": "ALSA/Interface",
+    }
+    recorder.cancel(str(first["takeId"]))
+    opened = recorder.start("ALSA/Mic")
+    take = str(opened["takeId"])
+    assert {key: opened[key] for key in ("rate", "channels", "inputId")} == {
+        "rate": RATE,
+        "channels": 2,
+        "inputId": "ALSA/Mic",
+    }
+    stream = streams[-1]
+    stream.feed(1.0, 0.5)
+    status = recorder.status(take)
+    assert status["frames"] == RATE and status["channels"] == 2
+    assert status["peakDbfs"] == pytest.approx(20 * np.log10(0.5))
+    assert recorder.status(take)["peakDbfs"] is None, "the peak is the one since the last ask"
+    stream.feed(1.0, -0.25)
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(take, str(target), int(RATE * 1.5)) == {"frames": int(RATE * 1.5), "overflows": 0}
+    assert stream.stopped and stream.closed, "Fix: recorder.py stop closes the stream"
+    samples, rate = sf.read(target, dtype="float32")
+    assert rate == RATE and samples.shape == (int(RATE * 1.5), 2)
+    assert sf.info(target).subtype == "FLOAT"
+    np.testing.assert_array_equal(samples[:RATE], 0.5)
+    np.testing.assert_array_equal(samples[RATE:], -0.25)
+    assert not any(thread.name == "awa-recording" for thread in threading.enumerate())
+
+
+def test_cancel_and_a_new_start_release_the_input_and_leave_no_file(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    first = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+    raw = Path(recorder._current(first).raw.name)
+    second = str(recorder.start(None)["takeId"])
+    assert streams[0].closed, "a second start releases the first input"
+    assert not raw.exists(), "and drops its samples"
+    assert recorder.cancel(first) == {"cancelled": False}, "a step meant for an earlier take never reaches this one"
+    assert not streams[1].closed
+    with pytest.raises(InputError):
+        recorder.status(first)
+    assert recorder.cancel(second) == {"cancelled": True}
+    assert streams[1].closed
+    assert recorder.cancel(second) == {"cancelled": False}
+    with pytest.raises(InputError):
+        recorder.status(second)
+
+
+def test_an_input_that_is_gone_falls_back_to_the_default_and_an_existing_file_is_never_overwritten(
+    tmp_path: Path,
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    opened = recorder.start("ALSA/Unplugged")
+    assert opened["inputId"] == "ALSA/Mic"
+    streams[0].feed(0.1, 0.1)
+    target = tmp_path / "rec.wav"
+    target.write_bytes(b"mine")
+    with pytest.raises(FileExistsError):
+        recorder.stop(str(opened["takeId"]), str(target), RATE)
+    assert target.read_bytes() == b"mine"
+    assert streams[0].closed
+
+
+def test_a_stream_that_fails_to_start_is_released() -> None:
+    module, streams = _sounddevice()
+
+    def broken(**kwargs: Any) -> _Stream:
+        stream = _Stream(**kwargs)
+        streams.append(stream)
+
+        def refuse() -> None:
+            raise RuntimeError("Device unavailable")
+
+        stream.start = refuse  # type: ignore[method-assign]
+        return stream
+
+    module.InputStream = broken  # type: ignore[attr-defined]
+    recorder = Recorder(lambda: module)
+    with pytest.raises(RuntimeError):
+        recorder.start(None)
+    assert streams[0].closed
+    assert recorder.cancel() == {"cancelled": False}, "no take was left behind"
+
+
+def test_the_backend_has_one_recorder() -> None:
+    assert isinstance(recorder_module.recorder(), Recorder)
+
+
+def test_a_file_the_person_chose_to_replace_is_replaced_whole_and_nothing_is_left_beside_it(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(1.0, 0.25)
+    target = tmp_path / "existing.wav"
+    target.write_bytes(b"old")
+    assert recorder.stop(take, str(target), 10**9, overwrite=True) == {"frames": RATE, "overflows": 0}, (
+        "Fix: recorder.py stop(overwrite=True) replaces the file chosen in the save dialog"
+    )
+    samples, _ = sf.read(target, dtype="float32")
+    np.testing.assert_array_equal(samples, 0.25)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.wav"]
+
+
+def test_input_overflows_are_counted_and_reported_when_the_take_is_kept(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+    streams[0].feed(0.1, 0.1, status=SimpleNamespace(input_overflow=True))
+    assert recorder.stop(take, str(tmp_path / "rec.wav"), 10**9) == {"frames": int(RATE * 0.2), "overflows": 1}, (
+        "Fix: recorder.py _Take.callback counts input_overflow, and stop reports it"
+    )
+
+
+def test_a_temporary_file_that_cannot_be_written_stops_the_take_and_says_why(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    take = recorder._current(take_id)
+
+    class _Full:
+        name = take.raw.name
+
+        def write(self, _data: bytes) -> int:
+            raise OSError(28, "No space left on device")
+
+        def flush(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    real = take.raw
+    take.raw = _Full()  # type: ignore[assignment]
+    streams[0].feed(0.1, 0.1)
+    for _ in range(100):
+        if take.failure:
+            break
+        threading.Event().wait(0.01)
+    streams[0].feed(0.1, 0.1)
+    with pytest.raises(InputError, match="No space left"):
+        recorder.status(take_id)
+    assert take.frames == int(RATE * 0.1), "nothing more is taken once the file cannot be written"
+    real.close()
+    with pytest.raises(InputError, match="No space left"):
+        recorder.stop(take_id, str(tmp_path / "rec.wav"), 10**9)
+    assert not (tmp_path / "rec.wav").exists()
+    assert streams[0].closed
+
+
+def test_raw_files_left_by_a_killed_backend_are_removed_and_a_running_take_s_is_not(tmp_path: Path) -> None:
+    stale = tmp_path / "awa-recording-old.f32"
+    live = tmp_path / "awa-recording-live.f32"
+    other = tmp_path / "keep-me.f32"
+    for path in (stale, live, other):
+        path.write_bytes(b"x")
+    now = live.stat().st_mtime
+    os.utime(stale, (now - 3600, now - 3600))
+    os.utime(other, (now - 3600, now - 3600))
+    assert recorder_module.remove_stale_raw_files(str(tmp_path), now=now) == 1
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["awa-recording-live.f32", "keep-me.f32"]
+
+
+def test_stop_without_a_path_stops_the_input_at_once_and_the_take_waits_frozen_for_where_it_goes(
+    tmp_path: Path,
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(1.0, 0.25)
+    assert recorder.stop(take, None, 10**9) == {"frames": RATE, "overflows": 0}
+    assert streams[0].stopped and streams[0].closed, (
+        "Fix: recorder.py stop(path=None) releases the input before the save dialog waits"
+    )
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(take, str(target), 10**9) == {"frames": RATE, "overflows": 0}
+    assert sf.info(target).frames == RATE, "Fix: recorder.py: the second stop saves the frozen take"
+    assert recorder.cancel(take) == {"cancelled": False}, "the take is gone once saved"
+
+
+def test_a_frozen_take_can_still_be_dropped(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+    recorder.stop(take, None, 10**9)
+    assert recorder.cancel(take) == {"cancelled": True}, "Fix: recorder.py: cancel drops a take waiting for its path"
+
+
+def test_a_new_file_that_could_not_be_finished_is_removed_and_an_existing_one_is_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.1, 0.1)
+
+    def full_disk(out: Any, *_args: Any) -> None:
+        out.write(b"RIFF")
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(recorder_module, "write_float_wav", full_disk)
+    target = tmp_path / "rec.wav"
+    with pytest.raises(OSError):
+        recorder.stop(take, str(target), 10**9)
+    assert not target.exists(), "Fix: recorder.py stop removes a file it created and could not finish"
+
+    take = str(recorder.start(None)["takeId"])
+    streams[1].feed(0.1, 0.1)
+    existing = tmp_path / "existing.wav"
+    existing.write_bytes(b"old")
+    with pytest.raises(FileExistsError):
+        recorder.stop(take, str(existing), 10**9)
+    assert existing.read_bytes() == b"old", "a file that was already there is never removed"
+
+
+def test_a_frozen_take_is_saved_through_its_own_handle_not_by_name(tmp_path: Path) -> None:
+    """Another window's cleanup may unlink a frozen take's name while the save dialog waits 10+ minutes; on Linux
+    and macOS the open handle still reads it (Windows refuses to remove an open file). Here the name points nowhere."""
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+    recorder.stop(take_id, None, 10**9)
+    take = recorder._take
+    assert take is not None
+    real_name = take.raw.name
+    take.raw.name = str(tmp_path / "removed-by-another-window.f32")
+    target = tmp_path / "rec.wav"
+    try:
+        assert recorder.stop(take_id, str(target), 10**9)["frames"] == RATE // 2, (
+            "Fix: recorder.py stop reads the take through its open handle, not by name"
+        )
+    finally:
+        Path(real_name).unlink(missing_ok=True)
+    np.testing.assert_array_equal(sf.read(target, dtype="float32")[0], 0.25)
+
+
+def test_the_raw_file_goes_even_when_closing_it_fails() -> None:
+    module, _streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    take = recorder._take
+    assert take is not None
+    name = take.raw.name
+    real_close = take.raw.close
+
+    def full_disk() -> None:
+        real_close()
+        raise OSError(28, "No space left on device")
+
+    take.raw.close = full_disk  # type: ignore[method-assign]
+    with pytest.raises(OSError):
+        recorder.cancel(take_id)
+    assert not Path(name).exists(), "Fix: recorder.py _Take.discard_raw unlinks in a finally"

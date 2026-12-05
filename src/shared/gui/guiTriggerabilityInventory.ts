@@ -523,7 +523,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'static-browser-recording',
-        label: 'Record from a microphone in the browser version: "● Record" opens a bar with the time, input, peak meter, Stop and Cancel; Stop adds the take as an added file shown as a track and downloads it as WAV',
+        label: 'Record from a microphone (browser version in the page; VS Code through the Python backend): "● Record" opens a bar with the time, input, peak meter, Stop and Cancel; Stop adds the take as an added file shown as a track (downloaded in the browser, saved into the opened folder in VS Code)',
         entryPoints: ['selection-toolbar'],
         triggers: ['record-audio', 'recording-stop', 'recording-cancel'],
         regressionLayers: ['node:test', 'ui-smoke'],

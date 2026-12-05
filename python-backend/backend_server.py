@@ -194,8 +194,15 @@ def _lane(path: str) -> str:
     return str(Path(path).expanduser().resolve())
 
 
+# A recording's steps run one after another in the order sent (each a barrier on the recording's own lane), so a stop
+# or a cancel never overtakes the start before it; they wait for no analysis, and no analysis waits for them.
+_RECORDING_LANE = frozenset({"<recording>"})
+
+
 def _lanes_of(command: Command) -> frozenset[str]:
     """The files a request reads; one shared lane for a request without any."""
+    if str(command.get("cmd", "")).startswith("record-"):
+        return _RECORDING_LANE
     paths: list[str] = []
     sources = [command, command.get("reference"), *(command.get("responses") or [])]
     for source in sources:
@@ -325,7 +332,7 @@ def main(
                 request_id,
                 request_lanes,
                 lambda job, command=command: _run(command, job, active_service),
-                barrier=command["cmd"] in _BARRIER_COMMANDS,
+                barrier=command["cmd"] in _BARRIER_COMMANDS or request_lanes == _RECORDING_LANE,
                 interactive=command["cmd"] in _INTERACTIVE_COMMANDS,
             )
     finally:

@@ -1,0 +1,28 @@
+{
+  "_comment": "One recording written by both WAV writers (src/webview/runtime/recordingWav.ts and python-backend/services/recording_wav.py): the bytes must hash the same, so a take is the same file whichever version recorded it.",
+  "sampleRate": 48000,
+  "frames": [
+    [
+      0.5,
+      -1.0
+    ],
+    [
+      -0.25,
+      0.0
+    ],
+    [
+      1.0000000116860974e-07,
+      0.125
+    ],
+    [
+      0.9999999403953552,
+      -0.9999999403953552
+    ],
+    [
+      3.4028234663852886e+38,
+      -1.1754943508222875e-38
+    ]
+  ],
+  "bytes": 84,
+  "sha256": "08f0d566e8683adbad31820fbea2cf0a95ea749d536b2b94cf6604387fd8ed8f"
+}

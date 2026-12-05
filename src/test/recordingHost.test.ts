@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { getStrings } from '../shared/i18n/strings';
+import type { RecordCommand } from '../shared/protocol/backendProtocol';
+import { RECORDING_MAX_BYTES, RecordingClaim, RecordingHost, type RecordingHostDeps } from '../extension/recordingHost';
+
+const strings = getStrings('en');
+const FIX = 'Fix: src/extension/recordingHost.ts';
+
+/** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number } = {}) {
+    const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
+    const added: string[] = [];
+    const offered: string[] = [];
+    const warned: string[] = [];
+    const notified: string[] = [];
+    const deps: RecordingHostDeps = {
+        backend: {
+            record: (async (command: RecordCommand, payload: Record<string, unknown>) => {
+                asked.push({ command, payload });
+                switch (command) {
+                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
+                    case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
+                    case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6 };
+                    case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
+                    case 'record-cancel': return { cancelled: true };
+                }
+            }),
+        },
+        strings: () => strings,
+        pythonLabel: () => '.venv',
+        remote: () => options.remote,
+        offerInstall: async message => { offered.push(message); },
+        showWarning: message => { warned.push(message); },
+        folder: () => options.folder,
+        saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); return options.saveAs; },
+        exists: async filePath => (options.taken ?? []).includes(filePath),
+        notify: message => { notified.push(message); },
+        addFile: async filePath => { added.push(filePath); },
+    };
+    return { recording: new RecordingHost(deps, options.claim), asked, added, offered, warned, notified };
+}
+
+const keep = { type: 'recording', requestId: 'k', op: 'keep', name: 'rec-2026-12-05-120000.wav', maxFrames: 1000000, limitReached: false } as const;
+
+test('without sounddevice the take is refused in words, and installing it is offered', async () => {
+    const h = host({ missing: 'sounddevice' });
+    const budget = await h.recording.handle({ type: 'recording', requestId: 'b', op: 'budget' });
+    assert.deepEqual(budget, { maxBytes: RECORDING_MAX_BYTES, refused: 'Recording needs the Python package sounddevice in .venv. Analysis does not need it.' });
+    assert.equal(h.offered.length, 1, `${FIX}: budget offers to install sounddevice`);
+    const portaudio = host({ missing: 'portaudio' });
+    const refused = await portaudio.recording.handle({ type: 'recording', requestId: 'b', op: 'budget' });
+    assert.equal((refused as { refused?: string }).refused, strings.recordingNeedsPortAudio);
+    assert.match(portaudio.warned[0], /libportaudio2/, 'Ubuntu is told the system package to install');
+});
+
+test('a window opened on another machine (Remote-SSH, WSL, a container) says the microphone is that machine\'s', async () => {
+    const budget = { type: 'recording', requestId: 'b', op: 'budget' } as const;
+    const remote = host({ remote: 'ssh-remote' });
+    assert.deepEqual(await remote.recording.handle(budget), { maxBytes: RECORDING_MAX_BYTES });
+    assert.match(remote.warned[0] ?? '', /ssh-remote.*that machine's microphone/u, `${FIX}: budget warns that the take comes from the connected machine`);
+    const none = host({ remote: 'wsl', inputs: 0 });
+    const refused = (await none.recording.handle(budget) as { refused?: string }).refused ?? '';
+    assert.match(refused, /wsl.*it has none/u, `${FIX}: with no input there, the refusal says why and where to record instead`);
+    const local = host();
+    await local.recording.handle(budget);
+    assert.deepEqual(local.warned, [], 'a local window says nothing');
+});
+
+test('a kept take is saved into the opened folder under a name not taken yet, then added like an opened file', async () => {
+    const folder = path.join('/data', 'motor');
+    const h = host({ folder, taken: [path.join(folder, keep.name)] });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    const kept = await h.recording.handle(keep);
+    const target = path.join(folder, 'rec-2026-12-05-120000-2.wav');
+    assert.deepEqual(kept, { seconds: 2, path: target });
+    assert.deepEqual(h.asked.at(-1), { command: 'record-stop', payload: { takeId: 't1', path: target, maxFrames: 1000000 } }, `${FIX}: never overwrite a file`);
+    assert.deepEqual(h.added, [target], `${FIX}: the take joins the panel's added files`);
+});
+
+test('with no folder open the person is asked where; cancelling that drops the take and says so', async () => {
+    const h = host();
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await assert.rejects(h.recording.handle(keep), new RegExp(strings.recordingNotSaved.replace(/[.]/g, '\\.')));
+    assert.equal(h.asked.at(-1)?.command, 'record-cancel', `${FIX}: the input is released`);
+    assert.deepEqual(h.added, []);
+    const chosen = host({ saveAs: '/tmp/mine.wav' });
+    await chosen.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    assert.deepEqual(await chosen.recording.handle(keep), { seconds: 2, path: '/tmp/mine.wav' });
+    // The save dialog has asked the person about replacing a file there: Python may replace it (#873 review).
+    assert.deepEqual(chosen.asked.at(-1), { command: 'record-stop', payload: { takeId: 't1', path: '/tmp/mine.wav', maxFrames: 1000000, overwrite: true } },
+        `${FIX}: a file chosen in the save dialog is written with overwrite`);
+});
+
+test('the input stops at Stop, before the save dialog waits for the person: nothing heard then joins the take', async () => {
+    const h = host({ saveAs: '/tmp/mine.wav' });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await h.recording.handle(keep);
+    assert.deepEqual(h.asked.slice(1).map(item => [item.command, item.payload['path']]),
+        [['record-stop', undefined], ['save-dialog', undefined], ['record-stop', '/tmp/mine.wav']],
+        `${FIX}: keep sends record-stop without a path (stops the input) before asking where`);
+});
+
+test('a take with no samples writes nothing and adds nothing; a panel closed mid-take releases the input once', async () => {
+    const h = host({ folder: '/data', frames: 0 });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    assert.deepEqual(await h.recording.handle(keep), { seconds: 0 });
+    assert.deepEqual(h.added, []);
+    const closed = host({ folder: '/data' });
+    await closed.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await closed.recording.cancel();
+    await closed.recording.cancel();
+    assert.equal(closed.asked.filter(item => item.command === 'record-cancel').length, 1);
+});
+
+test('one take at a time across panels: another panel\'s Record is refused and the first take is untouched', async () => {
+    const claim = new RecordingClaim();
+    const a = host({ folder: '/a', claim });
+    const b = host({ folder: '/b', claim });
+    await a.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await assert.rejects(b.recording.handle({ type: 'recording', requestId: 'o', op: 'open' }), new RegExp(strings.recordingElsewhere.slice(0, 20)),
+        `${FIX}: RecordingClaim refuses a second panel instead of the backend dropping the first take`);
+    assert.equal(b.asked.length, 0, 'the second panel sent nothing to the backend');
+    await a.recording.handle({ ...keep, requestId: 'k' });
+    await b.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    assert.equal(b.asked.at(-1)?.command, 'record-start', 'once the first take is kept, the other panel may record');
+});
+
+test('a panel closed while its input is still opening drops the take as soon as the backend has it', async () => {
+    let opened = (): void => undefined;
+    const h = host({ folder: '/a', started: new Promise<void>(resolve => { opened = resolve; }) });
+    const open = h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await h.recording.cancel();
+    assert.deepEqual(h.asked.map(item => item.command), ['record-start'], 'nothing to cancel yet');
+    opened();
+    await assert.rejects(open);
+    assert.deepEqual(h.asked.at(-1), { command: 'record-cancel', payload: { takeId: 't1' } }, `${FIX}: open drops a take whose panel closed while it opened`);
+});
+
+test('a hidden panel (VS Code discards its page) ends the take and keeps it, saying where; gaps are told', async () => {
+    const h = host({ folder: '/a', overflows: 3 });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await h.recording.endPage('hidden');
+    const stop = h.asked.at(-1);
+    assert.equal(stop?.command, 'record-stop', `${FIX}: endPage keeps the take`);
+    const saved = String(stop?.payload['path']);
+    assert.equal(path.dirname(saved), '/a'.replace(/\//gu, path.sep));
+    assert.match(path.basename(saved), /^rec-\d{4}-\d{2}-\d{2}-\d{6}\.wav$/u);
+    assert.equal(stop?.payload['maxFrames'], Math.floor((RECORDING_MAX_BYTES - 44) / 8));
+    assert.equal(h.added.length, 1);
+    assert.match(h.notified[0], /^The panel was hidden, so recording stopped\. Recorded rec-.* and saved it as .*\. The input dropped 3 block/u);
+    await h.recording.endPage('hidden');
+    assert.equal(h.notified.length, 1, 'nothing more once the take is kept');
+});
