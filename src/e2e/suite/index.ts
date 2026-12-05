@@ -266,6 +266,8 @@ export async function run(): Promise<void> {
                     'zoom-in',
                     'zoom-reset',
                     'link-scales',
+                    // One setting for every figure's frequency axis (log or linear, display rule R18).
+                    'frequency-scale',
                     'zoom-to-selection',
                     'toggle-follow-cursor',
                     // Track and spectrum heights are set by dragging their edges; there is no spec-copy button.
