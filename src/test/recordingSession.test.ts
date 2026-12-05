@@ -171,6 +171,28 @@ test('a refusal from the port (microphone blocked) is said as the port words it'
     assert.equal(session.active, false);
 });
 
+test('a refusal thrown by another bundle\'s copy of RecordingRefused is still said as the port words it (#885)', async () => {
+    const r = await recording();
+    const dom = new JSDOM('<!doctype html><body></body>');
+    const said: string[] = [];
+    // The browser version's port lives in staticHost.js, whose RecordingRefused is another class than the session's.
+    class RecordingRefusedOfAnotherBundle extends Error { readonly recordingRefused = true; }
+    const session = createRecordingSession({
+        window: dom.window, document: dom.window.document, strings,
+        port: {
+            unavailable: () => undefined, budget: async () => ({ maxBytes: 1e6 }), inputs: async () => [],
+            open: async () => { throw new RecordingRefusedOfAnotherBundle(strings.recordingDenied); },
+        },
+        announce: text => { said.push(text); }, readSaved: () => undefined, save: () => undefined,
+    });
+    session.start();
+    await r.settle();
+    assert.deepEqual(said, [strings.recordingDenied],
+        'Rule: a refusal is shown as the port words it, without "Recording failed:" (see src/webview/runtime/recordingSession.ts RecordingRefused). '
+        + 'Fix: tell a refusal with isRecordingRefused, not instanceof');
+    assert.equal(session.active, false);
+});
+
 test('an attempt cancelled while its input was opening fails quietly: the newer take stays open', async () => {
     const dom = new JSDOM('<!doctype html><body></body>');
     const said: string[] = [];
