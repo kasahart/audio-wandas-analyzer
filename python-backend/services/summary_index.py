@@ -1,9 +1,11 @@
 """The summary table: one row of level answers per recording and channel, kept between sessions.
 
 The 推移 screen draws many recordings over time from this table, never from the recordings themselves. A row
-holds wandas' answers for the whole recording as read, before calibration: the A- and flat-weighted equivalent
-levels (``leq``) and the 1/3- and 1/1-octave band levels (``noct_spectrum``). Calibration is a constant factor
-per recording and channel, so it is applied to these answers later without reading the sound again.
+holds wandas' answers for the whole recording as read, before calibration, as linear values in the unit the file
+is read in: the A- and flat-weighted RMS (``rms``) and the RMS of each 1/3- and 1/1-octave band
+(``noct_spectrum``). They are not levels: a calibration is a constant factor per recording and channel, so the
+calibrated value is ``factor x value`` and wandas turns it into a level (``level_reference.to_level``) without
+the sound being read again. A silent recording is ``0.0`` here, not a floor level a factor could be added to.
 
 Nothing here runs by itself: ``plan`` only compares what the folder holds with what the table holds, and
 ``build`` computes the rows it is handed, one recording per task, writing each row as soon as it is done so a
@@ -24,9 +26,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
+import numpy as np
 import wandas as wd
 
-from services.analysis_engine import source_dtype
+from services.analysis_engine import file_version, source_dtype
 from services.calibration_profile import source_channel_peaks
 
 #: Bump when the table's columns change; a table of another version is not read.
@@ -58,20 +61,23 @@ class Bands(TypedDict):
     n: int
     #: The bands' centres as wandas gives them [Hz].
     freqs: list[float]
-    #: Each band's level [dB re the channel's reference as read].
-    db: list[float]
+    #: Each band's RMS, linear, in ``Summary.unit``.
+    rms: list[float]
 
 
 class Summary(TypedDict):
     durationS: float
     fs: int
+    #: The unit, the level reference value and its label (``level_reference``) of the channel as read.
     unit: str
+    ref: float
+    levelLabel: str
     #: Every channel's name as wandas reads the file: a calibration profile names them all (``expectedLabel``).
     labels: list[str]
     #: The summarized channel's largest absolute sample as read: what a calibration factor is checked against.
     peak: float
-    #: Equivalent level per weighting in ``Definition.levels`` [dB re the channel's reference as read].
-    leq: dict[str, float]
+    #: RMS of the whole recording per weighting in ``Definition.levels``, linear, in ``unit``.
+    rms: dict[str, float]
     bands: list[Bands]
 
 
@@ -81,8 +87,8 @@ class Target:
 
     path: str
     channel: int
-    size: int
-    mtime_ns: int
+    #: ``analysis_engine.file_version``: the same version a calibration of the file is confirmed against.
+    version: tuple[int, int, int, int]
 
 
 @dataclass(frozen=True)
@@ -129,6 +135,14 @@ def band_fmax(frame: wd.ChannelFrame, spec: BandSpec) -> float | None:
     return fitting[-1] if fitting else None
 
 
+def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> float:
+    if weighting == "Z":
+        return float(np.asarray(frame.rms).ravel()[0])
+    if weighting == "A":
+        return float(np.asarray(frame.a_weighting().rms).ravel()[0])
+    raise ValueError(f"unknown level weighting {weighting!r}")
+
+
 def summarize(file: str | Path, channel: int, definition: Definition) -> Summary:
     """wandas' answers for one channel of one recording, as read (before calibration)."""
     source = wd.read(file, dtype=source_dtype(file))
@@ -139,14 +153,13 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
     for spec in definition["bands"]:
         fmax = band_fmax(frame, spec)
         if fmax is None:
-            bands.append({"n": spec["n"], "freqs": [], "db": []})
+            bands.append({"n": spec["n"], "freqs": [], "rms": []})
             continue
         octave = frame.noct_spectrum(fmin=spec["fmin"], fmax=fmax, n=spec["n"])
-        bands.append(
-            {"n": spec["n"], "freqs": [float(f) for f in octave.freqs], "db": [float(v) for v in octave.dB[0]]}
-        )
-    leq = {weighting: float(frame.leq(weighting)[0]) for weighting in definition["levels"]}  # pyright: ignore[reportArgumentType]
-    values = [*leq.values(), *(value for band in bands for value in band["db"])]
+        band_rms = np.asarray(octave.data, dtype=float).ravel()
+        bands.append({"n": spec["n"], "freqs": [float(f) for f in octave.freqs], "rms": [float(v) for v in band_rms]})
+    rms = {weighting: _weighted_rms(frame, weighting) for weighting in definition["levels"]}
+    values = [*rms.values(), *(value for band in bands for value in band["rms"])]
     if not all(math.isfinite(value) for value in values):
         # A NaN or inf sample makes every answer NaN; such a row could not be stored or sent as JSON.
         raise ValueError("the answers are not finite numbers (the recording holds NaN or inf samples)")
@@ -154,9 +167,11 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         "durationS": float(frame.duration),
         "fs": fs,
         "unit": frame.channels[0].unit,
+        "ref": float(frame.channels[0].ref),
+        "levelLabel": frame.channels[0].level_reference.label,
         "labels": labels,
         "peak": source_channel_peaks(frame)[0],
-        "leq": leq,
+        "rms": rms,
         "bands": bands,
     }
 
@@ -169,7 +184,7 @@ def _summarize_task(root: str, target: Target, definition: Definition) -> tuple[
         stat = file.stat()
     except Exception as error:  # noqa: BLE001 - a recording that cannot be summarised is a row, not a failed build
         return target, None, f"{type(error).__name__}: {error}".splitlines()[0]
-    if (stat.st_size, stat.st_mtime_ns) != (target.size, target.mtime_ns):
+    if file_version(stat) != target.version:
         # Answers of a file that is not the version planned: the next plan sees it as changed and asks again.
         return target, None, "the file changed while it was read"
     return target, summary, ""
@@ -197,7 +212,7 @@ class SummaryIndex:
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS rows (
                 path TEXT NOT NULL, channel INTEGER NOT NULL, definition TEXT NOT NULL,
-                size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL,
+                size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER NOT NULL, inode INTEGER NOT NULL,
                 status TEXT NOT NULL, reason TEXT NOT NULL, summary TEXT,
                 computed_at REAL NOT NULL, wandas TEXT NOT NULL,
                 PRIMARY KEY (path, channel, definition)
@@ -218,9 +233,10 @@ class SummaryIndex:
 
     def plan(self, targets: Iterable[Target]) -> Plan:
         held = {
-            (path, channel): (size, mtime_ns, status)
-            for path, channel, size, mtime_ns, status in self._db.execute(
-                "SELECT path, channel, size, mtime_ns, status FROM rows WHERE definition = ?", (self._key,)
+            (path, channel): ((size, mtime_ns, ctime_ns, inode), status)
+            for path, channel, size, mtime_ns, ctime_ns, inode, status in self._db.execute(
+                "SELECT path, channel, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?",
+                (self._key,),
             )
         }
         new: list[Target] = []
@@ -232,9 +248,9 @@ class SummaryIndex:
             row = held.get((target.path, target.channel))
             if row is None:
                 new.append(target)
-            elif row[:2] != (target.size, target.mtime_ns):
+            elif row[0] != target.version:
                 changed.append(target)
-            elif row[2] == "failed":
+            elif row[1] == "failed":
                 failed += 1
             else:
                 unchanged += 1
@@ -282,13 +298,12 @@ class SummaryIndex:
 
     def _write(self, target: Target, summary: Summary | None, reason: str) -> None:
         self._db.execute(
-            "INSERT OR REPLACE INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 target.path,
                 target.channel,
                 self._key,
-                target.size,
-                target.mtime_ns,
+                *target.version,
                 "ok" if summary is not None else "failed",
                 reason,
                 json.dumps(summary, allow_nan=False) if summary is not None else None,

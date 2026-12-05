@@ -8,7 +8,7 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import source_dtype
+from services.analysis_engine import file_version, source_dtype
 from services.calibration_profile import source_channel_peaks
 from services.summary_index import (
     BAND_CENTRE_LIMIT,
@@ -28,8 +28,7 @@ def _write(path: Path, fs: int = 16000, seconds: float = 1.0, freq: float = 1000
 
 
 def _target(root: Path, name: str, channel: int = 0) -> Target:
-    stat = (root / name).stat()
-    return Target(name, channel, stat.st_size, stat.st_mtime_ns)
+    return Target(name, channel, file_version((root / name).stat()))
 
 
 def test_a_row_holds_wandas_own_answers_for_the_channel_as_read(tmp_path: Path) -> None:
@@ -37,11 +36,41 @@ def test_a_row_holds_wandas_own_answers_for_the_channel_as_read(tmp_path: Path) 
     summary = summarize(file, 1, DEFAULT_DEFINITION)
 
     frame = wd.read(file, dtype=source_dtype(file)).get_channel(1)
-    assert summary["leq"] == {"A": float(frame.leq("A")[0]), "Z": float(frame.leq("Z")[0])}
+    assert summary["rms"] == {"A": float(frame.a_weighting().rms[0]), "Z": float(frame.rms[0])}
     third = frame.noct_spectrum(fmin=25.0, fmax=6300.0, n=3)
     assert summary["bands"][0]["freqs"] == [float(f) for f in third.freqs]
-    assert summary["bands"][0]["db"] == [float(v) for v in third.dB[0]]
-    assert (summary["fs"], summary["durationS"], summary["unit"]) == (16000, 1.0, frame.channels[0].unit)
+    assert summary["bands"][0]["rms"] == [float(v) for v in np.asarray(third.data).ravel()]
+    assert (summary["fs"], summary["durationS"]) == (16000, 1.0)
+    channel = frame.channels[0]
+    assert (summary["unit"], summary["ref"], summary["levelLabel"]) == (
+        channel.unit,
+        channel.ref,
+        channel.level_reference.label,
+    )
+
+
+def test_a_silent_recording_is_zero_not_a_floor_level(tmp_path: Path) -> None:
+    sf.write(tmp_path / "silent.wav", np.zeros((16000, 2)), 16000, subtype="PCM_16")
+    summary = summarize(tmp_path / "silent.wav", 0, DEFAULT_DEFINITION)
+
+    assert summary["rms"] == {"A": 0.0, "Z": 0.0}
+    assert set(summary["bands"][0]["rms"]) == {0.0}
+    assert summary["peak"] == 0.0
+
+
+def test_a_copy_that_keeps_size_and_modification_time_is_a_changed_recording(tmp_path: Path) -> None:
+    _write(tmp_path / "a.wav")
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    index.build(tmp_path, [_target(tmp_path, "a.wav")])
+    stat = (tmp_path / "a.wav").stat()
+
+    _write(tmp_path / "other.wav", amplitude=0.5)
+    os.replace(tmp_path / "other.wav", tmp_path / "a.wav")
+    os.utime(tmp_path / "a.wav", ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+    after = (tmp_path / "a.wav").stat()
+    assert (after.st_size, after.st_mtime_ns) == (stat.st_size, stat.st_mtime_ns)
+    assert [t.path for t in index.plan([_target(tmp_path, "a.wav")]).changed] == ["a.wav"]
 
 
 def test_a_row_holds_what_a_calibration_of_the_channel_is_checked_against(tmp_path: Path) -> None:
@@ -140,7 +169,7 @@ def test_a_file_changed_after_it_was_planned_is_not_kept_as_its_answer(tmp_path:
     file = _write(tmp_path / "a.wav")
     planned = _target(tmp_path, "a.wav")
     _write(file, amplitude=0.5)
-    os.utime(file, ns=(planned.mtime_ns + 10**9, planned.mtime_ns + 10**9))
+    os.utime(file, ns=(planned.version[1] + 10**9, planned.version[1] + 10**9))
     index = SummaryIndex(tmp_path / "summary.sqlite")
     index.build(tmp_path, [planned])
 
@@ -154,7 +183,7 @@ def test_a_band_whose_upper_edge_reaches_nyquist_is_absent(tmp_path: Path) -> No
     summary = summarize(_write(tmp_path / "cd.wav", fs=44100), 0, DEFAULT_DEFINITION)
 
     assert summary["bands"][1]["freqs"][-1] == 8000.0
-    assert len(summary["bands"][1]["db"]) == len(summary["bands"][1]["freqs"])
+    assert len(summary["bands"][1]["rms"]) == len(summary["bands"][1]["freqs"])
 
 
 def test_a_recording_removed_after_it_was_read_is_a_failed_row_and_the_build_goes_on(
