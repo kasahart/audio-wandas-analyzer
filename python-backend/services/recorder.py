@@ -151,8 +151,10 @@ class _Take:
             self.raw.flush()
 
     def discard_raw(self) -> None:
-        self.raw.close()
-        Path(self.raw.name).unlink(missing_ok=True)
+        try:
+            self.raw.close()  # may fail on a full disk, flushing what was buffered: the file still goes
+        finally:
+            Path(self.raw.name).unlink(missing_ok=True)
 
 
 class Recorder:
@@ -280,9 +282,13 @@ class Recorder:
             written = target.with_name(f".{target.name}.recording") if overwrite else target
             created = False
             try:
-                with open(take.raw.name, "rb") as raw, written.open("wb" if overwrite else "xb") as out:
+                # Read through the take's own handle, not by name: a frozen take left waiting long in a save dialog
+                # looks stale to another window's cleanup (remove_stale_raw_files), and on Linux and macOS the open
+                # handle still reads a file unlinked by name (Windows refuses to remove an open file).
+                take.raw.seek(0)
+                with written.open("wb" if overwrite else "xb") as out:
                     created = True
-                    write_float_wav(out, raw, frames, take.channels, take.rate)
+                    write_float_wav(out, take.raw, frames, take.channels, take.rate)
                 if overwrite:
                     os.replace(written, target)
             except BaseException:

@@ -323,3 +323,39 @@ def test_a_new_file_that_could_not_be_finished_is_removed_and_an_existing_one_is
     with pytest.raises(FileExistsError):
         recorder.stop(take, str(existing), 10**9)
     assert existing.read_bytes() == b"old", "a file that was already there is never removed"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows refuses to remove an open file, so cleanup cannot take it")
+def test_a_frozen_take_whose_raw_file_another_window_removed_by_name_is_still_saved(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+    recorder.stop(take_id, None, 10**9)
+    take = recorder._take
+    assert take is not None
+    Path(take.raw.name).unlink()  # another window's remove_stale_raw_files, the save dialog open 10+ minutes
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(take_id, str(target), 10**9)["frames"] == RATE // 2, (
+        "Fix: recorder.py stop reads the take through its open handle, not by name"
+    )
+    np.testing.assert_array_equal(sf.read(target, dtype="float32")[0], 0.25)
+
+
+def test_the_raw_file_goes_even_when_closing_it_fails() -> None:
+    module, _streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    take = recorder._take
+    assert take is not None
+    name = take.raw.name
+    real_close = take.raw.close
+
+    def full_disk() -> None:
+        real_close()
+        raise OSError(28, "No space left on device")
+
+    take.raw.close = full_disk  # type: ignore[method-assign]
+    with pytest.raises(OSError):
+        recorder.cancel(take_id)
+    assert not Path(name).exists(), "Fix: recorder.py _Take.discard_raw unlinks in a finally"

@@ -9,13 +9,17 @@ recorded it. ``src/test/fixtures/recording-wav-parity.json`` pins both writers t
 from __future__ import annotations
 
 import struct
-from typing import BinaryIO
+from typing import BinaryIO, Protocol
 
 import numpy as np
 
 WAV_HEADER_BYTES = 44
 _FLOAT_BYTES = 4
 _FORMAT_FLOAT = 3
+
+
+class _Readable(Protocol):
+    def read(self, size: int = -1, /) -> bytes: ...
 
 
 def float_wav_header(frames: int, channels: int, sample_rate: int) -> bytes:
@@ -53,7 +57,7 @@ def float_wav_bytes(samples: np.ndarray, sample_rate: int) -> bytes:
     return float_wav_header(block.shape[0], block.shape[1], sample_rate) + block.tobytes()
 
 
-def write_float_wav(target: BinaryIO, raw: BinaryIO, frames: int, channels: int, sample_rate: int) -> None:
+def write_float_wav(target: BinaryIO, raw: _Readable, frames: int, channels: int, sample_rate: int) -> None:
     """Writes the header, then ``frames`` interleaved float32 frames copied from ``raw`` (a take as it arrived)."""
     target.write(float_wav_header(frames, channels, sample_rate))
     left = frames * channels * _FLOAT_BYTES
