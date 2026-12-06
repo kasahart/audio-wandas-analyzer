@@ -302,6 +302,80 @@ test('a calibration made for other content of the file is offered for confirmati
     assert.deepEqual(store.profile(filePath)?.channels.map(entry => [entry.factor, entry.sourceContentId]), [[20, 'sha256:new'], [20, 'sha256:old']]);
 });
 
+test('a 2-channel recording replaced and confirmed again on channel 1: the store\'s half of calibration-replace-2ch.json (#901)', async () => {
+    type Profile = import('../shared/analysis/analysisTypes').CalibrationProfile;
+    const fixture = JSON.parse(readFileSync(path.resolve(process.cwd(), 'src/test/fixtures/calibration-replace-2ch.json'), 'utf8')) as {
+        labels: string[];
+        steps: Array<{ step: string; profile: Profile; onDisk: 'old' | 'new'; applied: string[] }>;
+    };
+    const contents = { old: 'sha256:old', new: 'sha256:new' };
+    const named = (profile: Profile): Profile => ({
+        ...profile,
+        channels: profile.channels.map(channel => (channel.sourceContentId
+            ? { ...channel, sourceContentId: channel.sourceContentId === '<old>' ? contents.old : contents.new }
+            : channel)),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    let picks = 0;
+    const vscodeMock = {
+        env: { language: 'en' },
+        window: {
+            showInformationMessage() {},
+            // Channel 1, then "calibrated"; every value as offered (the stored ones).
+            showQuickPick: async (items: Array<{ label: string }>) => { picks += 1; return picks === 1 ? items[1] : items[0]; },
+            showInputBox: async (options: { value: string }) => options.value,
+        },
+    };
+    const modulePath = require.resolve('../extension/calibrationStore');
+    const cached = require.cache[modulePath];
+    delete require.cache[modulePath];
+    NodeModule._load = function(request, parent, isMain): unknown {
+        if (request === 'vscode') return vscodeMock;
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    let calibrationStore: typeof import('../extension/calibrationStore');
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        calibrationStore = require('../extension/calibrationStore');
+    } finally {
+        NodeModule._load = originalLoad;
+        if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
+    }
+    const filePath = path.resolve('/tmp/replaced-2ch.wav');
+    const storageKey = 'audioWandasAnalyzer.calibrationProfiles.v1';
+    const [stored0, bound, replaced, confirmed] = fixture.steps;
+    const stored: Record<string, unknown> = { [storageKey]: { [filePath]: named(stored0.profile) } };
+    const store = new calibrationStore.CalibrationStore({
+        workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown) => { stored[key] = value; },
+        },
+    } as unknown as import('vscode').ExtensionContext);
+    const why = (step: { step: string }) => `Rule: the store follows calibration-replace-2ch.json at "${step.step}" (#901). Fix: CalibrationStore.contentRead / configureTrack`;
+
+    // The analysis of the old content under the stored profile binds it.
+    await store.contentRead(filePath, store.profile(filePath)!, contents[stored0.onDisk]);
+    assert.deepEqual(store.profile(filePath), named(bound.profile), why(bound));
+    // The file replaced and analysed again: nothing is bound anew, and the folder table says uncalibrated.
+    await store.contentRead(filePath, store.profile(filePath)!, contents[replaced.onDisk]);
+    assert.deepEqual(store.profile(filePath), named(replaced.profile), why(replaced));
+    assert.equal(store.applies(filePath), false);
+    // Channel 1 confirmed again from the track (the backend's answer: neither applied, both set aside).
+    const unapplied = {
+        calibrationStatus: 'uncalibrated' as const, calibrationSource: 'default' as const, factor: 1, linearUnit: 'FS', referenceValue: 1,
+        referenceUnit: 'FS', levelUnit: 'dBFS', levelReferenceLabel: 'dBFS', calibrationSourceChanged: true,
+    };
+    const channel = { peakAbsolute: 0.5, rawPeakFullScale: 0.5, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', measurement: unapplied };
+    await store.configureTrack({
+        filePath, fileName: 'replaced-2ch.wav', sampleRateHz: 8000, durationSeconds: 1, channelCount: 2, sampleCount: 8000,
+        sourceContentId: contents[confirmed.onDisk], channels: fixture.labels.map(label => ({ ...channel, label })),
+    });
+    assert.deepEqual(store.profile(filePath), named(confirmed.profile), why(confirmed));
+    assert.equal(store.applies(filePath), true, 'one channel applies again: the folder table marks the file calibrated');
+});
+
 test('calibration row helpers draw badges, peak text and requests', () => {
     const measurement = (linearUnit: string, levelReferenceLabel: string) => ({
         calibrationStatus: 'calibrated' as const, calibrationSource: 'manual' as const, factor: 2, linearUnit,
