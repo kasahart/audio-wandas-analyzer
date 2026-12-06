@@ -28,7 +28,7 @@
 - **基準トラック**：基準から他のトラックへの伝達関数とコヒーレンス。
 - **校正**：Pa、m/s²、V に換算し、dB SPL などで表示（VS Code 版）。
 - **同梱レシピ**：ラウドネス、ラフネスなど。
-- **形式**：WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AIF、AU、SND、CAF、W64、RF64、CSV（1 列目が時刻）。再生は WAV、FLAC、OGG、OGA、Opus、MP3。
+- **形式**：WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AIF、AU、SND、CAF、W64、RF64、CSV（1 列目が時刻）。再生は WAV、FLAC、OGG、OGA、Opus、MP3。VS Code 版は wandas の `.wdf`（時間信号）も、保存されている校正ごと開けます（`pip install "wandas[io]"` が必要）。
 - 表示は VS Code やブラウザーの言語に合わせて日本語 / 英語。キー操作は **? ヘルプ** から。
 
 ## ブラウザー版と VS Code 版

@@ -44,7 +44,13 @@ export function describeChannelCalibration(
     measurement: ChannelMeasurementContext | undefined,
 ): string {
     if (channel.status === 'uncalibrated') {
-        return wording.calUncalibratedSummary;
+        // Nothing entered for a channel whose file holds its own calibration (a .wdf): that one applies.
+        return measurement?.calibrationSource === 'embedded'
+            ? fillTemplate(strings.calEmbeddedSummary, {
+                summary: fillTemplate(strings.calSummary, { factor: measurement.factor, unit: measurement.referenceUnit }),
+                reference: measurement.levelReferenceLabel,
+            })
+            : wording.calUncalibratedSummary;
     }
     const summary = fillTemplate(strings.calSummary, { factor: channel.factor, unit: channel.unit });
     if (measurement?.calibrationSourceChanged) {
