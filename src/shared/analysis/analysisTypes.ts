@@ -41,6 +41,12 @@ export interface ChannelCalibrationDefinition {
     factor: number;
     unit: string;
     referenceValue: number;
+    /**
+     * The content of the file (an analysis result's `sourceContentId`, a hash of its bytes) a calibrated channel's
+     * values were confirmed for. The backend applies them only to a file of that content; absent on a calibration
+     * stored before it was kept.
+     */
+    sourceContentId?: string;
 }
 
 export interface CalibrationProfile {

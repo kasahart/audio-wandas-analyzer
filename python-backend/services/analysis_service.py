@@ -217,6 +217,7 @@ class AnalysisService:
         )
         result["analysisRevision"] = _analysis_revision(analysis_revision)
         result["sourceVersion"] = cached.version
+        result["sourceContentId"] = cached.content_id
         result["stftSignature"] = stft_signature(analysis_frame.n_samples, stft_options)
         return result
 

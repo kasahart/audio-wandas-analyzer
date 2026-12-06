@@ -144,6 +144,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "levelReferenceLabel": {
                     "type": "string"
+                },
+                "calibrationSourceChanged": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -270,6 +273,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "$ref": "#/$defs/ResultAnalysisRevision"
                 },
                 "sourceVersion": {
+                    "type": "string"
+                },
+                "sourceContentId": {
                     "type": "string"
                 },
                 "stftSignature": {
@@ -3464,6 +3470,7 @@ export interface ChannelMeasurementContext {
     referenceUnit: string;
     levelUnit: string;
     levelReferenceLabel: string;
+    calibrationSourceChanged?: boolean;
 }
 
 export interface ChannelSummary {
@@ -3498,6 +3505,7 @@ export interface AnalysisResult {
     calibrationProfile?: CalibrationProfile;
     analysisRevision?: number;
     sourceVersion?: string;
+    sourceContentId?: string;
     stftSignature?: string;
     units?: AnalysisUnits;
     channels: ChannelSummary[];

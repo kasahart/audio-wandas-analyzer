@@ -131,7 +131,8 @@ class BrowserEngine(AnalysisEngine):
             identity=(next(self._loads), len(payload)),
             frame_nbytes=int(np.prod(frame.shape)) * dtype.itemsize,
             source_peaks=source_peaks,
-            input_id=f"sha256:{hashlib.sha256(payload).hexdigest()}",
+            input_id=(content_id := f"sha256:{hashlib.sha256(payload).hexdigest()}"),
+            content_id=content_id,
         )
         # POSIX on every host (the Pyodide FS is POSIX; str() of a WindowsPath would give backslashes).
         return {"filePath": path.as_posix()}

@@ -95,11 +95,17 @@ export class CalibrationStore {
         await this.configureProfile(result.filePath, channelDescriptors(result), {
             unit: first.sourceUnit,
             levelReferenceLabel: first.sourceLevelReferenceLabel,
-        });
+        }, result.sourceContentId);
     }
 
-    /** `source` is wandas' unit and level label for the file as read, before calibration, which words the uncalibrated choice. */
-    private async configureProfile(filePath: string, channels: CalibrationChannelDescriptor[], source: SourceLevel): Promise<boolean> {
+    /**
+     * `source` is wandas' unit and level label for the file as read, before calibration, which words the uncalibrated
+     * choice. `sourceContentId` names the content of the file the track shows: the values entered are confirmed for it,
+     * and the backend stops applying them when the file holds other content (calibration_profile.py).
+     */
+    private async configureProfile(
+        filePath: string, channels: CalibrationChannelDescriptor[], source: SourceLevel, sourceContentId: string | undefined,
+    ): Promise<boolean> {
         const strings = getStrings(vscode.env.language);
         const wording = calibrationPickerStrings(strings, source);
         const channelName = (index: number, label: string): string => fillTemplate(strings.calChannelLabel, { n: index + 1, label });
@@ -213,6 +219,7 @@ export class CalibrationStore {
             factor: Number(factor),
             unit: normalizedUnit,
             referenceValue: Number(referenceValue),
+            ...(sourceContentId ? { sourceContentId } : {}),
         });
         return true;
     }

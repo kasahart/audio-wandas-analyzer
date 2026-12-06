@@ -55,6 +55,8 @@ class MeasurementMetadata(TypedDict):
     referenceUnit: str
     levelUnit: str
     levelReferenceLabel: str
+    # True when the stored calibration of the channel is of a file of other content: it is not applied.
+    calibrationSourceChanged: bool
 
 
 class LevelScaleMetadata(TypedDict):
@@ -101,6 +103,8 @@ class AnalysisResult(TypedDict):
     units: NotRequired[AnalysisUnits]
     analysisRevision: NotRequired[int]
     sourceVersion: NotRequired[str]
+    # What the file holds ("sha256:<hex>"): a calibration entered on this result is stored for it.
+    sourceContentId: NotRequired[str]
     stftSignature: NotRequired[str]
 
 
@@ -122,6 +126,7 @@ def measurement_metadata(
         "referenceUnit": reference.reference_unit,
         "levelUnit": reference.unit,
         "levelReferenceLabel": reference.label,
+        "calibrationSourceChanged": channel.source_changed,
     }
 
 
