@@ -159,6 +159,17 @@ test('the calibration picker names a calibrated channel\'s reference with wandas
     assert.equal(describeChannelCalibration(STR, wording, { ...stored, status: 'uncalibrated' }, analyzed), 'Uncalibrated full scale (FS / dBFS)');
 });
 
+test('the calibration picker says a channel with nothing entered uses the calibration saved in its file (.wdf)', () => {
+    const wording = calibrationPickerStrings(STR, { unit: 'Pa', levelReferenceLabel: 'dB SPL re 20 µPa' });
+    const nothingEntered = { channelIndex: 0, expectedLabel: 'L', status: 'uncalibrated' as const, source: 'default' as const, factor: 1, unit: '', referenceValue: 1 };
+    const analyzed = {
+        calibrationStatus: 'calibrated' as const, calibrationSource: 'embedded' as const, factor: 20, linearUnit: 'Pa',
+        referenceValue: 2e-5, referenceUnit: 'Pa', levelUnit: 'dB SPL', levelReferenceLabel: 'dB SPL re 20 µPa',
+    };
+    assert.equal(describeChannelCalibration(STR, wording, nothingEntered, analyzed), 'Saved in the file (factor 20; Pa; dB SPL re 20 µPa)');
+    assert.equal(describeChannelCalibration(getStrings('ja'), wording, nothingEntered, analyzed), 'ファイルに保存されている校正 (係数 20; Pa; dB SPL re 20 µPa)');
+});
+
 test('the calibration picker takes the source\'s unit and level label from the displayed track', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };

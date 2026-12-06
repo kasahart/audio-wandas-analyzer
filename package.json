@@ -91,7 +91,7 @@
             "explorer/context": [
                 {
                     "command": "audioWandasAnalyzer.analyzeThisTarget",
-                    "when": "resourceExtname =~ /^\\.(wav|flac|ogg|oga|opus|mp3|aiff|aif|au|snd|caf|rf64|w64|csv)$/i",
+                    "when": "resourceExtname =~ /^\\.(wav|flac|ogg|oga|opus|mp3|aiff|aif|au|snd|caf|rf64|w64|csv|wdf)$/i",
                     "group": "2_workspace"
                 },
                 {
