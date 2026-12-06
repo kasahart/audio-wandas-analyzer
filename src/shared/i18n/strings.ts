@@ -518,6 +518,7 @@ export interface UiStrings {
     axisQuefrency: string;
     axisCepstrum: string;
     axisLag: string;
+    axisDate: string;
     axisCorrelation: string;
     /** The unit an axis gives when its source does not say (a CSV column, a value with no unit): "Value [unit unknown]". */
     axisUnitUnknown: string;
@@ -1372,6 +1373,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisQuefrency: 'Quefrency [s]',
         axisCepstrum: 'Real cepstrum [–]',
         axisLag: 'Lag [s]',
+        axisDate: 'Recording time [date]',
         axisCorrelation: 'Correlation coefficient [–]',
         axisUnitUnknown: 'unit unknown',
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
@@ -2205,6 +2207,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisQuefrency: 'ケフレンシー [s]',
         axisCepstrum: '実ケプストラム [–]',
         axisLag: 'ラグ [s]',
+        axisDate: '録音時刻 [日時]',
         axisCorrelation: '相関係数 [–]',
         axisUnitUnknown: '単位不明',
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',

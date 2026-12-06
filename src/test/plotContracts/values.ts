@@ -21,7 +21,7 @@ export const VALUE_HELPERS: readonly string[] = [
     // The specified range's ends (R9; figureModel.ts names them).
     ...['fieldWindow', 'atDecimals'].map(name => `src/webview/figure/fieldWindow.ts:${name}`),
     // Tick placement and text (figure/ticks.ts).
-    ...['valueTickTexts', 'valueAxisTicks', 'alongAxisTicks', 'tickTexts', 'alongTickValues'].map(name => `src/webview/figure/ticks.ts:${name}`),
+    ...['valueTickTexts', 'valueAxisTicks', 'alongAxisTicks', 'tickTexts', 'alongTickValues', 'dateAxisTicks', 'dateText'].map(name => `src/webview/figure/ticks.ts:${name}`),
     // The value axis's name and a tick's text (figure/).
     'src/webview/figure/axisNames.ts:valueAxisName', 'src/webview/figure/axisNames.ts:lineAxisNames', 'src/webview/figure/axisNames.ts:colourAxisName', 'src/webview/figure/ticks.ts:at',
 ];

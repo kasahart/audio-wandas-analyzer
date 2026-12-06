@@ -125,3 +125,65 @@ export function tickTexts(values: readonly number[], log: boolean): string[] {
     const allK = high >= 1000 && low < 1000 && high / low < 10;
     return values.map(value => (value >= 1000 || allK ? `${stepText(value / 1000, step === undefined ? undefined : step / 1000)}k` : stepText(value, step)));
 }
+
+// ── A date axis (recordings over days or years) ───────────────────────────────────────────────────────────────────
+
+const MINUTE = 60, HOUR = 3600, DAY = 86400;
+/** The steps of a date axis under a month, in seconds: round on a clock and a calendar. */
+const CLOCK_STEPS = [1, 5, 15, 30, MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY];
+/** The steps from a month up, in months. */
+const MONTH_STEPS = [1, 3, 6, 12, 24, 60, 120, 240, 600, 1200];
+/** How many ticks a date axis has at most: its texts are wide ("2026-12-06"). */
+const DATE_TICKS = 6;
+
+const two = (value: number): string => String(value).padStart(2, '0');
+/** A moment's day and its time of day, as their digits read ("2026-12-06", "09:30:00"). */
+function dateParts(seconds: number): { day: string; minute: string; second: string } {
+    const at = new Date(seconds * 1000);
+    if (Number.isNaN(at.getTime())) return { day: '', minute: '', second: '' };
+    return { day: `${at.getUTCFullYear()}-${two(at.getUTCMonth() + 1)}-${two(at.getUTCDate())}`, minute: `${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`, second: two(at.getUTCSeconds()) };
+}
+
+/**
+ * A moment of a date axis as a readout writes it: "2026-12-06 09:30:00". The seconds count a recording's own digits
+ * as if they were UTC (python-backend/services/recording_time.py), so reading them back as UTC shows the digits its
+ * name has, whatever the time zone of the machine drawing.
+ */
+export function dateText(seconds: number): string {
+    const { day, minute, second } = dateParts(seconds);
+    return day ? `${day} ${minute}:${second}` : '';
+}
+
+/**
+ * A date axis's ticks between `low` and `high` (seconds, see dateText): at round moments of a clock or a calendar
+ * (every 15 minutes, every day, every 7 days, the first of a month, of a year), at
+ * most DATE_TICKS of them. A tick says as much as its step needs: a year, a month, a day, or a time of day, and a
+ * time of day says its day too at the first tick and at each midnight.
+ */
+export function dateAxisTicks(low: number, high: number): Array<{ value: number; text: string }> {
+    if (!Number.isFinite(low) || !Number.isFinite(high) || !(high > low)) return [];
+    const span = high - low;
+    const step = CLOCK_STEPS.find(candidate => span / candidate <= DATE_TICKS);
+    if (step !== undefined) {
+        const values: number[] = [];
+        for (let value = Math.ceil(low / step) * step; value <= high; value += step) values.push(value);
+        return values.map((value, index) => {
+            const { day, minute, second } = dateParts(value);
+            if (step >= DAY) return { value, text: day };
+            const time = step < MINUTE ? `${minute}:${second}` : minute;
+            return { value, text: index === 0 || value % DAY === 0 ? `${day} ${time}` : time };
+        });
+    }
+    const monthOf = (seconds: number): number => { const at = new Date(seconds * 1000); return at.getUTCFullYear() * 12 + at.getUTCMonth(); };
+    const months = monthOf(high) - monthOf(low);
+    const every = MONTH_STEPS.find(candidate => months / candidate <= DATE_TICKS) ?? MONTH_STEPS[MONTH_STEPS.length - 1];
+    const ticks: Array<{ value: number; text: string }> = [];
+    for (let month = Math.ceil(monthOf(low) / every) * every; ; month += every) {
+        const value = Date.UTC(Math.floor(month / 12), month % 12, 1) / 1000;
+        if (value > high) break;
+        if (value < low) continue;
+        const year = String(Math.floor(month / 12));
+        ticks.push({ value, text: every >= 12 ? year : `${year}-${two(month % 12 + 1)}` });
+    }
+    return ticks;
+}

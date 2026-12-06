@@ -48,7 +48,7 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
+import { alongAxisTicks, dateAxisTicks, dateText, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
@@ -873,6 +873,7 @@ export function createFigure(options: FigureOptions): Figure {
     /** A place across a lane of lines, in its axis's unit and to the digits that tell its neighbours apart (R7). */
     const acrossText = (lane: PictureLane | undefined, x: number, step: number | undefined): string => {
         const across = lane?.axis.x;
+        if (across === 'date') return dateText(x);
         return across === 'time' ? secondsText(x, spacingDecimals(step, 2, 9)) : across === 'quefrency' ? quefrencyText(x, step) : across === 'lag' ? lagText(x, step) : frequencyText(x, step);
     };
     /** A value of a lane of lines: a Δ signed (in dB, or in the values' own unit), a level in its reference, any other amount in its unit (R4, R7). */
@@ -1009,7 +1010,7 @@ export function createFigure(options: FigureOptions): Figure {
                 return {
                     id: lane.id, frame: lane.frame, range: lane.range, wholeY: wholeOf(lane, 'y'), part: partOf(lane), axisNames: axisNames(lane.lane), xLog: lane.x.log, yLog: lane.up.log,
                     // The axis across is shared: its ticks are written under the last lane, at its places on each.
-                    xTicks: options.acrossAxis === false ? [] : alongAxisTicks(lane.range.x[0], lane.range.x[1], lane.x.log).map(tick => ({ ...tick, px: xPx(lane, tick.value) })),
+                    xTicks: options.acrossAxis === false ? [] : (lane.lane.axis.x === 'date' ? dateAxisTicks(lane.range.x[0], lane.range.x[1]) : alongAxisTicks(lane.range.x[0], lane.range.x[1], lane.x.log)).map(tick => ({ ...tick, px: xPx(lane, tick.value) })),
                     yTicks: lane.up.log
                         ? logRowTicks(alongAxisTicks(lane.range.y[0], lane.range.y[1], true).map(tick => ({ ...tick, px: lane.y.yOf(tick.value) })), lane.frame)
                         : valueAxisTicks({ min: lane.range.y[0], max: lane.range.y[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: lane.y.yOf(tick.value) })),

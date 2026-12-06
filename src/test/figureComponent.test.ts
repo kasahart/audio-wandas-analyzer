@@ -14,7 +14,7 @@ import test from 'node:test';
 import type { FigureReadPayload, FigureView } from '../shared/protocol/generated/backendProtocolSchema';
 import { axisScale } from '../webview/figure/axisScale';
 import { specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
-import { alongAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
+import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 import { pagePresses } from '../webview/figure/pressArbiter';
@@ -1145,4 +1145,22 @@ test('a value-axis tick is named beside it, but its name is never cut by the can
     const upper = { top: 10, height: 200 }, lower = { top: 232, height: 100 };
     for (const px of [10, 110, 210]) assert.equal(tickNameAt(px, upper, undefined, lower, 362), px);
     for (const px of [232, 332]) assert.equal(tickNameAt(px, lower, upper, undefined, 362), px);
+});
+
+test('a lane over recording times ticks dates and names its axis so (the picture\'s axis.x "date")', () => {
+    const page = figurePage();
+    const figure = page.figure(undefined, SCENE_SIZE);
+    figure.show(sceneSpec(), null);
+    const from = Date.UTC(2026, 0, 10) / 1000, to = Date.UTC(2026, 11, 20) / 1000;
+    for (const draw of page.draws()) {
+        const picture = scenePicture(TABLE.scenes.spectrum, draw.message.payload as never, `picture-${++pictures}`);
+        if (picture.status !== 'picture') throw new Error('the stand-in draws a picture');
+        draw.answer({ ...picture, lanes: (picture.lanes ?? []).map(lane => ({ ...lane, axis: { ...lane.axis, x: 'date' as const, xScale: 'linear' as const }, range: { ...lane.range, x: [from, to] }, whole: { ...lane.whole, x: [from, to] } })) });
+    }
+    const lane = figure.inspect().lanes[0];
+    assert.deepEqual(lane.xTicks.map(tick => tick.text), ['2026-04', '2026-07', '2026-10']);
+    assert.deepEqual(lane.xTicks.map(tick => tick.value), dateAxisTicks(from, to).map(tick => tick.value));
+    for (const tick of lane.xTicks) near(tick.px, lane.frame.left + (tick.value - from) / (to - from) * lane.frame.width, `tick ${tick.text}`, 1e-6);
+    assert.equal(lane.axisNames.x, 'Recording time [date]');
+    figure.dispose();
 });
