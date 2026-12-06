@@ -387,7 +387,9 @@ export class CalibrationStore {
             const restored: string[] = [];
             for (const { key, before, after, revision } of record) {
                 // Written again since (a track's calibration, even of the same values, moves the revision): kept.
-                if (!sameProfile(next[key], after) || (this.analysisRevisions.get(key) ?? 0) !== revision) { outcome.changed.push(key); continue; }
+                // A scan or analysis since may have bound an older channel to its content (bindContent): no value changed, so it is still undone.
+                const stored = next[key];
+                if (!stored || !sameExceptBinding(stored, after) || (this.analysisRevisions.get(key) ?? 0) !== revision) { outcome.changed.push(key); continue; }
                 if (before) next[key] = cloneProfile(before); else delete next[key];
                 restored.push(key);
             }
