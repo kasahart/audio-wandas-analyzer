@@ -356,6 +356,7 @@ test('a calibration change refreshes every lane that shows the file, under each 
             && update.results.every((entry) => entry.analysisRevision === 1));
         const notices: string[] = [];
         const marks: Array<boolean | undefined> = [];
+        const markOnly: Array<[string, boolean]> = [];
         let applies = true;
         let appliedListener: ((key: string) => void) | undefined;
         const panel: PanelHandle = {
@@ -366,6 +367,9 @@ test('a calibration change refreshes every lane that shows the file, under each 
                     if ((message as { type?: unknown }).type === 'entry-calibration-changed') {
                         notices.push((message as { filePath: string }).filePath);
                         marks.push((message as { calibrated?: boolean }).calibrated);
+                    }
+                    if ((message as { type?: unknown }).type === 'entry-calibration-mark') {
+                        markOnly.push([(message as { filePath: string }).filePath, (message as { calibrated: boolean }).calibrated]);
                     }
                     return true;
                 },
@@ -452,9 +456,9 @@ test('a calibration change refreshes every lane that shows the file, under each 
         // follows under each path, and nothing is analysed again (#901 item 3).
         applies = false;
         appliedListener?.(calibrationFileKey(targetPath));
-        assert.deepEqual(notices.slice(2), [linkPath, targetPath]);
-        assert.deepEqual(marks.slice(2), [false, false],
-            'Rule: the calibrated mark follows what applies to the file as read (#901). Fix: PanelController posts entry-calibration-changed with calibration.applies() on onDidChangeApplied');
+        assert.deepEqual(markOnly, [[linkPath, false], [targetPath, false]],
+            'Rule: the calibrated mark follows what applies to the file as read (#901). Fix: PanelController posts entry-calibration-mark with calibration.applies() on onDidChangeApplied');
+        assert.deepEqual(notices, [linkPath, targetPath], 'Rule: a mark-only change is not a calibration change, which would make the webview scan the file again. Fix: post entry-calibration-mark, not entry-calibration-changed');
         assert.deepEqual(refreshCalls, [[linkPath], [targetPath]], 'no value changed: nothing is analysed again');
         controller.dispose();
     } finally {

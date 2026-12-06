@@ -198,6 +198,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
                 && (value.error === undefined || typeof value.error === 'string');
         case 'entry-calibration-changed':
             return hasString(value, 'filePath') && (value.calibrated === undefined || typeof value.calibrated === 'boolean');
+        case 'entry-calibration-mark':
+            return hasString(value, 'filePath') && typeof value.calibrated === 'boolean';
         case 'entry-source-changed':
             return hasString(value, 'filePath') && (value.current === undefined || typeof value.current === 'boolean');
         case 'entry-probe-done':

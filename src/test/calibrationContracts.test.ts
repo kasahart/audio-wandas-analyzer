@@ -828,9 +828,24 @@ test('the folder table marks a file calibrated only while its stored calibration
     assert.equal(store.applies(filePath), true, 'one channel applies: the file is marked calibrated');
     stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [{ ...calibrated(0), status: 'uncalibrated' as const }] } };
     assert.equal(store.applies(filePath), false, 'a profile of uncalibrated channels only applies no calibration');
+
+    // Read under no calibration (removed, the file replaced, opened again), then calibrated for the new content:
+    // the mark compares with what the file holds now (agy review on #919).
+    delete (stored[storageKey] as Record<string, unknown>)[filePath];
+    await store.contentRead(filePath, undefined, 'sha256:h2');
+    stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [calibrated(0, 'sha256:h2')] } };
+    assert.equal(store.applies(filePath), true,
+        'Rule: a read under no calibration still says what the file holds (#901). Fix: CalibrationStore.contentRead remembers the content without a profile');
+    // A bulk write confirms its channel for the content its survey read, which is what the file holds now.
+    await store.contentRead(filePath, undefined, 'sha256:h1');
+    const profileNow = store.profile(filePath);
+    const outcome = await store.writeBulk([{ filePath, expected: profileNow, next: { schemaVersion: 1, channels: [calibrated(0, 'sha256:h3')] }, contentRead: 'sha256:h3' }]);
+    assert.deepEqual(outcome.written, [filePath]);
+    assert.equal(store.applies(filePath), true,
+        'Rule: what a calibration write read of the file is what it holds now (#901). Fix: CalibrationStore.writeBulk / persistChannel set readContent to the content confirmed');
 });
 
-test('a scan under a stored calibration tells the policy the content it read, so a file only listed is bound too (#901)', async () => {
+test('a scan tells the policy the content it read, so a file only listed is bound too (#901)', async () => {
     const { AnalysisClient } = await import('../shared/analysis/analysisClient');
     const told: Array<[string, unknown, string]> = [];
     const profile = { schemaVersion: 1 as const, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
@@ -853,11 +868,11 @@ test('a scan under a stored calibration tells the policy the content it read, so
     current = { analysisRevision: 0 };
     await client.scan(payload);
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(told, [['/tmp/listed.wav', profile, 'sha256:scanned']],
-        'Rule: a scan reads the file as an analysis does, so the content it read binds the calibration it applied (#901). Fix: AnalysisClient.scan calls contextPolicy.analysed with the result\'s input.sourceContentId');
+    assert.deepEqual(told, [['/tmp/listed.wav', profile, 'sha256:scanned'], ['/tmp/listed.wav', undefined, 'sha256:scanned']],
+        'Rule: a scan reads the file as an analysis does, so the content it read is told the host, under the calibration it applied or none (#901). Fix: AnalysisClient.scan calls contextPolicy.analysed with the result\'s input.sourceContentId');
 });
 
-test('an analysis under a stored calibration tells the policy the content it read; one without a calibration does not (#901)', async () => {
+test('an analysis tells the policy the content it read, under a stored calibration or none (#901)', async () => {
     const { AnalysisClient } = await import('../shared/analysis/analysisClient');
     const told: Array<[string, unknown, string]> = [];
     const profile = { schemaVersion: 1 as const, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
@@ -875,6 +890,6 @@ test('an analysis under a stored calibration tells the policy the content it rea
     current = { analysisRevision: 0 };
     await client.analyze('/tmp/a.wav', {});
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(told, [['/tmp/a.wav', profile, 'sha256:read']],
-        'Rule: the content an analysis read binds the profile it applied (#901). Fix: AnalysisClient.analyzeWithContext calls contextPolicy.analysed after a calibrated analysis');
+    assert.deepEqual(told, [['/tmp/a.wav', profile, 'sha256:read'], ['/tmp/a.wav', undefined, 'sha256:read']],
+        'Rule: the content an analysis read binds the profile it applied, and is told under no calibration too, since a later calibration is compared with it (#901). Fix: AnalysisClient.analyzeWithContext calls contextPolicy.analysed after every analysis that names its content');
 });

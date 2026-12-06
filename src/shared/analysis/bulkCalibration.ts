@@ -103,6 +103,8 @@ export interface BulkWrite {
     overwrites: boolean;
     version: string;
     mtimeMs: number;
+    /** The content the survey read, which the written channel is confirmed for. */
+    contentId: string;
 }
 
 export interface BulkPlan {
@@ -160,7 +162,7 @@ function verdictOf(
     if (!(values.factor >= factorMin && values.factor <= factorMax)) return { kind: 'range', filePath: survey.filePath };
     return {
         kind: 'write',
-        write: { filePath: survey.filePath, expected: stored, next: bulkProfile(stored, survey, channel, values), overwrites: calibrated, version: survey.version, mtimeMs: survey.mtimeMs },
+        write: { filePath: survey.filePath, expected: stored, next: bulkProfile(stored, survey, channel, values), overwrites: calibrated, version: survey.version, mtimeMs: survey.mtimeMs, contentId: survey.contentId },
     };
 }
 

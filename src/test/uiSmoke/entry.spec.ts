@@ -82,6 +82,14 @@ test('the table shows each file\'s own information from its header (length, samp
     await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: true }, '*'), second);
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
     expect((await posted(page)).filter(message => message.type === 'entry-probe').length).toBe(probes);
+    // Only the mark changed (a read named another content, #901): the row says uncalibrated, and nothing is read or scanned again.
+    const asked = (await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length;
+    await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: false }, '*'), second);
+    await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryUncalibrated]);
+    expect((await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length,
+        'Rule: a mark-only change keeps the pictures\' basis (#901). Fix: entryRuntime handles entry-calibration-mark without bumping the calibration epoch').toBe(asked);
+    await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: true }, '*'), second);
+    await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
     // Ordered by length, the longest first.
     await filterBy(page, 'duration');
     await page.locator('[data-action="entry-fsort"][data-descending="true"]').click();

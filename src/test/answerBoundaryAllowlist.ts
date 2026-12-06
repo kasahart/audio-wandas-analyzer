@@ -141,6 +141,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/extension/analysisOrchestrator.ts#results.push': notAnswer('one batch\'s results, returned at its end'),
     'src/extension/calibrationStore.ts#next[key]': notAnswer('the calibration profiles being written (the user\'s settings, not an answer)'),
     'src/extension/calibrationStore.ts#latest.channels[channelIndex]': notAnswer('a channel\'s calibration as the user set it (settings)'),
+    'src/extension/calibrationStore.ts#this.readContent.set': notAnswer('the content id a calibration write confirmed (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
     'src/extension/panelSession.ts#this.cachedResults.set': unmigrated('the host track cache (cachedResultsByFilePath in NOT_ANSWERS): written only with what it was made under (cachedUnder), read only through hasCachedResult'),
     'src/extension/panelSession.ts#this.cachedUnder.set': unmigrated('the version half of the track cache\'s key, written with each result'),
     'src/webview/runtime/staticHost.ts#source.result': unmigrated('the browser host\'s analysis of a file it opened (the host side, as the extension\'s panel results)'),

@@ -51,7 +51,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         discardStale: async (filePath, error, attempted) => attempted.calibrationProfile !== undefined
             && calibration.discardStale(filePath, error, attempted.calibrationProfile),
         analysed: async (filePath, applied, sourceContentId) => {
-            if (applied.calibrationProfile) await calibration.contentRead(filePath, applied.calibrationProfile, sourceContentId);
+            await calibration.contentRead(filePath, applied.calibrationProfile, sourceContentId);
         },
     }, {
         log: line => { logChannel.warn(line); },

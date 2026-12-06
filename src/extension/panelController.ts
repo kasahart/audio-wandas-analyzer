@@ -226,11 +226,12 @@ export class PanelController implements vscode.Disposable {
         private readonly host: PanelControllerHost = defaultHost,
     ) {
         // A read of a file named another content than its calibration was confirmed for (or the same again): the
-        // folder table's mark says whether it applies now (#901). Nothing is analysed again: no value changed.
+        // folder table's mark says whether it applies now (#901). Nothing is analysed or scanned again: no value changed.
         this.calibrationAppliedDisposable = calibration.onDidChangeApplied?.((key) => {
             for (const session of this.sessions.values()) {
                 for (const filePath of session.knownFilePaths().filter((known) => calibrationFileKey(known) === key)) {
-                    void session.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: calibrationApplies(calibration, filePath) });
+                    // Only the mark: entry-calibration-changed would make the webview scan the file again (Claude review on #919).
+                    void session.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: calibrationApplies(calibration, filePath) });
                 }
             }
         }) ?? { dispose: () => undefined };

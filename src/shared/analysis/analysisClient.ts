@@ -15,7 +15,8 @@ export interface AnalysisContextPolicy {
     /**
      * An analysis or a scan of the file under `applied` came back, of the content `sourceContentId` names: a stored
      * calibration that names no content yet is bound to it, and the folder table's mark follows whether the stored one
-     * applies to it (#901). Not awaited; a failure leaves the store as it was.
+     * applies to it (#901). Told under no calibration too (`applied` without a profile): the content is a fact of the
+     * file, which a later calibration is compared with. Not awaited; a failure leaves the store as it was.
      */
     analysed?(filePath: string, applied: CalibrationRequestContext, sourceContentId: string): Promise<void>;
 }
@@ -70,7 +71,7 @@ export abstract class AnalysisClient {
         try {
             const result = await send(resolved);
             const contentId = (result as { sourceContentId?: unknown } | undefined)?.sourceContentId;
-            if (context.calibrationProfile && typeof contentId === 'string' && contentId && this.contextPolicy?.analysed) {
+            if (typeof contentId === 'string' && contentId && this.contextPolicy?.analysed) {
                 void this.contextPolicy.analysed(filePath, context, contentId).catch(() => undefined);
             }
             return result;
@@ -210,8 +211,8 @@ export abstract class AnalysisClient {
             // A scan reads the whole file as an analysis does: what it read is told the host too (#901), so a file only
             // listed in the folder table, never shown as a track, gets its older calibration bound as well.
             const contentId = result.ok ? result.input?.sourceContentId : undefined;
-            if (calibration && contentId && this.contextPolicy?.analysed) {
-                void this.contextPolicy.analysed(payload.filePath, { calibrationProfile: calibration }, contentId).catch(() => undefined);
+            if (contentId && this.contextPolicy?.analysed) {
+                void this.contextPolicy.analysed(payload.filePath, calibration ? { calibrationProfile: calibration } : {}, contentId).catch(() => undefined);
             }
             return result;
         });

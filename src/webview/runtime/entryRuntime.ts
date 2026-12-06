@@ -1403,6 +1403,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 resultsRedraw.schedule();
                 return true;
             }
+            if (message.type === 'entry-calibration-mark') {
+                const { filePath, calibrated } = message as Extract<EntryPublication, { type: 'entry-calibration-mark' }>;
+                if (!filePaths.includes(filePath)) return true;
+                // Only the mark (#901): the calibration epoch stays, so no picture of the file is asked for again.
+                headers.calibrated(filePath, calibrated);
+                rowsDirty = true;
+                resultsRedraw.schedule();
+                return true;
+            }
             if (message.type === 'entry-source-changed') {
                 const { filePath } = message as Extract<EntryPublication, { type: 'entry-source-changed' }>;
                 if (!filePaths.includes(filePath)) return true;

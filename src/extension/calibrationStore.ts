@@ -26,6 +26,8 @@ export interface CalibrationBulkEntry {
     unchanged?: () => Promise<boolean>;
     /** The recording's analysisRevision when the plan was confirmed: any write since (same values included) leaves it. */
     expectedRevision?: number;
+    /** The content the survey read of the file (checked unchanged by `unchanged`): what it holds now (#901). */
+    contentRead?: string;
 }
 
 export interface CalibrationBulkOutcome {
@@ -133,14 +135,15 @@ export class CalibrationStore {
     }
 
     /**
-     * A read of the file under `applied` (an analysis or a scan) named its content: remembered for {@link applies},
-     * and a stored calibration that names no content yet is bound to it ({@link bindContent}).
+     * A read of the file (an analysis or a scan, under `applied` or under no calibration) named its content:
+     * remembered for {@link applies} whether or not a calibration was sent, and a stored calibration that names no
+     * content yet is bound to it ({@link bindContent}) when it is the one applied.
      */
-    async contentRead(filePath: string, applied: CalibrationProfile, sourceContentId: string): Promise<void> {
+    async contentRead(filePath: string, applied: CalibrationProfile | undefined, sourceContentId: string): Promise<void> {
         const key = calibrationFileKey(filePath);
         const before = this.applies(key);
         this.readContent.set(key, sourceContentId);
-        await this.bindContent(key, applied, sourceContentId);
+        if (applied) await this.bindContent(key, applied, sourceContentId);
         if (this.applies(key) !== before) {
             for (const listener of this.appliedListeners) listener(key);
         }
@@ -356,6 +359,7 @@ export class CalibrationStore {
                     continue;
                 }
                 next[key] = cloneProfile(entry.next);
+                if (entry.contentRead) this.readContent.set(key, entry.contentRead);
                 written.push({ key, before: current ? cloneProfile(current) : undefined, after: cloneProfile(entry.next) });
                 outcome.written.push(entry.filePath);
             }
@@ -456,6 +460,8 @@ export class CalibrationStore {
         channelIndex: number,
         channel: ChannelCalibrationDefinition,
     ): Promise<void> {
+        // The values were confirmed for the content the track read: that is what the file holds now (#901).
+        if (channel.sourceContentId) this.readContent.set(calibrationFileKey(filePath), channel.sourceContentId);
         await this.persistProfile(filePath, (stored) => {
             const latest = profileForChannels(stored, channels);
             latest.channels[channelIndex] = channel;
