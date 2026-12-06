@@ -8,14 +8,16 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import file_version, source_dtype
-from services.calibration_profile import source_channel_peaks
+from services.analysis_engine import file_content_id, file_version, source_dtype
+from services.calibration_profile import ResolvedChannelCalibration, resolve_calibration_profile, source_channel_peaks
 from services.summary_index import (
     BAND_CENTRE_LIMIT,
     DEFAULT_DEFINITION,
+    LEVEL_TOLERANCE_DB,
     SummaryIndex,
     Target,
     exact_centre,
+    levels,
     summarize,
 )
 
@@ -224,3 +226,84 @@ def test_a_recording_with_a_nan_sample_is_a_failed_row_not_nan_answers(tmp_path:
     (row,) = index.rows()
     assert (row["status"], row["summary"]) == ("failed", None)
     assert "not finite" in row["reason"]
+
+
+def _calibration(factor: float, unit: str = "Pa", ref: float = 2e-5) -> ResolvedChannelCalibration:
+    return ResolvedChannelCalibration(0, "ch", "calibrated", "manual", factor, unit, ref)
+
+
+def _wandas_levels(file: Path, channel: int, calibration: ResolvedChannelCalibration | None, fmax: float):
+    """The levels wandas computes from the recording itself, calibrated first."""
+    frame = wd.read(file, dtype=source_dtype(file)).get_channel(channel)
+    if calibration is not None:
+        frame = frame.with_calibration({0: calibration.to_wandas()})
+    third = frame.noct_spectrum(fmin=25.0, fmax=fmax, n=3)
+    return (
+        {"A": float(frame.leq("A")[0]), "Z": float(frame.leq("Z")[0])},
+        [float(v) for v in np.asarray(third.dB).ravel()],
+        frame.channels[0].level_reference,
+    )
+
+
+@pytest.mark.parametrize("subtype", ["PCM_16", "PCM_24", "FLOAT"])
+@pytest.mark.parametrize("amplitude", [0.25, 1e-4])
+@pytest.mark.parametrize("factor", [None, 20.0, 1e-6, 1e6])
+def test_levels_from_a_row_are_the_levels_wandas_computes_from_the_calibrated_recording(
+    tmp_path: Path, subtype: str, amplitude: float, factor: float | None
+) -> None:
+    rng = np.random.default_rng(3)
+    noise = amplitude * rng.uniform(-1.0, 1.0, size=(16000, 2))
+    file = tmp_path / "noise.wav"
+    sf.write(file, noise, 16000, subtype=subtype)
+    calibration = None if factor is None else _calibration(factor)
+
+    made = levels(summarize(file, 1, DEFAULT_DEFINITION), calibration)
+    leq, bands, reference = _wandas_levels(file, 1, calibration, fmax=6300.0)
+
+    assert made["calibrated"] is (factor is not None)
+    assert (made["unit"], made["levelLabel"]) == (reference.reference_unit, reference.label)
+    for weighting, expected in leq.items():
+        assert abs(made["leq"][weighting] - expected) <= LEVEL_TOLERANCE_DB, weighting
+    assert len(made["bands"][0]["db"]) == len(bands)
+    assert max(abs(a - b) for a, b in zip(made["bands"][0]["db"], bands, strict=True)) <= LEVEL_TOLERANCE_DB
+
+
+@pytest.mark.parametrize("factor", [None, 20.0])
+def test_levels_of_a_silent_row_are_wandas_floor_whatever_the_factor(tmp_path: Path, factor: float | None) -> None:
+    file = tmp_path / "silent.wav"
+    sf.write(file, np.zeros((16000, 2)), 16000, subtype="PCM_16")
+    calibration = None if factor is None else _calibration(factor)
+
+    made = levels(summarize(file, 0, DEFAULT_DEFINITION), calibration)
+    leq, bands, _reference = _wandas_levels(file, 0, calibration, fmax=6300.0)
+
+    assert made["leq"] == leq
+    assert made["bands"][0]["db"] == bands
+
+
+def test_a_row_names_the_content_a_calibration_of_the_file_is_entered_for(tmp_path: Path) -> None:
+    file = _write(tmp_path / "a.wav")
+    summary = summarize(file, 0, DEFAULT_DEFINITION)
+
+    assert summary["contentId"] == file_content_id(file)
+    # The calibration the track screen stores for this content resolves for the row as it does for the track.
+    source = wd.read(file, dtype=source_dtype(file))
+    profile = {
+        "schemaVersion": 1,
+        "channels": [
+            {
+                "channelIndex": index,
+                "expectedLabel": label,
+                "status": "calibrated",
+                "source": "manual",
+                "factor": 20.0,
+                "unit": "Pa",
+                "referenceValue": 2e-5,
+                "sourceContentId": summary["contentId"] if index == 0 else "sha256:other",
+            }
+            for index, label in enumerate(summary["labels"])
+        ],
+    }
+    resolved = resolve_calibration_profile(profile, source, source_content_id=summary["contentId"])
+    assert levels(summary, resolved.channels[0])["calibrated"] is True
+    assert levels(summary, resolved.channels[1])["calibrated"] is False

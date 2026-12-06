@@ -29,11 +29,14 @@ from typing import TypedDict
 import numpy as np
 import wandas as wd
 
-from services.analysis_engine import file_version, source_dtype
-from services.calibration_profile import source_channel_peaks
+from services.analysis_engine import file_content_id, file_version, source_dtype
+from services.calibration_profile import ResolvedChannelCalibration, source_channel_peaks
 
-#: Bump when the table's columns change; a table of another version is not read.
-SCHEMA_VERSION = 1
+#: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
+#: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
+SCHEMA_VERSION = 2
+#: How far a level made from a stored row may be from the level wandas computes from the calibrated recording [dB].
+LEVEL_TOLERANCE_DB = 0.001
 #: ``noct_spectrum`` cannot design a band whose centre is above this share of the Nyquist frequency.
 BAND_CENTRE_LIMIT = 0.88
 
@@ -66,6 +69,8 @@ class Bands(TypedDict):
 
 
 class Summary(TypedDict):
+    #: What the file holds (``analysis_engine.file_content_id``): the content a stored calibration is entered for.
+    contentId: str
     durationS: float
     fs: int
     #: The unit, the level reference value and its label (``level_reference``) of the channel as read.
@@ -164,6 +169,7 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         # A NaN or inf sample makes every answer NaN; such a row could not be stored or sent as JSON.
         raise ValueError("the answers are not finite numbers (the recording holds NaN or inf samples)")
     return {
+        "contentId": file_content_id(Path(file)),
         "durationS": float(frame.duration),
         "fs": fs,
         "unit": frame.channels[0].unit,
@@ -173,6 +179,57 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         "peak": source_channel_peaks(frame)[0],
         "rms": rms,
         "bands": bands,
+    }
+
+
+class BandLevels(TypedDict):
+    n: int
+    freqs: list[float]
+    #: Each band's equivalent level [dB re ``Levels.levelLabel``].
+    db: list[float]
+
+
+class Levels(TypedDict):
+    """A row's answers as levels, in the channel's calibration when one applies."""
+
+    calibrated: bool
+    #: The linear unit the levels are of, and wandas' label of their reference ("dBFS", "dB SPL re 20 µPa").
+    unit: str
+    levelLabel: str
+    #: Equivalent level of the whole recording per weighting [dB].
+    leq: dict[str, float]
+    bands: list[BandLevels]
+
+
+def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = None) -> Levels:
+    """The row's levels, without reading the sound again.
+
+    A calibration is a constant factor, so the calibrated RMS is ``factor x`` the stored one, and wandas' own
+    ``LevelReference.to_level`` turns it into a level (its floor for silence included). The result equals the levels
+    wandas computes from the recording calibrated with ``with_calibration`` to within ``LEVEL_TOLERANCE_DB``
+    (test_summary_index.py). ``calibration`` is the channel as ``resolve_calibration_profile`` resolved it for the
+    file of this row's ``contentId``; None or an uncalibrated one gives the levels of the file as read.
+    """
+    applied = calibration is not None and calibration.status == "calibrated"
+    factor = calibration.factor if calibration is not None and applied else 1.0
+    reference = (
+        wd.LevelReference(calibration.reference_value, calibration.unit)
+        if calibration is not None and applied
+        else wd.LevelReference(summary["ref"], summary["unit"])
+    )
+
+    def level(rms: float) -> float:
+        return float(reference.to_level(factor * rms))
+
+    return {
+        "calibrated": applied,
+        "unit": reference.reference_unit,
+        "levelLabel": reference.label,
+        "leq": {weighting: level(rms) for weighting, rms in summary["rms"].items()},
+        "bands": [
+            {"n": band["n"], "freqs": band["freqs"], "db": [level(rms) for rms in band["rms"]]}
+            for band in summary["bands"]
+        ],
     }
 
 
