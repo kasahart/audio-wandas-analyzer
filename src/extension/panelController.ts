@@ -26,6 +26,7 @@ import type { ExportFlows } from './exportFlows';
 import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { RecordingClaim, RecordingHost } from './recordingHost';
+import { SummaryHost } from './summaryHost';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { PanelMessage } from '../shared/protocol/panelMessages';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../shared/session/comparisonSessionController';
@@ -64,7 +65,8 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'abandonRequests'
     | 'calibrationFor'
     | 'calibrationSurvey'
-    | 'record'> {}
+    | 'record'
+    | 'summary'> {}
 
 export interface PanelAnalysis {
     analyzeFiles: AnalysisOrchestrator['analyzeFiles'];
@@ -206,6 +208,8 @@ export class PanelController implements vscode.Disposable {
     private readonly watchers = new WeakMap<PanelSession<PanelHandle>, Map<string, vscode.Disposable>>();
     /** Each panel's recording (recordingHost.ts): a take still open when the panel closes is dropped. */
     private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
+    /** Each panel's summary table steps (summaryHost.ts): the update it started is asked after by its id. */
+    private readonly summaries = new WeakMap<PanelSession<PanelHandle>, SummaryHost>();
     /** The backend records one take at a time, for one panel (recordingHost.ts). */
     private readonly recordingClaim = new RecordingClaim();
 
@@ -544,6 +548,7 @@ export class PanelController implements vscode.Disposable {
             },
             panelReady: (message) => this.handlePanelReady(session, message),
             recording: (message) => this.recordingOf(session).handle(message),
+            summary: (message) => this.summaryOf(session).handle(message),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {
@@ -621,6 +626,27 @@ export class PanelController implements vscode.Disposable {
         }, this.recordingClaim);
         this.recordings.set(session, recording);
         return recording;
+    }
+
+    private summaryOf(session: PanelSession<PanelHandle>): SummaryHost {
+        let summary = this.summaries.get(session);
+        if (summary) return summary;
+        summary = new SummaryHost({
+            backend: this.backend,
+            folder: () => session.directorySelection?.rootPath,
+            files: () => session.directorySelection?.allFilePaths ?? [],
+            storage: async () => {
+                const base = this.context.storageUri ?? this.context.globalStorageUri;
+                if (!base) return undefined;
+                const folder = path.join(base.fsPath, 'summary');
+                await fs.mkdir(folder, { recursive: true });
+                return folder;
+            },
+            calibration: (filePath) => this.calibration.profile(filePath),
+            words: () => ({ noFolder: this.strings().summaryNoFolder, noStorage: this.strings().summaryNoStorage }),
+        });
+        this.summaries.set(session, summary);
+        return summary;
     }
 
     /** The webview names files by path; only the ones this panel listed or shows may reach the disk or the backend. */

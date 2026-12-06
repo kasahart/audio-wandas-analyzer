@@ -169,6 +169,7 @@ export const BACKEND_COMMANDS = [
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
 /** The recording steps (VS Code only: the browser version records in the page). */
 export type RecordCommand = Extract<BackendCommand, `record-${string}`>;
+export type SummaryCommand = Extract<BackendCommand, `summary-${string}`>;
 export type BackendPayload<K extends BackendCommand> = BackendCommandMap[K]['payload'];
 export type BackendResult<K extends BackendCommand> = BackendCommandMap[K]['result'];
 export type BackendRequest<K extends BackendCommand> = { cmd: K; requestId: string } & BackendPayload<K>;

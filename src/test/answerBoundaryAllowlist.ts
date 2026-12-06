@@ -72,6 +72,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/comparisonRuntime.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
     'src/extension/panelController.ts#recordings': notAnswer('each panel\'s recording host, so a take still open is dropped when its panel closes'),
+    'src/extension/panelController.ts#summaries': notAnswer('each panel\'s summary host, which remembers the id of the update that panel started'),
     'src/webview/runtime/browserCapture.ts#chunks': notAnswer('the microphone samples of the take being recorded, before they become its WAV file'),
     'src/webview/panels/ComparisonPanel.ts#testSnapshotsByActionId': notAnswer('test bridge snapshots by action id'),
     'src/webview/panels/ComparisonPanel.ts#resultsByPanel': unmigrated('host side: the analysis results each panel was last sent, to send again on reload'),

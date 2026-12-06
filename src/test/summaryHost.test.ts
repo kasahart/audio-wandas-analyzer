@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import type { SummaryCommand } from '../shared/protocol/backendProtocol';
+import { isSummaryRequestMessage } from '../shared/protocol/summaryMessages';
+import { parsePanelMessage } from '../shared/protocol/panelMessages';
+import { getStrings } from '../shared/i18n/strings';
+import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
+import { nameBelow, SummaryHost, summaryIndexName, type SummaryHostDeps } from '../extension/summaryHost';
+
+const FIX = 'Fix: src/extension/summaryHost.ts';
+const FOLDER = path.resolve('/data/plant');
+const STORAGE = path.resolve('/storage/summary');
+const STATUS = { buildId: 'b1', total: 2, done: 0, failed: 0, running: true, stopped: false, error: '' };
+
+/** The extension's side of the summary table over a stand-in backend: what it asks Python, in whose name. */
+function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[] } = {}) {
+    const asked: Array<{ command: SummaryCommand; payload: Record<string, unknown> }> = [];
+    const deps: SummaryHostDeps = {
+        backend: {
+            summary: (async (command: SummaryCommand, payload: Record<string, unknown>) => {
+                asked.push({ command, payload });
+                switch (command) {
+                    case 'summary-plan': return { new: 2, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null, jobs: 4 };
+                    case 'summary-start': case 'summary-status': return STATUS;
+                    case 'summary-stop': return { ...STATUS, running: false, stopped: true };
+                    case 'summary-trend': return { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+                    default: throw new Error(`not asked by the host: ${command}`);
+                }
+            }) as SummaryHostDeps['backend']['summary'],
+        },
+        folder: () => (options.folder === null ? undefined : options.folder ?? FOLDER),
+        files: () => options.files ?? [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'line2', 'b.wav')],
+        storage: async () => (options.storage === null ? undefined : options.storage ?? STORAGE),
+        calibration: filePath => ((options.calibrated ?? []).includes(filePath) ? { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } as never : undefined),
+        words: () => ({ noFolder: 'no folder', noStorage: 'no storage' }),
+    };
+    return { summary: new SummaryHost(deps), asked };
+}
+const ask = (op: 'plan' | 'start' | 'status' | 'stop' | 'trend') => ({ type: 'summary', requestId: op, op }) as const;
+
+test('a plan and an update name the folder, its recordings below it and the folder\'s own table file', async () => {
+    const h = host();
+    await h.summary.handle(ask('plan'));
+    await h.summary.handle(ask('start'));
+    const expected = { indexPath: path.join(STORAGE, summaryIndexName(FOLDER)), root: FOLDER, files: ['a.wav', 'line2/b.wav'] };
+    assert.deepEqual(h.asked, [{ command: 'summary-plan', payload: expected }, { command: 'summary-start', payload: expected }], FIX);
+    assert.notEqual(summaryIndexName(FOLDER), summaryIndexName(path.join(FOLDER, 'line2')), 'two folders never share a table');
+    assert.match(summaryIndexName(FOLDER), /^[0-9a-f]{24}\.sqlite$/u);
+});
+
+test('a recording outside the folder is never named to the backend', async () => {
+    const h = host({ files: [path.join(FOLDER, 'a.wav'), path.resolve('/elsewhere/c.wav'), FOLDER] });
+    await h.summary.handle(ask('plan'));
+    assert.deepEqual(h.asked[0].payload['files'], ['a.wav'], FIX);
+    assert.equal(nameBelow(FOLDER, path.join(FOLDER, '..', 'plant2', 'x.wav')), undefined);
+});
+
+test('status and stop ask after the update this panel started, and say there is none before one was', async () => {
+    const h = host();
+    assert.deepEqual(await h.summary.handle(ask('status')), {});
+    assert.deepEqual(await h.summary.handle(ask('stop')), {});
+    assert.deepEqual(h.asked, [], 'no update: nothing to ask the backend');
+    await h.summary.handle(ask('start'));
+    assert.deepEqual(await h.summary.handle(ask('status')), { build: STATUS });
+    await h.summary.handle(ask('stop'));
+    assert.deepEqual(h.asked.slice(1), [{ command: 'summary-status', payload: { buildId: 'b1' } }, { command: 'summary-stop', payload: { buildId: 'b1' } }], FIX);
+});
+
+test('the trend is asked with each calibrated recording\'s calibration under its name in the table; an uncalibrated one is not named', async () => {
+    const h = host({ calibrated: [path.join(FOLDER, 'line2', 'b.wav')] });
+    await h.summary.handle(ask('trend'));
+    assert.deepEqual(h.asked, [{ command: 'summary-trend', payload: {
+        indexPath: path.join(STORAGE, summaryIndexName(FOLDER)),
+        calibrations: [{ path: 'line2/b.wav', profile: { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } }],
+    } }], FIX);
+});
+
+test('with no folder open, or nowhere to keep the table, the step fails in words and the backend is not asked', async () => {
+    const none = host({ folder: null });
+    await assert.rejects(none.summary.handle(ask('plan')), /no folder/u);
+    const nowhere = host({ storage: null });
+    await assert.rejects(nowhere.summary.handle(ask('trend')), /no storage/u);
+    assert.deepEqual([...none.asked, ...nowhere.asked], []);
+});
+
+test('a summary request names a step and nothing else: no path comes from the webview', () => {
+    assert.ok(isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'plan' }));
+    assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'rows' }));
+    assert.ok(!isSummaryRequestMessage({ type: 'summary', op: 'plan' }));
+    assert.deepEqual(parsePanelMessage({ type: 'summary', requestId: 'r', op: 'trend' }), { type: 'summary', requestId: 'r', op: 'trend' });
+});
+
+test('every summary step gets one reply: the host\'s value, its failure in words, or that this host keeps no summary', async () => {
+    const published: SessionPublication[] = [];
+    const ports = (summary?: ComparisonSessionPorts['summary']) => ({
+        strings: getStrings('en'),
+        scope: () => ({ isCurrent: () => true, canPublish: () => true }),
+        publish: (message: SessionPublication) => { published.push(message); },
+        unsupported: () => undefined,
+        showError: () => undefined,
+        summary,
+    }) as unknown as ComparisonSessionPorts;
+    await new ComparisonSessionController(ports(async () => ({}))).dispatch({ type: 'summary', requestId: 'a', op: 'status' });
+    await new ComparisonSessionController(ports(async () => { throw new Error('no folder'); })).dispatch({ type: 'summary', requestId: 'b', op: 'plan' });
+    await new ComparisonSessionController(ports()).dispatch({ type: 'summary', requestId: 'c', op: 'trend' });
+    assert.deepEqual(published, [
+        { type: 'summary-result', requestId: 'a', value: {} },
+        { type: 'summary-result', requestId: 'b', error: 'no folder' },
+        { type: 'summary-result', requestId: 'c', error: 'The summary table is not available here' },
+    ], 'Fix: ComparisonSessionController.summary always publishes a summary-result');
+});

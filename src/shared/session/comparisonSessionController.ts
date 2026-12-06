@@ -11,6 +11,7 @@ import { backendErrorCode, userErrorText, type CalibrationRequestContext, type E
 import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
+import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../protocol/summaryMessages';
 import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
 
@@ -29,7 +30,8 @@ export type SessionPublication =
     | EntryProbePublication
     | ComparePublication
     | FigureResultMessage
-    | RecordingResultMessage;
+    | RecordingResultMessage
+    | SummaryResultMessage;
 
 export type PairSpectrumPublication =
     /** The pair figure's answers kept by key (asked by a `request-pair-spectrum`); a failure is a `pair-spectrum-error`. */
@@ -113,6 +115,11 @@ export interface ComparisonSessionPorts {
      * page and never sends these). Throws with a sentence for the person when the step fails.
      */
     recording?(message: RecordingRequestMessage): Promise<RecordingValues[RecordingRequestMessage['op']]>;
+    /**
+     * One step of the folder's summary table (the VS Code version keeps one through the backend; the Web version has
+     * none). Throws with a sentence for the person when the step fails.
+     */
+    summary?(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]>;
 }
 
 // Synchronous ports keep the message pipeline synchronous: a host that stores settings in memory and
@@ -233,6 +240,7 @@ export class ComparisonSessionController {
                     else this.ports.unsupported(message.type);
                     return;
                 case 'recording': await this.recording(message); return;
+                case 'summary': await this.summary(message); return;
             }
         } catch (error) {
             if (scope.isCurrent()) this.ports.showError(this.reasonOf(error));
@@ -251,6 +259,24 @@ export class ComparisonSessionController {
                 reply = { type: 'recording-result', requestId, value: await this.ports.recording(message) };
             } catch (error) {
                 reply = { type: 'recording-result', requestId, error: this.reasonOf(error) };
+            }
+        }
+        const pending = this.ports.publish(reply);
+        if (thenable(pending)) await pending;
+    }
+
+    /** A summary step always gets its reply, so the trend view never waits for nothing. */
+    private async summary(message: SummaryRequestMessage): Promise<void> {
+        const { requestId } = message;
+        let reply: SummaryResultMessage;
+        if (!this.ports.summary) {
+            this.ports.unsupported(message.type);
+            reply = { type: 'summary-result', requestId, error: 'The summary table is not available here' };
+        } else {
+            try {
+                reply = { type: 'summary-result', requestId, value: await this.ports.summary(message) };
+            } catch (error) {
+                reply = { type: 'summary-result', requestId, error: this.reasonOf(error) };
             }
         }
         const pending = this.ports.publish(reply);
