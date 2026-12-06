@@ -203,8 +203,9 @@ _RECORDING_LANE = frozenset({"<recording>"})
 _LIVE_LANE = frozenset({"<recording-live>"})
 
 
-# The summary table's steps (services/summary_builds.py) run in the order sent, on a lane of their own: counting
-# stats many files and the update itself runs on its own thread, so neither waits for a track's analysis.
+# The summary table's steps (services/summary_builds.py) run in the order sent on a worker of their own (serve):
+# counting stats many files and the update itself runs on its own thread, so its progress and its stop never wait for
+# a track's analysis, however few workers the machine gives the analyses.
 _SUMMARY_LANE = frozenset({"<summary>"})
 
 
@@ -321,6 +322,9 @@ def main(
     # A recording's steps have a worker of their own: the bar's clock, meter and Stop never wait for an analysis or
     # for the strip's STFT (record-live), however few workers the machine gives the analyses (one on two cores).
     recording = _Lanes(1)
+    # So do the summary table's: an update computes on its own thread, and its progress and Stop must not wait either.
+    summary = _Lanes(1)
+    own_workers = {_RECORDING_LANE: recording, _SUMMARY_LANE: summary}
     perf_log("startup_ready", _PROCESS_STARTED)
     _emit({"type": "ready"})
     try:
@@ -337,6 +341,7 @@ def main(
                 if isinstance(parsed, dict) and parsed.get("cmd") == "cancel":
                     lanes.cancel(_cancelled_ids(parsed))
                     recording.cancel(_cancelled_ids(parsed))
+                    summary.cancel(_cancelled_ids(parsed))
                     continue
                 if isinstance(parsed, dict) and isinstance(parsed.get("requestId"), str):
                     request_id = parsed["requestId"]
@@ -345,7 +350,7 @@ def main(
             except Exception as error:
                 _emit({"requestId": request_id, "error": error_payload(error)}, ensure_ascii=True)
                 continue
-            (recording if request_lanes == _RECORDING_LANE else lanes).submit(
+            own_workers.get(request_lanes, lanes).submit(
                 request_id,
                 request_lanes,
                 lambda job, command=command: _run(command, job, active_service),
@@ -353,6 +358,7 @@ def main(
                 interactive=command["cmd"] in _INTERACTIVE_COMMANDS,
             )
     finally:
+        summary.close(drain=drain)
         recording.close(drain=drain)
         lanes.close(drain=drain)
 
