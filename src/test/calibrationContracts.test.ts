@@ -92,6 +92,14 @@ test('calibration badges summarize the channel calibration and raw clipping', ()
     assert.deepEqual(calibrationSummary([channel({ measurement: measurement('Pa') })], STR), { text: 'CAL: Pa', title: 'Pa; factor 2; dB SPL re 20 µPa' });
     assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') }), channel({ measurement: measurement('m/s^2') })], STR).text, 'CAL');
     assert.deepEqual(calibrationSummary([channel({ measurement: measurement('Pa') })], getStrings('ja')), { text: 'CAL: Pa', title: 'Pa; 係数 2; dB SPL re 20 µPa' });
+    const setAside = { calibrationStatus: 'uncalibrated' as const, calibrationSource: 'manual' as const, factor: 1, linearUnit: 'FS',
+        referenceValue: 1, referenceUnit: 'FS', levelUnit: 'dBFS', levelReferenceLabel: 'dBFS', calibrationSourceChanged: true };
+    const changed = calibrationSummary([channel({ measurement: setAside }), channel({ measurement: measurement('Pa') })], STR);
+    assert.equal(changed.text, 'PARTIAL !', 'Rule: a stored calibration set aside because the file content changed is said on the track row (#913). Fix: calibrationSummary in calibrationDecorations.ts must append " !" when any channel has measurement.calibrationSourceChanged');
+    assert.match(changed.title, /^Calibration of 1 channel\(s\) not applied: the file's content changed/, 'the hint names how many channels were set aside');
+    assert.equal(changed.sourceChanged, true);
+    assert.match(calibrationBadgeHtml([channel({ measurement: setAside })], getStrings('ja')), /class="calibration-badge is-source-changed"[^>]*data-hint="1 チャンネルの校正を当てていません/);
+    assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') })], STR).sourceChanged, undefined, 'an applied calibration has no mark');
     assert.equal(isClipped([channel({ clipped: false, rawPeakFullScale: 1 })]), false, 'the backend clip flag wins');
     assert.equal(isClipped([channel({ clipped: null, rawPeakFullScale: 1.41, peakAbsolute: 1.41 })]), false, 'a source without a full scale (CSV) never clips');
     assert.equal(isClipped([channel({ rawPeakFullScale: 0.99 })]), true);

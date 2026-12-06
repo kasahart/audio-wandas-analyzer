@@ -9,12 +9,14 @@ import type { ComparisonTrackState } from './types';
 interface CalibrationSummary {
     text: string;
     title: string;
+    /** A stored calibration of a channel is not applied: the file's content changed since it was entered. */
+    sourceChanged?: boolean;
 }
 
 type Channel = ChannelSummary | null | undefined;
 
 type CalibrationButtonStrings = Pick<UiStrings, 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria'>;
-export type CalibrationBadgeStrings = Pick<UiStrings, 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel'>;
+export type CalibrationBadgeStrings = Pick<UiStrings, 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
 
 function measurementFor(channel: Channel) {
     return channel && channel.measurement ? channel.measurement : null;
@@ -39,7 +41,22 @@ export function channelMetricSummaryHtml(channel: Channel, peakLabel: string): s
     return '<span>' + escapeHtml(peakText(channel, peakLabel) ?? peakLabel + ' ' + peakDb) + '</span>';
 }
 
+/**
+ * The track's calibration as its badge says it. A channel whose stored calibration was set aside because the file's
+ * content changed since it was entered (#895, the backend's `calibrationSourceChanged`) marks the badge with "!" and
+ * the hint says why and how to calibrate again (#913).
+ */
 export function calibrationSummary(channels: Channel[], strings: CalibrationBadgeStrings): CalibrationSummary {
+    const applied = appliedCalibrationSummary(channels, strings);
+    const setAside = channels.filter(channel => measurementFor(channel)?.calibrationSourceChanged).length;
+    return setAside === 0 ? applied : {
+        text: applied.text + ' !',
+        title: strings.calibrationBadgeSourceChangedHint.replace('{n}', String(setAside)) + ' | ' + applied.title,
+        sourceChanged: true,
+    };
+}
+
+function appliedCalibrationSummary(channels: Channel[], strings: CalibrationBadgeStrings): CalibrationSummary {
     const calibrated = channels.flatMap(channel => {
         const measurement = measurementFor(channel);
         return measurement?.calibrationStatus === 'calibrated' ? [measurement] : [];
@@ -75,6 +92,7 @@ export function isClipped(channels: Channel[]): boolean {
 
 const CALIBRATION_STYLES = [
     '.calibration-badge{display:inline-block;border:1px solid var(--line);border-radius:2px;padding:0 3px;margin-left:3px;font-size:8px;font-weight:700;color:var(--accent);white-space:nowrap}',
+    '.calibration-badge.is-source-changed{border-style:dashed}',
     '.calibration-overlay-warning{position:absolute;inset:6px 10px;z-index:4;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;background:var(--track-bg);color:var(--muted);font-size:11px;border:1px dashed var(--line);border-radius:4px}',
 ].join('');
 
@@ -88,7 +106,7 @@ export function ensureCalibrationStyles(document: Document): void {
 
 export function calibrationBadgeHtml(channels: Channel[], strings: CalibrationBadgeStrings): string {
     const summary = calibrationSummary(channels, strings);
-    return '<span class="calibration-badge"' + hintAttr(summary.title) + '>' + escapeHtml(summary.text) + '</span>';
+    return '<span class="calibration-badge' + (summary.sourceChanged ? ' is-source-changed' : '') + '"' + hintAttr(summary.title) + '>' + escapeHtml(summary.text) + '</span>';
 }
 
 // The button has no listener of its own: the runtime's click delegation posts calibrationRequest().
