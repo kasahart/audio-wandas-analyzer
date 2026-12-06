@@ -16,6 +16,12 @@
  * A channel with no kept answer (its answer is on its way, failed, or its cursor is past the recording's end) has no
  * line here: the screen leaves it out of `lines`. While an answer is on its way the screen shows the spec it showed
  * last (the Figure keeps its last picture).
+ *
+ * The harmonic lines (高調波の目安線) are of a point the user clicked on one line: the spec names that line and the
+ * frequency they start from, on the line's lane, and the figure service places a line at each whole multiple; with
+ * the line gone from the figure, there are none. Where they start from is the click's (harmonicsAfterClick): the
+ * line's peak mark beside the place clicked (wandas found the peaks; the figure service marked them), or the place
+ * itself. Nothing is computed of the spectrum here.
  */
 import type { FigureKey, FigureLane, FigureSpec } from '../figure/index';
 
@@ -37,6 +43,55 @@ export interface CursorSpectrumLine {
     readonly calibrated: boolean;
 }
 
+/** What the harmonic lines are of: the line clicked (its id) and the frequency they start from (Hz). */
+export interface CursorHarmonics {
+    readonly line: string;
+    readonly at: number;
+}
+
+/**
+ * How near a peak's mark, or the harmonic lines' first line, a click is to be taken as on it: this share of the range
+ * shown across (on a log axis, of its logarithm). About 12 px of a plot 600 px wide.
+ */
+export const HARMONICS_CLICK_REACH = 0.02;
+
+/** What a click on a line sees of the picture on show. */
+export interface HarmonicsClick {
+    /** The line clicked and the frequency of its point read (Hz). */
+    readonly line: string;
+    readonly x: number;
+    /** The range shown across, and whether its axis is a log axis. */
+    readonly range: readonly [number, number];
+    readonly log: boolean;
+    /** The frequencies of the peak marks on the line clicked (the figure service's guide lines of it). */
+    readonly peaks: readonly number[];
+}
+
+/**
+ * The harmonic lines after a click on a line's point. A click on the first of the lines shown (on their own line)
+ * takes them away. Any other click starts them from the line's peak mark beside the place clicked, and where none is
+ * beside it from the place itself. Which mark is beside a click is the screen's, as which button a click is on: the
+ * marks' frequencies are the figure service's, and none is found here.
+ */
+export const harmonicsAfterClick = (now: CursorHarmonics | null, click: HarmonicsClick): CursorHarmonics | null => {
+    if (!(click.x > 0)) return now;
+    const low = Math.min(...click.range), high = Math.max(...click.range);
+    const apart = (one: number, other: number): number => {
+        if (!(high > low)) return Infinity;
+        if (!click.log) return Math.abs(one - other) / (high - low);
+        return one > 0 && other > 0 && low > 0 ? Math.abs(Math.log(one / other)) / Math.log(high / low) : Infinity;
+    };
+    if (now && now.line === click.line && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
+    const beside = click.peaks.reduce<number | null>((best, peak) => (best === null || apart(click.x, peak) < apart(click.x, best) ? peak : best), null);
+    return { line: click.line, at: beside !== null && apart(click.x, beside) <= HARMONICS_CLICK_REACH ? beside : click.x };
+};
+
+/** The multiple a guide line is of the harmonic lines' first (1: the first itself); null for any other guide. */
+export const harmonicOf = (guide: { readonly id?: string }): number | null => {
+    const found = /^harmonic:(\d+)$/u.exec(guide.id ?? '');
+    return found ? Number(found[1]) : null;
+};
+
 /** A line's id: the track (its id, the same while the track lives) and the channel's index from 0. */
 export const cursorLineId = (track: string, channel: number): string => `${track}:${channel}`;
 /** The track and channel a line id names; null for any other id. */
@@ -54,7 +109,7 @@ export const cursorLane = (at: number): string => (at === 0 ? CURSOR_LANE : `${C
 const levelName = (level: CursorLevel): string => JSON.stringify([level.unit, level.ref, level.label]);
 
 /** The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). */
-export const cursorSpectrum = (lines: readonly CursorSpectrumLine[]): FigureSpec | null => {
+export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null): FigureSpec | null => {
     if (!lines.length) return null;
     const groups = new Map<string, CursorSpectrumLine[]>();
     for (const line of lines) {
@@ -67,6 +122,7 @@ export const cursorSpectrum = (lines: readonly CursorSpectrumLine[]): FigureSpec
         kind: 'lines' as const,
         lines: group.map(line => ({ id: line.id, of: { key: line.key } })),
         ...(own ? { axis: 'own' as const } : {}),
+        ...(harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
     }));
     // Each key once: two tracks of one file at one place name the same kept answer.
     const keys = new Map<string, FigureKey>();

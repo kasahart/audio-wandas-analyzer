@@ -717,6 +717,14 @@ DEFINITIONS: dict[str, Schema] = {
                     "out": {"type": "array", "items": {"type": "integer", "minimum": 0}},
                 },
             },
+            # A lines lane's harmonic lines: the line the user picked a point of (one of the lane's lines of a key)
+            # and the place across they start from. The figure service makes a guide line at each whole multiple of
+            # it (figures/spec.py HarmonicsSpec).
+            "harmonics": {
+                "type": "object",
+                "required": ["line", "at"],
+                "properties": {"line": {"type": "string"}, "at": _NUMBER},
+            },
         },
     },
     # A number column of the user's table as answers/ hands it: a value per table row (null: left blank).
@@ -1003,7 +1011,9 @@ DEFINITIONS: dict[str, Schema] = {
         },
     },
     # ``id`` names a guide for the screen (a trigger's level: ``threshold``; an event's firing: ``event:<number>``);
-    # ``out``: its event is left out.
+    # ``out``: its event is left out. A lines lane's: a harmonic line (``harmonic:<multiple>``; ``line``: the line it
+    # is of), and the mark on a peak of one of its lines (``peak:<line>:<number>``), which is at a point: ``up`` is
+    # its value, ``line`` its line.
     "FigureGuide": {
         "type": "object",
         "required": ["axis", "at"],
@@ -1012,6 +1022,8 @@ DEFINITIONS: dict[str, Schema] = {
             "at": _NUMBER,
             "id": {"type": "string"},
             "out": {"type": "boolean"},
+            "up": _NUMBER,
+            "line": {"type": "string"},
         },
     },
     # ``picture`` carries the picture; ``too-large`` refused before computing (over the process's budget alone);

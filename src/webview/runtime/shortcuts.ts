@@ -41,6 +41,7 @@ export const LANE_KEYS: readonly KeyRow<GlobalShortcutAction>[] = [
     { shortcut: 'Shift+Drag', labelKey: 'helpRowShiftDrag' },
     { shortcut: 'Double-click (resize edge)', labelKey: 'helpRowDoubleClickEdge' },
     { shortcut: 'Arrows (resize edge)', labelKey: 'helpRowResizeKeys' },
+    { shortcut: 'Click (on a line of the cursor spectrum)', shortcutKey: 'helpRowHarmonicsKey', labelKey: 'helpRowHarmonics' },
 ];
 
 export const ENTRY_KEYS: readonly KeyRow<EntryKeyAction>[] = [

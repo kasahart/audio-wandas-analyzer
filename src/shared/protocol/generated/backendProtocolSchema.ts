@@ -1342,6 +1342,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         }
                     },
                     "additionalProperties": false
+                },
+                "harmonics": {
+                    "type": "object",
+                    "required": [
+                        "line",
+                        "at"
+                    ],
+                    "properties": {
+                        "line": {
+                            "type": "string"
+                        },
+                        "at": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -2233,6 +2249,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "out": {
                     "type": "boolean"
+                },
+                "up": {
+                    "type": "number"
+                },
+                "line": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -3771,6 +3793,10 @@ export interface FigureLane {
     duration: number;
     out?: number[];
 };
+    harmonics?: {
+    line: string;
+    at: number;
+};
 }
 
 export interface FigureColumn {
@@ -3944,6 +3970,8 @@ export interface FigureGuide {
     at: number;
     id?: string;
     out?: boolean;
+    up?: number;
+    line?: string;
 }
 
 export interface FigureDrawResult {

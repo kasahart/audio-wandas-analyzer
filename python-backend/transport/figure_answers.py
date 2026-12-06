@@ -122,6 +122,7 @@ def line_answer_of(key: str, line: LineData) -> Answer | None:
         x_scale=line.x_scale,
         x_limits=line.x_limits,
         nbytes=line.nbytes,
+        peaks=line.peaks,
         channels=1,
         x_kind=line.x_kind,
         unit=line.unit,

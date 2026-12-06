@@ -40,9 +40,9 @@ class LanePlan:
     x_scale: Literal["log", "linear"]
     range: ConfirmedRange | None
     lines: tuple[LinePlan, ...]
-    #: 目安の線 (guide lines): (axis, place) of lines drawn at a place of one axis and never read (a trigger's firing
-    #: times and threshold). The spectrum overlay has none.
-    guides: tuple[tuple[Literal["x", "y"], float], ...] = ()
+    #: 目安の線 (guide lines), drawn and never read: the marks on its lines' peaks and the harmonic lines the spec
+    #: asks for (the cursor spectrum's). The spectrum overlay has none.
+    guides: tuple[Guide, ...] = ()
     #: The confirmed range with nothing specified (the whole axes of these answers): what the Figure takes a range
     #: typed or a zoom as a part of. Always this picture's own, so a picture of new answers never keeps an old one.
     whole: ConfirmedRange | None = None
@@ -79,12 +79,27 @@ class BandLine:
 @dataclass(frozen=True)
 class Guide:
     """One guide line (目安の線): at a place of one axis, drawn and never read. ``id`` names it for the screen (a
-    trigger's level: ``threshold``; an event's firing: ``event:<number>``); ``out``: its event is left out."""
+    trigger's level: ``threshold``; an event's firing: ``event:<number>``; a harmonic line: ``harmonic:<multiple>``;
+    a peak's mark: ``peak:<line>:<number>``); ``out``: its event is left out. A peak's mark is at a point, not along
+    the lane: ``up`` is the point's value and ``line`` the line it is on (of a harmonic line: the line it is of)."""
 
     axis: Literal["x", "y"]
     at: float
     id: str
     out: bool = False
+    up: float | None = None
+    line: str | None = None
+
+
+def guide_json(guide: Guide) -> dict[str, Any]:
+    return {
+        "axis": guide.axis,
+        "at": float(guide.at),
+        "id": guide.id,
+        **({"out": True} if guide.out else {}),
+        **({"up": float(guide.up)} if guide.up is not None else {}),
+        **({"line": guide.line} if guide.line is not None else {}),
+    }
 
 
 @dataclass(frozen=True)
@@ -335,10 +350,7 @@ def _band_lane(lane: BandPlan, calibration: str, width: float, ahead: float = 0.
         "kind": "band",
         "axis": band_axis_json(lane, calibration),
         "lines": lines,
-        "guides": [
-            {"axis": guide.axis, "at": guide.at, "id": guide.id, **({"out": True} if guide.out else {})}
-            for guide in lane.guides
-        ],
+        "guides": [guide_json(guide) for guide in lane.guides],
         **({"spans": [{"start": start, "end": end} for start, end in lane.spans]} if lane.events is not None else {}),
         **(
             {
@@ -474,7 +486,7 @@ def assemble(
             "id": lane.id,
             "axis": axis_json(lane, found.calibration_of(lane.id)),
             "lines": lines,
-            "guides": [{"axis": axis, "at": float(at)} for axis, at in lane.guides],
+            "guides": [guide_json(guide) for guide in lane.guides],
         }
         if lane.range is not None:
             out["range"] = {

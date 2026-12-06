@@ -135,7 +135,7 @@ export interface FigurePick {
 export interface FigurePlacedLane {
     id: string;
     frame: { left: number; top: number; width: number; height: number };
-    guides: Array<{ axis: 'x' | 'y'; at: number; px: number; id?: string; out?: boolean }>;
+    guides: Array<{ axis: 'x' | 'y'; at: number; px: number; id?: string; out?: boolean; up?: number; upPx?: number; line?: string }>;
     /** `missing`: no events' answer is held, and why (the counts are of nothing then). */
     events?: { used: number; total: number; missing?: 'pending' | 'stale' | 'failed' | 'evicted' | 'too-large' };
 }
@@ -255,7 +255,7 @@ export interface FigureOptions {
      * among the tracks), named in every Δ's words as `{n}` of `deltaPair` (#848). Slot 1 where none is given.
      */
     deltaSlot?: () => number | undefined;
-    /** What is written at a guide line (a trigger's level: its value and unit, the screen's words); nothing by default. */
+    /** What is written at a guide line (a trigger's level: its value and unit; a harmonic line: its multiple; the screen's words); nothing by default. */
     guideLabel?: (lane: string, guide: { axis: 'x' | 'y'; at: number; id?: string }) => string | undefined;
     /** The name of a bins lane's axis across: its table column's, the user's own words (its key by default). */
     columnName?: (column: string) => string;
@@ -397,7 +397,7 @@ export interface FigureInspection {
         /** A bins lane's heading: its group's name and how many rows with a number it holds (the picture's n), as written. */
         tag?: string;
         /** 目安の線 (guide lines) as drawn: the axis, the place on it and where (px across for x, up for y). Never read. */
-        guides: Array<{ axis: 'x' | 'y'; at: number; px: number; id?: string; out?: boolean }>;
+        guides: Array<{ axis: 'x' | 'y'; at: number; px: number; id?: string; out?: boolean; up?: number; upPx?: number; line?: string }>;
         /** The stretches a trigger's events used were cut over, as shaded (px across, inside the frame); absent on any other lane. */
         spans?: Array<{ start: number; end: number; left: number; right: number }>;
         /** How many of the trigger's events are used, of how many (the service's count); absent on any other lane. */
@@ -503,6 +503,8 @@ export function tickNameAt(px: number, frame: Box, above: Box | undefined, below
 }
 const ROLE_COLOURS: Record<string, string> = { base: '#9aa0a6', compare1: '#e8710a', compare2: '#1a73e8', compare3: '#188038' };
 const OTHER_COLOUR = '#7f7f7f';
+/** How wide and high the arrowhead over a peak's mark is (目安の線 at a point). */
+const PEAK_MARK_PX = 6;
 
 /** Whose a lane is (an image's recording, a recording's own lane of lines): its name on a dark tag in the lane's corner, with its colour. */
 function paintLaneTitle(ctx: CanvasRenderingContext2D, frame: { left: number; top: number; width: number }, title: string, colour: string): void {
@@ -1017,7 +1019,7 @@ export function createFigure(options: FigureOptions): Figure {
                     ...(options.acrossGrid ? { grid: gridOf(lane.frame) } : {}),
                     ...(lane.lane.bins ? { bins: placeBins(lane.lane.bins, lane.frame, lane.x, lane.y), tag: binsTag(lane.lane, lane.lane.bins) } : {}),
                     order: order.map(line => line.id),
-                    guides: lane.lane.guides.map(guide => ({ ...guide, px: guide.axis === 'x' ? xPx(lane, guide.at) : lane.y.yOf(guide.at) })),
+                    guides: lane.lane.guides.map(guide => ({ ...guide, px: guide.axis === 'x' ? xPx(lane, guide.at) : lane.y.yOf(guide.at), ...(guide.up !== undefined ? { upPx: lane.y.yOf(guide.up) } : {}) })),
                     ...(lane.lane.spans ? { spans: lane.lane.spans.map(span => ({ ...span, left: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.start))), right: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.end))) })) } : {}),
                     ...(lane.lane.events ? { events: lane.lane.events } : {}),
                     lines: order.map(line => ({ id: line.id, ...styleOf(line, order.length > 1 && mark?.lane === lane.id && mark.line === line.id), ...(lineUnderOf(lane, line) ? { under: lineUnderOf(lane, line)?.spans } : {}), points: line.xs.map((x, at) => { const value = line.values[at]; return value === null || value === undefined ? null : [xPx(lane, x), lane.y.yOf(value)] as [number, number]; }),
@@ -1497,12 +1499,35 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.save();
             ctx.lineWidth = 1;
             for (const guide of lane.guides) {
+                if (guide.upPx !== undefined) {
+                    // A mark at a point (a peak of a line): a small arrowhead over it, in its line's colour.
+                    if (guide.upPx < frame.top || guide.upPx > frame.top + frame.height) continue;
+                    const tip = Math.max(frame.top + PEAK_MARK_PX, guide.upPx - 3);
+                    ctx.fillStyle = (guide.line !== undefined ? options.lineStyle?.({ id: guide.line })?.colour : undefined) ?? OTHER_COLOUR;
+                    ctx.beginPath();
+                    ctx.moveTo(guide.px, tip);
+                    ctx.lineTo(guide.px - PEAK_MARK_PX / 2, tip - PEAK_MARK_PX);
+                    ctx.lineTo(guide.px + PEAK_MARK_PX / 2, tip - PEAK_MARK_PX);
+                    ctx.closePath();
+                    ctx.fill();
+                    continue;
+                }
                 ctx.setLineDash(guide.axis === 'x' ? [] : [4, 3]);
                 ctx.strokeStyle = guide.axis === 'x' ? (guide.out ? 'rgba(136, 136, 136, 0.25)' : 'rgba(136, 136, 136, 0.6)') : '#bbb';
                 ctx.beginPath();
                 if (guide.axis === 'x') { ctx.moveTo(guide.px, frame.top); ctx.lineTo(guide.px, frame.top + frame.height); } else { ctx.moveTo(frame.left, guide.px); ctx.lineTo(frame.left + frame.width, guide.px); }
                 ctx.stroke();
                 const named = options.guideLabel?.(lane.id, guide);
+                if (named && guide.axis === 'x') {
+                    // Beside the line at the lane's top (a harmonic line: its multiple), left of it where it would pass the frame.
+                    ctx.font = '10px sans-serif';
+                    const wide = ctx.measureText(named).width;
+                    const left = guide.px + 3 + wide > frame.left + frame.width;
+                    ctx.fillStyle = '#bbb';
+                    ctx.textAlign = left ? 'right' : 'left';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText(named, guide.px + (left ? -3 : 3), frame.top + 2);
+                }
                 if (named && guide.axis === 'y') {
                     // (On a dark ground of its own: it is written over the signal.)
                     ctx.font = '11px sans-serif';
