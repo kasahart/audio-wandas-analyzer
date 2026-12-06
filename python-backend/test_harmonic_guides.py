@@ -157,6 +157,50 @@ def test_marks_and_lines_outside_the_range_shown_are_not_drawn(tmp_path: Path) -
     assert [guide["id"] for guide in guides] == ["peak:ch0:2", "peak:ch0:3", "harmonic:1"]
 
 
+def test_a_lane_beside_a_wider_one_has_its_marks_and_lines_over_the_range_it_shows() -> None:
+    # Two lanes on value axes of their own (a calibrated recording beside an uncalibrated one) share the axis across:
+    # the 8 kHz recording's lane shows 0 to 24 kHz beside the 48 kHz one's, past its own Nyquist frequency.
+    def keep(key: str, rate: int, peak_hz: float, identity: tuple[str, float, str]) -> None:
+        xs = np.linspace(0.0, rate / 2, 513)
+        values = np.full(513, -80.0)
+        at = int(np.argmin(np.abs(xs - peak_hz)))
+        values[at] = -20.0
+        line = LineData(xs, values, identity, "level", None, "frequency", "linear", (0.0, rate / 2), peaks=(at,))
+        STORE.put(key, line)
+
+    keep("narrow", 8000, 1000.0, ("FS", 1.0, "dBFS"))
+    keep("wide", 48000, 6000.0, ("Pa", 2e-5, "dB SPL"))
+    figure = f"harmonic-guides-{next(_FIGURES)}"
+    lanes = [
+        {"id": "l0", "kind": "lines", "axis": "own", "lines": [{"id": "a", "of": {"key": "narrow"}}]},
+        {"id": "l1", "kind": "lines", "axis": "own", "lines": [{"id": "b", "of": {"key": "wide"}}]},
+    ]
+    lanes[0]["harmonics"] = {"line": "a", "at": 1000.0}
+    try:
+        picture = _ask(
+            "figure-draw",
+            figureId=figure,
+            generation=1,
+            requestNumber=1,
+            spec={
+                "lanes": lanes,
+                "keys": [{"key": key, "state": "usable", "version": key} for key in ("narrow", "wide")],
+            },
+            width=900,
+            height=320,
+            view=None,
+            selection=None,
+        )
+    finally:
+        _ask("figure-release", figureId=figure)
+    assert picture["status"] == "picture", picture
+    first, second = picture["lanes"]
+
+    assert first["range"]["x"] == second["range"]["x"] == [0.0, 24000.0]
+    assert _harmonics(first["guides"]) == {f"harmonic:{multiple}": 1000.0 * multiple for multiple in range(1, 11)}
+    assert [guide["id"] for guide in second["guides"]] == ["peak:b:1"]
+
+
 def test_harmonics_are_of_a_lines_lane_s_own_line_of_one_recording() -> None:
     def spec(lane: dict[str, Any]) -> dict[str, Any]:
         return {"lanes": [lane], "keys": [{"key": "k", "state": "usable", "version": "k"}]}
