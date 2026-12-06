@@ -181,7 +181,7 @@ DEFINITIONS: dict[str, Schema] = {
             "referenceUnit": {"type": "string"},
             "levelUnit": {"type": "string"},
             "levelReferenceLabel": {"type": "string"},
-            # True: the stored calibration is of another version of the file, so the channel is uncalibrated.
+            # True: the stored calibration is of a file of other content, so the channel is uncalibrated.
             "calibrationSourceChanged": {"type": "boolean"},
         },
     },
@@ -245,6 +245,8 @@ DEFINITIONS: dict[str, Schema] = {
             "calibrationProfile": {"$ref": "#/$defs/CalibrationProfile"},
             "analysisRevision": {"$ref": "#/$defs/ResultAnalysisRevision"},
             "sourceVersion": {"type": "string"},
+            # What the file holds ("sha256:<hex>"); a calibration entered on this result is stored for it.
+            "sourceContentId": {"type": "string"},
             # The STFT the answer is taken with (window/hop/window name): not read over an analysis of another.
             "stftSignature": {"type": "string"},
             # Compatibility metadata for results whose channels share one reference.

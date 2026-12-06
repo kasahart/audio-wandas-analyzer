@@ -48,7 +48,7 @@ export function describeChannelCalibration(
     }
     const summary = fillTemplate(strings.calSummary, { factor: channel.factor, unit: channel.unit });
     if (measurement?.calibrationSourceChanged) {
-        // The stored values are kept to be confirmed again, but the backend did not apply them to this version.
+        // The stored values are kept to be confirmed again, but the backend did not apply them to this content.
         return fillTemplate(strings.calSourceChanged, { summary });
     }
     const analyzed = measurement?.calibrationStatus === 'calibrated'
@@ -104,7 +104,7 @@ export function profilesEqual(left: CalibrationProfile, right: CalibrationProfil
                 && channel.factor === other.factor
                 && channel.unit === other.unit
                 && channel.referenceValue === other.referenceValue
-                && channel.sourceVersion === other.sourceVersion;
+                && channel.sourceContentId === other.sourceContentId;
         });
 }
 

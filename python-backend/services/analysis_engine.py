@@ -75,6 +75,16 @@ def file_version(stat: os.stat_result) -> tuple[int, int, int, int]:
     return (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
 
 
+def file_content_id(path: Path) -> str:
+    """The identity of a file's content: the SHA-256 of its bytes. Unlike ``file_version`` it is the same after a
+    chmod, a touch, a hard link, or a copy restored from a backup, and another only when the bytes are."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(1 << 20):
+            digest.update(chunk)
+    return f"sha256:{digest.hexdigest()}"
+
+
 @dataclass(slots=True)
 class CachedAnalysis:
     path: Path
@@ -85,6 +95,9 @@ class CachedAnalysis:
     source_peaks: tuple[float, ...] = ()
     # Names the input in scan condition IDs: the path and its file_version here, the content hash in the browser.
     input_id: str = ""
+    #: What the file holds, whatever its name, times or permissions ("sha256:<hex>" of its bytes): what a calibration
+    #: is entered for. Empty when it was not taken.
+    content_id: str = ""
     spectrograms: dict[StftKey, wd.SpectrogramFrame] = field(default_factory=dict)
     spectrogram_nbytes: dict[StftKey, int] = field(default_factory=dict)
     spectrum_slices: OrderedDict[SpectrumSliceKey, tuple[np.ndarray, float]] = field(default_factory=OrderedDict)
@@ -169,6 +182,10 @@ class AnalysisEngine:
             except (OSError, RuntimeError, ValueError) as error:
                 raise UnreadableFileError(f"Unable to read {path.name}: {error}") from error
             source_peaks = finite_source_channel_peaks(frame)
+            try:
+                content_id = file_content_id(path)
+            except OSError as error:
+                raise UnreadableFileError(f"Unable to read {path.name}: {error}") from error
             cached = CachedAnalysis(
                 path=path,
                 frame=frame,
@@ -176,6 +193,7 @@ class AnalysisEngine:
                 frame_nbytes=int(np.prod(frame.shape)) * dtype.itemsize,
                 source_peaks=source_peaks,
                 input_id=json.dumps([str(path), *identity]),
+                content_id=content_id,
             )
             with self._lock:
                 self._files[path] = cached
@@ -196,7 +214,7 @@ class AnalysisEngine:
             calibration_profile,
             cached.frame,
             source_peaks=cached.source_peaks,
-            source_version=cached.version,
+            source_content_id=cached.content_id,
         )
         return cached, resolved.apply(cached.frame), resolved
 

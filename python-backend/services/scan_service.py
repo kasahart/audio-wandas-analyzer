@@ -413,7 +413,7 @@ def scan_cached(
     _check_region(region, duration, sampling_rate)
     selected = _selected_channels(channels, source.n_channels)
     resolved = resolve_calibration_profile(
-        calibration_profile, source, source_peaks=cached.source_peaks, source_version=cached.version
+        calibration_profile, source, source_peaks=cached.source_peaks, source_content_id=cached.content_id
     )
     calibrated = resolved.apply(source)
     picked = calibrated if selected == list(range(source.n_channels)) else calibrated.get_channel(selected)
@@ -560,7 +560,10 @@ def _reference_status(reference: tuple[CachedAnalysis, ScanReference]) -> Calibr
     """The calibration status of the base slot's channel a pair is made with (its Recipe's get_channel, else ch1)."""
     cached, described = reference
     resolved = resolve_calibration_profile(
-        described.get("calibration"), cached.frame, source_peaks=cached.source_peaks, source_version=cached.version
+        described.get("calibration"),
+        cached.frame,
+        source_peaks=cached.source_peaks,
+        source_content_id=cached.content_id,
     )
     try:
         index = int(_node_params(described["recipe"], CHANNEL_NODE).get("channel_idx", 0))  # type: ignore[call-overload]
@@ -585,7 +588,7 @@ def _reference_region(
             " they cannot be paired"
         )
     calibrated = resolve_calibration_profile(
-        described.get("calibration"), source, source_peaks=cached.source_peaks, source_version=cached.version
+        described.get("calibration"), source, source_peaks=cached.source_peaks, source_content_id=cached.content_id
     ).apply(source)
     duration = source.n_samples / sampling_rate
     end = min(end, duration - spec.EDGE_GUARD_S)

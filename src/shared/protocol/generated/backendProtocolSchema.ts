@@ -275,6 +275,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "sourceVersion": {
                     "type": "string"
                 },
+                "sourceContentId": {
+                    "type": "string"
+                },
                 "stftSignature": {
                     "type": "string"
                 },
@@ -3502,6 +3505,7 @@ export interface AnalysisResult {
     calibrationProfile?: CalibrationProfile;
     analysisRevision?: number;
     sourceVersion?: string;
+    sourceContentId?: string;
     stftSignature?: string;
     units?: AnalysisUnits;
     channels: ChannelSummary[];

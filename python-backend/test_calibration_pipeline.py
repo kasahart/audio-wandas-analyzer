@@ -481,7 +481,7 @@ def _tone_file(path, amplitude: float = 0.25) -> None:
     sf.write(path, np.stack([tone, tone], axis=1), 8000, subtype="FLOAT")
 
 
-def test_a_calibration_confirmed_for_another_version_of_the_file_is_not_applied_and_says_so(tmp_path) -> None:
+def test_a_calibration_confirmed_for_other_content_of_the_file_is_not_applied_and_says_so(tmp_path) -> None:
     file = tmp_path / "a.wav"
     _tone_file(file)
     engine = AnalysisEngine()
@@ -490,8 +490,8 @@ def test_a_calibration_confirmed_for_another_version_of_the_file_is_not_applied_
     profile = _profile(labels, [20.0, 20.0], ["Pa", "Pa"], [2e-5, 2e-5])
     channels = profile["channels"]
     assert isinstance(channels, list)
-    channels[0]["sourceVersion"] = cached.version
-    channels[1]["sourceVersion"] = "another-version"
+    channels[0]["sourceContentId"] = cached.content_id
+    channels[1]["sourceContentId"] = "sha256:other"
 
     _cached, frame, resolved = engine.get_analysis(file, profile)
 
@@ -516,7 +516,7 @@ def test_a_recording_replaced_under_its_name_loses_the_calibration_made_for_the_
     channels = profile["channels"]
     assert isinstance(channels, list)
     for channel in channels:
-        channel["sourceVersion"] = cached.version
+        channel["sourceContentId"] = cached.content_id
     assert not engine.get_analysis(file, profile)[2].is_identity
 
     _tone_file(file, amplitude=0.5)
@@ -528,7 +528,7 @@ def test_a_recording_replaced_under_its_name_loses_the_calibration_made_for_the_
     assert resolved.signature == engine.get_analysis(file, None)[2].signature
 
 
-def test_a_calibration_stored_before_versions_were_kept_still_applies(tmp_path) -> None:
+def test_a_calibration_stored_before_the_content_was_kept_still_applies(tmp_path) -> None:
     file = tmp_path / "a.wav"
     _tone_file(file)
     engine = AnalysisEngine()
@@ -537,3 +537,30 @@ def test_a_calibration_stored_before_versions_were_kept_still_applies(tmp_path) 
     resolved = engine.get_analysis(file, _profile(labels, [20.0, 20.0], ["Pa", "Pa"], [2e-5, 2e-5]))[2]
 
     assert [channel.status for channel in resolved.channels] == ["calibrated", "calibrated"]
+
+
+def test_a_calibration_stays_when_only_the_files_times_permissions_or_links_change(tmp_path) -> None:
+    import os
+
+    file = tmp_path / "a.wav"
+    _tone_file(file)
+    engine = AnalysisEngine()
+    cached = engine.get_file(file)
+    profile = _profile([str(label) for label in cached.frame.labels], [20.0, 20.0], ["Pa", "Pa"], [2e-5, 2e-5])
+    channels = profile["channels"]
+    assert isinstance(channels, list)
+    for channel in channels:
+        channel["sourceContentId"] = cached.content_id
+    before = cached.version
+
+    os.chmod(file, 0o600)
+    os.utime(file, ns=(1, 1))
+    os.link(file, tmp_path / "linked.wav")
+    restored = tmp_path / "restored.wav"
+    restored.write_bytes(file.read_bytes())
+    os.replace(restored, file)
+
+    after, _frame, resolved = engine.get_analysis(file, profile)
+    assert after.version != before  # the file was read again as another version of the same content
+    assert [channel.status for channel in resolved.channels] == ["calibrated", "calibrated"]
+    assert not any(channel.source_changed for channel in resolved.channels)

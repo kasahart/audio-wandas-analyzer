@@ -229,7 +229,7 @@ test('the calibration picker takes the source\'s unit and level label from the d
     assert.equal(picks[1][1].label, '未校正のフルスケール');
 });
 
-test('a calibration made for another version of the file is offered for confirmation and re-bound channel by channel', async () => {
+test('a calibration made for other content of the file is offered for confirmation and re-bound channel by channel', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
     const originalLoad = NodeModule._load;
@@ -265,7 +265,7 @@ test('a calibration made for another version of the file is offered for confirma
     }
     const filePath = path.resolve('/tmp/replaced.wav');
     const made = (channelIndex: number, expectedLabel: string) => ({
-        channelIndex, expectedLabel, status: 'calibrated' as const, source: 'manual' as const, factor: 20, unit: 'Pa', referenceValue: 2e-5, sourceVersion: 'old',
+        channelIndex, expectedLabel, status: 'calibrated' as const, source: 'manual' as const, factor: 20, unit: 'Pa', referenceValue: 2e-5, sourceContentId: 'sha256:old',
     });
     const stored: Record<string, unknown> = { 'audioWandasAnalyzer.calibrationProfiles.v1': { [filePath]: { schemaVersion: 1, channels: [made(0, 'L'), made(1, 'R')] } } };
     const store = new calibrationStore.CalibrationStore({
@@ -281,17 +281,17 @@ test('a calibration made for another version of the file is offered for confirma
     };
     const channel = { peakAbsolute: 0.5, rawPeakFullScale: 0.5, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', measurement: unapplied };
     await store.configureTrack({
-        filePath, fileName: 'replaced.wav', sampleRateHz: 8000, durationSeconds: 1, channelCount: 2, sampleCount: 8000, sourceVersion: 'new',
+        filePath, fileName: 'replaced.wav', sampleRateHz: 8000, durationSeconds: 1, channelCount: 2, sampleCount: 8000, sourceContentId: 'sha256:new',
         channels: [{ ...channel, label: 'L' }, { ...channel, label: 'R' }],
     });
 
     assert.deepEqual(picks[0].slice(1).map(item => item.description), [
-        'Not applied: the file changed since it was calibrated. Confirm again (factor 20; Pa)',
-        'Not applied: the file changed since it was calibrated. Confirm again (factor 20; Pa)',
+        'Not applied: the file\'s content changed since it was calibrated. Confirm again (factor 20; Pa)',
+        'Not applied: the file\'s content changed since it was calibrated. Confirm again (factor 20; Pa)',
     ]);
     assert.deepEqual(prefilled, ['20', 'Pa', '0.00002']);
-    // Only the channel confirmed is of the new version; the other keeps the version it was made for, so it stays unapplied.
-    assert.deepEqual(store.profile(filePath)?.channels.map(entry => [entry.factor, entry.sourceVersion]), [[20, 'new'], [20, 'old']]);
+    // Only the channel confirmed is of the new content; the other keeps the content it was made for, so it stays unapplied.
+    assert.deepEqual(store.profile(filePath)?.channels.map(entry => [entry.factor, entry.sourceContentId]), [[20, 'sha256:new'], [20, 'sha256:old']]);
 });
 
 test('calibration row helpers draw badges, peak text and requests', () => {

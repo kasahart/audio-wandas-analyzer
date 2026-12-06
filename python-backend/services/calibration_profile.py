@@ -35,7 +35,7 @@ class ResolvedChannelCalibration:
     factor: float
     unit: str
     reference_value: float
-    #: The profile holds a calibration of this channel made for another version of the file, so it is not applied.
+    #: The profile holds a calibration of this channel made for a file of other content, so it is not applied.
     source_changed: bool = False
 
     def to_dict(self) -> dict[str, object]:
@@ -171,13 +171,14 @@ def resolve_calibration_profile(
     frame: wd.ChannelFrame,
     *,
     source_peaks: tuple[float, ...] | None = None,
-    source_version: str | None = None,
+    source_content_id: str | None = None,
 ) -> ResolvedCalibrationProfile:
     """The calibration the profile gives each channel of ``frame``: the one place a stored calibration is looked up.
 
-    A calibrated channel names the version of the file it was confirmed for (``sourceVersion``). When the file read
-    is another version (``source_version``), that channel is uncalibrated and marked ``source_changed``: its factor
-    was measured for other sound. A channel without a ``sourceVersion`` (stored before versions were kept) applies.
+    A calibrated channel names the content of the file it was confirmed for (``sourceContentId``, the SHA-256 of the
+    file's bytes). When the file read holds other content (``source_content_id``), that channel is uncalibrated and
+    marked ``source_changed``: its factor was measured for other sound. The file's name, times and permissions are
+    not part of it. A channel without a ``sourceContentId`` (stored before it was kept) applies.
     """
     labels = [str(label) for label in frame.labels]
     if payload is None:
@@ -235,10 +236,10 @@ def resolve_calibration_profile(
         if status == "uncalibrated":
             resolved_by_index[index] = _uncalibrated_channel(frame, index, expected_label)
             continue
-        confirmed_for = raw.get("sourceVersion")
+        confirmed_for = raw.get("sourceContentId")
         if confirmed_for is not None and not isinstance(confirmed_for, str):
-            raise InputError("Calibration sourceVersion must be a string")
-        if confirmed_for is not None and source_version is not None and confirmed_for != source_version:
+            raise InputError("Calibration sourceContentId must be a string")
+        if confirmed_for and source_content_id and confirmed_for != source_content_id:
             # Not checked against this file's peak either: the factor is not applied to it.
             resolved_by_index[index] = _uncalibrated_channel(frame, index, expected_label, source_changed=True)
             continue
