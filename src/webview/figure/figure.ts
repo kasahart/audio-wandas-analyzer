@@ -276,8 +276,9 @@ export interface FigureOptions {
     /** The canvas's accessible name. */
     label?: string;
     /**
-     * The canvas fills its host (the page's stylesheet sizes it, so it follows the layout at once); the Figure is told
-     * its size by resize() and draws its bitmap at that size. Without it the Figure sets the canvas's size itself.
+     * The canvas fills its host (createFigure gives it display:block and width/height 100% by CSS, so it follows the
+     * layout at once; a page's rules only add its place and look); the Figure is told its size by resize() and draws
+     * its bitmap at that size. Without it the Figure sets the canvas's size itself.
      */
     fill?: boolean;
     /**
@@ -566,6 +567,10 @@ export function createFigure(options: FigureOptions): Figure {
     canvas.dataset.figure = requests.figureId;
     canvas.tabIndex = 0;
     if (options.label) { canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', options.label); }
+    // A filling canvas is as wide and tall as its host, whatever stylesheet the page has for it: without a CSS size it
+    // is laid out at its bitmap's size, which is the host's times devicePixelRatio, and widens a host that follows its
+    // content (the recording strip did, 1.25 times a step at a ratio of 1.25, until Chromium refused the canvas).
+    if (options.fill) { canvas.style.display = 'block'; canvas.style.width = '100%'; canvas.style.height = '100%'; }
     const readout = options.readout ?? doc.createElement('div');
     readout.dataset.figureReadout = '';
     options.host.append(canvas);
