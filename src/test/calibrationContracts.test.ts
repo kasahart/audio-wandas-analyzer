@@ -748,10 +748,21 @@ test('a calibration stored before it named its content is bound to the content a
     assert.deepEqual(events, [], 'Rule: binding changes no value, so nothing is analysed again (#901). Fix: CalibrationStore.bindContent must not notify');
     assert.equal(store.analysisRevision(filePath), 0, 'Fix: CalibrationStore.bindContent must not bump the analysis revision');
 
+    // An analysis that ran under the unbound profile and failed as stale (the file was replaced meanwhile) still
+    // discards the bound one: the bind changed no value (Codex/Claude review on #902).
+    const copy = { ...stored };
+    assert.equal(await store.discardStale(filePath, new BackendRequestError('stale-calibration', 'invalid-input', 'Calibration channel label mismatch'), legacy), true,
+        'Rule: a stale request under the unbound profile discards the profile bound since (#901). Fix: CalibrationStore.discardStale compares with sameExceptBinding');
+    assert.equal(store.profile(filePath), undefined);
+    Object.assign(stored, copy);
+
     // Bound once: a later analysis (of other content) does not move it.
     assert.equal(await store.bindContent(filePath, bound, 'sha256:replaced'), false);
     assert.equal(store.profile(filePath)?.channels[0].sourceContentId, 'sha256:now');
-    assert.equal(writes, 1);
+    assert.equal(writes, 2);
+    // A profile bound to one content does not stand for another bound one.
+    assert.equal(await store.discardStale(filePath, new BackendRequestError('stale-calibration', 'invalid-input', 'x'),
+        { ...legacy, channels: legacy.channels.map(channel => (channel.channelIndex === 0 ? { ...channel, sourceContentId: 'sha256:else' } : channel)) }), false);
 });
 
 test('an analysis under a stored calibration tells the policy the content it read; one without a calibration does not (#901)', async () => {

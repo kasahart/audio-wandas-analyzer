@@ -36,6 +36,22 @@ export function calibrationFileKey(filePath: string): string {
     }
 }
 
+/**
+ * Whether `stored` is `attempted` or `attempted` bound to a content since (bindContent): a bind changes no value, so a
+ * request made under the unbound profile still speaks for the stored one (its stale-calibration discard, #901).
+ */
+function sameExceptBinding(stored: CalibrationProfile, attempted: CalibrationProfile): boolean {
+    const unbound: CalibrationProfile = {
+        schemaVersion: stored.schemaVersion,
+        channels: stored.channels.map((channel, index) => {
+            if (attempted.channels[index]?.sourceContentId !== undefined) return { ...channel };
+            const { sourceContentId: _bound, ...values } = channel;
+            return values;
+        }),
+    };
+    return profilesEqual(unbound, attempted);
+}
+
 function channelDescriptors(result: AnalysisResultWithError): CalibrationChannelDescriptor[] {
     return (result.channels ?? []).map((channel, channelIndex) => ({
         channelIndex,
@@ -76,7 +92,7 @@ export class CalibrationStore {
         }
         let discarded = false;
         await this.persistProfile(filePath, (current) => {
-            if (!current || !profilesEqual(current, failedProfile)) {
+            if (!current || !sameExceptBinding(current, failedProfile)) {
                 return PROFILE_UNCHANGED;
             }
             discarded = true;
