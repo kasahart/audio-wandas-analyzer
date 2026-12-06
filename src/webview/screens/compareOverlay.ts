@@ -261,7 +261,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         const made = createFigure({
             document: deps.document, host: deps.host, readout: deps.readout, headlineHost: deps.headlineHost, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
             ...(deps.hint ? { hint: deps.hint } : {}),
-            // Sized by the page's stylesheet to its box, so it follows the layout at once; told its size here.
+            // Filling its box by CSS (createFigure, fill), so it follows the layout at once; told its size here.
             fill: true,
             laneHeights: height => ({ delta: Math.round(height * DELTA_SHARE) }),
             deltaSlot: () => recordings.comparedSlot,
