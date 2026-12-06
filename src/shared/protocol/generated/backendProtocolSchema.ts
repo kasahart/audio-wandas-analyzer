@@ -3106,6 +3106,181 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "SummaryPlanPayload": {
+            "type": "object",
+            "required": [
+                "indexPath",
+                "root",
+                "files"
+            ],
+            "properties": {
+                "indexPath": {
+                    "type": "string"
+                },
+                "root": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryPlanResult": {
+            "type": "object",
+            "required": [
+                "new",
+                "changed",
+                "unchanged",
+                "failed",
+                "missing",
+                "absent",
+                "secondsPerRow",
+                "jobs"
+            ],
+            "properties": {
+                "new": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "changed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "unchanged": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "missing": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "absent": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "secondsPerRow": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "jobs": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStartPayload": {
+            "type": "object",
+            "required": [
+                "indexPath",
+                "root",
+                "files"
+            ],
+            "properties": {
+                "indexPath": {
+                    "type": "string"
+                },
+                "root": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "jobs": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStatusPayload": {
+            "type": "object",
+            "required": [
+                "buildId"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStopPayload": {
+            "type": "object",
+            "required": [
+                "buildId"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStatusResult": {
+            "type": "object",
+            "required": [
+                "buildId",
+                "total",
+                "done",
+                "failed",
+                "running",
+                "stopped",
+                "error"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "done": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "stopped": {
+                    "type": "boolean"
+                },
+                "error": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
         "RecordStartPayload": {
             "type": "object",
             "properties": {
@@ -3428,6 +3603,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "record-live": {
             "payload": "RecordLivePayload",
             "result": "RecordLiveResult"
+        },
+        "summary-plan": {
+            "payload": "SummaryPlanPayload",
+            "result": "SummaryPlanResult"
+        },
+        "summary-start": {
+            "payload": "SummaryStartPayload",
+            "result": "SummaryStatusResult"
+        },
+        "summary-status": {
+            "payload": "SummaryStatusPayload",
+            "result": "SummaryStatusResult"
+        },
+        "summary-stop": {
+            "payload": "SummaryStopPayload",
+            "result": "SummaryStatusResult"
         }
     },
     "x-requestEnvelopeKeys": [
@@ -3439,7 +3630,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop';
 
 export interface StftOptions {
     nFft: number;
@@ -4147,6 +4338,50 @@ export interface RecordInputsResult {
     label: string;
 }[];
     defaultId?: string;
+}
+
+export interface SummaryPlanPayload {
+    indexPath: string;
+    root: string;
+    files: string[];
+    channel?: number;
+}
+
+export interface SummaryPlanResult {
+    new: number;
+    changed: number;
+    unchanged: number;
+    failed: number;
+    missing: number;
+    absent: number;
+    secondsPerRow: number | null;
+    jobs: number;
+}
+
+export interface SummaryStartPayload {
+    indexPath: string;
+    root: string;
+    files: string[];
+    channel?: number;
+    jobs?: number;
+}
+
+export interface SummaryStatusPayload {
+    buildId: string;
+}
+
+export interface SummaryStopPayload {
+    buildId: string;
+}
+
+export interface SummaryStatusResult {
+    buildId: string;
+    total: number;
+    done: number;
+    failed: number;
+    running: boolean;
+    stopped: boolean;
+    error: string;
 }
 
 export interface RecordStartPayload {

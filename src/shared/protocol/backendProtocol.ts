@@ -39,6 +39,12 @@ import type {
     RecordCancelResult,
     RecordLivePayload,
     RecordLiveResult,
+    SummaryPlanPayload,
+    SummaryPlanResult,
+    SummaryStartPayload,
+    SummaryStatusPayload,
+    SummaryStatusResult,
+    SummaryStopPayload,
     RegionPeakPayload,
     RegionPeakResult,
     ReleaseTrackDetailPayload,
@@ -110,6 +116,12 @@ export interface BackendCommandMap {
     'record-stop': { payload: RecordStopPayload; result: RecordStopResult };
     'record-cancel': { payload: RecordCancelPayload; result: RecordCancelResult };
     'record-live': { payload: RecordLivePayload; result: RecordLiveResult };
+    // The summary table of whole-recording answers (python-backend/services/summary_builds.py): counted, then
+    // computed on the backend's own thread while the host asks for the count so far.
+    'summary-plan': { payload: SummaryPlanPayload; result: SummaryPlanResult };
+    'summary-start': { payload: SummaryStartPayload; result: SummaryStatusResult };
+    'summary-status': { payload: SummaryStatusPayload; result: SummaryStatusResult };
+    'summary-stop': { payload: SummaryStopPayload; result: SummaryStatusResult };
 }
 
 export const BACKEND_COMMANDS = [
@@ -133,6 +145,10 @@ export const BACKEND_COMMANDS = [
     'record-stop',
     'record-cancel',
     'record-live',
+    'summary-plan',
+    'summary-start',
+    'summary-status',
+    'summary-stop',
 ] as const satisfies ReadonlyArray<keyof BackendCommandMap>;
 
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
@@ -272,6 +288,10 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'record-stop': (value: unknown): value is RecordStopResult => schemaViolation('RecordStopResult', value) === null,
     'record-cancel': (value: unknown): value is RecordCancelResult => schemaViolation('RecordCancelResult', value) === null,
     'record-live': (value: unknown): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
+    'summary-plan': (value: unknown): value is SummaryPlanResult => schemaViolation('SummaryPlanResult', value) === null,
+    'summary-start': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
+    'summary-status': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
+    'summary-stop': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
 };
 
 export function parseBackendResult<K extends BackendCommand>(command: K, value: unknown): BackendResult<K> {
