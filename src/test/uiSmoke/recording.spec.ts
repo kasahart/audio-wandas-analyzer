@@ -20,6 +20,7 @@ test.afterEach(async () => { await close?.(); close = undefined; });
 
 test('static page: ● Record records the microphone, and Stop adds the take as a track and downloads it as float WAV', async ({ page }) => {
     close = await openServedStaticPage(page);
+    await expect(page.locator('[data-action="record-audio"]'), `the browser version downloads the take; its hint says so. ${FIX}`).toHaveAttribute('data-hint', en.hintRecord);
     await page.locator('[data-action="record-audio"]').click();
     const bar = page.locator('[data-recording-bar]');
     await expect(bar, `the recording bar did not open. ${FIX}`).toBeVisible();
@@ -101,6 +102,18 @@ test('static page: Cancel closes the bar and keeps nothing', async ({ page }) =>
     await expect(page.locator('.track-row')).toHaveCount(0);
 });
 
+test('static page: a microphone the browser refuses is said in the refusal\'s own sentence, not as a failure (#885)', async ({ page }) => {
+    await page.addInitScript(() => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    close = await openServedStaticPage(page);
+    await page.locator('[data-action="record-audio"]').click();
+    await expect(page.locator('span[role="status"]'),
+        `the port (staticHost.js) and the session (comparisonRuntime.js) are two bundles: a refusal must be told without instanceof. ${FIX}`)
+        .toHaveText(en.recordingDenied);
+    await expect(page.locator('[data-recording-bar]')).toBeHidden();
+});
+
 test('static page: on a page that is not a secure context the button says why it cannot record', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('[data-action="record-audio"]').click();
@@ -135,6 +148,8 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
         }, 20);
     });
     const VS_FIX = 'Fix: see src/webview/runtime/panelCapture.ts (the VS Code port) and comparisonRuntime.ts (panelRecording)';
+    await expect(page.locator('[data-action="record-audio"]'), `VS Code saves the take into the folder; its hint must not say it is downloaded (#886). ${VS_FIX}`)
+        .toHaveAttribute('data-hint', en.hintRecordSaved);
     await page.locator('[data-action="record-audio"]').click();
     const bar = page.locator('[data-recording-bar]');
     await expect(bar, `the shared recording bar did not open in VS Code. ${VS_FIX}`).toBeVisible();

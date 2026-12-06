@@ -1,4 +1,5 @@
 import { expect, settled, test, type Page } from './canvasAudit';
+import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 
@@ -12,6 +13,9 @@ test.beforeAll(() => { scanned = entry100Results(); });
 
 type Saved = { type: string; rootPath: string; session: Record<string, unknown>; csv?: { name: string; text: string } | null };
 const saves = (page: Page): Promise<Saved[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Saved[] }).__uiSmokePostedMessages.filter(message => message.type === 'entry-save-session'));
+/** The files each "show these as tracks" request to the host named, in the order asked. */
+const trackAskings = (page: Page): Promise<string[][]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; filePaths?: string[] }> })
+    .__uiSmokePostedMessages.filter(message => message.type === 'analyze-selected-files').map(message => message.filePaths ?? []));
 const snapshot = (page: Page) => page.evaluate(() => {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
     return (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; renderedUi: { entry: Record<string, unknown> & { dist: { base: string | null } | null } } }> })
@@ -55,7 +59,15 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     const csv = all.find(item => item.csv)!.csv!;
 
     // Reopened: the host gives the session back with the stored results; the table is as it was, and nothing is saved by the opening itself.
+    const asked = await trackAskings(page);
     await openEntry(page, scanned!, { language: 'ja', session: last.session, csv });
+    // A slot that comes back shows its file as a track, as a slot set by hand does (#883): without it the
+    // comparison had slots and no recordings, and said "This step cannot be shown ()".
+    await expect.poll(async () => (await trackAskings(page)).slice(asked.length).flat(), {
+        message: 'A folder opened again gave its slots back without asking for their tracks.\n'
+            + 'Rule: a slot is a track; slots that come back at open show their files (see docs/architecture.md, 7.2 比較台).\n'
+            + 'Fix: showSlotted() in src/webview/runtime/entryRuntime.ts must run once the stored session is applied.',
+    }).toContain(fileOfKey(first!));
     await expect(page.locator('[data-entry-source]')).toContainText('motor.csv');
     await expect.poll(async () => (await snapshot(page)).value).toBe('csv:temp_c');
     const restored = await snapshot(page);

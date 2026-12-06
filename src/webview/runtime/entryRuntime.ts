@@ -479,6 +479,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         render();
         tellCompare();
     }
+    /**
+     * Slots that came back at open (the webview's kept state, the folder's stored session) show their files as tracks,
+     * as a slot set by hand does: the comparison then has its recordings, and a slot pressed again takes off a track
+     * that is there. At most four files (#883).
+     */
+    function showSlotted(): void {
+        const files = notShown(Array.from(new Set(slotFiles().filter((path): path is string => !!path && filePaths.includes(path)))));
+        if (files.length) deps.setShownMany?.(files, true);
+    }
     /** The values the table can show: the CSV's columns of numbers (the entry computes none). */
     function valueOptions(): Array<{ id: ValueId; label: string }> {
         const csv = attached.csv;
@@ -1420,6 +1429,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 applySession(publication.session, publication.csv);
                 // A CSV kept by the webview alone (before sessions) goes to the host's store with the next save.
                 if (!publication.csv && attached.csv) session.keepCsv(deps.loadCsv?.() ?? undefined);
+                showSlotted();
             }
             rebuild();
             // What the table settled on at open is what is stored: only a change after it is saved.

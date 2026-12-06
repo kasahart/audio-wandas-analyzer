@@ -1674,7 +1674,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             isEmpty: !selection.listedCount,
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
-            record: !!recording,
+            record: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -3064,7 +3064,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const seconds = laneVisibleSeconds();
         openAxisPart(waveformRangePopover, {
             mapping: linearAxis(gs.startSec, gs.startSec + gs.spanSec, STR.axisTime), horizontal: true,
-            current: waveformView.timeRange(), shown: { min: seconds.start, max: seconds.end }, clientX, clientY, invalid: STR.specRangeErrorMinMax,
+            current: waveformView.timeRange(), shown: { min: seconds.start, max: seconds.end }, clientX, clientY, invalid: STR.specRangeErrorMinMax, outside: STR.specRangeErrorOutside,
             set: part => setTimeWindow(part.start <= 0 && part.end >= 1 ? null : { x: part, y: FULL_PLOT_WINDOW.y }),
         });
         return true;
