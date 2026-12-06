@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { ExportFlows, type ExportHost } from '../../extension/exportFlows';
 import * as vscode from 'vscode';
 import { ComparisonPanel } from '../../webview/panels/ComparisonPanel';
+import { isSupportedAudioFile } from '../../shared/utils/audioTarget';
+import { isMetadataCandidate } from '../../shared/analysis/entryMetadata';
 
 const EXTENSION_ID = 'audio-wandas-analyzer.audio-wandas-analyzer';
 // The workspace is an empty temporary folder (runVscodeE2E.ts); the files come from the repository.
@@ -883,18 +885,22 @@ async function analyzeDebugPath(
         // Wait for the new page to list the folder, not for it to have no tracks: a folder opened again shows the
         // files of the slots its session gives back as tracks (#888), so a page with none may never be seen (#897).
         // The snapshots were cleared before the open and the old page's late ones are dropped (#858).
-        const listed = (snapshot: TestSnapshot): number => snapshot.renderedUi?.entry?.rows ?? 0;
-        await waitForSnapshotWhere(snapshot => listed(snapshot) > 0);
+        await waitForSnapshotWhere(snapshot => (snapshot.renderedUi?.entry?.rows ?? 0) > 0);
+        // One track per recording (the table has a row per channel, so its row count is not the files' count).
+        const files = recordingsIn(debugPath);
         const actionId = `selection-select-all-${Date.now()}`;
         return postActionsAndWait(actionId, [{ action: 'set-all-files-selected', payload: { selected: true } }], (snapshot) => {
-            const count = listed(snapshot);
-            return count > 0
-                && snapshot.resultCount === count
-                && snapshot.renderedUi?.trackRowCount === count;
+            return snapshot.resultCount === files
+                && snapshot.renderedUi?.trackRowCount === files;
         });
     }
 
     return waitForSnapshot();
+}
+
+/** The recordings a flat fixture folder lists: its audio files, not its metadata tables. */
+function recordingsIn(folder: string): number {
+    return readdirSync(folder).filter(name => isSupportedAudioFile(name) && !isMetadataCandidate(name)).length;
 }
 
 async function analyzeSingleTrackInWaveformMode(): Promise<TestSnapshot> {
