@@ -22,6 +22,8 @@ export interface CalibrationBulkEntry {
     filePath: string;
     expected: CalibrationProfile | undefined;
     next: CalibrationProfile;
+    /** Asked inside the write, after any save queued before it: false leaves the recording as it is (its file changed). */
+    unchanged?: () => Promise<boolean>;
 }
 
 export interface CalibrationBulkOutcome {
@@ -89,7 +91,7 @@ export class CalibrationStore {
     private readonly listeners = new Set<(event: CalibrationChangeEvent) => void>();
     private writeQueue: Promise<void> | undefined;
     /** The last bulk write, by canonical key: what each recording had before and was given. Undone once. */
-    private lastBulk: { id: number; record: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile }> } | undefined;
+    private lastBulk: { id: number; record: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile; revision: number }> } | undefined;
     private bulkCount = 0;
 
     constructor(private readonly context: Pick<vscode.ExtensionContext, 'workspaceState'>) {}
@@ -299,21 +301,25 @@ export class CalibrationStore {
         const outcome: CalibrationBulkOutcome = { written: [], changed: [] };
         await this.enqueueWrite(async () => {
             const next = { ...this.profiles() };
-            const record: NonNullable<CalibrationStore['lastBulk']>['record'] = [];
+            const written: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile }> = [];
             for (const entry of entries) {
                 const key = calibrationFileKey(entry.filePath);
                 const current = next[key];
-                if (!sameProfile(current, entry.expected)) { outcome.changed.push(entry.filePath); continue; }
+                if (!sameProfile(current, entry.expected) || (entry.unchanged && !await entry.unchanged())) {
+                    outcome.changed.push(entry.filePath);
+                    continue;
+                }
                 next[key] = cloneProfile(entry.next);
-                record.push({ key, before: current ? cloneProfile(current) : undefined, after: cloneProfile(entry.next) });
+                written.push({ key, before: current ? cloneProfile(current) : undefined, after: cloneProfile(entry.next) });
                 outcome.written.push(entry.filePath);
             }
-            if (record.length === 0) return;
+            if (written.length === 0) return;
             await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
+            this.notify(written.map(({ key }) => key));
             this.bulkCount += 1;
-            this.lastBulk = { id: this.bulkCount, record };
+            // Each recording's revision after this write: any later write of it (even of the same values) moves it.
+            this.lastBulk = { id: this.bulkCount, record: written.map(entry => ({ ...entry, revision: this.analysisRevisions.get(entry.key) ?? 0 })) };
             outcome.bulkId = this.bulkCount;
-            this.notify(record.map(({ key }) => key));
         });
         return outcome;
     }
@@ -329,8 +335,9 @@ export class CalibrationStore {
             const { record } = this.lastBulk;
             const next = { ...this.profiles() };
             const restored: string[] = [];
-            for (const { key, before, after } of record) {
-                if (!sameProfile(next[key], after)) { outcome.changed.push(key); continue; }
+            for (const { key, before, after, revision } of record) {
+                // Written again since (a track's calibration, even of the same values, moves the revision): kept.
+                if (!sameProfile(next[key], after) || (this.analysisRevisions.get(key) ?? 0) !== revision) { outcome.changed.push(key); continue; }
                 if (before) next[key] = cloneProfile(before); else delete next[key];
                 restored.push(key);
             }

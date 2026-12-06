@@ -768,6 +768,7 @@ export interface UiStrings {
     bulkCalUndone: string;
     bulkCalUndoKept: string;
     bulkCalUndoGone: string;
+    bulkCalChangedWhileRead: string;
     calConfigurePlaceholder: string;
     calResetDone: string;
     calModeCalibratedLabel: string;
@@ -1636,6 +1637,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         bulkCalUndone: 'Put back the calibration of {n} recordings.',
         bulkCalUndoKept: '{n} changed since and stay as they are.',
         bulkCalUndoGone: 'A later Calibrate all replaced it: nothing was put back.',
+        bulkCalChangedWhileRead: 'The file was written to while it was read.',
         calConfigurePlaceholder: 'Configure calibration for {file}',
         calResetDone: 'Calibration reset to {scale}: {file}',
         calModeCalibratedLabel: 'Calibrated physical quantity',
@@ -2500,6 +2502,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         bulkCalUndone: '{n} 本の校正を元に戻しました。',
         bulkCalUndoKept: '{n} 本はその後変わったのでそのままです。',
         bulkCalUndoGone: 'そのあとのまとめて校正で置き換わったので、元に戻していません。',
+        bulkCalChangedWhileRead: '読んでいる間にファイルが書き換わりました。',
         calConfigurePlaceholder: '{file} の校正を設定',
         calResetDone: '校正を{scale}に戻しました: {file}',
         calModeCalibratedLabel: '校正済みの物理量',

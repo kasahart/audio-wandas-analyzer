@@ -968,4 +968,9 @@ test('Calibrate all hands the host the recordings listed now: excluded ones left
     expect(handed).not.toContain(excludedPath);
     expect(new Set(handed).size, 'each file once').toBe(handed.length);
     expect(handed.length).toBeGreaterThan((await listed()).length);
+    // On the excluded list (or the unmatched one) the button does nothing: it acts on the table's recordings only.
+    await page.locator('[data-action="entry-view-excluded"]').click();
+    await expect(button, 'Rule: Calibrate all never acts on the excluded or unmatched lists (Codex review on #908). Fix: entryRuntime.ts render disables it outside mode all').toBeDisabled();
+    await page.locator('[data-action="entry-view-excluded"]').click();
+    await expect(button).toBeEnabled();
 });

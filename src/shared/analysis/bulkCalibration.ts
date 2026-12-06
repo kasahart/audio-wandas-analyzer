@@ -7,12 +7,15 @@ import { cloneProfile, identityCalibrationProfile, profileForChannels } from './
  * (python-backend/services/calibration_survey.py) and the prompts and the store are the extension's.
  */
 
-/** One recording as the backend read it for Calibrate all, and its file's size and time when it was read. */
+/**
+ * One recording as the backend read it for Calibrate all: `version` is the file on disk when it was read (size, times
+ * to the nanosecond and inode, taken before and after the read), `mtimeMs` its time as the person reads dates.
+ */
 export interface BulkSurveyedFile {
     filePath: string;
     contentId: string;
     channels: ReadonlyArray<{ label: string; peak: number; factorMin: number; factorMax: number }>;
-    size: number;
+    version: string;
     mtimeMs: number;
 }
 
@@ -98,7 +101,7 @@ export interface BulkWrite {
     next: CalibrationProfile;
     /** Its channel was calibrated (and applied) before: the write overwrites it. */
     overwrites: boolean;
-    size: number;
+    version: string;
     mtimeMs: number;
 }
 
@@ -117,7 +120,16 @@ export interface BulkPlan {
 
 /** The profile a recording is written with: its other channels as they are, the chosen one calibrated for its content. */
 export function bulkProfile(stored: CalibrationProfile | undefined, file: BulkSurveyedFile, channel: BulkChannel, values: BulkValues): CalibrationProfile {
-    const base = stored ? currentProfile(stored, file) : identityCalibrationProfile(descriptors(file));
+    // A stored channel at the same position with the same name is kept even when the file's other channels changed:
+    // writing one channel never resets another's calibration.
+    const identity = identityCalibrationProfile(descriptors(file));
+    const base: CalibrationProfile = {
+        schemaVersion: 1,
+        channels: identity.channels.map(entry => {
+            const kept = stored?.channels.find(candidate => candidate.channelIndex === entry.channelIndex && candidate.expectedLabel === entry.expectedLabel);
+            return kept ? { ...kept } : entry;
+        }),
+    };
     const written: ChannelCalibrationDefinition = {
         channelIndex: channel.channelIndex,
         expectedLabel: channel.label,
@@ -148,7 +160,7 @@ function verdictOf(
     if (!(values.factor >= factorMin && values.factor <= factorMax)) return { kind: 'range', filePath: survey.filePath };
     return {
         kind: 'write',
-        write: { filePath: survey.filePath, expected: stored, next: bulkProfile(stored, survey, channel, values), overwrites: calibrated, size: survey.size, mtimeMs: survey.mtimeMs },
+        write: { filePath: survey.filePath, expected: stored, next: bulkProfile(stored, survey, channel, values), overwrites: calibrated, version: survey.version, mtimeMs: survey.mtimeMs },
     };
 }
 

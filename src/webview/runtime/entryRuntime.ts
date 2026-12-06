@@ -609,6 +609,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         excludedButton.hidden = excluded.size === 0 && chosen.mode !== 'excluded';
         excludedButton.textContent = strings.dsExcluded.replace('{n}', String(excluded.size));
         excludedButton.setAttribute('aria-pressed', String(chosen.mode === 'excluded'));
+        // Calibrate all acts on the recordings of the table itself: not on the excluded or unmatched lists.
+        query<HTMLButtonElement>('[data-action="entry-calibrate-all"]').disabled = chosen.mode !== 'all';
         query('[data-entry-source]').textContent = attached.csv && attached.match ? strings.dsCsvSource.replace('{name}', attached.csv.name).replace('{matched}', String(attached.match.attributes.size)).replace('{total}', String(filePaths.length)) : strings.dsPickCsv;
         writeHtml(cols, datasetColsHtml(view));
         // The head is drawn again only when it changed; then a focus on its ☐/⊟/☑ stays there.
@@ -1146,7 +1148,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-probe-cancel': () => cancelProbe(),
         'entry-export-csv': exportCsv,
         // The rows listed now; the host asks the rest (channel, values, confirmation) and the column follows its writes.
-        'entry-calibrate-all': () => deps.post({ type: 'entry-calibrate-all', filePaths: listedFiles() }),
+        'entry-calibrate-all': () => { if (chosen.mode === 'all') deps.post({ type: 'entry-calibrate-all', filePaths: listedFiles() }); },
         'entry-export-notes': () => {
             const name = attached.csv ? attached.csv.name.replace(/\.(csv|tsv)$/i, '') : 'recordings';
             deps.download(annotatedCsv(attached.csv, attached.match, filePaths, rootPath, rows, memo, excluded), `${name}-notes.csv`);

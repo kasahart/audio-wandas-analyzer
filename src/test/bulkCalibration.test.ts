@@ -10,7 +10,7 @@ import type { BulkCalibrationUi } from '../extension/bulkCalibration';
 
 const channel = (label: string, peak = 0.5) => ({ label, peak, factorMin: 1e-30, factorMax: 1e34 / peak });
 const surveyed = (name: string, mtimeMs: number, labels = ['ch0', 'ch1'], contentId = `sha256:${name}`): BulkSurvey => ({
-    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), size: 100, mtimeMs,
+    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), version: `v-${name}`, mtimeMs,
 });
 const calibrated = (factor: number, contentId?: string, labels = ['ch0', 'ch1']): CalibrationProfile => ({
     schemaVersion: 1,
@@ -144,7 +144,7 @@ test('Calibrate all asks the channel, the scope and the values, confirms with th
     await calibrateAll([...files, files[0]], {
         strings, ui, store,
         survey: async filePath => ({ contentId: `sha256:${path.basename(filePath, '.wav')}`, channels: [channel('ch0'), channel('ch1')] }),
-        stat: async filePath => ({ size: 100, mtimeMs: times[filePath] }),
+        stat: async filePath => ({ version: `v-${path.basename(filePath)}`, mtimeMs: times[filePath] }),
         date: ms => `t${ms}`,
     });
     await new Promise(resolve => setImmediate(resolve));
@@ -157,4 +157,39 @@ test('Calibrate all asks the channel, the scope and the values, confirms with th
     assert.deepEqual(told, ['Calibrated 2 recordings (Channel 1: ch0).', 'Put back the calibration of 2 recordings.']);
     assert.equal(store.profile(files[0]), undefined);
     assert.equal(store.profile(files[1])?.channels[0].factor, 25, 'Fix: the undo leaves the recording it did not write');
+});
+
+test('writing one channel keeps another channel\'s calibration of the same position and name, even when a third changed (Codex review on #908)', () => {
+    const file = surveyed('renamed', 1, ['renamed', 'ch1']);
+    const stored: CalibrationProfile = {
+        schemaVersion: 1,
+        channels: [
+            { channelIndex: 0, expectedLabel: 'ch0', status: 'uncalibrated', source: 'default', factor: 1, unit: '', referenceValue: 1 },
+            { channelIndex: 1, expectedLabel: 'ch1', status: 'calibrated', source: 'manual', factor: 7, unit: 'm/s^2', referenceValue: 1, sourceContentId: 'sha256:renamed' },
+        ],
+    };
+    const plan = planBulkCalibration([file], () => stored, { channelIndex: 0, label: 'renamed' }, VALUES, false);
+    assert.deepEqual(plan.writes[0].next.channels.map(entry => [entry.expectedLabel, entry.status, entry.factor]), [['renamed', 'calibrated', 40], ['ch1', 'calibrated', 7]],
+        'Rule: Calibrate all writes only the chosen channel; a matching stored channel is kept. Fix: bulkProfile keeps stored entries by position and name');
+});
+
+test('a recording whose file changed after the confirmation is left out inside the write; undo keeps a calibration written since, even of the same values (Codex review on #908)', async () => {
+    const { store } = memoryStore();
+    const a = path.resolve('/tmp/bulk/a.wav'); const b = path.resolve('/tmp/bulk/b.wav');
+    const outcome = await store.writeBulk([
+        { filePath: a, expected: undefined, next: calibrated(40, 'sha256:a'), unchanged: async () => true },
+        { filePath: b, expected: undefined, next: calibrated(40, 'sha256:b'), unchanged: async () => false },
+    ]);
+    assert.deepEqual(outcome.changed, [b], 'Rule: a file rewritten since it was read is not written (its content id would be of other sound). Fix: CalibrationStore.writeBulk asks entry.unchanged inside the queue');
+    // The same values entered again on the track: a later write, so the undo leaves it.
+    await store.writeBulk([{ filePath: a, expected: calibrated(40, 'sha256:a'), next: calibrated(40, 'sha256:a') }]);
+    const first = outcome.bulkId ?? -1;
+    assert.equal((await store.undoBulk(first)).gone, true);
+    const again = await store.writeBulk([{ filePath: b, expected: undefined, next: calibrated(40, 'sha256:b') }]);
+    // A track calibration of the same values after the bulk write moves the revision: undo keeps it.
+    const ctx = store as unknown as { notify(keys: string[]): void };
+    ctx.notify([calibrationKey(b)]);
+    const undone = await store.undoBulk(again.bulkId ?? -1);
+    assert.deepEqual(undone.written, [], 'Rule: undo never puts back over a calibration written since. Fix: CalibrationStore.undoBulk compares the revision too');
+    assert.equal(store.profile(b)?.channels[0].factor, 40);
 });

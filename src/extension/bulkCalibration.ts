@@ -36,15 +36,22 @@ export interface BulkCalibrationDeps {
         writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome>;
         undoBulk(bulkId: number): Promise<CalibrationBulkOutcome>;
     };
-    stat?: (filePath: string) => Promise<{ size: number; mtimeMs: number }>;
+    /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its time for dates. */
+    stat?: (filePath: string) => Promise<{ version: string; mtimeMs: number }>;
     /** How a file time is written for the person (their locale). */
     date?: (ms: number) => string;
 }
 
 const SURVEY_CONCURRENCY = 4;
 
+/** A replacement keeps none of size, modification and status-change time in ns, and inode all equal (a `cp -p` changes the status-change time and the inode). */
+async function fileVersion(filePath: string): Promise<{ version: string; mtimeMs: number }> {
+    const stat = await fs.stat(filePath, { bigint: true });
+    return { version: [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].join(':'), mtimeMs: Number(stat.mtimeMs) };
+}
+
 async function surveyAll(filePaths: readonly string[], deps: BulkCalibrationDeps, step: () => void, cancelled: () => boolean): Promise<BulkSurvey[] | undefined> {
-    const stat = deps.stat ?? (async (filePath: string) => fs.stat(filePath));
+    const stat = deps.stat ?? fileVersion;
     const surveys: BulkSurvey[] = new Array<BulkSurvey>(filePaths.length);
     let next = 0;
     const worker = async (): Promise<void> => {
@@ -52,9 +59,12 @@ async function surveyAll(filePaths: readonly string[], deps: BulkCalibrationDeps
             const index = next++;
             const filePath = filePaths[index];
             try {
-                const { size, mtimeMs } = await stat(filePath);
+                const before = await stat(filePath);
                 const read = await deps.survey(filePath);
-                surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, size, mtimeMs };
+                const after = await stat(filePath);
+                // Written to while it was read: its content id may be of neither version.
+                if (after.version !== before.version) throw new Error(deps.strings.bulkCalChangedWhileRead);
+                surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, version: before.version, mtimeMs: before.mtimeMs };
             } catch (error) {
                 surveys[index] = { filePath, error: userErrorText(error, deps.strings) };
             }
@@ -148,7 +158,7 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
     const values = await askValues(deps, channel, surveys);
     if (!values) return;
 
-    // The plan fixes each recording's profile, size and time now; the write leaves out any that changed since.
+    // The plan fixes each recording's profile and file version now; the write leaves out any that changed since.
     const plan = planBulkCalibration(surveys, profileOf, channel, values, overwrite);
     const lines = planLines(strings, plan, date);
     if (plan.writes.length === 0) { await ui.info([strings.bulkCalNothing, ...lines].join(' ')); return; }
@@ -159,15 +169,16 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
     );
     if (!confirmed) return;
 
-    const stat = deps.stat ?? (async (filePath: string) => fs.stat(filePath));
-    const unchanged: CalibrationBulkEntry[] = [];
+    // Each recording is checked again inside the store's write, after any save queued before it: its file must be
+    // the one read (else the content id written would be of other sound) and its calibration the one planned.
+    const stat = deps.stat ?? fileVersion;
+    const outcome = await deps.store.writeBulk(plan.writes.map(write => ({
+        filePath: write.filePath,
+        expected: write.expected,
+        next: write.next,
+        unchanged: async () => (await stat(write.filePath).catch(() => undefined))?.version === write.version,
+    })));
     let changed = 0;
-    for (const write of plan.writes) {
-        const now = await stat(write.filePath).catch(() => undefined);
-        if (now && now.size === write.size && now.mtimeMs === write.mtimeMs) unchanged.push(write);
-        else changed += 1;
-    }
-    const outcome = await deps.store.writeBulk(unchanged);
     changed += outcome.changed.length;
     const done = [
         fillTemplate(strings.bulkCalDone, { n: outcome.written.length, channel: channelName(strings, channel) }),
