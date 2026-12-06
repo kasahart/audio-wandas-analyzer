@@ -28,7 +28,8 @@ EXAMPLES = 3
 
 
 class TrendLine(TypedDict):
-    #: The kept line's key for a figure; absent when the store could not keep it (larger than its budget).
+    #: The kept line's key for a figure. Absent for a line of one recording (a line is drawn through two points or
+    #: more; ``count`` says the one) and when the store could not keep it (larger than its budget).
     key: NotRequired[str]
     #: The channel of the recordings the line is of: two channels summarized of one folder are two lines.
     channel: int
@@ -135,7 +136,8 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object]) -> Trend:
                 x_scale="linear",
                 x_limits=(float(xs[0]), float(xs[-1])),
             )
-            STORE.put(key, line)
+            if xs.size >= 2:
+                STORE.put(key, line)
             said: TrendLine = {
                 "channel": channel,
                 "weighting": name,

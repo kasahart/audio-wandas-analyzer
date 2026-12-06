@@ -180,3 +180,12 @@ def test_two_channels_summarized_of_one_folder_are_lines_of_their_own(tmp_path: 
     loud, quiet = (StoreAnswers().answer(made["lines"][i]["key"]) for i in (1, 3))
     assert loud is not None and quiet is not None
     assert min(loud.values) - max(quiet.values) > 30  # no line holds the other channel's points
+
+
+def test_a_line_of_one_recording_is_counted_and_has_no_key_a_figure_could_not_draw(tmp_path: Path) -> None:
+    _write(tmp_path / "m_20260301.wav")
+    index_path = _table(tmp_path, "m_20260301.wav")
+
+    made = trend(index_path, {})
+
+    assert [(line["count"], "key" in line) for line in made["lines"]] == [(1, False), (1, False)]

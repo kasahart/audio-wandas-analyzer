@@ -22,6 +22,12 @@ def _at(*parts: int) -> float:
         ("rec-20260305-ch1.wav", _at(2026, 3, 5)),
         # The folder's date is not the recording's: only the file's own name is read.
         ("20250101/take_20260305_010203.wav", _at(2026, 3, 5, 1, 2, 3)),
+        # Digits after the date that are no time of day (a serial number) leave the date.
+        ("rec_20260305_2401.wav", _at(2026, 3, 5)),
+        ("rec_20260305_7001.wav", _at(2026, 3, 5)),
+        ("pump_20260305_1460.wav", _at(2026, 3, 5)),
+        # Digits that can be a time of day are read as one: the name cannot say that a serial number was meant.
+        ("rec_20260305_0001.wav", _at(2026, 3, 5, 0, 1)),
         # Not a date (month 13), then one that is.
         ("id20261305_20260305.wav", _at(2026, 3, 5)),
     ],
