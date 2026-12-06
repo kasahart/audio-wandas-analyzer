@@ -251,21 +251,41 @@ def _resolve_entry(
     )
 
 
+def _resolve_entries(
+    raw_channels: Sequence[object],
+    labels: Sequence[str],
+    source_peaks: Sequence[float],
+    uncalibrated: Callable[[int, str, bool], ResolvedChannelCalibration],
+    source_content_id: str | None,
+) -> dict[int, ResolvedChannelCalibration]:
+    """Every entry of a profile resolved for the file's channels: one entry per channel, each checked."""
+    resolved_by_index: dict[int, ResolvedChannelCalibration] = {}
+    for raw in raw_channels:
+        index = _entry_index(raw, labels)
+        if index in resolved_by_index:
+            raise InputError(f"Duplicate calibration channelIndex: {index}")
+        resolved_by_index[index] = _resolve_entry(
+            raw, index, labels[index], source_peaks[index], uncalibrated, source_content_id
+        )
+    return resolved_by_index
+
+
 def resolve_channel_from_summary(
     payload: object,
     *,
     channel: int,
     labels: Sequence[str],
-    source_peak: float,
+    source_peaks: Sequence[float],
     unit: str,
     reference_value: float,
     source_content_id: str,
 ) -> ResolvedChannelCalibration:
     """The calibration the profile gives one channel of a file known only by what a summary row kept of it.
 
-    The same rules as ``resolve_calibration_profile`` (which this shares its checks with), without reading the file:
-    the row holds every channel's name, the summarized channel's peak, its unit and reference as read, and the
-    content the row is of. Only ``channel``'s entry is resolved; the others' peaks are not known and not needed.
+    The same checks as ``resolve_calibration_profile`` (both run ``_resolve_entries``), without reading the file: the
+    row holds every channel's name and peak, the summarized channel's unit and reference as read, and the content
+    the row is of. Every entry is checked, so a profile an analysis of the file refuses is refused here with the same
+    error; only ``channel``'s answer is returned (the other channels' units as read are not in the row).
     """
 
     def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
@@ -280,14 +300,12 @@ def resolve_channel_from_summary(
             source_changed=source_changed,
         )
 
-    if channel < 0 or channel >= len(labels):
-        raise InputError(f"Calibration channelIndex out of range: {channel}")
+    if channel < 0 or channel >= len(labels) or len(source_peaks) != len(labels):
+        raise InputError(f"The summary row holds no channel {channel} of {len(labels)} with a peak each")
     if payload is None:
         return uncalibrated(channel, labels[channel], False)
-    entries = [raw for raw in _channel_entries(payload, labels) if _entry_index(raw, labels) == channel]
-    if len(entries) != 1:
-        raise InputError(f"The calibration profile names channel {channel} {len(entries)} times")
-    return _resolve_entry(entries[0], channel, labels[channel], source_peak, uncalibrated, source_content_id)
+    raw_channels = _channel_entries(payload, labels)
+    return _resolve_entries(raw_channels, labels, source_peaks, uncalibrated, source_content_id)[channel]
 
 
 def resolve_calibration_profile(
@@ -318,15 +336,7 @@ def resolve_calibration_profile(
     def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
         return _uncalibrated_channel(frame, index, label, source_changed=source_changed)
 
-    resolved_by_index: dict[int, ResolvedChannelCalibration] = {}
-    for raw in raw_channels:
-        index = _entry_index(raw, labels)
-        if index in resolved_by_index:
-            raise InputError(f"Duplicate calibration channelIndex: {index}")
-        resolved_by_index[index] = _resolve_entry(
-            raw, index, labels[index], peaks[index], uncalibrated, source_content_id
-        )
-
+    resolved_by_index = _resolve_entries(raw_channels, labels, peaks, uncalibrated, source_content_id)
     channels = tuple(resolved_by_index[index] for index in range(len(labels)))
     normalized = {"schemaVersion": 1, "channels": [channel.to_dict() for channel in channels]}
     return ResolvedCalibrationProfile(1, channels, _signature(normalized))

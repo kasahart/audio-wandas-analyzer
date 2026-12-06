@@ -34,7 +34,9 @@ def _table(tmp_path: Path, *names: str) -> str:
     return index_path
 
 
-def _profile(file: Path, factor: float = 20.0, content_id: str | None = None, **changes: object) -> dict[str, object]:
+def _profile(
+    file: Path, factor: float = 20.0, content_id: str | None = None, other: object = None, **changes: object
+) -> dict[str, object]:
     labels = summarize(file, 0, DEFAULT_DEFINITION)["labels"]
     calibrated = {
         "channelIndex": 0,
@@ -47,8 +49,12 @@ def _profile(file: Path, factor: float = 20.0, content_id: str | None = None, **
         "sourceContentId": content_id or file_content_id(file),
         **changes,
     }
-    other = {"channelIndex": 1, "expectedLabel": labels[1], "status": "uncalibrated"}
-    return {"schemaVersion": 1, "channels": [calibrated, other]}
+    second: object = {"channelIndex": 1, "expectedLabel": labels[1], "status": "uncalibrated"}
+    if isinstance(other, dict):
+        second = {**calibrated, "channelIndex": 1, "expectedLabel": labels[1], **other}
+    elif other is not None:
+        second = other
+    return {"schemaVersion": 1, "channels": [calibrated, second]}
 
 
 def _row(rows: dict, path: str) -> dict:
@@ -141,7 +147,7 @@ def test_a_row_resolves_its_calibration_as_an_analysis_of_the_file_does(tmp_path
                 profile,
                 channel=0,
                 labels=summary["labels"],
-                source_peak=summary["peak"],
+                source_peaks=summary["peaks"],
                 unit=summary["unit"],
                 reference_value=summary["ref"],
                 source_content_id=summary["contentId"],
@@ -161,6 +167,16 @@ def test_a_row_resolves_its_calibration_as_an_analysis_of_the_file_does(tmp_path
         _profile(file, referenceValue=0),
         {"schemaVersion": 1, "channels": _profile(file)["channels"][:1]},  # type: ignore[index]
         {"schemaVersion": 2, "channels": []},
+        # The other channel's entry is checked as an analysis checks it: the row's channel is not calibrated beside
+        # an entry the file's analysis refuses.
+        _profile(file, other={"expectedLabel": "another name"}),
+        _profile(file, other={"status": "bogus"}),
+        _profile(file, other={"source": "bogus"}),
+        _profile(file, other={"factor": 1e40}),
+        _profile(file, other={"unit": ""}),
+        _profile(file, other={"channelIndex": 0}),
+        _profile(file, other="not an object"),
+        _profile(file, other={}),
     ]
     for profile in cases:
         of_file, of_row = both(profile)

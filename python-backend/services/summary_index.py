@@ -30,11 +30,11 @@ import numpy as np
 import wandas as wd
 
 from services.analysis_engine import file_content_id, file_version, source_dtype
-from services.calibration_profile import ResolvedChannelCalibration, source_channel_peaks
+from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
 
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
 #: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 #: How far a level made from a stored row may be from the level wandas computes from the calibrated recording [dB].
 LEVEL_TOLERANCE_DB = 0.001
 #: ``noct_spectrum`` cannot design a band whose centre is above this share of the Nyquist frequency.
@@ -79,8 +79,8 @@ class Summary(TypedDict):
     levelLabel: str
     #: Every channel's name as wandas reads the file: a calibration profile names them all (``expectedLabel``).
     labels: list[str]
-    #: The summarized channel's largest absolute sample as read: what a calibration factor is checked against.
-    peak: float
+    #: Every channel's largest absolute sample as read: what a calibration profile's factors are checked against.
+    peaks: list[float]
     #: RMS of the whole recording per weighting in ``Definition.levels``, linear, in ``unit``.
     rms: dict[str, float]
     bands: list[Bands]
@@ -176,7 +176,7 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         "ref": float(frame.channels[0].ref),
         "levelLabel": frame.channels[0].level_reference.label,
         "labels": labels,
-        "peak": source_channel_peaks(frame)[0],
+        "peaks": list(finite_source_channel_peaks(source)),
         "rms": rms,
         "bands": bands,
     }

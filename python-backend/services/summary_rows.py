@@ -60,7 +60,7 @@ def _resolved(summary: Summary, channel: int, profile: object) -> tuple[Resolved
             profile,
             channel=channel,
             labels=summary["labels"],
-            source_peak=summary["peak"],
+            source_peaks=summary["peaks"],
             unit=summary["unit"],
             reference_value=summary["ref"],
             source_content_id=summary["contentId"],
