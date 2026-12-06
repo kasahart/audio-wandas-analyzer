@@ -32,8 +32,9 @@ import wandas as wd
 from services.analysis_engine import file_content_id, file_version, source_dtype
 from services.calibration_profile import ResolvedChannelCalibration, source_channel_peaks
 
-#: Bump when the table's columns change; a table of another version is not read.
-SCHEMA_VERSION = 1
+#: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
+#: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
+SCHEMA_VERSION = 2
 #: How far a level made from a stored row may be from the level wandas computes from the calibrated recording [dB].
 LEVEL_TOLERANCE_DB = 0.001
 #: ``noct_spectrum`` cannot design a band whose centre is above this share of the Nyquist frequency.
