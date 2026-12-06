@@ -33,6 +33,15 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'SummaryStatusResult.total': 'the rows an update computes: its progress text',
     'SummaryStatusResult.done': 'the rows an update has written so far: its progress text',
     'SummaryStatusResult.failed': 'the rows an update wrote as failed: its progress text',
+    // The table as lines over time (summary-trend): the lines are kept by key, the reply holds counts only.
+    'SummaryTrendResult.lines.ref': 'the reference value of a line\'s level identity, part of its axis name; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.lines.count': 'a count of the recordings on a line; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.rows': 'a count of the table\'s rows; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.failed': 'a count of rows that failed; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.untimed': 'a count of recordings whose name says no time; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.silent': 'a count of silent recordings, said apart from the levels; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.sourceChanged': 'a count of recordings whose calibration is for other content; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
+    'SummaryTrendResult.invalid': 'a count of recordings whose calibration cannot be applied; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
     // The table read as levels (summary-rows).
     'SummaryLevelRow.channel': 'which channel of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
     'SummaryLevelRow.durationS': 'the length of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
