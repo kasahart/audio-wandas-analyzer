@@ -81,6 +81,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <button type="button" class="entry-filter" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
         <button type="button" class="step-chip entry-csv-pick" data-action="entry-pick-csv"${hintAttr(strings.hintPickCsv)}><span data-entry-source>${escapeHtml(strings.dsPickCsv)}</span></button>
         <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" data-entry-csv-input hidden>
+        <button type="button" class="step-chip" data-action="entry-calibrate-all"${hintAttr(strings.hintCalibrateAll)}>${escapeHtml(strings.entryCalibrateAll)}</button>
         <details class="entry-export" id="entry-export-menu"><summary${hintAttr(strings.hintEntryExport)}>${escapeHtml(strings.toolbarExportLabel)} ▾</summary><div class="entry-export-pop">
             <button type="button" data-action="entry-batch"${hintAttr(strings.hintBatch)}>${escapeHtml(strings.dsBatch)}</button>
             <button type="button" data-action="entry-export-csv"${hintAttr(strings.dsExportTable)}>${escapeHtml(strings.dsExportTable)}</button>

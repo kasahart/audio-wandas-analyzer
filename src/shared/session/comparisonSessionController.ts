@@ -106,6 +106,8 @@ export interface ComparisonSessionPorts {
     entry?: EntryScanPorts;
     /** A track's calibration button; the Web version has no calibration and routes it to `unsupported`. */
     configureCalibration?(message: ConfigureCalibrationMessage): Promise<void>;
+    /** The folder table's Calibrate all; the Web version has no calibration and routes it to `unsupported`. */
+    calibrateAll?(filePaths: string[]): Promise<void>;
     /**
      * One step of a recording (the VS Code version records through the backend; the browser version records in the
      * page and never sends these). Throws with a sentence for the person when the step fails.
@@ -224,6 +226,10 @@ export class ComparisonSessionController {
                     return;
                 case 'configure-calibration':
                     if (this.ports.configureCalibration) await this.ports.configureCalibration(message);
+                    else this.ports.unsupported(message.type);
+                    return;
+                case 'entry-calibrate-all':
+                    if (this.ports.calibrateAll) await this.ports.calibrateAll(message.filePaths);
                     else this.ports.unsupported(message.type);
                     return;
                 case 'recording': await this.recording(message); return;
