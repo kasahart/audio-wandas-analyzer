@@ -24,6 +24,8 @@ export interface CalibrationBulkEntry {
     next: CalibrationProfile;
     /** Asked inside the write, after any save queued before it: false leaves the recording as it is (its file changed). */
     unchanged?: () => Promise<boolean>;
+    /** The recording's analysisRevision when the plan was confirmed: any write since (same values included) leaves it. */
+    expectedRevision?: number;
 }
 
 export interface CalibrationBulkOutcome {
@@ -305,7 +307,8 @@ export class CalibrationStore {
             for (const entry of entries) {
                 const key = calibrationFileKey(entry.filePath);
                 const current = next[key];
-                if (!sameProfile(current, entry.expected) || (entry.unchanged && !await entry.unchanged())) {
+                const revisionMoved = entry.expectedRevision !== undefined && (this.analysisRevisions.get(key) ?? 0) !== entry.expectedRevision;
+                if (!sameProfile(current, entry.expected) || revisionMoved || (entry.unchanged && !await entry.unchanged())) {
                     outcome.changed.push(entry.filePath);
                     continue;
                 }

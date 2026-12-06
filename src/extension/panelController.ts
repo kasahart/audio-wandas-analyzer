@@ -535,6 +535,7 @@ export class PanelController implements vscode.Disposable {
                     survey: (filePath) => this.backend.calibrationSurvey(filePath),
                     store: {
                         profile: (filePath) => this.calibration.profile(filePath),
+                        analysisRevision: (filePath) => this.calibration.analysisRevision(filePath),
                         writeBulk: (entries) => writeBulk.call(this.calibration, entries),
                         undoBulk: (bulkId) => undoBulk.call(this.calibration, bulkId),
                     },

@@ -33,6 +33,7 @@ export interface BulkCalibrationDeps {
     survey: (filePath: string) => Promise<{ contentId: string; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number }> }>;
     store: {
         profile(filePath: string): CalibrationProfile | undefined;
+        analysisRevision(filePath: string): number;
         writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome>;
         undoBulk(bulkId: number): Promise<CalibrationBulkOutcome>;
     };
@@ -160,6 +161,7 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
 
     // The plan fixes each recording's profile and file version now; the write leaves out any that changed since.
     const plan = planBulkCalibration(surveys, profileOf, channel, values, overwrite);
+    const revisions = new Map(plan.writes.map(write => [write.filePath, deps.store.analysisRevision(write.filePath)]));
     const lines = planLines(strings, plan, date);
     if (plan.writes.length === 0) { await ui.info([strings.bulkCalNothing, ...lines].join(' ')); return; }
     const confirmed = await ui.confirm(
@@ -176,6 +178,7 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
         filePath: write.filePath,
         expected: write.expected,
         next: write.next,
+        expectedRevision: revisions.get(write.filePath),
         unchanged: async () => (await stat(write.filePath).catch(() => undefined))?.version === write.version,
     })));
     let changed = 0;

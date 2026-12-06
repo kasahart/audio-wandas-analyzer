@@ -193,3 +193,15 @@ test('a recording whose file changed after the confirmation is left out inside t
     assert.deepEqual(undone.written, [], 'Rule: undo never puts back over a calibration written since. Fix: CalibrationStore.undoBulk compares the revision too');
     assert.equal(store.profile(b)?.channels[0].factor, 40);
 });
+
+test('a calibration written after the confirmation is left as it is, even of the same values (Codex review on #908)', async () => {
+    const { store } = memoryStore();
+    const a = path.resolve('/tmp/bulk/rev.wav');
+    await store.writeBulk([{ filePath: a, expected: undefined, next: calibrated(10, 'sha256:rev') }]);
+    const confirmedAt = store.analysisRevision(a);
+    // A track save of the same values after the confirmation, queued before the bulk write.
+    await store.writeBulk([{ filePath: a, expected: calibrated(10, 'sha256:rev'), next: calibrated(10, 'sha256:rev') }]);
+    const outcome = await store.writeBulk([{ filePath: a, expected: calibrated(10, 'sha256:rev'), next: calibrated(40, 'sha256:rev'), expectedRevision: confirmedAt }]);
+    assert.deepEqual(outcome.changed, [a], 'Rule: Calibrate all never writes over a calibration written since the confirmation. Fix: CalibrationStore.writeBulk compares expectedRevision');
+    assert.equal(store.profile(a)?.channels[0].factor, 10);
+});
