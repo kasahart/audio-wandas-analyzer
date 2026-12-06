@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dateAxisTicks, dateText, TICK_LABEL_PX, valueAxisTicks } from '../webview/figure/ticks';
+import { dateAxisTicks, dateText, dateTickName, TICK_LABEL_PX, valueAxisTicks } from '../webview/figure/ticks';
 
 /**
  * docs/display-rules.md R4: a value axis writes no two tick labels over each other, however short the plot is; a
@@ -39,26 +39,45 @@ test('a value axis writes no two tick labels over each other, however short the 
 
 const at = (text: string): number => Date.parse(`${text}Z`) / 1000;
 
-test('a date axis ticks round moments of a clock or a calendar, a few of them, each inside the range and saying what its step needs', () => {
+test('a date axis ticks round moments of a clock or a calendar, each saying what its step needs', () => {
+    const texts = (low: string, high: string): string[] => dateAxisTicks(at(low), at(high)).map(tick => tick.text);
     // A year of recordings: the first of every third month.
-    assert.deepEqual(dateAxisTicks(at('2026-01-10T00:00:00'), at('2026-12-20T00:00:00')).map(tick => tick.text), ['2026-04', '2026-07', '2026-10']);
+    assert.deepEqual(texts('2026-01-10T00:00:00', '2026-12-20T00:00:00'), ['2026-04', '2026-07', '2026-10']);
     // Ten years: years.
-    assert.deepEqual(dateAxisTicks(at('2015-06-01T00:00:00'), at('2025-06-01T00:00:00')).map(tick => tick.text), ['2016', '2018', '2020', '2022', '2024']);
-    // A week: days.
-    assert.deepEqual(dateAxisTicks(at('2026-12-01T06:00:00'), at('2026-12-07T06:00:00')).map(tick => tick.text), ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07']);
-    // A day and a half: times of day, with the day at the first tick and at midnight.
-    assert.deepEqual(dateAxisTicks(at('2026-12-05T10:00:00'), at('2026-12-06T16:00:00')).map(tick => tick.text), ['2026-12-05 12:00', '18:00', '2026-12-06 00:00', '06:00', '12:00']);
+    assert.deepEqual(texts('2015-06-01T00:00:00', '2025-06-01T00:00:00'), ['2016', '2018', '2020', '2022', '2024']);
+    // Five days: days.
+    assert.deepEqual(texts('2026-12-01T06:00:00', '2026-12-06T06:00:00'), ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+    // Six weeks (#912: once one tick, the first of the one month inside): every tenth day.
+    assert.deepEqual(texts('2026-01-02T00:00:00', '2026-02-14T00:00:00').length >= 2, true, texts('2026-01-02T00:00:00', '2026-02-14T00:00:00').join(', '));
+    // A day and a half: times of day, each with its day beside it.
+    assert.deepEqual(dateAxisTicks(at('2026-12-05T10:00:00'), at('2026-12-06T16:00:00')).map(tick => [tick.day, tick.text]),
+        [['2026-12-05', '12:00'], ['2026-12-05', '18:00'], ['2026-12-06', '00:00'], ['2026-12-06', '06:00'], ['2026-12-06', '12:00']]);
     // Half a minute: seconds.
-    assert.deepEqual(dateAxisTicks(at('2026-12-05T10:00:02'), at('2026-12-05T10:00:28')).map(tick => tick.text), ['2026-12-05 10:00:05', '10:00:10', '10:00:15', '10:00:20', '10:00:25']);
-    for (const [low, high] of [[0, 1], [at('2026-01-01T00:00:00'), at('2026-01-01T00:07:00')], [at('2020-02-28T00:00:00'), at('2020-03-02T00:00:00')], [at('1990-01-01T00:00:00'), at('2026-01-01T00:00:00')], [at('1800-01-01T00:00:00'), at('2400-01-01T00:00:00')]]) {
-        const ticks = dateAxisTicks(low, high);
-        assert.ok(ticks.length <= 7, `${low}…${high}: ${ticks.length} ticks`);
-        assert.ok(ticks.every(tick => tick.value >= low && tick.value <= high), `${low}…${high}: a tick outside the range`);
-        // A time of day may come again on the next day ("12:00" after "2026-12-06 00:00"): the midnight between them says the day.
-        ticks.slice(1).forEach((tick, index) => assert.notEqual(tick.text, ticks[index].text, `${low}…${high}: two ticks side by side read the same: ${tick.text}`));
-    }
+    assert.deepEqual(texts('2026-12-05T10:00:02', '2026-12-05T10:00:27'), ['10:00:05', '10:00:10', '10:00:15', '10:00:20', '10:00:25']);
     assert.deepEqual(dateAxisTicks(5, 5), []);
     assert.deepEqual(dateAxisTicks(Number.NaN, 5), []);
+});
+
+test('a date axis has two to six ticks, inside its range, whatever the range from two seconds to centuries', () => {
+    const starts = [0, at('2026-01-01T00:00:00'), at('2026-01-02T00:00:00'), at('2020-02-28T13:47:11'), at('1999-12-31T23:59:59'), at('2026-06-17T08:15:30')];
+    for (let span = 2; span < 400 * 366 * 86400; span *= 1.07) {
+        for (const low of starts) {
+            const ticks = dateAxisTicks(low, low + span);
+            const where = `${dateText(low)} + ${Math.round(span)} s: ${ticks.map(tick => tick.text).join(', ')}`;
+            assert.ok(ticks.length >= 2 && ticks.length <= 6, `${ticks.length} ticks (${where}). Fix: figure/ticks.ts CLOCK_STEPS / MONTH_STEPS leave a range between two steps.`);
+            assert.ok(ticks.every(tick => tick.value >= low && tick.value <= low + span), `a tick outside the range (${where})`);
+            ticks.slice(1).forEach((tick, index) => assert.ok(tick.value > ticks[index].value && dateTickName(tick, undefined) !== dateTickName(ticks[index], undefined), `two ticks read the same (${where})`));
+        }
+    }
+});
+
+test('a time of day is written with its day at the first label and where the day is new, also when a label between was left out', () => {
+    const ticks = dateAxisTicks(at('2026-12-05T10:00:00'), at('2026-12-06T16:00:00'));
+    const write = (kept: number[]): string[] => { let day: string | undefined; return kept.map(index => { const text = dateTickName(ticks[index], day); day = ticks[index].day; return text; }); };
+    assert.deepEqual(write([0, 1, 2, 3, 4]), ['2026-12-05 12:00', '18:00', '2026-12-06 00:00', '06:00', '12:00']);
+    // The midnight label did not fit (#912): the next one written says the day.
+    assert.deepEqual(write([0, 3, 4]), ['2026-12-05 12:00', '2026-12-06 06:00', '12:00']);
+    assert.equal(dateTickName({ text: '2026-12-05' }, undefined), '2026-12-05', 'a day, a month or a year is its own text');
 });
 
 test('a moment of a date axis reads as the digits of the recording\'s name, whatever the machine\'s time zone', () => {

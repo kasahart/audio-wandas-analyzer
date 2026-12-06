@@ -48,7 +48,7 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, dateAxisTicks, dateText, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
+import { alongAxisTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
@@ -371,7 +371,7 @@ export interface FigureInspection {
         xLog: boolean;
         /** Whether the axis up is a log axis (an image's frequencies). */
         yLog: boolean;
-        xTicks: Array<{ value: number; text: string; px: number }>;
+        xTicks: Array<{ value: number; text: string; px: number; day?: string }>;
         yTicks: Array<{ value: number; text: string; px: number }>;
         /** Where the faint lines of the screen's own axis across are drawn down the lane (px; acrossGrid); absent without one. */
         grid?: number[];
@@ -1382,12 +1382,17 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.textBaseline = 'top';
                 // On a narrow plot, only the labels that fit beside the last one written (R4: no two tick labels over
                 // each other); a tick left unnamed is read off its neighbours.
+                // (A time of day on a date axis says its day where the day is new among the labels written: a label
+                // left out never takes the day with it.)
                 let written = -Infinity;
+                let day: string | undefined;
                 for (const tick of [...lane.xTicks].sort((one, other) => one.px - other.px)) {
-                    const half = ctx.measureText(tick.text).width / 2;
+                    const text = dateTickName(tick, day);
+                    const half = ctx.measureText(text).width / 2;
                     if (tick.px - half < written + 3) continue;
-                    ctx.fillText(tick.text, tick.px, frame.top + frame.height + 4);
+                    ctx.fillText(text, tick.px, frame.top + frame.height + 4);
                     written = tick.px + half;
+                    day = tick.day;
                 }
                 // Its name fitted to the room across the plot (R4: never drawn outside the canvas).
                 drawName(ctx, lane.axisNames.x, frame.left + frame.width / 2, frame.top + frame.height + 16, Math.min(frame.width, size.width - 4), 1);
