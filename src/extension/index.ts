@@ -50,6 +50,9 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         current: filePath => ({ calibrationProfile: calibration.profile(filePath), analysisRevision: calibration.analysisRevision(filePath) }),
         discardStale: async (filePath, error, attempted) => attempted.calibrationProfile !== undefined
             && calibration.discardStale(filePath, error, attempted.calibrationProfile),
+        analysed: async (filePath, applied, sourceContentId) => {
+            if (applied.calibrationProfile) await calibration.bindContent(filePath, applied.calibrationProfile, sourceContentId);
+        },
     }, {
         log: line => { logChannel.warn(line); },
         crashed: error => {

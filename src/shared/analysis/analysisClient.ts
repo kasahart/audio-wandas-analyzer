@@ -12,6 +12,11 @@ export type AnalyzeOptions = Omit<AnalyzePayload, 'filePath'>;
 export interface AnalysisContextPolicy {
     current(filePath: string): CalibrationRequestContext;
     discardStale?(filePath: string, error: unknown, attempted: CalibrationRequestContext): Promise<boolean>;
+    /**
+     * An analysis of the file under `applied` came back, of the content `sourceContentId` names: a stored calibration
+     * that names no content yet is bound to it (#901). Not awaited; a failure leaves the store as it was.
+     */
+    analysed?(filePath: string, applied: CalibrationRequestContext, sourceContentId: string): Promise<void>;
 }
 
 export interface AnalysisCancellationSignal {
@@ -62,7 +67,12 @@ export abstract class AnalysisClient {
         const context = this.contextPolicy?.current(filePath) ?? options;
         const resolved = { ...options, calibrationProfile: context.calibrationProfile, analysisRevision: context.analysisRevision };
         try {
-            return await send(resolved);
+            const result = await send(resolved);
+            const contentId = (result as { sourceContentId?: unknown } | undefined)?.sourceContentId;
+            if (context.calibrationProfile && typeof contentId === 'string' && contentId && this.contextPolicy?.analysed) {
+                void this.contextPolicy.analysed(filePath, context, contentId).catch(() => undefined);
+            }
+            return result;
         } catch (error) {
             if (!context.calibrationProfile || !await this.contextPolicy?.discardStale?.(filePath, error, context)) throw error;
             return send({ ...options, calibrationProfile: undefined, analysisRevision: this.analysisRevisionFor(filePath) });
