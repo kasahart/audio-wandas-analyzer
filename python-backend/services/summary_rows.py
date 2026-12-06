@@ -54,7 +54,10 @@ class LevelRows(TypedDict):
     rows: list[LevelRow]
 
 
-def _resolved(summary: Summary, channel: int, profile: object) -> tuple[ResolvedChannelCalibration | None, str, str]:
+def resolved_calibration(
+    summary: Summary, channel: int, profile: object
+) -> tuple[ResolvedChannelCalibration | None, CalibrationState, str]:
+    """The calibration ``profile`` gives the row's channel (None: answer as read), how it applied, and why not."""
     try:
         resolved = resolve_channel_from_summary(
             profile,
@@ -102,7 +105,7 @@ def level_rows(index_path: str | Path, calibrations: Mapping[str, object]) -> Le
         if summary is None or row["status"] != "ok":
             rows.append(answer)
             continue
-        calibration, state, why = _resolved(summary, row["channel"], calibrations.get(row["path"]))
+        calibration, state, why = resolved_calibration(summary, row["channel"], calibrations.get(row["path"]))
         answers = levels(summary, calibration)
         by_n = {band["n"]: band for band in answers["bands"]}
         for n in order:
@@ -112,7 +115,7 @@ def level_rows(index_path: str | Path, calibrations: Mapping[str, object]) -> Le
         answer.update(
             durationS=summary["durationS"],
             fs=summary["fs"],
-            calibration=state,  # type: ignore[typeddict-item]
+            calibration=state,
             calibrationReason=why,
             unit=answers["unit"],
             levelLabel=answers["levelLabel"],

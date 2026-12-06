@@ -3428,6 +3428,109 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "SummaryTrendResult": {
+            "type": "object",
+            "required": [
+                "lines",
+                "rows",
+                "failed",
+                "untimed",
+                "silent",
+                "sourceChanged",
+                "invalid",
+                "examples"
+            ],
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "channel",
+                            "weighting",
+                            "unit",
+                            "ref",
+                            "label",
+                            "calibrated",
+                            "count"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string"
+                            },
+                            "channel": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "weighting": {
+                                "type": "string"
+                            },
+                            "unit": {
+                                "type": "string"
+                            },
+                            "ref": {
+                                "type": "number"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "calibrated": {
+                                "type": "boolean"
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "untimed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "silent": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "sourceChanged": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "invalid": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "examples": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "time"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "time": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "RecordStartPayload": {
             "type": "object",
             "properties": {
@@ -3770,6 +3873,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "summary-rows": {
             "payload": "SummaryRowsPayload",
             "result": "SummaryRowsResult"
+        },
+        "summary-trend": {
+            "payload": "SummaryRowsPayload",
+            "result": "SummaryTrendResult"
         }
     },
     "x-requestEnvelopeKeys": [
@@ -3781,7 +3888,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -4565,6 +4672,29 @@ export interface SummaryLevelRow {
     levelLabel?: string;
     leq?: number[];
     bands?: number[][];
+}
+
+export interface SummaryTrendResult {
+    lines: {
+    key?: string;
+    channel: number;
+    weighting: string;
+    unit: string;
+    ref: number;
+    label: string;
+    calibrated: boolean;
+    count: number;
+}[];
+    rows: number;
+    failed: number;
+    untimed: number;
+    silent: number;
+    sourceChanged: number;
+    invalid: number;
+    examples: {
+    path: string;
+    time: string;
+}[];
 }
 
 export interface RecordStartPayload {

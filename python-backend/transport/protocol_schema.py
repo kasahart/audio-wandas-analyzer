@@ -1447,6 +1447,49 @@ DEFINITIONS: dict[str, Schema] = {
             "bands": {"type": "array", "items": _WHOLE_LINE},
         },
     },
+    # The table as lines over time (services/summary_trend.py), kept by key for a figure: one line per channel, level
+    # identity (``unit``, ``ref``, ``label``; ``calibrated`` when it is a calibration's) and weighting, a point a
+    # recording at the time its file name says; ``key`` is absent when the line could not be kept. Counted and not
+    # on a line: ``failed`` rows, recordings whose name says no time (``untimed``) and ``silent`` ones.
+    # ``sourceChanged`` and ``invalid`` count recordings drawn as read because their stored calibration is for other
+    # content or cannot be applied. ``examples`` shows how the first names were read. The request is summary-rows'.
+    "SummaryTrendResult": {
+        "type": "object",
+        "required": ["lines", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
+        "properties": {
+            "lines": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["channel", "weighting", "unit", "ref", "label", "calibrated", "count"],
+                    "properties": {
+                        "key": {"type": "string"},
+                        "channel": {"type": "integer", "minimum": 0},
+                        "weighting": {"type": "string"},
+                        "unit": {"type": "string"},
+                        "ref": _NUMBER,
+                        "label": {"type": "string"},
+                        "calibrated": {"type": "boolean"},
+                        "count": {"type": "integer", "minimum": 0},
+                    },
+                },
+            },
+            "rows": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "untimed": {"type": "integer", "minimum": 0},
+            "silent": {"type": "integer", "minimum": 0},
+            "sourceChanged": {"type": "integer", "minimum": 0},
+            "invalid": {"type": "integer", "minimum": 0},
+            "examples": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "time"],
+                    "properties": {"path": {"type": "string"}, "time": {"type": "string"}},
+                },
+            },
+        },
+    },
     "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
     "RecordStartResult": {
         "type": "object",
@@ -1572,6 +1615,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "summary-status": {"payload": "SummaryStatusPayload", "result": "SummaryStatusResult"},
     "summary-stop": {"payload": "SummaryStopPayload", "result": "SummaryStatusResult"},
     "summary-rows": {"payload": "SummaryRowsPayload", "result": "SummaryRowsResult"},
+    "summary-trend": {"payload": "SummaryRowsPayload", "result": "SummaryTrendResult"},
 }
 
 

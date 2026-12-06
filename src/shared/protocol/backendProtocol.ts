@@ -47,6 +47,7 @@ import type {
     SummaryStatusPayload,
     SummaryStatusResult,
     SummaryStopPayload,
+    SummaryTrendResult,
     RegionPeakPayload,
     RegionPeakResult,
     ReleaseTrackDetailPayload,
@@ -126,6 +127,8 @@ export interface BackendCommandMap {
     'summary-stop': { payload: SummaryStopPayload; result: SummaryStatusResult };
     // The table read as levels, each row in the calibration the host stores for its recording.
     'summary-rows': { payload: SummaryRowsPayload; result: SummaryRowsResult };
+    // The table as lines over time, kept by key for a figure.
+    'summary-trend': { payload: SummaryRowsPayload; result: SummaryTrendResult };
 }
 
 export const BACKEND_COMMANDS = [
@@ -154,6 +157,7 @@ export const BACKEND_COMMANDS = [
     'summary-status',
     'summary-stop',
     'summary-rows',
+    'summary-trend',
 ] as const satisfies ReadonlyArray<keyof BackendCommandMap>;
 
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
@@ -298,6 +302,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'summary-status': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
     'summary-stop': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
     'summary-rows': (value: unknown): value is SummaryRowsResult => schemaViolation('SummaryRowsResult', value) === null,
+    'summary-trend': (value: unknown): value is SummaryTrendResult => schemaViolation('SummaryTrendResult', value) === null,
 };
 
 export function parseBackendResult<K extends BackendCommand>(command: K, value: unknown): BackendResult<K> {
