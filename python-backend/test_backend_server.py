@@ -2213,3 +2213,37 @@ def test_a_recording_s_steps_run_while_the_strip_s_picture_holds_the_only_analys
     assert replies["live"].get("ran") is True, (
         "Fix: backend_server.main runs record-* steps other than record-live on a worker of their own (recording)"
     )
+
+
+def test_a_summary_update_s_progress_runs_while_an_analysis_holds_the_only_analysis_worker(monkeypatch, capsys):
+    # With one analysis worker (two cores, or AWA_BACKEND_WORKERS=1) an update keeps computing on its own thread, so
+    # its count and its Stop must not wait for an analysis. The analysis here (the strip's picture) returns only once
+    # the status has run.
+    from transport import command_dispatch
+
+    status_ran = threading.Event()
+
+    class FakeRecorder:
+        def live(self, take_id):
+            return {"fromSeconds": 0, "toSeconds": 0, "windowSeconds": 10, "channels": [], "ran": status_ran.wait(10)}
+
+    class FakeBuilds:
+        def status(self, build_id):
+            status_ran.set()
+            return {"buildId": build_id, "total": 3, "done": 1}
+
+    monkeypatch.setattr(command_dispatch, "recorder", lambda: FakeRecorder())
+    monkeypatch.setattr(command_dispatch, "builds", lambda: FakeBuilds())
+    requests = [
+        {"cmd": "record-live", "requestId": "live", "takeId": "t"},
+        {"cmd": "summary-status", "requestId": "status", "buildId": "b"},
+    ]
+    monkeypatch.setattr(sys, "stdin", io.StringIO("".join(json.dumps(r) + "\n" for r in requests)))
+
+    main(object(), workers=1, drain=True)  # type: ignore[arg-type]
+
+    replies = {reply["requestId"]: reply for reply in _replies(capsys.readouterr().out)}
+    assert replies["status"].get("done") == 1
+    assert replies["live"].get("ran") is True, (
+        "Fix: backend_server.main runs summary-* steps on a worker of their own (summary)"
+    )

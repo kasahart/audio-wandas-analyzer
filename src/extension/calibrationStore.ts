@@ -36,6 +36,22 @@ export function calibrationFileKey(filePath: string): string {
     }
 }
 
+/**
+ * Whether `stored` is `attempted` or `attempted` bound to a content since (bindContent): a bind changes no value, so a
+ * request made under the unbound profile still speaks for the stored one (its stale-calibration discard, #901).
+ */
+function sameExceptBinding(stored: CalibrationProfile, attempted: CalibrationProfile): boolean {
+    const unbound: CalibrationProfile = {
+        schemaVersion: stored.schemaVersion,
+        channels: stored.channels.map((channel, index) => {
+            if (attempted.channels[index]?.sourceContentId !== undefined) return { ...channel };
+            const { sourceContentId: _bound, ...values } = channel;
+            return values;
+        }),
+    };
+    return profilesEqual(unbound, attempted);
+}
+
 function channelDescriptors(result: AnalysisResultWithError): CalibrationChannelDescriptor[] {
     return (result.channels ?? []).map((channel, channelIndex) => ({
         channelIndex,
@@ -76,13 +92,41 @@ export class CalibrationStore {
         }
         let discarded = false;
         await this.persistProfile(filePath, (current) => {
-            if (!current || !profilesEqual(current, failedProfile)) {
+            if (!current || !sameExceptBinding(current, failedProfile)) {
                 return PROFILE_UNCHANGED;
             }
             discarded = true;
             return undefined;
         });
         return discarded;
+    }
+
+    /**
+     * Binds the calibrated channels of a profile stored before calibrations named their file's content (#896) to the
+     * content an analysis under that same profile read (#901), so a later file of other content under the name no
+     * longer gets them. Only while the stored profile is still the one applied. The values do not change: no revision
+     * bump, no change event, nothing analysed again.
+     */
+    async bindContent(filePath: string, applied: CalibrationProfile, sourceContentId: string): Promise<boolean> {
+        const key = calibrationFileKey(filePath);
+        let bound = false;
+        await this.enqueueWrite(async () => {
+            const next = { ...this.profiles() };
+            const current = next[key];
+            if (!current || !profilesEqual(current, applied)) { return; }
+            // A calibrated channel stored without a content takes the one read; the rest are kept as they are.
+            const updated: CalibrationProfile = {
+                schemaVersion: current.schemaVersion,
+                channels: current.channels.map((channel) => channel.status === 'calibrated' && !channel.sourceContentId
+                    ? { ...channel, sourceContentId }
+                    : { ...channel }),
+            };
+            if (profilesEqual(updated, current)) { return; }
+            next[key] = updated;
+            await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
+            bound = true;
+        });
+        return bound;
     }
 
     /** Asks for one channel's calibration of a displayed track and stores it; the channels come from the track, not the Webview. */
@@ -241,8 +285,7 @@ export class CalibrationStore {
         ) => CalibrationProfile | undefined | typeof PROFILE_UNCHANGED,
     ): Promise<void> {
         const key = calibrationFileKey(filePath);
-        const previous = this.writeQueue ?? Promise.resolve();
-        const operation = previous.catch(() => undefined).then(async () => {
+        await this.enqueueWrite(async () => {
             const next = { ...this.profiles() };
             const current = next[key] ? cloneProfile(next[key]) : undefined;
             const updated = updateProfile(current);
@@ -258,6 +301,12 @@ export class CalibrationStore {
                 listener({ filePath: key, analysisRevision });
             }
         });
+    }
+
+    /** Runs one write after the ones before it (one at a time, whichever way they were asked for). */
+    private async enqueueWrite(write: () => Promise<void>): Promise<void> {
+        const previous = this.writeQueue ?? Promise.resolve();
+        const operation = previous.catch(() => undefined).then(write);
         this.writeQueue = operation;
         try {
             await operation;

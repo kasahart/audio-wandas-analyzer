@@ -12,7 +12,7 @@ import wandas as wd
 
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
-from services.backend_errors import UnreadableFileError
+from services.backend_errors import InputError, UnreadableFileError
 from transport import command_dispatch
 
 AMPLITUDE = 0.25
@@ -87,11 +87,9 @@ def test_a_wdfs_calibration_is_read_from_the_file_whatever_a_stored_profile_says
         assert math.isclose(float(np.max(np.abs(frame.data[0]))), AMPLITUDE * FACTOR, rel_tol=1e-6)
 
 
-def test_a_calibration_entered_for_a_wdf_channel_replaces_the_one_saved_in_it(tmp_path: Path) -> None:
-    file = _calibrated_wdf(tmp_path)
-    engine = AnalysisEngine()
-    labels = [str(label) for label in engine.get_file(file).frame.labels]
-    entered = {
+def _entered(labels: list[str], factor: float, unit: str, reference: float) -> dict[str, object]:
+    """A profile with channel 0 calibrated by hand and channel 1 left as the file gives it."""
+    return {
         "schemaVersion": 1,
         "channels": [
             {
@@ -99,18 +97,58 @@ def test_a_calibration_entered_for_a_wdf_channel_replaces_the_one_saved_in_it(tm
                 "expectedLabel": labels[0],
                 "status": "calibrated",
                 "source": "manual",
-                "factor": 2.0,
-                "unit": "Pa",
-                "referenceValue": 2e-5,
+                "factor": factor,
+                "unit": unit,
+                "referenceValue": reference,
             },
             {"channelIndex": 1, "expectedLabel": labels[1], "status": "uncalibrated", "source": "default"},
         ],
     }
 
-    _cached, frame, resolved = engine.get_analysis(file, entered)
 
-    assert (resolved.channels[0].source, resolved.channels[0].factor) == ("manual", 2.0)
-    assert math.isclose(float(np.max(np.abs(frame.data[0]))), AMPLITUDE * 2.0, rel_tol=1e-6)
+def _processed_wdf(tmp_path: Path) -> Path:
+    """The calibrated recording after an operation: wandas has applied the factor, so the file holds samples in Pa
+    with a factor of 1."""
+    source = wd.read(_wav(tmp_path / "b.wav"))
+    calibrated = source.with_calibration({0: wd.ChannelCalibration(factor=FACTOR, unit="Pa", ref=2e-5)})
+    (calibrated * 1.0).save(tmp_path / "processed.wdf")
+    return tmp_path / "processed.wdf"
+
+
+@pytest.mark.parametrize("saved", ["with its factor", "with the factor applied"])
+def test_a_factor_entered_for_a_wdf_channel_is_of_the_values_the_file_gives(tmp_path: Path, saved: str) -> None:
+    # Both files give 0.25 FS x 20 = 5 Pa on channel 0, whichever way wandas saved the factor. A factor entered is
+    # of that value, as the app shows it and as the calibration form says ("physical = input value x factor").
+    file = _calibrated_wdf(tmp_path) if saved == "with its factor" else _processed_wdf(tmp_path)
+    engine = AnalysisEngine()
+    labels = [str(label) for label in engine.get_file(file).frame.labels]
+    shown = command_dispatch.handle_analyze(AnalysisService(engine), {"filePath": str(file)})["channels"][0]
+    assert math.isclose(shown["peakAbsolute"], AMPLITUDE * FACTOR, rel_tol=1e-6)
+    assert shown["measurement"]["linearUnit"] == "Pa"
+
+    _cached, frame, resolved = engine.get_analysis(file, _entered(labels, 1.05, "Pa", 2e-5))
+
+    assert (resolved.channels[0].source, resolved.channels[0].factor) == ("manual", 1.05)
+    assert math.isclose(float(np.max(np.abs(frame.data[0]))), AMPLITUDE * FACTOR * 1.05, rel_tol=1e-6)
+    # The other channel is still the file's own.
+    assert math.isclose(float(np.max(np.abs(frame.data[1]))), AMPLITUDE, rel_tol=1e-6)
+
+    analyzed = command_dispatch.handle_analyze(
+        AnalysisService(engine), {"filePath": str(file), "calibrationProfile": _entered(labels, 1.05, "Pa", 2e-5)}
+    )["channels"][0]
+    assert analyzed["measurement"]["calibrationSource"] == "manual"
+    assert analyzed["measurement"]["factor"] == 1.05
+    assert math.isclose(analyzed["peakAbsolute"], AMPLITUDE * FACTOR * 1.05, rel_tol=1e-6)
+
+
+def test_a_factor_entered_for_a_wdf_channel_is_checked_against_the_values_the_file_gives(tmp_path: Path) -> None:
+    file = _calibrated_wdf(tmp_path)
+    engine = AnalysisEngine()
+    labels = [str(label) for label in engine.get_file(file).frame.labels]
+
+    # 5 Pa x 1e308 is past what a float holds: refused as for any source, by the 5 Pa the factor is of.
+    with pytest.raises(InputError):
+        engine.get_analysis(file, _entered(labels, 1e308, "Pa", 2e-5))
 
 
 def test_a_wdf_saved_from_an_uncalibrated_recording_is_uncalibrated(tmp_path: Path) -> None:

@@ -57,7 +57,7 @@ def test_a_silent_recording_is_zero_not_a_floor_level(tmp_path: Path) -> None:
 
     assert summary["rms"] == {"A": 0.0, "Z": 0.0}
     assert set(summary["bands"][0]["rms"]) == {0.0}
-    assert summary["peak"] == 0.0
+    assert summary["peaks"] == [0.0, 0.0]
 
 
 def test_a_copy_that_keeps_size_and_modification_time_is_a_changed_recording(tmp_path: Path) -> None:
@@ -75,14 +75,14 @@ def test_a_copy_that_keeps_size_and_modification_time_is_a_changed_recording(tmp
     assert [t.path for t in index.plan([_target(tmp_path, "a.wav")]).changed] == ["a.wav"]
 
 
-def test_a_row_holds_what_a_calibration_of_the_channel_is_checked_against(tmp_path: Path) -> None:
+def test_a_row_holds_what_a_calibration_profile_of_the_file_is_checked_against(tmp_path: Path) -> None:
     file = _write(tmp_path / "a.wav")
     summary = summarize(file, 1, DEFAULT_DEFINITION)
 
     source = wd.read(file, dtype=source_dtype(file))
     assert summary["labels"] == [str(label) for label in source.labels]
     assert len(summary["labels"]) == source.n_channels
-    assert summary["peak"] == source_channel_peaks(source)[1] > 0.0
+    assert summary["peaks"] == list(source_channel_peaks(source)) and min(summary["peaks"]) > 0.0
 
 
 def test_bands_above_what_the_rate_can_hold_are_absent_not_low(tmp_path: Path) -> None:
