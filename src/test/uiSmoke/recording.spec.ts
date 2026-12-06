@@ -191,3 +191,45 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
         .filter(message => message['type'] === 'show-info').map(message => message['message']));
     expect(shown.at(-1), 'the saved take is shown as a notification').toBe(en.recordingSaved.replace('{name}', String(keep?.['name'])).replace('{time}', '0:01').replace('{path}', '/preview/rec.wav'));
 });
+
+test.describe('at a device pixel ratio of 1.25 (a scaled desktop, as VS Code on Linux often is)', () => {
+    test.use({ deviceScaleFactor: 1.25 });
+    test('VS Code panel: the strip under the bar stays as wide as the bar (a canvas laid out at its bitmap\'s size widened it 1.25× a step)', async ({ page }) => {
+        await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+        // A stand-in extension, as in the test above: a 2-channel take whose strip is asked for.
+        await page.evaluate(() => {
+            const w = window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> };
+            let seen = 0;
+            let frames = 0;
+            window.setInterval(() => {
+                const posted = w.__uiSmokePostedMessages;
+                for (; seen < posted.length; seen++) {
+                    const message = posted[seen];
+                    if (message['type'] !== 'recording') continue;
+                    const op = String(message['op']);
+                    frames += 4800;
+                    const value = op === 'budget' ? { maxBytes: 0xFFFFFFFF }
+                        : op === 'inputs' ? { inputs: [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] }
+                            : op === 'open' ? { rate: 48000, channels: 2, inputId: 'ALSA/Mic' }
+                                : op === 'status' ? { frames, channels: 2, peakDbfs: -12 }
+                                    : op === 'live' ? { fromSeconds: 0, toSeconds: frames / 48000, windowSeconds: 10, channels: [{ signal: 'live-signal-0' }, { signal: 'live-signal-1' }] } : {};
+                    window.postMessage({ type: 'recording-result', requestId: message['requestId'], value }, '*');
+                }
+            }, 20);
+        });
+        await page.locator('[data-action="record-audio"]').click();
+        await expect(page.locator('[data-recording-live-row]')).toHaveCount(2);
+        // A few rounds of the strip's pictures, each laid out and measured again (the growth took one step per layout).
+        await expect.poll(() => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> }).__uiSmokePostedMessages
+            .filter(message => message['type'] === 'recording' && message['op'] === 'live').length)).toBeGreaterThanOrEqual(3);
+        const widths = await page.evaluate(() => ({
+            bar: document.querySelector<HTMLElement>('[data-recording-bar]')!.getBoundingClientRect().width,
+            rows: [...document.querySelectorAll<HTMLElement>('[data-recording-live-row]')].map(row => row.getBoundingClientRect().width),
+            canvases: [...document.querySelectorAll<HTMLCanvasElement>('[data-recording-live-row] canvas')].map(canvas => canvas.getBoundingClientRect().width),
+        }));
+        const FIX = 'Fix: a filling Figure sizes its canvas by CSS (figure.ts createFigure, fill), and the strip may shrink (recordingSession.ts, min-width:0)';
+        for (const width of [...widths.rows, ...widths.canvases]) expect(width, `the strip grew past the bar: ${JSON.stringify(widths)}. ${FIX}`).toBeLessThanOrEqual(widths.bar);
+        expect(widths.canvases.length).toBe(2);
+        await page.locator('[data-action="recording-cancel"]').click();
+    });
+});

@@ -171,7 +171,7 @@ function createBar(document: Document, strings: UiStrings) {
     liveToggle.setAttribute('data-action', 'recording-live-toggle');
     liveToggle.style.display = 'none';
     // The strip: a line of its own under the bar's controls, the newest seconds of the take (#874).
-    const live = element('div', 'flex-basis:100%;display:none;flex-direction:column;gap:4px', 'data-recording-live');
+    const live = element('div', 'flex-basis:100%;min-width:0;display:none;flex-direction:column;gap:4px', 'data-recording-live');
     bar.append(time, inputLabel, format, meter, stop, cancel, liveToggle, live);
     return { bar, time, input, format, meterFill, peak, stop, cancel, liveToggle, live };
 }
