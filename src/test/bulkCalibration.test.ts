@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { channelChoices, latestCalibrated, planBulkCalibration, type BulkSurvey } from '../shared/analysis/bulkCalibration';
+import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
+import { getStrings } from '../shared/i18n/strings';
+import type { BulkCalibrationUi } from '../extension/bulkCalibration';
+
+// Calibrate all (#900): which recordings get one channel's calibration, the one save, and the undo.
+
+const channel = (label: string, peak = 0.5) => ({ label, peak, factorMin: 1e-30, factorMax: 1e34 / peak });
+const surveyed = (name: string, mtimeMs: number, labels = ['ch0', 'ch1'], contentId = `sha256:${name}`): BulkSurvey => ({
+    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), size: 100, mtimeMs,
+});
+const calibrated = (factor: number, contentId?: string, labels = ['ch0', 'ch1']): CalibrationProfile => ({
+    schemaVersion: 1,
+    channels: labels.map((label, channelIndex) => channelIndex === 0
+        ? { channelIndex, expectedLabel: label, status: 'calibrated' as const, source: 'manual' as const, factor, unit: 'Pa', referenceValue: 2e-5, ...(contentId ? { sourceContentId: contentId } : {}) }
+        : { channelIndex, expectedLabel: label, status: 'uncalibrated' as const, source: 'default' as const, factor: 1, unit: '', referenceValue: 1 }),
+});
+const VALUES = { factor: 40, unit: 'Pa', referenceValue: 2e-5 };
+
+test('by default only recordings whose channel is not calibrated (or calibrated for other content) are written', () => {
+    const a = surveyed('a', 1); const b = surveyed('b', 2); const c = surveyed('c', 3); const mono = surveyed('mono', 4, ['ch0']);
+    const other = surveyed('other', 5, ['x', 'y']);
+    const stored = new Map<string, CalibrationProfile>([
+        [b.filePath, calibrated(10, 'sha256:b')],
+        [c.filePath, calibrated(10, 'sha256:replaced')],
+    ]);
+    const plan = planBulkCalibration([a, b, c, mono, other, { filePath: '/tmp/bulk/bad.wav', error: 'unreadable' }], file => stored.get(file), { channelIndex: 0, label: 'ch0' }, VALUES, false);
+    assert.deepEqual(plan.writes.map(write => path.basename(write.filePath)), ['a.wav', 'c.wav', 'mono.wav'],
+        'Rule: Calibrate all writes the uncalibrated (and those calibrated for other content, #895) unless told to overwrite (#900). Fix: planBulkCalibration');
+    assert.deepEqual(plan.keptCalibrated.map(file => path.basename(file)), ['b.wav']);
+    assert.deepEqual(plan.withoutChannel.map(file => path.basename(file)), ['other.wav']);
+    assert.equal(plan.unreadable.length, 1);
+    assert.deepEqual(plan.span, { fromMs: 1, toMs: 4 });
+    const written = plan.writes[0].next.channels;
+    assert.equal(written[0].sourceContentId, 'sha256:a', 'Rule: each written channel names its file\'s content (#896). Fix: bulkProfile');
+    assert.equal(written[1].status, 'uncalibrated', 'Rule: the other channels are left as they are. Fix: bulkProfile');
+
+    const overwrite = planBulkCalibration([a, b], file => stored.get(file), { channelIndex: 0, label: 'ch0' }, VALUES, true);
+    assert.deepEqual(overwrite.writes.map(write => [path.basename(write.filePath), write.overwrites]), [['a.wav', false], ['b.wav', true]]);
+});
+
+test('a factor outside the range the backend gives for the channel\'s peak is left out, not written', () => {
+    const loud = { ...surveyed('loud', 1), channels: [{ label: 'ch0', peak: 1, factorMin: 1e-38, factorMax: 39 }] } as BulkSurvey;
+    const plan = planBulkCalibration([loud, surveyed('ok', 2)], () => undefined, { channelIndex: 0, label: 'ch0' }, VALUES, false);
+    assert.deepEqual(plan.outOfRange.map(file => path.basename(file)), ['loud.wav'],
+        'Rule: Calibrate all holds each recording to the factor range of its peak (calibration_survey.py). Fix: planBulkCalibration');
+    assert.equal(plan.writes.length, 1);
+});
+
+test('the channels offered and the starting values come from the list itself', () => {
+    const a = surveyed('a', 1); const b = surveyed('b', 9); const c = surveyed('c', 5);
+    assert.deepEqual(channelChoices([a, b, surveyed('m', 2, ['ch0'])]).map(choice => [choice.channelIndex, choice.label, choice.files]), [[0, 'ch0', 3], [1, 'ch1', 2]]);
+    const stored = new Map<string, CalibrationProfile>([[a.filePath, calibrated(10, 'sha256:a')], [c.filePath, calibrated(20, 'sha256:c')], [b.filePath, calibrated(30, 'sha256:other')]]);
+    const latest = latestCalibrated([a, b, c], file => stored.get(file), { channelIndex: 0, label: 'ch0' });
+    assert.equal(latest?.values.factor, 20,
+        'Rule: the values start from the newest recording whose calibration applies (b\'s was for other content). Fix: latestCalibrated');
+    assert.equal(path.basename(latest?.filePath ?? ''), 'c.wav');
+});
+
+function loadStore(): typeof import('../extension/calibrationStore') {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    NodeModule._load = function patchedLoad(request: string, parent: unknown, isMain: boolean): unknown {
+        if (request === 'vscode') { return {}; }
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        return require('../extension/calibrationStore') as typeof import('../extension/calibrationStore');
+    } finally {
+        NodeModule._load = originalLoad;
+    }
+}
+
+function memoryStore() {
+    const { CalibrationStore } = loadStore();
+    const stored: Record<string, unknown> = {};
+    let saves = 0;
+    const store = new CalibrationStore({
+        workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown): Promise<void> => { saves += 1; stored[key] = value; },
+        },
+    } as unknown as import('vscode').ExtensionContext);
+    const events: string[] = [];
+    store.onDidChange(event => { events.push(path.basename(event.filePath)); });
+    return { store, events, saves: () => saves };
+}
+
+test('a bulk write is one save; a recording changed since the plan is left out; the undo puts back only what it wrote, once', async () => {
+    const { store, events, saves } = memoryStore();
+    const a = path.resolve('/tmp/bulk/a.wav'); const b = path.resolve('/tmp/bulk/b.wav');
+    const first = await store.writeBulk([
+        { filePath: a, expected: undefined, next: calibrated(40, 'sha256:a') },
+        { filePath: b, expected: calibrated(1), next: calibrated(40, 'sha256:b') },
+    ]);
+    assert.deepEqual(first.written, [a]);
+    assert.deepEqual(first.changed, [b], 'Rule: a recording whose calibration changed after the confirmation is not written (#900). Fix: CalibrationStore.writeBulk');
+    assert.equal(saves(), 1, 'Rule: Calibrate all saves once. Fix: CalibrationStore.writeBulk');
+    assert.deepEqual(events, ['a.wav']);
+
+    const second = await store.writeBulk([{ filePath: b, expected: undefined, next: calibrated(50, 'sha256:b') }]);
+    assert.deepEqual((await store.undoBulk(first.bulkId ?? -1)).written, [],
+        'Rule: only the last bulk write can be undone. Fix: CalibrationStore.undoBulk checks the bulk id');
+    assert.equal(store.profile(a)?.channels[0].factor, 40);
+
+    const undone = await store.undoBulk(second.bulkId ?? -1);
+    assert.deepEqual(undone.written, [calibrationKey(b)]);
+    assert.equal(store.profile(b), undefined, 'Fix: CalibrationStore.undoBulk puts back what the write replaced');
+    assert.deepEqual((await store.undoBulk(second.bulkId ?? -1)).written, [], 'Rule: undone once. Fix: CalibrationStore.undoBulk');
+});
+
+function calibrationKey(filePath: string): string {
+    return loadStore().calibrationFileKey(filePath);
+}
+
+function fakeUi(answers: { pick: unknown[]; input: string[]; confirm: boolean; undo: boolean }) {
+    const told: string[] = [];
+    const confirms: Array<{ message: string; detail: string }> = [];
+    const inputs: string[] = [];
+    const ui: BulkCalibrationUi = {
+        progress: async (_title, _total, work) => work(() => undefined, () => false),
+        pick: async <T>() => answers.pick.shift() as T,
+        input: async ({ value, prompt }) => { inputs.push(`${prompt}|${value}`); return answers.input.shift(); },
+        confirm: async (message, detail) => { confirms.push({ message, detail }); return answers.confirm; },
+        info: async (message, action) => { told.push(message); return !!action && answers.undo; },
+    };
+    return { ui, told, confirms, inputs };
+}
+
+test('Calibrate all asks the channel, the scope and the values, confirms with the counts, writes once and undoes once', async () => {
+    const { calibrateAll } = await import('../extension/bulkCalibration');
+    const { store, saves } = memoryStore();
+    const strings = getStrings('en');
+    const files = ['a', 'b', 'c'].map(name => path.resolve(`/tmp/bulk/${name}.wav`));
+    // b is calibrated (the newest): its values are offered first; a and c are not.
+    await store.writeBulk([{ filePath: files[1], expected: undefined, next: calibrated(25, 'sha256:b') }]);
+    const times: Record<string, number> = { [files[0]]: 1000, [files[1]]: 3000, [files[2]]: 2000 };
+    const { ui, told, confirms, inputs } = fakeUi({ pick: [{ channelIndex: 0, label: 'ch0' }, false], input: ['25', 'Pa', '0.00002'], confirm: true, undo: true });
+    await calibrateAll([...files, files[0]], {
+        strings, ui, store,
+        survey: async filePath => ({ contentId: `sha256:${path.basename(filePath, '.wav')}`, channels: [channel('ch0'), channel('ch1')] }),
+        stat: async filePath => ({ size: 100, mtimeMs: times[filePath] }),
+        date: ms => `t${ms}`,
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(inputs[0], /b\.wav \(t3000\)\.\|25$/, 'Rule: the values start from the newest calibrated recording, named. Fix: bulkCalibration.ts askValues');
+    assert.equal(confirms.length, 1, 'Rule: nothing is written before the confirmation. Fix: calibrateAll');
+    assert.equal(confirms[0].message, 'Calibrate 2 recordings?');
+    assert.match(confirms[0].detail, /Recordings from t1000 to t2000\./);
+    assert.match(confirms[0].detail, /1 already calibrated, left as they are\./);
+    assert.equal(saves(), 1 + 1 + 1, 'Rule: one save for the bulk write and one for its undo (plus the setup). Fix: calibrateAll');
+    assert.deepEqual(told, ['Calibrated 2 recordings (Channel 1: ch0).', 'Put back the calibration of 2 recordings.']);
+    assert.equal(store.profile(files[0]), undefined);
+    assert.equal(store.profile(files[1])?.channels[0].factor, 25, 'Fix: the undo leaves the recording it did not write');
+});

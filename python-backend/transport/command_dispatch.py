@@ -219,6 +219,13 @@ def handle_figure_count(_service: AnalysisService, command: Command) -> Mapping[
     return _figure(FIGURES.count, command)
 
 
+# Calibrate all (the folder table): one file's content id and channels' factor ranges, outside the analysis cache.
+def handle_calibration_survey(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    from services.calibration_survey import survey_calibration_source
+
+    return survey_calibration_source(str(command["filePath"]))
+
+
 # Recording (services/recorder.py): input for the VS Code version, outside the analysis service.
 def handle_record_inputs(_service: AnalysisService, _command: Command) -> Mapping[str, object]:
     return recorder().inputs()
@@ -265,6 +272,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "figure-export": handle_figure_export,
     "figure-release": handle_figure_release,
     "figure-count": handle_figure_count,
+    "calibration-survey": handle_calibration_survey,
     "record-inputs": handle_record_inputs,
     "record-start": handle_record_start,
     "record-status": handle_record_status,

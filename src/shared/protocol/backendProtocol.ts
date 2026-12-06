@@ -27,6 +27,8 @@ import type {
     FigureReleaseResult,
     PairAnswersPayload,
     PairAnswersResult,
+    CalibrationSurveyPayload,
+    CalibrationSurveyResult,
     RecordInputsPayload,
     RecordInputsResult,
     RecordStartPayload,
@@ -103,6 +105,9 @@ export interface BackendCommandMap {
     'figure-export': { payload: FigureExportPayload; result: FigureExportResult };
     'figure-release': { payload: FigureReleasePayload; result: FigureReleaseResult };
     'figure-count': { payload: FigureCountPayload; result: FigureCountResult };
+    // One file's content id and its channels' factor ranges, for the folder table's Calibrate all (VS Code only;
+    // python-backend/services/calibration_survey.py).
+    'calibration-survey': { payload: CalibrationSurveyPayload; result: CalibrationSurveyResult };
     // Recording in the VS Code version (python-backend/services/recorder.py); the browser version records in the page.
     'record-inputs': { payload: RecordInputsPayload; result: RecordInputsResult };
     'record-start': { payload: RecordStartPayload; result: RecordStartResult };
@@ -127,6 +132,7 @@ export const BACKEND_COMMANDS = [
     'figure-export',
     'figure-release',
     'figure-count',
+    'calibration-survey',
     'record-inputs',
     'record-start',
     'record-status',
@@ -266,6 +272,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'figure-export': (value: unknown): value is FigureExportResult => schemaViolation('FigureExportResult', value) === null,
     'figure-release': (value: unknown): value is FigureReleaseResult => schemaViolation('FigureReleaseResult', value) === null,
     'figure-count': (value: unknown): value is FigureCountResult => schemaViolation('FigureCountResult', value) === null,
+    'calibration-survey': (value: unknown): value is CalibrationSurveyResult => schemaViolation('CalibrationSurveyResult', value) === null,
     'record-inputs': (value: unknown): value is RecordInputsResult => schemaViolation('RecordInputsResult', value) === null,
     'record-start': (value: unknown): value is RecordStartResult => schemaViolation('RecordStartResult', value) === null,
     'record-status': (value: unknown): value is RecordStatusResult => schemaViolation('RecordStatusResult', value) === null,

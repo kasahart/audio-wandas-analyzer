@@ -3063,6 +3063,58 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "CalibrationSurveyPayload": {
+            "type": "object",
+            "required": [
+                "filePath"
+            ],
+            "properties": {
+                "filePath": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "CalibrationSurveyResult": {
+            "type": "object",
+            "required": [
+                "contentId",
+                "channels"
+            ],
+            "properties": {
+                "contentId": {
+                    "type": "string"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "label",
+                            "peak",
+                            "factorMin",
+                            "factorMax"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "peak": {
+                                "type": "number"
+                            },
+                            "factorMin": {
+                                "type": "number"
+                            },
+                            "factorMax": {
+                                "type": "number"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "RecordInputsPayload": {
             "type": "object",
             "properties": {},
@@ -3405,6 +3457,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "FigureCountPayload",
             "result": "FigureCountResult"
         },
+        "calibration-survey": {
+            "payload": "CalibrationSurveyPayload",
+            "result": "CalibrationSurveyResult"
+        },
         "record-inputs": {
             "payload": "RecordInputsPayload",
             "result": "RecordInputsResult"
@@ -3439,7 +3495,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live';
 
 export interface StftOptions {
     nFft: number;
@@ -4134,6 +4190,20 @@ export interface BackendStartedNotification {
 export interface BackendCancelControl {
     cmd: "cancel";
     requestIds: string[];
+}
+
+export interface CalibrationSurveyPayload {
+    filePath: string;
+}
+
+export interface CalibrationSurveyResult {
+    contentId: string;
+    channels: {
+    label: string;
+    peak: number;
+    factorMin: number;
+    factorMax: number;
+}[];
 }
 
 export interface RecordInputsPayload {

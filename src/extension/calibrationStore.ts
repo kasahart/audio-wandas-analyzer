@@ -17,6 +17,23 @@ import type {
 const CALIBRATION_PROFILES_KEY = 'audioWandasAnalyzer.calibrationProfiles.v1';
 const PROFILE_UNCHANGED = Symbol('profile-unchanged');
 
+/** One recording of a bulk write: written only while its stored profile is still `expected`. */
+export interface CalibrationBulkEntry {
+    filePath: string;
+    expected: CalibrationProfile | undefined;
+    next: CalibrationProfile;
+}
+
+export interface CalibrationBulkOutcome {
+    written: string[];
+    /** Their calibration changed after the plan was made: left as they are. */
+    changed: string[];
+    /** Names this bulk write for its undo (undoBulk); absent when nothing was written. */
+    bulkId?: number;
+    /** undoBulk only: the write named is no longer the last bulk write (or was undone already), so nothing was done. */
+    gone?: boolean;
+}
+
 export interface CalibrationChangeEvent {
     /** Canonical key from {@link calibrationFileKey}; compare it to a panel's paths through that same function. */
     filePath: string;
@@ -51,6 +68,8 @@ function sameExceptBinding(stored: CalibrationProfile, attempted: CalibrationPro
     };
     return profilesEqual(unbound, attempted);
 }
+const sameProfile = (left: CalibrationProfile | undefined, right: CalibrationProfile | undefined): boolean =>
+    left === undefined || right === undefined ? left === right : profilesEqual(left, right);
 
 function channelDescriptors(result: AnalysisResultWithError): CalibrationChannelDescriptor[] {
     return (result.channels ?? []).map((channel, channelIndex) => ({
@@ -69,6 +88,9 @@ export class CalibrationStore {
     private readonly analysisRevisions = new Map<string, number>();
     private readonly listeners = new Set<(event: CalibrationChangeEvent) => void>();
     private writeQueue: Promise<void> | undefined;
+    /** The last bulk write, by canonical key: what each recording had before and was given. Undone once. */
+    private lastBulk: { id: number; record: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile }> } | undefined;
+    private bulkCount = 0;
 
     constructor(private readonly context: Pick<vscode.ExtensionContext, 'workspaceState'>) {}
 
@@ -268,6 +290,81 @@ export class CalibrationStore {
         return true;
     }
 
+    /**
+     * Writes many recordings' profiles in one save (Calibrate all, #900). Inside the write queue each recording is
+     * checked again: one whose stored profile is no longer the one the plan was made from is left as it is. Nothing
+     * is written when the save fails; the change events follow a successful save, one per recording written.
+     */
+    async writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome> {
+        const outcome: CalibrationBulkOutcome = { written: [], changed: [] };
+        await this.enqueueWrite(async () => {
+            const next = { ...this.profiles() };
+            const record: NonNullable<CalibrationStore['lastBulk']>['record'] = [];
+            for (const entry of entries) {
+                const key = calibrationFileKey(entry.filePath);
+                const current = next[key];
+                if (!sameProfile(current, entry.expected)) { outcome.changed.push(entry.filePath); continue; }
+                next[key] = cloneProfile(entry.next);
+                record.push({ key, before: current ? cloneProfile(current) : undefined, after: cloneProfile(entry.next) });
+                outcome.written.push(entry.filePath);
+            }
+            if (record.length === 0) return;
+            await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
+            this.bulkCount += 1;
+            this.lastBulk = { id: this.bulkCount, record };
+            outcome.bulkId = this.bulkCount;
+            this.notify(record.map(({ key }) => key));
+        });
+        return outcome;
+    }
+
+    /**
+     * Puts back what bulk write `bulkId` replaced, once, in one save, while it is still the last bulk write: only
+     * recordings whose profile is still the one it wrote (calibrated again since, they stay as they are).
+     */
+    async undoBulk(bulkId: number): Promise<CalibrationBulkOutcome> {
+        const outcome: CalibrationBulkOutcome = { written: [], changed: [] };
+        await this.enqueueWrite(async () => {
+            if (this.lastBulk?.id !== bulkId) { outcome.gone = true; return; }
+            const { record } = this.lastBulk;
+            const next = { ...this.profiles() };
+            const restored: string[] = [];
+            for (const { key, before, after } of record) {
+                if (!sameProfile(next[key], after)) { outcome.changed.push(key); continue; }
+                if (before) next[key] = cloneProfile(before); else delete next[key];
+                restored.push(key);
+            }
+            if (restored.length > 0) await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
+            this.lastBulk = undefined;
+            outcome.written.push(...restored);
+            this.notify(restored);
+        });
+        return outcome;
+    }
+
+    private notify(keys: readonly string[]): void {
+        for (const key of keys) {
+            const analysisRevision = this.bumpAnalysisRevision(key);
+            for (const listener of this.listeners) {
+                listener({ filePath: key, analysisRevision });
+            }
+        }
+    }
+
+    /** Runs one write after the ones before it (one at a time, whichever way they were asked for). */
+    private async enqueueWrite(write: () => Promise<void>): Promise<void> {
+        const previous = this.writeQueue ?? Promise.resolve();
+        const operation = previous.catch(() => undefined).then(write);
+        this.writeQueue = operation;
+        try {
+            await operation;
+        } finally {
+            if (this.writeQueue === operation) {
+                this.writeQueue = undefined;
+            }
+        }
+    }
+
     private profiles(): Record<string, CalibrationProfile> {
         return this.context.workspaceState.get<Record<string, CalibrationProfile>>(CALIBRATION_PROFILES_KEY, {});
     }
@@ -296,25 +393,8 @@ export class CalibrationStore {
                 delete next[key];
             }
             await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
-            const analysisRevision = this.bumpAnalysisRevision(key);
-            for (const listener of this.listeners) {
-                listener({ filePath: key, analysisRevision });
-            }
+            this.notify([key]);
         });
-    }
-
-    /** Runs one write after the ones before it (one at a time, whichever way they were asked for). */
-    private async enqueueWrite(write: () => Promise<void>): Promise<void> {
-        const previous = this.writeQueue ?? Promise.resolve();
-        const operation = previous.catch(() => undefined).then(write);
-        this.writeQueue = operation;
-        try {
-            await operation;
-        } finally {
-            if (this.writeQueue === operation) {
-                this.writeQueue = undefined;
-            }
-        }
     }
 
     private async persistChannel(

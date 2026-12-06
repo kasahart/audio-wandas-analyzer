@@ -23,6 +23,8 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
+import { calibrateAll } from './bulkCalibration';
+import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { RecordingClaim, RecordingHost } from './recordingHost';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { PanelMessage } from '../shared/protocol/panelMessages';
@@ -61,6 +63,7 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'figure'
     | 'abandonRequests'
     | 'calibrationFor'
+    | 'calibrationSurvey'
     | 'record'> {}
 
 export interface PanelAnalysis {
@@ -164,7 +167,8 @@ const defaultHost: PanelControllerHost = {
 };
 
 /** The calibration revisions a panel's results are checked against, and their change events. */
-export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>;
+export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
+    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk'>>;
 
 /** The Python environment status a panel shows, and its change events. */
 export type PanelPythonEnvironment = Pick<PythonEnvironment, 'getCurrentPythonEnvironmentState' | 'onDidChangePythonEnvironmentState'>
@@ -520,6 +524,22 @@ export class PanelController implements vscode.Disposable {
             configureCalibration: async (message) => {
                 const result = this.panelFactory.getResults(session.panel).find((candidate) => candidate.filePath === message.filePath);
                 if (result) { await this.calibration.configureTrack(result); }
+            },
+            // Only the panel's own files: the table's rows, as the host listed them.
+            calibrateAll: async (filePaths) => {
+                const { writeBulk, undoBulk } = this.calibration;
+                if (!writeBulk || !undoBulk) return;
+                await calibrateAll(filePaths.filter((filePath) => session.allowsFile(filePath)), {
+                    strings: this.strings(),
+                    ui: vscodeBulkCalibrationUi(),
+                    survey: (filePath) => this.backend.calibrationSurvey(filePath),
+                    store: {
+                        profile: (filePath) => this.calibration.profile(filePath),
+                        writeBulk: (entries) => writeBulk.call(this.calibration, entries),
+                        undoBulk: (bulkId) => undoBulk.call(this.calibration, bulkId),
+                    },
+                    date: (ms) => new Date(ms).toLocaleString(this.host.language()),
+                });
             },
             panelReady: (message) => this.handlePanelReady(session, message),
             recording: (message) => this.recordingOf(session).handle(message),

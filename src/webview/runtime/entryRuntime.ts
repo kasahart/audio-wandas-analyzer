@@ -6,6 +6,7 @@
  * M (its memo), Enter (open the slotted rows), ↑/↓ (move), Esc (close what is open, then leave). Keys on a
  * button or a field are that element's own.
  */
+import type { EntryCalibrateAllMessage } from '../../shared/protocol/panelMessages';
 import { createLatestAnswers } from './answerStore';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
@@ -91,7 +92,7 @@ export interface EntryScreenDeps {
     figures?: FigureAnswers;
     window: Pick<Window, 'addEventListener' | 'setTimeout' | 'clearTimeout' | 'requestAnimationFrame'> & { performance: Pick<Performance, 'now'> };
     strings: UiStrings;
-    post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage): void;
+    post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage | EntryCalibrateAllMessage): void;
     loadSlots(): readonly (string | null)[] | undefined;
     saveSlots(slots: (string | null)[]): void;
     /** The attribute CSV the user picked (its name and text), kept for the next session; undefined forgets it. */
@@ -1144,6 +1145,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-view-excluded': () => choose({ mode: chosen.mode === 'excluded' ? 'all' : 'excluded' }, true),
         'entry-probe-cancel': () => cancelProbe(),
         'entry-export-csv': exportCsv,
+        // The rows listed now; the host asks the rest (channel, values, confirmation) and the column follows its writes.
+        'entry-calibrate-all': () => deps.post({ type: 'entry-calibrate-all', filePaths: listedFiles() }),
         'entry-export-notes': () => {
             const name = attached.csv ? attached.csv.name.replace(/\.(csv|tsv)$/i, '') : 'recordings';
             deps.download(annotatedCsv(attached.csv, attached.match, filePaths, rootPath, rows, memo, excluded), `${name}-notes.csv`);

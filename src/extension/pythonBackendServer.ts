@@ -87,6 +87,8 @@ export class PythonBackendServer extends AnalysisClient {
         'figure-export': 120_000,
         'figure-release': 60_000,
         'figure-count': 60_000,
+        // Reading one whole file for Calibrate all: its peaks and its content hash.
+        'calibration-survey': 120_000,
         // Recording: opening an input, and writing a long take (up to 4 GiB) out of its temporary file.
         'record-inputs': 30_000,
         'record-start': 30_000,

@@ -88,6 +88,11 @@ export abstract class AnalysisClient {
         return this.request(command, payload);
     }
 
+    /** One file's content id and channels' factor ranges, read whole and not kept (the folder table's Calibrate all). */
+    calibrationSurvey(filePath: string): Promise<BackendResult<'calibration-survey'>> {
+        return this.request('calibration-survey', { filePath });
+    }
+
     analyze(filePath: string, options: AnalyzeOptions): Promise<BackendResult<'analyze'>> {
         return this.analyzeWithContext(filePath, options, resolved => this.request('analyze', analysisPayload(filePath, resolved)));
     }

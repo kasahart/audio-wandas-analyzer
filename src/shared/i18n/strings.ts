@@ -736,6 +736,38 @@ export interface UiStrings {
     calResetAllLabel: string;
     calResetAllDescription: string;
     calChannelLabel: string;
+    // Calibrate all (the folder table, #900).
+    entryCalibrateAll: string;
+    hintCalibrateAll: string;
+    bulkCalNoFiles: string;
+    bulkCalReading: string;
+    bulkCalNoneReadable: string;
+    bulkCalPickChannel: string;
+    bulkCalChannelFiles: string;
+    bulkCalScopePlaceholder: string;
+    bulkCalScopeUncalibrated: string;
+    bulkCalScopeUncalibratedDetail: string;
+    bulkCalScopeOverwrite: string;
+    bulkCalTitle: string;
+    bulkCalFactorPrompt: string;
+    bulkCalPrefillFrom: string;
+    bulkCalPrefillNone: string;
+    bulkCalConfirm: string;
+    bulkCalConfirmValues: string;
+    bulkCalConfirmSpan: string;
+    bulkCalConfirmOverwrite: string;
+    bulkCalKept: string;
+    bulkCalWithoutChannel: string;
+    bulkCalOutOfRange: string;
+    bulkCalUnreadable: string;
+    bulkCalApply: string;
+    bulkCalNothing: string;
+    bulkCalDone: string;
+    bulkCalChangedMeanwhile: string;
+    bulkCalUndo: string;
+    bulkCalUndone: string;
+    bulkCalUndoKept: string;
+    bulkCalUndoGone: string;
     calConfigurePlaceholder: string;
     calResetDone: string;
     calModeCalibratedLabel: string;
@@ -1573,6 +1605,37 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calResetAllLabel: 'Reset all channels to {scale}',
         calResetAllDescription: 'Remove the saved calibration profile for this file',
         calChannelLabel: 'Channel {n}: {label}',
+        entryCalibrateAll: 'Calibrate all',
+        hintCalibrateAll: 'Give the recordings listed one calibration of one channel (VS Code)',
+        bulkCalNoFiles: 'No recordings are listed.',
+        bulkCalReading: 'Reading {n} recordings for calibration',
+        bulkCalNoneReadable: 'None of the listed recordings could be read.',
+        bulkCalPickChannel: 'Which channel to calibrate',
+        bulkCalChannelFiles: '{n} recordings',
+        bulkCalScopePlaceholder: '{n} recordings already have a calibration on this channel',
+        bulkCalScopeUncalibrated: 'Only recordings not calibrated ({n})',
+        bulkCalScopeUncalibratedDetail: 'The calibrated ones stay as they are',
+        bulkCalScopeOverwrite: 'Also overwrite the calibrated ones ({n})',
+        bulkCalTitle: 'Calibrate all — {channel}',
+        bulkCalFactorPrompt: 'Physical value of 1 in the file\'s units; checked against each recording\'s peak.',
+        bulkCalPrefillFrom: 'Starting values from {file} ({date}).',
+        bulkCalPrefillNone: 'No recording of the list is calibrated on this channel.',
+        bulkCalConfirm: 'Calibrate {n} recordings?',
+        bulkCalConfirmValues: '{channel}: factor {factor}, unit {unit}, reference {reference}',
+        bulkCalConfirmSpan: 'Recordings from {from} to {to}.',
+        bulkCalConfirmOverwrite: '{n} of them are overwritten.',
+        bulkCalKept: '{n} already calibrated, left as they are.',
+        bulkCalWithoutChannel: '{n} without this channel, left out.',
+        bulkCalOutOfRange: '{n} where the factor is outside the range the peak allows, left out.',
+        bulkCalUnreadable: '{n} could not be read, left out.',
+        bulkCalApply: 'Calibrate',
+        bulkCalNothing: 'No recording gets this calibration.',
+        bulkCalDone: 'Calibrated {n} recordings ({channel}).',
+        bulkCalChangedMeanwhile: '{n} changed meanwhile and were left out.',
+        bulkCalUndo: 'Undo',
+        bulkCalUndone: 'Put back the calibration of {n} recordings.',
+        bulkCalUndoKept: '{n} changed since and stay as they are.',
+        bulkCalUndoGone: 'A later Calibrate all replaced it: nothing was put back.',
         calConfigurePlaceholder: 'Configure calibration for {file}',
         calResetDone: 'Calibration reset to {scale}: {file}',
         calModeCalibratedLabel: 'Calibrated physical quantity',
@@ -2406,6 +2469,37 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calResetAllLabel: 'すべてのチャンネルを{scale}に戻す',
         calResetAllDescription: 'このファイルの保存済み校正プロファイルを削除します',
         calChannelLabel: 'チャンネル {n}: {label}',
+        entryCalibrateAll: 'まとめて校正',
+        hintCalibrateAll: '一覧の録音に、1 つのチャンネルの校正をまとめて入れます (VS Code)',
+        bulkCalNoFiles: '一覧に録音がありません。',
+        bulkCalReading: '校正のために {n} 本の録音を読んでいます',
+        bulkCalNoneReadable: '一覧の録音を 1 本も読めませんでした。',
+        bulkCalPickChannel: 'どのチャンネルを校正しますか',
+        bulkCalChannelFiles: '{n} 本',
+        bulkCalScopePlaceholder: 'このチャンネルが校正済みの録音が {n} 本あります',
+        bulkCalScopeUncalibrated: '未校正の録音だけ ({n} 本)',
+        bulkCalScopeUncalibratedDetail: '校正済みの録音はそのまま',
+        bulkCalScopeOverwrite: '校正済みの {n} 本も上書きする',
+        bulkCalTitle: 'まとめて校正 — {channel}',
+        bulkCalFactorPrompt: 'ファイルの値 1 が表す物理量の値。録音ごとにピークで確かめます。',
+        bulkCalPrefillFrom: '初めの値は {file} ({date}) の校正です。',
+        bulkCalPrefillNone: '一覧に、このチャンネルが校正済みの録音はありません。',
+        bulkCalConfirm: '{n} 本の録音を校正しますか？',
+        bulkCalConfirmValues: '{channel}: 係数 {factor}、単位 {unit}、基準値 {reference}',
+        bulkCalConfirmSpan: '対象の録音: {from} 〜 {to}',
+        bulkCalConfirmOverwrite: 'うち {n} 本は上書きします。',
+        bulkCalKept: '{n} 本は校正済みなのでそのままです。',
+        bulkCalWithoutChannel: '{n} 本はこのチャンネルが無いので外します。',
+        bulkCalOutOfRange: '{n} 本はピークに対して係数が範囲外なので外します。',
+        bulkCalUnreadable: '{n} 本は読めなかったので外します。',
+        bulkCalApply: '校正する',
+        bulkCalNothing: 'この校正を入れる録音がありません。',
+        bulkCalDone: '{n} 本の録音を校正しました ({channel})。',
+        bulkCalChangedMeanwhile: '{n} 本は途中で変わったので外しました。',
+        bulkCalUndo: '元に戻す',
+        bulkCalUndone: '{n} 本の校正を元に戻しました。',
+        bulkCalUndoKept: '{n} 本はその後変わったのでそのままです。',
+        bulkCalUndoGone: 'そのあとのまとめて校正で置き換わったので、元に戻していません。',
         calConfigurePlaceholder: '{file} の校正を設定',
         calResetDone: '校正を{scale}に戻しました: {file}',
         calModeCalibratedLabel: '校正済みの物理量',

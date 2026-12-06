@@ -90,6 +90,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'export-wav',
     'export-report',
     'configure-calibration',
+    'entry-calibrate-all',
     'reanalyze-changed',
     'toggle-playback',
     'stop-playback',
@@ -423,6 +424,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Configure and apply per-channel calibration',
         entryPoints: ['track-control', 'command', 'quick-pick', 'dialog'],
         triggers: ['audioWandasAnalyzer.configureCalibration', 'configure-calibration'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'calibrate-all',
+        label: 'Give the recordings the folder table lists one calibration of one channel at once (undone once from its notification)',
+        entryPoints: ['selection-toolbar', 'quick-pick', 'dialog', 'notification'],
+        triggers: ['entry-calibrate-all'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

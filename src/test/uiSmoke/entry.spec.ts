@@ -944,3 +944,28 @@ test('Open Compare looks unavailable while slots 1–3 are empty and says why; a
     await expect(open).toHaveAttribute('aria-disabled', 'false');
     await expect(open).not.toHaveCSS('cursor', 'not-allowed');
 });
+
+test('Calibrate all hands the host the recordings listed now: excluded ones left out, each file once (#900)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!);
+    const button = page.locator('.entry-bar [data-action="entry-calibrate-all"]');
+    await expect(button).toBeVisible();
+    const listed = async (): Promise<string[]> => [...new Set(await rows(page).evaluateAll(items => items.map(row => row.getAttribute('data-file-path') ?? '')))];
+    // A file's rows are its channels: excluding every row of the first file takes it off the list.
+    const excludedPath = (await rows(page).first().getAttribute('data-file-path'))!;
+    const ofFile = rows(page).locator(`xpath=self::*[@data-file-path="${excludedPath}"]`);
+    while (await ofFile.count() > 0) {
+        await ofFile.first().hover();
+        await ofFile.first().locator('[data-action="entry-row-exclude"]').click();
+    }
+    await expect.poll(async () => (await listed()).includes(excludedPath)).toBe(false);
+    await button.click();
+    const asked = (await posted(page)).filter(message => message.type === 'entry-calibrate-all');
+    expect(asked.length, 'Fix: entryRuntime.ts entry-calibrate-all posts one message').toBe(1);
+    // The table draws only the rows near the screen: those drawn are among the files handed over, the excluded one is not.
+    const handed = asked[0].filePaths;
+    expect(handed, 'Rule: Calibrate all acts on the rows listed now (#900). Fix: entryRuntime.ts entry-calibrate-all posts listedFiles()').toEqual(expect.arrayContaining(await listed()));
+    expect(handed).not.toContain(excludedPath);
+    expect(new Set(handed).size, 'each file once').toBe(handed.length);
+    expect(handed.length).toBeGreaterThan((await listed()).length);
+});
