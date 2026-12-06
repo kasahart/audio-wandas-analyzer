@@ -34,6 +34,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'SummaryStatusResult.done': 'the rows an update has written so far: its progress text',
     'SummaryStatusResult.failed': 'the rows an update wrote as failed: its progress text',
     // The table as lines over time (summary-trend): the lines are kept by key, the reply holds counts only.
+    'SummaryTrendResult.lines.channel': 'which channel of the recordings a line is of; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
     'SummaryTrendResult.lines.ref': 'the reference value of a line\'s level identity, part of its axis name; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
     'SummaryTrendResult.lines.count': 'a count of the recordings on a line; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',
     'SummaryTrendResult.rows': 'a count of the table\'s rows; no screen reads the summary-trend reply yet (#868: the trend screen is not built)',

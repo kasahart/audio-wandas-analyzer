@@ -3446,6 +3446,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "items": {
                         "type": "object",
                         "required": [
+                            "channel",
                             "weighting",
                             "unit",
                             "ref",
@@ -3456,6 +3457,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "properties": {
                             "key": {
                                 "type": "string"
+                            },
+                            "channel": {
+                                "type": "integer",
+                                "minimum": 0
                             },
                             "weighting": {
                                 "type": "string"
@@ -4672,6 +4677,7 @@ export interface SummaryLevelRow {
 export interface SummaryTrendResult {
     lines: {
     key?: string;
+    channel: number;
     weighting: string;
     unit: string;
     ref: number;

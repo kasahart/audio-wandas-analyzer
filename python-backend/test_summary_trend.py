@@ -157,3 +157,26 @@ def test_the_figure_service_draws_and_reads_a_kept_line_over_time(tmp_path: Path
         assert len(lane["lines"][0]["xs"]) == 10  # fewer recordings than pixels: every one is drawn
     finally:
         ask("figure-release", figureId="summary-trend")
+
+
+def test_two_channels_summarized_of_one_folder_are_lines_of_their_own(tmp_path: Path) -> None:
+    names = ["m_20260301.wav", "m_20260302.wav"]
+    for name in names:
+        tone = np.random.default_rng(1).uniform(-1.0, 1.0, size=8000)
+        sf.write(tmp_path / name, np.stack([0.5 * tone, 0.01 * tone], axis=1), 8000, subtype="PCM_16")
+    index_path = str(tmp_path / "summary.sqlite")
+    index = SummaryIndex(index_path)
+    index.build(tmp_path, [Target(n, ch, file_version((tmp_path / n).stat())) for n in names for ch in (0, 1)])
+    index.close()
+
+    made = trend(index_path, {})
+
+    assert [(line["channel"], line["weighting"], line["count"]) for line in made["lines"]] == [
+        (0, "A", 2),
+        (0, "Z", 2),
+        (1, "A", 2),
+        (1, "Z", 2),
+    ]
+    loud, quiet = (StoreAnswers().answer(made["lines"][i]["key"]) for i in (1, 3))
+    assert loud is not None and quiet is not None
+    assert min(loud.values) - max(quiet.values) > 30  # no line holds the other channel's points

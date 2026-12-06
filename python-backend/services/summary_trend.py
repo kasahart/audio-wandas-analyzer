@@ -1,7 +1,7 @@
 """The summary table as lines over time: each recording's whole-recording level at the time its name says.
 
-Behind the ``summary-trend`` command. A line is the recordings of one level identity (unit and reference: "dBFS"
-as read, "dB SPL re 20 µPa" once calibrated) for one frequency weighting, a point a recording, across the time
+Behind the ``summary-trend`` command. A line is one channel's recordings of one level identity (unit and reference:
+"dBFS" as read, "dB SPL re 20 µPa" once calibrated) for one frequency weighting, a point a recording, across the time
 written in its file name (``recording_time.time_in_name``). The lines are kept by key for the figure service
 (``answer_store.STORE``), as a Tracks row's answers are; the reply carries the keys and the counts, no value.
 
@@ -30,6 +30,8 @@ EXAMPLES = 3
 class TrendLine(TypedDict):
     #: The kept line's key for a figure; absent when the store could not keep it (larger than its budget).
     key: NotRequired[str]
+    #: The channel of the recordings the line is of: two channels summarized of one folder are two lines.
+    channel: int
     weighting: str
     #: The level identity of the line's recordings: the linear unit, the reference value and its label.
     unit: str
@@ -84,8 +86,9 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object]) -> Trend:
         index.close()
 
     weightings = list(DEFAULT_DEFINITION["levels"])
-    # Per level identity and whether it is a calibration's: the recordings' times, and their levels per weighting.
-    groups: dict[tuple[str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str]]] = {}
+    # Per channel, level identity and whether it is a calibration's: the recordings' times, and their levels per
+    # weighting.
+    groups: dict[tuple[int, str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str]]] = {}
     answer["rows"] = len(stored)
     for row in stored:
         summary = row["summary"]
@@ -108,18 +111,20 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object]) -> Trend:
             continue
         made = levels(summary, calibration)
         reference = calibration.reference_value if calibration is not None else summary["ref"]
-        identity = (made["unit"], float(reference), made["levelLabel"], made["calibrated"])
+        identity = (row["channel"], made["unit"], float(reference), made["levelLabel"], made["calibrated"])
         times, by_weighting, signature = groups.setdefault(identity, ([], {name: [] for name in weightings}, []))
         times.append(at)
-        signature.append(f"{row['path']}|{row['channel']}|{summary['contentId']}|{made['leq']}")
+        signature.append(f"{row['path']}|{summary['contentId']}|{made['leq']}")
         for name in weightings:
             by_weighting[name].append(made["leq"][name])
 
-    for (unit, ref, label, calibrated), (times, by_weighting, signature) in sorted(groups.items()):
+    for (channel, unit, ref, label, calibrated), (times, by_weighting, signature) in sorted(groups.items()):
         order = np.argsort(np.asarray(times, dtype=np.float64), kind="stable")
         xs = np.asarray(times, dtype=np.float64)[order]
         for name in weightings:
-            key = answer_key("summary-trend", definition_key(DEFAULT_DEFINITION), name, unit, ref, label, signature)
+            key = answer_key(
+                "summary-trend", definition_key(DEFAULT_DEFINITION), channel, name, unit, ref, label, signature
+            )
             line = LineData(
                 xs=xs,
                 values=np.asarray(by_weighting[name], dtype=np.float64)[order],
@@ -132,6 +137,7 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object]) -> Trend:
             )
             STORE.put(key, line)
             said: TrendLine = {
+                "channel": channel,
                 "weighting": name,
                 "unit": unit,
                 "ref": ref,

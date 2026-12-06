@@ -1447,8 +1447,8 @@ DEFINITIONS: dict[str, Schema] = {
             "bands": {"type": "array", "items": _WHOLE_LINE},
         },
     },
-    # The table as lines over time (services/summary_trend.py), kept by key for a figure: one line per level identity
-    # (``unit``, ``ref``, ``label``; ``calibrated`` when it is a calibration's) and frequency weighting, a point a
+    # The table as lines over time (services/summary_trend.py), kept by key for a figure: one line per channel, level
+    # identity (``unit``, ``ref``, ``label``; ``calibrated`` when it is a calibration's) and weighting, a point a
     # recording at the time its file name says; ``key`` is absent when the line could not be kept. Counted and not
     # on a line: ``failed`` rows, recordings whose name says no time (``untimed``) and ``silent`` ones.
     # ``sourceChanged`` and ``invalid`` count recordings drawn as read because their stored calibration is for other
@@ -1461,9 +1461,10 @@ DEFINITIONS: dict[str, Schema] = {
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "required": ["weighting", "unit", "ref", "label", "calibrated", "count"],
+                    "required": ["channel", "weighting", "unit", "ref", "label", "calibrated", "count"],
                     "properties": {
                         "key": {"type": "string"},
+                        "channel": {"type": "integer", "minimum": 0},
                         "weighting": {"type": "string"},
                         "unit": {"type": "string"},
                         "ref": _NUMBER,
