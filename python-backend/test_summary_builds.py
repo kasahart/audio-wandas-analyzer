@@ -126,7 +126,8 @@ def test_a_status_of_another_update_and_a_file_outside_the_folder_are_refused(tm
 
     with pytest.raises(InputError, match="not this backend's"):
         builds.status("no-such-update")
-    for outside in ("../other.wav", str(tmp_path / "r0.wav")):
+    # The last three are relative to a Windows backend, and joining them to the folder leaves it.
+    for outside in ("../other.wav", str(tmp_path / "r0.wav"), "\\Windows\\x.wav", "/etc/x.wav", "D:other.wav"):
         with pytest.raises(InputError, match="below its folder"):
             builds.plan(index, root, [outside])
 
@@ -154,3 +155,13 @@ def test_the_summary_commands_answer_in_their_schemas_on_a_lane_of_their_own(
         assert _lanes_of({"cmd": f"summary-{name}", **request}) == _SUMMARY_LANE, (
             "Fix: backend_server._lanes_of gives summary-* commands their own lane"
         )
+
+
+def test_a_recording_named_twice_or_in_two_spellings_is_one_row(tmp_path: Path) -> None:
+    index, root, _ = _folder(tmp_path, count=1)
+    (tmp_path / "sub").mkdir()
+    _write(tmp_path / "sub" / "a.wav")
+
+    plan = SummaryBuilds().plan(index, root, ["r0.wav", "r0.wav", "./r0.wav", "sub/a.wav", "./sub/a.wav"])
+
+    assert plan["new"] == 2

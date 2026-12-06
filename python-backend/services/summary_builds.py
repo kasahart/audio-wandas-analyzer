@@ -19,7 +19,7 @@ import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath, PureWindowsPath
 from typing import TypedDict
 
 from services.analysis_engine import file_version
@@ -56,14 +56,24 @@ class Status(TypedDict):
     error: str
 
 
+def relative_name(name: str) -> str:
+    """The name of a file below the folder, spelled one way ("./a.wav" and "a.wav" are one recording).
+
+    Refused when it could point outside the folder on any system: a Windows backend takes "\\x", "/x" and "D:x"
+    for relative, and joining them to the folder leaves it.
+    """
+    for spelling in (PurePath(name), PureWindowsPath(name)):
+        if spelling.is_absolute() or spelling.drive or spelling.root or ".." in spelling.parts:
+            raise InputError(f"A summary names files below its folder, not {name!r}")
+    return PurePath(name).as_posix()
+
+
 def targets_of(root: str | Path, files: Sequence[str], channel: int) -> tuple[list[Target], int]:
-    """The files as the folder holds them now, and how many of them are not there."""
+    """The files as the folder holds them now, each once, and how many of them are not there."""
     base = Path(root)
     targets: list[Target] = []
     absent = 0
-    for name in files:
-        if Path(name).is_absolute() or ".." in Path(name).parts:
-            raise InputError(f"A summary names files below its folder, not {name!r}")
+    for name in dict.fromkeys(relative_name(name) for name in files):
         try:
             stat = (base / name).stat()
         except OSError:
