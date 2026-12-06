@@ -76,10 +76,12 @@ test('a file write the panel has already read is not told as a change; a later w
         getCurrentPythonEnvironmentState: () => ({ pythonCommand: 'python3', status: 'normal', tooltip: 'python3' }),
         onDidChangePythonEnvironmentState: () => ({ dispose() {} }),
     };
+    /** Set by a step: the file is written while the analysis reads it (after it read the version before). */
+    let writeWhileRead: string | undefined;
     const controller = new PanelController(context, {} as PanelBackend, {
         warmup() {},
-        analyzeFiles: async (filePaths) => filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
-            durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0 } satisfies AnalysisResultWithError)),
+        analyzeFiles: async (filePaths) => { if (writeWhileRead) { version = writeWhileRead; writeWhileRead = undefined; } return filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
+            durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0 } satisfies AnalysisResultWithError)); },
     }, {} as ExportFlows, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
     const settle = async (): Promise<void> => { for (let wait = 0; wait < 10; wait++) await new Promise<void>(resolve => setImmediate(resolve)); };
     const FIX = 'Fix: panelController.ts toldChanged compares the file\'s version now with the one its shown analysis was made under';
@@ -97,5 +99,37 @@ test('a file write the panel has already read is not told as a change; a later w
         changed('/take/rec.wav');
         await settle();
         assert.deepEqual(notices, ['/take/rec.wav'], `a real write must still be told. ${FIX}`);
+
+        // Analysed again (new STFT settings) while the file is written during the read: the read was of the version
+        // before, so the late news of the write is told (the version is taken before the analysis, never after).
+        receive!({ type: 'analyze-selected-files', requestId: 'selection-2', filePaths: ['/take/rec.wav'] });
+        await settle();
+        writeWhileRead = 'v3';
+        receive!({ type: 'request-reanalyze', settings: { auto: false, stft: { nFft: 2048, overlapPercent: 75, window: 'hann' }, display: { dbMin: null, dbMax: null, maxFrequencyHz: null } } });
+        await settle();
+        notices.length = 0;
+        changed('/take/rec.wav');
+        await settle();
+        assert.deepEqual(notices, ['/take/rec.wav'], `a write during an analysis again must be told. ${FIX}`);
     } finally { controller.dispose(); }
+
+    // A file opened alone (no folder): the take saved beside it is added with the shown files and read then.
+    notices.length = 0;
+    version = 'v1';
+    const alone = new PanelController(context, {} as PanelBackend, {
+        warmup() {},
+        analyzeFiles: async (filePaths) => filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
+            durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0 } satisfies AnalysisResultWithError)),
+    }, {} as ExportFlows, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
+    try {
+        await alone.analyzeFiles(['/take/a.wav']);
+        await alone.analyzeFiles(['/take/a.wav', '/take/rec.wav'], panel);
+        changed('/take/rec.wav');
+        await settle();
+        assert.deepEqual(notices, [], `a take added to a panel with no folder stopped as changed. ${FIX}`);
+        version = 'v2';
+        changed('/take/rec.wav');
+        await settle();
+        assert.deepEqual(notices, ['/take/rec.wav']);
+    } finally { alone.dispose(); }
 });

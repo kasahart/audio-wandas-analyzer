@@ -90,6 +90,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/panelController.ts#watchers': notAnswer('per session, the folder watchers that say a file changed on disk'),
     'src/extension/panelController.ts#cachedResultsByFilePath': unmigrated('host side: the backend\'s analyses of the files selected (the track cache, handles the backend keeps): each one kept under its calibration revision and analysedUnder (the STFT asked and the file\'s size, ns mtime, ns ctime and inode); one of another is analysed again (hasCachedResult), and a watcher\'s change forgets it (forgetCached)'),
     'src/extension/panelSession.ts#activeResultPaths': notAnswer('the files whose results are on screen, in order'),
+    'src/extension/panelSession.ts#readUnder': notAnswer('per shown file, its version on disk taken before the analysis shown read it (analysedUnder), so the folder watcher tells only a write the panel has not read'),
     'src/extension/panelSession.ts#cachedUnder': unmigrated('what each cached analysis was made under (analysedUnder), the version half of the track cache\'s key'),
     'src/extension/pythonBackendServer.ts#abandoned': notAnswer('requests given up on whose reply may still come (dropped, not reported)'),
     'src/extension/pythonBackendServer.ts#armOnStart': notAnswer('timeouts to arm once Python starts a request'),

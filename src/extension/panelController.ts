@@ -267,7 +267,7 @@ export class PanelController implements vscode.Disposable {
      * last write is told some 100 ms later. Told then, the take's track stopped as if changed, with nothing drawn.
      */
     private async toldChanged(session: PanelSession<PanelHandle>, filePath: string): Promise<void> {
-        const shown = session.cachedUnderOf(filePath);
+        const shown = session.readUnderOf(filePath);
         if (shown !== undefined && (await this.analysedUnder([filePath], loadPersistedStftOptions(this.context))).get(filePath) === shown) return;
         session.forgetCached(filePath);
         void session.postMessage({ type: 'entry-source-changed', filePath });
@@ -362,6 +362,8 @@ export class PanelController implements vscode.Disposable {
     ): Promise<void> {
         const existingSession = existingPanel ? this.sessions.get(existingPanel) : undefined;
         const stftOptions = loadPersistedStftOptions(this.context);
+        // The files as they are before the analysis reads them (the watcher's later news of a write is weighed against it).
+        const under = await this.analysedUnder(filePaths, stftOptions);
         let results: AnalysisResultWithError[];
         try {
             results = await this.analysis.analyzeFiles(
@@ -392,6 +394,7 @@ export class PanelController implements vscode.Disposable {
         const session = this.ensureSession(panel);
         session.clearDirectorySelection();
         session.setActiveResults(results.map((result) => result.filePath));
+        session.noteRead(under, results.map((result) => result.filePath));
         this.syncWatchers(session);
         await this.refreshStalePanelResults(session);
     }
@@ -661,6 +664,8 @@ export class PanelController implements vscode.Disposable {
             session.cacheResults(newResults, (filePath) => under.get(filePath) ?? '');
         }
         if (!session.isCurrent(revision, message.requestId)) { return; }
+        // A cached file was read under the same (hasCachedResult); the others were read just now, after `under`.
+        session.noteRead(under, selection.selectedFilePaths);
         this.analysis.warmup();
         await this.updateDirectorySession(
             session,
@@ -711,6 +716,8 @@ export class PanelController implements vscode.Disposable {
         scope: SessionScope,
     ): Promise<AnalysisResultWithError[] | undefined> {
         const filePaths = session.getActiveFilePaths();
+        // Each file's version before the analysis reads it: a write during the analysis is then another version.
+        const under = await this.analysedUnder(filePaths, stftOptions);
         // A file calibrated anew while it was analysed is analysed again under the new settings too: the result shown
         // before (of the old STFT) never stands in for one of the new settings.
         const acceptedResults = await this.settleLiveResults(await this.analysis.analyzeFiles(
@@ -720,9 +727,9 @@ export class PanelController implements vscode.Disposable {
             session,
         ), stftOptions);
         if (!scope.isCurrent()) { return undefined; }
-        const under = await this.analysedUnder(filePaths, stftOptions);
         session.cacheResults(acceptedResults, (filePath) => under.get(filePath) ?? '');
         session.setActiveResults(acceptedResults.map((result) => result.filePath));
+        session.noteRead(under, acceptedResults.map((result) => result.filePath));
         this.syncWatchers(session);
         this.panelFactory.updateResults(session.panel, acceptedResults);
         return acceptedResults;
@@ -774,6 +781,7 @@ export class PanelController implements vscode.Disposable {
         const results = this.panelFactory.replaceResult(session.panel, result);
         if (!results) { return; }
         session.cacheResults([result], (filePath) => under.get(filePath) ?? '');
+        session.noteRead(under, [result.filePath]);
         await session.postMessage({ type: 'analysis-update', results } satisfies AnalysisUpdateMessage);
     }
 

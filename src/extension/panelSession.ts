@@ -79,15 +79,32 @@ export class PanelSession<P extends PanelPort = PanelPort> {
         return this.cachedResults.hasRevision(filePath, expectedAnalysisRevision, result => result.analysisRevision ?? 0);
     }
 
-    /** What the file's cached analysis was made under (analysedUnder), if it has one. */
-    cachedUnderOf(filePath: string): string | undefined {
-        return this.directorySelection === null ? undefined : this.cachedUnder.get(filePath);
+    /**
+     * What the analysis the panel shows of each file was made under (analysedUnder), taken BEFORE that analysis read
+     * the file: a write during the analysis then differs from it and is told. Kept for every way a file is shown (a
+     * folder's selection, ＋ files, a file opened alone, an analysis again), so the watcher can tell a write already
+     * read from a new one (PanelController.toldChanged).
+     */
+    private readUnder = new Map<string, string>();
+
+    /** The files now shown were analysed under these (analysedUnder before the analysis). */
+    noteRead(under: ReadonlyMap<string, string>, filePaths: readonly string[]): void {
+        for (const filePath of filePaths) {
+            const at = under.get(filePath);
+            if (at === undefined) this.readUnder.delete(filePath); else this.readUnder.set(filePath, at);
+        }
+    }
+
+    /** What the shown analysis of the file was made under, if one is shown. */
+    readUnderOf(filePath: string): string | undefined {
+        return this.readUnder.get(filePath);
     }
 
     /** A file written on disk: its cached analysis is of the old version. */
     forgetCached(filePath: string): void {
         this.cachedResults.delete(filePath);
         this.cachedUnder.delete(filePath);
+        this.readUnder.delete(filePath);
     }
 
     clearDirectorySelection(): void {

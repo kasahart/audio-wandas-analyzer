@@ -503,8 +503,13 @@ test('a file written over on disk is told to the webview under each path it is o
         );
         await controller.analyzeFiles([first]);
         assert.deepEqual([...watched.keys()], [directory], 'the folder of the file open');
+        // Written over on disk (another size): told. The same news without a write is not (panelControllerWatch.test.ts).
+        fs.writeFileSync(first, 'new');
+        fs.writeFileSync(second, 'new');
         watched.get(directory)?.(first);
         watched.get(directory)?.(second);
+        // Told after the file's version is read on disk (real I/O): wait for the notice, not a number of turns.
+        for (const until = Date.now() + 5000; !notices.length && Date.now() < until;) await new Promise((resolve) => setTimeout(resolve, 5));
         for (let attempt = 0; attempt < 10; attempt++) await new Promise((resolve) => setImmediate(resolve));
         assert.deepEqual(notices, [first], 'only a file the panel has open');
         controller.dispose();
