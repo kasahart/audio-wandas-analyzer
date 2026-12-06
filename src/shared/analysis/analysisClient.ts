@@ -1,6 +1,6 @@
 import type { StftOptions } from './analysisTypes';
 import type {
-    AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand,
+    AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand, SummaryCommand,
     CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, RegionPeakResult, TrackAnswersResult,
     ExportWavLoopResult,
 } from '../protocol/backendProtocol';
@@ -91,6 +91,11 @@ export abstract class AnalysisClient {
     /** One file's content id and channels' factor ranges, read whole and not kept (the folder table's Calibrate all). */
     calibrationSurvey(filePath: string): Promise<BackendResult<'calibration-survey'>> {
         return this.request('calibration-survey', { filePath });
+    }
+
+    /** A step of a folder's summary table (python-backend/services/summary_builds.py, summary_trend.py). */
+    summary<K extends SummaryCommand>(command: K, payload: BackendPayload<K>): Promise<BackendResult<K>> {
+        return this.request(command, payload);
     }
 
     analyze(filePath: string, options: AnalyzeOptions): Promise<BackendResult<'analyze'>> {

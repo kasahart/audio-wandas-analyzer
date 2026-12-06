@@ -3344,6 +3344,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "indexPath": {
                     "type": "string"
                 },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "calibrations": {
                     "type": "array",
                     "items": {
@@ -4716,6 +4722,7 @@ export interface SummaryStatusResult {
 
 export interface SummaryRowsPayload {
     indexPath: string;
+    files?: string[];
     calibrations?: {
     path: string;
     profile: CalibrationProfile;

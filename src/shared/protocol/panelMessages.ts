@@ -5,6 +5,7 @@ import type { BuildRecipePayload } from './backendProtocol';
 import { isFigureCancelMessage, isFigureRequestMessage, type FigureCancelMessage, type FigureRequestMessage } from './figureMessages';
 import { schemaViolation } from './schemaValidation';
 import { isRecordingRequestMessage, type RecordingRequestMessage } from './recordingMessages';
+import { isSummaryRequestMessage, type SummaryRequestMessage } from './summaryMessages';
 import type {
     ComparisonPanelReadyMessage,
     RequestReanalyzeMessage,
@@ -80,7 +81,8 @@ export type PanelMessage =
     | SaveReportFolderMessage
     | ConfigureCalibrationMessage
     | EntryCalibrateAllMessage
-    | RecordingRequestMessage;
+    | RecordingRequestMessage
+    | SummaryRequestMessage;
 
 function hasType(value: unknown, type: string): boolean {
     return !!value && typeof value === 'object' && (value as { type?: unknown }).type === type;
@@ -202,6 +204,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
                 : undefined;
         }
         case 'recording': return isRecordingRequestMessage(value) ? value : undefined;
+        case 'summary': return isSummaryRequestMessage(value) ? value : undefined;
         case 'show-info': {
             const message = (value as { message?: unknown }).message;
             return typeof message === 'string' ? { type: 'show-info', message } : undefined;
