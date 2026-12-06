@@ -1080,9 +1080,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         spectrumRequests.pump();
     });
     // A track's file was written on disk (the host's watcher): its lanes are of the old version, so they stop and
-    // offer to analyse again, as when a lazy answer comes back stale-source.
+    // offer to analyse again, as when a lazy answer comes back stale-source. A `current` notice came after the
+    // analysis already read the new version: the tracks are of it and stay.
     messaging.onMessage(function (msg) {
-        if (!msg || msg.type !== 'entry-source-changed') return;
+        if (!msg || msg.type !== 'entry-source-changed' || msg.current === true) return;
         trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => record.result.filePath === msg.filePath)
             .forEach(record => { record.sourceChanged = true; });
         scheduleRender();
