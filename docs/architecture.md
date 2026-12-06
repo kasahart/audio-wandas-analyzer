@@ -277,7 +277,7 @@ flowchart LR
 
 対象: [src/webview/runtime/trackStageMode.ts](../src/webview/runtime/trackStageMode.ts) / [trackStageModel.ts](../src/webview/runtime/trackStageModel.ts) / [src/webview/screens/compareOverlay.ts](../src/webview/screens/compareOverlay.ts)
 
-入口の表でスロット（0 が基準、1–3 が比較）に入れた録音が Tracks になり、Enter で比較台が開きます。比較台は、手順バーで選んだ手順の絵を録音ごとに取り寄せ（`compare-scan`。scan は「Recipe の 1 つの手順を 1 つのファイルにかける」だけ）、重ねて描きます。重ね描き、基準の群の中央値、Δ は図のサービス（[python-backend/figures/](../python-backend/figures/)）が 1 枚の絵として作り、画面はそれを描くだけです。基準はスロット 0 の録音、無ければ比較中の録音と同じ群の録音です（`entryBase.ts`）。30 本を超える基準の群は、ボタンを押すまで解析しません。どの図がどの経路で描かれているかは [figure-list.md](figure-list.md) にあります。
+入口の表でスロット（0 が基準、1–3 が比較）に入れた録音が Tracks になり、Enter で比較台が開きます。フォルダを開き直して戻ってきたスロットの録音も、同じく Tracks になります（`entryRuntime.ts` の `showSlotted`。多くて 4 ファイル）。比較台は、手順バーで選んだ手順の絵を録音ごとに取り寄せ（`compare-scan`。scan は「Recipe の 1 つの手順を 1 つのファイルにかける」だけ）、重ねて描きます。重ね描き、基準の群の中央値、Δ は図のサービス（[python-backend/figures/](../python-backend/figures/)）が 1 枚の絵として作り、画面はそれを描くだけです。基準はスロット 0 の録音、無ければ比較中の録音と同じ群の録音です（`entryBase.ts`）。30 本を超える基準の群は、ボタンを押すまで解析しません。どの図がどの経路で描かれているかは [figure-list.md](figure-list.md) にあります。
 
 ### 7.4 手順バー（PR 5）
 

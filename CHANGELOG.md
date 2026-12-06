@@ -10,6 +10,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - VS Code: while recording, a strip under the bar shows the last 10 s of the take as a waveform and a spectrogram, one row a channel. It moves on smoothly, a little behind the newest sound (a new picture comes about three times a second; between pictures the last one is moved on every frame). It is drawn as a track row is, from the wandas STFT settings a 12 s recording gets (the seconds the strip holds). "▾ Hide the waveform" folds it away (remembered for the next recording) (#874).
 - Browser version: the same strip under the recording bar. The page sends the take's newest 12 s to the local Python Worker, whose wandas makes each picture, about twice a second (#874).
 - Axis range field: a range typed wholly outside the time axis, a spectrogram's frequency axis or a colour axis is no longer drawn as an axis of no length. The field stays open and says "This range is outside the axis" (#803).
+- A folder opened again shows the recordings of the slots it gives back as tracks (at most four). The slots came back alone: the table and the legend said Base and Compare 1, the track area was empty, Compare said "This step cannot be shown ()", and pressing a slot's number again took the recording out of it (#883).
 
 ## 0.0.18
 
