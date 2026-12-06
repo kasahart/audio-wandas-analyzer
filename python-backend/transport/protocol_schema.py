@@ -1388,6 +1388,65 @@ DEFINITIONS: dict[str, Schema] = {
             "error": {"type": "string"},
         },
     },
+    # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
+    # folder, the calibration profile the host stores for it; a recording not named answers as read.
+    "SummaryRowsPayload": {
+        "type": "object",
+        "required": ["indexPath"],
+        "properties": {
+            "indexPath": {"type": "string"},
+            "calibrations": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "profile"],
+                    "properties": {"path": {"type": "string"}, "profile": {"$ref": "#/$defs/CalibrationProfile"}},
+                },
+            },
+        },
+    },
+    # ``weightings`` ("A", "Z") and ``bands`` (the band centres [Hz] per octave fraction ``n``) are named once for
+    # all rows. A row that is "ok" has its length and rate, how its calibration applied (``calibration``; "invalid"
+    # says why in ``calibrationReason`` and answers as read), the unit and reference label its levels are of, the
+    # whole recording's equivalent level (``leq``, dB) per entry of ``weightings`` and, per entry of ``bands``, the
+    # levels (dB) of the first bands of that entry (a low sample rate has fewer). A "failed" row has only ``reason``.
+    "SummaryRowsResult": {
+        "type": "object",
+        "required": ["weightings", "bands", "rows"],
+        "properties": {
+            "weightings": {"type": "array", "items": {"type": "string"}},
+            "bands": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["n", "freqs"],
+                    "properties": {
+                        "n": {"type": "integer", "minimum": 1},
+                        "freqs": _PLACES,
+                    },
+                },
+            },
+            "rows": {"type": "array", "items": {"$ref": "#/$defs/SummaryLevelRow"}},
+        },
+    },
+    "SummaryLevelRow": {
+        "type": "object",
+        "required": ["path", "channel", "status", "reason"],
+        "properties": {
+            "path": {"type": "string"},
+            "channel": {"type": "integer", "minimum": 0},
+            "status": {"enum": ["ok", "failed"]},
+            "reason": {"type": "string"},
+            "durationS": _NUMBER,
+            "fs": {"type": "integer", "minimum": 1},
+            "calibration": {"enum": ["calibrated", "uncalibrated", "sourceChanged", "invalid"]},
+            "calibrationReason": {"type": "string"},
+            "unit": {"type": "string"},
+            "levelLabel": {"type": "string"},
+            "leq": _WHOLE_LINE,
+            "bands": {"type": "array", "items": _WHOLE_LINE},
+        },
+    },
     "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
     "RecordStartResult": {
         "type": "object",
@@ -1512,6 +1571,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "summary-start": {"payload": "SummaryStartPayload", "result": "SummaryStatusResult"},
     "summary-status": {"payload": "SummaryStatusPayload", "result": "SummaryStatusResult"},
     "summary-stop": {"payload": "SummaryStopPayload", "result": "SummaryStatusResult"},
+    "summary-rows": {"payload": "SummaryRowsPayload", "result": "SummaryRowsResult"},
 }
 
 

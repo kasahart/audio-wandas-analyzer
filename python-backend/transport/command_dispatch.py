@@ -286,6 +286,15 @@ def handle_summary_stop(_service: AnalysisService, command: Command) -> Mapping[
     return builds().stop(str(command["buildId"]))
 
 
+def handle_summary_rows(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    # Imported when first asked, as the table's other modules are (builds).
+    from services.summary_rows import level_rows
+
+    named = command.get("calibrations")
+    calibrations = {str(entry["path"]): entry["profile"] for entry in named} if isinstance(named, list) else {}
+    return level_rows(str(command["indexPath"]), calibrations)
+
+
 COMMANDS: dict[str, CommandHandler] = {
     "analyze": handle_analyze,
     "release-track-detail": handle_release_track_detail,
@@ -311,6 +320,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "summary-start": handle_summary_start,
     "summary-status": handle_summary_status,
     "summary-stop": handle_summary_stop,
+    "summary-rows": handle_summary_rows,
 }
 
 

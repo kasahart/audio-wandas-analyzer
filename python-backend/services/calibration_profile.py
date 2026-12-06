@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import numbers
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -166,6 +167,129 @@ def _signature(profile_payload: dict[str, object]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _channel_entries(payload: object, labels: Sequence[str]) -> list[object]:
+    """The profile's channel entries, for a file of these channels."""
+    if not isinstance(payload, dict):
+        raise InputError("calibrationProfile must be an object")
+    if payload.get("schemaVersion") != 1:
+        raise InputError("calibrationProfile.schemaVersion must be 1")
+    raw_channels = payload.get("channels")
+    if not isinstance(raw_channels, list):
+        raise InputError("calibrationProfile.channels must be an array")
+    if len(raw_channels) != len(labels):
+        raise StaleCalibrationError(
+            "Calibration channel count mismatch\n"
+            f"  Got: {len(raw_channels)} channels\n"
+            f"  Expected: {len(labels)} channels"
+        )
+    return raw_channels
+
+
+def _entry_index(raw: object, labels: Sequence[str]) -> int:
+    if not isinstance(raw, dict):
+        raise InputError("Each calibration channel must be an object")
+    index = raw.get("channelIndex")
+    if isinstance(index, bool) or not isinstance(index, int):
+        raise InputError("Calibration channelIndex must be an integer")
+    if index < 0 or index >= len(labels):
+        raise InputError(f"Calibration channelIndex out of range: {index}")
+    return index
+
+
+def _resolve_entry(
+    raw: object,
+    index: int,
+    label: str,
+    source_peak: float,
+    uncalibrated: Callable[[int, str, bool], ResolvedChannelCalibration],
+    source_content_id: str | None,
+) -> ResolvedChannelCalibration:
+    """One channel's entry of a profile as it applies to the channel ``index`` named ``label`` of the file read."""
+    if not isinstance(raw, dict):
+        raise InputError("Each calibration channel must be an object")
+    expected_label = raw.get("expectedLabel")
+    if not isinstance(expected_label, str):
+        raise InputError("Calibration expectedLabel must be a string")
+    if expected_label != label:
+        raise StaleCalibrationError(
+            f"Calibration channel label mismatch\n  Channel: {index}\n  Profile: {expected_label!r}\n  Audio: {label!r}"
+        )
+
+    status = raw.get("status")
+    if status not in _ALLOWED_STATUSES:
+        raise InputError(f"Unsupported calibration status: {status!r}")
+    source = raw.get("source", "manual" if status == "calibrated" else "default")
+    if source not in _ALLOWED_SOURCES:
+        raise InputError(f"Unsupported calibration source: {source!r}")
+
+    if status == "uncalibrated":
+        return uncalibrated(index, expected_label, False)
+    confirmed_for = raw.get("sourceContentId")
+    if confirmed_for is not None and not isinstance(confirmed_for, str):
+        raise InputError("Calibration sourceContentId must be a string")
+    if confirmed_for and source_content_id and confirmed_for != source_content_id:
+        # Not checked against this file's peak either: the factor is not applied to it.
+        return uncalibrated(index, expected_label, True)
+
+    factor = _finite_positive(raw.get("factor"), name="Calibration factor")
+    _validate_factor_for_source(factor, index, source_peak)
+    unit = raw.get("unit")
+    if not isinstance(unit, str):
+        raise InputError("Calibration unit must be a string")
+    normalized_unit = unit.strip()
+    if not normalized_unit:
+        raise InputError("Calibrated channels require a unit; use '1' for a dimensionless quantity")
+    reference_value = _finite_positive(raw.get("referenceValue"), name="Calibration referenceValue")
+    return ResolvedChannelCalibration(
+        channel_index=index,
+        expected_label=expected_label,
+        status="calibrated",
+        source=source,
+        factor=factor,
+        unit=normalized_unit,
+        reference_value=reference_value,
+    )
+
+
+def resolve_channel_from_summary(
+    payload: object,
+    *,
+    channel: int,
+    labels: Sequence[str],
+    source_peak: float,
+    unit: str,
+    reference_value: float,
+    source_content_id: str,
+) -> ResolvedChannelCalibration:
+    """The calibration the profile gives one channel of a file known only by what a summary row kept of it.
+
+    The same rules as ``resolve_calibration_profile`` (which this shares its checks with), without reading the file:
+    the row holds every channel's name, the summarized channel's peak, its unit and reference as read, and the
+    content the row is of. Only ``channel``'s entry is resolved; the others' peaks are not known and not needed.
+    """
+
+    def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
+        return ResolvedChannelCalibration(
+            channel_index=index,
+            expected_label=label,
+            status="uncalibrated",
+            source="default",
+            factor=1.0,
+            unit=unit,
+            reference_value=reference_value,
+            source_changed=source_changed,
+        )
+
+    if channel < 0 or channel >= len(labels):
+        raise InputError(f"Calibration channelIndex out of range: {channel}")
+    if payload is None:
+        return uncalibrated(channel, labels[channel], False)
+    entries = [raw for raw in _channel_entries(payload, labels) if _entry_index(raw, labels) == channel]
+    if len(entries) != 1:
+        raise InputError(f"The calibration profile names channel {channel} {len(entries)} times")
+    return _resolve_entry(entries[0], channel, labels[channel], source_peak, uncalibrated, source_content_id)
+
+
 def resolve_calibration_profile(
     payload: object,
     frame: wd.ChannelFrame,
@@ -186,81 +310,21 @@ def resolve_calibration_profile(
         normalized = {"schemaVersion": 1, "channels": [channel.to_dict() for channel in channels]}
         return ResolvedCalibrationProfile(1, channels, _signature(normalized))
 
-    if not isinstance(payload, dict):
-        raise InputError("calibrationProfile must be an object")
-    if payload.get("schemaVersion") != 1:
-        raise InputError("calibrationProfile.schemaVersion must be 1")
-    raw_channels = payload.get("channels")
-    if not isinstance(raw_channels, list):
-        raise InputError("calibrationProfile.channels must be an array")
-    if len(raw_channels) != len(labels):
-        raise StaleCalibrationError(
-            "Calibration channel count mismatch\n"
-            f"  Got: {len(raw_channels)} channels\n"
-            f"  Expected: {len(labels)} channels"
-        )
+    raw_channels = _channel_entries(payload, labels)
     peaks = (
         source_peaks if source_peaks is not None and len(source_peaks) == len(labels) else source_channel_peaks(frame)
     )
 
+    def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
+        return _uncalibrated_channel(frame, index, label, source_changed=source_changed)
+
     resolved_by_index: dict[int, ResolvedChannelCalibration] = {}
     for raw in raw_channels:
-        if not isinstance(raw, dict):
-            raise InputError("Each calibration channel must be an object")
-        index = raw.get("channelIndex")
-        if isinstance(index, bool) or not isinstance(index, int):
-            raise InputError("Calibration channelIndex must be an integer")
-        if index < 0 or index >= len(labels):
-            raise InputError(f"Calibration channelIndex out of range: {index}")
+        index = _entry_index(raw, labels)
         if index in resolved_by_index:
             raise InputError(f"Duplicate calibration channelIndex: {index}")
-
-        expected_label = raw.get("expectedLabel")
-        if not isinstance(expected_label, str):
-            raise InputError("Calibration expectedLabel must be a string")
-        if expected_label != labels[index]:
-            raise StaleCalibrationError(
-                "Calibration channel label mismatch\n"
-                f"  Channel: {index}\n"
-                f"  Profile: {expected_label!r}\n"
-                f"  Audio: {labels[index]!r}"
-            )
-
-        status = raw.get("status")
-        if status not in _ALLOWED_STATUSES:
-            raise InputError(f"Unsupported calibration status: {status!r}")
-        source = raw.get("source", "manual" if status == "calibrated" else "default")
-        if source not in _ALLOWED_SOURCES:
-            raise InputError(f"Unsupported calibration source: {source!r}")
-
-        if status == "uncalibrated":
-            resolved_by_index[index] = _uncalibrated_channel(frame, index, expected_label)
-            continue
-        confirmed_for = raw.get("sourceContentId")
-        if confirmed_for is not None and not isinstance(confirmed_for, str):
-            raise InputError("Calibration sourceContentId must be a string")
-        if confirmed_for and source_content_id and confirmed_for != source_content_id:
-            # Not checked against this file's peak either: the factor is not applied to it.
-            resolved_by_index[index] = _uncalibrated_channel(frame, index, expected_label, source_changed=True)
-            continue
-
-        factor = _finite_positive(raw.get("factor"), name="Calibration factor")
-        _validate_factor_for_source(factor, index, peaks[index])
-        unit = raw.get("unit")
-        if not isinstance(unit, str):
-            raise InputError("Calibration unit must be a string")
-        normalized_unit = unit.strip()
-        if not normalized_unit:
-            raise InputError("Calibrated channels require a unit; use '1' for a dimensionless quantity")
-        reference_value = _finite_positive(raw.get("referenceValue"), name="Calibration referenceValue")
-        resolved_by_index[index] = ResolvedChannelCalibration(
-            channel_index=index,
-            expected_label=expected_label,
-            status="calibrated",
-            source=source,
-            factor=factor,
-            unit=normalized_unit,
-            reference_value=reference_value,
+        resolved_by_index[index] = _resolve_entry(
+            raw, index, labels[index], peaks[index], uncalibrated, source_content_id
         )
 
     channels = tuple(resolved_by_index[index] for index in range(len(labels)))
@@ -272,6 +336,7 @@ __all__ = [
     "ResolvedCalibrationProfile",
     "ResolvedChannelCalibration",
     "resolve_calibration_profile",
+    "resolve_channel_from_summary",
     "finite_source_channel_peaks",
     "source_channel_peaks",
 ]

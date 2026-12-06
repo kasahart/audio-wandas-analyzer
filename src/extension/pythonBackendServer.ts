@@ -100,6 +100,8 @@ export class PythonBackendServer extends AnalysisClient {
         'summary-start': 120_000,
         'summary-status': 30_000,
         'summary-stop': 30_000,
+        // Reads every row of the table and turns it into levels: no sound is read.
+        'summary-rows': 120_000,
     };
 
     constructor(

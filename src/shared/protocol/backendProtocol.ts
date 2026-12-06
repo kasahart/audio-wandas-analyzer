@@ -41,6 +41,8 @@ import type {
     RecordLiveResult,
     SummaryPlanPayload,
     SummaryPlanResult,
+    SummaryRowsPayload,
+    SummaryRowsResult,
     SummaryStartPayload,
     SummaryStatusPayload,
     SummaryStatusResult,
@@ -122,6 +124,8 @@ export interface BackendCommandMap {
     'summary-start': { payload: SummaryStartPayload; result: SummaryStatusResult };
     'summary-status': { payload: SummaryStatusPayload; result: SummaryStatusResult };
     'summary-stop': { payload: SummaryStopPayload; result: SummaryStatusResult };
+    // The table read as levels, each row in the calibration the host stores for its recording.
+    'summary-rows': { payload: SummaryRowsPayload; result: SummaryRowsResult };
 }
 
 export const BACKEND_COMMANDS = [
@@ -149,6 +153,7 @@ export const BACKEND_COMMANDS = [
     'summary-start',
     'summary-status',
     'summary-stop',
+    'summary-rows',
 ] as const satisfies ReadonlyArray<keyof BackendCommandMap>;
 
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
@@ -292,6 +297,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'summary-start': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
     'summary-status': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
     'summary-stop': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
+    'summary-rows': (value: unknown): value is SummaryRowsResult => schemaViolation('SummaryRowsResult', value) === null,
 };
 
 export function parseBackendResult<K extends BackendCommand>(command: K, value: unknown): BackendResult<K> {

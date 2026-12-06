@@ -33,6 +33,14 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'SummaryStatusResult.total': 'the rows an update computes: its progress text',
     'SummaryStatusResult.done': 'the rows an update has written so far: its progress text',
     'SummaryStatusResult.failed': 'the rows an update wrote as failed: its progress text',
+    // The table read as levels (summary-rows).
+    'SummaryLevelRow.channel': 'which channel of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
+    'SummaryLevelRow.durationS': 'the length of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
+    'SummaryLevelRow.fs': 'the sample rate of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
+    'SummaryLevelRow.leq': 'a recording\'s equivalent levels per weighting, computed by wandas (summary_index.levels); no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
+    'SummaryLevelRow.bands': 'a recording\'s octave-band levels, computed by wandas (summary_index.levels); no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
+    'SummaryRowsResult.bands.n': 'the octave fraction of a band axis; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
+    'SummaryRowsResult.bands.freqs': 'the band centres of a band axis; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
     'RecordStopResult.frames': 'how many frames the saved take holds: its length in the message that says it was saved',
     // The strip under the recording bar (#874): keys of kept answers and the time it shows, no value of a lane.
     'RecordLiveResult.fromSeconds': 'where the snapshot\'s window starts in the take; the strip places its time from toSeconds and windowSeconds; not shown',
