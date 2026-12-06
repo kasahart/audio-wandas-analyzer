@@ -732,6 +732,8 @@ export interface UiStrings {
     calSummary: string;
     /** {summary} is calSummary of the stored values, which are not applied to the file as it is now. */
     calSourceChanged: string;
+    /** A channel with nothing entered whose file (.wdf) holds a calibration. {summary}: calSummary of it; {reference}: wandas' level label. */
+    calEmbeddedSummary: string;
     calNoChannels: string;
     calResetAllLabel: string;
     calResetAllDescription: string;
@@ -1569,6 +1571,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calUncalibratedSummary: 'Uncalibrated {scale} ({units})',
         calSummary: 'factor {factor}; {unit}',
         calSourceChanged: 'Not applied: the file\'s content changed since it was calibrated. Confirm again ({summary})',
+        calEmbeddedSummary: 'Saved in the file ({summary}; {reference})',
         calNoChannels: 'No audio channels are available for calibration.',
         calResetAllLabel: 'Reset all channels to {scale}',
         calResetAllDescription: 'Remove the saved calibration profile for this file',
@@ -2402,6 +2405,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calUncalibratedSummary: '未校正の{scale} ({units})',
         calSummary: '係数 {factor}; {unit}',
         calSourceChanged: '未適用: 校正のあとでファイルの中身が変わりました。確かめ直してください ({summary})',
+        calEmbeddedSummary: 'ファイルに保存されている校正 ({summary}; {reference})',
         calNoChannels: '校正できる音声チャンネルがありません。',
         calResetAllLabel: 'すべてのチャンネルを{scale}に戻す',
         calResetAllDescription: 'このファイルの保存済み校正プロファイルを削除します',
