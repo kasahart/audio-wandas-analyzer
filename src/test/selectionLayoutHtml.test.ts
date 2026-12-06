@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
+import { escapeHtml } from '../shared/utils/webviewEscaping';
 import { panelToggleHtml } from '../webview/runtime/panelCollapse';
 import { selectionFolderButton, selectionLayoutHtml, type SelectionLayoutParts } from '../webview/runtime/selectionLayoutHtml';
 
@@ -32,6 +33,14 @@ test('selection layout renders the selection actions', () => {
     for (const action of ['open-file', 'open-folder']) {
         assert.ok(html.includes('data-action="' + action + '"'), action);
     }
+});
+
+test('the Record button\'s hint says where the host puts a take: downloaded in the browser, saved in VS Code (#886)', () => {
+    const fix = 'Rule: a hint says what the button does in this host. Fix: selectionLayoutHtml picks hintRecord / hintRecordSaved from parts.record';
+    assert.ok(!selectionLayoutHtml(parts, strings).includes('data-action="record-audio"'), 'no button where the host cannot record');
+    assert.ok(selectionLayoutHtml({ ...parts, record: 'downloads' }, strings).includes('data-action="record-audio" data-hint="' + escapeHtml(strings.hintRecord) + '"'), fix);
+    assert.ok(selectionLayoutHtml({ ...parts, record: 'saves' }, strings).includes('data-action="record-audio" data-hint="' + escapeHtml(strings.hintRecordSaved) + '"'), fix);
+    assert.ok(!/download/iu.test(strings.hintRecordSaved), 'VS Code downloads nothing. ' + fix);
 });
 
 test('selection layout offers "another" folder only while something is listed and marks an empty list', () => {

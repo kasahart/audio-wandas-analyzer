@@ -1671,7 +1671,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             isEmpty: !selection.listedCount,
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
-            record: !!recording,
+            record: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
