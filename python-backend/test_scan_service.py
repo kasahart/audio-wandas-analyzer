@@ -13,7 +13,7 @@ import wandas as wd
 
 from browser_service import create_service
 from frames import analysis_spec as spec
-from services.analysis_engine import AnalysisEngine, file_version
+from services.analysis_engine import AnalysisEngine, file_content_id, file_version
 from services.analysis_service import AnalysisService
 from services.backend_errors import InputError, MemoryBudgetError, lasting_failure
 from services.recipe_builder import RecipeSource, spectrum_recipe
@@ -94,6 +94,8 @@ def test_a_scan_names_its_input_and_carries_the_steps_description_alone(tmp_path
         # Each channel's own status, in channels' order (a channel taken alone names its own, R4).
         "channelCalibration": ["uncalibrated", "uncalibrated"],
         "region": None,
+        # The content read, so the host binds calibrations stored before contents were named (#901).
+        "sourceContentId": file_content_id(Path(path)),
     }
     assert result["specVersion"] == spec.ANALYSIS_SPEC_VERSION and result["wandasVersion"] == wd.__version__
     # Nothing is measured of the file beside the step asked for: no level, peak, crest factor, band or spectrum.

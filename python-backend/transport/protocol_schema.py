@@ -1241,6 +1241,8 @@ DEFINITIONS: dict[str, Schema] = {
                 "type": "array",
                 "items": {"type": "string", "enum": ["uncalibrated", "calibrated"]},
             },
+            # The file's content as read ("sha256:<hex>" of its bytes): the host binds older calibrations to it.
+            "sourceContentId": {"type": "string"},
             # Scanned against the base slot's recording: the status of the base channel it is paired with, since
             # a pair's values are calibrated only when both of its sides are.
             "baseCalibrationStatus": {"type": "string", "enum": ["uncalibrated", "calibrated"]},

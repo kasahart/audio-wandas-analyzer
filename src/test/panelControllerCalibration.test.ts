@@ -355,12 +355,18 @@ test('a calibration change refreshes every lane that shows the file, under each 
         const refreshed = whenSeen<AnalysisUpdateMessage>((update) => update.results.length === 2
             && update.results.every((entry) => entry.analysisRevision === 1));
         const notices: string[] = [];
+        const marks: Array<boolean | undefined> = [];
+        let applies = true;
+        let appliedListener: ((key: string) => void) | undefined;
         const panel: PanelHandle = {
             webview: {
                 onDidReceiveMessage: () => ({ dispose: () => undefined }),
                 postMessage: async (message) => {
                     if ((message as { type?: unknown }).type === 'analysis-update') { refreshed.see(message as AnalysisUpdateMessage); }
-                    if ((message as { type?: unknown }).type === 'entry-calibration-changed') { notices.push((message as { filePath: string }).filePath); }
+                    if ((message as { type?: unknown }).type === 'entry-calibration-changed') {
+                        notices.push((message as { filePath: string }).filePath);
+                        marks.push((message as { calibrated?: boolean }).calibrated);
+                    }
                     return true;
                 },
             },
@@ -415,6 +421,11 @@ test('a calibration change refreshes every lane that shows the file, under each 
                     return { dispose: () => undefined };
                 },
                 profile: () => undefined, configureTrack: async () => undefined,
+                applies: () => applies,
+                onDidChangeApplied: (listener) => {
+                    appliedListener = listener;
+                    return { dispose: () => undefined };
+                },
             },
             {
                 getCurrentPythonEnvironmentState: () => ({ pythonCommand: 'python3', status: 'normal', tooltip: 'python3' }),
@@ -435,6 +446,16 @@ test('a calibration change refreshes every lane that shows the file, under each 
         // canonical key, which the webview cannot compare its paths with).
         assert.deepEqual(notices, [linkPath, targetPath]);
         assert.deepEqual(displayed.map((entry) => [entry.filePath, entry.analysisRevision]), [[linkPath, 1], [targetPath, 1]]);
+        assert.deepEqual(marks, [true, true]);
+
+        // A read of the file named other content than its calibration was confirmed for: the folder table's mark
+        // follows under each path, and nothing is analysed again (#901 item 3).
+        applies = false;
+        appliedListener?.(calibrationFileKey(targetPath));
+        assert.deepEqual(notices.slice(2), [linkPath, targetPath]);
+        assert.deepEqual(marks.slice(2), [false, false],
+            'Rule: the calibrated mark follows what applies to the file as read (#901). Fix: PanelController posts entry-calibration-changed with calibration.applies() on onDidChangeApplied');
+        assert.deepEqual(refreshCalls, [[linkPath], [targetPath]], 'no value changed: nothing is analysed again');
         controller.dispose();
     } finally {
         fs.rmSync(directory, { recursive: true, force: true });

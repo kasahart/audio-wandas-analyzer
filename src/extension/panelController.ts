@@ -168,7 +168,12 @@ const defaultHost: PanelControllerHost = {
 
 /** The calibration revisions a panel's results are checked against, and their change events. */
 export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
-    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk'>>;
+    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applies' | 'onDidChangeApplied'>>;
+
+/** Whether the folder table marks the file calibrated: its stored calibration applies to what was read (#901). */
+function calibrationApplies(calibration: PanelCalibration, filePath: string): boolean {
+    return calibration.applies ? calibration.applies(filePath) : !!calibration.profile(filePath);
+}
 
 /** The Python environment status a panel shows, and its change events. */
 export type PanelPythonEnvironment = Pick<PythonEnvironment, 'getCurrentPythonEnvironmentState' | 'onDidChangePythonEnvironmentState'>
@@ -202,6 +207,7 @@ export class PanelController implements vscode.Disposable {
     private readonly sessions = new Map<PanelHandle, PanelSession<PanelHandle>>();
     private readonly calibrationRefreshQueues = new WeakMap<PanelSession<PanelHandle>, Promise<void>>();
     private readonly calibrationChangeDisposable: vscode.Disposable;
+    private readonly calibrationAppliedDisposable: vscode.Disposable;
     /** Each panel's watched folders (the folders of every file it may name), so a file rewritten on disk is told. */
     private readonly watchers = new WeakMap<PanelSession<PanelHandle>, Map<string, vscode.Disposable>>();
     /** Each panel's recording (recordingHost.ts): a take still open when the panel closes is dropped. */
@@ -219,12 +225,21 @@ export class PanelController implements vscode.Disposable {
         private readonly panelFactory: PanelFactory = defaultPanelFactory,
         private readonly host: PanelControllerHost = defaultHost,
     ) {
+        // A read of a file named another content than its calibration was confirmed for (or the same again): the
+        // folder table's mark says whether it applies now (#901). Nothing is analysed again: no value changed.
+        this.calibrationAppliedDisposable = calibration.onDidChangeApplied?.((key) => {
+            for (const session of this.sessions.values()) {
+                for (const filePath of session.knownFilePaths().filter((known) => calibrationFileKey(known) === key)) {
+                    void session.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: calibrationApplies(calibration, filePath) });
+                }
+            }
+        }) ?? { dispose: () => undefined };
         this.calibrationChangeDisposable = calibration.onDidChange((event) => {
             for (const session of this.sessions.values()) {
                 // The entry table's scans of the file (a track or not) are of the old calibration: told under each path the
                 // panel names it by (the event's key is canonical, calibrationFileKey: symlinks, /private/tmp, drive case).
                 for (const filePath of session.knownFilePaths().filter((known) => calibrationFileKey(known) === event.filePath)) {
-                    void session.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: !!calibration.profile(filePath) });
+                    void session.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: calibrationApplies(calibration, filePath) });
                 }
                 // The event carries the canonical key, which differs from the panel's path on Windows (drive-letter
                 // case, resolved root) and for symlinked files; refresh under every path the panel shows for it.
@@ -364,6 +379,7 @@ export class PanelController implements vscode.Disposable {
 
     dispose(): void {
         this.calibrationChangeDisposable.dispose();
+        this.calibrationAppliedDisposable.dispose();
         for (const session of this.sessions.values()) { this.disposeWatchers(session); session.dispose(); }
         this.sessions.clear();
     }
@@ -562,7 +578,7 @@ export class PanelController implements vscode.Disposable {
                 this.host.showInformation(this.strings().reportSaved + target);
             },
             entry: {
-                calibrated: (filePath) => !!this.backend.calibrationFor(filePath),
+                calibrated: (filePath) => calibrationApplies(this.calibration, filePath),
                 scan: async (filePath, stage, region, recipe, reference) => {
                     this.assertListed(session, filePath);
                     if (reference) { this.assertListed(session, reference.filePath); }

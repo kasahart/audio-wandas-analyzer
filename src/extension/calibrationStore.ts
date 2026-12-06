@@ -95,12 +95,55 @@ export class CalibrationStore {
     /** The last bulk write, by canonical key: what each recording had before and was given. Undone once. */
     private lastBulk: { id: number; record: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile; revision: number }> } | undefined;
     private bulkCount = 0;
+    /** The content each file held when it was last analysed or scanned under its calibration, by canonical key. */
+    private readonly readContent = new Map<string, string>();
+    private readonly appliedListeners = new Set<(filePath: string) => void>();
 
     constructor(private readonly context: Pick<vscode.ExtensionContext, 'workspaceState'>) {}
 
     onDidChange(listener: (event: CalibrationChangeEvent) => void): vscode.Disposable {
         this.listeners.add(listener);
         return { dispose: () => { this.listeners.delete(listener); } };
+    }
+
+    /**
+     * Fires with a file's canonical key when {@link applies} changed because a read of the file named another content
+     * (#901): no value changed, so nothing is analysed again; only the folder table's mark follows.
+     */
+    onDidChangeApplied(listener: (filePath: string) => void): vscode.Disposable {
+        this.appliedListeners.add(listener);
+        return { dispose: () => { this.appliedListeners.delete(listener); } };
+    }
+
+    /**
+     * Whether a stored calibration applies to the file as it was last read (#901): a channel confirmed for its content,
+     * or for no content yet. Until the file is read under it, a stored calibrated channel is taken to apply. The
+     * backend decides for each analysis (resolve_calibration_profile); this only words the folder table's mark.
+     */
+    applies(filePath: string): boolean {
+        const key = calibrationFileKey(filePath);
+        const stored = this.profiles()[key];
+        if (!stored) return false;
+        const read = this.readContent.get(key);
+        for (const channel of stored.channels) {
+            if (channel.status !== 'calibrated') continue;
+            if (!read || !channel.sourceContentId || channel.sourceContentId === read) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A read of the file under `applied` (an analysis or a scan) named its content: remembered for {@link applies},
+     * and a stored calibration that names no content yet is bound to it ({@link bindContent}).
+     */
+    async contentRead(filePath: string, applied: CalibrationProfile, sourceContentId: string): Promise<void> {
+        const key = calibrationFileKey(filePath);
+        const before = this.applies(key);
+        this.readContent.set(key, sourceContentId);
+        await this.bindContent(key, applied, sourceContentId);
+        if (this.applies(key) !== before) {
+            for (const listener of this.appliedListeners) listener(key);
+        }
     }
 
     profile(filePath: string): CalibrationProfile | undefined {

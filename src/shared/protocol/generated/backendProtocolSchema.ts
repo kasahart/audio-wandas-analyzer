@@ -2905,6 +2905,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         ]
                     }
                 },
+                "sourceContentId": {
+                    "type": "string"
+                },
                 "baseCalibrationStatus": {
                     "type": "string",
                     "enum": [
@@ -4601,6 +4604,7 @@ export interface ScanInput {
     calibrationStatus: "uncalibrated" | "calibrated";
     fullScale: boolean;
     channelCalibration?: ("uncalibrated" | "calibrated")[];
+    sourceContentId?: string;
     baseCalibrationStatus?: "uncalibrated" | "calibrated";
     region?: ScanRegion | null;
 }

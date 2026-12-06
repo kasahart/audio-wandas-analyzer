@@ -89,6 +89,8 @@ class ScanInput(TypedDict):
     region: NotRequired[ScanRegionEcho | None]
     #: Scanned against the base slot's recording: the status of the base channel the pair is made with.
     baseCalibrationStatus: NotRequired[CalibrationStatus]
+    #: The file's content as read (``CachedAnalysis.content_id``); absent where it is not known.
+    sourceContentId: NotRequired[str]
 
 
 class ScanResult(TypedDict):
@@ -459,6 +461,9 @@ def scan_cached(
         # The region as it was asked for, its ends exact, so a reader keys it as it was sent (compareBasics.regionKey).
         "region": None if region is None else {"start": float(region["start"]), "end": float(region["end"])},
     }
+    if cached.content_id:
+        # The content scanned, so the host binds a calibration stored before contents were named to it (#901).
+        described["sourceContentId"] = cached.content_id
     if reference is not None:
         described["baseCalibrationStatus"] = _reference_status(reference)
     known = {*plans["upstream"], plans["region"].output, *(step for step, _ in plans["steps"])}

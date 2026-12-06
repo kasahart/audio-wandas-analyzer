@@ -82,6 +82,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/calibrationPanelRuntime.ts#tracked': notAnswer('the panels whose calibration events are already listened to'),
     'src/extension/calibrationStore.ts#analysisRevisions': notAnswer('each file\'s calibration revision counter: the version part of the track cache\'s key, not an answer'),
     'src/extension/calibrationStore.ts#listeners': notAnswer('calibration change listeners'),
+    'src/extension/calibrationStore.ts#readContent': notAnswer('per file, the content id its last analysis or scan read (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
+    'src/extension/calibrationStore.ts#appliedListeners': notAnswer('listeners told when a file\'s calibrated mark changes'),
     'src/extension/exportFlows.ts#errors': notAnswer('one export\'s errors, shown at its end'),
     'src/extension/folderStore.ts#cache': notAnswer('the folder\'s saved settings (workspace storage), the user\'s choices'),
     'src/extension/folderStore.ts#writing': notAnswer('writes of the saved settings on their way, one per folder'),

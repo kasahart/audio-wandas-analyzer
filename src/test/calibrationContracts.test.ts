@@ -773,6 +773,90 @@ test('a calibration stored before it named its content is bound to the content a
         { ...legacy, channels: legacy.channels.map(channel => (channel.channelIndex === 0 ? { ...channel, sourceContentId: 'sha256:else' } : channel)) }), false);
 });
 
+test('the folder table marks a file calibrated only while its stored calibration applies to what was read (#901)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    NodeModule._load = function patchedLoad(request: string, parent: unknown, isMain: boolean): unknown {
+        if (request === 'vscode') { return {}; }
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    let calibrationStore: typeof import('../extension/calibrationStore');
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        calibrationStore = require('../extension/calibrationStore');
+    } finally {
+        NodeModule._load = originalLoad;
+    }
+    const filePath = path.resolve('/tmp/applies.wav');
+    const storageKey = 'audioWandasAnalyzer.calibrationProfiles.v1';
+    const calibrated = (channelIndex: number, sourceContentId?: string) => ({
+        channelIndex, expectedLabel: `ch${channelIndex}`, status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5,
+        ...(sourceContentId ? { sourceContentId } : {}),
+    });
+    const legacy = { schemaVersion: 1 as const, channels: [calibrated(0)] };
+    const stored: Record<string, unknown> = { [storageKey]: { [filePath]: legacy } };
+    const store = new calibrationStore.CalibrationStore({
+        workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown): Promise<void> => { stored[key] = value; },
+        },
+    } as unknown as import('vscode').ExtensionContext);
+    const changed: string[] = [];
+    const events: unknown[] = [];
+    store.onDidChangeApplied(key => { changed.push(key); });
+    store.onDidChange(event => { events.push(event); });
+
+    assert.equal(store.applies('/tmp/none.wav'), false, 'no calibration stored: uncalibrated');
+    assert.equal(store.applies(filePath), true, 'not read yet: a stored calibrated channel is taken to apply');
+    // The first read binds the older calibration to the content read (a scan of a file only listed does this too).
+    await store.contentRead(filePath, legacy, 'sha256:first');
+    assert.equal(store.profile(filePath)?.channels[0].sourceContentId, 'sha256:first');
+    assert.equal(store.applies(filePath), true);
+    assert.deepEqual(changed, []);
+    // The file is replaced: the next read names other content, so the mark says uncalibrated, once, with nothing analysed again.
+    const bound = store.profile(filePath)!;
+    await store.contentRead(filePath, bound, 'sha256:replaced');
+    assert.equal(store.applies(filePath), false,
+        'Rule: the folder table\'s calibrated mark follows what applies to the file as read, not "a profile is stored" (#901 item 3). Fix: CalibrationStore.applies compares each calibrated channel\'s sourceContentId with the content last read');
+    assert.deepEqual(changed, [calibrationStore.calibrationFileKey(filePath)], 'Fix: CalibrationStore.contentRead fires onDidChangeApplied when applies() changes');
+    await store.contentRead(filePath, bound, 'sha256:replaced');
+    assert.equal(changed.length, 1, 'the same content read again changes nothing');
+    assert.deepEqual(events, [], 'a read changes no value: no change event, nothing analysed again');
+    // One channel confirmed again for the new content applies; one only of the old content does not.
+    stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [calibrated(0, 'sha256:first'), calibrated(1, 'sha256:replaced')] } };
+    assert.equal(store.applies(filePath), true, 'one channel applies: the file is marked calibrated');
+    stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [{ ...calibrated(0), status: 'uncalibrated' as const }] } };
+    assert.equal(store.applies(filePath), false, 'a profile of uncalibrated channels only applies no calibration');
+});
+
+test('a scan under a stored calibration tells the policy the content it read, so a file only listed is bound too (#901)', async () => {
+    const { AnalysisClient } = await import('../shared/analysis/analysisClient');
+    const told: Array<[string, unknown, string]> = [];
+    const profile = { schemaVersion: 1 as const, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
+    let current: { calibrationProfile?: typeof profile; analysisRevision: number } = { calibrationProfile: profile, analysisRevision: 1 };
+    let ok = true;
+    class FakeClient extends AnalysisClient {
+        protected async request(): Promise<never> {
+            return (ok ? { ok: true, input: { sourceContentId: 'sha256:scanned' } } : { ok: false, reason: 'x' }) as never;
+        }
+    }
+    const client = new FakeClient({
+        current: () => current,
+        analysed: async (filePath, applied, contentId) => { told.push([filePath, applied.calibrationProfile, contentId]); },
+    });
+    const payload = { filePath: '/tmp/listed.wav', recipe: {}, stage: 'input' } as unknown as Parameters<typeof client.scan>[0];
+    await client.scan(payload);
+    ok = false;
+    await client.scan(payload);
+    ok = true;
+    current = { analysisRevision: 0 };
+    await client.scan(payload);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(told, [['/tmp/listed.wav', profile, 'sha256:scanned']],
+        'Rule: a scan reads the file as an analysis does, so the content it read binds the calibration it applied (#901). Fix: AnalysisClient.scan calls contextPolicy.analysed with the result\'s input.sourceContentId');
+});
+
 test('an analysis under a stored calibration tells the policy the content it read; one without a calibration does not (#901)', async () => {
     const { AnalysisClient } = await import('../shared/analysis/analysisClient');
     const told: Array<[string, unknown, string]> = [];
