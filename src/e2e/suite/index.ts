@@ -880,13 +880,17 @@ async function analyzeDebugPath(
     await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeDebugFile');
 
     if (options?.selectAllDirectoryFiles) {
-        await waitForSnapshotWhere(snapshot => snapshot.resultCount === 0
-            && snapshot.renderedUi?.trackRowCount === 0);
+        // Wait for the new page to list the folder, not for it to have no tracks: a folder opened again shows the
+        // files of the slots its session gives back as tracks (#888), so a page with none may never be seen (#897).
+        // The snapshots were cleared before the open and the old page's late ones are dropped (#858).
+        const listed = (snapshot: TestSnapshot): number => snapshot.renderedUi?.entry?.rows ?? 0;
+        await waitForSnapshotWhere(snapshot => listed(snapshot) > 0);
         const actionId = `selection-select-all-${Date.now()}`;
         return postActionsAndWait(actionId, [{ action: 'set-all-files-selected', payload: { selected: true } }], (snapshot) => {
-            return snapshot.resultCount > 0
-                && !!snapshot.renderedUi
-                && snapshot.renderedUi.trackRowCount > 0;
+            const count = listed(snapshot);
+            return count > 0
+                && snapshot.resultCount === count
+                && snapshot.renderedUi?.trackRowCount === count;
         });
     }
 
