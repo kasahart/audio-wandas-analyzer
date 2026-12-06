@@ -3158,6 +3158,431 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "SummaryPlanPayload": {
+            "type": "object",
+            "required": [
+                "indexPath",
+                "root",
+                "files"
+            ],
+            "properties": {
+                "indexPath": {
+                    "type": "string"
+                },
+                "root": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryPlanResult": {
+            "type": "object",
+            "required": [
+                "new",
+                "changed",
+                "unchanged",
+                "failed",
+                "missing",
+                "absent",
+                "secondsPerRow",
+                "jobs"
+            ],
+            "properties": {
+                "new": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "changed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "unchanged": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "missing": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "absent": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "secondsPerRow": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "jobs": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStartPayload": {
+            "type": "object",
+            "required": [
+                "indexPath",
+                "root",
+                "files"
+            ],
+            "properties": {
+                "indexPath": {
+                    "type": "string"
+                },
+                "root": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "jobs": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStatusPayload": {
+            "type": "object",
+            "required": [
+                "buildId"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStopPayload": {
+            "type": "object",
+            "required": [
+                "buildId"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryStatusResult": {
+            "type": "object",
+            "required": [
+                "buildId",
+                "total",
+                "done",
+                "failed",
+                "running",
+                "stopped",
+                "error"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "done": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "stopped": {
+                    "type": "boolean"
+                },
+                "error": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryRowsPayload": {
+            "type": "object",
+            "required": [
+                "indexPath"
+            ],
+            "properties": {
+                "indexPath": {
+                    "type": "string"
+                },
+                "calibrations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "profile"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "profile": {
+                                "$ref": "#/$defs/CalibrationProfile"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryRowsResult": {
+            "type": "object",
+            "required": [
+                "weightings",
+                "bands",
+                "rows"
+            ],
+            "properties": {
+                "weightings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "bands": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "n",
+                            "freqs"
+                        ],
+                        "properties": {
+                            "n": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "freqs": {
+                                "type": "array",
+                                "items": {
+                                    "type": "number",
+                                    "x-place": true
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/SummaryLevelRow"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryLevelRow": {
+            "type": "object",
+            "required": [
+                "path",
+                "channel",
+                "status",
+                "reason"
+            ],
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "status": {
+                    "enum": [
+                        "ok",
+                        "failed"
+                    ]
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "durationS": {
+                    "type": "number"
+                },
+                "fs": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "calibration": {
+                    "enum": [
+                        "calibrated",
+                        "uncalibrated",
+                        "sourceChanged",
+                        "invalid"
+                    ]
+                },
+                "calibrationReason": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "levelLabel": {
+                    "type": "string"
+                },
+                "leq": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "x-whole": true
+                    }
+                },
+                "bands": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "x-whole": true
+                        }
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryTrendResult": {
+            "type": "object",
+            "required": [
+                "lines",
+                "rows",
+                "failed",
+                "untimed",
+                "silent",
+                "sourceChanged",
+                "invalid",
+                "examples"
+            ],
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "channel",
+                            "weighting",
+                            "unit",
+                            "ref",
+                            "label",
+                            "calibrated",
+                            "count"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string"
+                            },
+                            "channel": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "weighting": {
+                                "type": "string"
+                            },
+                            "unit": {
+                                "type": "string"
+                            },
+                            "ref": {
+                                "type": "number"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "calibrated": {
+                                "type": "boolean"
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "untimed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "silent": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "sourceChanged": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "invalid": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "examples": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "time"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "time": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "RecordStartPayload": {
             "type": "object",
             "properties": {
@@ -3484,6 +3909,30 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "record-live": {
             "payload": "RecordLivePayload",
             "result": "RecordLiveResult"
+        },
+        "summary-plan": {
+            "payload": "SummaryPlanPayload",
+            "result": "SummaryPlanResult"
+        },
+        "summary-start": {
+            "payload": "SummaryStartPayload",
+            "result": "SummaryStatusResult"
+        },
+        "summary-status": {
+            "payload": "SummaryStatusPayload",
+            "result": "SummaryStatusResult"
+        },
+        "summary-stop": {
+            "payload": "SummaryStopPayload",
+            "result": "SummaryStatusResult"
+        },
+        "summary-rows": {
+            "payload": "SummaryRowsPayload",
+            "result": "SummaryRowsResult"
+        },
+        "summary-trend": {
+            "payload": "SummaryRowsPayload",
+            "result": "SummaryTrendResult"
         }
     },
     "x-requestEnvelopeKeys": [
@@ -3495,7 +3944,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -4217,6 +4666,105 @@ export interface RecordInputsResult {
     label: string;
 }[];
     defaultId?: string;
+}
+
+export interface SummaryPlanPayload {
+    indexPath: string;
+    root: string;
+    files: string[];
+    channel?: number;
+}
+
+export interface SummaryPlanResult {
+    new: number;
+    changed: number;
+    unchanged: number;
+    failed: number;
+    missing: number;
+    absent: number;
+    secondsPerRow: number | null;
+    jobs: number;
+}
+
+export interface SummaryStartPayload {
+    indexPath: string;
+    root: string;
+    files: string[];
+    channel?: number;
+    jobs?: number;
+}
+
+export interface SummaryStatusPayload {
+    buildId: string;
+}
+
+export interface SummaryStopPayload {
+    buildId: string;
+}
+
+export interface SummaryStatusResult {
+    buildId: string;
+    total: number;
+    done: number;
+    failed: number;
+    running: boolean;
+    stopped: boolean;
+    error: string;
+}
+
+export interface SummaryRowsPayload {
+    indexPath: string;
+    calibrations?: {
+    path: string;
+    profile: CalibrationProfile;
+}[];
+}
+
+export interface SummaryRowsResult {
+    weightings: string[];
+    bands: {
+    n: number;
+    freqs: number[];
+}[];
+    rows: SummaryLevelRow[];
+}
+
+export interface SummaryLevelRow {
+    path: string;
+    channel: number;
+    status: "ok" | "failed";
+    reason: string;
+    durationS?: number;
+    fs?: number;
+    calibration?: "calibrated" | "uncalibrated" | "sourceChanged" | "invalid";
+    calibrationReason?: string;
+    unit?: string;
+    levelLabel?: string;
+    leq?: number[];
+    bands?: number[][];
+}
+
+export interface SummaryTrendResult {
+    lines: {
+    key?: string;
+    channel: number;
+    weighting: string;
+    unit: string;
+    ref: number;
+    label: string;
+    calibrated: boolean;
+    count: number;
+}[];
+    rows: number;
+    failed: number;
+    untimed: number;
+    silent: number;
+    sourceChanged: number;
+    invalid: number;
+    examples: {
+    path: string;
+    time: string;
+}[];
 }
 
 export interface RecordStartPayload {
