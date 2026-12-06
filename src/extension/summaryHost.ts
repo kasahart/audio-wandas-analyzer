@@ -67,6 +67,17 @@ export class SummaryHost {
         }
     }
 
+    /**
+     * The panel is closed: the update it started is stopped (the rows already read stay in the table, and the next
+     * update reads only the rest). Left running, nothing could ask after it or stop it, and the backend, which runs
+     * one update at a time, would refuse every new one until it ended.
+     */
+    async dispose(): Promise<void> {
+        const buildId = this.buildId;
+        this.buildId = undefined;
+        if (buildId) await this.deps.backend.summary('summary-stop', { buildId });
+    }
+
     /** The folder's recordings and its table's file. */
     private async target(): Promise<{ indexPath: string; root: string; files: string[] }> {
         const root = this.deps.folder();

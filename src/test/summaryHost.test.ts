@@ -67,6 +67,17 @@ test('status and stop ask after the update this panel started, and say there is 
     assert.deepEqual(h.asked.slice(1), [{ command: 'summary-status', payload: { buildId: 'b1' } }, { command: 'summary-stop', payload: { buildId: 'b1' } }], FIX);
 });
 
+test('a closed panel stops the update it started, once; one that started none asks nothing', async () => {
+    const idle = host();
+    await idle.summary.dispose();
+    assert.deepEqual(idle.asked, []);
+    const h = host();
+    await h.summary.handle(ask('start'));
+    await h.summary.dispose();
+    await h.summary.dispose();
+    assert.deepEqual(h.asked.slice(1), [{ command: 'summary-stop', payload: { buildId: 'b1' } }], `${FIX}: dispose stops the update, or no panel can stop it or start another`);
+});
+
 test('the trend is asked with each calibrated recording\'s calibration under its name in the table; an uncalibrated one is not named', async () => {
     const h = host({ calibrated: [path.join(FOLDER, 'line2', 'b.wav')] });
     await h.summary.handle(ask('trend'));

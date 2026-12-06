@@ -485,6 +485,8 @@ export class PanelController implements vscode.Disposable {
         });
         panel.onDidDispose(() => {
             void this.recordings.get(session)?.cancel().catch(() => undefined);
+            // An update this panel started is stopped with it: nothing else knows its id, and the backend runs one at a time.
+            void this.summaries.get(session)?.dispose().catch(() => undefined);
             this.disposeWatchers(session);
             session.dispose();
             this.sessions.delete(panel);
