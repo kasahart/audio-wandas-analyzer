@@ -65,6 +65,7 @@ FRAME_READERS = {
     "services/calibration_profile.py": "the calibration's peak check of the source samples",
     "services/live_answers.py": "the recording strip's STFT levels of a take's newest seconds (#874)",
     "services/scan_service.py": "the scan's power mean of a step's channels",
+    "services/summary_index.py": "the summary table: each recording's whole-file levels and band levels",
 }
 #: Expressions named like a Frame's array that are not a Frame's (rule R).
 NOT_FRAME_ARRAYS = {"events.times": "an EventsAnswer's event times (transport/figure_answers.py), already read"}
