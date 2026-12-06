@@ -79,6 +79,11 @@ export class PanelSession<P extends PanelPort = PanelPort> {
         return this.cachedResults.hasRevision(filePath, expectedAnalysisRevision, result => result.analysisRevision ?? 0);
     }
 
+    /** What the file's cached analysis was made under (analysedUnder), if it has one. */
+    cachedUnderOf(filePath: string): string | undefined {
+        return this.directorySelection === null ? undefined : this.cachedUnder.get(filePath);
+    }
+
     /** A file written on disk: its cached analysis is of the old version. */
     forgetCached(filePath: string): void {
         this.cachedResults.delete(filePath);

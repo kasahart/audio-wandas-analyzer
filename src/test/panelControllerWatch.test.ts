@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as path from 'node:path';
+import type * as vscode from 'vscode';
+import type { AnalysisResultWithError } from '../shared/analysis/analysisTypes';
+import type { PanelBackend, PanelControllerHost, PanelFactory, PanelHandle, PanelPythonEnvironment } from '../extension/panelController';
+import type { ExportFlows } from '../extension/exportFlows';
+import type { SpectrogramSettingsContext } from '../shared/analysis/savedSpectrogramSettings';
+
+test('a file write the panel has already read is not told as a change; a later write is (a recording\'s take, its last write told late)', async () => {
+    const uri = (fsPath: string) => ({ fsPath, toString: () => `file:${fsPath}` });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    NodeModule._load = function(request, parent, isMain) {
+        if (request === 'vscode') return {
+            Uri: { file: uri, joinPath: (base: { fsPath: string }, ...parts: string[]) => uri(path.posix.join(base.fsPath, ...parts)) },
+            FileType: { File: 1, Directory: 2, SymbolicLink: 64 }, ViewColumn: { One: 1 }, ProgressLocation: { Notification: 15 },
+            CancellationError: class extends Error {},
+            EventEmitter: class { readonly event = () => ({ dispose() {} }); fire() {} dispose() {} },
+            commands: { executeCommand: async () => undefined }, workspace: { fs: {} },
+            window: { showErrorMessage() {}, showInformationMessage() {}, showOpenDialog() {} },
+        };
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    let PanelController: typeof import('../extension/panelController').PanelController;
+    let ComparisonPanel: typeof import('../webview/panels/ComparisonPanel').ComparisonPanel;
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        PanelController = require('../extension/panelController').PanelController;
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        ComparisonPanel = require('../webview/panels/ComparisonPanel').ComparisonPanel;
+    } finally { NodeModule._load = originalLoad; }
+
+    const notices: string[] = [];
+    let receive: ((message: unknown) => unknown) | undefined;
+    const webview = {
+        options: { localResourceRoots: [uri('/take') as vscode.Uri] } as vscode.WebviewOptions,
+        set html(_value: string) { /* the shell */ },
+        asWebviewUri: (source: { fsPath: string }) => ({ toString: () => `vscode-resource:${source.fsPath}` }),
+        onDidReceiveMessage: (listener: (message: unknown) => unknown) => { receive = listener; return { dispose() {} }; },
+        postMessage: async (message: unknown) => {
+            if ((message as { type: string }).type === 'entry-source-changed') notices.push((message as { filePath: string }).filePath);
+            return true;
+        },
+    };
+    const panel: PanelHandle = { webview, onDidDispose: () => ({ dispose() {} }) };
+    const factory: PanelFactory = {
+        getResults: (target) => ComparisonPanel.getResults(target),
+        updateResults: (target, results) => ComparisonPanel.updateResults(target, results),
+        replaceResult: (target, result) => ComparisonPanel.replaceResult(target, result),
+        showResults: () => panel,
+        showDirectory: () => panel,
+        updateDirectoryResults: (results, target, selectedFilePaths) => ComparisonPanel.updateDirectoryResults(results, target as vscode.WebviewPanel, selectedFilePaths),
+    };
+    const context = {
+        extensionUri: uri('/extension'),
+        workspaceState: { get: <T>(_key: string, fallback: T) => fallback, update: async () => undefined },
+    } as unknown as SpectrogramSettingsContext & { extensionUri: vscode.Uri };
+    // The file's version on disk, as storedScanIdentity reads it; a test sets it to stand for a write.
+    let version = 'v1';
+    let changed: ((filePath: string) => void) | undefined;
+    const host: PanelControllerHost = {
+        fileSystem: {
+            stat: async () => ({ type: 2, ctime: 0, mtime: 0, size: 0 }),
+            readDirectory: async () => [['rec.wav', 1]],
+        },
+        showOpenDialog: async () => undefined, executeCommand: async () => undefined,
+        showInformation() {}, showError: message => { throw new Error(message); },
+        language: () => 'en',
+        fileVersion: async () => version,
+        watchFolder: (_folder, listener) => { changed = listener; return { dispose() {} }; },
+        withProgress: (_options, task) => task({ report() {} }, { isCancellationRequested: false } as vscode.CancellationToken),
+    };
+    const pythonEnvironment: PanelPythonEnvironment = {
+        getCurrentPythonEnvironmentState: () => ({ pythonCommand: 'python3', status: 'normal', tooltip: 'python3' }),
+        onDidChangePythonEnvironmentState: () => ({ dispose() {} }),
+    };
+    const controller = new PanelController(context, {} as PanelBackend, {
+        warmup() {},
+        analyzeFiles: async (filePaths) => filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
+            durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0 } satisfies AnalysisResultWithError)),
+    }, {} as ExportFlows, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
+    const settle = async (): Promise<void> => { for (let wait = 0; wait < 10; wait++) await new Promise<void>(resolve => setImmediate(resolve)); };
+    const FIX = 'Fix: panelController.ts toldChanged compares the file\'s version now with the one its shown analysis was made under';
+    try {
+        await controller.analyzeTarget(uri('/take') as vscode.Uri);
+        receive!({ type: 'analyze-selected-files', requestId: 'selection-1', filePaths: ['/take/rec.wav'] });
+        await settle();
+        assert.ok(changed, 'the folder of the file shown is watched');
+        // The take's last write, told after the panel read the finished file: the same version, so nothing changed.
+        changed('/take/rec.wav');
+        await settle();
+        assert.deepEqual(notices, [], `a write the panel already read stopped its track as changed. ${FIX}`);
+        // Written again on disk: another version, told.
+        version = 'v2';
+        changed('/take/rec.wav');
+        await settle();
+        assert.deepEqual(notices, ['/take/rec.wav'], `a real write must still be told. ${FIX}`);
+    } finally { controller.dispose(); }
+});

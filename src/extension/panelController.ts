@@ -255,11 +255,22 @@ export class PanelController implements vscode.Disposable {
             held.set(folder, watch(folder, (changedPath) => {
                 const key = calibrationFileKey(changedPath);
                 for (const filePath of session.knownFilePaths().filter((known) => calibrationFileKey(known) === key)) {
-                    session.forgetCached(filePath);
-                    void session.postMessage({ type: 'entry-source-changed', filePath });
+                    void this.toldChanged(session, filePath);
                 }
             }));
         }
+    }
+
+    /**
+     * A file's write, told to the panel unless the panel already shows the file as it is on disk now. The watcher's
+     * news can come after the panel read the file: a recording's take is finished a moment before it is added, and its
+     * last write is told some 100 ms later. Told then, the take's track stopped as if changed, with nothing drawn.
+     */
+    private async toldChanged(session: PanelSession<PanelHandle>, filePath: string): Promise<void> {
+        const shown = session.cachedUnderOf(filePath);
+        if (shown !== undefined && (await this.analysedUnder([filePath], loadPersistedStftOptions(this.context))).get(filePath) === shown) return;
+        session.forgetCached(filePath);
+        void session.postMessage({ type: 'entry-source-changed', filePath });
     }
 
     private disposeWatchers(session: PanelSession<PanelHandle>): void {
