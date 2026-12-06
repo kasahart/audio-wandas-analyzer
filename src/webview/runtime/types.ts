@@ -45,6 +45,8 @@ export interface PersistedWebviewState {
     linkScales?: boolean;
     /** How every figure draws a frequency axis (one setting for all of them); absent: linear. */
     frequencyScale?: 'log' | 'linear';
+    /** The figures' places (track-rows, cursor-spectrum, compare) with a frequency scale of their own (#882). */
+    frequencyScaleOwn?: Record<string, 'log' | 'linear'>;
     sidebarCollapsed?: boolean;
     spectrumCollapsed?: boolean;
     /** Entry table slots 0–3 by file path. */

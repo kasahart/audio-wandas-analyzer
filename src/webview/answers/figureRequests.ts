@@ -20,7 +20,9 @@
  *   with the column handed again.
  * - The frequency axis (log or linear) is one display setting of the page, shared by every Figure: answers/ puts it
  *   in every draw's and export's spec (`frequencyScale`), and a change of it asks every Figure to draw again. The
- *   figure service draws every frequency axis on it (figures/answers.py `on_frequency_axis`).
+ *   figure service draws every frequency axis on it (figures/answers.py `on_frequency_axis`). A figure's place (the
+ *   Tracks rows, the cursor spectrum, the pair figure, the comparison) may have a scale of its own, chosen in its
+ *   axis's range popover (#882): its Figures' specs carry that one instead, and the shared setting no longer moves them.
  * - Web (spec 4): while a long computation (a scan, a recipe recomputed, an export) is under way no read is sent, the
  *   replies to reads sent before it began are not used, and when the last one ends the Figures read again.
  */
@@ -31,6 +33,8 @@ import type { FigureCancelMessage, FigureCommand, FigureRequestMessage, FigureRe
 
 /** How a frequency axis is drawn: the page's one display setting, the same for every Figure. */
 export type FrequencyScale = 'log' | 'linear';
+/** A place's choice: the shared setting, or a scale of its own. */
+export type FrequencyScaleChoice = 'shared' | FrequencyScale;
 
 /** How figure requests reach the host (the webview's post), and what the host can do with them. */
 export interface FigureHostChannel {
@@ -86,8 +90,12 @@ export interface FigureRequests {
     resetRetries(): void;
     /** Told when reads are held (a long computation began, spec 4) and when they may be sent again: read once at the pointer then. */
     onReadsHeld(listener: (held: boolean) => void): () => void;
-    /** Told when the page's frequency axis setting changed: the Figure draws again (its next draw carries the new one). */
+    /** Told when the scale this Figure draws its frequency axes on changed: the Figure draws again (its next draw carries the new one). */
     onFrequencyScale(listener: () => void): () => void;
+    /** Its place's frequency scale choice (#882); null for a Figure of no place, which always draws on the shared setting. */
+    frequencyScaleChoice(): FrequencyScaleChoice | null;
+    /** A new choice for its place: every Figure of the place draws again. No-op for a Figure of no place. */
+    setFrequencyScaleChoice(choice: FrequencyScaleChoice): void;
     /** Releases the Figure's holdings; no reply is used after it. */
     dispose(): void;
     /** How many of each kind run and wait now (for tests and measurements). */
@@ -97,8 +105,11 @@ export interface FigureRequests {
 export interface FigureAnswers {
     /** A host message: true when it was a figure reply (used or dropped). */
     handle(message: unknown): boolean;
-    /** A new Figure's requests, under a new Figure id. */
-    figure(): FigureRequests;
+    /**
+     * A new Figure's requests, under a new Figure id. `place`: where on the page it is drawn ('track-rows',
+     * 'cursor-spectrum', 'pair', 'compare'); a place may have a frequency scale of its own (#882).
+     */
+    figure(place?: string): FigureRequests;
     /**
      * A number column of the user's table, as the table has it now (its key, its version, a value per row): kept by
      * reference and handed to the service once, with the first request whose spec names its key at that version.
@@ -109,6 +120,10 @@ export interface FigureAnswers {
     frequencyScale(): FrequencyScale;
     /** A new setting: every Figure draws again with it. */
     setFrequencyScale(scale: FrequencyScale): void;
+    /** The places that have a scale of their own, and that scale (kept with the view state). */
+    ownFrequencyScales(): Record<string, FrequencyScale>;
+    /** Told when a place's choice changed (to keep it). */
+    onOwnFrequencyScales(listener: () => void): () => void;
 }
 
 interface Request<K extends RequestKind> {
@@ -135,12 +150,21 @@ export const BUSY_WAIT_MS = 400;
 const COMMAND: Record<RequestKind, FigureCommand> = { draw: 'figure-draw', read: 'figure-read', clickRead: 'figure-read', export: 'figure-export', count: 'figure-count' };
 
 /** The page's figure requests: one per webview, shared by every Figure on it. */
-export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); }, initialScale: FrequencyScale = 'linear'): FigureAnswers {
+export function createFigureAnswers(
+    channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); },
+    initialScale: FrequencyScale = 'linear', initialOwn: Record<string, FrequencyScale> = {},
+): FigureAnswers {
     let figures = 0, ids = 0;
     let scale: FrequencyScale = initialScale;
-    const scaleListeners = new Set<() => void>();
-    /** `payload` with the page's frequency axis setting in its spec. */
-    const withScale = <P extends { spec: FigureDrawPayload['spec'] }>(payload: P): P => ({ ...payload, spec: { ...payload.spec, frequencyScale: scale } });
+    /** The places with a scale of their own (#882). */
+    const own = new Map<string, FrequencyScale>(Object.entries(initialOwn).filter(([, value]) => value === 'log' || value === 'linear'));
+    /** Each Figure's listener, with its place. */
+    const scaleListeners = new Map<() => void, string | undefined>();
+    const ownListeners = new Set<() => void>();
+    /** The scale a Figure of `place` draws its frequency axes on. */
+    const scaleOf = (place: string | undefined): FrequencyScale => (place !== undefined ? own.get(place) : undefined) ?? scale;
+    /** `payload` with the frequency axis scale of its Figure's place in its spec. */
+    const withScale = <P extends { spec: FigureDrawPayload['spec'] }>(payload: P, place: string | undefined): P => ({ ...payload, spec: { ...payload.spec, frequencyScale: scaleOf(place) } });
     // Every request on its way, by its id: what to do with its reply.
     const onWay = new Map<string, { request: Request<RequestKind>; settle: (reply: unknown, failed: boolean) => void }>();
     const computations = createComputations();
@@ -188,9 +212,15 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
         setFrequencyScale(next) {
             if (next === scale) return;
             scale = next;
-            for (const listener of [...scaleListeners]) listener();
+            // A place with a scale of its own keeps it: its Figures are not drawn again.
+            for (const [listener, place] of [...scaleListeners]) if (place === undefined || !own.has(place)) listener();
         },
-        figure() {
+        ownFrequencyScales: () => Object.fromEntries(own),
+        onOwnFrequencyScales(listener) {
+            ownListeners.add(listener);
+            return () => { ownListeners.delete(listener); };
+        },
+        figure(place?: string) {
             const figureId = `${prefix}-${Date.now().toString(36)}-${++figures}`;
             const numbers: Record<'draw' | 'read' | 'export', number> = { draw: 0, read: 0, export: 0 };
             /** The draw number since which every draw only moved (its range or size): an older picture from there on is still delivered. */
@@ -293,7 +323,7 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
                     const number = ++numbers.draw;
                     if (!moved) movedFrom = number;
                     if (disposed) return number;
-                    enqueue({ ...make('draw', withColumns(withScale({ ...payload, figureId, requestNumber: number })), number, deliver), moved } as Request<RequestKind>);
+                    enqueue({ ...make('draw', withColumns(withScale({ ...payload, figureId, requestNumber: number }, place)), number, deliver), moved } as Request<RequestKind>);
                     return number;
                 },
                 read(payload, deliver) {
@@ -327,7 +357,7 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
                 export(payload, deliver, dropped) {
                     const number = ++numbers.export;
                     if (disposed) { dropped?.('disposed'); return number; }
-                    const request = make('export', withColumns(withScale({ ...payload, requestNumber: number })), number, deliver);
+                    const request = make('export', withColumns(withScale({ ...payload, requestNumber: number }, place)), number, deliver);
                     if (dropped) request.dropped = dropped;
                     // An export is a long computation (spec 4): reads are held until it is answered.
                     request.ended = computations.begin();
@@ -350,9 +380,18 @@ export function createFigureAnswers(channel: FigureHostChannel, prefix = 'figure
                     return () => { holders.delete(listener); ownHolders.delete(listener); };
                 },
                 onFrequencyScale(listener) {
-                    scaleListeners.add(listener);
+                    scaleListeners.set(listener, place);
                     ownScaleListeners.add(listener);
                     return () => { scaleListeners.delete(listener); ownScaleListeners.delete(listener); };
+                },
+                frequencyScaleChoice: () => (place === undefined ? null : own.get(place) ?? 'shared'),
+                setFrequencyScaleChoice(choice) {
+                    if (place === undefined) return;
+                    const before = scaleOf(place);
+                    if (choice === 'shared') { if (!own.delete(place)) return; } else { if (own.get(place) === choice) return; own.set(place, choice); }
+                    for (const listener of [...ownListeners]) listener();
+                    if (scaleOf(place) === before) return;
+                    for (const [listener, at] of [...scaleListeners]) if (at === place) listener();
                 },
                 dispose() {
                     if (disposed) return;

@@ -6,7 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { buildUiSmokeRowFiguresHtml } from './buildHtml';
 import { backendRequired } from './entryHelpers';
 import { bridgeComparison, backendPython, RealBackend } from './realBackend';
-import { pointOnLane, seenFigure, type Seen } from './tracksFigures';
+import { pointOnLane, pointOnRowAxis, seenFigure, type Seen } from './tracksFigures';
 
 /**
  * The Tracks screen's rows on the Figure path: a channel's waveform and spectrogram are one Figure,
@@ -459,6 +459,50 @@ test('the frequency axis button draws the row\'s spectrogram on a log axis and b
 
     await button.click();
     await expect.poll(async () => (await seenFigure(page, ROW)).lanes[1]?.yLog, { timeout: 30_000 }).toBe(false);
+    await settled(page);
+    expect(await stop()).toEqual([]);
+});
+
+test('the rows\' frequency axis may have a scale of its own, chosen where its range is typed: the toolbar no longer moves it, and Shared follows it again (R18, #882)', async ({ page }) => {
+    test.skip(!ready(), 'no Python backend here');
+    const stop = await openRows(page);
+    const words = getStrings('en');
+    const button = page.locator('#toolbar [data-action="frequency-scale"]');
+    const rowLog = async (): Promise<boolean | null> => { const now = await seenFigure(page, ROW).catch(() => null); return now && !now.waiting ? now.lanes[1]?.yLog ?? null : null; };
+    /** The row's frequency axis's range popover, and its scale button `name` pressed. */
+    const choose = async (name: string): Promise<void> => {
+        const axis = await pointOnRowAxis(page, 'frequency');
+        await page.mouse.dblclick(axis.x, axis.y);
+        const popover = page.locator('[id$="range-popover"]:visible');
+        await expect(popover).toHaveCount(1);
+        await expect(popover.locator('[id$="-range-scale"]'), 'a frequency axis offers its scale').toBeVisible();
+        await popover.getByRole('button', { name, exact: true }).click();
+        await expect(popover).toHaveCount(0);
+    };
+    await expect.poll(rowLog, { timeout: 30_000 }).toBe(false);
+    await choose(words.rangeScaleLog);
+    await expect.poll(rowLog, { timeout: 30_000, message: 'the rows draw on their own log axis' }).toBe(true);
+    await expect(button, 'the shared setting is not changed').toHaveAttribute('data-frequency-scale', 'linear');
+    // Opened again, the popover says the rows' own choice.
+    const axis = await pointOnRowAxis(page, 'frequency');
+    await page.mouse.dblclick(axis.x, axis.y);
+    await expect(page.locator('[id$="range-popover"]:visible [data-scale="log"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    // The toolbar toggled twice: the rows keep their own scale.
+    await button.click();
+    await button.click();
+    await settled(page);
+    expect(await rowLog()).toBe(true);
+    // The amplitude axis has no scale to choose.
+    const amplitude = await pointOnRowAxis(page, 'amplitude');
+    await page.mouse.dblclick(amplitude.x, amplitude.y);
+    await expect(page.locator('[id$="range-popover"]:visible [id$="-range-scale"]')).toBeHidden();
+    await page.keyboard.press('Escape');
+    // Shared: the rows follow the toolbar again (linear now).
+    await choose(words.rangeScaleShared);
+    await expect.poll(rowLog, { timeout: 30_000 }).toBe(false);
+    await button.click();
+    await expect.poll(rowLog, { timeout: 30_000 }).toBe(true);
     await settled(page);
     expect(await stop()).toEqual([]);
 });

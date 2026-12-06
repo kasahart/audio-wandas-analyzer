@@ -40,6 +40,8 @@ export type AcrossRange = readonly [number | null, number | null];
 
 export interface TracksFigureDeps {
     document: Document;
+    /** Where on the page its Figure is drawn, for the frequency scale a place may have of its own (answers/figureRequests.ts, #882). */
+    place?: string;
     /** Where the Figure's canvas goes: it is drawn at this element's size. */
     host: HTMLElement;
     /** The readout of the panel's header (R7): the Figure writes the point it reads there. */
@@ -154,7 +156,7 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
 
     const make = (): Figure => {
         const made = createFigure({
-            document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label, size: sizeOf(), fill: true, laneGap: LANE_GAP, keepWhileWaiting: true,
+            document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true, laneGap: LANE_GAP, keepWhileWaiting: true,
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),
             lineLabel: line => paint?.name(line.id) ?? line.id,

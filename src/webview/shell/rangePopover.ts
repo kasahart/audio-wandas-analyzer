@@ -13,7 +13,15 @@ export interface RangePopoverStrings {
     invalid: string;
     /** A typed range wholly past one end of an axis that ends where its data does. */
     outside: string;
+    /** A frequency axis's scale choice (#882): its caption and its three buttons. */
+    scaleTitle?: string;
+    scaleShared?: string;
+    scaleLog?: string;
+    scaleLinear?: string;
 }
+
+/** A frequency axis's scale, as its figure's place chose it: the page's shared setting, or one of its own. */
+export type ScaleChoice = 'shared' | 'log' | 'linear';
 
 export interface RangePopoverConfig {
     rootId: string;
@@ -36,6 +44,8 @@ export interface RangePopoverRequest {
     /** Receives validated bounds (null = auto); return a message to keep the popover open with that error. */
     apply(min: number | null, max: number | null): string | void;
     auto(): void;
+    /** On a frequency axis: its place's scale choice, and what a new one does (the popover closes after it). */
+    scale?: { choice: ScaleChoice; choose(next: ScaleChoice): void };
 }
 
 export interface RangePopover {
@@ -75,6 +85,7 @@ export function openAxisPart(popover: RangePopover, axis: {
      */
     past?: boolean;
     set: (part: { start: number; end: number }) => void;
+    scale?: RangePopoverRequest['scale'];
 }): void {
     const { mapping, current, set, shown } = axis;
     popover.open({
@@ -92,6 +103,7 @@ export function openAxisPart(popover: RangePopover, axis: {
             set(held);
         },
         auto() { set({ start: 0, end: 1 }); },
+        ...(axis.scale ? { scale: axis.scale } : {}),
     });
 }
 
@@ -151,7 +163,31 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     const error = doc.createElement('div');
     error.id = id('error');
     error.style.cssText = 'color:#f48771;font-size:11px;margin-top:4px;min-height:14px;';
-    pop.append(header, inputs, buttons, error);
+    // A frequency axis's scale (#882): Shared / Log / Linear, shown only where the request has one.
+    const scaleRow = doc.createElement('div');
+    scaleRow.id = id('scale');
+    scaleRow.setAttribute('role', 'group');
+    scaleRow.style.cssText = 'display:none;align-items:center;gap:4px;margin-top:8px;';
+    const scaleCaption = doc.createElement('span');
+    scaleCaption.style.cssText = 'font-size:11px;color:var(--muted);margin-right:2px;';
+    scaleCaption.textContent = strings.scaleTitle ?? '';
+    scaleRow.setAttribute('aria-label', strings.scaleTitle ?? '');
+    scaleRow.appendChild(scaleCaption);
+    const scaleButtons = (['shared', 'log', 'linear'] as const).map(choice => {
+        const element = doc.createElement('button');
+        element.id = id('scale-' + choice);
+        element.className = 'tb-btn';
+        element.dataset['scale'] = choice;
+        element.textContent = (choice === 'shared' ? strings.scaleShared : choice === 'log' ? strings.scaleLog : strings.scaleLinear) ?? choice;
+        element.addEventListener('click', () => {
+            const scale = active?.scale;
+            close();
+            scale?.choose(choice);
+        });
+        scaleRow.appendChild(element);
+        return element;
+    });
+    pop.append(header, inputs, scaleRow, buttons, error);
     doc.body.appendChild(pop);
 
     function close(): void {
@@ -206,6 +242,12 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             inputs.style.flexDirection = request.horizontal ? 'row' : 'column';
             minLabel.style.order = request.horizontal ? '0' : '1';
             maxLabel.style.order = request.horizontal ? '1' : '0';
+            scaleRow.style.display = request.scale ? 'flex' : 'none';
+            for (const element of scaleButtons) {
+                const on = request.scale?.choice === element.dataset['scale'];
+                element.classList.toggle('is-active', on);
+                element.setAttribute('aria-pressed', String(on));
+            }
             error.textContent = '';
             pop.style.display = 'block';
             const view = doc.defaultView;

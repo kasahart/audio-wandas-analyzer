@@ -471,6 +471,8 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 低い行のスペクトログラムの対数の周波数軸では、ほかの数字に触れる数字を書かず、目盛りの線は残します。数字は 100・1k・10k のような 10 の累乗を先に書き、その間に入るものだけを足します（R4。`src/webview/figure/figure.ts` の `logRowTicks`）。
 - 標本化周波数の低い記録（ナイキスト周波数が 20 Hz 以下）の対数の軸は、20 Hz からではなく、上の端の 2 桁下から描きます（`answers.py` の `_floor`）。
 - リニアの軸で 0 Hz から指定した範囲（下端を残したズームも）は、対数の軸では下端を「指定なし」として軸の下端（20 Hz）から描きます。対数の軸に 0 Hz の位置はないからです（`python-backend/figures/ranges.py` の `_ends`）。
+- 図の場所ごとに、自分の目盛りを持てます（issue #882）。周波数の軸をダブルクリックして開く範囲の設定に「目盛り: 共通 / 対数 / リニア」があり、「共通」はツールバーの設定に従い、「対数」「リニア」はその場所の図をその目盛りに固定します。場所は、トラックの行（全部の行で 1 つ。並べた行どうしは同じ目盛りで見比べるため）、画面下のカーソル位置のスペクトルと伝達関数の図（R8 で周波数の軸を共有するので 1 つ）、比較台の 3 つです。自分の目盛りを持つ場所は、ツールバーを押しても動きません。選んだ目盛りはビューの状態として保存します（`frequencyScaleOwn`）。
+- 場所の目盛りも表示だけのものです。webview は図の要求の spec に、その場所の目盛り（なければ共通の設定）を `frequencyScale` として入れるだけで、図のサービスは変わりません（`src/webview/answers/figureRequests.ts` の `figure(place)`）。
 - 1/N オクターブの帯はいつも対数の軸です（棒は帯の幅で描くため）。ケフレンシーや時間など、周波数でない軸は設定に関わりません。
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrum_is_drawn_on_the_setting_whatever_scale_it_was_kept_with
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrogram_s_rows_are_drawn_on_the_setting
@@ -479,3 +481,5 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_low_rate_recording_s_log_axis_spans_two_decades_under_its_nyquist_frequency
 - テスト: `src/test/figureRequests.test.ts` › the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frequency axis button draws the row's spectrogram on a log axis and back on a linear one, the same STFT levels (R18)
+- テスト: `src/test/figureRequests.test.ts` › a place may have a frequency scale of its own: its Figures draw on it, the shared setting no longer moves them, and Shared gives it back (R18, #882)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the rows' frequency axis may have a scale of its own, chosen where its range is typed: the toolbar no longer moves it, and Shared follows it again (R18, #882)

@@ -32,7 +32,7 @@ const SHARED: Record<string, string> = {
  * `*:event` is an event named in a loop over names (`for (const type of [...]) view.addEventListener(type, ...)`).
  */
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
-    'shell/rangePopover.ts': { sites: ['applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its Apply, Auto and close buttons' },
+    'shell/rangePopover.ts': { sites: ['element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), Apply, Auto and close buttons' },
     'runtime/comparisonRuntime.ts': {
         sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click', 'document:dblclick', 'loopTimeDisplayEl:click', 'tracksWrapper:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel', 'selectionLayout:click', 'resizer:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'],
         why: 'the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), the loop time copied, the waveform/spectrogram split (.track-split) and the side panel\'s edge dragged, the folder selection\'s buttons',

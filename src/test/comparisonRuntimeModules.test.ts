@@ -39,12 +39,12 @@ test('persisted state store merges patches through the host boundary', () => {
 
 test('the saved view state comes back whole, with values of another type left out', () => {
     const saved: PersistedWebviewState = {
-        waveShare: 0.3, spectrumBandsPerOctave: 3, sidebarCollapsed: true, spectrumCollapsed: false, linkScales: true, frequencyScale: 'linear',
+        waveShare: 0.3, spectrumBandsPerOctave: 3, sidebarCollapsed: true, spectrumCollapsed: false, linkScales: true, frequencyScale: 'linear', frequencyScaleOwn: { compare: 'log', 'track-rows': 'linear' },
         entrySlots: ['/a.wav', null], entryRecipe: { nodes: [] }, entryCsv: { name: 'meta.csv', text: 'file\na.wav\n' },
     };
     // Every field the runtime keeps survives a reload: an opened spectrum stays open, the bands and the CSV stay.
     assert.deepEqual(sanitizePersistedState(JSON.parse(JSON.stringify(saved))), saved);
-    assert.deepEqual(sanitizePersistedState({ contentType: 'spectrogram', waveShare: 'half', spectrumBandsPerOctave: 2, entrySlots: [1], entryCsv: { name: 'x' }, linkScales: 'yes', frequencyScale: 'mel' }), {});
+    assert.deepEqual(sanitizePersistedState({ contentType: 'spectrogram', waveShare: 'half', spectrumBandsPerOctave: 2, entrySlots: [1], entryCsv: { name: 'x' }, linkScales: 'yes', frequencyScale: 'mel', frequencyScaleOwn: { compare: 'mel' } }), {});
     assert.deepEqual(sanitizePersistedState(null), {});
 });
 
