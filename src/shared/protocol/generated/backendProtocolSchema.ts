@@ -1749,7 +1749,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "quefrency",
                         "lag",
                         "band",
-                        "triggerTime"
+                        "triggerTime",
+                        "date"
                     ]
                 },
                 "of": {
@@ -2662,7 +2663,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                     "quefrency",
                                     "lag",
                                     "band",
-                                    "triggerTime"
+                                    "triggerTime",
+                                    "date"
                                 ]
                             },
                             "of": {
@@ -4350,7 +4352,7 @@ export interface FigureAxis {
     calibration: "calibrated" | "uncalibrated" | "unknown";
     xScale: "log" | "linear";
     yScale: "log" | "linear";
-    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime";
+    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime" | "date";
     of?: "level" | "gain" | "value" | "coherence" | "phase" | "cepstrum" | "correlation" | "roughness";
     y?: "frequency" | "bark" | "quefrency";
     valueUnit?: string;
@@ -4546,7 +4548,7 @@ export interface FigureExportResult {
     calibration: "calibrated" | "uncalibrated" | "unknown";
     xScale: "log" | "linear";
     yScale: "log" | "linear";
-    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime";
+    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime" | "date";
     of?: "level" | "gain" | "value" | "coherence" | "phase" | "cepstrum" | "correlation" | "roughness";
     y?: "frequency" | "bark" | "quefrency";
     valueUnit?: string;

@@ -98,7 +98,8 @@ _FIGURE_AXIS: dict[str, Schema] = {
     # measure (of a Δ lane: what the Δ is of), the unit they are written in, the measure of a series over time
     # (stage_view.measure_of) and the channel pair of a cross-channel answer.
     # (A band lane's: "time", or "triggerTime" for a trigger's events, over the time from their trigger.)
-    "x": {"type": "string", "enum": ["frequency", "time", "quefrency", "lag", "band", "triggerTime"]},
+    # "date": when each recording was made, in seconds from 1970 (services/recording_time.py): a line over recordings.
+    "x": {"type": "string", "enum": ["frequency", "time", "quefrency", "lag", "band", "triggerTime", "date"]},
     "of": {
         "type": "string",
         "enum": ["level", "gain", "value", "coherence", "phase", "cepstrum", "correlation", "roughness"],
