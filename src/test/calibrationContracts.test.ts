@@ -229,6 +229,71 @@ test('the calibration picker takes the source\'s unit and level label from the d
     assert.equal(picks[1][1].label, '未校正のフルスケール');
 });
 
+test('a calibration made for another version of the file is offered for confirmation and re-bound channel by channel', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    const picks: Array<Array<{ label: string; description?: string }>> = [];
+    const prefilled: string[] = [];
+    const vscodeMock = {
+        env: { language: 'en' },
+        window: {
+            showInformationMessage() {},
+            // The first channel, then "calibrated".
+            showQuickPick: async (items: Array<{ label: string; description?: string }>) => {
+                picks.push(items);
+                return picks.length === 1 ? items[1] : items[0];
+            },
+            // Every value as it is offered: the stored factor, unit and reference.
+            showInputBox: async (options: { value: string }) => { prefilled.push(options.value); return options.value; },
+        },
+    };
+    const modulePath = require.resolve('../extension/calibrationStore');
+    const cached = require.cache[modulePath];
+    delete require.cache[modulePath];
+    NodeModule._load = function(request, parent, isMain): unknown {
+        if (request === 'vscode') return vscodeMock;
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    let calibrationStore: typeof import('../extension/calibrationStore');
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        calibrationStore = require('../extension/calibrationStore');
+    } finally {
+        NodeModule._load = originalLoad;
+        if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
+    }
+    const filePath = path.resolve('/tmp/replaced.wav');
+    const made = (channelIndex: number, expectedLabel: string) => ({
+        channelIndex, expectedLabel, status: 'calibrated' as const, source: 'manual' as const, factor: 20, unit: 'Pa', referenceValue: 2e-5, sourceVersion: 'old',
+    });
+    const stored: Record<string, unknown> = { 'audioWandasAnalyzer.calibrationProfiles.v1': { [filePath]: { schemaVersion: 1, channels: [made(0, 'L'), made(1, 'R')] } } };
+    const store = new calibrationStore.CalibrationStore({
+        workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown) => { stored[key] = value; },
+        },
+    } as unknown as import('vscode').ExtensionContext);
+    // What the backend answers for the replaced file: neither stored calibration is applied.
+    const unapplied = {
+        calibrationStatus: 'uncalibrated' as const, calibrationSource: 'default' as const, factor: 1, linearUnit: 'FS', referenceValue: 1,
+        referenceUnit: 'FS', levelUnit: 'dBFS', levelReferenceLabel: 'dBFS', calibrationSourceChanged: true,
+    };
+    const channel = { peakAbsolute: 0.5, rawPeakFullScale: 0.5, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', measurement: unapplied };
+    await store.configureTrack({
+        filePath, fileName: 'replaced.wav', sampleRateHz: 8000, durationSeconds: 1, channelCount: 2, sampleCount: 8000, sourceVersion: 'new',
+        channels: [{ ...channel, label: 'L' }, { ...channel, label: 'R' }],
+    });
+
+    assert.deepEqual(picks[0].slice(1).map(item => item.description), [
+        'Not applied: the file changed since it was calibrated. Confirm again (factor 20; Pa)',
+        'Not applied: the file changed since it was calibrated. Confirm again (factor 20; Pa)',
+    ]);
+    assert.deepEqual(prefilled, ['20', 'Pa', '0.00002']);
+    // Only the channel confirmed is of the new version; the other keeps the version it was made for, so it stays unapplied.
+    assert.deepEqual(store.profile(filePath)?.channels.map(entry => [entry.factor, entry.sourceVersion]), [[20, 'new'], [20, 'old']]);
+});
+
 test('calibration row helpers draw badges, peak text and requests', () => {
     const measurement = (linearUnit: string, levelReferenceLabel: string) => ({
         calibrationStatus: 'calibrated' as const, calibrationSource: 'manual' as const, factor: 2, linearUnit,

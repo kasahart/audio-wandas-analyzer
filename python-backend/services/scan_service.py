@@ -412,7 +412,9 @@ def scan_cached(
     duration = source.n_samples / sampling_rate
     _check_region(region, duration, sampling_rate)
     selected = _selected_channels(channels, source.n_channels)
-    resolved = resolve_calibration_profile(calibration_profile, source, source_peaks=cached.source_peaks)
+    resolved = resolve_calibration_profile(
+        calibration_profile, source, source_peaks=cached.source_peaks, source_version=cached.version
+    )
     calibrated = resolved.apply(source)
     picked = calibrated if selected == list(range(source.n_channels)) else calibrated.get_channel(selected)
     # The channels the step is of: the one the chain's head picks (the webview's withChannel), else all selected.
@@ -557,7 +559,9 @@ def scan_cached(
 def _reference_status(reference: tuple[CachedAnalysis, ScanReference]) -> CalibrationStatus:
     """The calibration status of the base slot's channel a pair is made with (its Recipe's get_channel, else ch1)."""
     cached, described = reference
-    resolved = resolve_calibration_profile(described.get("calibration"), cached.frame, source_peaks=cached.source_peaks)
+    resolved = resolve_calibration_profile(
+        described.get("calibration"), cached.frame, source_peaks=cached.source_peaks, source_version=cached.version
+    )
     try:
         index = int(_node_params(described["recipe"], CHANNEL_NODE).get("channel_idx", 0))  # type: ignore[call-overload]
     except Exception:  # noqa: BLE001 - a Recipe that names no channel pairs the base's first.
@@ -581,7 +585,7 @@ def _reference_region(
             " they cannot be paired"
         )
     calibrated = resolve_calibration_profile(
-        described.get("calibration"), source, source_peaks=cached.source_peaks
+        described.get("calibration"), source, source_peaks=cached.source_peaks, source_version=cached.version
     ).apply(source)
     duration = source.n_samples / sampling_rate
     end = min(end, duration - spec.EDGE_GUARD_S)

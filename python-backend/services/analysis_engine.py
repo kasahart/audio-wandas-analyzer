@@ -196,6 +196,7 @@ class AnalysisEngine:
             calibration_profile,
             cached.frame,
             source_peaks=cached.source_peaks,
+            source_version=cached.version,
         )
         return cached, resolved.apply(cached.frame), resolved
 

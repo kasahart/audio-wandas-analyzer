@@ -41,6 +41,11 @@ export interface ChannelCalibrationDefinition {
     factor: number;
     unit: string;
     referenceValue: number;
+    /**
+     * The version of the file (an analysis result's `sourceVersion`) a calibrated channel's values were confirmed
+     * for. The backend applies them only to that version; absent on a calibration stored before versions were kept.
+     */
+    sourceVersion?: string;
 }
 
 export interface CalibrationProfile {

@@ -55,6 +55,8 @@ class MeasurementMetadata(TypedDict):
     referenceUnit: str
     levelUnit: str
     levelReferenceLabel: str
+    # True when the stored calibration of the channel is of another version of the file: it is not applied.
+    calibrationSourceChanged: bool
 
 
 class LevelScaleMetadata(TypedDict):
@@ -122,6 +124,7 @@ def measurement_metadata(
         "referenceUnit": reference.reference_unit,
         "levelUnit": reference.unit,
         "levelReferenceLabel": reference.label,
+        "calibrationSourceChanged": channel.source_changed,
     }
 
 

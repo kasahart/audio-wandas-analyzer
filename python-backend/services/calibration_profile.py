@@ -35,6 +35,8 @@ class ResolvedChannelCalibration:
     factor: float
     unit: str
     reference_value: float
+    #: The profile holds a calibration of this channel made for another version of the file, so it is not applied.
+    source_changed: bool = False
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -96,6 +98,8 @@ def _uncalibrated_channel(
     frame: wd.ChannelFrame,
     index: int,
     label: str,
+    *,
+    source_changed: bool = False,
 ) -> ResolvedChannelCalibration:
     calibration = frame.channels[index].calibration
     return ResolvedChannelCalibration(
@@ -106,6 +110,7 @@ def _uncalibrated_channel(
         factor=float(calibration.factor),
         unit=str(calibration.unit),
         reference_value=float(calibration.ref),
+        source_changed=source_changed,
     )
 
 
@@ -166,7 +171,14 @@ def resolve_calibration_profile(
     frame: wd.ChannelFrame,
     *,
     source_peaks: tuple[float, ...] | None = None,
+    source_version: str | None = None,
 ) -> ResolvedCalibrationProfile:
+    """The calibration the profile gives each channel of ``frame``: the one place a stored calibration is looked up.
+
+    A calibrated channel names the version of the file it was confirmed for (``sourceVersion``). When the file read
+    is another version (``source_version``), that channel is uncalibrated and marked ``source_changed``: its factor
+    was measured for other sound. A channel without a ``sourceVersion`` (stored before versions were kept) applies.
+    """
     labels = [str(label) for label in frame.labels]
     if payload is None:
         channels = tuple(_uncalibrated_channel(frame, index, label) for index, label in enumerate(labels))
@@ -222,6 +234,13 @@ def resolve_calibration_profile(
 
         if status == "uncalibrated":
             resolved_by_index[index] = _uncalibrated_channel(frame, index, expected_label)
+            continue
+        confirmed_for = raw.get("sourceVersion")
+        if confirmed_for is not None and not isinstance(confirmed_for, str):
+            raise InputError("Calibration sourceVersion must be a string")
+        if confirmed_for is not None and source_version is not None and confirmed_for != source_version:
+            # Not checked against this file's peak either: the factor is not applied to it.
+            resolved_by_index[index] = _uncalibrated_channel(frame, index, expected_label, source_changed=True)
             continue
 
         factor = _finite_positive(raw.get("factor"), name="Calibration factor")

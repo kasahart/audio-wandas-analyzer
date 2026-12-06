@@ -144,6 +144,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "levelReferenceLabel": {
                     "type": "string"
+                },
+                "calibrationSourceChanged": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -3464,6 +3467,7 @@ export interface ChannelMeasurementContext {
     referenceUnit: string;
     levelUnit: string;
     levelReferenceLabel: string;
+    calibrationSourceChanged?: boolean;
 }
 
 export interface ChannelSummary {

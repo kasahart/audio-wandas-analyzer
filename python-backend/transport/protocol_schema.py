@@ -181,6 +181,8 @@ DEFINITIONS: dict[str, Schema] = {
             "referenceUnit": {"type": "string"},
             "levelUnit": {"type": "string"},
             "levelReferenceLabel": {"type": "string"},
+            # True: the stored calibration is of another version of the file, so the channel is uncalibrated.
+            "calibrationSourceChanged": {"type": "boolean"},
         },
     },
     "ChannelSummary": {

@@ -98,6 +98,7 @@ def test_unitless_numpy_profile_keeps_wandas_input_unit_reference() -> None:
         "referenceUnit": "",
         "levelUnit": "dB",
         "levelReferenceLabel": "dB re 1 input unit",
+        "calibrationSourceChanged": False,
     }
     assert math.isclose(channel["peakLevelDb"], 20.0 * math.log10(0.25))
     assert result["units"]["spectrumLevel"]["axisLabel"] == "Spectrum amplitude level [dB re 1 input unit]"
@@ -473,3 +474,66 @@ def test_a_float64_source_keeps_samples_a_float32_step_apart_through_its_samples
     cell = [np.abs(row[bin_1k, 4]) for row in rows]
     ratio = cell[1] / cell[0]
     assert ratio - 1 == pytest.approx(step / 0.5, rel=1e-3)
+
+
+def _tone_file(path, amplitude: float = 0.25) -> None:
+    tone = amplitude * np.sin(2 * np.pi * 1000 * np.arange(8000) / 8000)
+    sf.write(path, np.stack([tone, tone], axis=1), 8000, subtype="FLOAT")
+
+
+def test_a_calibration_confirmed_for_another_version_of_the_file_is_not_applied_and_says_so(tmp_path) -> None:
+    file = tmp_path / "a.wav"
+    _tone_file(file)
+    engine = AnalysisEngine()
+    cached = engine.get_file(file)
+    labels = [str(label) for label in cached.frame.labels]
+    profile = _profile(labels, [20.0, 20.0], ["Pa", "Pa"], [2e-5, 2e-5])
+    channels = profile["channels"]
+    assert isinstance(channels, list)
+    channels[0]["sourceVersion"] = cached.version
+    channels[1]["sourceVersion"] = "another-version"
+
+    _cached, frame, resolved = engine.get_analysis(file, profile)
+
+    assert [channel.status for channel in resolved.channels] == ["calibrated", "uncalibrated"]
+    assert [channel.source_changed for channel in resolved.channels] == [False, True]
+    assert (frame.channels[0].unit, frame.channels[1].unit) == ("Pa", cached.frame.channels[1].unit)
+    measurements = [
+        channel["measurement"]
+        for channel in analyze_from_frame(frame, file, raw_frame=cached.frame, calibration_profile=resolved)["channels"]
+    ]
+    assert measurements[0]["calibrationSourceChanged"] is False
+    assert measurements[1]["calibrationSourceChanged"] is True
+    assert first_violation(DEFINITIONS["ChannelMeasurementContext"], measurements[1]) is None
+
+
+def test_a_recording_replaced_under_its_name_loses_the_calibration_made_for_the_old_one(tmp_path) -> None:
+    file = tmp_path / "a.wav"
+    _tone_file(file)
+    engine = AnalysisEngine()
+    cached = engine.get_file(file)
+    profile = _profile([str(label) for label in cached.frame.labels], [20.0, 20.0], ["Pa", "Pa"], [2e-5, 2e-5])
+    channels = profile["channels"]
+    assert isinstance(channels, list)
+    for channel in channels:
+        channel["sourceVersion"] = cached.version
+    assert not engine.get_analysis(file, profile)[2].is_identity
+
+    _tone_file(file, amplitude=0.5)
+    resolved = engine.get_analysis(file, profile)[2]
+
+    assert resolved.is_identity
+    assert all(channel.source_changed for channel in resolved.channels)
+    # Same answers as with no profile at all, so the same signature: nothing is computed twice.
+    assert resolved.signature == engine.get_analysis(file, None)[2].signature
+
+
+def test_a_calibration_stored_before_versions_were_kept_still_applies(tmp_path) -> None:
+    file = tmp_path / "a.wav"
+    _tone_file(file)
+    engine = AnalysisEngine()
+    labels = [str(label) for label in engine.get_file(file).frame.labels]
+
+    resolved = engine.get_analysis(file, _profile(labels, [20.0, 20.0], ["Pa", "Pa"], [2e-5, 2e-5]))[2]
+
+    assert [channel.status for channel in resolved.channels] == ["calibrated", "calibrated"]
