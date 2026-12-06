@@ -11,7 +11,7 @@ Not on a line, and counted instead: a row that failed, a recording whose name sa
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -20,7 +20,7 @@ import numpy as np
 from services.answer_store import STORE
 from services.recording_time import time_in_name
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
-from services.summary_rows import resolved_calibration
+from services.summary_rows import listed_rows, resolved_calibration
 from services.tracks_answers import LineData, answer_key
 
 #: How many recordings' names and times the reply shows, so that the reader can check how the names were read.
@@ -66,8 +66,8 @@ def _text(seconds: float) -> str:
     return str(np.datetime64(int(seconds), "s")).replace("T", " ")
 
 
-def trend(index_path: str | Path, calibrations: Mapping[str, object]) -> Trend:
-    """Keep the table's lines over time and say what they hold; ``calibrations`` as for ``summary_rows.level_rows``."""
+def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Collection[str] | None = None) -> Trend:
+    """Keep the table's lines over time and say what they hold; ``calibrations`` and ``files`` as for ``level_rows``."""
     answer: Trend = {
         "lines": [],
         "rows": 0,
@@ -82,7 +82,7 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object]) -> Trend:
         return answer  # no update yet: reading must not create the table
     index = SummaryIndex(index_path)
     try:
-        stored = index.rows()
+        stored = listed_rows(index.rows(), files)
     finally:
         index.close()
 

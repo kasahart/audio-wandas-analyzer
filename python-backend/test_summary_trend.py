@@ -189,3 +189,25 @@ def test_a_line_of_one_recording_is_counted_and_has_no_key_a_figure_could_not_dr
     made = trend(index_path, {})
 
     assert [(line["count"], "key" in line) for line in made["lines"]] == [(1, False), (1, False)]
+
+
+def test_only_the_recordings_named_are_read_so_one_that_left_the_folder_is_neither_drawn_nor_counted(
+    tmp_path: Path,
+) -> None:
+    names = ["m_20260301_120000.wav", "m_20260302_120000.wav", "m_20260303_120000.wav"]
+    for name in names:
+        _write(tmp_path / name)
+    index_path = _table(tmp_path, *names)
+
+    # The table keeps all three; the folder lists two now.
+    made = trend(index_path, {}, names[:2])
+
+    assert made["rows"] == 2 and [line["count"] for line in made["lines"]] == [2, 2]
+    assert [example["path"] for example in made["examples"]] == names[:2]
+    assert [row["path"] for row in level_rows(index_path, {}, names[:2])["rows"]] == names[:2]
+    # Naming none reads none; not naming reads every row.
+    assert trend(index_path, {}, [])["rows"] == 0
+    assert trend(index_path, {})["rows"] == 3
+    request = {"cmd": "summary-trend", "requestId": "t", "indexPath": index_path, "files": names[:1]}
+    assert first_violation(DEFINITIONS["SummaryRowsPayload"], {"indexPath": index_path, "files": names[:1]}) is None
+    assert dispatch(validate_request(request), None)["rows"] == 1  # type: ignore[arg-type]

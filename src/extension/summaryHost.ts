@@ -34,7 +34,8 @@ export function summaryIndexName(folder: string): string {
 /** A recording's name below the folder as the table spells it ("a/b.wav"), or none when it is not below it. */
 export function nameBelow(folder: string, filePath: string): string | undefined {
     const relative = path.relative(folder, filePath);
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return undefined;
+    // Outside: the folder itself, "..", "../x" (never a recording named "..2026.wav"), or another drive.
+    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return undefined;
     return relative.split(path.sep).join('/');
 }
 
@@ -56,13 +57,15 @@ export class SummaryHost {
             case 'status': return this.buildId ? { build: await backend.summary('summary-status', { buildId: this.buildId }) } : {};
             case 'stop': return this.buildId ? { build: await backend.summary('summary-stop', { buildId: this.buildId }) } : {};
             case 'trend': {
-                const { indexPath, root } = await this.target();
+                // The folder as it is listed now: a recording that left it stays in the table, but is not drawn (and
+                // so never drawn without its calibration, which is only looked up for a listed recording).
+                const { indexPath, root, files } = await this.target();
                 const calibrations = this.deps.files().flatMap((filePath) => {
                     const name = nameBelow(root, filePath);
                     const profile = this.deps.calibration(filePath);
                     return name && profile ? [{ path: name, profile }] : [];
                 });
-                return backend.summary('summary-trend', { indexPath, calibrations });
+                return backend.summary('summary-trend', { indexPath, files, calibrations });
             }
         }
     }

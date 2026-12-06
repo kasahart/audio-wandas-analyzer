@@ -54,6 +54,8 @@ test('a recording outside the folder is never named to the backend', async () =>
     await h.summary.handle(ask('plan'));
     assert.deepEqual(h.asked[0].payload['files'], ['a.wav'], FIX);
     assert.equal(nameBelow(FOLDER, path.join(FOLDER, '..', 'plant2', 'x.wav')), undefined);
+    assert.equal(nameBelow(FOLDER, path.dirname(FOLDER)), undefined);
+    assert.equal(nameBelow(FOLDER, path.join(FOLDER, '..20260301.wav')), '..20260301.wav', `${FIX}: a name that starts with two dots is a recording of the folder`);
 });
 
 test('status and stop ask after the update this panel started, and say there is none before one was', async () => {
@@ -83,6 +85,8 @@ test('the trend is asked with each calibrated recording\'s calibration under its
     await h.summary.handle(ask('trend'));
     assert.deepEqual(h.asked, [{ command: 'summary-trend', payload: {
         indexPath: path.join(STORAGE, summaryIndexName(FOLDER)),
+        // The recordings the folder lists now: one that left it is not drawn (and so never without its calibration).
+        files: ['a.wav', 'line2/b.wav'],
         calibrations: [{ path: 'line2/b.wav', profile: { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } }],
     } }], FIX);
 });

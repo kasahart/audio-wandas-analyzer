@@ -1418,12 +1418,15 @@ DEFINITIONS: dict[str, Schema] = {
         },
     },
     # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
-    # folder, the calibration profile the host stores for it; a recording not named answers as read.
+    # folder, the calibration profile the host stores for it; a recording not named answers as read. ``files`` names
+    # the recordings to read (paths below the folder, as the folder is listed now); without it every row is read,
+    # also of a recording that has left the folder.
     "SummaryRowsPayload": {
         "type": "object",
         "required": ["indexPath"],
         "properties": {
             "indexPath": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
             "calibrations": {
                 "type": "array",
                 "items": {
