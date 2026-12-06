@@ -267,8 +267,17 @@ export class PanelController implements vscode.Disposable {
      * last write is told some 100 ms later. Told then, the take's track stopped as if changed, with nothing drawn.
      */
     private async toldChanged(session: PanelSession<PanelHandle>, filePath: string): Promise<void> {
+        // The notice can come after the panel's analysis already read the new version (a take written just before it
+        // is shown): then its tracks and cached answers stay, and only the header and Compare's scans are read again.
+        // `readUnderOf` is asked after the disk is read, so an analysis that landed meanwhile counts.
+        const onDisk = session.readUnderOf(filePath) === undefined
+            ? undefined
+            : (await this.analysedUnder([filePath], loadPersistedStftOptions(this.context))).get(filePath);
         const shown = session.readUnderOf(filePath);
-        if (shown !== undefined && (await this.analysedUnder([filePath], loadPersistedStftOptions(this.context))).get(filePath) === shown) return;
+        if (onDisk !== undefined && shown === onDisk) {
+            void session.postMessage({ type: 'entry-source-changed', filePath, current: true });
+            return;
+        }
         session.forgetCached(filePath);
         void session.postMessage({ type: 'entry-source-changed', filePath });
     }

@@ -40,7 +40,8 @@ test('a file write the panel has already read is not told as a change; a later w
         asWebviewUri: (source: { fsPath: string }) => ({ toString: () => `vscode-resource:${source.fsPath}` }),
         onDidReceiveMessage: (listener: (message: unknown) => unknown) => { receive = listener; return { dispose() {} }; },
         postMessage: async (message: unknown) => {
-            if ((message as { type: string }).type === 'entry-source-changed') notices.push((message as { filePath: string }).filePath);
+            const notice = message as { type: string; filePath: string; current?: boolean };
+            if (notice.type === 'entry-source-changed') notices.push(notice.current ? `${notice.filePath} (current)` : notice.filePath);
             return true;
         },
     };
@@ -59,6 +60,8 @@ test('a file write the panel has already read is not told as a change; a later w
     } as unknown as SpectrogramSettingsContext & { extensionUri: vscode.Uri };
     // The file's version on disk, as storedScanIdentity reads it; a test sets it to stand for a write.
     let version = 'v1';
+    /** Set by a step: runs while the disk version is read, once. */
+    let duringRead: (() => Promise<void>) | undefined;
     let changed: ((filePath: string) => void) | undefined;
     const host: PanelControllerHost = {
         fileSystem: {
@@ -68,7 +71,7 @@ test('a file write the panel has already read is not told as a change; a later w
         showOpenDialog: async () => undefined, executeCommand: async () => undefined,
         showInformation() {}, showError: message => { throw new Error(message); },
         language: () => 'en',
-        fileVersion: async () => version,
+        fileVersion: async () => { const during = duringRead; duringRead = undefined; if (during) await during(); return version; },
         watchFolder: (_folder, listener) => { changed = listener; return { dispose() {} }; },
         withProgress: (_options, task) => task({ report() {} }, { isCancellationRequested: false } as vscode.CancellationToken),
     };
@@ -93,18 +96,31 @@ test('a file write the panel has already read is not told as a change; a later w
         // The take's last write, told after the panel read the finished file: the same version, so nothing changed.
         changed('/take/rec.wav');
         await settle();
-        assert.deepEqual(notices, [], `a write the panel already read stopped its track as changed. ${FIX}`);
+        assert.deepEqual(notices, ['/take/rec.wav (current)'], `a write the panel already read stopped its track as changed (its header is still read again). ${FIX}`);
         // Written again on disk: another version, told.
+        notices.length = 0;
         version = 'v2';
         changed('/take/rec.wav');
         await settle();
         assert.deepEqual(notices, ['/take/rec.wav'], `a real write must still be told. ${FIX}`);
 
+        // Shown again (v2 read), then written again, and an analysis of the new version lands while the notice reads
+        // the disk: what is shown is that version, so the notice is current.
+        receive!({ type: 'analyze-selected-files', requestId: 'selection-v2', filePaths: ['/take/rec.wav'] });
+        await settle();
+        notices.length = 0;
+        version = 'v3';
+        duringRead = async () => { receive!({ type: 'analyze-selected-files', requestId: 'selection-late', filePaths: ['/take/rec.wav'] }); await settle(); };
+        changed('/take/rec.wav');
+        await settle();
+        await settle();
+        assert.deepEqual(notices, ['/take/rec.wav (current)'], `an analysis that landed while the notice read the disk was stopped as changed. ${FIX}`);
+
         // Analysed again (new STFT settings) while the file is written during the read: the read was of the version
         // before, so the late news of the write is told (the version is taken before the analysis, never after).
         receive!({ type: 'analyze-selected-files', requestId: 'selection-2', filePaths: ['/take/rec.wav'] });
         await settle();
-        writeWhileRead = 'v3';
+        writeWhileRead = 'v4';
         receive!({ type: 'request-reanalyze', settings: { auto: false, stft: { nFft: 2048, overlapPercent: 75, window: 'hann' }, display: { dbMin: null, dbMax: null, maxFrequencyHz: null } } });
         await settle();
         notices.length = 0;
@@ -126,7 +142,8 @@ test('a file write the panel has already read is not told as a change; a later w
         await alone.analyzeFiles(['/take/a.wav', '/take/rec.wav'], panel);
         changed('/take/rec.wav');
         await settle();
-        assert.deepEqual(notices, [], `a take added to a panel with no folder stopped as changed. ${FIX}`);
+        assert.deepEqual(notices, ['/take/rec.wav (current)'], `a take added to a panel with no folder stopped as changed. ${FIX}`);
+        notices.length = 0;
         version = 'v2';
         changed('/take/rec.wav');
         await settle();

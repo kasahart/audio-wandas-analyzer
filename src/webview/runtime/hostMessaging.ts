@@ -199,7 +199,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'entry-calibration-changed':
             return hasString(value, 'filePath') && (value.calibrated === undefined || typeof value.calibrated === 'boolean');
         case 'entry-source-changed':
-            return hasString(value, 'filePath');
+            return hasString(value, 'filePath') && (value.current === undefined || typeof value.current === 'boolean');
         case 'entry-probe-done':
         case 'compare-scan-done':
             return hasString(value, 'requestId');

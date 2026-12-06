@@ -409,6 +409,12 @@ const ROWS: Row[] = [
             await page.setViewportSize({ width: 1200, height: 900 });
             await page.setContent(buildUiSmokeManyTracksHtml(2, true), { waitUntil: 'domcontentloaded' });
             const drawn = await drawnRow(page);
+            // A late notice of a version the analysis already read (`current`): the row stays as it is.
+            // The other row's real notice, after it, shows when both were taken in.
+            await page.evaluate(filePath => window.postMessage({ type: 'entry-source-changed', filePath, current: true }, '*'), '/preview/take00.wav');
+            await page.evaluate(filePath => window.postMessage({ type: 'entry-source-changed', filePath }, '*'), '/preview/take01.wav');
+            await expect(page.locator('#track-row-1 [data-action="reanalyze-changed"]')).toBeVisible();
+            await expect(page.locator('#track-row-0 [data-action="reanalyze-changed"]'), 'a notice of the version already shown stops no row (comparisonRuntime entry-source-changed handler)').toBeHidden();
             await page.evaluate(filePath => window.postMessage({ type: 'entry-source-changed', filePath }, '*'), '/preview/take00.wav');
             await expect(page.locator('#track-row-0 [data-action="reanalyze-changed"]'), 'the row offers to analyse the changed file again').toBeVisible();
             // What was drawn of the old version stays as it was.
