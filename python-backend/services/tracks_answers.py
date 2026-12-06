@@ -55,6 +55,8 @@ class LineData:
     x_scale: XScale
     #: The axis's ends across where the figure specifies none.
     x_limits: tuple[float, float]
+    #: The points wandas found as spectral peaks (their places in ``xs``), lowest first; none where none was asked.
+    peaks: tuple[int, ...] = ()
 
     @property
     def nbytes(self) -> int:
@@ -179,6 +181,8 @@ class SliceRows:
     #: None for a spectrum; else (bands per octave, the lower edge of the lowest nominal band, the upper edge of
     #: the highest): every file's bands are on one axis whatever its sample rate.
     bands: tuple[int, float, float] | None
+    #: A row a channel: the bins wandas found as spectral peaks (AnalysisService.spectral_peaks); none for bands.
+    peaks: tuple[tuple[int, ...], ...] = ()
 
 
 def keep_cursor_lines(found: SliceRows, scale: XScale) -> list[CursorChannelAnswer]:
@@ -209,6 +213,7 @@ def keep_cursor_lines(found: SliceRows, scale: XScale) -> list[CursorChannelAnsw
             x_kind="band" if banded else "frequency",
             x_scale=x_scale,
             x_limits=limits,
+            peaks=found.peaks[index] if index < len(found.peaks) else (),
         )
         unit, ref, label = found.identities[index]
         kept: CursorChannelAnswer = {"channelIndex": index, "level": {"unit": unit, "ref": ref, "label": label}}

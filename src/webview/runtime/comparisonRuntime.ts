@@ -3,14 +3,15 @@ import { spectrogramFailureText } from './spectrogramRaster';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './regionPeak';
 import { stageBasis } from './stageSource';
 import { PLOT_READOUT_ID } from './plotHover';
-import { secondsText, withMinus } from '../shell/numberText';
+import { frequencyText, secondsText, withMinus } from '../shell/numberText';
 import { trackTimelinePlacement } from './waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './offsetInlineEditor';
 import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSettingsForm, heightDragFromPayload, loopRegionFromPayload, setTestInputValue, testActionTrackId } from './testActionForms';
 import { nextRequestId } from './hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from './lazyResponses';
-import { cursorLineId, cursorLineOf, cursorSpectrum, type CursorSpectrumLine } from '../charts/cursorSpectrum';
+import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
+import type { FigurePick } from '../figure/index';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_WAVE_LANE } from '../charts/trackRow';
@@ -460,7 +461,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const CURSOR_AXIS = 'linear' as const;
     /** What every Figure of the bottom panel is made with: the page's answers and words. */
-    const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
+    const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'guideLabel'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
         createTracksFigureScreen({
             // The cursor spectrum and the pair figure share their frequency axis (R8): one place, one scale (#882).
             ...deps, document, place: 'cursor-spectrum', answers: figures, words: { ...STR, range: rangePopoverStrings(STR) }, label,
@@ -661,6 +662,29 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
     let cursorFigure: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
+    /** The cursor spectrum's harmonic lines: the line clicked and the frequency they start from; none until a click. */
+    let spectrumHarmonics: CursorHarmonics | null = null;
+    /**
+     * A click on a point of the cursor spectrum: its harmonic lines start from the line's peak mark beside it (or
+     * from the point), and a click on their first line takes them away (charts/cursorSpectrum.ts). A double click
+     * resets the zoom, so its first press is taken back.
+     */
+    /** What a harmonic line says: its multiple, and the first the frequency they start from (the place the figure service drew it at). */
+    function harmonicGuideLabel(guide: { at: number; id?: string }): string | undefined {
+        const multiple = harmonicOf(guide);
+        return multiple === null ? undefined : multiple === 1 ? frequencyText(guide.at) : `${multiple}×`;
+    }
+    function spectrumPointClicked(pick: FigurePick): (() => void) | void {
+        const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.id === pick.lane);
+        if (!lane?.range) return;
+        const before = spectrumHarmonics;
+        spectrumHarmonics = harmonicsAfterClick(before, {
+            line: pick.line, x: pick.point.x, range: lane.range.x, log: lane.xLog,
+            peaks: lane.guides.filter(guide => guide.line === pick.line && guide.up !== undefined).map(guide => guide.at),
+        });
+        renderOverlaySpectrum();
+        return () => { spectrumHarmonics = before; renderOverlaySpectrum(); };
+    }
     function cursorFigureScreen(): TracksFigureScreen | null {
         const host = document.getElementById('spectrum-overlay-plot');
         if (!host) {
@@ -683,6 +707,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     read: hz => pairPanel.follow(hz),
                     drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); },
                     letGo: forgetCursorAnswers,
+                    picked: spectrumPointClicked,
+                    guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
                 }, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
             };
         }
@@ -3189,7 +3215,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             shownSpectrumCursor.keep();
             return;
         }
-        screen.show(cursorSpectrum(lines), spectrumPaint, spectrumSettingsRange());
+        screen.show(cursorSpectrum(lines, spectrumHarmonics), spectrumPaint, spectrumSettingsRange());
         if (screen.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time and the
             // legend stay that picture's until this one arrives (spectrumPictureArrived).

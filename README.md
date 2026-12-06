@@ -26,6 +26,7 @@
 
 - **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (anomaly scores, conditions…) to narrow down the candidates. Nothing is analysed until you pick the recordings to compare.
 - **Reference track:** transfer function and coherence from one track to the others.
+- **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
 - **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code).
 - **Bundled recipes**, including loudness and roughness.
 - **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3.

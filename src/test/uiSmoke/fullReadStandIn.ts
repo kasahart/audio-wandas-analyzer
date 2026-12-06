@@ -105,14 +105,15 @@ function uiSmokeLevelOf(channel) {
     if (spec && spec.referenceUnit) return { unit: spec.referenceUnit, ref: 1, label: 'dB re 1 ' + spec.referenceUnit };
     return { unit: 'FS', ref: 1, label: 'dBFS' };
 }
-// A cursor-answers-result for a request, each of lines ({ channelIndex, xs, values, level, x?, xScale?, xLimits? }) kept under a key.
+// A cursor-answers-result for a request, each of lines ({ channelIndex, xs, values, level, x?, xScale?, xLimits?, peaks? }) kept under a key
+// (peaks: the bins the backend's wandas would find as spectral peaks, which the figure service marks).
 function uiSmokeCursorAnswers(message, lines, extra) {
     return Object.assign({
         type: 'cursor-answers-result', requestId: message.requestId, analysisId: message.analysisId, settingsSignature: message.settingsSignature,
         trackIndex: message.trackIndex, filePath: message.filePath, cursorNorm: message.cursorNorm, scale: message.answers || 'linear',
         channels: lines.map(function(line) {
             var key = ['cursor', message.filePath, line.channelIndex, message.cursorNorm, message.bandsPerOctave || 0, message.settingsSignature].join('|');
-            uiSmokeKeepLine(key, { xs: line.xs, values: line.values, x: line.x || 'frequency', xScale: line.xScale || 'linear', xLimits: line.xLimits || [line.xs[0], line.xs[line.xs.length - 1]] }, line.level);
+            uiSmokeKeepLine(key, { xs: line.xs, values: line.values, x: line.x || 'frequency', xScale: line.xScale || 'linear', xLimits: line.xLimits || [line.xs[0], line.xs[line.xs.length - 1]], peaks: line.peaks || [] }, line.level);
             return { channelIndex: line.channelIndex, level: line.level, key: key };
         }),
         windowStartNorm: Math.max(0, message.cursorNorm - 0.01), windowEndNorm: Math.min(1, message.cursorNorm + 0.01), window: 'hann',

@@ -1,0 +1,77 @@
+import { expect, test, type Page } from './canvasAudit';
+import { buildUiSmokeHtml } from './buildHtml';
+import { CURSOR_FIGURE, drawnFigure, laneOf, seenFigure } from './tracksFigures';
+
+/** The page's stand-in leaves the cursor spectrum's askings to this test, which answers them with lines of known peaks. */
+const TEST_ANSWERS_READS = '<script>window.__uiSmokeTestAnswersReads = true;</script><script';
+
+/** A bin every 10 Hz up to 4 kHz. The first channel has a tone at 500 Hz and one at 1 kHz; any other channel has none. */
+const BIN_HZ = 10, BINS = 401;
+
+/** Answers every cursor spectrum request asked so far, as the backend does: a key a channel, and the peaks wandas would find. */
+async function answerSlices(page: Page): Promise<void> {
+    await page.evaluate(([bins, step]) => {
+        const win = window as unknown as {
+            __answeredSlices?: Set<unknown>; __uiSmokePostedMessages: Array<Record<string, unknown>>; __APP_STATE__: { results: Array<{ filePath: string; channels?: unknown[] }> };
+            uiSmokeCursorAnswers: (message: unknown, lines: unknown[]) => unknown;
+        };
+        const answered = (win.__answeredSlices ??= new Set());
+        for (const message of win.__uiSmokePostedMessages) {
+            if (message.type !== 'request-spectrum-slice' || answered.has(message.requestId)) continue;
+            answered.add(message.requestId);
+            const channels = win.__APP_STATE__.results.find(result => result.filePath === message.filePath)?.channels?.length ?? 1;
+            const xs = Array.from({ length: bins }, (_, index) => index * step);
+            const lines = Array.from({ length: channels }, (_, channelIndex) => {
+                const values = xs.map(() => -80 - channelIndex * 5);
+                if (channelIndex === 0) { values[50] = -20; values[100] = -30; }
+                return { channelIndex, xs, values, level: { unit: 'FS', ref: 1, label: 'dBFS' }, xLimits: [0, 4000], peaks: channelIndex === 0 ? [50, 100] : [] };
+            });
+            window.postMessage(win.uiSmokeCursorAnswers(message, lines), '*');
+        }
+    }, [BINS, BIN_HZ] as const);
+}
+
+type Guide = { id?: string; at: number; px: number; up?: number; upPx?: number; line?: string };
+const guidesOf = async (page: Page): Promise<Guide[]> => laneOf(await seenFigure(page)).guides;
+const harmonics = (guides: Guide[]): Array<[string, number]> => guides.filter(guide => guide.id?.startsWith('harmonic:')).map(guide => [guide.id!, guide.at]);
+
+test('a click on the cursor spectrum draws harmonic lines from the peak beside it, and a click on their first line takes them away', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setContent(buildUiSmokeHtml().replace('<script', TEST_ANSWERS_READS), { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => { await answerSlices(page); return (await page.locator(CURSOR_FIGURE).count()) > 0; }).toBe(true);
+    await drawnFigure(page);
+
+    // Each peak the backend found is marked at its point, on its own line.
+    const marks = (await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:'));
+    expect(marks.map(mark => [mark.at, mark.up])).toEqual([[500, -20], [1000, -30]]);
+    expect(new Set(marks.map(mark => mark.line)).size).toBe(1);
+    const lane = laneOf(await seenFigure(page));
+    for (const mark of marks) {
+        expect(mark.upPx).toBeGreaterThanOrEqual(lane.frame.top);
+        expect(mark.upPx).toBeLessThanOrEqual(lane.frame.top + lane.frame.height);
+    }
+    expect(harmonics(await guidesOf(page)), 'no harmonic line before a click').toEqual([]);
+
+    const box = (await page.locator(CURSOR_FIGURE).boundingBox())!;
+    const clickAt = async (px: number, py: number): Promise<void> => {
+        await page.mouse.click(box.x + px, box.y + py);
+        await answerSlices(page);
+    };
+    // A few pixels beside the 500 Hz mark: the lines start from the mark, not from the bin under the pointer.
+    const first = marks[0];
+    await clickAt(first.px + 4, first.upPx! + 6);
+    await expect.poll(async () => harmonics(await guidesOf(page))).toEqual(Array.from({ length: 8 }, (_, index) => [`harmonic:${index + 1}`, 500 * (index + 1)]));
+    expect((await guidesOf(page)).filter(guide => guide.id?.startsWith('harmonic:')).every(guide => guide.line === first.line && guide.upPx === undefined)).toBe(true);
+
+    // The same place again: on their first line, so they are taken away.
+    await clickAt(first.px + 4, first.upPx! + 6);
+    await expect.poll(async () => harmonics(await guidesOf(page))).toEqual([]);
+
+    // Where no peak is beside the click, they start from the bin clicked (its multiples past 4 kHz have no line).
+    const free = lane.frame.left + 0.55 * lane.frame.width;
+    await clickAt(free, lane.frame.top + lane.frame.height - 12);
+    await expect.poll(async () => harmonics(await guidesOf(page)).length).toBe(1);
+    const [[id, at]] = harmonics(await guidesOf(page));
+    expect(id).toBe('harmonic:1');
+    expect(Math.abs(at - 2200)).toBeLessThanOrEqual(2 * BIN_HZ);
+});
