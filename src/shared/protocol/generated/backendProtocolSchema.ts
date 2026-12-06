@@ -3281,6 +3281,153 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "SummaryRowsPayload": {
+            "type": "object",
+            "required": [
+                "indexPath"
+            ],
+            "properties": {
+                "indexPath": {
+                    "type": "string"
+                },
+                "calibrations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "profile"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "profile": {
+                                "$ref": "#/$defs/CalibrationProfile"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryRowsResult": {
+            "type": "object",
+            "required": [
+                "weightings",
+                "bands",
+                "rows"
+            ],
+            "properties": {
+                "weightings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "bands": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "n",
+                            "freqs"
+                        ],
+                        "properties": {
+                            "n": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "freqs": {
+                                "type": "array",
+                                "items": {
+                                    "type": "number",
+                                    "x-place": true
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/SummaryLevelRow"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "SummaryLevelRow": {
+            "type": "object",
+            "required": [
+                "path",
+                "channel",
+                "status",
+                "reason"
+            ],
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "status": {
+                    "enum": [
+                        "ok",
+                        "failed"
+                    ]
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "durationS": {
+                    "type": "number"
+                },
+                "fs": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "calibration": {
+                    "enum": [
+                        "calibrated",
+                        "uncalibrated",
+                        "sourceChanged",
+                        "invalid"
+                    ]
+                },
+                "calibrationReason": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "levelLabel": {
+                    "type": "string"
+                },
+                "leq": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "x-whole": true
+                    }
+                },
+                "bands": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "x-whole": true
+                        }
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "RecordStartPayload": {
             "type": "object",
             "properties": {
@@ -3619,6 +3766,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "summary-stop": {
             "payload": "SummaryStopPayload",
             "result": "SummaryStatusResult"
+        },
+        "summary-rows": {
+            "payload": "SummaryRowsPayload",
+            "result": "SummaryRowsResult"
         }
     },
     "x-requestEnvelopeKeys": [
@@ -3630,7 +3781,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows';
 
 export interface StftOptions {
     nFft: number;
@@ -4382,6 +4533,38 @@ export interface SummaryStatusResult {
     running: boolean;
     stopped: boolean;
     error: string;
+}
+
+export interface SummaryRowsPayload {
+    indexPath: string;
+    calibrations?: {
+    path: string;
+    profile: CalibrationProfile;
+}[];
+}
+
+export interface SummaryRowsResult {
+    weightings: string[];
+    bands: {
+    n: number;
+    freqs: number[];
+}[];
+    rows: SummaryLevelRow[];
+}
+
+export interface SummaryLevelRow {
+    path: string;
+    channel: number;
+    status: "ok" | "failed";
+    reason: string;
+    durationS?: number;
+    fs?: number;
+    calibration?: "calibrated" | "uncalibrated" | "sourceChanged" | "invalid";
+    calibrationReason?: string;
+    unit?: string;
+    levelLabel?: string;
+    leq?: number[];
+    bands?: number[][];
 }
 
 export interface RecordStartPayload {
