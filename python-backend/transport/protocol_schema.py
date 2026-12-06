@@ -1341,8 +1341,9 @@ DEFINITIONS: dict[str, Schema] = {
     },
     # How many of ``files`` have no row yet, a row of another version, a current row, a row that failed and is not
     # tried again; ``missing`` rows are of recordings no longer listed and ``absent`` files are not on disk.
-    # ``secondsPerRow`` is what one row took in the table's last update (null before the first), with ``jobs``
-    # processes: what the host words its estimate from. Nothing is computed.
+    # ``secondsPerRow`` is the seconds of one process one row took in the table's last update (null before the
+    # first) and ``jobs`` the processes an update runs by default: n rows take about n x secondsPerRow /
+    # min(jobs, n), which the host words its estimate from. Nothing is computed.
     "SummaryPlanResult": {
         "type": "object",
         "required": ["new", "changed", "unchanged", "failed", "missing", "absent", "secondsPerRow", "jobs"],

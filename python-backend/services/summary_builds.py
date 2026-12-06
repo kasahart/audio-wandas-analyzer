@@ -38,9 +38,10 @@ class PlanResult(TypedDict):
     missing: int
     #: Files named that are not in the folder any more (not planned).
     absent: int
-    #: Seconds one row took in the last update of this table (wall time over rows, at its number of processes);
-    #: None before the first update.
+    #: Seconds of one process one row took in the last update of this table (its wall time x the processes it
+    #: ran / its rows); None before the first update. An update of n rows takes about n x this / min(jobs, n).
     secondsPerRow: float | None
+    #: Processes an update started without a number of its own computes with.
     jobs: int
 
 
@@ -100,7 +101,8 @@ class _Build:
             "done": self.done,
             "failed": self.failed,
             "running": self.running,
-            "stopped": self.stop.is_set(),
+            # A stop that arrives after the last row stopped nothing: nothing is left for the next update.
+            "stopped": self.stop.is_set() and self.done < self.total,
             "error": self.error,
         }
 
@@ -164,11 +166,12 @@ class SummaryBuilds:
                     build.done += 1
                     build.failed += 0 if ok else 1
 
-                index.build(
-                    root, todo, jobs=min(jobs, max(1, len(todo))), should_stop=build.stop.is_set, on_result=on_result
-                )
+                used = min(jobs, max(1, len(todo)))
+                index.build(root, todo, jobs=used, should_stop=build.stop.is_set, on_result=on_result)
                 if build.done:
-                    index.keep_seconds_per_row((time.monotonic() - started) / build.done)
+                    # In seconds of one process, so that an update with another number of processes or of rows
+                    # can be estimated from it.
+                    index.keep_seconds_per_row((time.monotonic() - started) * used / build.done)
             finally:
                 index.close()
         except Exception as error:  # noqa: BLE001 - told to the host through status; the thread has no caller

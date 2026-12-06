@@ -147,6 +147,7 @@ def test_the_summary_commands_answer_in_their_schemas_on_a_lane_of_their_own(
     status = command_dispatch.COMMANDS["summary-status"](None, {"cmd": "summary-status", **build})  # type: ignore[arg-type]
     stopped = command_dispatch.COMMANDS["summary-stop"](None, {"cmd": "summary-stop", **build})  # type: ignore[arg-type]
 
+    assert stopped["stopped"] is False  # every row was written: a late stop leaves nothing for the next update
     for name, result in (("plan", plan), ("start", started), ("status", status), ("stop", stopped)):
         schema = DEFINITIONS[COMMANDS[f"summary-{name}"]["result"]]
         assert first_violation(schema, result) is None, name

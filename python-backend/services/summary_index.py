@@ -376,7 +376,7 @@ class SummaryIndex:
         self._db.commit()
 
     def seconds_per_row(self) -> float | None:
-        """How long one row took in the last update of this table, or None before the first."""
+        """Seconds of one process one row took in the last update of this table, or None before the first."""
         found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
         return float(found[0]) if found is not None else None
 
