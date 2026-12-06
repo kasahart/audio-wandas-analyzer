@@ -40,6 +40,33 @@ test('notebook loads each track from its report source path', () => {
     assert.equal(load.source[0], 'signal_1 = wd.read("audio/01-x.wav")\nsignal_1.describe()');
 });
 
+test('notebook loads a .wdf with wd.load, and a factor entered is of the values the file gives', () => {
+    const calibrated = (calibrationSource: 'embedded' | 'manual', factor: number) => ({
+        calibrationStatus: 'calibrated' as const, calibrationSource, factor, linearUnit: 'Pa',
+        referenceValue: 0.00002, referenceUnit: 'Pa', levelUnit: 'dB', levelReferenceLabel: 'dB re 20 uPa',
+    });
+    const channel = (label: string, measurement: ReturnType<typeof calibrated>) => ({
+        label, peakAbsolute: 5, fullScale: false, sourceUnit: 'Pa', sourceLevelReferenceLabel: 'dB re 20 uPa', measurement,
+    });
+    const load = (channels: ReportTrack['result']['channels']): string => {
+        const saved = track('REC.WDF', 0);
+        saved.result.channels = channels;
+        saved.result.channelCount = channels?.length ?? 0;
+        const notebook = JSON.parse(buildNotebook([saved])) as { cells: Array<{ id: string; source: string[] }> };
+        return notebook.cells.find(cell => cell.id === 'load-files')!.source[0];
+    };
+    // The file's own calibration: wd.load gives it, nothing is set again (wd.read refuses a .wdf).
+    assert.equal(load([channel('mic', calibrated('embedded', 20))]), 'signal_1 = wd.load("/audio/REC.WDF")\nsignal_1.describe()');
+    // Only the channel a factor was entered for is set, by the file's own factor times the one entered.
+    assert.equal(load([channel('mic', calibrated('manual', 1.05)), channel('ref', calibrated('embedded', 20))]), [
+        'signal_1 = wd.load("/audio/REC.WDF")',
+        'signal_1 = signal_1.with_calibration({',
+        '    0: wd.ChannelCalibration(factor=signal_1.channels[0].calibration.factor * 1.05, unit="Pa", ref=0.00002),',
+        '})',
+        'signal_1.describe()',
+    ].join('\n'));
+});
+
 test('measurements: a source without a full scale reports neither a full-scale peak nor clipping', () => {
     const measurement = {
         calibrationStatus: 'uncalibrated' as const, calibrationSource: 'default' as const, factor: 1, linearUnit: '',

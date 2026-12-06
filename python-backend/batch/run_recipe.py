@@ -1,10 +1,10 @@
 """Run the bundle's wandas Recipe over every recording in targets.csv, outside the Analyzer.
 
 Written by Audio Wandas Analyzer with 「レシピをまとめて書き出す」. Uses only the wandas public API:
-``wandas.read`` reads each recording, ``RecipePlan.load`` the Recipe (a channel's Recipe starts with
-``get_channel``), ``RecipePlan.apply`` runs it, and the output Frame is saved with ``save`` (WDF; read it back
-with ``wandas.load``). One recording that fails does not stop the rest: ``results_index.csv`` says, per
-recording, whether it ran and why not.
+``wandas.read`` reads each recording (``wandas.load`` a .wdf one), ``RecipePlan.load`` the Recipe (a channel's
+Recipe starts with ``get_channel``), ``RecipePlan.apply`` runs it, and the output Frame is saved with ``save``
+(WDF; read it back with ``wandas.load``). One recording that fails does not stop the rest: ``results_index.csv``
+says, per recording, whether it ran and why not.
 
     python run_recipe.py --root /path/to/recordings --out outputs --jobs 4
 """
@@ -54,9 +54,15 @@ def _output_name(relative: str, channel: str) -> str:
     return f"{relative}{f'.ch{channel}' if channel else ''}.wdf"
 
 
+def _read(path: Path):  # noqa: ANN202 - a wandas Frame; wandas is imported only where it is used.
+    """The recording as the Analyzer reads it: a .wdf is a Frame wandas saved whole (``wandas.read`` refuses it)."""
+    import wandas
+
+    return wandas.load(path) if path.suffix.lower() == ".wdf" else wandas.read(path)
+
+
 def run_one(root: str, out: str, row: dict[str, str]) -> dict[str, str]:
     """Runs the row's Recipe on its recording and saves the output; an error is returned, not raised."""
-    import wandas
     from wandas.pipeline import RecipePlan
 
     started = time.perf_counter()
@@ -64,7 +70,7 @@ def run_one(root: str, out: str, row: dict[str, str]) -> dict[str, str]:
     output = Path(out) / _output_name(relative, channel)
     try:
         plan = RecipePlan.load(HERE / row["recipe"])
-        frame = wandas.read(Path(root) / relative)
+        frame = _read(Path(root) / relative)
         result = plan.apply({plan.inputs[0].name: frame})
         output.parent.mkdir(parents=True, exist_ok=True)
         result.save(output, overwrite=True)

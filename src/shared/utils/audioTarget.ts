@@ -22,9 +22,14 @@ export function isSupportedAudioFile(fileName: string): boolean {
     return SUPPORTED_AUDIO_FILE_EXTENSIONS.has(extensionOf(fileName));
 }
 
+/** wandas' own file, which `wd.load` reads and `wd.read` refuses. */
+export function isWdfFile(fileName: string): boolean {
+    return extensionOf(fileName) === WDF_FILE_EXTENSION;
+}
+
 /** A file the VS Code version opens as a recording: an audio file, or a .wdf. */
 export function isDesktopSourceFile(fileName: string): boolean {
-    return isSupportedAudioFile(fileName) || extensionOf(fileName) === WDF_FILE_EXTENSION;
+    return isSupportedAudioFile(fileName) || isWdfFile(fileName);
 }
 
 /** Chromium has no AIFF, AU, CAF, W64 or RF64 decoder and CSV holds samples rather than encoded audio, so the webview plays only these. */
