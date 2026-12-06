@@ -191,6 +191,7 @@ class StubAnswers:
                 measure=stub.get("measure"),
                 measure_exponent=stub.get("measureExponent"),
                 pair=dict(stub["pair"]) if stub.get("pair") else None,
+                peaks=tuple(int(at) for at in stub.get("peaks") or ()),
             )
 
     def answer(self, key: str) -> Answer | SignalAnswer | ImageAnswer | EventsAnswer | ColumnAnswer | None:

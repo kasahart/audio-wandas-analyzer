@@ -57,7 +57,7 @@ function uiSmokeFigureAnswers(message) {
             return;
         }
         answers[entry.key] = { xs: view.xs, values: view.values, kind: view.kind, xScale: view.xScale, quantity: view.quantity, xLimits: view.xLimits || null,
-            x: view.x, unit: view.unit, measure: view.measure, measureExponent: view.measureExponent, pair: view.pair,
+            x: view.x, peaks: view.peaks || null, unit: view.unit, measure: view.measure, measureExponent: view.measureExponent, pair: view.pair,
             signal: !!view.waveform, waveform: view.waveform || null, xSource: view.xSource || null,
             identity: [input.unit || '', input.ref === undefined || input.ref === null ? 1 : Number(input.ref), input.levelReferenceLabel || ''] };
     });

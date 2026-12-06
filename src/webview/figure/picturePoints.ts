@@ -84,7 +84,8 @@ export interface PictureLane {
     readonly bins: PictureBins | null;
     readonly lines: readonly DrawnLine[];
     /** 目安の線 (guide lines): at a place of one axis, drawn and never read (apart from the mark on the point read, 印). */
-    readonly guides: ReadonlyArray<{ readonly axis: 'x' | 'y'; readonly at: number; readonly id?: string; readonly out?: boolean }>;
+    /** A lines lane's mark on a peak is at a point: `up` is its value, `line` the line it is on. */
+    readonly guides: ReadonlyArray<{ readonly axis: 'x' | 'y'; readonly at: number; readonly id?: string; readonly out?: boolean; readonly up?: number; readonly line?: string }>;
     /** A lane that shows a recording as a trigger takes it: the stretches its events used were cut over; null on any other. */
     readonly spans: ReadonlyArray<{ readonly start: number; readonly end: number }> | null;
     /** …and how many of the trigger's events are used, of how many (the service's count). */
@@ -135,7 +136,7 @@ export function pictureOf(reply: FigureDrawResult): Picture | null {
                 columnEdges: lane.image.columnEdges, rowEdges: lane.image.rowEdges, cells: lane.image.cells.map(row => row.map(place)),
             }) : null,
             bins: lane.bins ? { ...lane.bins, counts: lane.bins.counts ?? null, countsPicked: lane.bins.countsPicked ?? null } : null,
-            guides: (lane.guides ?? []).map(guide => ({ axis: guide.axis, at: guide.at, ...(guide.id !== undefined ? { id: guide.id } : {}), ...(guide.out ? { out: true } : {}) })),
+            guides: (lane.guides ?? []).map(guide => ({ axis: guide.axis, at: guide.at, ...(guide.id !== undefined ? { id: guide.id } : {}), ...(guide.out ? { out: true } : {}), ...(guide.up !== undefined ? { up: guide.up } : {}), ...(guide.line !== undefined ? { line: guide.line } : {}) })),
             spans: lane.spans ?? null,
             events: lane.events ?? null,
             lines: lane.lines.map(line => drawnLine({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}), xs: line.xs, values: line.values.map(place), ...(line.edges ? { edges: line.edges } : {}) })),

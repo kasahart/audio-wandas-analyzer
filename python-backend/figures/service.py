@@ -222,6 +222,38 @@ def _selection(raw: object, closed: object = False) -> tuple[float, float, bool]
     return ends.low, ends.high, closed is True
 
 
+#: How many harmonic lines a picked point has: the point's own (1×) and its multiples up to this.
+HARMONICS = 10
+
+
+def _line_guides(
+    lane: LaneSpec, lines: Sequence[LinePlan], answers: Mapping[str, Answer], across: tuple[float, float]
+) -> tuple[Guide, ...]:
+    """目安の線 of a lines lane, over the range ``across`` it shows: a mark on each peak layer 1 found of its lines of
+    one recording (Answer.peaks: nothing is found here), and the harmonic lines the spec asks for, one at each whole
+    multiple of the place they start from, the first HARMONICS of them (none while their line is not drawn)."""
+    low, high = min(across), max(across)
+    guides: list[Guide] = []
+    for plan in lines:
+        answer = answers.get(plan.key) if plan.key is not None else None
+        if answer is None or plan.xs is not answer.xs:
+            continue
+        found = [(float(answer.xs[at]), float(answer.values[at])) for at in answer.peaks]
+        guides.extend(
+            Guide("x", x, f"peak:{plan.id}:{number}", up=y, line=plan.id)
+            for number, (x, y) in enumerate(found, 1)
+            if low <= x <= high
+        )
+    asked = lane.harmonics
+    if asked is not None and any(plan.id == asked.line for plan in lines):
+        guides.extend(
+            Guide("x", asked.at * multiple, f"harmonic:{multiple}", line=asked.line)
+            for multiple in range(1, HARMONICS + 1)
+            if low <= asked.at * multiple <= high
+        )
+    return tuple(guides)
+
+
 def _recording_lanes_together(plans: list[AnyPlan], spec: FigureSpec, ups: Mapping[str, Ends]) -> list[AnyPlan]:
     """The lanes that show recordings' own answers, a lane a recording (the recordings as a trigger takes them; the
     comparison's lines or sounds shown a lane a recording), are looked at together (計算イ), as an image's lanes
@@ -493,6 +525,7 @@ class FigureService:
                     target.x_scale if target is not None else "log",
                     confirmed,
                     tuple(lines),
+                    guides=_line_guides(lane, lines, answers, confirmed.x) if confirmed is not None else (),
                     whole=whole,
                     named=target,
                 )

@@ -604,6 +604,8 @@ export interface UiStrings {
     helpSectionSteps: string;
     helpSectionSymbols: string;
     helpRowResizeKeys: string;
+    helpRowHarmonicsKey: string;
+    helpRowHarmonics: string;
     helpRowStepMenuEnter: string;
     helpEntryRows: string;
     helpEntrySlot: string;
@@ -1450,6 +1452,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpSectionSteps: 'Step bar',
         helpSectionSymbols: 'Symbols and colours',
         helpRowResizeKeys: 'on a focused resize edge: move it (Shift: faster; Home / End: smallest / largest)',
+        helpRowHarmonicsKey: 'Click a line of the cursor spectrum',
+        helpRowHarmonics: 'draw harmonic lines (1× to 10×) from the peak beside the click; click their first line to remove them',
         helpRowStepMenuEnter: 'in ＋\'s filter: add the first operation listed',
         helpEntryRows: 'move between rows',
         helpEntrySlot: 'put the row in a slot',
@@ -1658,7 +1662,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintWheelGestures: 'Wheel: scroll tracks / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll in time',
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
         hintRectZoomDrag: 'Drag: zoom into the box / Alt+Drag: loop region / Shift+Drag: shift track in time',
-        hintSpectrumPlot: 'Drag: zoom into the box / Double-click: reset zoom / ← →: step through frequency bins',
+        hintSpectrumPlot: 'Click: harmonic lines from the peak (again: remove) / Drag: zoom into the box / Double-click: reset zoom / ← →: step through frequency bins',
         hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
         hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
@@ -2284,6 +2288,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpSectionSteps: '手順バー',
         helpSectionSymbols: '記号と色',
         helpRowResizeKeys: 'フォーカスした境界で: 動かす（Shift: 大きく、Home / End: 最小 / 最大）',
+        helpRowHarmonicsKey: 'カーソル位置スペクトルの線をクリック',
+        helpRowHarmonics: 'そばのピークから高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える',
         helpRowStepMenuEnter: '＋ の絞り込みで: 先頭の操作を足す',
         helpEntryRows: '行を移動',
         helpEntrySlot: '行をスロットに入れる',
@@ -2492,7 +2498,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintWheelGestures: 'ホイール: トラックをスクロール / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 時間方向にスクロール',
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
         hintRectZoomDrag: 'ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ループ区間 / Shift+ドラッグ: トラックの時間をずらす',
-        hintSpectrumPlot: 'ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
+        hintSpectrumPlot: 'クリック: ピークから高調波の線 (もう一度で消す) / ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
         hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',

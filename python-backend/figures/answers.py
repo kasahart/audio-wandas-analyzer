@@ -64,6 +64,9 @@ class Answer:
     measure: str | None = None
     measure_exponent: float | None = None
     pair: Mapping[str, Any] | None = None
+    #: The points layer 1 found as peaks (a spectrum's: their places in ``xs``), lowest first: marked on the line,
+    #: and where the screen lets a click start a lane's harmonic lines (spec.py HarmonicsSpec). None is found here.
+    peaks: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
