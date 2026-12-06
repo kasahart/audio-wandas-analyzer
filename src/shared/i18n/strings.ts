@@ -640,6 +640,7 @@ export interface UiStrings {
     calibrationBadgeUncalibratedHint: string;
     calibrationBadgeRawHint: string;
     calibrationBadgePartialHint: string;
+    calibrationBadgeSourceChangedHint: string;
     calibrationFactorLabel: string;
     calibrationButtonLabel: string;
     calibrationButtonTitle: string;
@@ -1516,6 +1517,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
         calibrationBadgePartialHint: 'Some channels use physical calibration',
+        calibrationBadgeSourceChangedHint: 'Calibration of {n} channel(s) not applied: the file\'s content changed since it was calibrated. Calibrate the track again, or use Calibrate all',
         calibrationFactorLabel: 'factor',
         calibrationButtonLabel: 'Cal',
         calibrationButtonTitle: 'Configure per-channel calibration',
@@ -2381,6 +2383,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',
         calibrationBadgePartialHint: '一部のチャンネルのみ物理量に校正済み',
+        calibrationBadgeSourceChangedHint: '{n} チャンネルの校正を当てていません: 校正のあとでファイルの中身が変わりました。トラックで校正し直すか、まとめて校正で入れ直してください',
         calibrationFactorLabel: '係数',
         calibrationButtonLabel: '校正',
         calibrationButtonTitle: 'チャンネルごとの校正を設定',
