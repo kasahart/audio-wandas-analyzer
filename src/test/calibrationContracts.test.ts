@@ -698,3 +698,80 @@ test('the calibration command follows the panel in front, its live results and r
     assert.deepEqual(configured, [{ path: '/a.wav', labels: ['updated'] }, { path: '/b.wav', labels: ['new'] }]);
     panels.dispose();
 });
+
+test('a calibration stored before it named its content is bound to the content an analysis under it read (#901)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    NodeModule._load = function patchedLoad(request: string, parent: unknown, isMain: boolean): unknown {
+        if (request === 'vscode') { return {}; }
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    let calibrationStore: typeof import('../extension/calibrationStore');
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        calibrationStore = require('../extension/calibrationStore');
+    } finally {
+        NodeModule._load = originalLoad;
+    }
+    const filePath = path.resolve('/tmp/bind-legacy.wav');
+    const storageKey = 'audioWandasAnalyzer.calibrationProfiles.v1';
+    const legacy = {
+        schemaVersion: 1 as const,
+        channels: [
+            { channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5 },
+            { channelIndex: 1, expectedLabel: 'ch1', status: 'uncalibrated' as const, source: 'default' as const, factor: 1, unit: '', referenceValue: 1 },
+            { channelIndex: 2, expectedLabel: 'ch2', status: 'calibrated' as const, source: 'manual' as const, factor: 3, unit: 'Pa', referenceValue: 2e-5, sourceContentId: 'sha256:earlier' },
+        ],
+    };
+    const stored: Record<string, unknown> = { [storageKey]: { [filePath]: legacy } };
+    let writes = 0;
+    const store = new calibrationStore.CalibrationStore({
+        workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown): Promise<void> => { writes += 1; stored[key] = value; },
+        },
+    } as unknown as import('vscode').ExtensionContext);
+    const events: unknown[] = [];
+    store.onDidChange(event => { events.push(event); });
+
+    // Another profile than the one stored was applied: nothing is bound (the analysis did not read under it).
+    assert.equal(await store.bindContent(filePath, { ...legacy, channels: legacy.channels.map(channel => ({ ...channel, factor: 9 })) }, 'sha256:now'), false,
+        'Rule: only the profile an analysis applied is bound to what it read (#901). Fix: CalibrationStore.bindContent compares the stored profile to the applied one');
+    assert.equal(writes, 0);
+
+    assert.equal(await store.bindContent(filePath, legacy, 'sha256:now'), true);
+    const bound = store.profile(filePath);
+    assert.deepEqual(bound?.channels.map(channel => channel.sourceContentId), ['sha256:now', undefined, 'sha256:earlier'],
+        'Rule: an unbound calibrated channel takes the content read; an uncalibrated or already bound one keeps what it has (#901). Fix: CalibrationStore.bindContent');
+    assert.deepEqual(bound?.channels.map(channel => channel.factor), [2, 1, 3], 'Fix: CalibrationStore.bindContent changes no value');
+    assert.deepEqual(events, [], 'Rule: binding changes no value, so nothing is analysed again (#901). Fix: CalibrationStore.bindContent must not notify');
+    assert.equal(store.analysisRevision(filePath), 0, 'Fix: CalibrationStore.bindContent must not bump the analysis revision');
+
+    // Bound once: a later analysis (of other content) does not move it.
+    assert.equal(await store.bindContent(filePath, bound, 'sha256:replaced'), false);
+    assert.equal(store.profile(filePath)?.channels[0].sourceContentId, 'sha256:now');
+    assert.equal(writes, 1);
+});
+
+test('an analysis under a stored calibration tells the policy the content it read; one without a calibration does not (#901)', async () => {
+    const { AnalysisClient } = await import('../shared/analysis/analysisClient');
+    const told: Array<[string, unknown, string]> = [];
+    const profile = { schemaVersion: 1 as const, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
+    let current: { calibrationProfile?: typeof profile; analysisRevision: number } = { calibrationProfile: profile, analysisRevision: 4 };
+    class FakeClient extends AnalysisClient {
+        protected async request(): Promise<never> {
+            return { filePath: '/tmp/a.wav', sourceContentId: 'sha256:read' } as never;
+        }
+    }
+    const client = new FakeClient({
+        current: () => current,
+        analysed: async (filePath, applied, contentId) => { told.push([filePath, applied.calibrationProfile, contentId]); },
+    });
+    await client.analyze('/tmp/a.wav', {});
+    current = { analysisRevision: 0 };
+    await client.analyze('/tmp/a.wav', {});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(told, [['/tmp/a.wav', profile, 'sha256:read']],
+        'Rule: the content an analysis read binds the profile it applied (#901). Fix: AnalysisClient.analyzeWithContext calls contextPolicy.analysed after a calibrated analysis');
+});
