@@ -203,12 +203,19 @@ _RECORDING_LANE = frozenset({"<recording>"})
 _LIVE_LANE = frozenset({"<recording-live>"})
 
 
+# The summary table's steps (services/summary_builds.py) run in the order sent, on a lane of their own: counting
+# stats many files and the update itself runs on its own thread, so neither waits for a track's analysis.
+_SUMMARY_LANE = frozenset({"<summary>"})
+
+
 def _lanes_of(command: Command) -> frozenset[str]:
     """The files a request reads; one shared lane for a request without any."""
     if command.get("cmd") == "record-live":
         return _LIVE_LANE
     if str(command.get("cmd", "")).startswith("record-"):
         return _RECORDING_LANE
+    if str(command.get("cmd", "")).startswith("summary-"):
+        return _SUMMARY_LANE
     paths: list[str] = []
     sources = [command, command.get("reference"), *(command.get("responses") or [])]
     for source in sources:

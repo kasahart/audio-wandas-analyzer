@@ -1327,6 +1327,66 @@ DEFINITIONS: dict[str, Schema] = {
             "defaultId": {"type": "string"},
         },
     },
+    # The summary table (services/summary_builds.py). ``indexPath`` is the table's file, ``root`` the folder and
+    # ``files`` the recordings below it (relative paths) the host wants rows of, each for channel ``channel`` (0).
+    "SummaryPlanPayload": {
+        "type": "object",
+        "required": ["indexPath", "root", "files"],
+        "properties": {
+            "indexPath": {"type": "string"},
+            "root": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
+            "channel": {"type": "integer", "minimum": 0},
+        },
+    },
+    # How many of ``files`` have no row yet, a row of another version, a current row, a row that failed and is not
+    # tried again; ``missing`` rows are of recordings no longer listed and ``absent`` files are not on disk.
+    # ``secondsPerRow`` is what one row took in the table's last update (null before the first), with ``jobs``
+    # processes: what the host words its estimate from. Nothing is computed.
+    "SummaryPlanResult": {
+        "type": "object",
+        "required": ["new", "changed", "unchanged", "failed", "missing", "absent", "secondsPerRow", "jobs"],
+        "properties": {
+            "new": {"type": "integer", "minimum": 0},
+            "changed": {"type": "integer", "minimum": 0},
+            "unchanged": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "missing": {"type": "integer", "minimum": 0},
+            "absent": {"type": "integer", "minimum": 0},
+            "secondsPerRow": {"anyOf": [_NUMBER, _NULL]},
+            "jobs": {"type": "integer", "minimum": 1},
+        },
+    },
+    # Computes the new and changed rows of the plan on a thread of the backend's own and returns at once.
+    "SummaryStartPayload": {
+        "type": "object",
+        "required": ["indexPath", "root", "files"],
+        "properties": {
+            "indexPath": {"type": "string"},
+            "root": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
+            "channel": {"type": "integer", "minimum": 0},
+            "jobs": {"type": "integer", "minimum": 1},
+        },
+    },
+    "SummaryStatusPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
+    # Asks the update to end after the rows being computed; the rows written stay.
+    "SummaryStopPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
+    # ``done`` of ``total`` rows are written, ``failed`` of them as failed rows. ``running`` false: the update has
+    # ended (all done, stopped, or ``error`` says why the table could not be written).
+    "SummaryStatusResult": {
+        "type": "object",
+        "required": ["buildId", "total", "done", "failed", "running", "stopped", "error"],
+        "properties": {
+            "buildId": {"type": "string"},
+            "total": {"type": "integer", "minimum": 0},
+            "done": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "running": {"type": "boolean"},
+            "stopped": {"type": "boolean"},
+            "error": {"type": "string"},
+        },
+    },
     "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
     "RecordStartResult": {
         "type": "object",
@@ -1447,6 +1507,10 @@ COMMANDS: dict[str, dict[str, str]] = {
     "record-stop": {"payload": "RecordStopPayload", "result": "RecordStopResult"},
     "record-cancel": {"payload": "RecordCancelPayload", "result": "RecordCancelResult"},
     "record-live": {"payload": "RecordLivePayload", "result": "RecordLiveResult"},
+    "summary-plan": {"payload": "SummaryPlanPayload", "result": "SummaryPlanResult"},
+    "summary-start": {"payload": "SummaryStartPayload", "result": "SummaryStatusResult"},
+    "summary-status": {"payload": "SummaryStatusPayload", "result": "SummaryStatusResult"},
+    "summary-stop": {"payload": "SummaryStopPayload", "result": "SummaryStatusResult"},
 }
 
 

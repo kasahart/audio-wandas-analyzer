@@ -1,0 +1,193 @@
+"""Updating the summary table from the host: count what a folder needs, then compute it while the host watches.
+
+Behind the ``summary-*`` commands. Nothing is computed until the host says so: ``plan`` only compares the files it
+is handed with the table (``SummaryIndex.plan``) and says how many recordings are new, changed, unchanged, failed
+before or gone, with how long the rows to compute took per row the last time. ``start`` computes them on a thread
+of its own ("awa-summary"), several recordings at a time in processes of their own, and returns at once; the host
+asks ``status`` for the count so far and may ``stop``. Every row is written as soon as it is done, so a stopped or
+crashed update keeps them and the next plan asks only for the rest.
+
+One update at a time: a second ``start`` while one runs is refused, since two writers of one table would each
+compute what the other already has.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TypedDict
+
+from services.analysis_engine import file_version
+from services.backend_errors import InputError
+from services.summary_index import Plan, SummaryIndex, Target
+
+#: Processes an update computes with unless the host names a number: half the cores, so the screen stays usable.
+DEFAULT_JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))
+
+
+class PlanResult(TypedDict):
+    new: int
+    changed: int
+    unchanged: int
+    failed: int
+    missing: int
+    #: Files named that are not in the folder any more (not planned).
+    absent: int
+    #: Seconds one row took in the last update of this table (wall time over rows, at its number of processes);
+    #: None before the first update.
+    secondsPerRow: float | None
+    jobs: int
+
+
+class Status(TypedDict):
+    buildId: str
+    total: int
+    done: int
+    #: Rows written as failed (unreadable, or changed while read) in this update.
+    failed: int
+    running: bool
+    stopped: bool
+    #: Why the update itself ended early (the table could not be written); "" otherwise.
+    error: str
+
+
+def targets_of(root: str | Path, files: Sequence[str], channel: int) -> tuple[list[Target], int]:
+    """The files as the folder holds them now, and how many of them are not there."""
+    base = Path(root)
+    targets: list[Target] = []
+    absent = 0
+    for name in files:
+        if Path(name).is_absolute() or ".." in Path(name).parts:
+            raise InputError(f"A summary names files below its folder, not {name!r}")
+        try:
+            stat = (base / name).stat()
+        except OSError:
+            absent += 1
+            continue
+        targets.append(Target(name, channel, file_version(stat)))
+    return targets, absent
+
+
+@dataclass
+class _Build:
+    build_id: str
+    total: int
+    done: int = 0
+    failed: int = 0
+    running: bool = True
+    error: str = ""
+    stop: threading.Event = field(default_factory=threading.Event)
+
+    def status(self) -> Status:
+        return {
+            "buildId": self.build_id,
+            "total": self.total,
+            "done": self.done,
+            "failed": self.failed,
+            "running": self.running,
+            "stopped": self.stop.is_set(),
+            "error": self.error,
+        }
+
+
+class SummaryBuilds:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._build: _Build | None = None
+        self._thread: threading.Thread | None = None
+
+    def plan(self, index_path: str, root: str, files: Sequence[str], channel: int = 0) -> PlanResult:
+        targets, absent = targets_of(root, files, channel)
+        index = SummaryIndex(index_path)
+        try:
+            plan = index.plan(targets)
+            seconds = index.seconds_per_row()
+        finally:
+            index.close()
+        return {
+            "new": len(plan.new),
+            "changed": len(plan.changed),
+            "unchanged": plan.unchanged,
+            "failed": plan.failed,
+            "missing": plan.missing,
+            "absent": absent,
+            "secondsPerRow": seconds,
+            "jobs": DEFAULT_JOBS,
+        }
+
+    def start(
+        self, index_path: str, root: str, files: Sequence[str], channel: int = 0, jobs: int | None = None
+    ) -> Status:
+        targets, _absent = targets_of(root, files, channel)
+        with self._lock:
+            if self._build is not None and self._build.running:
+                raise InputError("The summary is already being updated")
+            index = SummaryIndex(index_path)
+            try:
+                plan: Plan = index.plan(targets)
+            finally:
+                index.close()
+            build = _Build(uuid.uuid4().hex, len(plan.todo))
+            self._build = build
+            self._thread = threading.Thread(
+                target=self._run,
+                args=(build, index_path, root, plan.todo, jobs or DEFAULT_JOBS),
+                name="awa-summary",
+                daemon=True,
+            )
+            self._thread.start()
+            return build.status()
+
+    def _run(self, build: _Build, index_path: str, root: str, todo: list[Target], jobs: int) -> None:
+        started = time.monotonic()
+        try:
+            # Opened here: a SQLite connection belongs to the thread that made it.
+            index = SummaryIndex(index_path)
+            try:
+
+                def on_result(_target: Target, ok: bool) -> None:
+                    build.done += 1
+                    build.failed += 0 if ok else 1
+
+                index.build(
+                    root, todo, jobs=min(jobs, max(1, len(todo))), should_stop=build.stop.is_set, on_result=on_result
+                )
+                if build.done:
+                    index.keep_seconds_per_row((time.monotonic() - started) / build.done)
+            finally:
+                index.close()
+        except Exception as error:  # noqa: BLE001 - told to the host through status; the thread has no caller
+            build.error = f"{type(error).__name__}: {error}".splitlines()[0]
+        finally:
+            build.running = False
+
+    def _named(self, build_id: str) -> _Build:
+        build = self._build
+        if build is None or build.build_id != build_id:
+            raise InputError("That summary update is not this backend's")
+        return build
+
+    def status(self, build_id: str) -> Status:
+        return self._named(build_id).status()
+
+    def stop(self, build_id: str) -> Status:
+        build = self._named(build_id)
+        build.stop.set()
+        return build.status()
+
+    def wait(self, timeout: float | None = None) -> None:
+        """For tests: until the update's thread has ended."""
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+
+BUILDS = SummaryBuilds()
+
+
+def builds() -> SummaryBuilds:
+    return BUILDS

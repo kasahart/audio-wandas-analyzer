@@ -320,6 +320,7 @@ class SummaryIndex:
         jobs: int = 1,
         should_stop: Callable[[], bool] = lambda: False,
         on_row: Callable[[int, int], None] = lambda done, total: None,
+        on_result: Callable[[Target, bool], None] = lambda target, ok: None,
     ) -> int:
         """Computes ``targets`` (``jobs`` processes at a time) and writes each row when it is done.
 
@@ -331,8 +332,10 @@ class SummaryIndex:
             for target in targets:
                 if should_stop():
                     break
-                self._write(*_summarize_task(root_text, target, self._definition))
+                done_target, summary, reason = _summarize_task(root_text, target, self._definition)
+                self._write(done_target, summary, reason)
                 written += 1
+                on_result(done_target, summary is not None)
                 on_row(written, len(targets))
             return written
         # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
@@ -346,8 +349,10 @@ class SummaryIndex:
                     break
                 done, pending = wait(pending, return_when=FIRST_COMPLETED)
                 for future in done:
-                    self._write(*future.result())
+                    done_target, summary, reason = future.result()
+                    self._write(done_target, summary, reason)
                     written += 1
+                    on_result(done_target, summary is not None)
                     on_row(written, len(targets))
                 if should_stop():
                     queue.clear()
@@ -368,6 +373,15 @@ class SummaryIndex:
                 wd.__version__,
             ),
         )
+        self._db.commit()
+
+    def seconds_per_row(self) -> float | None:
+        """How long one row took in the last update of this table, or None before the first."""
+        found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
+        return float(found[0]) if found is not None else None
+
+    def keep_seconds_per_row(self, seconds: float) -> None:
+        self._db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', ?)", (repr(float(seconds)),))
         self._db.commit()
 
     def rows(self) -> list[Row]:
