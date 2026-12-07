@@ -6,6 +6,7 @@ import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
 import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
 import { createTrendPanel, estimateText, planText, trendNotes } from '../webview/runtime/trendPanel';
 import { figurePage } from './helpers/figureStandIn';
+import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
 import { trendLanes, trendSpec } from '../webview/screens/trendFigure';
 
@@ -193,5 +194,25 @@ test('channels past the own colours are told apart by their line: the same colou
     assert.equal(new Set(marks).size, 6, RULE);
     assert.equal(items[0].style.color, items[4].style.color);
     assert.deepEqual(items.map(item => item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line), ['solid', 'solid', 'solid', 'solid', 'dashed', 'dashed'], RULE);
+    p.trend.dispose();
+});
+
+test('a theme switched while the trend is shown gives the legend and the lines the new theme\'s own colours, with nothing read again', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1'), line('A', false, 'a2', 3)] } });
+    const legend = (): string[] => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => item.style.color);
+    const dark = legend();
+    const asked = p.asked.length;
+    try {
+        useLightRoleColors(true);
+        p.trend.themeChanged();
+        const light = legend();
+        assert.equal(light.length, 2);
+        assert.ok(light.every((colour, index) => colour !== dark[index]), 'Rule: docs/display-rules.md R5 (明るいテーマでは明るい背景用の色). Fix: src/webview/runtime/trendPanel.ts themeChanged');
+        assert.equal(p.asked.length, asked, 'the theme asks the host for nothing');
+    } finally {
+        useLightRoleColors(false);
+    }
     p.trend.dispose();
 });
