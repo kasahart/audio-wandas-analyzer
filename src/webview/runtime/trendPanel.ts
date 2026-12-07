@@ -22,6 +22,8 @@ const LANE_PX = 150, MIN_WIDTH = 320;
 export interface TrendPanelDeps {
     document: Document;
     window: Pick<Window, 'setTimeout' | 'clearTimeout'>;
+    /** Tells the panel when its room across changes (the window, the side bar): the Figure follows it. Absent: the Figure keeps the width it was drawn at. */
+    ResizeObserver?: typeof ResizeObserver;
     /** The folder table's screen (entryTableHtml.ts): its trend chip, and the panel's place in it. */
     screen: HTMLElement;
     strings: UiStrings;
@@ -118,9 +120,13 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         update.hidden = updating;
         stop.hidden = !updating || starting;
     };
+    const width = (): number => Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH);
     const draw = (lines: readonly TrendLine[]): void => {
-        figure.show(lines, Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH), LANE_PX);
+        figure.show(lines, width(), LANE_PX);
     };
+    // The box is as wide as the screen lets it be whatever is in it: its width is the room the Figure has.
+    const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => { if (open) figure.widen(width()); }) : null;
+    observer?.observe(box);
     const fail = (error: unknown): void => {
         say(error instanceof Error ? error.message : String(error));
         update.disabled = false;
@@ -240,6 +246,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         inspect: () => ({ state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, figure: figure.inspect() }),
         dispose() {
             screen.removeEventListener('click', onClick);
+            observer?.disconnect();
             if (timer !== undefined) window.clearTimeout(timer);
             figure.dispose();
         },
