@@ -340,9 +340,11 @@ def test_a_table_of_the_schema_that_held_one_channel_is_emptied_so_every_channel
     index.build(tmp_path, [_target(tmp_path, "a.wav")])
     index._db.execute("DELETE FROM rows WHERE channel > 0")
     index._db.execute("UPDATE meta SET value = '3' WHERE key = 'schema'")
+    index._db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', '0.5')")
     index._db.commit()
     index.close()
 
     reopened = SummaryIndex(tmp_path / "summary.sqlite")
     assert reopened.rows() == []
+    assert reopened.seconds_per_row() is None  # timed for one channel: no estimate until an update times a recording
     assert [t.path for t in reopened.plan([_target(tmp_path, "a.wav")]).new] == ["a.wav"]

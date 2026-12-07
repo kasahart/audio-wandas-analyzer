@@ -330,6 +330,8 @@ class SummaryIndex:
             # Schema 3 held one channel of each recording. The table only keeps what the recordings answer: its rows
             # are dropped and the next update reads every channel.
             self._db.execute("DELETE FROM rows")
+            # Timed when a row was one channel: a recording of several channels takes about that many times longer.
+            self._db.execute("DELETE FROM meta WHERE key = 'seconds_per_row'")
             self._db.execute("UPDATE meta SET value = ? WHERE key = 'schema'", (str(SCHEMA_VERSION),))
             self._db.commit()
         elif found[0] != str(SCHEMA_VERSION):
@@ -434,7 +436,7 @@ class SummaryIndex:
         self._db.commit()
 
     def seconds_per_row(self) -> float | None:
-        """Seconds of one process one row took in the last update of this table, or None before the first."""
+        """Seconds of one process one recording (all its channels) took in the last update; None before one."""
         found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
         return float(found[0]) if found is not None else None
 

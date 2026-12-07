@@ -51,8 +51,8 @@ class TrendExample(TypedDict):
 
 class Trend(TypedDict):
     lines: list[TrendLine]
-    #: Rows of the table (one per recording and channel), and how many RECORDINGS have a failed row, no time in the
-    #: name, a silent channel: a recording of two channels is counted once.
+    #: Rows of the table (one per recording and channel), and how many RECORDINGS: failed (no channel has answers,
+    #: as a plan counts them), have no time in the name, have a silent channel. A recording is counted once.
     rows: int
     failed: int
     untimed: int
@@ -93,10 +93,12 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
     groups: dict[tuple[int, str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str]]] = {}
     answer["rows"] = len(stored)
     counted: dict[str, set[str]] = {name: set() for name in ("failed", "untimed", "silent", "sourceChanged", "invalid")}
+    answered = {row["path"] for row in stored if row["summary"] is not None and row["status"] == "ok"}
     for row in stored:
         summary = row["summary"]
         if summary is None or row["status"] != "ok":
-            counted["failed"].add(row["path"])
+            if row["path"] not in answered:
+                counted["failed"].add(row["path"])
             continue
         calibration, state, _why = resolved_calibration(summary, row["channel"], calibrations.get(row["path"]))
         if state in ("sourceChanged", "invalid"):

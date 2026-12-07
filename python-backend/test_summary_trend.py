@@ -186,7 +186,8 @@ def test_what_the_trend_leaves_out_is_counted_in_recordings_not_in_their_channel
     tone = np.random.default_rng(1).uniform(-1.0, 1.0, size=8000)
     for name in ("m_20260301.wav", "m_20260302.wav", "no_time.wav"):
         sf.write(tmp_path / name, np.stack([0.5 * tone, 0.01 * tone], axis=1), 8000, subtype="PCM_16")
-    sf.write(tmp_path / "m_20260303.wav", np.zeros((8000, 2)), 8000, subtype="PCM_16")
+    # One silent channel beside one with sound: the recording is said, and its other channel is drawn.
+    sf.write(tmp_path / "m_20260303.wav", np.stack([0.5 * tone, 0.0 * tone], axis=1), 8000, subtype="PCM_16")
     (tmp_path / "m_20260304.wav").write_bytes(b"not audio")
     names = ["m_20260301.wav", "m_20260302.wav", "m_20260303.wav", "m_20260304.wav", "no_time.wav"]
     index_path = str(tmp_path / "summary.sqlite")
@@ -197,6 +198,7 @@ def test_what_the_trend_leaves_out_is_counted_in_recordings_not_in_their_channel
     made = trend(index_path, {})
 
     assert (made["rows"], made["failed"], made["untimed"], made["silent"]) == (9, 1, 1, 1)
+    assert [(line["channel"], line["count"]) for line in made["lines"] if line["weighting"] == "A"] == [(0, 3), (1, 2)]
     assert [example["path"] for example in made["examples"]] == ["m_20260301.wav", "m_20260302.wav", "m_20260303.wav"]
 
 

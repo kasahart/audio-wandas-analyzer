@@ -38,8 +38,9 @@ class PlanResult(TypedDict):
     missing: int
     #: Files named that are not in the folder any more (not planned).
     absent: int
-    #: Seconds of one process one row took in the last update of this table (its wall time x the processes it
-    #: ran / its rows); None before the first update. An update of n rows takes about n x this / min(jobs, n).
+    #: Seconds of one process one recording (all its channels) took in the table's last update (its wall time x
+    #: the processes it ran / its recordings); None before the first update. An update of n recordings takes about
+    #: n x this / min(jobs, n).
     secondsPerRow: float | None
     #: Processes an update started without a number of its own computes with.
     jobs: int
