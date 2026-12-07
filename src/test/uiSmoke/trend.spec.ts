@@ -92,6 +92,15 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(notes).toContainText(STR.trendNoteUntimed.replace('{n}', '1'));
     await expect(notes).toContainText(STR.trendExample.replace('{name}', 'line2/m_20260304_120000.wav').replace('{time}', '2026-03-04 12:00:00'));
 
+    // The window made narrower, then wider: the Figure is as wide as the room the panel has.
+    const widths = async (): Promise<[number, number]> => [Math.round((await page.locator(FIGURE).boundingBox())!.width), await page.locator('[data-trend-figure]').evaluate(host => host.clientWidth)];
+    expect((([figureWide, room]) => figureWide - room)(await widths()), 'Fix: src/webview/runtime/trendPanel.ts draw() — the Figure first drawn is as wide as its place, not as the box with its padding').toBe(0);
+    for (const viewport of [900, 1400]) {
+        await page.setViewportSize({ width: viewport, height: 900 });
+        await expect.poll(async () => { const [figureWide, room] = await widths(); return figureWide - room; }, { message: `Fix: src/webview/runtime/trendPanel.ts (its ResizeObserver) — the Figure follows a ${viewport} px window` }).toBe(0);
+    }
+    expect((await seen(page)).lanes.length, 'the lanes are still drawn after the resize').toBe(2);
+
     // The chip again: the table is back.
     await chip.click();
     await expect(page.locator('[data-trend]')).toBeHidden();
