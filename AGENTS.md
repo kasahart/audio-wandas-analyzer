@@ -219,7 +219,7 @@ Every browser layer runs in a pinned locale, never the machine's: headless Chrom
 5. **No comments restating what the code does.** No multi-paragraph docstrings. No "added for issue #X" notes.
 6. **Don't add fallback/error handling for impossible cases.** Validate at boundaries (user input, IPC payloads), trust internal code.
 7. **Don't bypass quality gates**: never use `--no-verify`, `--no-gpg-sign`, `git push --force` to main, or `pytest --noconftest` to silence a failure. Diagnose the root cause.
-8. **Review follows the change, not a count.** A pull request gets an independent review when it opens (`@codex review`, and a second reviewer where one is set up). After fixes that change behaviour, ask again: once more for a fix of a blocking finding or a merge that changed code paths, and again until a round finds nothing blocking. A fix of a nit, a wording change, or a merge with no conflict in changed code needs no new round. A review tells of the commit it read: say in the PR which commit each round read and what was done about each finding.
+8. **Review follows the change, not a count.** A pull request gets an independent review when it opens (`@codex review`; the Claude review of `.github/workflows/claude-code-review.yml` runs by itself then, and only then; another reviewer where one is set up). After fixes that change behaviour, ask again with a PR comment (`@codex review`, `@claude review`): once more for a fix of a blocking finding or a merge that changed code paths, and again until a round finds nothing blocking. A fix of a nit, a wording change, or a merge with no conflict in changed code needs no new round. A review tells of the commit it read: say in the PR which commit each round read and what was done about each finding.
 
 ---
 
