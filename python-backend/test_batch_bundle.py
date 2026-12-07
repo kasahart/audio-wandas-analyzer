@@ -106,6 +106,26 @@ def test_an_exported_bundle_runs_its_recipe_over_its_targets_and_the_outputs_loa
     assert 3000 < peak < 3300
 
 
+def test_a_wdf_recording_is_read_as_the_analyzer_reads_it(tmp_path: Path) -> None:
+    # wandas.read refuses a .wdf ("WDF files are loaded with wd.load()"): the runner loads it, calibration and all.
+    spec = importlib.util.spec_from_file_location("run_recipe", REPO / "python-backend" / "batch" / "run_recipe.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    rate = 16000
+    sf.write(tmp_path / "a.wav", 0.25 * np.sin(2 * np.pi * 1000 * np.arange(rate) / rate), rate, subtype="FLOAT")
+    pascal = wd.ChannelCalibration(factor=20.0, unit="Pa", ref=2e-5)
+    wd.read(tmp_path / "a.wav").with_calibration({0: pascal}).save(tmp_path / "rec.wdf")
+    # The extension as some recorders and file systems write it.
+    (tmp_path / "rec.wdf").rename(tmp_path / "REC.WDF")
+
+    frame = module._read(tmp_path / "REC.WDF")
+
+    assert frame.channels[0].calibration.unit == "Pa"
+    assert np.isclose(float(np.max(np.abs(np.asarray(frame.data)))), 5.0, rtol=1e-6)
+    assert module._read(tmp_path / "a.wav").channels[0].calibration.unit == "FS"
+
+
 def test_outputs_keep_the_recordings_path_and_extension_so_no_two_share_one() -> None:
     spec = importlib.util.spec_from_file_location("run_recipe", REPO / "python-backend" / "batch" / "run_recipe.py")
     assert spec and spec.loader

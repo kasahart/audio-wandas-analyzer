@@ -56,6 +56,37 @@ def source_dtype(source: str | Path | bytes, file_type: str | None = None) -> np
     return FLOAT32 if subtype in _FLOAT32_EXACT_SUBTYPES else FLOAT64
 
 
+#: wandas' own file format: a Frame saved whole, with its units, calibration and history (``Frame.save``).
+WDF_SUFFIX = ".wdf"
+
+
+def load_wdf(path: Path) -> wd.ChannelFrame:
+    """The time signal a .wdf holds, with the calibration saved in it. Refused when the file holds another kind of
+    Frame (a spectrum, a spectrogram), or when the packages wandas reads WDF with are not installed."""
+    try:
+        frame = wd.load(path)
+    except ImportError as error:
+        raise UnreadableFileError(
+            f'Reading {path.name} needs the WDF packages: pip install "wandas[io]" in the Python environment'
+            " the Analyzer uses"
+        ) from error
+    if not isinstance(frame, wd.ChannelFrame):
+        raise UnreadableFileError(
+            f"{path.name} holds a {type(frame).__name__}, not a time signal (ChannelFrame): only a time signal"
+            " is shown as a track"
+        )
+    return frame
+
+
+def read_source(path: Path) -> wd.ChannelFrame:
+    """A recording read whole as the Analyzer reads it, not kept: a .wdf with ``load_wdf``, any other source with
+    ``wd.read`` in the dtype that holds its samples exactly. For the readers of many files (a folder's summary, the
+    survey before Calibrate all); a track is read and kept by ``AnalysisEngine.get_file``."""
+    if path.suffix.lower() == WDF_SUFFIX:
+        return load_wdf(path)
+    return wd.read(path, dtype=source_dtype(path))
+
+
 def compute_spectrogram(frame: wd.ChannelFrame, n_fft: int, hop_length: int, window: str) -> wd.SpectrogramFrame:
     # Auto display sampling can leave gaps between windows on long desktop files; Wandas then computes only the
     # kept frames, at their physical centres, rather than a dense STFT whose frames would be discarded.
@@ -175,8 +206,16 @@ class AnalysisEngine:
                     self._files.move_to_end(path)
                     return cached
             try:
-                dtype = source_dtype(path)
-                frame = wd.read(path, dtype=dtype).cache()
+                if path.suffix.lower() == WDF_SUFFIX:
+                    frame = load_wdf(path).cache()
+                    # Counted at float64, the widest a .wdf holds its samples in: the cache never undercounts it.
+                    dtype = FLOAT64
+                else:
+                    dtype = source_dtype(path)
+                    frame = wd.read(path, dtype=dtype).cache()
+            except UnreadableFileError:
+                # load_wdf's own words (what the file holds, the install line): said once, as they are.
+                raise
             except sf.LibsndfileError as error:
                 raise UnreadableFileError(f"Unable to read audio: {error.error_string}") from error
             except (OSError, RuntimeError, ValueError) as error:

@@ -69,11 +69,13 @@ class ResolvedCalibrationProfile:
         return all(channel.status == "uncalibrated" for channel in self.channels)
 
     def apply(self, frame: wd.ChannelFrame) -> wd.ChannelFrame:
-        if self.is_identity:
-            return frame
-        return frame.with_calibration(
-            {channel.channel_index: channel.to_wandas() for channel in self.channels if channel.status == "calibrated"}
-        )
+        # An embedded calibration is the frame's own (a .wdf holds it): the frame already carries it.
+        entered: dict[str | int, float | wd.ChannelCalibration] = {
+            channel.channel_index: _entered_on(frame, channel)
+            for channel in self.channels
+            if channel.status == "calibrated" and channel.source != "embedded"
+        }
+        return frame.with_calibration(entered) if entered else frame
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -113,6 +115,59 @@ def _uncalibrated_channel(
         reference_value=float(calibration.ref),
         source_changed=source_changed,
     )
+
+
+#: The units wandas gives a source read without a calibration: an audio file's full scale, a CSV's unnamed input unit.
+_UNCALIBRATED_UNITS = frozenset({"FS", ""})
+
+
+def has_embedded_calibration(frame: wd.ChannelFrame, index: int) -> bool:
+    """Whether the frame as read already holds a calibration of the channel: a .wdf saved from a calibrated frame
+    does (its unit, factor and reference are in the file), an audio file or a CSV does not."""
+    calibration = frame.channels[index].calibration
+    return (
+        str(calibration.unit) not in _UNCALIBRATED_UNITS
+        or float(calibration.factor) != 1.0
+        or float(calibration.ref) != 1.0
+    )
+
+
+def _own_channel(
+    frame: wd.ChannelFrame,
+    index: int,
+    label: str,
+    *,
+    source_changed: bool = False,
+) -> ResolvedChannelCalibration:
+    """The channel as the file gives it, with no calibration entered: the file's own calibration where it holds one
+    (``embedded``), else uncalibrated."""
+    channel = _uncalibrated_channel(frame, index, label, source_changed=source_changed)
+    if not has_embedded_calibration(frame, index):
+        return channel
+    return ResolvedChannelCalibration(
+        channel_index=index,
+        expected_label=label,
+        status="calibrated",
+        source="embedded",
+        factor=channel.factor,
+        unit=channel.unit,
+        reference_value=channel.reference_value,
+        source_changed=source_changed,
+    )
+
+
+def _entered_on(frame: wd.ChannelFrame, channel: ResolvedChannelCalibration) -> wd.ChannelCalibration:
+    """The calibration entered for a channel, as wandas takes it for ``frame``.
+
+    The factor entered is of the values the file gives (the samples the app shows and checks the factor against):
+    physical value = the file's value x the factor. wandas' ``with_calibration`` replaces a frame's factor, which for
+    a .wdf that still holds its own (not yet applied by an operation) is the factor of its stored samples: the two
+    are multiplied, so a factor entered means the same for every file, however it was saved."""
+    entered = channel.to_wandas()
+    own = float(frame.channels[channel.channel_index].calibration.factor)
+    if own == 1.0:
+        return entered
+    return wd.ChannelCalibration(factor=own * channel.factor, unit=channel.unit, ref=channel.reference_value)
 
 
 def safe_factor_range(source_peak: float) -> tuple[float, float]:
@@ -233,7 +288,8 @@ def _resolve_entry(
     if source not in _ALLOWED_SOURCES:
         raise InputError(f"Unsupported calibration source: {source!r}")
 
-    if status == "uncalibrated":
+    if status == "uncalibrated" or source == "embedded":
+        # The file's own: an embedded calibration is read from the file every time, never from the stored profile.
         return uncalibrated(index, expected_label, False)
     confirmed_for = raw.get("sourceContentId")
     if confirmed_for is not None and not isinstance(confirmed_for, str):
@@ -297,14 +353,23 @@ def resolve_channel_from_summary(
     row holds every channel's name and peak, the summarized channel's unit and reference as read, and the content
     the row is of. Every entry is checked, so a profile an analysis of the file refuses is refused here with the same
     error; only ``channel``'s answer is returned (the other channels' units as read are not in the row).
+
+    A channel with no calibration entered whose unit or reference as read is a physical one (a .wdf's own
+    calibration) is ``embedded``, as ``resolve_calibration_profile`` answers it. Its factor here is 1: the row's
+    values are as read, the file's own factor already in them, and the row does not keep that factor. (A .wdf whose
+    own calibration is a factor alone, in "FS" with reference 1, cannot be told from the row and is uncalibrated
+    here; its values are the same either way.)
     """
+    own_is_embedded = unit not in _UNCALIBRATED_UNITS or float(reference_value) != 1.0
 
     def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
+        # Only ``channel``'s unit and reference are in the row: the other channels' answers are not returned.
+        embedded = own_is_embedded and index == channel
         return ResolvedChannelCalibration(
             channel_index=index,
             expected_label=label,
-            status="uncalibrated",
-            source="default",
+            status="calibrated" if embedded else "uncalibrated",
+            source="embedded" if embedded else "default",
             factor=1.0,
             unit=unit,
             reference_value=reference_value,
@@ -332,10 +397,14 @@ def resolve_calibration_profile(
     file's bytes). When the file read holds other content (``source_content_id``), that channel is uncalibrated and
     marked ``source_changed``: its factor was measured for other sound. The file's name, times and permissions are
     not part of it. A channel without a ``sourceContentId`` (stored before it was kept) applies.
+
+    A channel with no calibration entered is as the file gives it: uncalibrated for an audio file or a CSV, and the
+    file's own calibration (``source`` "embedded") for a .wdf that holds one. A factor entered is of the values the
+    file gives, the file's own calibration included (``_entered_on``).
     """
     labels = [str(label) for label in frame.labels]
     if payload is None:
-        channels = tuple(_uncalibrated_channel(frame, index, label) for index, label in enumerate(labels))
+        channels = tuple(_own_channel(frame, index, label) for index, label in enumerate(labels))
         normalized = {"schemaVersion": 1, "channels": [channel.to_dict() for channel in channels]}
         return ResolvedCalibrationProfile(1, channels, _signature(normalized))
 
@@ -344,10 +413,10 @@ def resolve_calibration_profile(
         source_peaks if source_peaks is not None and len(source_peaks) == len(labels) else source_channel_peaks(frame)
     )
 
-    def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
-        return _uncalibrated_channel(frame, index, label, source_changed=source_changed)
+    def own(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
+        return _own_channel(frame, index, label, source_changed=source_changed)
 
-    resolved_by_index = _resolve_entries(raw_channels, labels, peaks, uncalibrated, source_content_id)
+    resolved_by_index = _resolve_entries(raw_channels, labels, peaks, own, source_content_id)
     channels = tuple(resolved_by_index[index] for index in range(len(labels)))
     normalized = {"schemaVersion": 1, "channels": [channel.to_dict() for channel in channels]}
     return ResolvedCalibrationProfile(1, channels, _signature(normalized))

@@ -3098,7 +3098,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                             "label",
                             "peak",
                             "factorMin",
-                            "factorMax"
+                            "factorMax",
+                            "embedded"
                         ],
                         "properties": {
                             "label": {
@@ -3112,6 +3113,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                             },
                             "factorMax": {
                                 "type": "number"
+                            },
+                            "embedded": {
+                                "type": "boolean"
                             }
                         },
                         "additionalProperties": false
@@ -4656,6 +4660,7 @@ export interface CalibrationSurveyResult {
     peak: number;
     factorMin: number;
     factorMax: number;
+    embedded: boolean;
 }[];
 }
 
