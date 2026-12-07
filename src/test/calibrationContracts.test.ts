@@ -356,10 +356,10 @@ test('a 2-channel recording replaced and confirmed again on channel 1: the store
     const why = (step: { step: string }) => `Rule: the store follows calibration-replace-2ch.json at "${step.step}" (#901). Fix: CalibrationStore.contentRead / configureTrack`;
 
     // The analysis of the old content under the stored profile binds it.
-    await store.contentRead(filePath, store.profile(filePath)!, contents[stored0.onDisk]);
+    await store.contentRead(filePath, store.profile(filePath), contents[stored0.onDisk]);
     assert.deepEqual(store.profile(filePath), named(bound.profile), why(bound));
     // The file replaced and analysed again: nothing is bound anew, and the folder table says uncalibrated.
-    await store.contentRead(filePath, store.profile(filePath)!, contents[replaced.onDisk]);
+    await store.contentRead(filePath, store.profile(filePath), contents[replaced.onDisk]);
     assert.deepEqual(store.profile(filePath), named(replaced.profile), why(replaced));
     assert.equal(store.applies(filePath), false);
     // Channel 1 confirmed again from the track (the backend's answer: neither applied, both set aside).
