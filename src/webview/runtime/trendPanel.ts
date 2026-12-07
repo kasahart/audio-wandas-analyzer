@@ -7,6 +7,7 @@
  * Nothing is read from the recordings until the person presses Update: opening the view only counts what an update
  * would read (with an estimate) and draws what the table already holds.
  */
+import { ownColor } from '../../shared/gui/roleColors';
 import { fillTemplate, rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from '../../shared/protocol/generated/backendProtocolSchema';
 import type { SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
@@ -90,10 +91,25 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const update = part<HTMLButtonElement>('[data-action="trend-update"]');
     const stop = part<HTMLButtonElement>('[data-action="trend-stop"]');
     const readout = box.querySelector<HTMLElement>('[data-plot-readout]');
+    const legend = part('[data-trend-legend]');
+    /** The channels drawn, each named in its colour; nothing where one channel is all there is to tell apart. */
+    const showLegend = (lines: readonly TrendLine[]): void => {
+        const channels = [...new Set(lines.filter(line => line.key !== undefined).map(line => line.channel))].sort((a, b) => a - b);
+        legend.replaceChildren(...(channels.length > 1 ? channels : []).map(channel => {
+            const item = document.createElement('span');
+            item.className = 'entry-trend-legend-item';
+            item.dataset.channel = String(channel);
+            item.style.color = ownColor(channel);
+            item.textContent = `■ ch${channel + 1}`;
+            return item;
+        }));
+    };
 
     const figure = createTrendFigure({
         document, host, ...(readout ? { readout } : {}), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.trendLabel,
         lineName: line => `L${line.weighting}eq ch${line.channel + 1}`,
+        // A channel has its own colour in every lane (R5: a recording without a role has its own; here a line is a channel).
+        lineColour: line => ownColor(line.channel),
         laneName: lane => `L${lane.weighting}eq`,
     });
 
@@ -147,6 +163,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         const drawn = trendLanes(trend.lines).length > 0;
         empty.hidden = drawn;
         empty.textContent = drawn ? '' : trend.rows === 0 ? strings.trendNoSummary : strings.trendNoLine;
+        showLegend(trend.lines);
         draw(trend.lines);
     };
 
@@ -238,6 +255,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 // Another folder's lines and counts are not this one's: off at once, whatever comes next.
                 reading++;
                 figure.hide();
+                showLegend([]);
                 notes.textContent = '';
                 empty.hidden = true;
                 update.disabled = false;

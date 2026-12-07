@@ -69,6 +69,8 @@ export interface TrendFigureDeps {
     label: string;
     /** A line's name as the screen writes it ("LAeq ch1"). */
     lineName(line: TrendLine): string;
+    /** A line's colour: the screen's legend names it (a channel's own colour, R5). */
+    lineColour(line: TrendLine): string;
     /** A lane's name in its corner ("LAeq"). */
     laneName(lane: TrendLane): string;
 }
@@ -87,13 +89,16 @@ export interface TrendFigure {
 /** The Figure's own room around its lanes (its axis below, the gap between two lanes): figure.ts MARGIN and LANE_GAP. */
 const AROUND = 46, BETWEEN = 22;
 
+/** A line before its colour is known (none is drawn then), and a line's width as the Figure draws one by itself. */
+const NO_COLOUR = '#7f7f7f', LINE_WIDTH = 1.25;
+
 /** How high a Figure of `lanes` lanes `lane` high is. */
 export const trendHeight = (lanes: number, lane: number): number => AROUND + lanes * lane + Math.max(0, lanes - 1) * BETWEEN;
 
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
     let figure: Figure | null = null;
     let view: FigureView | null = null;
-    let shown: { spec: FigureSpec; names: Map<string, string>; lanes: Map<string, string>; width: number; height: number } | null = null;
+    let shown: { spec: FigureSpec; names: Map<string, string>; colours: Map<string, string>; lanes: Map<string, string>; width: number; height: number } | null = null;
     const leave = (): void => {
         figure?.dispose();
         figure = null;
@@ -113,6 +118,7 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                     ...(deps.readout ? { readout: deps.readout } : {}),
                     // A recording is a point: where recordings are far apart the line between them is only a join.
                     pointMarks: true,
+                    lineStyle: line => ({ colour: shown?.colours.get(line.id) ?? NO_COLOUR, width: LINE_WIDTH }),
                     lineLabel: line => shown?.names.get(line.id) ?? line.id,
                     laneTitle: id => shown?.lanes.get(id),
                 });
@@ -121,7 +127,7 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
             const spec = trendSpec(lanes);
             // Other lines (another folder's, or after an update): the zoom was of the old ones.
             if (shown && JSON.stringify(shown.spec.lanes.map(item => item.id)) !== JSON.stringify(spec.lanes.map(item => item.id))) view = null;
-            shown = { spec, names: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const))), lanes: new Map(lanes.map(item => [item.id, deps.laneName(item)] as const)), width, height };
+            shown = { spec, names: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const))), colours: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineColour(line)] as const))), lanes: new Map(lanes.map(item => [item.id, deps.laneName(item)] as const)), width, height };
             figure.show(spec, view);
         },
         widen(width) {

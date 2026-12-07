@@ -100,7 +100,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
         </div>
         <div class="entry-trend-notes" data-trend-notes></div>
         <div class="entry-trend-empty" data-trend-empty hidden></div>
-        <div class="entry-trend-readout"><span data-plot-readout></span></div>
+        <div class="entry-trend-readout"><span class="entry-trend-legend" data-trend-legend></span><span data-plot-readout></span></div>
         <div class="entry-trend-figure" data-trend-figure hidden></div>
     </div>
     <div class="entry-body">

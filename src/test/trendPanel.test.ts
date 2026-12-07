@@ -69,7 +69,7 @@ function panel() {
     };
     const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
     const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
-    return { trend, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
+    return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
@@ -154,5 +154,20 @@ test('many changes told at once (a bulk calibration tells one per recording) are
     assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 2 }, trend: NO_TREND }), ['plan', 'trend'], 'the changes told meanwhile are read once, after it');
     assert.deepEqual(await p.answer({}), []);
     assert.equal(p.state(), 'Summary is up to date (2 recordings)');
+    p.trend.dispose();
+});
+
+test('two channels drawn are named in a legend, each in its own colour; one channel alone has no legend', async () => {
+    const p = panel();
+    const legend = (): Array<[string, string]> => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => [item.textContent ?? '', item.style.color]);
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 4, lines: [line('A', false, 'a1'), line('A', false, 'a2', 1), line('Z', false, 'z1'), line('Z', false, 'z2', 1)] } });
+    assert.deepEqual(legend().map(([text]) => text), ['■ ch1', '■ ch2'], `${FIX}: showLegend`);
+    const [first, second] = legend().map(([, colour]) => colour);
+    assert.ok(first && second && first !== second, 'Rule: docs/display-rules.md R5 — a channel has its own colour (shared/gui/roleColors.ts ownColor)');
+    // A line of one recording has no key and is not drawn: its channel is not in the legend.
+    p.trend.refresh();
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 3, lines: [line('A', false, 'a1'), line('A', false, undefined, 1)] } });
+    assert.deepEqual(legend(), []);
     p.trend.dispose();
 });

@@ -49,7 +49,7 @@ const ready = (): boolean => {
     return !!backend;
 };
 
-interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; lines: Array<{ id: string; points: Array<[number, number] | null>; marks?: Array<[number, number]> }>; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; lines: Array<{ id: string; colour: string; points: Array<[number, number] | null>; marks?: Array<[number, number]> }>; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
 const FIGURE = '[data-trend-figure] canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
@@ -100,6 +100,13 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         // From the first name's time to the last one's, as if UTC.
         expect(lane.range!.x).toEqual([Date.UTC(2026, 2, 1, 12) / 1000, Date.UTC(2026, 2, 5, 12) / 1000]);
     }
+    // Each channel in its own colour, the same in both lanes, as the legend names it (R5).
+    const legend = await page.locator('[data-trend-legend] [data-channel]').evaluateAll(items => items.map(item => [item.textContent, getComputedStyle(item).color]));
+    expect(legend.map(([text]) => text)).toEqual(['■ ch1', '■ ch2']);
+    expect(legend[0][1]).not.toBe(legend[1][1]);
+    const colours = figure.lanes.map(lane => lane.lines.map(line => line.colour));
+    expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineColour — a channel keeps its colour in every lane').toEqual(colours[1]);
+    expect(new Set(colours[0]).size).toBe(2);
     const notes = page.locator('[data-trend-notes]');
     await expect(notes).toContainText(STR.trendNoteUntimed.replace('{n}', '1'));
     await expect(notes).toContainText(STR.trendExample.replace('{name}', 'line2/m_20260304_120000.wav').replace('{time}', '2026-03-04 12:00:00'));
