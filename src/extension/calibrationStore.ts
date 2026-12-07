@@ -26,6 +26,8 @@ export interface CalibrationBulkEntry {
     unchanged?: () => Promise<boolean>;
     /** The recording's analysisRevision when the plan was confirmed: any write since (same values included) leaves it. */
     expectedRevision?: number;
+    /** The content the survey read of the file (checked unchanged by `unchanged`): what it holds now (#901). */
+    contentRead?: string;
 }
 
 export interface CalibrationBulkOutcome {
@@ -95,12 +97,56 @@ export class CalibrationStore {
     /** The last bulk write, by canonical key: what each recording had before and was given. Undone once. */
     private lastBulk: { id: number; record: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile; revision: number }> } | undefined;
     private bulkCount = 0;
+    /** The content each file held when it was last analysed or scanned under its calibration, by canonical key. */
+    private readonly readContent = new Map<string, string>();
+    private readonly appliedListeners = new Set<(filePath: string) => void>();
 
     constructor(private readonly context: Pick<vscode.ExtensionContext, 'workspaceState'>) {}
 
     onDidChange(listener: (event: CalibrationChangeEvent) => void): vscode.Disposable {
         this.listeners.add(listener);
         return { dispose: () => { this.listeners.delete(listener); } };
+    }
+
+    /**
+     * Fires with a file's canonical key when {@link applies} changed because a read of the file named another content
+     * (#901): no value changed, so nothing is analysed again; only the folder table's mark follows.
+     */
+    onDidChangeApplied(listener: (filePath: string) => void): vscode.Disposable {
+        this.appliedListeners.add(listener);
+        return { dispose: () => { this.appliedListeners.delete(listener); } };
+    }
+
+    /**
+     * Whether a stored calibration applies to the file as it was last read (#901): a channel confirmed for its content,
+     * or for no content yet. Until the file is read under it, a stored calibrated channel is taken to apply. The
+     * backend decides for each analysis (resolve_calibration_profile); this only words the folder table's mark.
+     */
+    applies(filePath: string): boolean {
+        const key = calibrationFileKey(filePath);
+        const stored = this.profiles()[key];
+        if (!stored) return false;
+        const read = this.readContent.get(key);
+        for (const channel of stored.channels) {
+            if (channel.status !== 'calibrated') continue;
+            if (!read || !channel.sourceContentId || channel.sourceContentId === read) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A read of the file (an analysis or a scan, under `applied` or under no calibration) named its content:
+     * remembered for {@link applies} whether or not a calibration was sent, and a stored calibration that names no
+     * content yet is bound to it ({@link bindContent}) when it is the one applied.
+     */
+    async contentRead(filePath: string, applied: CalibrationProfile | undefined, sourceContentId: string): Promise<void> {
+        const key = calibrationFileKey(filePath);
+        const before = this.applies(key);
+        this.readContent.set(key, sourceContentId);
+        if (applied) await this.bindContent(key, applied, sourceContentId);
+        if (this.applies(key) !== before) {
+            for (const listener of this.appliedListeners) listener(key);
+        }
     }
 
     profile(filePath: string): CalibrationProfile | undefined {
@@ -313,6 +359,7 @@ export class CalibrationStore {
                     continue;
                 }
                 next[key] = cloneProfile(entry.next);
+                if (entry.contentRead) this.readContent.set(key, entry.contentRead);
                 written.push({ key, before: current ? cloneProfile(current) : undefined, after: cloneProfile(entry.next) });
                 outcome.written.push(entry.filePath);
             }
@@ -340,7 +387,9 @@ export class CalibrationStore {
             const restored: string[] = [];
             for (const { key, before, after, revision } of record) {
                 // Written again since (a track's calibration, even of the same values, moves the revision): kept.
-                if (!sameProfile(next[key], after) || (this.analysisRevisions.get(key) ?? 0) !== revision) { outcome.changed.push(key); continue; }
+                // A scan or analysis since may have bound an older channel to its content (bindContent): no value changed, so it is still undone.
+                const stored = next[key];
+                if (!stored || !sameExceptBinding(stored, after) || (this.analysisRevisions.get(key) ?? 0) !== revision) { outcome.changed.push(key); continue; }
                 if (before) next[key] = cloneProfile(before); else delete next[key];
                 restored.push(key);
             }
@@ -413,6 +462,8 @@ export class CalibrationStore {
         channelIndex: number,
         channel: ChannelCalibrationDefinition,
     ): Promise<void> {
+        // The values were confirmed for the content the track read: that is what the file holds now (#901).
+        if (channel.sourceContentId) this.readContent.set(calibrationFileKey(filePath), channel.sourceContentId);
         await this.persistProfile(filePath, (stored) => {
             const latest = profileForChannels(stored, channels);
             latest.channels[channelIndex] = channel;

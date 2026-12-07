@@ -105,6 +105,11 @@ export type EntryPublication =
         session?: Record<string, unknown>; csv?: { name: string; text: string } }
     /** A file's calibration changed (its canonical path): what was drawn of it is of the old calibration. */
     | { type: 'entry-calibration-changed'; filePath: string; calibrated?: boolean }
+    /**
+     * Only the file's calibrated mark changed (a read of it named another content, #901): no calibration value
+     * changed, so what is drawn of it stays (its pictures' basis does not move) and nothing is scanned again.
+     */
+    | { type: 'entry-calibration-mark'; filePath: string; calibrated: boolean }
     /** A file was written on disk (recorded again, replaced) while the panel names it: its header and pictures are of the old version.
      *  `current`: the panel's analysis of the file already read the version now on disk (the notice came late), so
      *  only what is read apart from that analysis (its header, Compare's scans) is read again; its tracks stay. */

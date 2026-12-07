@@ -114,6 +114,24 @@ test('a bulk write is one save; a recording changed since the plan is left out; 
     assert.deepEqual((await store.undoBulk(second.bulkId ?? -1)).written, [], 'Rule: undone once. Fix: CalibrationStore.undoBulk');
 });
 
+test('a bulk write is still undone after a scan bound an older channel it kept to the content read (#901, Codex on #919)', async () => {
+    const { store } = memoryStore();
+    const file = path.resolve('/tmp/bulk/kept.wav');
+    // Channel 1 (legacy, no content) kept; channel 2 written by the bulk for content "c".
+    const legacy = { channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated' as const, source: 'manual' as const, factor: 3, unit: 'Pa', referenceValue: 2e-5 };
+    const written = { channelIndex: 1, expectedLabel: 'ch1', status: 'calibrated' as const, source: 'manual' as const, factor: 40, unit: 'Pa', referenceValue: 2e-5, sourceContentId: 'sha256:c' };
+    const before: CalibrationProfile = { schemaVersion: 1, channels: [legacy] };
+    await store.writeBulk([{ filePath: file, expected: undefined, next: before }]);
+    const bulk = await store.writeBulk([{ filePath: file, expected: before, next: { schemaVersion: 1, channels: [legacy, written] }, contentRead: 'sha256:c' }]);
+    // A scan of the file under that profile binds the kept channel: no value changes.
+    await store.contentRead(file, store.profile(file), 'sha256:c');
+    assert.equal(store.profile(file)?.channels[0].sourceContentId, 'sha256:c');
+    const undone = await store.undoBulk(bulk.bulkId ?? -1);
+    assert.deepEqual(undone.written, [calibrationKey(file)],
+        'Rule: a bind changes no value, so the last bulk write is still undone (#901). Fix: CalibrationStore.undoBulk compares with sameExceptBinding');
+    assert.deepEqual(store.profile(file), before);
+});
+
 function calibrationKey(filePath: string): string {
     return loadStore().calibrationFileKey(filePath);
 }

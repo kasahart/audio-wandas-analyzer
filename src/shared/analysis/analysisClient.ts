@@ -13,8 +13,10 @@ export interface AnalysisContextPolicy {
     current(filePath: string): CalibrationRequestContext;
     discardStale?(filePath: string, error: unknown, attempted: CalibrationRequestContext): Promise<boolean>;
     /**
-     * An analysis of the file under `applied` came back, of the content `sourceContentId` names: a stored calibration
-     * that names no content yet is bound to it (#901). Not awaited; a failure leaves the store as it was.
+     * An analysis or a scan of the file under `applied` came back, of the content `sourceContentId` names: a stored
+     * calibration that names no content yet is bound to it, and the folder table's mark follows whether the stored one
+     * applies to it (#901). Told under no calibration too (`applied` without a profile): the content is a fact of the
+     * file, which a later calibration is compared with. Not awaited; a failure leaves the store as it was.
      */
     analysed?(filePath: string, applied: CalibrationRequestContext, sourceContentId: string): Promise<void>;
 }
@@ -69,7 +71,7 @@ export abstract class AnalysisClient {
         try {
             const result = await send(resolved);
             const contentId = (result as { sourceContentId?: unknown } | undefined)?.sourceContentId;
-            if (context.calibrationProfile && typeof contentId === 'string' && contentId && this.contextPolicy?.analysed) {
+            if (typeof contentId === 'string' && contentId && this.contextPolicy?.analysed) {
                 void this.contextPolicy.analysed(filePath, context, contentId).catch(() => undefined);
             }
             return result;
@@ -210,7 +212,15 @@ export abstract class AnalysisClient {
         const calibration = payload.calibration ?? this.calibrationFor(payload.filePath);
         // The recording a step is measured against is calibrated as its own.
         const reference = payload.reference ? { ...payload.reference, ...(this.calibrationFor(payload.reference.filePath) ? { calibration: this.calibrationFor(payload.reference.filePath) } : {}) } : undefined;
-        return this.request('scan', { ...payload, ...(calibration ? { calibration } : {}), ...(reference ? { reference } : {}) });
+        return this.request('scan', { ...payload, ...(calibration ? { calibration } : {}), ...(reference ? { reference } : {}) }).then((result) => {
+            // A scan reads the whole file as an analysis does: what it read is told the host too (#901), so a file only
+            // listed in the folder table, never shown as a track, gets its older calibration bound as well.
+            const contentId = result.ok ? result.input?.sourceContentId : undefined;
+            if (contentId && this.contextPolicy?.analysed) {
+                void this.contextPolicy.analysed(payload.filePath, calibration ? { calibrationProfile: calibration } : {}, contentId).catch(() => undefined);
+            }
+            return result;
+        });
     }
 
     /**

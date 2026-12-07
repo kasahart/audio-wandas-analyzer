@@ -179,6 +179,7 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
         expected: write.expected,
         next: write.next,
         expectedRevision: revisions.get(write.filePath),
+        contentRead: write.contentId,
         unchanged: async () => (await stat(write.filePath).catch(() => undefined))?.version === write.version,
     })));
     let changed = 0;
