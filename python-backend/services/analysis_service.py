@@ -125,6 +125,36 @@ _NOMINAL_BAND_CENTERS_HZ: dict[int, tuple[float, ...]] = {
 # clips are zero padded (like fft() pads to n_fft); their band levels are mostly filter transient.
 _MIN_BAND_SLICE_SAMPLES = 64
 
+#: The peaks marked on a cursor spectrum's line: those standing this far over their surroundings, the highest few.
+#: One window's spectrum is not averaged, so its noise floor scatters from bin to bin (wandas says so of
+#: ``find_peaks``): a higher prominence than wandas' default, a small count, and only peaks well over the spectrum's
+#: median level (its floor, where most bins are) keep the marks to the tones.
+PEAK_MIN_PROMINENCE_DB = 15.0
+PEAK_COUNT = 8
+PEAK_OVER_MEDIAN_DB = 20.0
+
+
+def spectral_peaks(levels_db: np.ndarray, freqs: np.ndarray) -> tuple[int, ...]:
+    """The bins of one spectrum wandas finds as peaks (``wandas.processing.peaks``, what ``SpectralFrame.find_peaks``
+    asks), lowest first: the cursor spectrum's marks, and what its harmonic lines start from.
+
+    A bin at or under the silent floor (``analysis_spec.SILENT_DB``) is not drawn or read, so it is no peak, and
+    in the median the peaks stand over it counts as the floor itself: a spectrum mostly silent (a filter's stop
+    band, a pure tone with no noise) marks its tones, not the numerical residue under the floor."""
+    from wandas.processing.peaks import find_spectral_peaks
+
+    from frames.analysis_spec import SILENT_DB
+
+    if levels_db.size < 3:
+        return ()
+    floor = float(np.median(np.maximum(levels_db, SILENT_DB)))
+    found = find_spectral_peaks(levels_db, freqs, min_prominence_db=PEAK_MIN_PROMINENCE_DB)
+    over = (found["level_db"] > SILENT_DB) & (found["level_db"] >= floor + PEAK_OVER_MEDIAN_DB)
+    frequency, level = found["frequency"][over], found["level_db"][over]
+    # The highest few (of two as high, the lower in frequency: wandas' ``max_peaks`` rule), then lowest first.
+    highest = np.sort(np.argsort(-level, kind="stable")[:PEAK_COUNT])
+    return tuple(int(at) for at in np.searchsorted(freqs, frequency[highest]))
+
 
 class OctaveBands(NamedTuple):
     bands_per_octave: int
@@ -309,6 +339,7 @@ class AnalysisService:
     ) -> CursorAnswersResult:
         """Keeps every channel's line at the cursor for the figure service and answers their keys
         (tracks_answers.py). ``scale``: how the frequency axis is drawn."""
+        from frames.stage_view import floored_db
         from services.stage_combine import _channel_identity
         from services.tracks_answers import SliceRows, keep_cursor_lines
 
@@ -323,17 +354,20 @@ class AnalysisService:
         )
         frame, bands = found.frame, found.bands
         rate = float(frame.sampling_rate)
+        # A spectrum's bins are at k × rate / n_fft (wandas' ``freqs``); a band is at its nominal centre.
+        xs = (
+            np.asarray(bands.centers_hz, dtype=np.float64)
+            if bands is not None
+            else np.fft.rfftfreq(found.window_size, 1.0 / rate)
+        )
         channels = keep_cursor_lines(
             SliceRows(
                 input_id=found.cached.input_id,
                 signature=found.signature,
                 rows=found.rows,
-                # A spectrum's bins are at k × rate / n_fft (wandas' ``freqs``); a band is at its nominal centre.
-                xs=(
-                    np.asarray(bands.centers_hz, dtype=np.float64)
-                    if bands is not None
-                    else np.fft.rfftfreq(found.window_size, 1.0 / rate)
-                ),
+                xs=xs,
+                # A spectrum's peaks, of the levels as they are kept; bands have none (a band is no bin).
+                peaks=() if bands is not None else tuple(spectral_peaks(floored_db(row), xs) for row in found.rows),
                 identities=tuple(_channel_identity(channel) for channel in frame.channels),
                 sampling_rate=rate,
                 start_sample=found.start_sample,

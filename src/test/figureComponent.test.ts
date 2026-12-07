@@ -13,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { FigureReadPayload, FigureView } from '../shared/protocol/generated/backendProtocolSchema';
 import { axisScale } from '../webview/figure/axisScale';
-import { POINT_MARK_GAP, pointMarksOf, specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
+import { guideLabelBox, markShown, POINT_MARK_GAP, pointMarksOf, specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
 import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
@@ -1180,4 +1180,35 @@ test('a lane over recording times ticks dates and names its axis so (the picture
     for (const tick of lane.xTicks) near(tick.px, lane.frame.left + (tick.value - from) / (to - from) * lane.frame.width, `tick ${tick.text}`, 1e-6);
     assert.equal(lane.axisNames.x, 'Recording time [date]');
     figure.dispose();
+});
+
+test('a guide line\'s label is beside its line, left of it at the frame\'s end, and left out where it would touch another or its line is outside the frame', () => {
+    const frame = { left: 50, width: 600 };
+    const written: Array<{ left: number; right: number }> = [];
+    const place = (px: number, wide: number) => {
+        const box = guideLabelBox(px, wide, frame, written);
+        if (box) written.push(box);
+        return box;
+    };
+    assert.deepEqual(place(100, 34), { left: 103, right: 137, leftOf: false });
+    // Harmonic lines 9 px apart (8x, 9x, 10x on a log axis): the second label would be written over the first.
+    assert.equal(place(109, 14), undefined,
+        'Rule: labels beside guide lines do not touch (as axis ticks do not); the line is drawn without one. Fix: guideLabelBox');
+    // The first label ends at 137: one starting within 3 px of it is touching, one 3 px clear is written.
+    assert.equal(place(136, 14), undefined, 'closer than the gap is touching');
+    assert.deepEqual(place(137, 14), { left: 140, right: 154, leftOf: false });
+    // At the frame's end the label is left of its line.
+    assert.deepEqual(place(645, 14), { left: 628, right: 642, leftOf: true });
+    // A line mapped outside the frame (the old picture under a new range) has no label, and hides none.
+    assert.equal(guideLabelBox(655, 14, frame, []), undefined, 'Rule: nothing is written for a line that is not in the frame. Fix: guideLabelBox');
+    assert.equal(guideLabelBox(49, 14, frame, []), undefined);
+    // A narrow lane with room on neither side: "12.345 kHz" cut at the frame would read "2.345 kHz".
+    assert.equal(guideLabelBox(101, 50, { left: 56, width: 90 }, []), undefined,
+        'Rule: a label is written whole or not at all. Fix: guideLabelBox');
+});
+
+test('a peak mark zoomed out of its lane\'s frame is not shown', () => {
+    const frame = { top: 20, height: 100 };
+    assert.deepEqual([19, 20, 120, 121].map(upPx => markShown(upPx, frame)), [false, true, true, false],
+        'Rule: a mark is drawn, and a click taken as beside it, only in the frame. Fix: markShown (figure.ts paints by it; comparisonRuntime.ts spectrumPointClicked filters by it)');
 });

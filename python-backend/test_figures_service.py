@@ -677,13 +677,14 @@ def test_the_headline_is_the_point_a_read_of_it_gives_in_the_reads_own_form() ->
 def test_a_lanes_guide_lines_are_carried_as_given_and_the_overlay_has_none() -> None:
     """目安の線: a lane's lines at a place of one axis, carried by the picture as they are (picture.py puts them in, no
     arithmetic); the spectrum overlay has none."""
-    from figures.picture import LanePlan, assemble
+    from figures.picture import Guide, LanePlan, assemble
 
     service = FigureService(Source(_known()), CombineOps())
     picture = _draw(service, _spec(["a", "b", "c"], ["d"]))
     assert [lane["guides"] for lane in picture["lanes"]] == [[], []]
     found = members(parse_spec(_spec(["a"], ["d"])), {})
-    lane = LanePlan("overlay", "level", None, "log", None, (), (("x", 0.25), ("y", -3.0)))
+    guides = (Guide("x", 0.25, "harmonic:1", line="a"), Guide("x", 0.5, "peak:a:1", up=-3.0, line="a"))
+    lane = LanePlan("overlay", "level", None, "log", None, (), guides)
     out = assemble(
         figure_id="f",
         generation=1,
@@ -696,7 +697,11 @@ def test_a_lanes_guide_lines_are_carried_as_given_and_the_overlay_has_none() -> 
         width=600,
         heights={"overlay": 300},
     )
-    assert out["lanes"][0]["guides"] == [{"axis": "x", "at": 0.25}, {"axis": "y", "at": -3.0}]
+    # A mark at a point says the point's value (``up``) and its line; a line down the lane says no value.
+    assert out["lanes"][0]["guides"] == [
+        {"axis": "x", "at": 0.25, "id": "harmonic:1", "line": "a"},
+        {"axis": "x", "at": 0.5, "id": "peak:a:1", "up": -3.0, "line": "a"},
+    ]
 
 
 def test_the_base_is_declared_as_its_set_and_members_decide_whether_its_line_is_one_recording_or_the_median() -> None:

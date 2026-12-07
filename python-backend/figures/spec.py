@@ -31,6 +31,9 @@ display setting, the same for every figure. Absent, each answer's own scale is k
 A ``band`` or ``image`` lane may say ``"scaleWith": [k, ...]``: the answers of other figures' lanes its automatic
 scale is shared with (the Tracks rows' linked scales: a row a figure). They are no line and no member of 計算ア;
 each is listed in ``keys``. The figure service takes of them only those of the lane's own unit and reference.
+
+A ``lines`` lane may say ``"harmonics": {"line": id, "at": x}``: the harmonic lines of a point the user picked
+on one of its lines of a key (the cursor spectrum's; HarmonicsSpec).
 The Tracks rows name each recording's extent (tracks_answers.py: the smallest signal or image with the recording's
 least and most), so a recording counts whether its samples and levels are kept or not.
 """
@@ -94,6 +97,16 @@ class TriggerSpec:
 
 
 @dataclass(frozen=True)
+class HarmonicsSpec:
+    """The harmonic lines of a lines lane (高調波の目安線): the line the user picked a point of (one of the lane's
+    lines of a key) and the place across they start from (the screen's: the peak mark clicked, or the place clicked
+    itself). The figure service makes a guide line at each whole multiple of it."""
+
+    line: str
+    at: float
+
+
+@dataclass(frozen=True)
 class LaneSpec:
     id: str
     #: What the lane draws of its lines' answers: ``lines`` (a line each), ``image`` (one recording's image: a
@@ -111,6 +124,8 @@ class LaneSpec:
     own_axis: bool = False
     #: A band or image lane's: the keys of other figures' answers its automatic scale is shared with.
     scale_with: tuple[str, ...] = ()
+    #: A lines lane's: the harmonic lines the user asked for (its guide lines).
+    harmonics: HarmonicsSpec | None = None
 
 
 def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
@@ -186,6 +201,16 @@ def _trigger(raw: object, where: str) -> TriggerSpec:
         _number(given.get("duration"), f"{where}.duration"),
         tuple(cast(list[int], out)),
     )
+
+
+def _harmonics(raw: object, where: str) -> HarmonicsSpec:
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: expected {{line, at}}")
+    given = cast(dict[str, object], raw)
+    at = _number(given.get("at"), f"{where}.at")
+    if at <= 0:
+        raise SpecError(f"{where}.at: expected a place above 0")
+    return HarmonicsSpec(_text(given.get("line"), f"{where}.line"), at)
 
 
 def _text(value: object, where: str) -> str:
@@ -305,6 +330,11 @@ def parse_spec(raw: object) -> FigureSpec:
         scale_with = tuple(
             dict.fromkeys(_text(item, f"{where}.scaleWith[]") for item in cast(list[object], scale_raw or []))
         )
+        harmonics = None
+        if lane.get("harmonics") is not None:
+            harmonics = _harmonics(lane.get("harmonics"), f"{where}.harmonics")
+            if kind != "lines" or not any(line.id == harmonics.line and line.of == "key" for line in lines):
+                raise SpecError(f"{where}.harmonics: only of a lines lane's own line of one recording (a key)")
         lanes.append(
             LaneSpec(
                 _text(lane.get("id"), f"{where}.id"),
@@ -315,6 +345,7 @@ def parse_spec(raw: object) -> FigureSpec:
                 trigger,
                 axis == "own",
                 scale_with,
+                harmonics,
             )
         )
     if any(lane.kind == "bins" for lane in lanes) and any(lane.kind != "bins" for lane in lanes):

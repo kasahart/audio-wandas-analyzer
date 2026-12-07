@@ -222,6 +222,47 @@ def _selection(raw: object, closed: object = False) -> tuple[float, float, bool]
     return ends.low, ends.high, closed is True
 
 
+#: How many harmonic lines a picked point has: the point's own (1×) and its multiples up to this.
+HARMONICS = 10
+
+
+def _line_guides(lane: LaneSpec, lines: Sequence[LinePlan], answers: Mapping[str, Answer]) -> tuple[Guide, ...]:
+    """目安の線 of a lines lane: a mark on each peak layer 1 found of its lines of one recording (Answer.peaks: nothing
+    is found here), and the harmonic lines the spec asks for, one at each whole multiple of the place they start
+    from, the first HARMONICS of them (none while their line is not drawn). Every one of them, wherever it is: those
+    outside the range the lane shows in the end are left out once that range is decided (_guides_shown)."""
+    guides: list[Guide] = []
+    for plan in lines:
+        answer = answers.get(plan.key) if plan.key is not None else None
+        if answer is None or plan.xs is not answer.xs:
+            continue
+        found = [(float(answer.xs[at]), float(answer.values[at])) for at in answer.peaks]
+        guides.extend(
+            Guide("x", x, f"peak:{plan.id}:{number}", up=y, line=plan.id) for number, (x, y) in enumerate(found, 1)
+        )
+    asked = lane.harmonics
+    if asked is not None and any(plan.id == asked.line for plan in lines):
+        guides.extend(
+            Guide("x", asked.at * multiple, f"harmonic:{multiple}", line=asked.line)
+            for multiple in range(1, HARMONICS + 1)
+        )
+    return tuple(guides)
+
+
+def _guides_shown(plans: list[AnyPlan]) -> list[AnyPlan]:
+    """Each lines lane with only the guide lines across that are inside the range it shows. Called once the lanes'
+    ranges are final: a lane beside another shows the widest range of them all (_recording_lanes_together), which
+    may reach further than its own answers do."""
+    shown: list[AnyPlan] = []
+    for plan in plans:
+        if isinstance(plan, LanePlan) and plan.guides and plan.range is not None:
+            low, high = min(plan.range.x), max(plan.range.x)
+            kept = tuple(guide for guide in plan.guides if guide.axis != "x" or low <= guide.at <= high)
+            plan = replace(plan, guides=kept)
+        shown.append(plan)
+    return shown
+
+
 def _recording_lanes_together(plans: list[AnyPlan], spec: FigureSpec, ups: Mapping[str, Ends]) -> list[AnyPlan]:
     """The lanes that show recordings' own answers, a lane a recording (the recordings as a trigger takes them; the
     comparison's lines or sounds shown a lane a recording), are looked at together (計算イ), as an image's lanes
@@ -493,12 +534,13 @@ class FigureService:
                     target.x_scale if target is not None else "log",
                     confirmed,
                     tuple(lines),
+                    guides=_line_guides(lane, lines, answers) if confirmed is not None else (),
                     whole=whole,
                     named=target,
                 )
             )
         plans = _recording_lanes_together(plans, spec, ups)
-        plans = _delta_lanes_across(plans, spec)
+        plans = _guides_shown(_delta_lanes_across(plans, spec))
         versions = {key: spec.keys[key].version for key in found.shown.used}
         ranges = {
             plan.id: None

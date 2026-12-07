@@ -190,6 +190,7 @@ export const GUI_TRIGGERABILITY_SCOPED_SHORTCUTS = [
     'M (step chip)',
     'Ctrl+Z / Ctrl+Shift+Z (step bar)',
     'Click (event line)',
+    'Click (on a line of the cursor spectrum)',
     'Enter (operation filter)',
     '? / F1',
 ] as const;
@@ -525,6 +526,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Step the readout of the plot under the pointer (or the focused cursor spectrum) to the next or previous point with ← / →, on every plot',
         entryPoints: ['canvas-gesture', 'keyboard'],
         triggers: ['← / → (over a plot)'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'cursor-spectrum-harmonics',
+        label: 'Draw harmonic lines (1× to 10×) on the cursor spectrum from the peak beside a click on a line, and take them away with a click on their first line',
+        entryPoints: ['canvas-gesture'],
+        triggers: ['Click (on a line of the cursor spectrum)'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

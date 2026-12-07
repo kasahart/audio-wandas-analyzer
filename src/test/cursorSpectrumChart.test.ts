@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AnalysisClient, executeLazyAnalysis } from '../shared/analysis/analysisClient';
 import type { BackendCommand, BackendPayload, BackendResult } from '../shared/protocol/backendProtocol';
-import { CURSOR_LANE, cursorLane, cursorLineId, cursorLineOf, cursorSpectrum, type CursorSpectrumLine } from '../webview/charts/cursorSpectrum';
+import { CURSOR_LANE, cursorLane, cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorSpectrumLine, type HarmonicsClick } from '../webview/charts/cursorSpectrum';
 
 const FS = { unit: 'FS', ref: 1, label: 'dBFS' };
 const PA = { unit: 'Pa', ref: 2e-5, label: 'dB SPL' };
@@ -37,6 +37,43 @@ test('with no line there is no spec, and two tracks of one kept answer list its 
     const same = cursorSpectrum([{ ...line('t1', 0), key: 'k' }, { ...line('t2', 0), key: 'k' }]);
     assert.deepEqual(same?.keys.map(key => key.key), ['k']);
     assert.deepEqual(same?.lanes[0].lines.map(found => found.id), ['t1:0', 't2:0'], 'each track keeps its own line');
+});
+
+test('the harmonic lines are declared on the lane of the line they are of, and not at all once that line is gone', () => {
+    const one = cursorSpectrum([line('t1', 0), line('t2', 0)], { line: 't2:0', at: 120 });
+    assert.deepEqual(one?.lanes.map(lane => lane.harmonics), [{ line: 't2:0', at: 120 }]);
+    const two = cursorSpectrum([line('t1', 0, PA, true), line('t2', 0)], { line: 't2:0', at: 120 });
+    assert.deepEqual(two?.lanes.map(lane => [lane.id, lane.harmonics]), [[cursorLane(0), undefined], [cursorLane(1), { line: 't2:0', at: 120 }]], 'only the lane that has the line');
+    const gone = cursorSpectrum([line('t1', 0)], { line: 't2:0', at: 120 });
+    assert.deepEqual(gone?.lanes.map(lane => 'harmonics' in lane), [false], 'a hidden track\'s line is no line of the spec: the figure service would refuse harmonics of it');
+    assert.deepEqual(cursorSpectrum([line('t1', 0)])?.lanes.map(lane => 'harmonics' in lane), [false]);
+});
+
+test('a click starts the harmonic lines from the peak mark beside it, else from the place clicked, and a click on their first line takes them away', () => {
+    // 0 to 4 kHz shown on a linear axis: a mark is beside a click within 2 % of it (80 Hz).
+    const click = (x: number, more: Partial<HarmonicsClick> = {}): HarmonicsClick => ({ line: 't1:0', x, range: [0, 4000], log: false, peaks: [500, 1000], ...more });
+    assert.deepEqual(harmonicsAfterClick(null, click(540)), { line: 't1:0', at: 500 }, 'the mark beside the click, not the bin under the pointer');
+    assert.deepEqual(harmonicsAfterClick(null, click(760)), { line: 't1:0', at: 760 }, 'between two marks and beside neither: the place itself');
+    assert.deepEqual(harmonicsAfterClick(null, click(940)), { line: 't1:0', at: 1000 }, 'the nearer of two marks');
+    assert.deepEqual(harmonicsAfterClick(null, click(540, { peaks: [] })), { line: 't1:0', at: 540 }, 'a line with no mark (1/N-octave bands)');
+    const shown = { line: 't1:0', at: 500 };
+    assert.equal(harmonicsAfterClick(shown, click(520)), null, 'on the first line of the lines shown: taken away');
+    assert.deepEqual(harmonicsAfterClick(shown, click(1010)), { line: 't1:0', at: 1000 }, 'elsewhere on the same line: they start from there');
+    assert.deepEqual(harmonicsAfterClick(shown, click(520, { line: 't2:0', peaks: [] })), { line: 't2:0', at: 520 }, 'another line at the same place: that line\'s, not taken away');
+    assert.equal(harmonicsAfterClick(shown, click(0)), shown, 'a click at 0 Hz has no multiple: nothing changes');
+    // Zoomed in to 400 to 600 Hz, 2 % is 4 Hz: 540 Hz is no longer beside the 500 Hz mark.
+    assert.deepEqual(harmonicsAfterClick(null, click(540, { range: [400, 600] })), { line: 't1:0', at: 540 });
+    // On a log axis the reach is a share of the axis's logarithm: 20 Hz to 20 kHz is three decades, 2 % of them a factor of 1.148.
+    assert.deepEqual(harmonicsAfterClick(null, click(110, { range: [20, 20000], log: true, peaks: [100] })), { line: 't1:0', at: 100 });
+    assert.deepEqual(harmonicsAfterClick(null, click(120, { range: [20, 20000], log: true, peaks: [100] })), { line: 't1:0', at: 120 });
+});
+
+test('a harmonic guide line names its multiple; any other guide line names none', () => {
+    assert.equal(harmonicOf({ id: 'harmonic:1' }), 1);
+    assert.equal(harmonicOf({ id: 'harmonic:10' }), 10);
+    assert.equal(harmonicOf({ id: 'peak:t1:0:1' }), null);
+    assert.equal(harmonicOf({ id: 'threshold' }), null);
+    assert.equal(harmonicOf({}), null);
 });
 
 test('a line id names its track and channel', () => {

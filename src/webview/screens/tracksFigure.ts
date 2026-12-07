@@ -25,7 +25,7 @@
  */
 import { answersLetGo } from '../answers/figureKeys';
 import type { FigureAnswers } from '../answers/figureRequests';
-import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigurePick, type FigureSpec, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
 
 /** What the Tracks screen says of a line, by its id in the spec: the screen's, never the Figure's. */
 export interface TracksFigurePaint {
@@ -63,6 +63,13 @@ export interface TracksFigureDeps {
     drawn?(): void;
     /** A picture counted these kept answers (their keys) as let go by the backend: the owner asks them again. */
     letGo?(keys: readonly string[]): void;
+    /**
+     * A point of a line was clicked (the cursor spectrum: its harmonic lines are of it); it may return how to take the
+     * click back (the second press of a double click). Without it a click picks nothing.
+     */
+    picked?(pick: FigurePick): (() => void) | void;
+    /** What is written at a guide line (a harmonic line: its multiple). */
+    guideLabel?(lane: string, guide: { axis: 'x' | 'y'; at: number; id?: string }): string | undefined;
 }
 
 /**
@@ -159,6 +166,7 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
             document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true, laneGap: LANE_GAP, keepWhileWaiting: true,
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),
+            ...(deps.guideLabel ? { guideLabel: (lane, guide) => deps.guideLabel?.(lane, guide) } : {}),
             lineLabel: line => paint?.name(line.id) ?? line.id,
             lineStyle: line => ({ colour: paint?.colour(line.id) ?? '#7f7f7f', width: LINE_WIDTH }),
         });
@@ -180,6 +188,7 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
             if (before[0] !== now[0] || before[1] !== now[1]) deps.ranged?.(now);
         });
         made.on('across', x => deps.read?.(x));
+        if (deps.picked) made.on('pick', pick => deps.picked?.(pick));
         made.on('picture', members => {
             shownSpec = spec;
             const gone = answersLetGo(members?.shown.excluded ?? [], spec?.keys ?? []);
