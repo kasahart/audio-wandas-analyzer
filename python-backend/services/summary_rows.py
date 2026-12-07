@@ -69,10 +69,30 @@ def resolved_calibration(
             source_content_id=summary["contentId"],
         )
     except InputError as error:  # StaleCalibrationError is one: the profile is of another file's channels
-        return None, "invalid", str(error).splitlines()[0]
-    if resolved.status == "calibrated":
-        return resolved, "calibrated", ""
-    return None, "sourceChanged" if resolved.source_changed else "uncalibrated", ""
+        # Answered as read, which for a file with a calibration of its own (a .wdf) is that calibration.
+        return _as_read(summary, channel), "invalid", str(error).splitlines()[0]
+    if resolved.status != "calibrated":
+        return None, "sourceChanged" if resolved.source_changed else "uncalibrated", ""
+    # A calibration entered for other content is not applied; what applies then may be the file's own (a .wdf),
+    # and the row still says the entered one was left out.
+    return resolved, "sourceChanged" if resolved.source_changed else "calibrated", ""
+
+
+def _as_read(summary: Summary, channel: int) -> ResolvedChannelCalibration | None:
+    """The file's own calibration of the row's channel, None when it has none (the levels are then as read)."""
+    try:
+        own = resolve_channel_from_summary(
+            None,
+            channel=channel,
+            labels=summary["labels"],
+            source_peaks=summary["peaks"],
+            unit=summary["unit"],
+            reference_value=summary["ref"],
+            source_content_id=summary["contentId"],
+        )
+    except InputError:
+        return None
+    return own if own.status == "calibrated" else None
 
 
 def listed_rows(rows: list[Row], files: Collection[str] | None) -> list[Row]:

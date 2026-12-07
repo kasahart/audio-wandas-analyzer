@@ -29,7 +29,7 @@
 - **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
 - **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code).
 - **Bundled recipes**, including loudness and roughness.
-- **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3.
+- **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
 - English and Japanese, following your VS Code or browser language. Press **? Help** for the keys.
 
 ## Browser or VS Code

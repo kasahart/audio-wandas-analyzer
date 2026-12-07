@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { channelChoices, latestCalibrated, planBulkCalibration, type BulkSurvey } from '../shared/analysis/bulkCalibration';
+import { calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, type BulkSurvey } from '../shared/analysis/bulkCalibration';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
 import type { BulkCalibrationUi } from '../extension/bulkCalibration';
@@ -48,6 +48,28 @@ test('a factor outside the range the backend gives for the channel\'s peak is le
     assert.deepEqual(plan.outOfRange.map(file => path.basename(file)), ['loud.wav'],
         'Rule: Calibrate all holds each recording to the factor range of its peak (calibration_survey.py). Fix: planBulkCalibration');
     assert.equal(plan.writes.length, 1);
+});
+
+test('a channel the file itself calibrates (a .wdf) is left as it is, overwriting or not; one entered over it can be overwritten', () => {
+    const wav = surveyed('a', 1);
+    const wdf = { ...surveyed('saved', 2), channels: [{ ...channel('ch0', 5), embedded: true }, channel('ch1')] } as BulkSurvey;
+    const target = { channelIndex: 0, label: 'ch0' };
+    for (const overwrite of [false, true]) {
+        const plan = planBulkCalibration([wav, wdf], () => undefined, target, VALUES, overwrite);
+        assert.deepEqual(plan.writes.map(write => path.basename(write.filePath)), ['a.wav'],
+            'Rule: one calibration for all is never written over a file\'s own: its factor would be of values in the physical unit (5 Pa x 40), not of the input. Fix: verdictOf keeps a channel the survey marks embedded');
+        assert.deepEqual(plan.keptCalibrated.map(file => path.basename(file)), ['saved.wav']);
+    }
+    // Counted apart: neither one of the uncalibrated the first choice offers nor one the second would overwrite.
+    assert.deepEqual([fileCalibratedCount([wav, wdf], () => undefined, target), calibratedCount([wav, wdf], () => undefined, target)], [1, 0],
+        'Rule: the choice counts only the recordings it would write. Fix: fileCalibratedCount, taken from the uncalibrated count in src/extension/bulkCalibration.ts');
+    // Its other channel has no calibration of its own: written as any other.
+    assert.equal(planBulkCalibration([wdf], () => undefined, { channelIndex: 1, label: 'ch1' }, VALUES, false).writes.length, 1);
+    // A calibration entered over the file's own is the person's: overwritten when told to.
+    const entered = new Map<string, CalibrationProfile>([[wdf.filePath, calibrated(1.05, 'sha256:saved')]]);
+    assert.equal(planBulkCalibration([wdf], file => entered.get(file), target, VALUES, false).writes.length, 0);
+    assert.deepEqual([fileCalibratedCount([wdf], file => entered.get(file), target), calibratedCount([wdf], file => entered.get(file), target)], [0, 1]);
+    assert.deepEqual(planBulkCalibration([wdf], file => entered.get(file), target, VALUES, true).writes.map(write => write.overwrites), [true]);
 });
 
 test('the channels offered and the starting values come from the list itself', () => {

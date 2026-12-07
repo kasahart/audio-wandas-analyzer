@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
-import { isSupportedAudioFile } from '../shared/utils/audioTarget';
+import { isDesktopSourceFile } from '../shared/utils/audioTarget';
 import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
 
 export interface AudioTargetController {
@@ -61,14 +61,14 @@ export async function openDroppedTargets(
             return;
         }
         if ((stat.type & vscode.FileType.Directory) !== 0
-            || isSupportedAudioFile(path.basename(uri.fsPath))) {
+            || isDesktopSourceFile(path.basename(uri.fsPath))) {
             await openTarget(controller, uri, host);
         }
         return;
     }
     const filePaths = uris
         .map((uri) => uri.fsPath)
-        .filter((filePath) => isSupportedAudioFile(path.basename(filePath)));
+        .filter((filePath) => isDesktopSourceFile(path.basename(filePath)));
     if (filePaths.length === 0) { return; }
     try {
         await controller.analyzeFiles(filePaths);

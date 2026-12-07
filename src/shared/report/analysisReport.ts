@@ -2,6 +2,7 @@
 // Pure functions of the active tracks, so the runtime only gathers its state and posts the result.
 import type { AnalysisResultWithError, ChannelSummary } from '../analysis/analysisTypes';
 import { levelText, withMinus } from '../../webview/shell/numberText';
+import { isWdfFile } from '../utils/audioTarget';
 import { channelLabel, channelsForResult, formatMeasuredLevel, formatMeasurementNumber, formatReportDuration } from '../utils/format';
 
 export interface ReportTrack {
@@ -145,12 +146,37 @@ export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: Report
     return lines.join('\n');
 }
 
+/**
+ * The lines that read a .wdf as the Analyzer does. `wd.load` gives the Frame with the calibration saved in it, which a
+ * channel with none entered keeps. A factor entered is of the values the file gives, and wandas' `with_calibration`
+ * replaces a Frame's factor: the two are multiplied, as `_entered_on` does in
+ * python-backend/services/calibration_profile.py.
+ */
+function wdfLoadCode(variable: string, path: string, channels: readonly ChannelSummary[]): string[] {
+    const code = [variable + ' = wd.load(' + pythonString(path) + ')'];
+    const entered: string[] = [];
+    channels.forEach(function (channel, index) {
+        const measurement = channel.measurement;
+        if (measurement?.calibrationStatus !== 'calibrated' || measurement.calibrationSource === 'embedded') { return; }
+        entered.push('    ' + index + ': wd.ChannelCalibration(factor=' + variable + '.channels[' + index + '].calibration.factor * '
+            + measurement.factor + ', unit=' + pythonString(measurement.linearUnit) + ', ref=' + measurement.referenceValue + '),');
+    });
+    if (entered.length > 0) {
+        code.push(variable + ' = ' + variable + '.with_calibration({', ...entered, '})');
+    }
+    return code;
+}
+
 export function buildNotebook(tracks: readonly ReportTrack[]): string {
     const loadCode = tracks.map(function (track, resultIndex) {
         const result = track.result;
         const channels = channelsForResult(result);
         const variable = 'signal_' + (resultIndex + 1);
-        const code = [variable + ' = wd.read(' + pythonString(result.reportSourcePath ?? result.filePath) + ')'];
+        const path = result.reportSourcePath ?? result.filePath;
+        if (isWdfFile(result.fileName)) {
+            return [...wdfLoadCode(variable, path, channels), variable + '.describe()'].join('\n');
+        }
+        const code = [variable + ' = wd.read(' + pythonString(path) + ')'];
         if (channels.some(function (channel) {
             return channel.measurement?.calibrationStatus === 'calibrated';
         })) {

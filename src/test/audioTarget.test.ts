@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    DESKTOP_SOURCE_DIALOG_EXTENSIONS,
     hasPlayableAudio,
+    isDesktopSourceFile,
     isAnalyzeSelectedFilesMessage,
     isExportWavLoopMessage,
     isRequestSpectrumSliceMessage,
@@ -16,6 +18,15 @@ test('isSupportedAudioFile accepts supported extensions case-insensitively', () 
     assert.equal(isSupportedAudioFile('archive.take.FlAc'), true);
     assert.equal(isSupportedAudioFile('notes.txt'), false);
     assert.equal(isSupportedAudioFile('no-extension'), false);
+});
+
+test('the VS Code version opens a .wdf beside the audio formats; the browser version\'s list does not have it', () => {
+    assert.equal(isDesktopSourceFile('pump.WDF'), true);
+    assert.equal(isDesktopSourceFile('mixdown.wav'), true);
+    assert.equal(isDesktopSourceFile('notes.txt'), false);
+    assert.equal(isSupportedAudioFile('pump.wdf'), false);
+    assert.deepEqual(DESKTOP_SOURCE_DIALOG_EXTENSIONS.slice(-2), ['csv', 'wdf']);
+    assert.equal(hasPlayableAudio('pump.wdf'), false);
 });
 
 test('hasPlayableAudio excludes formats Chromium cannot decode', () => {

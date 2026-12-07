@@ -29,7 +29,7 @@ from typing import TypedDict
 import numpy as np
 import wandas as wd
 
-from services.analysis_engine import file_content_id, file_version, source_dtype
+from services.analysis_engine import file_content_id, file_version, read_source
 from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
 
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
@@ -152,7 +152,7 @@ def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> float:
 
 def summarize(file: str | Path, channel: int, definition: Definition) -> Summary:
     """wandas' answers for one channel of one recording, as read (before calibration)."""
-    source = wd.read(file, dtype=source_dtype(file))
+    source = read_source(Path(file))
     return _channel_summary(source, channel, definition, _recording_facts(source, file))
 
 
@@ -162,7 +162,7 @@ def summarize_recording(file: str | Path, definition: Definition) -> list[tuple[
     Raises when the recording itself cannot be read (or holds a sample that is not a number: its peaks are every
     row's): the recording is then one failed row.
     """
-    source = wd.read(file, dtype=source_dtype(file))
+    source = read_source(Path(file))
     facts = _recording_facts(source, file)
     made: list[tuple[Summary | None, str]] = []
     for channel in range(len(facts["labels"])):
@@ -249,10 +249,12 @@ def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = No
     ``LevelReference.to_level`` turns it into a level (its floor for silence included). The result equals the levels
     wandas computes from the recording calibrated with ``with_calibration`` to within ``LEVEL_TOLERANCE_DB``
     (test_summary_index.py). ``calibration`` is the channel as ``resolve_calibration_profile`` resolved it for the
-    file of this row's ``contentId``; None or an uncalibrated one gives the levels of the file as read.
+    file of this row's ``contentId``; None or an uncalibrated one gives the levels of the file as read. A file's own
+    calibration (``embedded``, a .wdf) is in the stored values already: its factor is not applied again.
     """
     applied = calibration is not None and calibration.status == "calibrated"
-    factor = calibration.factor if calibration is not None and applied else 1.0
+    entered = calibration is not None and applied and calibration.source != "embedded"
+    factor = calibration.factor if calibration is not None and entered else 1.0
     reference = (
         wd.LevelReference(calibration.reference_value, calibration.unit)
         if calibration is not None and applied

@@ -1340,12 +1340,14 @@ DEFINITIONS: dict[str, Schema] = {
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "required": ["label", "peak", "factorMin", "factorMax"],
+                    "required": ["label", "peak", "factorMin", "factorMax", "embedded"],
                     "properties": {
                         "label": {"type": "string"},
                         "peak": _NUMBER,
                         "factorMin": _NUMBER,
                         "factorMax": _NUMBER,
+                        # The file holds a calibration of the channel (a .wdf): Calibrate all leaves it as it is.
+                        "embedded": {"type": "boolean"},
                     },
                 },
             },
