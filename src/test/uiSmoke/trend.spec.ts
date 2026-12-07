@@ -1,0 +1,101 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, test, type Page } from './canvasAudit';
+import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { bridgeComparison, bridgeSummary, RealBackend } from './realBackend';
+import { getStrings } from '../../shared/i18n/strings';
+
+/**
+ * The trend view of the folder table (runtime/trendPanel.ts), through the REAL backend and the extension's own
+ * summary host (extension/summaryHost.ts): opening it reads no recording and says what an update would read; Update
+ * reads them and the levels are drawn over the time in each name, a lane per weighting, by the figure service;
+ * what is left out is said (a name with no time); the chip pressed again gives the table back.
+ */
+const STR = getStrings('en');
+const RATE = 8000;
+let folder = '';
+let backend: RealBackend | undefined;
+let backendError = '';
+const NAMES = ['m_20260301_120000.wav', 'm_20260302_120000.wav', 'm_20260303_120000.wav', 'm_20260305_120000.wav', 'line2/m_20260304_120000.wav', 'untimed.wav'];
+
+/** One second of a 440 Hz tone as a 16-bit mono WAV, `amplitude` of full scale. */
+function wav(amplitude: number): Buffer {
+    const data = Buffer.alloc(RATE * 2);
+    for (let index = 0; index < RATE; index++) data.writeInt16LE(Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * 440 * index / RATE)), index * 2);
+    const head = Buffer.alloc(44);
+    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+    head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
+    return Buffer.concat([head, data]);
+}
+
+test.beforeAll(() => {
+    folder = mkdtempSync(path.join(os.tmpdir(), 'awa-trend-'));
+    mkdirSync(path.join(folder, 'line2'));
+    NAMES.forEach((name, index) => writeFileSync(path.join(folder, name), wav(0.05 * (index + 1))));
+    try { backend = new RealBackend(); } catch (error) { backendError = error instanceof Error ? error.message : String(error); }
+});
+test.afterAll(() => {
+    backend?.close();
+    if (folder) rmSync(folder, { recursive: true, force: true });
+});
+
+const ready = (): boolean => {
+    if (!backend && backendRequired()) throw new Error(`the Python backend is required here (AWA_REQUIRE_BACKEND, or the repo's .venv) but could not be used: ${backendError}`);
+    return !!backend;
+};
+
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
+const FIGURE = '[data-trend-figure] canvas[data-figure]';
+const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+
+test('the trend view counts before it reads, reads on Update, and draws the levels over the time in each name', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const storage = path.join(folder, '.storage');
+    mkdirSync(storage);
+    const summary = bridgeSummary(page, backend!, { folder, files: files.map(file => file.filePath), storage, words: { noFolder: STR.summaryNoFolder, noStorage: STR.summaryNoStorage } });
+    const chip = page.locator('.entry-bar [data-action="entry-trend"]');
+    const state = page.locator('[data-trend-state]');
+    const update = page.locator('[data-action="trend-update"]');
+
+    // Opened: the table's place is the trend's; nothing was read, the count of what an update would read is said.
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-trend]')).toBeVisible();
+    await expect(page.locator('.entry-body')).toBeHidden();
+    await expect(state).toHaveText(STR.trendToRead.replace('{n}', '6').replace('{new}', '6').replace('{changed}', '0'));
+    await expect(page.locator('[data-trend-empty]')).toHaveText(STR.trendNoSummary);
+    expect(summary.asked, 'Rule: no bulk computation starts by itself. Fix: trendPanel.ts asks only plan, trend and status when it opens').not.toContain('summary-start');
+
+    // Update: the recordings are read (progress said), then the summary is current and the lines are drawn.
+    await update.click();
+    await expect(state).toHaveText(STR.trendCurrent.replace('{n}', '6'), { timeout: 120_000 });
+    await expect(update).toBeDisabled();
+    await expect(page.locator('[data-action="trend-stop"]'), 'Stop is offered only while an update runs').toBeHidden();
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length; }, { timeout: 30_000, message: 'the trend drew its lanes' }).toBe(2);
+    const figure = await seen(page);
+    expect(figure.failure).toBeNull();
+    for (const lane of figure.lanes) {
+        expect(lane.axisNames.x).toBe(STR.axisDate);
+        // Uncalibrated recordings say so on their axis (R4).
+        expect(lane.axisNames.y).toBe(STR.axisLevelUncal.replace('{label}', 'dBFS'));
+        expect(lane.xTicks.length, 'a date axis has its ticks').toBeGreaterThanOrEqual(2);
+        // From the first name's time to the last one's, as if UTC.
+        expect(lane.range!.x).toEqual([Date.UTC(2026, 2, 1, 12) / 1000, Date.UTC(2026, 2, 5, 12) / 1000]);
+    }
+    const notes = page.locator('[data-trend-notes]');
+    await expect(notes).toContainText(STR.trendNoteUntimed.replace('{n}', '1'));
+    await expect(notes).toContainText(STR.trendExample.replace('{name}', 'line2/m_20260304_120000.wav').replace('{time}', '2026-03-04 12:00:00'));
+
+    // The chip again: the table is back.
+    await chip.click();
+    await expect(page.locator('[data-trend]')).toBeHidden();
+    await expect(page.locator('.entry-body')).toBeVisible();
+    await summary.stop();
+    expect(await stopFigures(), 'the backend refused no request').toEqual([]);
+});

@@ -98,7 +98,8 @@ _FIGURE_AXIS: dict[str, Schema] = {
     # measure (of a Δ lane: what the Δ is of), the unit they are written in, the measure of a series over time
     # (stage_view.measure_of) and the channel pair of a cross-channel answer.
     # (A band lane's: "time", or "triggerTime" for a trigger's events, over the time from their trigger.)
-    "x": {"type": "string", "enum": ["frequency", "time", "quefrency", "lag", "band", "triggerTime"]},
+    # "date": when each recording was made, in seconds from 1970 (services/recording_time.py): a line over recordings.
+    "x": {"type": "string", "enum": ["frequency", "time", "quefrency", "lag", "band", "triggerTime", "date"]},
     "of": {
         "type": "string",
         "enum": ["level", "gain", "value", "coherence", "phase", "cepstrum", "correlation", "roughness"],
@@ -1240,6 +1241,8 @@ DEFINITIONS: dict[str, Schema] = {
                 "type": "array",
                 "items": {"type": "string", "enum": ["uncalibrated", "calibrated"]},
             },
+            # The file's content as read ("sha256:<hex>" of its bytes): the host binds older calibrations to it.
+            "sourceContentId": {"type": "string"},
             # Scanned against the base slot's recording: the status of the base channel it is paired with, since
             # a pair's values are calibrated only when both of its sides are.
             "baseCalibrationStatus": {"type": "string", "enum": ["uncalibrated", "calibrated"]},
@@ -1306,6 +1309,34 @@ DEFINITIONS: dict[str, Schema] = {
         "properties": {
             "cmd": {"type": "string", "const": "cancel"},
             "requestIds": {"type": "array", "items": {"type": "string"}},
+        },
+    },
+    # What a calibration entered for many recordings at once is checked against (services/calibration_survey.py):
+    # the file's content id (what the calibration is entered for), and per channel its label, its peak as read and
+    # the factors it may take by the rule a track's calibration is checked by.
+    "CalibrationSurveyPayload": {
+        "type": "object",
+        "required": ["filePath"],
+        "properties": {"filePath": {"type": "string"}},
+    },
+    "CalibrationSurveyResult": {
+        "type": "object",
+        "required": ["contentId", "channels"],
+        "properties": {
+            "contentId": {"type": "string"},
+            "channels": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["label", "peak", "factorMin", "factorMax"],
+                    "properties": {
+                        "label": {"type": "string"},
+                        "peak": _NUMBER,
+                        "factorMin": _NUMBER,
+                        "factorMax": _NUMBER,
+                    },
+                },
+            },
         },
     },
     # Recording from a microphone in the VS Code version (services/recorder.py); the browser version records in the
@@ -1389,12 +1420,15 @@ DEFINITIONS: dict[str, Schema] = {
         },
     },
     # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
-    # folder, the calibration profile the host stores for it; a recording not named answers as read.
+    # folder, the calibration profile the host stores for it; a recording not named answers as read. ``files`` names
+    # the recordings to read (paths below the folder, as the folder is listed now); without it every row is read,
+    # also of a recording that has left the folder.
     "SummaryRowsPayload": {
         "type": "object",
         "required": ["indexPath"],
         "properties": {
             "indexPath": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
             "calibrations": {
                 "type": "array",
                 "items": {
@@ -1604,6 +1638,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "figure-export": {"payload": "FigureExportPayload", "result": "FigureExportResult"},
     "figure-release": {"payload": "FigureReleasePayload", "result": "FigureReleaseResult"},
     "figure-count": {"payload": "FigureCountPayload", "result": "FigureCountResult"},
+    "calibration-survey": {"payload": "CalibrationSurveyPayload", "result": "CalibrationSurveyResult"},
     "record-inputs": {"payload": "RecordInputsPayload", "result": "RecordInputsResult"},
     "record-start": {"payload": "RecordStartPayload", "result": "RecordStartResult"},
     "record-status": {"payload": "RecordStatusPayload", "result": "RecordStatusResult"},

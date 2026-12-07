@@ -29,7 +29,7 @@ from typing import TypedDict
 import numpy as np
 import wandas as wd
 
-from services.analysis_engine import file_content_id, file_version, source_dtype
+from services.analysis_engine import file_content_id, file_version, read_source
 from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
 
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
@@ -150,7 +150,7 @@ def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> float:
 
 def summarize(file: str | Path, channel: int, definition: Definition) -> Summary:
     """wandas' answers for one channel of one recording, as read (before calibration)."""
-    source = wd.read(file, dtype=source_dtype(file))
+    source = read_source(Path(file))
     labels = [str(label) for label in source.labels]
     frame = source.get_channel(channel)
     fs = int(frame.sampling_rate)

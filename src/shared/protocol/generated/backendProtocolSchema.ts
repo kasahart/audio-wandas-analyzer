@@ -1749,7 +1749,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "quefrency",
                         "lag",
                         "band",
-                        "triggerTime"
+                        "triggerTime",
+                        "date"
                     ]
                 },
                 "of": {
@@ -2662,7 +2663,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                     "quefrency",
                                     "lag",
                                     "band",
-                                    "triggerTime"
+                                    "triggerTime",
+                                    "date"
                                 ]
                             },
                             "of": {
@@ -2903,6 +2905,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         ]
                     }
                 },
+                "sourceContentId": {
+                    "type": "string"
+                },
                 "baseCalibrationStatus": {
                     "type": "string",
                     "enum": [
@@ -3058,6 +3063,58 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "CalibrationSurveyPayload": {
+            "type": "object",
+            "required": [
+                "filePath"
+            ],
+            "properties": {
+                "filePath": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "CalibrationSurveyResult": {
+            "type": "object",
+            "required": [
+                "contentId",
+                "channels"
+            ],
+            "properties": {
+                "contentId": {
+                    "type": "string"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "label",
+                            "peak",
+                            "factorMin",
+                            "factorMax"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "peak": {
+                                "type": "number"
+                            },
+                            "factorMin": {
+                                "type": "number"
+                            },
+                            "factorMax": {
+                                "type": "number"
+                            }
+                        },
+                        "additionalProperties": false
                     }
                 }
             },
@@ -3289,6 +3346,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "properties": {
                 "indexPath": {
                     "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "calibrations": {
                     "type": "array",
@@ -3830,6 +3893,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "FigureCountPayload",
             "result": "FigureCountResult"
         },
+        "calibration-survey": {
+            "payload": "CalibrationSurveyPayload",
+            "result": "CalibrationSurveyResult"
+        },
         "record-inputs": {
             "payload": "RecordInputsPayload",
             "result": "RecordInputsResult"
@@ -3888,7 +3955,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -4294,7 +4361,7 @@ export interface FigureAxis {
     calibration: "calibrated" | "uncalibrated" | "unknown";
     xScale: "log" | "linear";
     yScale: "log" | "linear";
-    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime";
+    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime" | "date";
     of?: "level" | "gain" | "value" | "coherence" | "phase" | "cepstrum" | "correlation" | "roughness";
     y?: "frequency" | "bark" | "quefrency";
     valueUnit?: string;
@@ -4490,7 +4557,7 @@ export interface FigureExportResult {
     calibration: "calibrated" | "uncalibrated" | "unknown";
     xScale: "log" | "linear";
     yScale: "log" | "linear";
-    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime";
+    x?: "frequency" | "time" | "quefrency" | "lag" | "band" | "triggerTime" | "date";
     of?: "level" | "gain" | "value" | "coherence" | "phase" | "cepstrum" | "correlation" | "roughness";
     y?: "frequency" | "bark" | "quefrency";
     valueUnit?: string;
@@ -4543,6 +4610,7 @@ export interface ScanInput {
     calibrationStatus: "uncalibrated" | "calibrated";
     fullScale: boolean;
     channelCalibration?: ("uncalibrated" | "calibrated")[];
+    sourceContentId?: string;
     baseCalibrationStatus?: "uncalibrated" | "calibrated";
     region?: ScanRegion | null;
 }
@@ -4583,6 +4651,20 @@ export interface BackendStartedNotification {
 export interface BackendCancelControl {
     cmd: "cancel";
     requestIds: string[];
+}
+
+export interface CalibrationSurveyPayload {
+    filePath: string;
+}
+
+export interface CalibrationSurveyResult {
+    contentId: string;
+    channels: {
+    label: string;
+    peak: number;
+    factorMin: number;
+    factorMax: number;
+}[];
 }
 
 export interface RecordInputsPayload {
@@ -4644,6 +4726,7 @@ export interface SummaryStatusResult {
 
 export interface SummaryRowsPayload {
     indexPath: string;
+    files?: string[];
     calibrations?: {
     path: string;
     profile: CalibrationProfile;

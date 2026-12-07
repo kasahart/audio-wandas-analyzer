@@ -7,6 +7,7 @@ import { isEntryConditionTable, type ComparePublication, type EntryProbePublicat
 import { parseBackendResult } from '../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol/figureMessages';
 import type { RecordingResultMessage } from '../../shared/protocol/recordingMessages';
+import type { SummaryResultMessage } from '../../shared/protocol/summaryMessages';
 import type { RuntimeWindow, WebviewHostApi } from './types';
 
 export type HostOutboundMessage = PanelMessage
@@ -85,6 +86,7 @@ export type HostInboundMessage =
     | ComparePublication
     | FigureResultMessage
     | RecordingResultMessage
+    | SummaryResultMessage
     | AnalysisUpdateMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -126,6 +128,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
     switch (value.type) {
         // A recording step's reply: its value is checked by the step that asked (panelCapture.ts).
         case 'recording-result':
+        // A summary step's reply: its value is the backend's own answer for that step (protocol-checked there).
+        case 'summary-result':
             return hasString(value, 'requestId') && (hasString(value, 'error') !== isRecord(value.value));
         case 'track-detail-error':
             return hasString(value, 'requestId') && hasString(value, 'analysisId')
@@ -198,6 +202,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
                 && (value.error === undefined || typeof value.error === 'string');
         case 'entry-calibration-changed':
             return hasString(value, 'filePath') && (value.calibrated === undefined || typeof value.calibrated === 'boolean');
+        case 'entry-calibration-mark':
+            return hasString(value, 'filePath') && typeof value.calibrated === 'boolean';
         case 'entry-source-changed':
             return hasString(value, 'filePath') && (value.current === undefined || typeof value.current === 'boolean');
         case 'entry-probe-done':

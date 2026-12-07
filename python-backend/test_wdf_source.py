@@ -174,3 +174,22 @@ def test_a_file_that_is_not_wdf_under_the_name_is_refused_as_unreadable(tmp_path
 
     with pytest.raises(UnreadableFileError, match=r"Unable to read broken\.wdf"):
         AnalysisEngine().get_file(tmp_path / "broken.wdf")
+
+
+def test_the_readers_of_many_files_read_a_wdf_as_a_track_does(tmp_path: Path) -> None:
+    # A folder lists its .wdf files, so the folder table's Calibrate all and the summary read them too: the values
+    # and the factor range are of what the file gives (5 Pa), as on a track.
+    from services.calibration_survey import survey_calibration_source
+    from services.summary_index import summarize
+
+    file = _calibrated_wdf(tmp_path)
+
+    surveyed = survey_calibration_source(str(file))
+    summary = summarize(file, 0, {"levels": ["Z"], "bands": []})
+
+    channels = surveyed["channels"]
+    assert isinstance(channels, list)
+    assert math.isclose(channels[0]["peak"], AMPLITUDE * FACTOR, rel_tol=1e-6)
+    assert summary["unit"] == "Pa"
+    assert math.isclose(summary["peaks"][0], AMPLITUDE * FACTOR, rel_tol=1e-6)
+    assert math.isclose(summary["rms"]["Z"], AMPLITUDE * FACTOR / math.sqrt(2), rel_tol=1e-3)

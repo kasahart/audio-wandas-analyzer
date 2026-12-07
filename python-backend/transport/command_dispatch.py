@@ -220,6 +220,13 @@ def handle_figure_count(_service: AnalysisService, command: Command) -> Mapping[
     return _figure(FIGURES.count, command)
 
 
+# Calibrate all (the folder table): one file's content id and channels' factor ranges, outside the analysis cache.
+def handle_calibration_survey(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    from services.calibration_survey import survey_calibration_source
+
+    return survey_calibration_source(str(command["filePath"]))
+
+
 # Recording (services/recorder.py): input for the VS Code version, outside the analysis service.
 def handle_record_inputs(_service: AnalysisService, _command: Command) -> Mapping[str, object]:
     return recorder().inputs()
@@ -290,7 +297,7 @@ def handle_summary_rows(_service: AnalysisService, command: Command) -> Mapping[
     # Imported when first asked, as the table's other modules are (builds).
     from services.summary_rows import level_rows
 
-    return level_rows(str(command["indexPath"]), _named_calibrations(command))
+    return level_rows(str(command["indexPath"]), _named_calibrations(command), _listed_files(command))
 
 
 def _named_calibrations(command: Command) -> dict[str, object]:
@@ -298,10 +305,15 @@ def _named_calibrations(command: Command) -> dict[str, object]:
     return {str(entry["path"]): entry["profile"] for entry in named} if isinstance(named, list) else {}
 
 
+def _listed_files(command: Command) -> list[str] | None:
+    files = command.get("files")
+    return [str(name) for name in files] if isinstance(files, list) else None
+
+
 def handle_summary_trend(_service: AnalysisService, command: Command) -> Mapping[str, object]:
     from services.summary_trend import trend
 
-    return trend(str(command["indexPath"]), _named_calibrations(command))
+    return trend(str(command["indexPath"]), _named_calibrations(command), _listed_files(command))
 
 
 COMMANDS: dict[str, CommandHandler] = {
@@ -319,6 +331,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "figure-export": handle_figure_export,
     "figure-release": handle_figure_release,
     "figure-count": handle_figure_count,
+    "calibration-survey": handle_calibration_survey,
     "record-inputs": handle_record_inputs,
     "record-start": handle_record_start,
     "record-status": handle_record_status,

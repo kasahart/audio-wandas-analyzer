@@ -78,6 +78,15 @@ def load_wdf(path: Path) -> wd.ChannelFrame:
     return frame
 
 
+def read_source(path: Path) -> wd.ChannelFrame:
+    """A recording read whole as the Analyzer reads it, not kept: a .wdf with ``load_wdf``, any other source with
+    ``wd.read`` in the dtype that holds its samples exactly. For the readers of many files (a folder's summary, the
+    survey before Calibrate all); a track is read and kept by ``AnalysisEngine.get_file``."""
+    if path.suffix.lower() == WDF_SUFFIX:
+        return load_wdf(path)
+    return wd.read(path, dtype=source_dtype(path))
+
+
 def compute_spectrogram(frame: wd.ChannelFrame, n_fft: int, hop_length: int, window: str) -> wd.SpectrogramFrame:
     # Auto display sampling can leave gaps between windows on long desktop files; Wandas then computes only the
     # kept frames, at their physical centres, rather than a dense STFT whose frames would be discarded.

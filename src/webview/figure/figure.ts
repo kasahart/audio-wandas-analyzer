@@ -48,7 +48,7 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
+import { alongAxisTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
@@ -371,7 +371,7 @@ export interface FigureInspection {
         xLog: boolean;
         /** Whether the axis up is a log axis (an image's frequencies). */
         yLog: boolean;
-        xTicks: Array<{ value: number; text: string; px: number }>;
+        xTicks: Array<{ value: number; text: string; px: number; day?: string }>;
         yTicks: Array<{ value: number; text: string; px: number }>;
         /** Where the faint lines of the screen's own axis across are drawn down the lane (px; acrossGrid); absent without one. */
         grid?: number[];
@@ -873,6 +873,7 @@ export function createFigure(options: FigureOptions): Figure {
     /** A place across a lane of lines, in its axis's unit and to the digits that tell its neighbours apart (R7). */
     const acrossText = (lane: PictureLane | undefined, x: number, step: number | undefined): string => {
         const across = lane?.axis.x;
+        if (across === 'date') return dateText(x);
         return across === 'time' ? secondsText(x, spacingDecimals(step, 2, 9)) : across === 'quefrency' ? quefrencyText(x, step) : across === 'lag' ? lagText(x, step) : frequencyText(x, step);
     };
     /** A value of a lane of lines: a Δ signed (in dB, or in the values' own unit), a level in its reference, any other amount in its unit (R4, R7). */
@@ -1009,7 +1010,7 @@ export function createFigure(options: FigureOptions): Figure {
                 return {
                     id: lane.id, frame: lane.frame, range: lane.range, wholeY: wholeOf(lane, 'y'), part: partOf(lane), axisNames: axisNames(lane.lane), xLog: lane.x.log, yLog: lane.up.log,
                     // The axis across is shared: its ticks are written under the last lane, at its places on each.
-                    xTicks: options.acrossAxis === false ? [] : alongAxisTicks(lane.range.x[0], lane.range.x[1], lane.x.log).map(tick => ({ ...tick, px: xPx(lane, tick.value) })),
+                    xTicks: options.acrossAxis === false ? [] : (lane.lane.axis.x === 'date' ? dateAxisTicks(lane.range.x[0], lane.range.x[1]) : alongAxisTicks(lane.range.x[0], lane.range.x[1], lane.x.log)).map(tick => ({ ...tick, px: xPx(lane, tick.value) })),
                     yTicks: lane.up.log
                         ? logRowTicks(alongAxisTicks(lane.range.y[0], lane.range.y[1], true).map(tick => ({ ...tick, px: lane.y.yOf(tick.value) })), lane.frame)
                         : valueAxisTicks({ min: lane.range.y[0], max: lane.range.y[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: lane.y.yOf(tick.value) })),
@@ -1381,12 +1382,17 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.textBaseline = 'top';
                 // On a narrow plot, only the labels that fit beside the last one written (R4: no two tick labels over
                 // each other); a tick left unnamed is read off its neighbours.
+                // (A time of day on a date axis says its day where the day is new among the labels written: a label
+                // left out never takes the day with it.)
                 let written = -Infinity;
+                let day: string | undefined;
                 for (const tick of [...lane.xTicks].sort((one, other) => one.px - other.px)) {
-                    const half = ctx.measureText(tick.text).width / 2;
+                    const text = dateTickName(tick, day);
+                    const half = ctx.measureText(text).width / 2;
                     if (tick.px - half < written + 3) continue;
-                    ctx.fillText(tick.text, tick.px, frame.top + frame.height + 4);
+                    ctx.fillText(text, tick.px, frame.top + frame.height + 4);
                     written = tick.px + half;
+                    day = tick.day;
                 }
                 // Its name fitted to the room across the plot (R4: never drawn outside the canvas).
                 drawName(ctx, lane.axisNames.x, frame.left + frame.width / 2, frame.top + frame.height + 16, Math.min(frame.width, size.width - 4), 1);
@@ -1894,7 +1900,9 @@ export function createFigure(options: FigureOptions): Figure {
         // On an axis: its range popover (the axis under the last lane across, the axis left of a lane up).
         const bottom = lanes[lanes.length - 1];
         const up = lanes.find(lane => at.x < lane.frame.left && at.y >= lane.frame.top && at.y <= lane.frame.top + lane.frame.height);
-        if (bottom && at.y > bottom.frame.top + bottom.frame.height && at.x >= bottom.frame.left) { openRange(bottom, 'x', event); return; }
+        // (A date axis has no range field: its fields would show seconds since 1970, which nobody types. It is zoomed
+        // by a drag and reset as every axis is.)
+        if (bottom && at.y > bottom.frame.top + bottom.frame.height && at.x >= bottom.frame.left) { if (bottom.lane.axis.x !== 'date') openRange(bottom, 'x', event); return; }
         // (No range is typed for a distribution's count axis: it always shows every count.)
         if (up && !up.lane.bins) { openRange(up, 'y', event); return; }
         if (up) return;

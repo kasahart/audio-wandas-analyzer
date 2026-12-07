@@ -17,6 +17,29 @@ import type {
 const CALIBRATION_PROFILES_KEY = 'audioWandasAnalyzer.calibrationProfiles.v1';
 const PROFILE_UNCHANGED = Symbol('profile-unchanged');
 
+/** One recording of a bulk write: written only while its stored profile is still `expected`. */
+export interface CalibrationBulkEntry {
+    filePath: string;
+    expected: CalibrationProfile | undefined;
+    next: CalibrationProfile;
+    /** Asked inside the write, after any save queued before it: false leaves the recording as it is (its file changed). */
+    unchanged?: () => Promise<boolean>;
+    /** The recording's analysisRevision when the plan was confirmed: any write since (same values included) leaves it. */
+    expectedRevision?: number;
+    /** The content the survey read of the file (checked unchanged by `unchanged`): what it holds now (#901). */
+    contentRead?: string;
+}
+
+export interface CalibrationBulkOutcome {
+    written: string[];
+    /** Their calibration changed after the plan was made: left as they are. */
+    changed: string[];
+    /** Names this bulk write for its undo (undoBulk); absent when nothing was written. */
+    bulkId?: number;
+    /** undoBulk only: the write named is no longer the last bulk write (or was undone already), so nothing was done. */
+    gone?: boolean;
+}
+
 export interface CalibrationChangeEvent {
     /** Canonical key from {@link calibrationFileKey}; compare it to a panel's paths through that same function. */
     filePath: string;
@@ -51,6 +74,8 @@ function sameExceptBinding(stored: CalibrationProfile, attempted: CalibrationPro
     };
     return profilesEqual(unbound, attempted);
 }
+const sameProfile = (left: CalibrationProfile | undefined, right: CalibrationProfile | undefined): boolean =>
+    left === undefined || right === undefined ? left === right : profilesEqual(left, right);
 
 function channelDescriptors(result: AnalysisResultWithError): CalibrationChannelDescriptor[] {
     return (result.channels ?? []).map((channel, channelIndex) => ({
@@ -69,12 +94,59 @@ export class CalibrationStore {
     private readonly analysisRevisions = new Map<string, number>();
     private readonly listeners = new Set<(event: CalibrationChangeEvent) => void>();
     private writeQueue: Promise<void> | undefined;
+    /** The last bulk write, by canonical key: what each recording had before and was given. Undone once. */
+    private lastBulk: { id: number; record: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile; revision: number }> } | undefined;
+    private bulkCount = 0;
+    /** The content each file held when it was last analysed or scanned under its calibration, by canonical key. */
+    private readonly readContent = new Map<string, string>();
+    private readonly appliedListeners = new Set<(filePath: string) => void>();
 
     constructor(private readonly context: Pick<vscode.ExtensionContext, 'workspaceState'>) {}
 
     onDidChange(listener: (event: CalibrationChangeEvent) => void): vscode.Disposable {
         this.listeners.add(listener);
         return { dispose: () => { this.listeners.delete(listener); } };
+    }
+
+    /**
+     * Fires with a file's canonical key when {@link applies} changed because a read of the file named another content
+     * (#901): no value changed, so nothing is analysed again; only the folder table's mark follows.
+     */
+    onDidChangeApplied(listener: (filePath: string) => void): vscode.Disposable {
+        this.appliedListeners.add(listener);
+        return { dispose: () => { this.appliedListeners.delete(listener); } };
+    }
+
+    /**
+     * Whether a stored calibration applies to the file as it was last read (#901): a channel confirmed for its content,
+     * or for no content yet. Until the file is read under it, a stored calibrated channel is taken to apply. The
+     * backend decides for each analysis (resolve_calibration_profile); this only words the folder table's mark.
+     */
+    applies(filePath: string): boolean {
+        const key = calibrationFileKey(filePath);
+        const stored = this.profiles()[key];
+        if (!stored) return false;
+        const read = this.readContent.get(key);
+        for (const channel of stored.channels) {
+            if (channel.status !== 'calibrated') continue;
+            if (!read || !channel.sourceContentId || channel.sourceContentId === read) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A read of the file (an analysis or a scan, under `applied` or under no calibration) named its content:
+     * remembered for {@link applies} whether or not a calibration was sent, and a stored calibration that names no
+     * content yet is bound to it ({@link bindContent}) when it is the one applied.
+     */
+    async contentRead(filePath: string, applied: CalibrationProfile | undefined, sourceContentId: string): Promise<void> {
+        const key = calibrationFileKey(filePath);
+        const before = this.applies(key);
+        this.readContent.set(key, sourceContentId);
+        if (applied) await this.bindContent(key, applied, sourceContentId);
+        if (this.applies(key) !== before) {
+            for (const listener of this.appliedListeners) listener(key);
+        }
     }
 
     profile(filePath: string): CalibrationProfile | undefined {
@@ -268,6 +340,90 @@ export class CalibrationStore {
         return true;
     }
 
+    /**
+     * Writes many recordings' profiles in one save (Calibrate all, #900). Inside the write queue each recording is
+     * checked again: one whose stored profile is no longer the one the plan was made from is left as it is. Nothing
+     * is written when the save fails; the change events follow a successful save, one per recording written.
+     */
+    async writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome> {
+        const outcome: CalibrationBulkOutcome = { written: [], changed: [] };
+        await this.enqueueWrite(async () => {
+            const next = { ...this.profiles() };
+            const written: Array<{ key: string; before: CalibrationProfile | undefined; after: CalibrationProfile }> = [];
+            for (const entry of entries) {
+                const key = calibrationFileKey(entry.filePath);
+                const current = next[key];
+                const revisionMoved = entry.expectedRevision !== undefined && (this.analysisRevisions.get(key) ?? 0) !== entry.expectedRevision;
+                if (!sameProfile(current, entry.expected) || revisionMoved || (entry.unchanged && !await entry.unchanged())) {
+                    outcome.changed.push(entry.filePath);
+                    continue;
+                }
+                next[key] = cloneProfile(entry.next);
+                if (entry.contentRead) this.readContent.set(key, entry.contentRead);
+                written.push({ key, before: current ? cloneProfile(current) : undefined, after: cloneProfile(entry.next) });
+                outcome.written.push(entry.filePath);
+            }
+            if (written.length === 0) return;
+            await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
+            this.notify(written.map(({ key }) => key));
+            this.bulkCount += 1;
+            // Each recording's revision after this write: any later write of it (even of the same values) moves it.
+            this.lastBulk = { id: this.bulkCount, record: written.map(entry => ({ ...entry, revision: this.analysisRevisions.get(entry.key) ?? 0 })) };
+            outcome.bulkId = this.bulkCount;
+        });
+        return outcome;
+    }
+
+    /**
+     * Puts back what bulk write `bulkId` replaced, once, in one save, while it is still the last bulk write: only
+     * recordings whose profile is still the one it wrote (calibrated again since, they stay as they are).
+     */
+    async undoBulk(bulkId: number): Promise<CalibrationBulkOutcome> {
+        const outcome: CalibrationBulkOutcome = { written: [], changed: [] };
+        await this.enqueueWrite(async () => {
+            if (this.lastBulk?.id !== bulkId) { outcome.gone = true; return; }
+            const { record } = this.lastBulk;
+            const next = { ...this.profiles() };
+            const restored: string[] = [];
+            for (const { key, before, after, revision } of record) {
+                // Written again since (a track's calibration, even of the same values, moves the revision): kept.
+                // A scan or analysis since may have bound an older channel to its content (bindContent): no value changed, so it is still undone.
+                const stored = next[key];
+                if (!stored || !sameExceptBinding(stored, after) || (this.analysisRevisions.get(key) ?? 0) !== revision) { outcome.changed.push(key); continue; }
+                if (before) next[key] = cloneProfile(before); else delete next[key];
+                restored.push(key);
+            }
+            if (restored.length > 0) await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
+            this.lastBulk = undefined;
+            outcome.written.push(...restored);
+            this.notify(restored);
+        });
+        return outcome;
+    }
+
+    private notify(keys: readonly string[]): void {
+        for (const key of keys) {
+            const analysisRevision = this.bumpAnalysisRevision(key);
+            for (const listener of this.listeners) {
+                listener({ filePath: key, analysisRevision });
+            }
+        }
+    }
+
+    /** Runs one write after the ones before it (one at a time, whichever way they were asked for). */
+    private async enqueueWrite(write: () => Promise<void>): Promise<void> {
+        const previous = this.writeQueue ?? Promise.resolve();
+        const operation = previous.catch(() => undefined).then(write);
+        this.writeQueue = operation;
+        try {
+            await operation;
+        } finally {
+            if (this.writeQueue === operation) {
+                this.writeQueue = undefined;
+            }
+        }
+    }
+
     private profiles(): Record<string, CalibrationProfile> {
         return this.context.workspaceState.get<Record<string, CalibrationProfile>>(CALIBRATION_PROFILES_KEY, {});
     }
@@ -296,25 +452,8 @@ export class CalibrationStore {
                 delete next[key];
             }
             await this.context.workspaceState.update(CALIBRATION_PROFILES_KEY, next);
-            const analysisRevision = this.bumpAnalysisRevision(key);
-            for (const listener of this.listeners) {
-                listener({ filePath: key, analysisRevision });
-            }
+            this.notify([key]);
         });
-    }
-
-    /** Runs one write after the ones before it (one at a time, whichever way they were asked for). */
-    private async enqueueWrite(write: () => Promise<void>): Promise<void> {
-        const previous = this.writeQueue ?? Promise.resolve();
-        const operation = previous.catch(() => undefined).then(write);
-        this.writeQueue = operation;
-        try {
-            await operation;
-        } finally {
-            if (this.writeQueue === operation) {
-                this.writeQueue = undefined;
-            }
-        }
     }
 
     private async persistChannel(
@@ -323,6 +462,8 @@ export class CalibrationStore {
         channelIndex: number,
         channel: ChannelCalibrationDefinition,
     ): Promise<void> {
+        // The values were confirmed for the content the track read: that is what the file holds now (#901).
+        if (channel.sourceContentId) this.readContent.set(calibrationFileKey(filePath), channel.sourceContentId);
         await this.persistProfile(filePath, (stored) => {
             const latest = profileForChannels(stored, channels);
             latest.channels[channelIndex] = channel;

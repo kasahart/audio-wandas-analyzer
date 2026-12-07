@@ -10,13 +10,13 @@ the factor), from what the row kept of the file. A profile that cannot be applie
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from services.backend_errors import InputError
 from services.calibration_profile import ResolvedChannelCalibration, resolve_channel_from_summary
-from services.summary_index import DEFAULT_DEFINITION, Summary, SummaryIndex, levels
+from services.summary_index import DEFAULT_DEFINITION, Row, Summary, SummaryIndex, levels
 
 #: calibrated: the levels are in the profile's unit. uncalibrated: as read. sourceChanged: the profile's calibration
 #: was confirmed for other content, so the levels are as read. invalid: the profile cannot be applied (``reason``).
@@ -75,13 +75,31 @@ def resolved_calibration(
     return None, "sourceChanged" if resolved.source_changed else "uncalibrated", ""
 
 
-def level_rows(index_path: str | Path, calibrations: Mapping[str, object]) -> LevelRows:
-    """Every row of the table as levels; ``calibrations`` maps a recording's path below the folder to its profile."""
+def listed_rows(rows: list[Row], files: Collection[str] | None) -> list[Row]:
+    """The rows of the recordings named in ``files`` (paths below the folder); every row when none are named.
+
+    The table keeps a recording that left the folder (its file may come back). A screen showing the folder as it is
+    listed now names its recordings, so one that left is neither drawn nor counted — and never read without the
+    calibration only a listed recording is given.
+    """
+    if files is None:
+        return rows
+    wanted = set(files)
+    return [row for row in rows if row["path"] in wanted]
+
+
+def level_rows(
+    index_path: str | Path, calibrations: Mapping[str, object], files: Collection[str] | None = None
+) -> LevelRows:
+    """The table's rows as levels; ``calibrations`` maps a recording's path below the folder to its profile.
+
+    ``files`` names the recordings to read (see ``listed_rows``).
+    """
     if not Path(index_path).is_file():
         return {"weightings": [], "bands": [], "rows": []}  # no update yet: reading must not create the table
     index = SummaryIndex(index_path)
     try:
-        stored = index.rows()
+        stored = listed_rows(index.rows(), files)
         weightings = list(DEFAULT_DEFINITION["levels"])
     finally:
         index.close()

@@ -232,6 +232,18 @@ export function renderComparisonStyles(): string {
         .entry-screen kbd { font-family: var(--font-mono); font-size: 11px; opacity: 0.8; }
         .entry-filter[aria-pressed="true"] { border-color: var(--entry-flag); }
         .entry-body { flex: 1; display: flex; min-height: 0; }
+        /* The trend view takes the table's place while it is open (its chip pressed). */
+        .entry-screen.is-trend .entry-body, .entry-screen.is-trend .entry-chips { display: none; }
+        .entry-trend { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 4px 10px 8px; gap: 6px; overflow: auto; }
+        .entry-trend[hidden], .entry-trend [hidden] { display: none; }
+        .entry-bar [data-action="entry-trend"][aria-pressed="true"] { background: var(--accent, #3b82f6); color: #fff; border-color: transparent; }
+        .entry-trend-bar { display: flex; align-items: center; gap: 8px; }
+        .entry-trend-state { flex: 1; min-width: 0; }
+        .entry-trend-notes { color: var(--muted); font-size: 11px; white-space: pre-line; }
+        .entry-trend-notes:empty { display: none; }
+        .entry-trend-empty { color: var(--muted); padding: 24px 0; text-align: center; }
+        .entry-trend-figure { position: relative; }
+        .entry-trend-readout { min-height: 16px; font-size: 11px; color: var(--muted); }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* In a narrow window the distribution goes below the table, so the table keeps its value column in sight. */
         @media (max-width: 960px) {

@@ -170,6 +170,20 @@ def _entered_on(frame: wd.ChannelFrame, channel: ResolvedChannelCalibration) -> 
     return wd.ChannelCalibration(factor=own * channel.factor, unit=channel.unit, ref=channel.reference_value)
 
 
+def safe_factor_range(source_peak: float) -> tuple[float, float]:
+    """The calibration factors a channel whose largest |sample| as read is ``source_peak`` may take: the one rule a
+    factor is checked by, whether entered on a track or for many recordings at once (calibration_survey.py), with
+    no Frame needed. A silent channel (peak 0) takes any factor of the safe scalar range. Raises ``InputError`` for
+    a non-finite peak: the channel holds non-finite samples, which no factor makes usable."""
+    if not math.isfinite(source_peak):
+        raise InputError("Source channel contains non-finite samples")
+    if source_peak == 0.0:
+        return _MIN_SAFE_CALIBRATION_VALUE, _MAX_SAFE_CALIBRATION_VALUE
+    maximum = min(_MAX_SAFE_CALIBRATION_VALUE, _MAX_SAFE_CALIBRATED_SAMPLE / source_peak)
+    minimum = max(_MIN_SAFE_CALIBRATION_VALUE, _MIN_SAFE_CALIBRATED_PEAK / source_peak)
+    return minimum, maximum
+
+
 def _validate_factor_for_source(
     factor: float,
     channel_index: int,
@@ -177,15 +191,12 @@ def _validate_factor_for_source(
 ) -> None:
     if not math.isfinite(source_peak):
         raise InputError(f"Source channel {channel_index} contains non-finite samples")
-    if source_peak == 0.0:
-        return
-    maximum = min(_MAX_SAFE_CALIBRATION_VALUE, _MAX_SAFE_CALIBRATED_SAMPLE / source_peak)
+    minimum, maximum = safe_factor_range(source_peak)
     if factor > maximum:
         raise StaleCalibrationError(
             f"Calibration factor for channel {channel_index} exceeds the safe limit "
             f"{maximum:.6g} for source peak {source_peak:.6g}"
         )
-    minimum = _MIN_SAFE_CALIBRATED_PEAK / source_peak
     if factor < minimum:
         raise StaleCalibrationError(
             f"Calibration factor for channel {channel_index} is below the safe limit "
@@ -407,6 +418,7 @@ __all__ = [
     "ResolvedChannelCalibration",
     "resolve_calibration_profile",
     "resolve_channel_from_summary",
+    "safe_factor_range",
     "finite_source_channel_peaks",
     "source_channel_peaks",
 ]

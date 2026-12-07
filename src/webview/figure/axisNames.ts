@@ -28,7 +28,7 @@ export interface LineAxis {
     referenceLabel: string;
     calibration: 'calibrated' | 'uncalibrated' | 'unknown';
     /** What is across (a frequency where it is not said: a spectrum). */
-    x?: 'frequency' | 'time' | 'quefrency' | 'lag' | 'band' | 'triggerTime';
+    x?: 'frequency' | 'time' | 'quefrency' | 'lag' | 'band' | 'triggerTime' | 'date';
     /** What the values measure, or (on a Δ lane) what the Δ is of (a level where it is not said). */
     of?: 'level' | 'gain' | 'value' | 'coherence' | 'phase' | 'cepstrum' | 'correlation' | 'roughness';
     /** The unit the values are written in (none said: not known). */
@@ -49,6 +49,8 @@ export interface LineAxisWords extends LevelAxisWords {
     axisQuefrency: string;
     axisBark: string;
     axisLag: string;
+    /** A date axis: when each recording was made. */
+    axisDate: string;
     axisDelta: string;
     deltaPair: string;
     axisGain: string;
@@ -132,7 +134,7 @@ function valueAxisName(words: LineAxisWords, axis: LineAxis): string {
 
 /** The names of a lane of lines' two axes: across by what is across; up by what its values measure (a Δ of dB: the Δ's own name). */
 export function lineAxisNames(words: LineAxisWords, axis: LineAxis): { x: string; y: string } {
-    const x = axis.x === 'time' ? words.axisTime : axis.x === 'quefrency' ? words.axisQuefrency : axis.x === 'lag' ? words.axisLag : axis.x === 'band' ? words.axisBand : words.axisFrequency;
+    const x = axis.x === 'time' ? words.axisTime : axis.x === 'quefrency' ? words.axisQuefrency : axis.x === 'lag' ? words.axisLag : axis.x === 'band' ? words.axisBand : axis.x === 'date' ? words.axisDate : words.axisFrequency;
     if (axis.quantity !== 'delta') return { x, y: valueAxisName(words, axis) };
     return { x, y: inDb(axis) ? words.axisDelta : deltaAxisName(words, valueAxisName(words, axis)) };
 }

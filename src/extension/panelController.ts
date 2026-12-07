@@ -23,7 +23,10 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
+import { calibrateAll } from './bulkCalibration';
+import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { RecordingClaim, RecordingHost } from './recordingHost';
+import { SummaryHost } from './summaryHost';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { PanelMessage } from '../shared/protocol/panelMessages';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../shared/session/comparisonSessionController';
@@ -61,7 +64,9 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'figure'
     | 'abandonRequests'
     | 'calibrationFor'
-    | 'record'> {}
+    | 'calibrationSurvey'
+    | 'record'
+    | 'summary'> {}
 
 export interface PanelAnalysis {
     analyzeFiles: AnalysisOrchestrator['analyzeFiles'];
@@ -164,7 +169,13 @@ const defaultHost: PanelControllerHost = {
 };
 
 /** The calibration revisions a panel's results are checked against, and their change events. */
-export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>;
+export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
+    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applies' | 'onDidChangeApplied'>>;
+
+/** Whether the folder table marks the file calibrated: its stored calibration applies to what was read (#901). */
+function calibrationApplies(calibration: PanelCalibration, filePath: string): boolean {
+    return calibration.applies ? calibration.applies(filePath) : !!calibration.profile(filePath);
+}
 
 /** The Python environment status a panel shows, and its change events. */
 export type PanelPythonEnvironment = Pick<PythonEnvironment, 'getCurrentPythonEnvironmentState' | 'onDidChangePythonEnvironmentState'>
@@ -198,10 +209,13 @@ export class PanelController implements vscode.Disposable {
     private readonly sessions = new Map<PanelHandle, PanelSession<PanelHandle>>();
     private readonly calibrationRefreshQueues = new WeakMap<PanelSession<PanelHandle>, Promise<void>>();
     private readonly calibrationChangeDisposable: vscode.Disposable;
+    private readonly calibrationAppliedDisposable: vscode.Disposable;
     /** Each panel's watched folders (the folders of every file it may name), so a file rewritten on disk is told. */
     private readonly watchers = new WeakMap<PanelSession<PanelHandle>, Map<string, vscode.Disposable>>();
     /** Each panel's recording (recordingHost.ts): a take still open when the panel closes is dropped. */
     private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
+    /** Each panel's summary table steps (summaryHost.ts): the update it started is asked after by its id. */
+    private readonly summaries = new WeakMap<PanelSession<PanelHandle>, SummaryHost>();
     /** The backend records one take at a time, for one panel (recordingHost.ts). */
     private readonly recordingClaim = new RecordingClaim();
 
@@ -215,12 +229,22 @@ export class PanelController implements vscode.Disposable {
         private readonly panelFactory: PanelFactory = defaultPanelFactory,
         private readonly host: PanelControllerHost = defaultHost,
     ) {
+        // A read of a file named another content than its calibration was confirmed for (or the same again): the
+        // folder table's mark says whether it applies now (#901). Nothing is analysed or scanned again: no value changed.
+        this.calibrationAppliedDisposable = calibration.onDidChangeApplied?.((key) => {
+            for (const session of this.sessions.values()) {
+                for (const filePath of session.knownFilePaths().filter((known) => calibrationFileKey(known) === key)) {
+                    // Only the mark: entry-calibration-changed would make the webview scan the file again (Claude review on #919).
+                    void session.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: calibrationApplies(calibration, filePath) });
+                }
+            }
+        }) ?? { dispose: () => undefined };
         this.calibrationChangeDisposable = calibration.onDidChange((event) => {
             for (const session of this.sessions.values()) {
                 // The entry table's scans of the file (a track or not) are of the old calibration: told under each path the
                 // panel names it by (the event's key is canonical, calibrationFileKey: symlinks, /private/tmp, drive case).
                 for (const filePath of session.knownFilePaths().filter((known) => calibrationFileKey(known) === event.filePath)) {
-                    void session.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: !!calibration.profile(filePath) });
+                    void session.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: calibrationApplies(calibration, filePath) });
                 }
                 // The event carries the canonical key, which differs from the panel's path on Windows (drive-letter
                 // case, resolved root) and for symlinked files; refresh under every path the panel shows for it.
@@ -360,6 +384,7 @@ export class PanelController implements vscode.Disposable {
 
     dispose(): void {
         this.calibrationChangeDisposable.dispose();
+        this.calibrationAppliedDisposable.dispose();
         for (const session of this.sessions.values()) { this.disposeWatchers(session); session.dispose(); }
         this.sessions.clear();
     }
@@ -477,6 +502,8 @@ export class PanelController implements vscode.Disposable {
         });
         panel.onDidDispose(() => {
             void this.recordings.get(session)?.cancel().catch(() => undefined);
+            // An update this panel started is stopped with it: nothing else knows its id, and the backend runs one at a time.
+            void this.summaries.get(session)?.dispose().catch(() => undefined);
             this.disposeWatchers(session);
             session.dispose();
             this.sessions.delete(panel);
@@ -521,8 +548,26 @@ export class PanelController implements vscode.Disposable {
                 const result = this.panelFactory.getResults(session.panel).find((candidate) => candidate.filePath === message.filePath);
                 if (result) { await this.calibration.configureTrack(result); }
             },
+            // Only the panel's own files: the table's rows, as the host listed them.
+            calibrateAll: async (filePaths) => {
+                const { writeBulk, undoBulk } = this.calibration;
+                if (!writeBulk || !undoBulk) return;
+                await calibrateAll(filePaths.filter((filePath) => session.allowsFile(filePath)), {
+                    strings: this.strings(),
+                    ui: vscodeBulkCalibrationUi(),
+                    survey: (filePath) => this.backend.calibrationSurvey(filePath),
+                    store: {
+                        profile: (filePath) => this.calibration.profile(filePath),
+                        analysisRevision: (filePath) => this.calibration.analysisRevision(filePath),
+                        writeBulk: (entries) => writeBulk.call(this.calibration, entries),
+                        undoBulk: (bulkId) => undoBulk.call(this.calibration, bulkId),
+                    },
+                    date: (ms) => new Date(ms).toLocaleString(this.host.language()),
+                });
+            },
             panelReady: (message) => this.handlePanelReady(session, message),
             recording: (message) => this.recordingOf(session).handle(message),
+            summary: (message) => this.summaryOf(session).handle(message),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {
@@ -541,7 +586,7 @@ export class PanelController implements vscode.Disposable {
                 this.host.showInformation(this.strings().reportSaved + target);
             },
             entry: {
-                calibrated: (filePath) => !!this.backend.calibrationFor(filePath),
+                calibrated: (filePath) => calibrationApplies(this.calibration, filePath),
                 scan: async (filePath, stage, region, recipe, reference) => {
                     this.assertListed(session, filePath);
                     if (reference) { this.assertListed(session, reference.filePath); }
@@ -600,6 +645,27 @@ export class PanelController implements vscode.Disposable {
         }, this.recordingClaim);
         this.recordings.set(session, recording);
         return recording;
+    }
+
+    private summaryOf(session: PanelSession<PanelHandle>): SummaryHost {
+        let summary = this.summaries.get(session);
+        if (summary) return summary;
+        summary = new SummaryHost({
+            backend: this.backend,
+            folder: () => session.directorySelection?.rootPath,
+            files: () => session.directorySelection?.allFilePaths ?? [],
+            storage: async () => {
+                const base = this.context.storageUri ?? this.context.globalStorageUri;
+                if (!base) return undefined;
+                const folder = path.join(base.fsPath, 'summary');
+                await fs.mkdir(folder, { recursive: true });
+                return folder;
+            },
+            calibration: (filePath) => this.calibration.profile(filePath),
+            words: () => ({ noFolder: this.strings().summaryNoFolder, noStorage: this.strings().summaryNoStorage }),
+        });
+        this.summaries.set(session, summary);
+        return summary;
     }
 
     /** The webview names files by path; only the ones this panel listed or shows may reach the disk or the backend. */
