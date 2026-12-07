@@ -37,6 +37,8 @@ test('a lane is one weighting of one level identity: calibrated and uncalibrated
     assert.deepEqual(lanes.map(lane => [lane.weighting, lane.label, lane.lines.map(item => item.key)]), [['A', 'dBFS', ['a-fs']], ['Z', 'dBFS', ['z-fs']], ['A', 'dB SPL', ['a-spl', 'a-spl-ch2']]]);
     const spec = trendSpec(lanes);
     assert.deepEqual(spec.lanes.map(lane => [lane.kind, lane.lines.map(item => item.of)]), [['lines', [{ key: 'a-fs' }]], ['lines', [{ key: 'z-fs' }]], ['lines', [{ key: 'a-spl' }, { key: 'a-spl-ch2' }]]]);
+    // Each lane on a value axis of its own: matched as one group, the figure service keeps one level identity and leaves the other's lines out.
+    assert.deepEqual(spec.lanes.map(lane => lane.axis), ['own', 'own', 'own'], 'Fix: src/webview/screens/trendFigure.ts trendSpec');
     // The figure service names the axis from the key's calibration (R4: an uncalibrated level says so).
     assert.deepEqual(spec.keys.map(key => [key.key, key.calibrated]), [['a-fs', false], ['z-fs', false], ['a-spl', true], ['a-spl-ch2', true]]);
     assert.deepEqual(trendLanes([line('A', false)]), []);
@@ -117,5 +119,34 @@ test('a running update is followed by one chain of status asks, also after the v
     assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend']);
     assert.equal(p.state(), 'Summary is up to date (6 recordings)');
     assert.equal(p.trend.inspect().updating, false);
+    p.trend.dispose();
+});
+
+test('an update that ended while the view was closed gives the Update button back when the view is opened again', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
+    p.click('trend-update');
+    await p.answer({ start: RUNNING });
+    p.click('entry-trend');
+    p.click('entry-trend');
+    assert.equal(p.trend.inspect().updating, true, 'until the host says how the update is');
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 6, running: false } } });
+    assert.equal(p.trend.inspect().updating, false, `${FIX}: setOpen passes an ended update to follow()`);
+    assert.equal(p.update.hidden, false);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend'], 'what the update wrote is read');
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    p.trend.dispose();
+});
+
+test('many changes told at once (a bulk calibration tells one per recording) are read once more, not once each', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan, trend: NO_TREND });
+    for (let n = 0; n < 100; n++) p.trend.refresh();
+    assert.deepEqual(await p.answer({ plan, trend: NO_TREND }), ['plan', 'trend'], `${FIX}: reread() holds one reading at a time`);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 2 }, trend: NO_TREND }), ['plan', 'trend'], 'the changes told meanwhile are read once, after it');
+    assert.deepEqual(await p.answer({}), []);
+    assert.equal(p.state(), 'Summary is up to date (2 recordings)');
     p.trend.dispose();
 });

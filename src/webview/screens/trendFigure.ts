@@ -46,10 +46,14 @@ export function trendLanes(lines: readonly TrendLine[]): TrendLane[] {
     return [...lanes.values()];
 }
 
-/** The spec the figure service draws a trend from: a lane of lines per weighting and level identity, each line its kept answer. */
+/**
+ * The spec the figure service draws a trend from: a lane of lines per weighting and level identity, each line its kept
+ * answer. Each lane is on a value axis of its own (`axis: 'own'`): the figure service would otherwise match all the
+ * lanes as one group, keep one level identity and leave the others' lines out.
+ */
 export function trendSpec(lanes: readonly TrendLane[]): FigureSpec {
     return {
-        lanes: lanes.map(lane => ({ id: lane.id, kind: 'lines' as const, lines: lane.lines.map(line => ({ id: line.key, of: { key: line.key } })) })),
+        lanes: lanes.map(lane => ({ id: lane.id, kind: 'lines' as const, axis: 'own' as const, lines: lane.lines.map(line => ({ id: line.key, of: { key: line.key } })) })),
         keys: lanes.flatMap(lane => lane.lines.map(line => ({ key: line.key, state: 'usable' as const, version: line.key, calibrated: line.calibrated }))),
     };
 }

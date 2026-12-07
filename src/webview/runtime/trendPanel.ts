@@ -140,6 +140,20 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         draw(trend.lines);
     };
 
+    /** One reading at a time: a change told while one is under way (a bulk calibration tells one per recording) is read once, after it. */
+    let busy = false;
+    let again: { keep: boolean } | null = null;
+    const reread = (keep = false): void => {
+        if (busy) { again = { keep: keep || (again?.keep ?? false) }; return; }
+        busy = true;
+        void read(keep).catch(fail).finally(() => {
+            busy = false;
+            const next = again;
+            again = null;
+            if (next && open && !updating) reread(next.keep);
+        });
+    };
+
     const follow = (build: SummaryStatusResult, mine = ++following): void => {
         if (!open || mine !== following) return;
         if (build.running) {
@@ -159,7 +173,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         if (build.error) say(build.error);
         else if (build.stopped) say(fillTemplate(strings.trendStopped, { done: build.done, total: build.total }));
         // What the update wrote is drawn; the state line keeps an update's own last word (an error, where it stopped).
-        if (was || build.error || build.stopped) void read(!!build.error || build.stopped).catch(fail);
+        if (was || build.error || build.stopped) reread(!!build.error || build.stopped);
     };
 
     const setOpen = (next: boolean): void => {
@@ -176,9 +190,14 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             return;
         }
         showButtons();
-        void read().catch(fail);
-        // An update started before the view was closed is still running: its progress comes back.
-        void ask('status').then(status => { if (open && status.build?.running) follow(status.build); }, () => undefined);
+        reread();
+        // An update started before the view was closed: its progress comes back while it runs, and one that ended
+        // meanwhile gives the Update button back and is read.
+        void ask('status').then(status => {
+            if (!open) return;
+            if (status.build?.running || (updating && status.build)) follow(status.build);
+            else if (updating) { updating = false; showButtons(); reread(); }
+        }, () => undefined);
     };
 
     const onClick = (event: Event): void => {
@@ -212,7 +231,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 empty.hidden = true;
                 update.disabled = false;
             }
-            if (!updating) void read().catch(fail);
+            if (!updating) reread();
         },
         isOpen: () => open,
         inspect: () => ({ state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, figure: figure.inspect() }),
