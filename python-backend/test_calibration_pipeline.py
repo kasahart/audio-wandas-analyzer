@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import AnalysisEngine
+from services.analysis_engine import AnalysisEngine, file_content_id
 from services.analysis_service import AnalysisService
 from services.analyzer import analyze_from_frame
 from services.backend_errors import InputError, StaleCalibrationError, error_payload
@@ -564,3 +566,40 @@ def test_a_calibration_stays_when_only_the_files_times_permissions_or_links_chan
     assert after.version != before  # the file was read again as another version of the same content
     assert [channel.status for channel in resolved.channels] == ["calibrated", "calibrated"]
     assert not any(channel.source_changed for channel in resolved.channels)
+
+
+SEQUENCE = Path(__file__).resolve().parents[1] / "src" / "test" / "fixtures" / "calibration-replace-2ch.json"
+
+
+def test_a_two_channel_recording_replaced_and_confirmed_again_on_one_channel(tmp_path) -> None:
+    """The backend's half of calibration-replace-2ch.json (#901); the store's half is in calibrationContracts.test.ts.
+    Each step's stored profile is applied to the file then on disk: what applies, and what says it was set aside."""
+    fixture = json.loads(SEQUENCE.read_text(encoding="utf-8"))
+    # Each recording written once and its bytes kept: libsndfile stamps a FLOAT WAV's PEAK chunk with the time, so
+    # writing the same samples again a second later would be other content (Codex on #921).
+    recordings: dict[str, bytes] = {}
+    for name, amplitude in (("old", 0.25), ("new", 0.5)):
+        _tone_file(tmp_path / f"{name}.wav", amplitude=amplitude)
+        recordings[name] = (tmp_path / f"{name}.wav").read_bytes()
+    contents = {f"<{name}>": file_content_id(tmp_path / f"{name}.wav") for name in recordings}
+    file = tmp_path / "a.wav"
+    for step in fixture["steps"]:
+        file.write_bytes(recordings[step["onDisk"]])
+        # A fresh engine per step: rewrites of one size within one timestamp tick would look unchanged to its cache.
+        engine = AnalysisEngine()
+        assert [str(label) for label in engine.get_file(file).frame.labels] == fixture["labels"]
+        profile = json.loads(json.dumps(step["profile"]))
+        for channel in profile["channels"]:
+            if "sourceContentId" in channel:
+                channel["sourceContentId"] = contents[channel["sourceContentId"]]
+
+        cached, frame, resolved = engine.get_analysis(file, profile)
+
+        assert cached.content_id == contents["<" + step["onDisk"] + ">"]
+        assert [channel.status for channel in resolved.channels] == step["applied"], (
+            f"Rule: a channel's calibration applies only to the content it was confirmed for (#896, #901); step "
+            f"{step['step']!r}. Fix: calibration_profile._resolve_entry compares sourceContentId with the file read"
+        )
+        assert [channel.source_changed for channel in resolved.channels] == step["sourceChanged"]
+        units = [frame.channels[index].unit for index in range(2)]
+        assert units == ["Pa" if status == "calibrated" else "FS" for status in step["applied"]]
