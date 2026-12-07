@@ -19,13 +19,17 @@ let backend: RealBackend | undefined;
 let backendError = '';
 const NAMES = ['m_20260301_120000.wav', 'm_20260302_120000.wav', 'm_20260303_120000.wav', 'm_20260305_120000.wav', 'line2/m_20260304_120000.wav', 'untimed.wav'];
 
-/** One second of a 440 Hz tone as a 16-bit mono WAV, `amplitude` of full scale. */
+/** One second of a 440 Hz tone as a 16-bit WAV of two channels: `amplitude` of full scale, and half of it. */
 function wav(amplitude: number): Buffer {
-    const data = Buffer.alloc(RATE * 2);
-    for (let index = 0; index < RATE; index++) data.writeInt16LE(Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * 440 * index / RATE)), index * 2);
+    const data = Buffer.alloc(RATE * 4);
+    for (let index = 0; index < RATE; index++) {
+        const sample = amplitude * 32767 * Math.sin(2 * Math.PI * 440 * index / RATE);
+        data.writeInt16LE(Math.round(sample), index * 4);
+        data.writeInt16LE(Math.round(sample / 2), index * 4 + 2);
+    }
     const head = Buffer.alloc(44);
-    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
-    head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
+    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22);
+    head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
     return Buffer.concat([head, data]);
 }
 
@@ -45,7 +49,7 @@ const ready = (): boolean => {
     return !!backend;
 };
 
-interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; lines: Array<{ id: string; points: Array<[number, number] | null> }>; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
 const FIGURE = '[data-trend-figure] canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
@@ -53,7 +57,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
-    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}, {}], durationS: 1, fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const storage = path.join(folder, '.storage');
@@ -82,6 +86,12 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     expect(figure.failure).toBeNull();
     for (const lane of figure.lanes) {
         expect(lane.axisNames.x).toBe(STR.axisDate);
+        // Every channel of the recordings is a line of the lane: the second, at half the level, is drawn below the first.
+        expect(lane.lines.length, 'Fix: python-backend/services/summary_index.py summarize_recording — a row for every channel').toBe(2);
+        const [first, second] = lane.lines.map(line => line.points.filter((point): point is [number, number] => point !== null));
+        expect(first.length).toBeGreaterThanOrEqual(2);
+        expect(second.length).toBe(first.length);
+        second.forEach((point, index) => expect(point[1], 'half the level is 6 dB below, at each recording').toBeGreaterThan(first[index][1]));
         // Uncalibrated recordings say so on their axis (R4).
         expect(lane.axisNames.y).toBe(STR.axisLevelUncal.replace('{label}', 'dBFS'));
         expect(lane.xTicks.length, 'a date axis has its ticks').toBeGreaterThanOrEqual(2);

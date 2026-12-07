@@ -29,7 +29,7 @@ def _write(path: Path, fs: int = 16000, amplitude: float = 0.25) -> Path:
 def _table(tmp_path: Path, *names: str) -> str:
     index_path = str(tmp_path / "summary.sqlite")
     index = SummaryIndex(index_path)
-    index.build(tmp_path, [Target(name, 0, file_version((tmp_path / name).stat())) for name in names])
+    index.build(tmp_path, [Target(name, file_version((tmp_path / name).stat())) for name in names])
     index.close()
     return index_path
 

@@ -35,7 +35,7 @@ def _write(path: Path, amplitude: float = 0.25) -> Path:
 def _table(tmp_path: Path, *names: str) -> str:
     index_path = str(tmp_path / "summary.sqlite")
     index = SummaryIndex(index_path)
-    index.build(tmp_path, [Target(name, 0, file_version((tmp_path / name).stat())) for name in names])
+    index.build(tmp_path, [Target(name, file_version((tmp_path / name).stat())) for name in names])
     index.close()
     return index_path
 
@@ -166,7 +166,7 @@ def test_two_channels_summarized_of_one_folder_are_lines_of_their_own(tmp_path: 
         sf.write(tmp_path / name, np.stack([0.5 * tone, 0.01 * tone], axis=1), 8000, subtype="PCM_16")
     index_path = str(tmp_path / "summary.sqlite")
     index = SummaryIndex(index_path)
-    index.build(tmp_path, [Target(n, ch, file_version((tmp_path / n).stat())) for n in names for ch in (0, 1)])
+    index.build(tmp_path, [Target(n, file_version((tmp_path / n).stat())) for n in names])
     index.close()
 
     made = trend(index_path, {})
@@ -180,6 +180,24 @@ def test_two_channels_summarized_of_one_folder_are_lines_of_their_own(tmp_path: 
     loud, quiet = (StoreAnswers().answer(made["lines"][i]["key"]) for i in (1, 3))
     assert loud is not None and quiet is not None
     assert min(loud.values) - max(quiet.values) > 30  # no line holds the other channel's points
+
+
+def test_what_the_trend_leaves_out_is_counted_in_recordings_not_in_their_channels(tmp_path: Path) -> None:
+    tone = np.random.default_rng(1).uniform(-1.0, 1.0, size=8000)
+    for name in ("m_20260301.wav", "m_20260302.wav", "no_time.wav"):
+        sf.write(tmp_path / name, np.stack([0.5 * tone, 0.01 * tone], axis=1), 8000, subtype="PCM_16")
+    sf.write(tmp_path / "m_20260303.wav", np.zeros((8000, 2)), 8000, subtype="PCM_16")
+    (tmp_path / "m_20260304.wav").write_bytes(b"not audio")
+    names = ["m_20260301.wav", "m_20260302.wav", "m_20260303.wav", "m_20260304.wav", "no_time.wav"]
+    index_path = str(tmp_path / "summary.sqlite")
+    index = SummaryIndex(index_path)
+    index.build(tmp_path, [Target(n, file_version((tmp_path / n).stat())) for n in names])
+    index.close()
+
+    made = trend(index_path, {})
+
+    assert (made["rows"], made["failed"], made["untimed"], made["silent"]) == (9, 1, 1, 1)
+    assert [example["path"] for example in made["examples"]] == ["m_20260301.wav", "m_20260302.wav", "m_20260303.wav"]
 
 
 def test_a_line_of_one_recording_is_counted_and_has_no_key_a_figure_could_not_draw(tmp_path: Path) -> None:
