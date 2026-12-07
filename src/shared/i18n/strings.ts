@@ -744,6 +744,33 @@ export interface UiStrings {
     // Calibrate all (the folder table, #900).
     entryCalibrateAll: string;
     hintCalibrateAll: string;
+    /** The trend view: the levels of a folder's recordings over the time each was made, from its summary table. */
+    trendOpen: string;
+    hintTrend: string;
+    trendLabel: string;
+    trendUpdate: string;
+    hintTrendUpdate: string;
+    trendStop: string;
+    trendReading: string;
+    trendNoSummary: string;
+    trendNoLine: string;
+    trendCurrent: string;
+    trendToRead: string;
+    trendEstimate: string;
+    trendProgress: string;
+    trendStopped: string;
+    trendUnavailable: string;
+    trendNoteUntimed: string;
+    trendNoteSilent: string;
+    trendNoteFailed: string;
+    trendNoteSourceChanged: string;
+    trendNoteInvalid: string;
+    trendNoteSingle: string;
+    trendNoteAbsent: string;
+    trendExample: string;
+    trendSeconds: string;
+    trendMinutes: string;
+    trendHours: string;
     bulkCalNoFiles: string;
     bulkCalReading: string;
     bulkCalNoneReadable: string;
@@ -1617,6 +1644,32 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calChannelLabel: 'Channel {n}: {label}',
         entryCalibrateAll: 'Calibrate all',
         hintCalibrateAll: 'Give the recordings listed one calibration of one channel (VS Code)',
+        trendOpen: 'Trend',
+        hintTrend: 'The levels of the folder\'s recordings over the time each was made (VS Code)',
+        trendLabel: 'Levels over recording time',
+        trendUpdate: 'Update summary',
+        hintTrendUpdate: 'Reads the recordings not summarized yet and keeps each one\'s levels',
+        trendStop: 'Stop',
+        trendReading: 'Reading the summary…',
+        trendNoSummary: 'No summary yet. "Update summary" reads the recordings and keeps each one\'s levels.',
+        trendNoLine: 'No line to draw: a line needs two recordings with a time in their names.',
+        trendCurrent: 'Summary is up to date ({n} recordings)',
+        trendToRead: '{n} recordings to read ({new} new, {changed} changed)',
+        trendEstimate: 'about {time}',
+        trendProgress: 'Reading {done} / {total}',
+        trendStopped: 'Stopped at {done} / {total}. What was read is kept.',
+        trendUnavailable: 'The trend view needs the VS Code version.',
+        trendNoteUntimed: '{n} with no time in the name',
+        trendNoteSilent: '{n} silent',
+        trendNoteFailed: '{n} failed',
+        trendNoteSourceChanged: '{n} with a calibration of other content',
+        trendNoteInvalid: '{n} with a calibration that cannot be applied',
+        trendNoteSingle: '{n} lines of one recording not drawn',
+        trendNoteAbsent: '{n} files not found',
+        trendExample: 'Time read from the name: {name} → {time}',
+        trendSeconds: '{n} s',
+        trendMinutes: '{n} min',
+        trendHours: '{n} h',
         bulkCalNoFiles: 'No recordings are listed.',
         bulkCalReading: 'Reading {n} recordings for calibration',
         bulkCalNoneReadable: 'None of the listed recordings could be read.',
@@ -2486,6 +2539,32 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calChannelLabel: 'チャンネル {n}: {label}',
         entryCalibrateAll: 'まとめて校正',
         hintCalibrateAll: '一覧の録音に、1 つのチャンネルの校正をまとめて入れます (VS Code)',
+        trendOpen: '推移',
+        hintTrend: 'フォルダの録音のレベルを、録音した時刻の順に並べます (VS Code)',
+        trendLabel: '録音時刻ごとのレベル',
+        trendUpdate: '要約を更新',
+        hintTrendUpdate: 'まだ要約していない録音を読み、録音ごとのレベルを保存します',
+        trendStop: '止める',
+        trendReading: '要約を読んでいます…',
+        trendNoSummary: 'まだ要約がありません。「要約を更新」で録音を読み、録音ごとのレベルを保存します。',
+        trendNoLine: '描ける線がありません。線には、名前に時刻のある録音が 2 件要ります。',
+        trendCurrent: '要約は最新です（{n} 件）',
+        trendToRead: '未要約 {n} 件（新規 {new}、変更 {changed}）',
+        trendEstimate: '約 {time}',
+        trendProgress: '読み込み中 {done} / {total}',
+        trendStopped: '{done} / {total} で止めました。読んだ分は保存されています。',
+        trendUnavailable: '推移は VS Code 版で使えます。',
+        trendNoteUntimed: '名前に時刻がない {n} 件',
+        trendNoteSilent: '無音 {n} 件',
+        trendNoteFailed: '失敗 {n} 件',
+        trendNoteSourceChanged: '校正が別の音のもの {n} 件',
+        trendNoteInvalid: '校正を使えない {n} 件',
+        trendNoteSingle: '録音 1 件だけの線 {n} 本は描いていません',
+        trendNoteAbsent: '見つからないファイル {n} 件',
+        trendExample: '名前から読んだ時刻: {name} → {time}',
+        trendSeconds: '{n} 秒',
+        trendMinutes: '{n} 分',
+        trendHours: '{n} 時間',
         bulkCalNoFiles: '一覧に録音がありません。',
         bulkCalReading: '校正のために {n} 本の録音を読んでいます',
         bulkCalNoneReadable: '一覧の録音を 1 本も読めませんでした。',

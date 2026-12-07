@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getStrings } from '../shared/i18n/strings';
+import type { SummaryTrendResult } from '../shared/protocol/generated/backendProtocolSchema';
+import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
+import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
+import { createTrendPanel, estimateText, planText, trendNotes } from '../webview/runtime/trendPanel';
+import { figurePage } from './helpers/figureStandIn';
+import { trendLanes, trendSpec } from '../webview/screens/trendFigure';
+
+const STR = getStrings('en');
+const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
+const plan = { new: 0, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null as number | null, jobs: 4 };
+const line = (weighting: string, calibrated: boolean, key?: string, channel = 0): SummaryTrendResult['lines'][number] =>
+    ({ ...(key ? { key } : {}), channel, weighting, unit: calibrated ? 'Pa' : '', ref: calibrated ? 2e-5 : 1, label: calibrated ? 'dB SPL' : 'dBFS', calibrated, count: key ? 3 : 1 });
+
+test('before an update the view says how many recordings it would read, and for how long where a row was timed', () => {
+    assert.equal(planText(STR, { ...plan, unchanged: 12, failed: 1 }), 'Summary is up to date (13 recordings)');
+    assert.equal(planText(STR, { ...plan, new: 5, changed: 2 }), '7 recordings to read (5 new, 2 changed)', `${FIX}: no estimate before any row was timed`);
+    // The backend's rule (summary_builds.py): rows × seconds of one process per row ÷ the processes they share.
+    assert.equal(planText(STR, { ...plan, new: 1000, secondsPerRow: 2.4, jobs: 4 }), '1000 recordings to read (1000 new, 0 changed) · about 10 min');
+    assert.equal(planText(STR, { ...plan, new: 2, secondsPerRow: 3, jobs: 8 }), '2 recordings to read (2 new, 0 changed) · about 3 s', 'two rows use two processes, not eight');
+    assert.deepEqual([0.2, 89, 90, 5400, 86400].map(seconds => estimateText(STR, seconds)), ['1 s', '89 s', '2 min', '2 h', '24 h']);
+});
+
+test('what the trend leaves out is said with its count, and how the first names\' times were read', () => {
+    const trend: SummaryTrendResult = {
+        lines: [line('A', false, 'k1'), line('A', true)], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0,
+        examples: [{ path: 'a_20260301.wav', time: '2026-03-01 00:00:00' }],
+    };
+    assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 silent · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00');
+    assert.equal(trendNotes(STR, { ...trend, lines: [], failed: 0, untimed: 0, silent: 0, examples: [] }, 0), '', 'nothing left out: nothing said');
+});
+
+test('a lane is one weighting of one level identity: calibrated and uncalibrated recordings never share an axis, and a line of one recording has no lane', () => {
+    const lanes = trendLanes([line('A', false, 'a-fs'), line('Z', false, 'z-fs'), line('A', true, 'a-spl'), line('A', true, 'a-spl-ch2', 1), line('Z', true)]);
+    assert.deepEqual(lanes.map(lane => [lane.weighting, lane.label, lane.lines.map(item => item.key)]), [['A', 'dBFS', ['a-fs']], ['Z', 'dBFS', ['z-fs']], ['A', 'dB SPL', ['a-spl', 'a-spl-ch2']]]);
+    const spec = trendSpec(lanes);
+    assert.deepEqual(spec.lanes.map(lane => [lane.kind, lane.lines.map(item => item.of)]), [['lines', [{ key: 'a-fs' }]], ['lines', [{ key: 'z-fs' }]], ['lines', [{ key: 'a-spl' }, { key: 'a-spl-ch2' }]]]);
+    // Each lane on a value axis of its own: matched as one group, the figure service keeps one level identity and leaves the other's lines out.
+    assert.deepEqual(spec.lanes.map(lane => lane.axis), ['own', 'own', 'own'], 'Fix: src/webview/screens/trendFigure.ts trendSpec');
+    // The figure service names the axis from the key's calibration (R4: an uncalibrated level says so).
+    assert.deepEqual(spec.keys.map(key => [key.key, key.calibrated]), [['a-fs', false], ['z-fs', false], ['a-spl', true], ['a-spl-ch2', true]]);
+    assert.deepEqual(trendLanes([line('A', false)]), []);
+});
+
+// ── The panel over a stand-in host ────────────────────────────────────────────────────────────────────────────────
+
+/** The trend panel in the folder table's screen, its summary steps answered by hand. */
+function panel() {
+    const page = figurePage();
+    page.host.innerHTML = entryScreenHtml(STR);
+    const screen = page.document.querySelector<HTMLElement>('[data-entry-screen]')!;
+    const asked: SummaryRequestMessage[] = [];
+    const timers: Array<() => void> = [];
+    const trend = createTrendPanel({
+        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); },
+        window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
+    });
+    const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
+    /** Answers every step asked and not answered yet, by its op; the microtasks that follow are run. */
+    let answered = 0;
+    const answer = async (values: Partial<{ plan: object; trend: object; status: object; start: object; stop: object }>): Promise<string[]> => {
+        const now = asked.slice(answered);
+        answered = asked.length;
+        for (const message of now) trend.receive({ type: 'summary-result', requestId: message.requestId, value: (values[message.op] ?? {}) as never });
+        await new Promise(resolve => setImmediate(resolve));
+        return now.map(message => message.op);
+    };
+    const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
+    const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
+    return { trend, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
+}
+const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
+
+test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend', 'status']);
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    assert.equal(p.update.disabled, true);
+    // Folder B is listed in the same panel.
+    p.trend.refresh(true);
+    assert.equal(p.update.disabled, false, `${FIX}: refresh(true) takes folder A's state off before B's count comes`);
+    assert.equal(p.trend.inspect().notes, '');
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND }), ['plan', 'trend'], 'folder B is counted and read');
+    assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)');
+    assert.equal(p.trend.inspect().empty, STR.trendNoSummary);
+    // A file changed on disk, or files added: counted again; a closed view asks nothing.
+    p.trend.refresh();
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 4 }, trend: NO_TREND }), ['plan', 'trend']);
+    assert.equal(p.state(), '4 recordings to read (4 new, 0 changed)');
+    p.click('entry-trend');
+    p.trend.refresh(true);
+    assert.deepEqual(await p.answer({}), []);
+    p.trend.dispose();
+});
+
+test('a running update is followed by one chain of status asks, also after the view is closed and opened again', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
+    p.click('trend-update');
+    // Until the host says which update runs a Stop would name none (or the one before): it is not offered, and asks nothing.
+    assert.equal(p.stop.hidden, true, `${FIX}: showButtons hides Stop while starting`);
+    assert.equal(p.update.hidden, true);
+    p.click('trend-stop');
+    assert.deepEqual(await p.answer({ start: RUNNING }), ['start']);
+    assert.equal(p.stop.hidden, false);
+    assert.equal(p.state(), 'Reading 2 / 6');
+    assert.equal(p.timers.length, 1);
+    // The timer fires; while its status is on its way the view is closed and opened again.
+    p.timers.shift()!();
+    p.click('entry-trend');
+    p.click('entry-trend');
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 3 } } }), ['status', 'plan', 'trend', 'status']);
+    assert.equal(p.state(), 'Reading 3 / 6');
+    assert.equal(p.timers.length, 1, `${FIX}: the chain before the view was closed ends (following); only the new one asks again`);
+    // A change of the folder during the update waits for its end, which reads the table.
+    p.trend.refresh();
+    assert.deepEqual(await p.answer({}), []);
+    p.timers.shift()!();
+    assert.deepEqual(await p.answer({ status: { build: { ...RUNNING, done: 6, running: false } } }), ['status']);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend']);
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    assert.equal(p.trend.inspect().updating, false);
+    p.trend.dispose();
+});
+
+test('an update that ended while the view was closed gives the Update button back when the view is opened again', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
+    p.click('trend-update');
+    await p.answer({ start: RUNNING });
+    p.click('entry-trend');
+    p.click('entry-trend');
+    assert.equal(p.trend.inspect().updating, true, 'until the host says how the update is');
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 6, running: false } } });
+    assert.equal(p.trend.inspect().updating, false, `${FIX}: setOpen passes an ended update to follow()`);
+    assert.equal(p.update.hidden, false);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend'], 'what the update wrote is read');
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    p.trend.dispose();
+});
+
+test('many changes told at once (a bulk calibration tells one per recording) are read once more, not once each', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan, trend: NO_TREND });
+    for (let n = 0; n < 100; n++) p.trend.refresh();
+    assert.deepEqual(await p.answer({ plan, trend: NO_TREND }), ['plan', 'trend'], `${FIX}: reread() holds one reading at a time`);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 2 }, trend: NO_TREND }), ['plan', 'trend'], 'the changes told meanwhile are read once, after it');
+    assert.deepEqual(await p.answer({}), []);
+    assert.equal(p.state(), 'Summary is up to date (2 recordings)');
+    p.trend.dispose();
+});
