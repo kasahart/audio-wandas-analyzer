@@ -94,6 +94,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
 
     // The window made narrower, then wider: the Figure is as wide as the room the panel has.
     const widths = async (): Promise<[number, number]> => [Math.round((await page.locator(FIGURE).boundingBox())!.width), await page.locator('[data-trend-figure]').evaluate(host => host.clientWidth)];
+    expect((([figureWide, room]) => figureWide - room)(await widths()), 'Fix: src/webview/runtime/trendPanel.ts draw() — the Figure first drawn is as wide as its place, not as the box with its padding').toBe(0);
     for (const viewport of [900, 1400]) {
         await page.setViewportSize({ width: viewport, height: 900 });
         await expect.poll(async () => { const [figureWide, room] = await widths(); return figureWide - room; }, { message: `Fix: src/webview/runtime/trendPanel.ts (its ResizeObserver) — the Figure follows a ${viewport} px window` }).toBe(0);

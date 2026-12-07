@@ -123,6 +123,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const width = (): number => Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH);
     const draw = (lines: readonly TrendLine[]): void => {
         figure.show(lines, width(), LANE_PX);
+        // The Figure's place was hidden until now: the width was the box's, its padding included. Shown, it has its own.
+        figure.widen(width());
     };
     // The box is as wide as the screen lets it be whatever is in it: its width is the room the Figure has.
     const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => { if (open) figure.widen(width()); }) : null;
