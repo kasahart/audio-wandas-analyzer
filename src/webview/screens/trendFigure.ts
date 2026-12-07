@@ -111,6 +111,8 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                 figure = createFigure({
                     document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, size: { width, height }, label: deps.label,
                     ...(deps.readout ? { readout: deps.readout } : {}),
+                    // A recording is a point: where recordings are far apart the line between them is only a join.
+                    pointMarks: true,
                     lineLabel: line => shown?.names.get(line.id) ?? line.id,
                     laneTitle: id => shown?.lanes.get(id),
                 });

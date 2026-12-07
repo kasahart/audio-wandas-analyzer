@@ -327,6 +327,13 @@ export interface FigureOptions {
      */
     lineUnder?: boolean;
     /**
+     * A lane of lines marks each drawn point that stands apart (POINT_MARK_GAP px or more across from both its
+     * neighbours on the line) with a dot in the line's colour: where a line joins few points far apart (a recording
+     * a day), which places hold a value and which are only passed through is seen. Points closer together are the
+     * line itself and get none. Drawn and nothing else: reading is the pointer's (R7).
+     */
+    pointMarks?: boolean;
+    /**
      * A press on the plot gives its canvas the focus, and while it has the focus ← → are left to the screen (a Tracks
      * row: the screen's cursor keys, ← → and Space, are the focused row's; R7's one exception). Elsewhere a press
      * leaves the focus where it is: the keys are the plot's under the pointer.
@@ -341,6 +348,19 @@ export interface FigureOptions {
 }
 
 /** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
+/** A point of a line is marked with a dot (FigureOptions.pointMarks) when both its neighbours are this far across, or more [CSS px]. */
+export const POINT_MARK_GAP = 6;
+const POINT_MARK_RADIUS = 2.5;
+
+/**
+ * The points of a line that get a dot: those that stand POINT_MARK_GAP px or more across from the point before and
+ * the point after on the line (a gap, or the line's end, is far). Where points are closer the line is all there is to see.
+ */
+export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | null>): Array<[number, number]> {
+    const far = (from: readonly [number, number], to: readonly [number, number] | null | undefined): boolean => !to || Math.abs(to[0] - from[0]) >= POINT_MARK_GAP;
+    return points.flatMap((point, at): Array<[number, number]> => (point && far(point, points[at - 1]) && far(point, points[at + 1]) ? [[point[0], point[1]]] : []));
+}
+
 export interface FigureInspection {
     figureId: string;
     generation: number;
@@ -378,7 +398,8 @@ export interface FigureInspection {
         order: string[];
         /** `bars`: a line of bands as drawn, a bar a point from its band's left edge to its right one (px) at its value's place; absent on any other line. */
         /** `under`: the stretches (px, left to right) where the line's kept points are drawn under it (lineUnder); absent where none are. */
-        lines: Array<{ id: string; colour: string; width: number; under?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null> }>;
+        /** `marks`: the points marked with a dot (pointMarks), as placed; absent without the option. */
+        lines: Array<{ id: string; colour: string; width: number; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null> }>;
         /**
          * An image lane's picture as drawn: how many cells, the colour axis (its confirmed ends, its name, its ticks
          * beside the colour bar) and the px its outer cell edges fall at. Absent on a lane of lines.
@@ -1021,8 +1042,12 @@ export function createFigure(options: FigureOptions): Figure {
                     guides: lane.lane.guides.map(guide => ({ ...guide, px: guide.axis === 'x' ? xPx(lane, guide.at) : lane.y.yOf(guide.at) })),
                     ...(lane.lane.spans ? { spans: lane.lane.spans.map(span => ({ ...span, left: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.start))), right: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.end))) })) } : {}),
                     ...(lane.lane.events ? { events: lane.lane.events } : {}),
-                    lines: order.map(line => ({ id: line.id, ...styleOf(line, order.length > 1 && mark?.lane === lane.id && mark.line === line.id), ...(lineUnderOf(lane, line) ? { under: lineUnderOf(lane, line)?.spans } : {}), points: line.xs.map((x, at) => { const value = line.values[at]; return value === null || value === undefined ? null : [xPx(lane, x), lane.y.yOf(value)] as [number, number]; }),
-                        ...(line.edges ? { bars: barsOf(lane, line.edges, line.values) } : {}) })),
+                    lines: order.map(line => {
+                        const points = line.xs.map((x, at) => { const value = line.values[at]; return value === null || value === undefined ? null : [xPx(lane, x), lane.y.yOf(value)] as [number, number]; });
+                        return { id: line.id, ...styleOf(line, order.length > 1 && mark?.lane === lane.id && mark.line === line.id), ...(lineUnderOf(lane, line) ? { under: lineUnderOf(lane, line)?.spans } : {}), points,
+                            ...(options.pointMarks && !line.edges ? { marks: pointMarksOf(points) } : {}),
+                            ...(line.edges ? { bars: barsOf(lane, line.edges, line.values) } : {}) };
+                    }),
                 };
             }),
             // On a line at its point's value; on an image at its cell's place up the axis.
@@ -1485,6 +1510,14 @@ export function createFigure(options: FigureOptions): Figure {
                     open = true;
                 }
                 ctx.stroke();
+                if (options.pointMarks && !line.bars) {
+                    ctx.fillStyle = line.colour;
+                    for (const [px, py] of pointMarksOf(line.points)) {
+                        ctx.beginPath();
+                        ctx.arc(px, py, POINT_MARK_RADIUS, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
             }
             // The lines down at every tick of the axis across, over the lines (as the old plots drew them): a dense
             // signal fills its lane (a waveform), and lines under it were hidden, so no time could be read down it.
