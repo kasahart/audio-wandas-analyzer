@@ -105,6 +105,8 @@ export interface EntryScreenDeps {
     openFiles(filePaths: string[], comparison: CompareData): void;
     /** New results or conditions while the comparison is open, so it can redraw. */
     compareChanged?(): void;
+    /** The files the table is narrowed to (`narrowed()`) changed. */
+    narrowedChanged?(): void;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
@@ -199,6 +201,11 @@ export interface EntryScreen {
     exportNotes(): void;
     /** What the table is narrowed to, for the report. */
     selection(): { value: string; group: string; filters: string[]; excluded: number };
+    /**
+     * The files left by the table's filters and exclusions, whichever list is shown; null when neither narrows it
+     * (every file listed). The trend view draws these.
+     */
+    narrowed(): string[] | null;
     /** Turns the "Compared" filter on: the compared files and their base. */
     showCompared(): void;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
@@ -583,6 +590,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (tracks.pending) { const adding = chosen.mode === 'all' ? notShown(listedFiles()) : []; tracks.pending = adding.length ? adding : null; }
         render();
         tellCompare();
+        const now = JSON.stringify(narrowed());
+        if (now !== narrowedTold) { narrowedTold = now; deps.narrowedChanged?.(); }
+    }
+    let narrowedTold = 'null';
+    function narrowed(): string[] | null {
+        if (!chosen.filters.length && !excluded.size) return null;
+        const left = [...new Set(visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded }).map(row => row.filePath))].sort();
+        // A file with a row left is left (a row is a channel where the table lists channels): every file left is no narrowing.
+        return left.length === new Set(rows.map(row => row.filePath)).size ? null : left;
     }
     /** Redraws the bar, the head and the rows; popovers that are open stay as they are (what is typed in them is kept). */
     function paint(): void {
@@ -1501,6 +1517,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         openBatch: () => openBatch(),
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
+        narrowed,
         showCompared() {
             const compared = comparedKeys(slots);
             if (!compared.length) return;

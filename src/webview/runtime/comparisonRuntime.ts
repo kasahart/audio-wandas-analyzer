@@ -1330,7 +1330,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
         if (trackId) playback.toggle(trackId);
     }
+    /** Set once the trend view exists (below): the folder table tells it when its filters leave other files. */
+    let trendNarrowed: (() => void) | undefined;
     const entryScreen = createEntryScreen({
+        narrowedChanged: () => trendNarrowed?.(),
         document,
         figures,
         window,
@@ -1412,9 +1415,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
     const trendPanel = trendScreen && !browserHost
-        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message) })
+        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed() })
         : undefined;
     if (trendPanel) {
+        trendNarrowed = () => trendPanel.narrowedChanged();
         messaging.onMessage(message => {
             if (message.type === 'summary-result') trendPanel.receive(message);
             // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.

@@ -764,6 +764,7 @@ export interface UiStrings {
     trendProgress: string;
     trendStopped: string;
     trendUnavailable: string;
+    trendNoteNarrowed: string;
     trendNoteUntimed: string;
     trendNoteSilent: string;
     trendNoteFailed: string;
@@ -1666,6 +1667,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendProgress: 'Reading {done} / {total}',
         trendStopped: 'Stopped at {done} / {total}. What was read is kept.',
         trendUnavailable: 'The trend view needs the VS Code version.',
+        trendNoteNarrowed: 'Narrowed by the table to {n} files',
         trendNoteUntimed: '{n} with no time in the name',
         trendNoteSilent: '{n} with a silent channel',
         trendNoteFailed: '{n} failed',
@@ -2564,6 +2566,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendProgress: '読み込み中 {done} / {total}',
         trendStopped: '{done} / {total} で止めました。読んだ分は保存されています。',
         trendUnavailable: '推移は VS Code 版で使えます。',
+        trendNoteNarrowed: '表の絞り込みで {n} 件だけ',
         trendNoteUntimed: '名前に時刻がない {n} 件',
         trendNoteSilent: '無音のチャンネルあり {n} 件',
         trendNoteFailed: '失敗 {n} 件',

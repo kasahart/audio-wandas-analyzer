@@ -91,6 +91,17 @@ test('the trend is asked with each calibrated recording\'s calibration under its
     } }], FIX);
 });
 
+test('a trend narrowed by the folder table names only those of the listed recordings, and their calibrations; a path the panel does not list is ignored', async () => {
+    const b = path.join(FOLDER, 'line2', 'b.wav');
+    const h = host({ calibrated: [path.join(FOLDER, 'a.wav'), b] });
+    await h.summary.handle({ ...ask('trend'), only: [b, path.resolve('/elsewhere/x.wav'), path.join(FOLDER, 'not-listed.wav')] });
+    assert.deepEqual(h.asked[0].payload['files'], ['line2/b.wav'], `${FIX}: \`only\` narrows the listing, it never adds to it`);
+    assert.deepEqual((h.asked[0].payload['calibrations'] as Array<{ path: string }>).map(item => item.path), ['line2/b.wav']);
+    // Narrowed to nothing is nothing drawn, not everything.
+    await h.summary.handle({ ...ask('trend'), only: [] });
+    assert.deepEqual(h.asked[1].payload['files'], []);
+});
+
 test('with no folder open, or nowhere to keep the table, the step fails in words and the backend is not asked', async () => {
     const none = host({ folder: null });
     await assert.rejects(none.summary.handle(ask('plan')), /no folder/u);
@@ -99,11 +110,14 @@ test('with no folder open, or nowhere to keep the table, the step fails in words
     assert.deepEqual([...none.asked, ...nowhere.asked], []);
 });
 
-test('a summary request names a step and nothing else: no path comes from the webview', () => {
+test('a summary request names a step and, for a trend only, which listed recordings it is of: nothing else comes from the webview', () => {
     assert.ok(isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'plan' }));
     assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'rows' }));
     assert.ok(!isSummaryRequestMessage({ type: 'summary', op: 'plan' }));
     assert.deepEqual(parsePanelMessage({ type: 'summary', requestId: 'r', op: 'trend' }), { type: 'summary', requestId: 'r', op: 'trend' });
+    assert.ok(isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'trend', only: ['/d/a.wav'] }));
+    assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'trend', only: [1] }));
+    assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'start', only: ['/d/a.wav'] }), 'an update is always of the whole folder');
 });
 
 test('every summary step gets one reply: the host\'s value, its failure in words, or that this host keeps no summary', async () => {

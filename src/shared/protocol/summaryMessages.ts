@@ -1,8 +1,9 @@
 /**
  * The summary table of a folder's recordings (python-backend/services/summary_index.py), between the webview's
- * trend view and the extension (summaryHost.ts). The webview names no file and no place on the disk: the extension
- * knows the folder the panel lists, where its table is kept and each recording's calibration. One request names a
- * step; the reply carries what the backend returned for it.
+ * trend view and the extension (summaryHost.ts). The webview names no place on the disk: the extension knows the
+ * folder the panel lists, where its table is kept and each recording's calibration. The one thing the webview may
+ * name is which of the listed recordings a trend is of (`only`: the folder table's filters); a path the panel does
+ * not list is ignored. One request names a step; the reply carries what the backend returned for it.
  */
 import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from './generated/backendProtocolSchema';
 
@@ -12,6 +13,8 @@ export interface SummaryRequestMessage {
     type: 'summary';
     requestId: string;
     op: SummaryOp;
+    /** `trend` only: the listed recordings to draw (paths as the panel lists them); absent, every listed one. */
+    only?: string[];
 }
 
 /** What each step returns (the reply's `value`). */
@@ -36,5 +39,7 @@ const OPS: readonly SummaryOp[] = ['plan', 'start', 'status', 'stop', 'trend'];
 export function isSummaryRequestMessage(value: unknown): value is SummaryRequestMessage {
     if (!value || typeof value !== 'object') return false;
     const message = value as Record<string, unknown>;
-    return message['type'] === 'summary' && typeof message['requestId'] === 'string' && OPS.includes(message['op'] as SummaryOp);
+    const only = message['only'];
+    return message['type'] === 'summary' && typeof message['requestId'] === 'string' && OPS.includes(message['op'] as SummaryOp)
+        && (only === undefined || (message['op'] === 'trend' && Array.isArray(only) && only.every(item => typeof item === 'string')));
 }
