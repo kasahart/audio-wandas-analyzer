@@ -505,6 +505,8 @@ const ROLE_COLOURS: Record<string, string> = { base: '#9aa0a6', compare1: '#e871
 const OTHER_COLOUR = '#7f7f7f';
 /** How wide and high the arrowhead over a peak's mark is (目安の線 at a point). */
 const PEAK_MARK_PX = 6;
+/** The least room between two labels written beside guide lines; one that would come closer is left out. */
+const GUIDE_LABEL_GAP_PX = 3;
 
 /** Whose a lane is (an image's recording, a recording's own lane of lines): its name on a dark tag in the lane's corner, with its colour. */
 function paintLaneTitle(ctx: CanvasRenderingContext2D, frame: { left: number; top: number; width: number }, title: string, colour: string): void {
@@ -1504,6 +1506,8 @@ export function createFigure(options: FigureOptions): Figure {
             // 目安の線 (guide lines): at their place, dashed and muted, under nothing read. One of an event left out is fainter.
             ctx.save();
             ctx.lineWidth = 1;
+            // The labels written beside the lines so far: one that would touch another is left out (its line is drawn).
+            const labelled: Array<{ left: number; right: number }> = [];
             for (const guide of lane.guides) {
                 if (guide.upPx !== undefined) {
                     // A mark at a point (a peak of a line): a small arrowhead over it, in its line's colour.
@@ -1529,10 +1533,14 @@ export function createFigure(options: FigureOptions): Figure {
                     ctx.font = '10px sans-serif';
                     const wide = ctx.measureText(named).width;
                     const left = guide.px + 3 + wide > frame.left + frame.width;
-                    ctx.fillStyle = '#bbb';
-                    ctx.textAlign = left ? 'right' : 'left';
-                    ctx.textBaseline = 'top';
-                    ctx.fillText(named, guide.px + (left ? -3 : 3), frame.top + 2);
+                    const box = left ? { left: guide.px - 3 - wide, right: guide.px - 3 } : { left: guide.px + 3, right: guide.px + 3 + wide };
+                    if (!labelled.some(other => box.left < other.right + GUIDE_LABEL_GAP_PX && box.right > other.left - GUIDE_LABEL_GAP_PX)) {
+                        labelled.push(box);
+                        ctx.fillStyle = '#bbb';
+                        ctx.textAlign = left ? 'right' : 'left';
+                        ctx.textBaseline = 'top';
+                        ctx.fillText(named, guide.px + (left ? -3 : 3), frame.top + 2);
+                    }
                 }
                 if (named && guide.axis === 'y') {
                     // (On a dark ground of its own: it is written over the signal.)

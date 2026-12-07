@@ -105,6 +105,19 @@ def test_the_peaks_marked_are_the_highest_few_lowest_first() -> None:
     assert spectral_peaks(levels[:2], freqs[:2]) == ()
 
 
+def test_a_bin_under_the_silent_floor_is_no_peak() -> None:
+    # Most of the spectrum is silent (a stop band, floored at -300 dB) with numerical residue 35 dB over it, still
+    # under the floor nothing is drawn or read below; the tones are over a floor at -90 dB.
+    freqs = np.arange(257) * BIN_HZ
+    levels = np.full(257, -300.0)
+    levels[150:250:10] = -265.0
+    levels[:100] = -90.0
+    levels[[20, 60]] = -30.0
+
+    assert spectral_peaks(levels, freqs) == (20, 60)
+    assert spectral_peaks(np.full(257, -300.0), freqs) == ()
+
+
 def test_bands_have_no_peak(tmp_path: Path) -> None:
     keys = _keys(tmp_path, bands_per_octave=3)
 

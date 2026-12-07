@@ -136,13 +136,22 @@ PEAK_OVER_MEDIAN_DB = 20.0
 
 def spectral_peaks(levels_db: np.ndarray, freqs: np.ndarray) -> tuple[int, ...]:
     """The bins of one spectrum wandas finds as peaks (``wandas.processing.peaks``, what ``SpectralFrame.find_peaks``
-    asks), lowest first: the cursor spectrum's marks, and what its harmonic lines start from."""
+    asks), lowest first: the cursor spectrum's marks, and what its harmonic lines start from.
+
+    A bin at or under the silent floor (``analysis_spec.SILENT_DB``) is not drawn or read, so it is no peak, and
+    the median the peaks stand over is of the bins above it: a spectrum mostly silent (a filter's stop band, a
+    quiet stretch) marks its tones, not the numerical residue over its silence."""
     from wandas.processing.peaks import find_spectral_peaks
+
+    from frames.analysis_spec import SILENT_DB
 
     if levels_db.size < 3:
         return ()
+    sounding = levels_db[levels_db > SILENT_DB]
+    if sounding.size == 0:
+        return ()
     found = find_spectral_peaks(levels_db, freqs, min_prominence_db=PEAK_MIN_PROMINENCE_DB)
-    over = found["level_db"] >= float(np.median(levels_db)) + PEAK_OVER_MEDIAN_DB
+    over = found["level_db"] >= float(np.median(sounding)) + PEAK_OVER_MEDIAN_DB
     frequency, level = found["frequency"][over], found["level_db"][over]
     # The highest few (of two as high, the lower in frequency: wandas' ``max_peaks`` rule), then lowest first.
     highest = np.sort(np.argsort(-level, kind="stable")[:PEAK_COUNT])
