@@ -31,12 +31,13 @@ function staticWorkerInit(detail: 'spectrogram' | 'none' = 'spectrogram'): strin
         window.Worker = class {
             terminate() {}
             postMessage(command) {
+                // A page whose Python is still starting (#884): the Worker takes commands and answers none yet.
+                if (window.__pythonStarting) return;
                 if (command.cmd === 'track-answers') window.__rowAsks = (window.__rowAsks ?? 0) + 1;
                 // The recording strip (#874): what the page sent of a take, and the keys of what the figure service drew.
                 if (['live', 'live-end', 'figure-draw'].includes(command.cmd)) (window.__stripAsks ??= []).push({ cmd: command.cmd, owner: command.owner,
                     startFrame: command.startFrame, channels: command.channels, rate: command.rate, bytes: command.bytes?.byteLength, keys: (command.spec?.keys ?? []).map(key => key.key) });
                 const result = command.cmd === 'load' ? { filePath: '/sources/' + command.sourceId }
-                    : command.cmd === 'limits' ? { maxInputBytes: 16777216, maxSources: 8, maxTotalInputBytes: 67108864, maxExportBytes: 33554432 }
                     : ['unload', 'clear', 'export-plan', 'live-end'].includes(command.cmd) ? {}
                     // The strip's pictures are answered as overtaken (no picture, no failure): what is checked is what is asked.
                     : command.cmd === 'figure-draw' && (command.spec?.keys ?? []).some(key => String(key.key).startsWith('live-'))

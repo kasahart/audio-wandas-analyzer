@@ -50,6 +50,20 @@ test('static page: ● Record records the microphone, and Stop adds the take as 
     await expect(page.locator('span[role="status"]')).toContainText(download.suggestedFilename());
 });
 
+test('static page: ● Record pressed while Python is still starting records at once (#884)', async ({ page }) => {
+    // The stand-in Worker answers nothing, as Pyodide does until it is up (about 9 s warm, longer on a first visit).
+    close = await openServedStaticPage(page, 'window.__pythonStarting = true;');
+    await page.locator('[data-action="record-audio"]').click();
+    const bar = page.locator('[data-recording-bar]');
+    await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000,
+        message: 'the clock did not run while Python starts: a take must need nothing from the Worker to begin. '
+            + 'Rule: the page knows its session limits from its bundle (src/shared/protocol/generated/browserLimits.ts). Fix: staticHost.ts, the microphone\'s `budget`' })
+        .toContain('0:01');
+    await expect(bar.locator('[data-recording-peak]')).toContainText('dBFS');
+    await bar.locator('[data-action="recording-cancel"]').click();
+    await expect(bar).toBeHidden();
+});
+
 test('static page: while recording, the strip under the bar shows the take\'s newest seconds, made by the Worker from what the page sent', async ({ page }) => {
     close = await openServedStaticPage(page);
     const WEB_FIX = 'Fix: see src/webview/runtime/browserCapture.ts (live: the newest seconds sent), staticHost.ts (the Worker asked) and browser_service.keep_live_json';

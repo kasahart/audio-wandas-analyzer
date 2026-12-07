@@ -57,8 +57,6 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
     const workers: ControlledWorker[] = [];
     const windowListeners = new Map<string, () => void>();
     const blockedWorkerCommands = new Set<string>();
-    /** Workers after the first do not answer limits: a spare Worker that has not booted yet. */
-    let limitsReply: Record<string, unknown> = { maxInputBytes: 16 * 1024 * 1024, maxSources: 8, maxTotalInputBytes: 64 * 1024 * 1024, maxExportBytes: 32 * 1024 * 1024 };
     const received: Record<string, unknown>[] = [];
     const firstAnalysis = new Set<string>();
     const revoked: string[] = [];
@@ -77,10 +75,6 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
             if (command.cmd === 'load') {
                 firstAnalysis.add(`/sources/${String(command.sourceId)}`);
                 this.loadedSources.add(`/sources/${String(command.sourceId)}`);
-            }
-            if (command.cmd === 'limits') {
-                queueMicrotask(() => this.reply(command, limitsReply));
-                return;
             }
             if (this.blockedCommands.has(String(command.cmd)) || blockedWorkerCommands.has(String(command.cmd))) return;
             if (command.cmd === 'clear') {
@@ -133,6 +127,8 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
         Worker: ControlledWorker,
         URL: { createObjectURL: () => `blob:fixture-${++blobId}`, revokeObjectURL: (url: string) => { revoked.push(url); } },
         setTimeout,
+        // Small limits, so the pre-check tests need no large file.
+        limits: { maxInputBytes: 16 * 1024 * 1024, maxSources: 8, maxTotalInputBytes: 64 * 1024 * 1024, maxExportBytes: 32 * 1024 * 1024 },
     } as unknown as StaticHostDeps);
     const host = browser.__AWA_HOST__!;
     host.onMessage!(message => received.push(message as Record<string, unknown>));
@@ -146,7 +142,7 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
     }
     // Unchecking every file posts an empty selection; the panel's Clear also marks it clearAll.
     const clear = (clearAll = false): void => { host.postMessage({ type: 'analyze-selected-files', requestId: 'clear', filePaths: [], ...(clearAll ? { clearAll: true } : {}) }); };
-    return { host, browser, storage, workers, clear, windowListeners, blockedWorkerCommands, setLimitsReply: (reply: Record<string, unknown>): void => { limitsReply = reply; }, received, load, picker, elements, revoked, fetched, prompts, served, documentListeners,
+    return { host, browser, storage, workers, clear, windowListeners, blockedWorkerCommands, received, load, picker, elements, revoked, fetched, prompts, served, documentListeners,
         setPromptAnswer(value: string | null) { promptAnswer = value; },
         get status() { return elements.find(element => element.attributes.role === 'status')!.textContent; },
         get footer() { return footer.textContent; },
@@ -401,24 +397,15 @@ test('invalid additions preserve existing tracks, batch continues and count cap 
     assert.equal(app.revoked.length, 0);
 });
 
-test('file pre-checks use the session limits published by the Worker once', async () => {
+test('file pre-checks know the session limits without asking the Worker, so they answer while Python starts (#884)', async () => {
     const app = harness();
+    // Python is still starting: the Worker answers nothing.
+    for (const command of ['load', 'analyze', 'clear']) app.blockedWorkerCommands.add(command);
     app.picker.files = [{ name: 'huge.wav', size: 16 * 1024 * 1024 + 1, arrayBuffer: async () => { throw new Error('must not read'); } }];
     app.picker.onchange!(); await flush();
-    assert.match(app.status, /huge\.wav could not be opened: Each file must be 16 MiB or smaller\./);
-    await app.load(); await app.load();
-    assert.deepEqual(app.workers.flatMap(worker => worker.commands).filter(command => command.cmd === 'limits').length, 1);
-});
-
-test('malformed Worker limits are rejected and not cached', async () => {
-    const app = harness();
-    app.setLimitsReply({ maxInputBytes: 16 * 1024 * 1024, maxSources: '8', maxTotalInputBytes: 64 * 1024 * 1024 });
-    app.picker.files = [{ name: 'skewed.wav', size: 100, arrayBuffer: async () => { throw new Error('must not read'); } }];
-    app.picker.onchange!(); await flush();
-    assert.match(app.status, /Invalid limits response/);
-    app.setLimitsReply({ maxInputBytes: 16 * 1024 * 1024, maxSources: 8, maxTotalInputBytes: 64 * 1024 * 1024, maxExportBytes: 32 * 1024 * 1024 });
-    await app.load();
-    assert.equal(app.workers.flatMap(worker => worker.commands).filter(command => command.cmd === 'limits').length, 2);
+    assert.match(app.status, /huge\.wav could not be opened: Each file must be 16 MiB or smaller\./,
+        'Rule: the page reads its limits from its bundle (generated/browserLimits.ts), never from the Worker. Fix: staticHost.ts `limit`');
+    assert.deepEqual(app.workers.flatMap(worker => worker.commands).filter(command => command.cmd === 'load'), [], 'a refused file is not sent');
 });
 
 test('cancel during a file read clears all sources and ignores late completion', async () => {
