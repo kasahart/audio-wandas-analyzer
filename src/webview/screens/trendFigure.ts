@@ -1,0 +1,124 @@
+/**
+ * The trend view's lanes: the levels of a folder's recordings over the time each was made, a lane per weighting and
+ * level identity (unit, reference and whether calibrated: two of them never share an axis) and a line per channel. It decides nothing of what is drawn: the lines are kept by the backend under their keys
+ * (python-backend/services/summary_trend.py) and the figure service draws and reads them. The screen's alone: where
+ * the Figure is put, how high a lane is, and the names.
+ */
+import type { FigureAnswers } from '../answers/figureRequests';
+import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
+
+/** A line of the trend as the summary says it (the backend's `summary-trend` reply): its key where it can be drawn. */
+export interface TrendLine {
+    key?: string;
+    channel: number;
+    weighting: string;
+    unit: string;
+    ref: number;
+    label: string;
+    calibrated: boolean;
+    count: number;
+}
+
+/** A lane of the trend: the lines of one weighting and level identity, which may share an axis. */
+export interface TrendLane {
+    id: string;
+    weighting: string;
+    unit: string;
+    label: string;
+    calibrated: boolean;
+    lines: Array<TrendLine & { key: string }>;
+}
+
+/**
+ * The lanes of a trend, in the order its lines came: the lines with a key (two recordings or more), by weighting
+ * and level identity. A line of one recording has no key and no lane: the screen says how many there are.
+ */
+export function trendLanes(lines: readonly TrendLine[]): TrendLane[] {
+    const lanes = new Map<string, TrendLane>();
+    for (const line of lines) {
+        const { key } = line;
+        if (key === undefined) continue;
+        const id = JSON.stringify([line.weighting, line.unit, line.ref, line.label, line.calibrated]);
+        const lane = lanes.get(id) ?? { id, weighting: line.weighting, unit: line.unit, label: line.label, calibrated: line.calibrated, lines: [] };
+        lane.lines.push({ ...line, key });
+        lanes.set(id, lane);
+    }
+    return [...lanes.values()];
+}
+
+/** The spec the figure service draws a trend from: a lane of lines per weighting and level identity, each line its kept answer. */
+export function trendSpec(lanes: readonly TrendLane[]): FigureSpec {
+    return {
+        lanes: lanes.map(lane => ({ id: lane.id, kind: 'lines' as const, lines: lane.lines.map(line => ({ id: line.key, of: { key: line.key } })) })),
+        keys: lanes.flatMap(lane => lane.lines.map(line => ({ key: line.key, state: 'usable' as const, version: line.key, calibrated: line.calibrated }))),
+    };
+}
+
+export interface TrendFigureDeps {
+    document: Document;
+    /** The element the Figure is put in (the screen's; shown while a trend is, hidden otherwise). */
+    host: HTMLElement;
+    readout?: HTMLElement;
+    answers: FigureAnswers;
+    words: FigureWords;
+    /** The Figure's name for assistive technology. */
+    label: string;
+    /** A line's name as the screen writes it ("LAeq ch1"). */
+    lineName(line: TrendLine): string;
+    /** A lane's name in its corner ("LAeq"). */
+    laneName(lane: TrendLane): string;
+}
+
+export interface TrendFigure {
+    /** Shows `lines` in a Figure `width` wide, each lane `lane` high (CSS px); no lane at all hides it. */
+    show(lines: readonly TrendLine[], width: number, lane: number): void;
+    hide(): void;
+    shown(): boolean;
+    inspect(): FigureInspection | null;
+    dispose(): void;
+}
+
+/** The Figure's own room around its lanes (its axis below, the gap between two lanes): figure.ts MARGIN and LANE_GAP. */
+const AROUND = 46, BETWEEN = 22;
+
+/** How high a Figure of `lanes` lanes `lane` high is. */
+export const trendHeight = (lanes: number, lane: number): number => AROUND + lanes * lane + Math.max(0, lanes - 1) * BETWEEN;
+
+export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
+    let figure: Figure | null = null;
+    let view: FigureView | null = null;
+    let shown: { spec: FigureSpec; names: Map<string, string>; lanes: Map<string, string> } | null = null;
+    const leave = (): void => {
+        figure?.dispose();
+        figure = null;
+        view = null;
+        shown = null;
+        deps.host.hidden = true;
+    };
+    return {
+        show(lines, width, lane) {
+            const lanes = trendLanes(lines);
+            if (!lanes.length) { leave(); return; }
+            const height = trendHeight(lanes.length, lane);
+            deps.host.hidden = false;
+            if (!figure) {
+                figure = createFigure({
+                    document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, size: { width, height }, label: deps.label,
+                    ...(deps.readout ? { readout: deps.readout } : {}),
+                    lineLabel: line => shown?.names.get(line.id) ?? line.id,
+                    laneTitle: id => shown?.lanes.get(id),
+                });
+                figure.on('view', next => { view = next; if (shown) figure?.show(shown.spec, view); });
+            } else figure.resize(width, height);
+            const spec = trendSpec(lanes);
+            // Other lines (another folder's, or after an update): the zoom was of the old ones.
+            if (shown && JSON.stringify(shown.spec.lanes.map(item => item.id)) !== JSON.stringify(spec.lanes.map(item => item.id))) view = null;
+            shown = { spec, names: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const))), lanes: new Map(lanes.map(item => [item.id, deps.laneName(item)] as const)) };
+            figure.show(spec, view);
+        },
+        hide: leave,
+        shown: () => shown !== null,
+        inspect: () => figure?.inspect() ?? null,
+        dispose: leave,
+    };
+}

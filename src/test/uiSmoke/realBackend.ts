@@ -3,6 +3,9 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { PythonInvocation } from '../../extension/pythonInterpreter';
 import { testPython } from '../helpers/python';
+import type { SummaryCommand } from '../../shared/protocol/backendProtocol';
+import type { SummaryRequestMessage } from '../../shared/protocol/summaryMessages';
+import { SummaryHost } from '../../extension/summaryHost';
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 
@@ -171,4 +174,34 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
     const running = poll();
     // Stopped, the bridge says whether the backend refused any request: a refusal is a test failure, not a skip.
     return async () => { stopped = true; await running; await Promise.all(pending); return failures; };
+}
+
+/**
+ * Answers the page's summary steps ('summary', runtime/trendPanel.ts) as the extension does: its own SummaryHost
+ * (extension/summaryHost.ts) over `backend`, for the folder and files given. `asked` lists the backend commands it
+ * sent; `stop` ends it (and stops an update still running).
+ */
+export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: string; files: string[]; storage: string; words: { noFolder: string; noStorage: string } }): { asked: SummaryCommand[]; stop(): Promise<void> } {
+    const asked: SummaryCommand[] = [];
+    const host = new SummaryHost({
+        backend: { summary: ((command: SummaryCommand, payload: Record<string, unknown>) => { asked.push(command); return backend.request({ cmd: command, ...payload }); }) as never },
+        folder: () => of.folder, files: () => of.files, storage: async () => of.storage, calibration: () => undefined, words: () => of.words,
+    });
+    let seen = 0;
+    let stopped = false;
+    const poll = async (): Promise<void> => {
+        while (!stopped && !page.isClosed()) {
+            const posted = await page.evaluate(from => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages.slice(from), seen).catch(() => [] as Posted[]);
+            seen += posted.length;
+            for (const message of posted) {
+                if (message.type !== 'summary') continue;
+                const request = message as unknown as SummaryRequestMessage;
+                const reply = await host.handle(request).then(value => ({ type: 'summary-result', requestId: request.requestId, value }), (error: unknown) => ({ type: 'summary-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error) }));
+                if (!stopped) await page.evaluate(data => window.postMessage(data, '*'), reply).catch(() => undefined);
+            }
+            await new Promise(resolve => setTimeout(resolve, 30));
+        }
+    };
+    const running = poll();
+    return { asked, stop: async () => { stopped = true; await running; await host.dispose().catch(() => undefined); } };
 }

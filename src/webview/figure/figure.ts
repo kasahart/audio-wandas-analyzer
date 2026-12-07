@@ -1900,7 +1900,9 @@ export function createFigure(options: FigureOptions): Figure {
         // On an axis: its range popover (the axis under the last lane across, the axis left of a lane up).
         const bottom = lanes[lanes.length - 1];
         const up = lanes.find(lane => at.x < lane.frame.left && at.y >= lane.frame.top && at.y <= lane.frame.top + lane.frame.height);
-        if (bottom && at.y > bottom.frame.top + bottom.frame.height && at.x >= bottom.frame.left) { openRange(bottom, 'x', event); return; }
+        // (A date axis has no range field: its fields would show seconds since 1970, which nobody types. It is zoomed
+        // by a drag and reset as every axis is.)
+        if (bottom && at.y > bottom.frame.top + bottom.frame.height && at.x >= bottom.frame.left) { if (bottom.lane.axis.x !== 'date') openRange(bottom, 'x', event); return; }
         // (No range is typed for a distribution's count axis: it always shows every count.)
         if (up && !up.lane.bins) { openRange(up, 'y', event); return; }
         if (up) return;
