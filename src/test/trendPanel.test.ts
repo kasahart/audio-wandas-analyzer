@@ -6,6 +6,8 @@ import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
 import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
 import { createTrendPanel, estimateText, planText, trendNotes } from '../webview/runtime/trendPanel';
 import { figurePage } from './helpers/figureStandIn';
+import { useLightRoleColors } from '../shared/gui/roleColors';
+import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
 import { trendLanes, trendSpec } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
@@ -69,7 +71,7 @@ function panel() {
     };
     const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
     const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
-    return { trend, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
+    return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
@@ -154,5 +156,63 @@ test('many changes told at once (a bulk calibration tells one per recording) are
     assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 2 }, trend: NO_TREND }), ['plan', 'trend'], 'the changes told meanwhile are read once, after it');
     assert.deepEqual(await p.answer({}), []);
     assert.equal(p.state(), 'Summary is up to date (2 recordings)');
+    p.trend.dispose();
+});
+
+test('two channels drawn are named in a legend, each in its own colour; one channel alone has no legend', async () => {
+    const p = panel();
+    const legend = (): Array<[string, string]> => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => [item.textContent ?? '', item.style.color]);
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 4, lines: [line('A', false, 'a1'), line('A', false, 'a2', 1), line('Z', false, 'z1'), line('Z', false, 'z2', 1)] } });
+    assert.deepEqual(legend().map(([text]) => text), ['ch1', 'ch2'], `${FIX}: showLegend`);
+    const [first, second] = legend().map(([, colour]) => colour);
+    assert.ok(first && second && first !== second, 'Rule: docs/display-rules.md R5 — a channel has its own colour (shared/gui/roleColors.ts ownColor)');
+    // A line of one recording has no key and is not drawn: its channel is not in the legend.
+    p.trend.refresh();
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 3, lines: [line('A', false, 'a1'), line('A', false, undefined, 1)] } });
+    assert.deepEqual(legend(), []);
+    p.trend.dispose();
+});
+
+test('channels past the own colours are told apart by their line: the same colours dashed, then dotted, in the figure and the legend alike', async () => {
+    const RULE = 'Rule: docs/display-rules.md R5 (推移のチャンネルは色と線の種類で見分ける). Fix: src/shared/gui/trendChannelStyle.ts';
+    const styles = Array.from({ length: TREND_CHANNELS_APART }, (_, channel) => trendChannelStyle(channel));
+    assert.equal(TREND_CHANNELS_APART, 12);
+    assert.equal(new Set(styles.map(style => `${style.colour} ${style.line}`)).size, TREND_CHANNELS_APART, RULE);
+    assert.deepEqual(styles.map(style => style.line), [...Array<string>(4).fill('solid'), ...Array<string>(4).fill('dashed'), ...Array<string>(4).fill('dotted')], RULE);
+    assert.deepEqual(styles.slice(4, 8).map(style => style.colour), styles.slice(0, 4).map(style => style.colour), 'the colours start again');
+    assert.ok(styles.every(style => (style.line === 'solid') === (style.dash.length === 0)), 'a whole line has no dash; a broken one has');
+    assert.notDeepEqual(styles[4].dash, styles[8].dash);
+    assert.deepEqual(trendChannelStyle(TREND_CHANNELS_APART), trendChannelStyle(0), 'past those the first is repeated');
+    // The legend's mark is the line as drawn.
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 18, lines: Array.from({ length: 6 }, (_, channel) => line('A', false, `a${channel}`, channel)) } });
+    const items = [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')];
+    assert.deepEqual(items.map(item => item.textContent), ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6']);
+    const marks = items.map(item => `${item.style.color} ${item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line ?? ''}`);
+    assert.equal(new Set(marks).size, 6, RULE);
+    assert.equal(items[0].style.color, items[4].style.color);
+    assert.deepEqual(items.map(item => item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line), ['solid', 'solid', 'solid', 'solid', 'dashed', 'dashed'], RULE);
+    p.trend.dispose();
+});
+
+test('a theme switched while the trend is shown gives the legend and the lines the new theme\'s own colours, with nothing read again', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1'), line('A', false, 'a2', 3)] } });
+    const legend = (): string[] => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => item.style.color);
+    const dark = legend();
+    const asked = p.asked.length;
+    try {
+        useLightRoleColors(true);
+        p.trend.themeChanged();
+        const light = legend();
+        assert.equal(light.length, 2);
+        assert.ok(light.every((colour, index) => colour !== dark[index]), 'Rule: docs/display-rules.md R5 (明るいテーマでは明るい背景用の色). Fix: src/webview/runtime/trendPanel.ts themeChanged');
+        assert.equal(p.asked.length, asked, 'the theme asks the host for nothing');
+    } finally {
+        useLightRoleColors(false);
+    }
     p.trend.dispose();
 });

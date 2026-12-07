@@ -171,6 +171,16 @@ test('with pointMarks a point that stands apart from both its neighbours gets a 
     marked.dispose();
 });
 
+test('a line the screen styles with a dash is drawn broken and says so; a line without one is whole', () => {
+    const plain = drawn(figurePage());
+    assert.ok(plain.inspect().lanes.every(lane => lane.lines.every(line => line.dash === undefined)), 'whole unless the screen says otherwise');
+    plain.dispose();
+    const page = figurePage();
+    const dashed = drawn(page, null, { lineStyle: () => ({ colour: '#2bb3a3', width: 1.25, dash: [6, 3] }) });
+    for (const lane of dashed.inspect().lanes) for (const line of lane.lines) assert.deepEqual(line.dash, [6, 3], `${lane.id}/${line.id}. Fix: src/webview/figure/figure.ts styleOf`);
+    dashed.dispose();
+});
+
 test('a zoomed picture\'s ticks come of its own confirmed range, never the whole axis', () => {
     const page = figurePage();
     const figure = drawn(page, { x: [123.457, 4567.891], lanes: [{ lane: 'overlay', y: [-47.25, -12.125] }] });

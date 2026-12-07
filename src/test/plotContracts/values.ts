@@ -28,6 +28,7 @@ export const VALUE_HELPERS: readonly string[] = [
 
 /** Functions that write a number nobody reads as a value of a chart, each with why. */
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
+    'src/webview/runtime/trendPanel.ts:showLegend': 'the number of a channel in the trend\'s legend ("ch2") and its data-channel attribute, a label, not a value',
     'src/webview/runtime/browserCapture.ts:open': 'the recording\'s silent gain (0) that keeps its AudioWorklet pulled, an audio graph setting, not shown',
     'src/webview/runtime/recordingSession.ts:listInputs': 'the number of an input the browser gives no name ("Input 2"), a label, not a value',
     'src/webview/runtime/recordingSession.ts:showLevel': 'the recording bar\'s input peak meter (dBFS of the samples arriving), a guide to set the gain while recording; analysis levels come from wandas',

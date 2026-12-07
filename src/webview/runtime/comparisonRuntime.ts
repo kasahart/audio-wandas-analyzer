@@ -2397,6 +2397,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 useLightRoleColors(lightTheme);
                 document.querySelectorAll('.track-header .role-chip-face').forEach(function (face) { face.removeAttribute('data-role'); });
                 syncRoleChips();
+                trendPanel?.themeChanged();
                 scheduleRender();
                 scheduleSpectrumRefresh('interactive');
             }).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme-kind'] });

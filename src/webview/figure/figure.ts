@@ -223,6 +223,9 @@ export interface FigureTypedAxis { lane: string; axis: 'x' | 'y' | 'colour' }
 /** Where the pointer is on a Figure, for the page's hint. */
 export type FigureHintPlace = 'plot' | 'axis' | 'colour';
 
+/** How a line is drawn: `dash` (lengths on and off, CSS px) breaks it; none is a whole line. */
+export interface FigureLineStyle { colour: string; width: number; dash?: readonly number[] }
+
 export interface FigureOptions {
     document: Document;
     /** Where the canvas and the readout are put. */
@@ -241,8 +244,11 @@ export interface FigureOptions {
     ahead?: number;
     /** What the readout calls a line (its legend's name); its id by default. */
     lineLabel?: (line: FigureLineName) => string;
-    /** A line's colour and width (its role's, as the screen's legend shows them); the Figure's own by role otherwise. */
-    lineStyle?: (line: FigureLineName) => { colour: string; width: number };
+    /**
+     * A line's colour and width (its role's, as the screen's legend shows them); the Figure's own by role otherwise.
+     * `dash`: the line is drawn broken, by these lengths on and off (CSS px), where colour alone does not tell it apart.
+     */
+    lineStyle?: (line: FigureLineName) => FigureLineStyle;
     /** What the readout calls a bins lane (its group's name); its id by default. */
     laneLabel?: (lane: string) => string;
     /**
@@ -399,7 +405,7 @@ export interface FigureInspection {
         /** `bars`: a line of bands as drawn, a bar a point from its band's left edge to its right one (px) at its value's place; absent on any other line. */
         /** `under`: the stretches (px, left to right) where the line's kept points are drawn under it (lineUnder); absent where none are. */
         /** `marks`: the points marked with a dot (pointMarks), as placed; absent without the option. */
-        lines: Array<{ id: string; colour: string; width: number; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null> }>;
+        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null> }>;
         /**
          * An image lane's picture as drawn: how many cells, the colour axis (its confirmed ends, its name, its ticks
          * beside the colour bar) and the px its outer cell edges fall at. Absent on a lane of lines.
@@ -938,7 +944,7 @@ export function createFigure(options: FigureOptions): Figure {
         return last?.members?.lines.find(line => line.line === lineId)?.calibration === 'uncalibrated' ? words.axisUncalibrated : '';
     };
     const nameOf = (line: FigureLineName, lane: PictureLane | undefined): string => `${options.lineLabel ? options.lineLabel(line) : line.id}${calibrationWord(line.id, lane)}`;
-    const styleOf = (line: DrawnLine, read: boolean): { colour: string; width: number } => {
+    const styleOf = (line: DrawnLine, read: boolean): FigureLineStyle => {
         const own = options.lineStyle?.({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) });
         const style = own ?? { colour: ROLE_COLOURS[line.role ?? ''] ?? OTHER_COLOUR, width: 1.25 };
         // The line read is drawn wider, to tell it from the others of its lane. (A lane's one line is not: there is none
@@ -1497,7 +1503,7 @@ export function createFigure(options: FigureOptions): Figure {
             });
             // A time signal thinned to several points a pixel: its pixels are worked out and put as one image
             // (denseLine.ts). Stroked, three took 130 ms and more a painting, over 600 ms zoomed to a second or so.
-            const dense = viewed?.lane.kind === 'band' && painted.every(({ line, unders, thinned, undersThinned }) => !line.bars && pixelOf(line.colour) !== null
+            const dense = viewed?.lane.kind === 'band' && painted.every(({ line, unders, thinned, undersThinned }) => !line.bars && !line.dash?.length && pixelOf(line.colour) !== null
                 && (thinned || isDense(line.points) || !line.points.some(Boolean)) && unders.every(part => undersThinned || isDense(part.points) || !part.points.some(Boolean)));
             const paintedDense = dense && paintDenseLines(ctx, denseScratch(), painted.flatMap(({ line, unders }): DenseLine[] => [
                 ...unders.map(part => ({ points: part.points, colour: line.colour, width: line.width, from: part.left, to: part.right })),
@@ -1506,6 +1512,7 @@ export function createFigure(options: FigureOptions): Figure {
             if (!paintedDense) for (const { line, unders } of painted) {
                 ctx.strokeStyle = line.colour;
                 ctx.lineWidth = line.width;
+                ctx.setLineDash(line.dash ? [...line.dash] : []);
                 for (const part of unders) {
                     ctx.save();
                     ctx.beginPath();
@@ -1538,6 +1545,7 @@ export function createFigure(options: FigureOptions): Figure {
                     open = true;
                 }
                 ctx.stroke();
+                ctx.setLineDash([]);
                 if (options.pointMarks && !line.bars) {
                     ctx.fillStyle = line.colour;
                     for (const [px, py] of pointMarksOf(line.points)) {

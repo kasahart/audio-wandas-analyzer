@@ -12,6 +12,7 @@ import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from 
 import type { SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
+import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
 import { createTrendFigure, trendLanes, type TrendLine } from '../screens/trendFigure';
 
 /** How often a running update is asked how far it is. */
@@ -39,6 +40,8 @@ export interface TrendPanel {
      * update, which reads it when it ends). `reset`: another folder is listed, so what is drawn is taken off first.
      */
     refresh(reset?: boolean): void;
+    /** The theme went light or dark (the own colours were switched): the legend and the lines take the new ones, nothing is read. */
+    themeChanged(): void;
     isOpen(): boolean;
     inspect(): { state: string; notes: string; empty: string; updating: boolean; figure: FigureInspection | null };
     dispose(): void;
@@ -90,10 +93,33 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const update = part<HTMLButtonElement>('[data-action="trend-update"]');
     const stop = part<HTMLButtonElement>('[data-action="trend-stop"]');
     const readout = box.querySelector<HTMLElement>('[data-plot-readout]');
+    const legend = part('[data-trend-legend]');
+    /** The channels drawn, each named in its colour; nothing where one channel is all there is to tell apart. */
+    let legendOf: readonly TrendLine[] = [];
+    const showLegend = (lines: readonly TrendLine[]): void => {
+        legendOf = lines;
+        const channels = [...new Set(lines.filter(line => line.key !== undefined).map(line => line.channel))].sort((a, b) => a - b);
+        legend.replaceChildren(...(channels.length > 1 ? channels : []).map(channel => {
+            const item = document.createElement('span');
+            item.className = 'entry-trend-legend-item';
+            item.dataset.channel = String(channel);
+            // The mark is the line as drawn: its colour, and whole, dashed or dotted (trendChannelStyle).
+            const own = trendChannelStyle(channel);
+            const mark = document.createElement('span');
+            mark.className = 'entry-trend-legend-mark';
+            mark.dataset.line = own.line;
+            mark.style.borderTopStyle = own.line;
+            item.style.color = own.colour;
+            item.append(mark, `ch${channel + 1}`);
+            return item;
+        }));
+    };
 
     const figure = createTrendFigure({
         document, host, ...(readout ? { readout } : {}), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.trendLabel,
         lineName: line => `L${line.weighting}eq ch${line.channel + 1}`,
+        // A channel has its own colour and line in every lane (R5: a recording without a role has its own; here a line is a channel).
+        lineMark: line => trendChannelStyle(line.channel),
         laneName: lane => `L${lane.weighting}eq`,
     });
 
@@ -147,6 +173,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         const drawn = trendLanes(trend.lines).length > 0;
         empty.hidden = drawn;
         empty.textContent = drawn ? '' : trend.rows === 0 ? strings.trendNoSummary : strings.trendNoLine;
+        showLegend(trend.lines);
         draw(trend.lines);
     };
 
@@ -238,11 +265,16 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 // Another folder's lines and counts are not this one's: off at once, whatever comes next.
                 reading++;
                 figure.hide();
+                showLegend([]);
                 notes.textContent = '';
                 empty.hidden = true;
                 update.disabled = false;
             }
             if (!updating) reread();
+        },
+        themeChanged() {
+            showLegend(legendOf);
+            figure.repaint();
         },
         isOpen: () => open,
         inspect: () => ({ state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, figure: figure.inspect() }),
