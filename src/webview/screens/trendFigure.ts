@@ -76,6 +76,8 @@ export interface TrendFigureDeps {
 export interface TrendFigure {
     /** Shows `lines` in a Figure `width` wide, each lane `lane` high (CSS px); no lane at all hides it. */
     show(lines: readonly TrendLine[], width: number, lane: number): void;
+    /** The room across changed: the Figure shown is made `width` wide, its lanes as high as they were. */
+    widen(width: number): void;
     hide(): void;
     shown(): boolean;
     inspect(): FigureInspection | null;
@@ -91,7 +93,7 @@ export const trendHeight = (lanes: number, lane: number): number => AROUND + lan
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
     let figure: Figure | null = null;
     let view: FigureView | null = null;
-    let shown: { spec: FigureSpec; names: Map<string, string>; lanes: Map<string, string> } | null = null;
+    let shown: { spec: FigureSpec; names: Map<string, string>; lanes: Map<string, string>; width: number; height: number } | null = null;
     const leave = (): void => {
         figure?.dispose();
         figure = null;
@@ -109,6 +111,8 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                 figure = createFigure({
                     document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, size: { width, height }, label: deps.label,
                     ...(deps.readout ? { readout: deps.readout } : {}),
+                    // A recording is a point: where recordings are far apart the line between them is only a join.
+                    pointMarks: true,
                     lineLabel: line => shown?.names.get(line.id) ?? line.id,
                     laneTitle: id => shown?.lanes.get(id),
                 });
@@ -117,8 +121,13 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
             const spec = trendSpec(lanes);
             // Other lines (another folder's, or after an update): the zoom was of the old ones.
             if (shown && JSON.stringify(shown.spec.lanes.map(item => item.id)) !== JSON.stringify(spec.lanes.map(item => item.id))) view = null;
-            shown = { spec, names: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const))), lanes: new Map(lanes.map(item => [item.id, deps.laneName(item)] as const)) };
+            shown = { spec, names: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const))), lanes: new Map(lanes.map(item => [item.id, deps.laneName(item)] as const)), width, height };
             figure.show(spec, view);
+        },
+        widen(width) {
+            if (!figure || !shown || shown.width === width) return;
+            shown = { ...shown, width };
+            figure.resize(width, shown.height);
         },
         hide: leave,
         shown: () => shown !== null,

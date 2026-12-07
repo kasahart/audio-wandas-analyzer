@@ -1,0 +1,155 @@
+{
+  "_comment": "One 2-channel recording through a whole calibration sequence (#901): the store's side (src/test/calibrationContracts.test.ts) must arrive at each step's profile, and the backend's side (python-backend/test_calibration_pipeline.py) must apply each profile to the file then on disk as `applied` says. <old> and <new> stand for the content ids of the recording before and after it is replaced under its name.",
+  "labels": [
+    "ch0",
+    "ch1"
+  ],
+  "steps": [
+    {
+      "step": "a calibration stored before calibrations named their content (before #896); the file is analysed",
+      "profile": {
+        "schemaVersion": 1,
+        "channels": [
+          {
+            "channelIndex": 0,
+            "expectedLabel": "ch0",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05
+          },
+          {
+            "channelIndex": 1,
+            "expectedLabel": "ch1",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05
+          }
+        ]
+      },
+      "onDisk": "old",
+      "applied": [
+        "calibrated",
+        "calibrated"
+      ],
+      "sourceChanged": [
+        false,
+        false
+      ]
+    },
+    {
+      "step": "that analysis bound both channels to the content it read",
+      "profile": {
+        "schemaVersion": 1,
+        "channels": [
+          {
+            "channelIndex": 0,
+            "expectedLabel": "ch0",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05,
+            "sourceContentId": "<old>"
+          },
+          {
+            "channelIndex": 1,
+            "expectedLabel": "ch1",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05,
+            "sourceContentId": "<old>"
+          }
+        ]
+      },
+      "onDisk": "old",
+      "applied": [
+        "calibrated",
+        "calibrated"
+      ],
+      "sourceChanged": [
+        false,
+        false
+      ]
+    },
+    {
+      "step": "the file is replaced under its name and analysed again: nothing is bound anew, neither channel applies",
+      "profile": {
+        "schemaVersion": 1,
+        "channels": [
+          {
+            "channelIndex": 0,
+            "expectedLabel": "ch0",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05,
+            "sourceContentId": "<old>"
+          },
+          {
+            "channelIndex": 1,
+            "expectedLabel": "ch1",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05,
+            "sourceContentId": "<old>"
+          }
+        ]
+      },
+      "onDisk": "new",
+      "applied": [
+        "uncalibrated",
+        "uncalibrated"
+      ],
+      "sourceChanged": [
+        true,
+        true
+      ]
+    },
+    {
+      "step": "channel 1 is confirmed again for the new content; channel 2 stays as it was",
+      "profile": {
+        "schemaVersion": 1,
+        "channels": [
+          {
+            "channelIndex": 0,
+            "expectedLabel": "ch0",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05,
+            "sourceContentId": "<new>"
+          },
+          {
+            "channelIndex": 1,
+            "expectedLabel": "ch1",
+            "status": "calibrated",
+            "source": "manual",
+            "factor": 20,
+            "unit": "Pa",
+            "referenceValue": 2e-05,
+            "sourceContentId": "<old>"
+          }
+        ]
+      },
+      "onDisk": "new",
+      "applied": [
+        "calibrated",
+        "uncalibrated"
+      ],
+      "sourceChanged": [
+        false,
+        true
+      ]
+    }
+  ]
+}

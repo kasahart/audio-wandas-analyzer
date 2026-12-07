@@ -1412,7 +1412,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
     const trendPanel = trendScreen && !browserHost
-        ? createTrendPanel({ document, window, screen: trendScreen, strings: STR, figures, post: message => messaging.post(message) })
+        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message) })
         : undefined;
     if (trendPanel) {
         messaging.onMessage(message => {

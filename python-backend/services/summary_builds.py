@@ -38,8 +38,9 @@ class PlanResult(TypedDict):
     missing: int
     #: Files named that are not in the folder any more (not planned).
     absent: int
-    #: Seconds of one process one row took in the last update of this table (its wall time x the processes it
-    #: ran / its rows); None before the first update. An update of n rows takes about n x this / min(jobs, n).
+    #: Seconds of one process one recording (all its channels) took in the table's last update (its wall time x
+    #: the processes it ran / its recordings); None before the first update. An update of n recordings takes about
+    #: n x this / min(jobs, n).
     secondsPerRow: float | None
     #: Processes an update started without a number of its own computes with.
     jobs: int
@@ -69,7 +70,7 @@ def relative_name(name: str) -> str:
     return PurePath(name).as_posix()
 
 
-def targets_of(root: str | Path, files: Sequence[str], channel: int) -> tuple[list[Target], int]:
+def targets_of(root: str | Path, files: Sequence[str]) -> tuple[list[Target], int]:
     """The files as the folder holds them now, each once, and how many of them are not there."""
     base = Path(root)
     targets: list[Target] = []
@@ -80,7 +81,7 @@ def targets_of(root: str | Path, files: Sequence[str], channel: int) -> tuple[li
         except OSError:
             absent += 1
             continue
-        targets.append(Target(name, channel, file_version(stat)))
+        targets.append(Target(name, file_version(stat)))
     return targets, absent
 
 
@@ -113,8 +114,8 @@ class SummaryBuilds:
         self._build: _Build | None = None
         self._thread: threading.Thread | None = None
 
-    def plan(self, index_path: str, root: str, files: Sequence[str], channel: int = 0) -> PlanResult:
-        targets, absent = targets_of(root, files, channel)
+    def plan(self, index_path: str, root: str, files: Sequence[str]) -> PlanResult:
+        targets, absent = targets_of(root, files)
         index = SummaryIndex(index_path)
         try:
             plan = index.plan(targets)
@@ -132,10 +133,8 @@ class SummaryBuilds:
             "jobs": DEFAULT_JOBS,
         }
 
-    def start(
-        self, index_path: str, root: str, files: Sequence[str], channel: int = 0, jobs: int | None = None
-    ) -> Status:
-        targets, _absent = targets_of(root, files, channel)
+    def start(self, index_path: str, root: str, files: Sequence[str], jobs: int | None = None) -> Status:
+        targets, _absent = targets_of(root, files)
         with self._lock:
             if self._build is not None and self._build.running:
                 raise InputError("The summary is already being updated")

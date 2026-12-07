@@ -266,13 +266,11 @@ def builds() -> SummaryBuilds:
     return summary_builds()
 
 
-def _summary_request(command: Command) -> tuple[str, str, list[str], int]:
-    channel = command.get("channel", 0)
+def _summary_request(command: Command) -> tuple[str, str, list[str]]:
     return (
         str(command["indexPath"]),
         str(command["root"]),
         [str(name) for name in command["files"]],  # type: ignore[union-attr]
-        int(channel),  # type: ignore[call-overload]
     )
 
 

@@ -28,7 +28,7 @@ test('what the trend leaves out is said with its count, and how the first names\
         lines: [line('A', false, 'k1'), line('A', true)], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0,
         examples: [{ path: 'a_20260301.wav', time: '2026-03-01 00:00:00' }],
     };
-    assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 silent · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00');
+    assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 with a silent channel · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00');
     assert.equal(trendNotes(STR, { ...trend, lines: [], failed: 0, untimed: 0, silent: 0, examples: [] }, 0), '', 'nothing left out: nothing said');
 });
 

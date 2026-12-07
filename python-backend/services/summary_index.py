@@ -34,7 +34,7 @@ from services.calibration_profile import ResolvedChannelCalibration, finite_sour
 
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
 #: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 #: How far a level made from a stored row may be from the level wandas computes from the calibrated recording [dB].
 LEVEL_TOLERANCE_DB = 0.001
 #: ``noct_spectrum`` cannot design a band whose centre is above this share of the Nyquist frequency.
@@ -88,10 +88,12 @@ class Summary(TypedDict):
 
 @dataclass(frozen=True)
 class Target:
-    """One recording's channel as the folder holds it now: its path below the root and its file version."""
+    """One recording as the folder holds it now: its path below the root and its file version.
+
+    A recording is read once and every channel of it becomes a row: how many it has is known only once it is read.
+    """
 
     path: str
-    channel: int
     #: ``analysis_engine.file_version``: the same version a calibration of the file is confirmed against.
     version: tuple[int, int, int, int]
 
@@ -151,7 +153,46 @@ def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> float:
 def summarize(file: str | Path, channel: int, definition: Definition) -> Summary:
     """wandas' answers for one channel of one recording, as read (before calibration)."""
     source = wd.read(file, dtype=source_dtype(file))
-    labels = [str(label) for label in source.labels]
+    return _channel_summary(source, channel, definition, _recording_facts(source, file))
+
+
+def summarize_recording(file: str | Path, definition: Definition) -> list[tuple[Summary | None, str]]:
+    """Every channel of one recording, read once: its answers, or why that channel has none.
+
+    Raises when the recording itself cannot be read (or holds a sample that is not a number: its peaks are every
+    row's): the recording is then one failed row.
+    """
+    source = wd.read(file, dtype=source_dtype(file))
+    facts = _recording_facts(source, file)
+    made: list[tuple[Summary | None, str]] = []
+    for channel in range(len(facts["labels"])):
+        try:
+            made.append((_channel_summary(source, channel, definition, facts), ""))
+        except Exception as error:  # noqa: BLE001 - a channel that cannot be summarised is a row, not a failed build
+            made.append((None, _reason(error)))
+    return made
+
+
+def _reason(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}".splitlines()[0]
+
+
+class _RecordingFacts(TypedDict):
+    contentId: str
+    labels: list[str]
+    peaks: list[float]
+
+
+def _recording_facts(source: wd.ChannelFrame, file: str | Path) -> _RecordingFacts:
+    """What every row of a recording holds alike: its content, its channels' names and their peaks."""
+    return {
+        "contentId": file_content_id(Path(file)),
+        "labels": [str(label) for label in source.labels],
+        "peaks": list(finite_source_channel_peaks(source)),
+    }
+
+
+def _channel_summary(source: wd.ChannelFrame, channel: int, definition: Definition, facts: _RecordingFacts) -> Summary:
     frame = source.get_channel(channel)
     fs = int(frame.sampling_rate)
     bands: list[Bands] = []
@@ -169,14 +210,14 @@ def summarize(file: str | Path, channel: int, definition: Definition) -> Summary
         # A NaN or inf sample makes every answer NaN; such a row could not be stored or sent as JSON.
         raise ValueError("the answers are not finite numbers (the recording holds NaN or inf samples)")
     return {
-        "contentId": file_content_id(Path(file)),
+        "contentId": facts["contentId"],
         "durationS": float(frame.duration),
         "fs": fs,
         "unit": frame.channels[0].unit,
         "ref": float(frame.channels[0].ref),
         "levelLabel": frame.channels[0].level_reference.label,
-        "labels": labels,
-        "peaks": list(finite_source_channel_peaks(source)),
+        "labels": facts["labels"],
+        "peaks": facts["peaks"],
         "rms": rms,
         "bands": bands,
     }
@@ -233,18 +274,23 @@ def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = No
     }
 
 
-def _summarize_task(root: str, target: Target, definition: Definition) -> tuple[Target, Summary | None, str]:
+#: A recording's rows as a build made them: a channel's answers, or why it has none. A recording that could not be
+#: read at all is one such row, of channel 0.
+Made = list[tuple[Summary | None, str]]
+
+
+def _summarize_task(root: str, target: Target, definition: Definition) -> tuple[Target, Made]:
     file = Path(root) / target.path
     try:
-        summary = summarize(file, target.channel, definition)
+        made = summarize_recording(file, definition)
         # Read again after the answers: a file moved or deleted meanwhile is this row's failure, not the build's.
         stat = file.stat()
     except Exception as error:  # noqa: BLE001 - a recording that cannot be summarised is a row, not a failed build
-        return target, None, f"{type(error).__name__}: {error}".splitlines()[0]
+        return target, [(None, _reason(error))]
     if file_version(stat) != target.version:
         # Answers of a file that is not the version planned: the next plan sees it as changed and asks again.
-        return target, None, "the file changed while it was read"
-    return target, summary, ""
+        return target, [(None, "the file changed while it was read")]
+    return target, made
 
 
 class Row(TypedDict):
@@ -280,6 +326,14 @@ class SummaryIndex:
         if found is None:
             self._db.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
             self._db.commit()
+        elif found[0] == "3":
+            # Schema 3 held one channel of each recording. The table only keeps what the recordings answer: its rows
+            # are dropped and the next update reads every channel.
+            self._db.execute("DELETE FROM rows")
+            # Timed when a row was one channel: a recording of several channels takes about that many times longer.
+            self._db.execute("DELETE FROM meta WHERE key = 'seconds_per_row'")
+            self._db.execute("UPDATE meta SET value = ? WHERE key = 'schema'", (str(SCHEMA_VERSION),))
+            self._db.commit()
         elif found[0] != str(SCHEMA_VERSION):
             raise ValueError(
                 f"summary table schema {found[0]} is not {SCHEMA_VERSION}; it was written by another version"
@@ -289,29 +343,29 @@ class SummaryIndex:
         self._db.close()
 
     def plan(self, targets: Iterable[Target]) -> Plan:
-        held = {
-            (path, channel): ((size, mtime_ns, ctime_ns, inode), status)
-            for path, channel, size, mtime_ns, ctime_ns, inode, status in self._db.execute(
-                "SELECT path, channel, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?",
-                (self._key,),
-            )
-        }
+        # Per recording: the version its rows were read at (one build writes them all), and whether any has answers.
+        held: dict[str, tuple[tuple[int, int, int, int], bool]] = {}
+        for path, size, mtime_ns, ctime_ns, inode, status in self._db.execute(
+            "SELECT path, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?", (self._key,)
+        ):
+            answered = status != "failed" or held.get(path, ((0, 0, 0, 0), False))[1]
+            held[path] = ((size, mtime_ns, ctime_ns, inode), answered)
         new: list[Target] = []
         changed: list[Target] = []
         unchanged = failed = 0
-        seen: set[tuple[str, int]] = set()
+        seen: set[str] = set()
         for target in targets:
-            seen.add((target.path, target.channel))
-            row = held.get((target.path, target.channel))
+            seen.add(target.path)
+            row = held.get(target.path)
             if row is None:
                 new.append(target)
             elif row[0] != target.version:
                 changed.append(target)
-            elif row[1] == "failed":
+            elif not row[1]:
                 failed += 1
             else:
                 unchanged += 1
-        return Plan(new, changed, unchanged, sum(1 for key in held if key not in seen), failed)
+        return Plan(new, changed, unchanged, sum(1 for path in held if path not in seen), failed)
 
     def build(
         self,
@@ -322,9 +376,9 @@ class SummaryIndex:
         on_row: Callable[[int, int], None] = lambda done, total: None,
         on_result: Callable[[Target, bool], None] = lambda target, ok: None,
     ) -> int:
-        """Computes ``targets`` (``jobs`` processes at a time) and writes each row when it is done.
+        """Computes ``targets`` (``jobs`` processes at a time) and writes each recording's rows when it is done.
 
-        Returns how many rows were written. ``should_stop`` is asked between rows: the rows written stay.
+        Returns how many recordings were written. ``should_stop`` is asked between rows: the rows written stay.
         """
         written = 0
         root_text = str(root)
@@ -332,15 +386,15 @@ class SummaryIndex:
             for target in targets:
                 if should_stop():
                     break
-                done_target, summary, reason = _summarize_task(root_text, target, self._definition)
-                self._write(done_target, summary, reason)
+                done_target, made = _summarize_task(root_text, target, self._definition)
+                self._write(done_target, made)
                 written += 1
-                on_result(done_target, summary is not None)
+                on_result(done_target, any(summary is not None for summary, _reason_why in made))
                 on_row(written, len(targets))
             return written
         # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
         with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
-            pending: set[Future[tuple[Target, Summary | None, str]]] = set()
+            pending: set[Future[tuple[Target, Made]]] = set()
             queue = list(targets)
             while queue or pending:
                 while queue and len(pending) < jobs * 2 and not should_stop():
@@ -349,34 +403,40 @@ class SummaryIndex:
                     break
                 done, pending = wait(pending, return_when=FIRST_COMPLETED)
                 for future in done:
-                    done_target, summary, reason = future.result()
-                    self._write(done_target, summary, reason)
+                    done_target, made = future.result()
+                    self._write(done_target, made)
                     written += 1
-                    on_result(done_target, summary is not None)
+                    on_result(done_target, any(summary is not None for summary, _reason_why in made))
                     on_row(written, len(targets))
                 if should_stop():
                     queue.clear()
         return written
 
-    def _write(self, target: Target, summary: Summary | None, reason: str) -> None:
-        self._db.execute(
-            "INSERT OR REPLACE INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                target.path,
-                target.channel,
-                self._key,
-                *target.version,
-                "ok" if summary is not None else "failed",
-                reason,
-                json.dumps(summary, allow_nan=False) if summary is not None else None,
-                time.time(),
-                wd.__version__,
-            ),
+    def _write(self, target: Target, made: Made) -> None:
+        # The recording's rows are replaced together: a channel it no longer has leaves no row behind.
+        self._db.execute("DELETE FROM rows WHERE path = ? AND definition = ?", (target.path, self._key))
+        now = time.time()
+        self._db.executemany(
+            "INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    target.path,
+                    channel,
+                    self._key,
+                    *target.version,
+                    "ok" if summary is not None else "failed",
+                    reason,
+                    json.dumps(summary, allow_nan=False) if summary is not None else None,
+                    now,
+                    wd.__version__,
+                )
+                for channel, (summary, reason) in enumerate(made)
+            ],
         )
         self._db.commit()
 
     def seconds_per_row(self) -> float | None:
-        """Seconds of one process one row took in the last update of this table, or None before the first."""
+        """Seconds of one process one recording (all its channels) took in the last update; None before one."""
         found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
         return float(found[0]) if found is not None else None
 
