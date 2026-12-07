@@ -213,6 +213,9 @@ class AnalysisEngine:
                 else:
                     dtype = source_dtype(path)
                     frame = wd.read(path, dtype=dtype).cache()
+            except UnreadableFileError:
+                # load_wdf's own words (what the file holds, the install line): said once, as they are.
+                raise
             except sf.LibsndfileError as error:
                 raise UnreadableFileError(f"Unable to read audio: {error.error_string}") from error
             except (OSError, RuntimeError, ValueError) as error:

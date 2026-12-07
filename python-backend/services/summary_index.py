@@ -208,10 +208,12 @@ def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = No
     ``LevelReference.to_level`` turns it into a level (its floor for silence included). The result equals the levels
     wandas computes from the recording calibrated with ``with_calibration`` to within ``LEVEL_TOLERANCE_DB``
     (test_summary_index.py). ``calibration`` is the channel as ``resolve_calibration_profile`` resolved it for the
-    file of this row's ``contentId``; None or an uncalibrated one gives the levels of the file as read.
+    file of this row's ``contentId``; None or an uncalibrated one gives the levels of the file as read. A file's own
+    calibration (``embedded``, a .wdf) is in the stored values already: its factor is not applied again.
     """
     applied = calibration is not None and calibration.status == "calibrated"
-    factor = calibration.factor if calibration is not None and applied else 1.0
+    entered = calibration is not None and applied and calibration.source != "embedded"
+    factor = calibration.factor if calibration is not None and entered else 1.0
     reference = (
         wd.LevelReference(calibration.reference_value, calibration.unit)
         if calibration is not None and applied

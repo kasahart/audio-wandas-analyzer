@@ -353,14 +353,23 @@ def resolve_channel_from_summary(
     row holds every channel's name and peak, the summarized channel's unit and reference as read, and the content
     the row is of. Every entry is checked, so a profile an analysis of the file refuses is refused here with the same
     error; only ``channel``'s answer is returned (the other channels' units as read are not in the row).
+
+    A channel with no calibration entered whose unit or reference as read is a physical one (a .wdf's own
+    calibration) is ``embedded``, as ``resolve_calibration_profile`` answers it. Its factor here is 1: the row's
+    values are as read, the file's own factor already in them, and the row does not keep that factor. (A .wdf whose
+    own calibration is a factor alone, in "FS" with reference 1, cannot be told from the row and is uncalibrated
+    here; its values are the same either way.)
     """
+    own_is_embedded = unit not in _UNCALIBRATED_UNITS or float(reference_value) != 1.0
 
     def uncalibrated(index: int, label: str, source_changed: bool) -> ResolvedChannelCalibration:
+        # Only ``channel``'s unit and reference are in the row: the other channels' answers are not returned.
+        embedded = own_is_embedded and index == channel
         return ResolvedChannelCalibration(
             channel_index=index,
             expected_label=label,
-            status="uncalibrated",
-            source="default",
+            status="calibrated" if embedded else "uncalibrated",
+            source="embedded" if embedded else "default",
             factor=1.0,
             unit=unit,
             reference_value=reference_value,

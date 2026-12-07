@@ -14,7 +14,8 @@ import { cloneProfile, identityCalibrationProfile, profileForChannels } from './
 export interface BulkSurveyedFile {
     filePath: string;
     contentId: string;
-    channels: ReadonlyArray<{ label: string; peak: number; factorMin: number; factorMax: number }>;
+    /** `embedded`: the file holds a calibration of the channel (a .wdf), which Calibrate all leaves as it is. */
+    channels: ReadonlyArray<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }>;
     version: string;
     mtimeMs: number;
 }
@@ -158,6 +159,9 @@ function verdictOf(
     const stored = profileOf(survey.filePath);
     const calibrated = channelState(stored, survey, channel.channelIndex) === 'calibrated';
     if (calibrated && !overwrite) return { kind: 'kept', filePath: survey.filePath };
+    // The file's own calibration (a .wdf) with none entered over it: a factor entered would be of its values in the
+    // physical unit, not of the input the other recordings give, so one calibration for all is never written to it.
+    if (!calibrated && survey.channels[channel.channelIndex].embedded) return { kind: 'kept', filePath: survey.filePath };
     const { factorMin, factorMax } = survey.channels[channel.channelIndex];
     if (!(values.factor >= factorMin && values.factor <= factorMax)) return { kind: 'range', filePath: survey.filePath };
     return {

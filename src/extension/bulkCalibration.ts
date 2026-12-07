@@ -30,7 +30,7 @@ export interface BulkCalibrationUi {
 export interface BulkCalibrationDeps {
     strings: UiStrings;
     ui: BulkCalibrationUi;
-    survey: (filePath: string) => Promise<{ contentId: string; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number }> }>;
+    survey: (filePath: string) => Promise<{ contentId: string; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }> }>;
     store: {
         profile(filePath: string): CalibrationProfile | undefined;
         analysisRevision(filePath: string): number;

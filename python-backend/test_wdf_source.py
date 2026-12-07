@@ -180,7 +180,8 @@ def test_the_readers_of_many_files_read_a_wdf_as_a_track_does(tmp_path: Path) ->
     # A folder lists its .wdf files, so the folder table's Calibrate all and the summary read them too: the values
     # and the factor range are of what the file gives (5 Pa), as on a track.
     from services.calibration_survey import survey_calibration_source
-    from services.summary_index import summarize
+    from services.summary_index import levels, summarize
+    from services.summary_rows import resolved_calibration
 
     file = _calibrated_wdf(tmp_path)
 
@@ -190,6 +191,40 @@ def test_the_readers_of_many_files_read_a_wdf_as_a_track_does(tmp_path: Path) ->
     channels = surveyed["channels"]
     assert isinstance(channels, list)
     assert math.isclose(channels[0]["peak"], AMPLITUDE * FACTOR, rel_tol=1e-6)
+    # Calibrate all leaves the file's own calibration as it is; the channel with none can take one.
+    assert [channel["embedded"] for channel in channels] == [True, False]
     assert summary["unit"] == "Pa"
     assert math.isclose(summary["peaks"][0], AMPLITUDE * FACTOR, rel_tol=1e-6)
     assert math.isclose(summary["rms"]["Z"], AMPLITUDE * FACTOR / math.sqrt(2), rel_tol=1e-3)
+
+    # The summary's levels are those of 5 Pa, once: calibrated by the file, the factor not applied again.
+    expected = 20 * math.log10(AMPLITUDE * FACTOR / math.sqrt(2) / 2e-5)
+    own, state, _why = resolved_calibration(summary, 0, None)
+    assert (state, own is not None and own.source) == ("calibrated", "embedded")
+    made = levels(summary, own)
+    assert (made["calibrated"], made["unit"]) == (True, "Pa")
+    assert math.isclose(made["leq"]["Z"], expected, abs_tol=0.01)
+    # The track's answer for the channel (factor 20) gives the same levels: the file's factor is in the values.
+    engine = AnalysisEngine()
+    _cached, _frame, resolved = engine.get_analysis(file, None)
+    assert resolved.channels[0].factor == FACTOR
+    assert math.isclose(levels(summary, resolved.channels[0])["leq"]["Z"], expected, abs_tol=0.01)
+    # A factor entered is of the file's values, in the summary as on the track.
+    labels = [str(label) for label in engine.get_file(file).frame.labels]
+    entered, state, _why = resolved_calibration(summary, 0, _entered(labels, 1.05, "Pa", 2e-5))
+    assert state == "calibrated"
+    assert math.isclose(levels(summary, entered)["leq"]["Z"], expected + 20 * math.log10(1.05), abs_tol=0.01)
+
+
+def test_a_wdf_that_is_refused_says_why_once(tmp_path: Path) -> None:
+    from services.calibration_survey import survey_calibration_source
+
+    wd.read(_wav(tmp_path / "c.wav")).fft().save(tmp_path / "spectrum.wdf")
+
+    for read in (
+        lambda: AnalysisEngine().get_file(tmp_path / "spectrum.wdf"),
+        lambda: survey_calibration_source(str(tmp_path / "spectrum.wdf")),
+    ):
+        with pytest.raises(UnreadableFileError) as refused:
+            read()
+        assert str(refused.value).startswith("spectrum.wdf holds a SpectralFrame"), str(refused.value)

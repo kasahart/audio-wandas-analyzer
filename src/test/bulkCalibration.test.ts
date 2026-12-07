@@ -50,6 +50,24 @@ test('a factor outside the range the backend gives for the channel\'s peak is le
     assert.equal(plan.writes.length, 1);
 });
 
+test('a channel the file itself calibrates (a .wdf) is left as it is, overwriting or not; one entered over it can be overwritten', () => {
+    const wav = surveyed('a', 1);
+    const wdf = { ...surveyed('saved', 2), channels: [{ ...channel('ch0', 5), embedded: true }, channel('ch1')] } as BulkSurvey;
+    const target = { channelIndex: 0, label: 'ch0' };
+    for (const overwrite of [false, true]) {
+        const plan = planBulkCalibration([wav, wdf], () => undefined, target, VALUES, overwrite);
+        assert.deepEqual(plan.writes.map(write => path.basename(write.filePath)), ['a.wav'],
+            'Rule: one calibration for all is never written over a file\'s own: its factor would be of values in the physical unit (5 Pa x 40), not of the input. Fix: verdictOf keeps a channel the survey marks embedded');
+        assert.deepEqual(plan.keptCalibrated.map(file => path.basename(file)), ['saved.wav']);
+    }
+    // Its other channel has no calibration of its own: written as any other.
+    assert.equal(planBulkCalibration([wdf], () => undefined, { channelIndex: 1, label: 'ch1' }, VALUES, false).writes.length, 1);
+    // A calibration entered over the file's own is the person's: overwritten when told to.
+    const entered = new Map<string, CalibrationProfile>([[wdf.filePath, calibrated(1.05, 'sha256:saved')]]);
+    assert.equal(planBulkCalibration([wdf], file => entered.get(file), target, VALUES, false).writes.length, 0);
+    assert.deepEqual(planBulkCalibration([wdf], file => entered.get(file), target, VALUES, true).writes.map(write => write.overwrites), [true]);
+});
+
 test('the channels offered and the starting values come from the list itself', () => {
     const a = surveyed('a', 1); const b = surveyed('b', 9); const c = surveyed('c', 5);
     assert.deepEqual(channelChoices([a, b, surveyed('m', 2, ['ch0'])]).map(choice => [choice.channelIndex, choice.label, choice.files]), [[0, 'ch0', 3], [1, 'ch1', 2]]);
