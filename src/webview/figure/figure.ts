@@ -513,14 +513,16 @@ const GUIDE_LABEL_OFFSET_PX = 3;
 /**
  * Where the label of a guide line across (at `px`, `wide` pixels of text) is written at its lane's top: right of the
  * line, or left of it where it would pass the frame. None for a line outside the frame (a picture mapped to a new
- * range while the next is on its way can hold one) and for a label that would touch one of `written`: its line is
- * drawn without it.
+ * range while the next is on its way can hold one), for a label with room on neither side (it would be cut at the
+ * frame, and a number cut reads as another), and for one that would touch one of `written`: its line is drawn
+ * without it.
  */
 export function guideLabelBox(px: number, wide: number, frame: { left: number; width: number }, written: ReadonlyArray<{ left: number; right: number }>): { left: number; right: number; leftOf: boolean } | undefined {
     if (px < frame.left || px > frame.left + frame.width) return undefined;
     const leftOf = px + GUIDE_LABEL_OFFSET_PX + wide > frame.left + frame.width;
     const left = leftOf ? px - GUIDE_LABEL_OFFSET_PX - wide : px + GUIDE_LABEL_OFFSET_PX;
     const right = left + wide;
+    if (left < frame.left) return undefined;
     if (written.some(other => left < other.right + GUIDE_LABEL_GAP_PX && right > other.left - GUIDE_LABEL_GAP_PX)) return undefined;
     return { left, right, leftOf };
 }

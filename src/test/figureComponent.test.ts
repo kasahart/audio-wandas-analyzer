@@ -1185,6 +1185,9 @@ test('a guide line\'s label is beside its line, left of it at the frame\'s end, 
     // A line mapped outside the frame (the old picture under a new range) has no label, and hides none.
     assert.equal(guideLabelBox(655, 14, frame, []), undefined, 'Rule: nothing is written for a line that is not in the frame. Fix: guideLabelBox');
     assert.equal(guideLabelBox(49, 14, frame, []), undefined);
+    // A narrow lane with room on neither side: "12.345 kHz" cut at the frame would read "2.345 kHz".
+    assert.equal(guideLabelBox(101, 50, { left: 56, width: 90 }, []), undefined,
+        'Rule: a label is written whole or not at all. Fix: guideLabelBox');
 });
 
 test('a peak mark zoomed out of its lane\'s frame is not shown', () => {
