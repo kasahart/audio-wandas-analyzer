@@ -1392,6 +1392,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (message.type === 'summary-result') trendPanel.receive(message);
             // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.
             else if (message.type === 'entry-calibration-changed') trendPanel.refresh();
+            // Another folder listed (its lines are not the last one's), or files added to the list: counted and read again.
+            else if (message.type === 'directory-selection') trendPanel.refresh(message.entry === true && message.filePaths.length > 0);
+            // A recording written again on disk: an update has it to read.
+            else if (message.type === 'entry-source-changed' && message.current !== true) trendPanel.refresh();
         });
     }
 

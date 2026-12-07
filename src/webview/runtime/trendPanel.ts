@@ -32,8 +32,11 @@ export interface TrendPanelDeps {
 export interface TrendPanel {
     /** Hands the panel a reply from the host. */
     receive(message: SummaryResultMessage): void;
-    /** The recordings or their calibrations changed: an open view reads the table again. */
-    refresh(): void;
+    /**
+     * The recordings or their calibrations changed: an open view counts and reads the table again (after a running
+     * update, which reads it when it ends). `reset`: another folder is listed, so what is drawn is taken off first.
+     */
+    refresh(reset?: boolean): void;
     isOpen(): boolean;
     inspect(): { state: string; notes: string; empty: string; updating: boolean; figure: FigureInspection | null };
     dispose(): void;
@@ -105,6 +108,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     let reading = 0;
     let updating = false;
     let timer: number | undefined;
+    /** Each following of an update's progress: opening the view again starts another, and the one before ends. */
+    let following = 0;
 
     const say = (text: string): void => { state.textContent = text; };
     const showButtons = (): void => {
@@ -125,7 +130,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         if (!keep) say(strings.trendReading);
         const [plan, trend] = await Promise.all([ask('plan'), ask('trend')]);
         if (mine !== reading || !open) return;
-        if (!keep) say(planText(strings, plan));
+        // While an update runs the state line is its progress (the view opened again during one).
+        if (!keep && !updating) say(planText(strings, plan));
         update.disabled = plan.new + plan.changed === 0;
         notes.textContent = trendNotes(strings, trend, plan.absent);
         const drawn = trendLanes(trend.lines).length > 0;
@@ -134,14 +140,16 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         draw(trend.lines);
     };
 
-    const follow = (build: SummaryStatusResult): void => {
-        if (!open) return;
+    const follow = (build: SummaryStatusResult, mine = ++following): void => {
+        if (!open || mine !== following) return;
         if (build.running) {
             updating = true;
             showButtons();
             say(fillTemplate(strings.trendProgress, { done: build.done, total: build.total }));
+            if (timer !== undefined) window.clearTimeout(timer);
             timer = window.setTimeout(() => {
-                void ask('status').then(status => { if (status.build) follow(status.build); }, fail);
+                timer = undefined;
+                void ask('status').then(status => { if (status.build) follow(status.build, mine); }, fail);
             }, STATUS_MS);
             return;
         }
@@ -163,13 +171,14 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             if (timer !== undefined) window.clearTimeout(timer);
             timer = undefined;
             reading++;
+            following++;
             figure.hide();
             return;
         }
         showButtons();
         void read().catch(fail);
         // An update started before the view was closed is still running: its progress comes back.
-        void ask('status').then(status => { if (status.build?.running) follow(status.build); }, () => undefined);
+        void ask('status').then(status => { if (open && status.build?.running) follow(status.build); }, () => undefined);
     };
 
     const onClick = (event: Event): void => {
@@ -178,7 +187,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         else if (action === 'trend-update' && !updating && !update.disabled) {
             updating = true;
             showButtons();
-            void ask('start').then(follow, error => { updating = false; showButtons(); fail(error); });
+            void ask('start').then(build => follow(build), error => { updating = false; showButtons(); fail(error); });
         } else if (action === 'trend-stop' && updating) {
             void ask('stop').catch(fail);
         }
@@ -193,7 +202,18 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             if ('error' in message) pending.reject(new Error(message.error));
             else pending.resolve(message.value);
         },
-        refresh() { if (open && !updating) void read().catch(fail); },
+        refresh(reset = false) {
+            if (!open) return;
+            if (reset) {
+                // Another folder's lines and counts are not this one's: off at once, whatever comes next.
+                reading++;
+                figure.hide();
+                notes.textContent = '';
+                empty.hidden = true;
+                update.disabled = false;
+            }
+            if (!updating) void read().catch(fail);
+        },
         isOpen: () => open,
         inspect: () => ({ state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, figure: figure.inspect() }),
         dispose() {

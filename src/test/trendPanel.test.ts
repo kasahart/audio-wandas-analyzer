@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { SummaryTrendResult } from '../shared/protocol/generated/backendProtocolSchema';
-import { estimateText, planText, trendNotes } from '../webview/runtime/trendPanel';
+import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
+import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
+import { createTrendPanel, estimateText, planText, trendNotes } from '../webview/runtime/trendPanel';
+import { figurePage } from './helpers/figureStandIn';
 import { trendLanes, trendSpec } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
@@ -37,4 +40,82 @@ test('a lane is one weighting of one level identity: calibrated and uncalibrated
     // The figure service names the axis from the key's calibration (R4: an uncalibrated level says so).
     assert.deepEqual(spec.keys.map(key => [key.key, key.calibrated]), [['a-fs', false], ['z-fs', false], ['a-spl', true], ['a-spl-ch2', true]]);
     assert.deepEqual(trendLanes([line('A', false)]), []);
+});
+
+// ── The panel over a stand-in host ────────────────────────────────────────────────────────────────────────────────
+
+/** The trend panel in the folder table's screen, its summary steps answered by hand. */
+function panel() {
+    const page = figurePage();
+    page.host.innerHTML = entryScreenHtml(STR);
+    const screen = page.document.querySelector<HTMLElement>('[data-entry-screen]')!;
+    const asked: SummaryRequestMessage[] = [];
+    const timers: Array<() => void> = [];
+    const trend = createTrendPanel({
+        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); },
+        window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
+    });
+    const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
+    /** Answers every step asked and not answered yet, by its op; the microtasks that follow are run. */
+    let answered = 0;
+    const answer = async (values: Partial<{ plan: object; trend: object; status: object; start: object; stop: object }>): Promise<string[]> => {
+        const now = asked.slice(answered);
+        answered = asked.length;
+        for (const message of now) trend.receive({ type: 'summary-result', requestId: message.requestId, value: (values[message.op] ?? {}) as never });
+        await new Promise(resolve => setImmediate(resolve));
+        return now.map(message => message.op);
+    };
+    const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
+    return { trend, asked, timers, click, answer, update, state: () => trend.inspect().state };
+}
+const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
+
+test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend', 'status']);
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    assert.equal(p.update.disabled, true);
+    // Folder B is listed in the same panel.
+    p.trend.refresh(true);
+    assert.equal(p.update.disabled, false, `${FIX}: refresh(true) takes folder A's state off before B's count comes`);
+    assert.equal(p.trend.inspect().notes, '');
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND }), ['plan', 'trend'], 'folder B is counted and read');
+    assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)');
+    assert.equal(p.trend.inspect().empty, STR.trendNoSummary);
+    // A file changed on disk, or files added: counted again; a closed view asks nothing.
+    p.trend.refresh();
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 4 }, trend: NO_TREND }), ['plan', 'trend']);
+    assert.equal(p.state(), '4 recordings to read (4 new, 0 changed)');
+    p.click('entry-trend');
+    p.trend.refresh(true);
+    assert.deepEqual(await p.answer({}), []);
+    p.trend.dispose();
+});
+
+test('a running update is followed by one chain of status asks, also after the view is closed and opened again', async () => {
+    const p = panel();
+    p.click('entry-trend');
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
+    p.click('trend-update');
+    assert.deepEqual(await p.answer({ start: RUNNING }), ['start']);
+    assert.equal(p.state(), 'Reading 2 / 6');
+    assert.equal(p.timers.length, 1);
+    // The timer fires; while its status is on its way the view is closed and opened again.
+    p.timers.shift()!();
+    p.click('entry-trend');
+    p.click('entry-trend');
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 3 } } }), ['status', 'plan', 'trend', 'status']);
+    assert.equal(p.state(), 'Reading 3 / 6');
+    assert.equal(p.timers.length, 1, `${FIX}: the chain before the view was closed ends (following); only the new one asks again`);
+    // A change of the folder during the update waits for its end, which reads the table.
+    p.trend.refresh();
+    assert.deepEqual(await p.answer({}), []);
+    p.timers.shift()!();
+    assert.deepEqual(await p.answer({ status: { build: { ...RUNNING, done: 6, running: false } } }), ['status']);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend']);
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    assert.equal(p.trend.inspect().updating, false);
+    p.trend.dispose();
 });
