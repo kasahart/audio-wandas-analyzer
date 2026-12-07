@@ -49,7 +49,7 @@ const ready = (): boolean => {
     return !!backend;
 };
 
-interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; lines: Array<{ id: string; points: Array<[number, number] | null> }>; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; lines: Array<{ id: string; points: Array<[number, number] | null>; marks?: Array<[number, number]> }>; axisNames: { x: string; y: string }; xTicks: Array<{ text: string }>; range: { x: [number, number] } | null }> }
 const FIGURE = '[data-trend-figure] canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
@@ -90,6 +90,8 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         expect(lane.lines.length, 'Fix: python-backend/services/summary_index.py summarize_recording — a row for every channel').toBe(2);
         const [first, second] = lane.lines.map(line => line.points.filter((point): point is [number, number] => point !== null));
         expect(first.length).toBeGreaterThanOrEqual(2);
+        // A day apart, the recordings stand apart on the axis: each is marked with a dot (docs/display-rules.md R2).
+        for (const line of lane.lines) expect(line.marks, 'Fix: src/webview/screens/trendFigure.ts — the trend asks the Figure for pointMarks').toEqual(line.points);
         expect(second.length).toBe(first.length);
         second.forEach((point, index) => expect(point[1], 'half the level is 6 dB below, at each recording').toBeGreaterThan(first[index][1]));
         // Uncalibrated recordings say so on their axis (R4).
