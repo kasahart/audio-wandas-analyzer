@@ -20,8 +20,12 @@ const ENTRY = [
 ];
 /** Every message a webview may send the host: the cases parsePanelMessage knows. */
 const HOST_MESSAGES = new Set([...fs.readFileSync(path.join(SRC, 'shared', 'protocol', 'panelMessages.ts'), 'utf8').matchAll(/case '([a-z-]+)':/g)].map(match => match[1]));
-/** What the entry asks its host: the folder's Recipe and session, the files' headers, and to keep its session. */
-const ENTRY_ASKS = ['entry-open', 'entry-probe', 'entry-probe-cancel', 'entry-save-session'];
+/**
+ * What the entry asks its host: the folder's Recipe and session, the files' headers, and to keep its session; and
+ * Calibrate all (#900), which writes calibrations of the listed files and shows no answer (the host reads each file
+ * only to check the factor against its peak and to name its content).
+ */
+const ENTRY_ASKS = ['entry-calibrate-all', 'entry-open', 'entry-probe', 'entry-probe-cancel', 'entry-save-session'];
 /** The comparison's own scans, their answers and its gestures: none is the entry's. */
 const NOT_ENTRY_MODULES = ['comparePanes', 'stageSource', 'plotInteraction', 'trackStagePainter'];
 const NOT_ENTRY_NAMES = ['attachPlotInteraction', 'createStageSource', 'createAnswerStore'];

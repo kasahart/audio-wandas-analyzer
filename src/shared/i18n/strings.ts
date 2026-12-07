@@ -518,6 +518,7 @@ export interface UiStrings {
     axisQuefrency: string;
     axisCepstrum: string;
     axisLag: string;
+    axisDate: string;
     axisCorrelation: string;
     /** The unit an axis gives when its source does not say (a CSV column, a value with no unit): "Value [unit unknown]". */
     axisUnitUnknown: string;
@@ -642,6 +643,7 @@ export interface UiStrings {
     calibrationBadgeUncalibratedHint: string;
     calibrationBadgeRawHint: string;
     calibrationBadgePartialHint: string;
+    calibrationBadgeSourceChangedHint: string;
     calibrationFactorLabel: string;
     calibrationButtonLabel: string;
     calibrationButtonTitle: string;
@@ -715,6 +717,9 @@ export interface UiStrings {
     exportWavPartial: string;
     noSupportedAudioFiles: string;
     fileNotInSession: string;
+    /** The summary table (the trend view) is of a folder's recordings, kept in the workspace's storage. */
+    summaryNoFolder: string;
+    summaryNoStorage: string;
     directoryListingProgress: string;
     directoryListingTruncated: string;
     openTargetFailed: string;
@@ -738,6 +743,66 @@ export interface UiStrings {
     calResetAllLabel: string;
     calResetAllDescription: string;
     calChannelLabel: string;
+    // Calibrate all (the folder table, #900).
+    entryCalibrateAll: string;
+    hintCalibrateAll: string;
+    /** The trend view: the levels of a folder's recordings over the time each was made, from its summary table. */
+    trendOpen: string;
+    hintTrend: string;
+    trendLabel: string;
+    trendUpdate: string;
+    hintTrendUpdate: string;
+    trendStop: string;
+    trendReading: string;
+    trendNoSummary: string;
+    trendNoLine: string;
+    trendCurrent: string;
+    trendToRead: string;
+    trendEstimate: string;
+    trendProgress: string;
+    trendStopped: string;
+    trendUnavailable: string;
+    trendNoteUntimed: string;
+    trendNoteSilent: string;
+    trendNoteFailed: string;
+    trendNoteSourceChanged: string;
+    trendNoteInvalid: string;
+    trendNoteSingle: string;
+    trendNoteAbsent: string;
+    trendExample: string;
+    trendSeconds: string;
+    trendMinutes: string;
+    trendHours: string;
+    bulkCalNoFiles: string;
+    bulkCalReading: string;
+    bulkCalNoneReadable: string;
+    bulkCalPickChannel: string;
+    bulkCalChannelFiles: string;
+    bulkCalScopePlaceholder: string;
+    bulkCalScopeUncalibrated: string;
+    bulkCalScopeUncalibratedDetail: string;
+    bulkCalScopeOverwrite: string;
+    bulkCalTitle: string;
+    bulkCalFactorPrompt: string;
+    bulkCalPrefillFrom: string;
+    bulkCalPrefillNone: string;
+    bulkCalConfirm: string;
+    bulkCalConfirmValues: string;
+    bulkCalConfirmSpan: string;
+    bulkCalConfirmOverwrite: string;
+    bulkCalKept: string;
+    bulkCalWithoutChannel: string;
+    bulkCalOutOfRange: string;
+    bulkCalUnreadable: string;
+    bulkCalApply: string;
+    bulkCalNothing: string;
+    bulkCalDone: string;
+    bulkCalChangedMeanwhile: string;
+    bulkCalUndo: string;
+    bulkCalUndone: string;
+    bulkCalUndoKept: string;
+    bulkCalUndoGone: string;
+    bulkCalChangedWhileRead: string;
     calConfigurePlaceholder: string;
     calResetDone: string;
     calModeCalibratedLabel: string;
@@ -1374,6 +1439,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisQuefrency: 'Quefrency [s]',
         axisCepstrum: 'Real cepstrum [–]',
         axisLag: 'Lag [s]',
+        axisDate: 'Recording time [date]',
         axisCorrelation: 'Correlation coefficient [–]',
         axisUnitUnknown: 'unit unknown',
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
@@ -1487,6 +1553,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
         calibrationBadgePartialHint: 'Some channels use physical calibration',
+        calibrationBadgeSourceChangedHint: 'Calibration of {n} channel(s) not applied: the file\'s content changed since it was calibrated. Calibrate the track again, or use Calibrate all',
         calibrationFactorLabel: 'factor',
         calibrationButtonLabel: 'Cal',
         calibrationButtonTitle: 'Configure per-channel calibration',
@@ -1558,6 +1625,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportWavPartial: 'WAV export: {succeeded} succeeded, {failed} failed — {errors}',
         noSupportedAudioFiles: 'No supported audio files were found in {path}',
         fileNotInSession: 'Not a file this panel lists: {path}',
+        summaryNoFolder: 'Open a folder first: the summary is of a folder\'s recordings.',
+        summaryNoStorage: 'There is nowhere to keep the summary: VS Code gave this window no storage.',
         directoryListingProgress: 'Listing audio files in {path}',
         directoryListingTruncated: 'Listed the first {count} entries of {path} only. Open a subfolder to see the rest.',
         openTargetFailed: 'Could not open {path}: {reason}',
@@ -1577,6 +1646,64 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calResetAllLabel: 'Reset all channels to {scale}',
         calResetAllDescription: 'Remove the saved calibration profile for this file',
         calChannelLabel: 'Channel {n}: {label}',
+        entryCalibrateAll: 'Calibrate all',
+        hintCalibrateAll: 'Give the recordings listed one calibration of one channel (VS Code)',
+        trendOpen: 'Trend',
+        hintTrend: 'The levels of the folder\'s recordings over the time each was made (VS Code)',
+        trendLabel: 'Levels over recording time',
+        trendUpdate: 'Update summary',
+        hintTrendUpdate: 'Reads the recordings not summarized yet and keeps each one\'s levels',
+        trendStop: 'Stop',
+        trendReading: 'Reading the summary…',
+        trendNoSummary: 'No summary yet. "Update summary" reads the recordings and keeps each one\'s levels.',
+        trendNoLine: 'No line to draw: a line needs two recordings with a time in their names.',
+        trendCurrent: 'Summary is up to date ({n} recordings)',
+        trendToRead: '{n} recordings to read ({new} new, {changed} changed)',
+        trendEstimate: 'about {time}',
+        trendProgress: 'Reading {done} / {total}',
+        trendStopped: 'Stopped at {done} / {total}. What was read is kept.',
+        trendUnavailable: 'The trend view needs the VS Code version.',
+        trendNoteUntimed: '{n} with no time in the name',
+        trendNoteSilent: '{n} silent',
+        trendNoteFailed: '{n} failed',
+        trendNoteSourceChanged: '{n} with a calibration of other content',
+        trendNoteInvalid: '{n} with a calibration that cannot be applied',
+        trendNoteSingle: '{n} lines of one recording not drawn',
+        trendNoteAbsent: '{n} files not found',
+        trendExample: 'Time read from the name: {name} → {time}',
+        trendSeconds: '{n} s',
+        trendMinutes: '{n} min',
+        trendHours: '{n} h',
+        bulkCalNoFiles: 'No recordings are listed.',
+        bulkCalReading: 'Reading {n} recordings for calibration',
+        bulkCalNoneReadable: 'None of the listed recordings could be read.',
+        bulkCalPickChannel: 'Which channel to calibrate',
+        bulkCalChannelFiles: '{n} recordings',
+        bulkCalScopePlaceholder: '{n} recordings already have a calibration on this channel',
+        bulkCalScopeUncalibrated: 'Only recordings not calibrated ({n})',
+        bulkCalScopeUncalibratedDetail: 'The calibrated ones stay as they are',
+        bulkCalScopeOverwrite: 'Also overwrite the calibrated ones ({n})',
+        bulkCalTitle: 'Calibrate all — {channel}',
+        bulkCalFactorPrompt: 'Physical value of 1 in the file\'s units; checked against each recording\'s peak.',
+        bulkCalPrefillFrom: 'Starting values from {file} ({date}).',
+        bulkCalPrefillNone: 'No recording of the list is calibrated on this channel.',
+        bulkCalConfirm: 'Calibrate {n} recordings?',
+        bulkCalConfirmValues: '{channel}: factor {factor}, unit {unit}, reference {reference}',
+        bulkCalConfirmSpan: 'Recordings from {from} to {to}.',
+        bulkCalConfirmOverwrite: '{n} of them are overwritten.',
+        bulkCalKept: '{n} already calibrated, left as they are.',
+        bulkCalWithoutChannel: '{n} without this channel, left out.',
+        bulkCalOutOfRange: '{n} where the factor is outside the range the peak allows, left out.',
+        bulkCalUnreadable: '{n} could not be read, left out.',
+        bulkCalApply: 'Calibrate',
+        bulkCalNothing: 'No recording gets this calibration.',
+        bulkCalDone: 'Calibrated {n} recordings ({channel}).',
+        bulkCalChangedMeanwhile: '{n} changed meanwhile and were left out.',
+        bulkCalUndo: 'Undo',
+        bulkCalUndone: 'Put back the calibration of {n} recordings.',
+        bulkCalUndoKept: '{n} changed since and stay as they are.',
+        bulkCalUndoGone: 'A later Calibrate all replaced it: nothing was put back.',
+        bulkCalChangedWhileRead: 'The file was written to while it was read.',
         calConfigurePlaceholder: 'Configure calibration for {file}',
         calResetDone: 'Calibration reset to {scale}: {file}',
         calModeCalibratedLabel: 'Calibrated physical quantity',
@@ -2209,6 +2336,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisQuefrency: 'ケフレンシー [s]',
         axisCepstrum: '実ケプストラム [–]',
         axisLag: 'ラグ [s]',
+        axisDate: '録音時刻 [日時]',
         axisCorrelation: '相関係数 [–]',
         axisUnitUnknown: '単位不明',
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',
@@ -2322,6 +2450,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',
         calibrationBadgePartialHint: '一部のチャンネルのみ物理量に校正済み',
+        calibrationBadgeSourceChangedHint: '{n} チャンネルの校正を当てていません: 校正のあとでファイルの中身が変わりました。トラックで校正し直すか、まとめて校正で入れ直してください',
         calibrationFactorLabel: '係数',
         calibrationButtonLabel: '校正',
         calibrationButtonTitle: 'チャンネルごとの校正を設定',
@@ -2393,6 +2522,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportWavPartial: 'WAV 書き出し: 成功 {succeeded} 件、失敗 {failed} 件 — {errors}',
         noSupportedAudioFiles: '{path} に対応する音声ファイルが見つかりませんでした',
         fileNotInSession: 'このパネルの一覧にないファイルです: {path}',
+        summaryNoFolder: '先にフォルダを開いてください。要約はフォルダの録音から作ります。',
+        summaryNoStorage: '要約を保存する場所がありません。VS Code がこのウィンドウに保存先を渡していません。',
         directoryListingProgress: '{path} の音声ファイルを一覧にしています',
         directoryListingTruncated: '{path} は最初の {count} 項目だけを一覧にしました。残りはサブフォルダを開いてください。',
         openTargetFailed: '{path} を開けませんでした: {reason}',
@@ -2412,6 +2543,64 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calResetAllLabel: 'すべてのチャンネルを{scale}に戻す',
         calResetAllDescription: 'このファイルの保存済み校正プロファイルを削除します',
         calChannelLabel: 'チャンネル {n}: {label}',
+        entryCalibrateAll: 'まとめて校正',
+        hintCalibrateAll: '一覧の録音に、1 つのチャンネルの校正をまとめて入れます (VS Code)',
+        trendOpen: '推移',
+        hintTrend: 'フォルダの録音のレベルを、録音した時刻の順に並べます (VS Code)',
+        trendLabel: '録音時刻ごとのレベル',
+        trendUpdate: '要約を更新',
+        hintTrendUpdate: 'まだ要約していない録音を読み、録音ごとのレベルを保存します',
+        trendStop: '止める',
+        trendReading: '要約を読んでいます…',
+        trendNoSummary: 'まだ要約がありません。「要約を更新」で録音を読み、録音ごとのレベルを保存します。',
+        trendNoLine: '描ける線がありません。線には、名前に時刻のある録音が 2 件要ります。',
+        trendCurrent: '要約は最新です（{n} 件）',
+        trendToRead: '未要約 {n} 件（新規 {new}、変更 {changed}）',
+        trendEstimate: '約 {time}',
+        trendProgress: '読み込み中 {done} / {total}',
+        trendStopped: '{done} / {total} で止めました。読んだ分は保存されています。',
+        trendUnavailable: '推移は VS Code 版で使えます。',
+        trendNoteUntimed: '名前に時刻がない {n} 件',
+        trendNoteSilent: '無音 {n} 件',
+        trendNoteFailed: '失敗 {n} 件',
+        trendNoteSourceChanged: '校正が別の音のもの {n} 件',
+        trendNoteInvalid: '校正を使えない {n} 件',
+        trendNoteSingle: '録音 1 件だけの線 {n} 本は描いていません',
+        trendNoteAbsent: '見つからないファイル {n} 件',
+        trendExample: '名前から読んだ時刻: {name} → {time}',
+        trendSeconds: '{n} 秒',
+        trendMinutes: '{n} 分',
+        trendHours: '{n} 時間',
+        bulkCalNoFiles: '一覧に録音がありません。',
+        bulkCalReading: '校正のために {n} 本の録音を読んでいます',
+        bulkCalNoneReadable: '一覧の録音を 1 本も読めませんでした。',
+        bulkCalPickChannel: 'どのチャンネルを校正しますか',
+        bulkCalChannelFiles: '{n} 本',
+        bulkCalScopePlaceholder: 'このチャンネルが校正済みの録音が {n} 本あります',
+        bulkCalScopeUncalibrated: '未校正の録音だけ ({n} 本)',
+        bulkCalScopeUncalibratedDetail: '校正済みの録音はそのまま',
+        bulkCalScopeOverwrite: '校正済みの {n} 本も上書きする',
+        bulkCalTitle: 'まとめて校正 — {channel}',
+        bulkCalFactorPrompt: 'ファイルの値 1 が表す物理量の値。録音ごとにピークで確かめます。',
+        bulkCalPrefillFrom: '初めの値は {file} ({date}) の校正です。',
+        bulkCalPrefillNone: '一覧に、このチャンネルが校正済みの録音はありません。',
+        bulkCalConfirm: '{n} 本の録音を校正しますか？',
+        bulkCalConfirmValues: '{channel}: 係数 {factor}、単位 {unit}、基準値 {reference}',
+        bulkCalConfirmSpan: '対象の録音: {from} 〜 {to}',
+        bulkCalConfirmOverwrite: 'うち {n} 本は上書きします。',
+        bulkCalKept: '{n} 本は校正済みなのでそのままです。',
+        bulkCalWithoutChannel: '{n} 本はこのチャンネルが無いので外します。',
+        bulkCalOutOfRange: '{n} 本はピークに対して係数が範囲外なので外します。',
+        bulkCalUnreadable: '{n} 本は読めなかったので外します。',
+        bulkCalApply: '校正する',
+        bulkCalNothing: 'この校正を入れる録音がありません。',
+        bulkCalDone: '{n} 本の録音を校正しました ({channel})。',
+        bulkCalChangedMeanwhile: '{n} 本は途中で変わったので外しました。',
+        bulkCalUndo: '元に戻す',
+        bulkCalUndone: '{n} 本の校正を元に戻しました。',
+        bulkCalUndoKept: '{n} 本はその後変わったのでそのままです。',
+        bulkCalUndoGone: 'そのあとのまとめて校正で置き換わったので、元に戻していません。',
+        bulkCalChangedWhileRead: '読んでいる間にファイルが書き換わりました。',
         calConfigurePlaceholder: '{file} の校正を設定',
         calResetDone: '校正を{scale}に戻しました: {file}',
         calModeCalibratedLabel: '校正済みの物理量',

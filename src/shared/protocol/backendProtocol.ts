@@ -27,6 +27,8 @@ import type {
     FigureReleaseResult,
     PairAnswersPayload,
     PairAnswersResult,
+    CalibrationSurveyPayload,
+    CalibrationSurveyResult,
     RecordInputsPayload,
     RecordInputsResult,
     RecordStartPayload,
@@ -39,6 +41,15 @@ import type {
     RecordCancelResult,
     RecordLivePayload,
     RecordLiveResult,
+    SummaryPlanPayload,
+    SummaryPlanResult,
+    SummaryRowsPayload,
+    SummaryRowsResult,
+    SummaryStartPayload,
+    SummaryStatusPayload,
+    SummaryStatusResult,
+    SummaryStopPayload,
+    SummaryTrendResult,
     RegionPeakPayload,
     RegionPeakResult,
     ReleaseTrackDetailPayload,
@@ -103,6 +114,9 @@ export interface BackendCommandMap {
     'figure-export': { payload: FigureExportPayload; result: FigureExportResult };
     'figure-release': { payload: FigureReleasePayload; result: FigureReleaseResult };
     'figure-count': { payload: FigureCountPayload; result: FigureCountResult };
+    // One file's content id and its channels' factor ranges, for the folder table's Calibrate all (VS Code only;
+    // python-backend/services/calibration_survey.py).
+    'calibration-survey': { payload: CalibrationSurveyPayload; result: CalibrationSurveyResult };
     // Recording in the VS Code version (python-backend/services/recorder.py); the browser version records in the page.
     'record-inputs': { payload: RecordInputsPayload; result: RecordInputsResult };
     'record-start': { payload: RecordStartPayload; result: RecordStartResult };
@@ -110,6 +124,16 @@ export interface BackendCommandMap {
     'record-stop': { payload: RecordStopPayload; result: RecordStopResult };
     'record-cancel': { payload: RecordCancelPayload; result: RecordCancelResult };
     'record-live': { payload: RecordLivePayload; result: RecordLiveResult };
+    // The summary table of whole-recording answers (python-backend/services/summary_builds.py): counted, then
+    // computed on the backend's own thread while the host asks for the count so far.
+    'summary-plan': { payload: SummaryPlanPayload; result: SummaryPlanResult };
+    'summary-start': { payload: SummaryStartPayload; result: SummaryStatusResult };
+    'summary-status': { payload: SummaryStatusPayload; result: SummaryStatusResult };
+    'summary-stop': { payload: SummaryStopPayload; result: SummaryStatusResult };
+    // The table read as levels, each row in the calibration the host stores for its recording.
+    'summary-rows': { payload: SummaryRowsPayload; result: SummaryRowsResult };
+    // The table as lines over time, kept by key for a figure.
+    'summary-trend': { payload: SummaryRowsPayload; result: SummaryTrendResult };
 }
 
 export const BACKEND_COMMANDS = [
@@ -127,17 +151,25 @@ export const BACKEND_COMMANDS = [
     'figure-export',
     'figure-release',
     'figure-count',
+    'calibration-survey',
     'record-inputs',
     'record-start',
     'record-status',
     'record-stop',
     'record-cancel',
     'record-live',
+    'summary-plan',
+    'summary-start',
+    'summary-status',
+    'summary-stop',
+    'summary-rows',
+    'summary-trend',
 ] as const satisfies ReadonlyArray<keyof BackendCommandMap>;
 
 export type BackendCommand = typeof BACKEND_COMMANDS[number];
 /** The recording steps (VS Code only: the browser version records in the page). */
 export type RecordCommand = Extract<BackendCommand, `record-${string}`>;
+export type SummaryCommand = Extract<BackendCommand, `summary-${string}`>;
 export type BackendPayload<K extends BackendCommand> = BackendCommandMap[K]['payload'];
 export type BackendResult<K extends BackendCommand> = BackendCommandMap[K]['result'];
 export type BackendRequest<K extends BackendCommand> = { cmd: K; requestId: string } & BackendPayload<K>;
@@ -266,12 +298,19 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'figure-export': (value: unknown): value is FigureExportResult => schemaViolation('FigureExportResult', value) === null,
     'figure-release': (value: unknown): value is FigureReleaseResult => schemaViolation('FigureReleaseResult', value) === null,
     'figure-count': (value: unknown): value is FigureCountResult => schemaViolation('FigureCountResult', value) === null,
+    'calibration-survey': (value: unknown): value is CalibrationSurveyResult => schemaViolation('CalibrationSurveyResult', value) === null,
     'record-inputs': (value: unknown): value is RecordInputsResult => schemaViolation('RecordInputsResult', value) === null,
     'record-start': (value: unknown): value is RecordStartResult => schemaViolation('RecordStartResult', value) === null,
     'record-status': (value: unknown): value is RecordStatusResult => schemaViolation('RecordStatusResult', value) === null,
     'record-stop': (value: unknown): value is RecordStopResult => schemaViolation('RecordStopResult', value) === null,
     'record-cancel': (value: unknown): value is RecordCancelResult => schemaViolation('RecordCancelResult', value) === null,
     'record-live': (value: unknown): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
+    'summary-plan': (value: unknown): value is SummaryPlanResult => schemaViolation('SummaryPlanResult', value) === null,
+    'summary-start': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
+    'summary-status': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
+    'summary-stop': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
+    'summary-rows': (value: unknown): value is SummaryRowsResult => schemaViolation('SummaryRowsResult', value) === null,
+    'summary-trend': (value: unknown): value is SummaryTrendResult => schemaViolation('SummaryTrendResult', value) === null,
 };
 
 export function parseBackendResult<K extends BackendCommand>(command: K, value: unknown): BackendResult<K> {

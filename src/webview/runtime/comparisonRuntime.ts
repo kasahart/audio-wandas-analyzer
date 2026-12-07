@@ -93,6 +93,7 @@ import { watchLongComputations } from '../answers/longComputations';
 import { triggerAnchorDownload as downloadEntryCsv } from './exportDownloads';
 import { loopRegionClockText, ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
+import { createTrendPanel } from './trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
@@ -1404,6 +1405,26 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             downloadEntryCsv(document, 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv), fileName);
         },
     });
+    /**
+     * The trend view of the folder table (trendPanel.ts), where the host keeps a summary table (the VS Code version:
+     * its extension answers `summary`); the Web version greys the chip (staticFooter.ts).
+     */
+    const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
+    const trendPanel = trendScreen && !browserHost
+        ? createTrendPanel({ document, window, screen: trendScreen, strings: STR, figures, post: message => messaging.post(message) })
+        : undefined;
+    if (trendPanel) {
+        messaging.onMessage(message => {
+            if (message.type === 'summary-result') trendPanel.receive(message);
+            // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.
+            else if (message.type === 'entry-calibration-changed') trendPanel.refresh();
+            // Another folder listed (its lines are not the last one's), or files added to the list: counted and read again.
+            else if (message.type === 'directory-selection') trendPanel.refresh(message.entry === true && message.filePaths.length > 0);
+            // A recording written again on disk: an update has it to read.
+            else if (message.type === 'entry-source-changed' && message.current !== true) trendPanel.refresh();
+        });
+    }
+
     if (state.entry && allSelectableFilePaths.length) {
         entryScreen.open(allSelectableFilePaths, state.rootPath);
     }

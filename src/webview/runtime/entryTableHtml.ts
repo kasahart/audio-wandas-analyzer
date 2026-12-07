@@ -81,6 +81,8 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <button type="button" class="entry-filter" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
         <button type="button" class="step-chip entry-csv-pick" data-action="entry-pick-csv"${hintAttr(strings.hintPickCsv)}><span data-entry-source>${escapeHtml(strings.dsPickCsv)}</span></button>
         <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" data-entry-csv-input hidden>
+        <button type="button" class="step-chip" data-action="entry-calibrate-all"${hintAttr(strings.hintCalibrateAll)}>${escapeHtml(strings.entryCalibrateAll)}</button>
+        <button type="button" class="step-chip" data-action="entry-trend" aria-pressed="false"${hintAttr(strings.hintTrend)}>${escapeHtml(strings.trendOpen)}</button>
         <details class="entry-export" id="entry-export-menu"><summary${hintAttr(strings.hintEntryExport)}>${escapeHtml(strings.toolbarExportLabel)} ▾</summary><div class="entry-export-pop">
             <button type="button" data-action="entry-batch"${hintAttr(strings.hintBatch)}>${escapeHtml(strings.dsBatch)}</button>
             <button type="button" data-action="entry-export-csv"${hintAttr(strings.dsExportTable)}>${escapeHtml(strings.dsExportTable)}</button>
@@ -90,6 +92,17 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <button type="button" class="entry-size" data-action="entry-maximize" aria-pressed="false"${hintAttr(strings.hintEntryMaximize)}>⤢</button>
     </div>
     <div class="entry-chips" data-entry-chips></div>
+    <div class="entry-trend" data-trend hidden>
+        <div class="entry-trend-bar">
+            <span class="entry-trend-state" data-trend-state aria-live="polite"></span>
+            <button type="button" class="step-chip" data-action="trend-update"${hintAttr(strings.hintTrendUpdate)}>${escapeHtml(strings.trendUpdate)}</button>
+            <button type="button" class="step-chip" data-action="trend-stop" hidden>${escapeHtml(strings.trendStop)}</button>
+        </div>
+        <div class="entry-trend-notes" data-trend-notes></div>
+        <div class="entry-trend-empty" data-trend-empty hidden></div>
+        <div class="entry-trend-readout"><span data-plot-readout></span></div>
+        <div class="entry-trend-figure" data-trend-figure hidden></div>
+    </div>
     <div class="entry-body">
         <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>
         <aside class="entry-side">

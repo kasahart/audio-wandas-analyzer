@@ -12,6 +12,7 @@ from transport.protocol_schema import payload_violation
 
 if TYPE_CHECKING:
     from services.analysis_service import AnalysisService
+    from services.summary_builds import SummaryBuilds
 
 Command = dict[str, Any]
 CommandHandler = Callable[[Any, Command], Mapping[str, object]]
@@ -219,6 +220,13 @@ def handle_figure_count(_service: AnalysisService, command: Command) -> Mapping[
     return _figure(FIGURES.count, command)
 
 
+# Calibrate all (the folder table): one file's content id and channels' factor ranges, outside the analysis cache.
+def handle_calibration_survey(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    from services.calibration_survey import survey_calibration_source
+
+    return survey_calibration_source(str(command["filePath"]))
+
+
 # Recording (services/recorder.py): input for the VS Code version, outside the analysis service.
 def handle_record_inputs(_service: AnalysisService, _command: Command) -> Mapping[str, object]:
     return recorder().inputs()
@@ -250,6 +258,64 @@ def handle_record_live(_service: AnalysisService, command: Command) -> Mapping[s
     return recorder().live(str(command["takeId"]))
 
 
+# The summary table (services/summary_builds.py): rows of whole-recording answers, computed only when asked.
+def builds() -> SummaryBuilds:
+    # Imported when first asked: the table's modules (sqlite3, process pools) are no part of starting the backend.
+    from services.summary_builds import builds as summary_builds
+
+    return summary_builds()
+
+
+def _summary_request(command: Command) -> tuple[str, str, list[str], int]:
+    channel = command.get("channel", 0)
+    return (
+        str(command["indexPath"]),
+        str(command["root"]),
+        [str(name) for name in command["files"]],  # type: ignore[union-attr]
+        int(channel),  # type: ignore[call-overload]
+    )
+
+
+def handle_summary_plan(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return builds().plan(*_summary_request(command))
+
+
+def handle_summary_start(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    jobs = command.get("jobs")
+    return builds().start(*_summary_request(command), jobs=jobs if isinstance(jobs, int) else None)
+
+
+def handle_summary_status(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return builds().status(str(command["buildId"]))
+
+
+def handle_summary_stop(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return builds().stop(str(command["buildId"]))
+
+
+def handle_summary_rows(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    # Imported when first asked, as the table's other modules are (builds).
+    from services.summary_rows import level_rows
+
+    return level_rows(str(command["indexPath"]), _named_calibrations(command), _listed_files(command))
+
+
+def _named_calibrations(command: Command) -> dict[str, object]:
+    named = command.get("calibrations")
+    return {str(entry["path"]): entry["profile"] for entry in named} if isinstance(named, list) else {}
+
+
+def _listed_files(command: Command) -> list[str] | None:
+    files = command.get("files")
+    return [str(name) for name in files] if isinstance(files, list) else None
+
+
+def handle_summary_trend(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    from services.summary_trend import trend
+
+    return trend(str(command["indexPath"]), _named_calibrations(command), _listed_files(command))
+
+
 COMMANDS: dict[str, CommandHandler] = {
     "analyze": handle_analyze,
     "release-track-detail": handle_release_track_detail,
@@ -265,12 +331,19 @@ COMMANDS: dict[str, CommandHandler] = {
     "figure-export": handle_figure_export,
     "figure-release": handle_figure_release,
     "figure-count": handle_figure_count,
+    "calibration-survey": handle_calibration_survey,
     "record-inputs": handle_record_inputs,
     "record-start": handle_record_start,
     "record-status": handle_record_status,
     "record-stop": handle_record_stop,
     "record-cancel": handle_record_cancel,
     "record-live": handle_record_live,
+    "summary-plan": handle_summary_plan,
+    "summary-start": handle_summary_start,
+    "summary-status": handle_summary_status,
+    "summary-stop": handle_summary_stop,
+    "summary-rows": handle_summary_rows,
+    "summary-trend": handle_summary_trend,
 }
 
 

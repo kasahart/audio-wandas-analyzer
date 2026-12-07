@@ -5,6 +5,7 @@ import type { BuildRecipePayload } from './backendProtocol';
 import { isFigureCancelMessage, isFigureRequestMessage, type FigureCancelMessage, type FigureRequestMessage } from './figureMessages';
 import { schemaViolation } from './schemaValidation';
 import { isRecordingRequestMessage, type RecordingRequestMessage } from './recordingMessages';
+import { isSummaryRequestMessage, type SummaryRequestMessage } from './summaryMessages';
 import type {
     ComparisonPanelReadyMessage,
     RequestReanalyzeMessage,
@@ -43,6 +44,12 @@ export interface SelectTargetMessage {
 /** The bottom panel's analysis to save as a wandas Recipe; the host adds the STFT settings. */
 export type SaveRecipeMessage = { type: 'save-recipe' } & Omit<BuildRecipePayload, 'stftOptions'>;
 
+/** The folder table's Calibrate all: the recordings listed now (after its filters, excluded rows left out). */
+export interface EntryCalibrateAllMessage {
+    type: 'entry-calibrate-all';
+    filePaths: string[];
+}
+
 export interface ShowInfoMessage {
     type: 'show-info';
     message: string;
@@ -73,7 +80,9 @@ export type PanelMessage =
     | FigureCancelMessage
     | SaveReportFolderMessage
     | ConfigureCalibrationMessage
-    | RecordingRequestMessage;
+    | EntryCalibrateAllMessage
+    | RecordingRequestMessage
+    | SummaryRequestMessage;
 
 function hasType(value: unknown, type: string): boolean {
     return !!value && typeof value === 'object' && (value as { type?: unknown }).type === type;
@@ -188,7 +197,14 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         case 'figure-cancel': return isFigureCancelMessage(value) ? value : undefined;
         case 'save-report-folder': return isSaveReportFolderMessage(value) ? value : undefined;
         case 'configure-calibration': return isConfigureCalibrationMessage(value) ? value : undefined;
+        case 'entry-calibrate-all': {
+            const filePaths = (value as { filePaths?: unknown }).filePaths;
+            return Array.isArray(filePaths) && filePaths.every(filePath => typeof filePath === 'string')
+                ? { type: 'entry-calibrate-all', filePaths }
+                : undefined;
+        }
         case 'recording': return isRecordingRequestMessage(value) ? value : undefined;
+        case 'summary': return isSummaryRequestMessage(value) ? value : undefined;
         case 'show-info': {
             const message = (value as { message?: unknown }).message;
             return typeof message === 'string' ? { type: 'show-info', message } : undefined;

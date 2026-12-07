@@ -98,7 +98,8 @@ _FIGURE_AXIS: dict[str, Schema] = {
     # measure (of a Δ lane: what the Δ is of), the unit they are written in, the measure of a series over time
     # (stage_view.measure_of) and the channel pair of a cross-channel answer.
     # (A band lane's: "time", or "triggerTime" for a trigger's events, over the time from their trigger.)
-    "x": {"type": "string", "enum": ["frequency", "time", "quefrency", "lag", "band", "triggerTime"]},
+    # "date": when each recording was made, in seconds from 1970 (services/recording_time.py): a line over recordings.
+    "x": {"type": "string", "enum": ["frequency", "time", "quefrency", "lag", "band", "triggerTime", "date"]},
     "of": {
         "type": "string",
         "enum": ["level", "gain", "value", "coherence", "phase", "cepstrum", "correlation", "roughness"],
@@ -1252,6 +1253,8 @@ DEFINITIONS: dict[str, Schema] = {
                 "type": "array",
                 "items": {"type": "string", "enum": ["uncalibrated", "calibrated"]},
             },
+            # The file's content as read ("sha256:<hex>" of its bytes): the host binds older calibrations to it.
+            "sourceContentId": {"type": "string"},
             # Scanned against the base slot's recording: the status of the base channel it is paired with, since
             # a pair's values are calibrated only when both of its sides are.
             "baseCalibrationStatus": {"type": "string", "enum": ["uncalibrated", "calibrated"]},
@@ -1320,6 +1323,34 @@ DEFINITIONS: dict[str, Schema] = {
             "requestIds": {"type": "array", "items": {"type": "string"}},
         },
     },
+    # What a calibration entered for many recordings at once is checked against (services/calibration_survey.py):
+    # the file's content id (what the calibration is entered for), and per channel its label, its peak as read and
+    # the factors it may take by the rule a track's calibration is checked by.
+    "CalibrationSurveyPayload": {
+        "type": "object",
+        "required": ["filePath"],
+        "properties": {"filePath": {"type": "string"}},
+    },
+    "CalibrationSurveyResult": {
+        "type": "object",
+        "required": ["contentId", "channels"],
+        "properties": {
+            "contentId": {"type": "string"},
+            "channels": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["label", "peak", "factorMin", "factorMax"],
+                    "properties": {
+                        "label": {"type": "string"},
+                        "peak": _NUMBER,
+                        "factorMin": _NUMBER,
+                        "factorMax": _NUMBER,
+                    },
+                },
+            },
+        },
+    },
     # Recording from a microphone in the VS Code version (services/recorder.py); the browser version records in the
     # page. ``missing`` says what to install first: the sounddevice package, or the PortAudio library under it.
     "RecordInputsPayload": {"type": "object", "properties": {}},
@@ -1337,6 +1368,172 @@ DEFINITIONS: dict[str, Schema] = {
                 },
             },
             "defaultId": {"type": "string"},
+        },
+    },
+    # The summary table (services/summary_builds.py). ``indexPath`` is the table's file, ``root`` the folder and
+    # ``files`` the recordings below it (relative paths) the host wants rows of, each for channel ``channel`` (0).
+    "SummaryPlanPayload": {
+        "type": "object",
+        "required": ["indexPath", "root", "files"],
+        "properties": {
+            "indexPath": {"type": "string"},
+            "root": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
+            "channel": {"type": "integer", "minimum": 0},
+        },
+    },
+    # How many of ``files`` have no row yet, a row of another version, a current row, a row that failed and is not
+    # tried again; ``missing`` rows are of recordings no longer listed and ``absent`` files are not on disk.
+    # ``secondsPerRow`` is the seconds of one process one row took in the table's last update (null before the
+    # first) and ``jobs`` the processes an update runs by default: n rows take about n x secondsPerRow /
+    # min(jobs, n), which the host words its estimate from. Nothing is computed.
+    "SummaryPlanResult": {
+        "type": "object",
+        "required": ["new", "changed", "unchanged", "failed", "missing", "absent", "secondsPerRow", "jobs"],
+        "properties": {
+            "new": {"type": "integer", "minimum": 0},
+            "changed": {"type": "integer", "minimum": 0},
+            "unchanged": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "missing": {"type": "integer", "minimum": 0},
+            "absent": {"type": "integer", "minimum": 0},
+            "secondsPerRow": {"anyOf": [_NUMBER, _NULL]},
+            "jobs": {"type": "integer", "minimum": 1},
+        },
+    },
+    # Computes the new and changed rows of the plan on a thread of the backend's own and returns at once.
+    "SummaryStartPayload": {
+        "type": "object",
+        "required": ["indexPath", "root", "files"],
+        "properties": {
+            "indexPath": {"type": "string"},
+            "root": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
+            "channel": {"type": "integer", "minimum": 0},
+            "jobs": {"type": "integer", "minimum": 1},
+        },
+    },
+    "SummaryStatusPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
+    # Asks the update to end after the rows being computed; the rows written stay.
+    "SummaryStopPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
+    # ``done`` of ``total`` rows are written, ``failed`` of them as failed rows. ``running`` false: the update has
+    # ended (all done, stopped, or ``error`` says why the table could not be written).
+    "SummaryStatusResult": {
+        "type": "object",
+        "required": ["buildId", "total", "done", "failed", "running", "stopped", "error"],
+        "properties": {
+            "buildId": {"type": "string"},
+            "total": {"type": "integer", "minimum": 0},
+            "done": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "running": {"type": "boolean"},
+            "stopped": {"type": "boolean"},
+            "error": {"type": "string"},
+        },
+    },
+    # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
+    # folder, the calibration profile the host stores for it; a recording not named answers as read. ``files`` names
+    # the recordings to read (paths below the folder, as the folder is listed now); without it every row is read,
+    # also of a recording that has left the folder.
+    "SummaryRowsPayload": {
+        "type": "object",
+        "required": ["indexPath"],
+        "properties": {
+            "indexPath": {"type": "string"},
+            "files": {"type": "array", "items": {"type": "string"}},
+            "calibrations": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "profile"],
+                    "properties": {"path": {"type": "string"}, "profile": {"$ref": "#/$defs/CalibrationProfile"}},
+                },
+            },
+        },
+    },
+    # ``weightings`` ("A", "Z") and ``bands`` (the band centres [Hz] per octave fraction ``n``) are named once for
+    # all rows. A row that is "ok" has its length and rate, how its calibration applied (``calibration``; "invalid"
+    # says why in ``calibrationReason`` and answers as read), the unit and reference label its levels are of, the
+    # whole recording's equivalent level (``leq``, dB) per entry of ``weightings`` and, per entry of ``bands``, the
+    # levels (dB) of the first bands of that entry (a low sample rate has fewer). A "failed" row has only ``reason``.
+    "SummaryRowsResult": {
+        "type": "object",
+        "required": ["weightings", "bands", "rows"],
+        "properties": {
+            "weightings": {"type": "array", "items": {"type": "string"}},
+            "bands": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["n", "freqs"],
+                    "properties": {
+                        "n": {"type": "integer", "minimum": 1},
+                        "freqs": _PLACES,
+                    },
+                },
+            },
+            "rows": {"type": "array", "items": {"$ref": "#/$defs/SummaryLevelRow"}},
+        },
+    },
+    "SummaryLevelRow": {
+        "type": "object",
+        "required": ["path", "channel", "status", "reason"],
+        "properties": {
+            "path": {"type": "string"},
+            "channel": {"type": "integer", "minimum": 0},
+            "status": {"enum": ["ok", "failed"]},
+            "reason": {"type": "string"},
+            "durationS": _NUMBER,
+            "fs": {"type": "integer", "minimum": 1},
+            "calibration": {"enum": ["calibrated", "uncalibrated", "sourceChanged", "invalid"]},
+            "calibrationReason": {"type": "string"},
+            "unit": {"type": "string"},
+            "levelLabel": {"type": "string"},
+            "leq": _WHOLE_LINE,
+            "bands": {"type": "array", "items": _WHOLE_LINE},
+        },
+    },
+    # The table as lines over time (services/summary_trend.py), kept by key for a figure: one line per channel, level
+    # identity (``unit``, ``ref``, ``label``; ``calibrated`` when it is a calibration's) and weighting, a point a
+    # recording at the time its file name says; ``key`` is absent when the line could not be kept. Counted and not
+    # on a line: ``failed`` rows, recordings whose name says no time (``untimed``) and ``silent`` ones.
+    # ``sourceChanged`` and ``invalid`` count recordings drawn as read because their stored calibration is for other
+    # content or cannot be applied. ``examples`` shows how the first names were read. The request is summary-rows'.
+    "SummaryTrendResult": {
+        "type": "object",
+        "required": ["lines", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
+        "properties": {
+            "lines": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["channel", "weighting", "unit", "ref", "label", "calibrated", "count"],
+                    "properties": {
+                        "key": {"type": "string"},
+                        "channel": {"type": "integer", "minimum": 0},
+                        "weighting": {"type": "string"},
+                        "unit": {"type": "string"},
+                        "ref": _NUMBER,
+                        "label": {"type": "string"},
+                        "calibrated": {"type": "boolean"},
+                        "count": {"type": "integer", "minimum": 0},
+                    },
+                },
+            },
+            "rows": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "untimed": {"type": "integer", "minimum": 0},
+            "silent": {"type": "integer", "minimum": 0},
+            "sourceChanged": {"type": "integer", "minimum": 0},
+            "invalid": {"type": "integer", "minimum": 0},
+            "examples": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "time"],
+                    "properties": {"path": {"type": "string"}, "time": {"type": "string"}},
+                },
+            },
         },
     },
     "RecordStartPayload": {"type": "object", "properties": {"inputId": {"type": "string"}}},
@@ -1453,12 +1650,19 @@ COMMANDS: dict[str, dict[str, str]] = {
     "figure-export": {"payload": "FigureExportPayload", "result": "FigureExportResult"},
     "figure-release": {"payload": "FigureReleasePayload", "result": "FigureReleaseResult"},
     "figure-count": {"payload": "FigureCountPayload", "result": "FigureCountResult"},
+    "calibration-survey": {"payload": "CalibrationSurveyPayload", "result": "CalibrationSurveyResult"},
     "record-inputs": {"payload": "RecordInputsPayload", "result": "RecordInputsResult"},
     "record-start": {"payload": "RecordStartPayload", "result": "RecordStartResult"},
     "record-status": {"payload": "RecordStatusPayload", "result": "RecordStatusResult"},
     "record-stop": {"payload": "RecordStopPayload", "result": "RecordStopResult"},
     "record-cancel": {"payload": "RecordCancelPayload", "result": "RecordCancelResult"},
     "record-live": {"payload": "RecordLivePayload", "result": "RecordLiveResult"},
+    "summary-plan": {"payload": "SummaryPlanPayload", "result": "SummaryPlanResult"},
+    "summary-start": {"payload": "SummaryStartPayload", "result": "SummaryStatusResult"},
+    "summary-status": {"payload": "SummaryStatusPayload", "result": "SummaryStatusResult"},
+    "summary-stop": {"payload": "SummaryStopPayload", "result": "SummaryStatusResult"},
+    "summary-rows": {"payload": "SummaryRowsPayload", "result": "SummaryRowsResult"},
+    "summary-trend": {"payload": "SummaryRowsPayload", "result": "SummaryTrendResult"},
 }
 
 

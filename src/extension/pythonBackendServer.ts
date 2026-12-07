@@ -87,6 +87,8 @@ export class PythonBackendServer extends AnalysisClient {
         'figure-export': 120_000,
         'figure-release': 60_000,
         'figure-count': 60_000,
+        // Reading one whole file for Calibrate all: its peaks and its content hash.
+        'calibration-survey': 120_000,
         // Recording: opening an input, and writing a long take (up to 4 GiB) out of its temporary file.
         'record-inputs': 30_000,
         'record-start': 30_000,
@@ -95,6 +97,14 @@ export class PythonBackendServer extends AnalysisClient {
         'record-cancel': 30_000,
         // The strip's picture of a take's newest seconds: one STFT of 10 s.
         'record-live': 30_000,
+        // The summary table: counting stats every listed file; the update itself runs on the backend's own thread.
+        'summary-plan': 120_000,
+        'summary-start': 120_000,
+        'summary-status': 30_000,
+        'summary-stop': 30_000,
+        // Reads every row of the table and turns it into levels: no sound is read.
+        'summary-rows': 120_000,
+        'summary-trend': 120_000,
     };
 
     constructor(

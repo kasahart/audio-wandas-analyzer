@@ -6,6 +6,7 @@
  * M (its memo), Enter (open the slotted rows), ↑/↓ (move), Esc (close what is open, then leave). Keys on a
  * button or a field are that element's own.
  */
+import type { EntryCalibrateAllMessage } from '../../shared/protocol/panelMessages';
 import { createLatestAnswers } from './answerStore';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
@@ -91,7 +92,7 @@ export interface EntryScreenDeps {
     figures?: FigureAnswers;
     window: Pick<Window, 'addEventListener' | 'setTimeout' | 'clearTimeout' | 'requestAnimationFrame'> & { performance: Pick<Performance, 'now'> };
     strings: UiStrings;
-    post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage): void;
+    post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage | EntryCalibrateAllMessage): void;
     loadSlots(): readonly (string | null)[] | undefined;
     saveSlots(slots: (string | null)[]): void;
     /** The attribute CSV the user picked (its name and text), kept for the next session; undefined forgets it. */
@@ -608,6 +609,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         excludedButton.hidden = excluded.size === 0 && chosen.mode !== 'excluded';
         excludedButton.textContent = strings.dsExcluded.replace('{n}', String(excluded.size));
         excludedButton.setAttribute('aria-pressed', String(chosen.mode === 'excluded'));
+        // Calibrate all acts on the recordings of the table itself: not on the excluded or unmatched lists.
+        query<HTMLButtonElement>('[data-action="entry-calibrate-all"]').disabled = chosen.mode !== 'all';
         query('[data-entry-source]').textContent = attached.csv && attached.match ? strings.dsCsvSource.replace('{name}', attached.csv.name).replace('{matched}', String(attached.match.attributes.size)).replace('{total}', String(filePaths.length)) : strings.dsPickCsv;
         writeHtml(cols, datasetColsHtml(view));
         // The head is drawn again only when it changed; then a focus on its ☐/⊟/☑ stays there.
@@ -1144,6 +1147,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-view-excluded': () => choose({ mode: chosen.mode === 'excluded' ? 'all' : 'excluded' }, true),
         'entry-probe-cancel': () => cancelProbe(),
         'entry-export-csv': exportCsv,
+        // The rows listed now; the host asks the rest (channel, values, confirmation) and the column follows its writes.
+        'entry-calibrate-all': () => { if (chosen.mode === 'all') deps.post({ type: 'entry-calibrate-all', filePaths: listedFiles() }); },
         'entry-export-notes': () => {
             const name = attached.csv ? attached.csv.name.replace(/\.(csv|tsv)$/i, '') : 'recordings';
             deps.download(annotatedCsv(attached.csv, attached.match, filePaths, rootPath, rows, memo, excluded), `${name}-notes.csv`);
@@ -1394,6 +1399,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 // The calibration column says it at once (the file's header is as it was: not read again).
                 if (calibrated !== undefined) headers.calibrated(filePath, calibrated);
                 calibrations.set(filePath, calibrationEpoch(filePath) + 1);
+                rowsDirty = true;
+                resultsRedraw.schedule();
+                return true;
+            }
+            if (message.type === 'entry-calibration-mark') {
+                const { filePath, calibrated } = message as Extract<EntryPublication, { type: 'entry-calibration-mark' }>;
+                if (!filePaths.includes(filePath)) return true;
+                // Only the mark (#901): the calibration epoch stays, so no picture of the file is asked for again.
+                headers.calibrated(filePath, calibrated);
                 rowsDirty = true;
                 resultsRedraw.schedule();
                 return true;
