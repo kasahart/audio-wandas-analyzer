@@ -7,12 +7,12 @@
  * Nothing is read from the recordings until the person presses Update: opening the view only counts what an update
  * would read (with an estimate) and draws what the table already holds.
  */
-import { ownColor } from '../../shared/gui/roleColors';
 import { fillTemplate, rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from '../../shared/protocol/generated/backendProtocolSchema';
 import type { SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
+import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
 import { createTrendFigure, trendLanes, type TrendLine } from '../screens/trendFigure';
 
 /** How often a running update is asked how far it is. */
@@ -99,8 +99,14 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             const item = document.createElement('span');
             item.className = 'entry-trend-legend-item';
             item.dataset.channel = String(channel);
-            item.style.color = ownColor(channel);
-            item.textContent = `■ ch${channel + 1}`;
+            // The mark is the line as drawn: its colour, and whole, dashed or dotted (trendChannelStyle).
+            const own = trendChannelStyle(channel);
+            const mark = document.createElement('span');
+            mark.className = 'entry-trend-legend-mark';
+            mark.dataset.line = own.line;
+            mark.style.borderTopStyle = own.line;
+            item.style.color = own.colour;
+            item.append(mark, `ch${channel + 1}`);
             return item;
         }));
     };
@@ -108,8 +114,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const figure = createTrendFigure({
         document, host, ...(readout ? { readout } : {}), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.trendLabel,
         lineName: line => `L${line.weighting}eq ch${line.channel + 1}`,
-        // A channel has its own colour in every lane (R5: a recording without a role has its own; here a line is a channel).
-        lineColour: line => ownColor(line.channel),
+        // A channel has its own colour and line in every lane (R5: a recording without a role has its own; here a line is a channel).
+        lineMark: line => trendChannelStyle(line.channel),
         laneName: lane => `L${lane.weighting}eq`,
     });
 

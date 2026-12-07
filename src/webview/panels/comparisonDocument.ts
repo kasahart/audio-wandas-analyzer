@@ -246,6 +246,7 @@ export function renderComparisonStyles(): string {
         .entry-trend-readout { min-height: 16px; font-size: 11px; color: var(--muted); display: flex; gap: 12px; }
         .entry-trend-legend { display: inline-flex; gap: 10px; }
         .entry-trend-legend:empty { display: none; }
+        .entry-trend-legend-mark { display: inline-block; width: 18px; margin-right: 4px; vertical-align: middle; border-top: 2px solid currentColor; }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* In a narrow window the distribution goes below the table, so the table keeps its value column in sight. */
         @media (max-width: 960px) {

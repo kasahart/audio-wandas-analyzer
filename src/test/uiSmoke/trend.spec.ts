@@ -102,10 +102,10 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     }
     // Each channel in its own colour, the same in both lanes, as the legend names it (R5).
     const legend = await page.locator('[data-trend-legend] [data-channel]').evaluateAll(items => items.map(item => [item.textContent, getComputedStyle(item).color]));
-    expect(legend.map(([text]) => text)).toEqual(['■ ch1', '■ ch2']);
+    expect(legend.map(([text]) => text)).toEqual(['ch1', 'ch2']);
     expect(legend[0][1]).not.toBe(legend[1][1]);
     const colours = figure.lanes.map(lane => lane.lines.map(line => line.colour));
-    expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineColour — a channel keeps its colour in every lane').toEqual(colours[1]);
+    expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineMark — a channel keeps its colour in every lane').toEqual(colours[1]);
     expect(new Set(colours[0]).size).toBe(2);
     const notes = page.locator('[data-trend-notes]');
     await expect(notes).toContainText(STR.trendNoteUntimed.replace('{n}', '1'));

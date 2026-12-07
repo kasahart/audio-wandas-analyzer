@@ -182,6 +182,8 @@
 
 基準は青、比較 1 は黄、比較 2 は紫、比較 3 はマゼンタ、差は緑、手順バーに置いた手順のうち動かないもの（実行して失敗した、サンプルレートや値が合わない、前の手順が動かない）と、入口の表で読めない録音や CSV の行と合わない録音の理由はオレンジです（`src/shared/gui/roleColors.ts`）。役割のない録音は、録音ごとに自分の色（青緑・茶・オリーブ・砂色、役割・差・失敗の色と重ならない）を持ち、比較台でもトラック表示でもカーソルスペクトルとペアスペクトルでも同じ色です。どのピークがどの録音の線かを色でたどれるようにするためです。ほかの録音の役割が変わっても、録音が足されても色は変わりません。役割を付けると役割の色になります。解析窓の帯は灰色です。＋ で選べない操作はオレンジにせず、灰色にして理由を書きます（R8）。
 
+推移の図では、線は録音ではなくチャンネルです。チャンネルごとに自分の色（上と同じ 4 色）を持ち、どの段でも同じ色で、図の上の凡例に同じ印で出します。5 つ目からのチャンネルは同じ 4 色を破線で、9 つ目からは点線で描き、凡例の印も同じ線の種類にします。1 つの段で見分けられるのは 12 チャンネルまでで、13 個目からは最初の印に戻ります（`src/shared/gui/trendChannelStyle.ts`）。
+
 - テスト: `src/test/uiSmoke/stageReturn.spec.ts` › in Compare, colour is the role's: a recording without one has its own colour, its name in the legend
 - テスト: `src/test/uiSmoke/roleChips.spec.ts` › in the track view, each recording without a role has its own colour on its lane and its chip, as in Compare; a role gives it the role's colour
 - テスト: `src/test/renderScript.integration.test.ts` › directory selection mode keeps an existing track and its own colour when a new earlier tree item appears
@@ -189,6 +191,8 @@
 - テスト: `src/test/entrySlots.test.ts` › a recording beside the table is drawn in its role's colour, else its track's own, else the first own colour (R5)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › the comparison draws its difference in the difference's green and its recordings in their roles' colours, neither in the other's nor the failure's orange (R5)
 - テスト: `src/test/uiSmoke/trackStage.spec.ts` › a step that cannot run on these recordings says why: ＋ greys a 48 kHz-only step out, and a step failing on a file is marked with wandas' reason on the plot
+- テスト: `src/test/trendPanel.test.ts` › channels past the own colours are told apart by their line: the same colours dashed, then dotted, in the figure and the legend alike
+- テスト: `src/test/figureComponent.test.ts` › a line the screen styles with a dash is drawn broken and says so; a line without one is whole
 - テスト: `src/test/uiSmoke/entry.spec.ts` › a picked CSV attaches its attributes by asd-insight's rules and lists what did not match with why (I5)
 
 ## R6 比較は重ね描き、線の順は決まった順
