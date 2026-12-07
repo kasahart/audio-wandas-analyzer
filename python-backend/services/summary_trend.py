@@ -51,7 +51,8 @@ class TrendExample(TypedDict):
 
 class Trend(TypedDict):
     lines: list[TrendLine]
-    #: Rows of the table, and of them: failed rows, recordings without a time in the name, silent recordings.
+    #: Rows of the table (one per recording and channel), and how many RECORDINGS: failed (no channel has answers,
+    #: as a plan counts them), have no time in the name, have a silent channel. A recording is counted once.
     rows: int
     failed: int
     untimed: int
@@ -91,24 +92,25 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
     # weighting.
     groups: dict[tuple[int, str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str]]] = {}
     answer["rows"] = len(stored)
+    counted: dict[str, set[str]] = {name: set() for name in ("failed", "untimed", "silent", "sourceChanged", "invalid")}
+    answered = {row["path"] for row in stored if row["summary"] is not None and row["status"] == "ok"}
     for row in stored:
         summary = row["summary"]
         if summary is None or row["status"] != "ok":
-            answer["failed"] += 1
+            if row["path"] not in answered:
+                counted["failed"].add(row["path"])
             continue
         calibration, state, _why = resolved_calibration(summary, row["channel"], calibrations.get(row["path"]))
-        if state == "sourceChanged":
-            answer["sourceChanged"] += 1
-        elif state == "invalid":
-            answer["invalid"] += 1
+        if state in ("sourceChanged", "invalid"):
+            counted[state].add(row["path"])
         at = time_in_name(row["path"])
         if at is None:
-            answer["untimed"] += 1
+            counted["untimed"].add(row["path"])
             continue
-        if len(answer["examples"]) < EXAMPLES:
+        if len(answer["examples"]) < EXAMPLES and all(example["path"] != row["path"] for example in answer["examples"]):
             answer["examples"].append({"path": row["path"], "time": _text(at)})
         if all(value == 0.0 for value in summary["rms"].values()):
-            answer["silent"] += 1
+            counted["silent"].add(row["path"])
             continue
         made = levels(summary, calibration)
         reference = calibration.reference_value if calibration is not None else summary["ref"]
@@ -150,4 +152,9 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
             if STORE.has(key):
                 said["key"] = key
             answer["lines"].append(said)
+    answer["failed"] = len(counted["failed"])
+    answer["untimed"] = len(counted["untimed"])
+    answer["silent"] = len(counted["silent"])
+    answer["sourceChanged"] = len(counted["sourceChanged"])
+    answer["invalid"] = len(counted["invalid"])
     return answer

@@ -3186,10 +3186,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "items": {
                         "type": "string"
                     }
-                },
-                "channel": {
-                    "type": "integer",
-                    "minimum": 0
                 }
             },
             "additionalProperties": false
@@ -3267,10 +3263,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "items": {
                         "type": "string"
                     }
-                },
-                "channel": {
-                    "type": "integer",
-                    "minimum": 0
                 },
                 "jobs": {
                     "type": "integer",
@@ -4689,7 +4681,6 @@ export interface SummaryPlanPayload {
     indexPath: string;
     root: string;
     files: string[];
-    channel?: number;
 }
 
 export interface SummaryPlanResult {
@@ -4707,7 +4698,6 @@ export interface SummaryStartPayload {
     indexPath: string;
     root: string;
     files: string[];
-    channel?: number;
     jobs?: number;
 }
 

@@ -13,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { FigureReadPayload, FigureView } from '../shared/protocol/generated/backendProtocolSchema';
 import { axisScale } from '../webview/figure/axisScale';
-import { specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
+import { POINT_MARK_GAP, pointMarksOf, specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
 import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
@@ -152,6 +152,23 @@ test('every line is drawn at the places of its drawn points (< 1 px), in declare
     assert.equal(seen.lanes[0].axisNames.y, 'Level (uncalibrated) [dBFS]', 'the level axis is named from the picture\'s reference and calibration words');
     assert.equal(seen.lanes[1].axisNames.y, 'Difference Δ [dB]');
     figure.dispose();
+});
+
+test('with pointMarks a point that stands apart from both its neighbours gets a dot; points closer together, and a Figure without the option, get none', () => {
+    // 6 px (POINT_MARK_GAP) or more from the point before and the point after; a gap or the line's end is far.
+    assert.deepEqual(pointMarksOf([[0, 1], [10, 2], [12, 3], [14, 4], [30, 5], null, [40, 6], null, [50, 7], [55.9, 8]]), [[0, 1], [30, 5], [40, 6]],
+        'Rule: docs/display-rules.md R2 (離れた点には印). Fix: src/webview/figure/figure.ts pointMarksOf');
+    assert.equal(POINT_MARK_GAP, 6);
+    const page = figurePage();
+    const plain = drawn(page);
+    assert.ok(plain.inspect().lanes.every(lane => lane.lines.every(line => line.marks === undefined)), 'no marks unless the screen asks for them');
+    plain.dispose();
+    const marked = drawn(figurePage(), null, { pointMarks: true });
+    for (const lane of marked.inspect().lanes) for (const line of lane.lines) {
+        // The scene's points are about 10 px apart: each one drawn is marked, at its own place.
+        assert.deepEqual(line.marks, line.points.filter(point => point !== null), `${lane.id}/${line.id}`);
+    }
+    marked.dispose();
 });
 
 test('a zoomed picture\'s ticks come of its own confirmed range, never the whole axis', () => {

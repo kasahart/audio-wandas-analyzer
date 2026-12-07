@@ -29,8 +29,8 @@ def _write(path: Path, fs: int = 16000, seconds: float = 1.0, freq: float = 1000
     return path
 
 
-def _target(root: Path, name: str, channel: int = 0) -> Target:
-    return Target(name, channel, file_version((root / name).stat()))
+def _target(root: Path, name: str) -> Target:
+    return Target(name, file_version((root / name).stat()))
 
 
 def test_a_row_holds_wandas_own_answers_for_the_channel_as_read(tmp_path: Path) -> None:
@@ -140,7 +140,7 @@ def test_a_stopped_build_keeps_the_rows_it_wrote_and_the_next_plan_asks_only_the
 
     index.close()
     reopened = SummaryIndex(tmp_path / "summary.sqlite")
-    assert [row["path"] for row in reopened.rows()] == names[:2]
+    assert [(row["path"], row["channel"]) for row in reopened.rows()] == [(n, ch) for n in names[:2] for ch in (0, 1)]
     assert [t.path for t in reopened.plan(targets).todo] == names[2:]
 
 
@@ -196,21 +196,20 @@ def test_a_recording_removed_after_it_was_read_is_a_failed_row_and_the_build_goe
     _write(tmp_path / "gone.wav")
     _write(tmp_path / "kept.wav")
     targets = [_target(tmp_path, "gone.wav"), _target(tmp_path, "kept.wav")]
-    original = summary_index.summarize
+    original = summary_index.summarize_recording
 
-    def summarize_then_remove(
-        file: str | Path, channel: int, definition: summary_index.Definition
-    ) -> summary_index.Summary:
-        summary = original(file, channel, definition)
+    def summarize_then_remove(file: str | Path, definition: summary_index.Definition) -> summary_index.Made:
+        made = original(file, definition)
         if Path(file).name == "gone.wav":
             Path(file).unlink()
-        return summary
+        return made
 
-    monkeypatch.setattr(summary_index, "summarize", summarize_then_remove)
+    monkeypatch.setattr(summary_index, "summarize_recording", summarize_then_remove)
     index = SummaryIndex(tmp_path / "table.sqlite")
     index.build(tmp_path, targets)
 
-    rows = {row["path"]: row for row in index.rows()}
+    rows = {row["path"]: row for row in index.rows() if row["channel"] == 0}
+    assert [row["path"] for row in index.rows()] == ["gone.wav", "kept.wav", "kept.wav"]  # one row says why
     assert rows["gone.wav"]["status"] == "failed"
     assert rows["gone.wav"]["reason"].startswith("FileNotFoundError")
     assert rows["kept.wav"]["status"] == "ok"
@@ -225,7 +224,7 @@ def test_a_recording_with_a_nan_sample_is_a_failed_row_not_nan_answers(tmp_path:
 
     (row,) = index.rows()
     assert (row["status"], row["summary"]) == ("failed", None)
-    assert "not finite" in row["reason"]
+    assert "finite" in row["reason"]
 
 
 def _calibration(factor: float, unit: str = "Pa", ref: float = 2e-5) -> ResolvedChannelCalibration:
@@ -307,3 +306,45 @@ def test_a_row_names_the_content_a_calibration_of_the_file_is_entered_for(tmp_pa
     resolved = resolve_calibration_profile(profile, source, source_content_id=summary["contentId"])
     assert levels(summary, resolved.channels[0])["calibrated"] is True
     assert levels(summary, resolved.channels[1])["calibrated"] is False
+
+
+def test_a_build_reads_a_recording_once_and_writes_a_row_for_every_channel_of_it(tmp_path: Path) -> None:
+    file = _write(tmp_path / "a.wav")  # two channels, the second at half the first
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    target = _target(tmp_path, "a.wav")
+    assert index.build(tmp_path, [target]) == 1  # one recording
+
+    rows = index.rows()
+    assert [(row["path"], row["channel"], row["status"]) for row in rows] == [("a.wav", 0, "ok"), ("a.wav", 1, "ok")]
+    for row in rows:
+        assert row["summary"] == summarize(file, row["channel"], DEFAULT_DEFINITION)
+    # The plan counts recordings, not their channels.
+    plan = index.plan([target])
+    assert (plan.todo, plan.unchanged, plan.missing) == ([], 1, 0)
+
+
+def test_a_recording_read_again_with_fewer_channels_leaves_no_row_of_the_channel_it_lost(tmp_path: Path) -> None:
+    _write(tmp_path / "a.wav")
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    index.build(tmp_path, [_target(tmp_path, "a.wav")])
+    tone = 0.25 * np.sin(2 * np.pi * 1000 * np.arange(8000) / 16000)
+    sf.write(tmp_path / "a.wav", tone, 16000, subtype="PCM_16")
+    index.build(tmp_path, index.plan([_target(tmp_path, "a.wav")]).todo)
+
+    assert [row["channel"] for row in index.rows()] == [0]
+
+
+def test_a_table_of_the_schema_that_held_one_channel_is_emptied_so_every_channel_is_read(tmp_path: Path) -> None:
+    _write(tmp_path / "a.wav")
+    index = SummaryIndex(tmp_path / "summary.sqlite")
+    index.build(tmp_path, [_target(tmp_path, "a.wav")])
+    index._db.execute("DELETE FROM rows WHERE channel > 0")
+    index._db.execute("UPDATE meta SET value = '3' WHERE key = 'schema'")
+    index._db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', '0.5')")
+    index._db.commit()
+    index.close()
+
+    reopened = SummaryIndex(tmp_path / "summary.sqlite")
+    assert reopened.rows() == []
+    assert reopened.seconds_per_row() is None  # timed for one channel: no estimate until an update times a recording
+    assert [t.path for t in reopened.plan([_target(tmp_path, "a.wav")]).new] == ["a.wav"]

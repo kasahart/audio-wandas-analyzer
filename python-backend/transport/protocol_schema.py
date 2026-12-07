@@ -1361,7 +1361,7 @@ DEFINITIONS: dict[str, Schema] = {
         },
     },
     # The summary table (services/summary_builds.py). ``indexPath`` is the table's file, ``root`` the folder and
-    # ``files`` the recordings below it (relative paths) the host wants rows of, each for channel ``channel`` (0).
+    # ``files`` the recordings below it (relative paths) the host wants rows of: a row for every channel of each.
     "SummaryPlanPayload": {
         "type": "object",
         "required": ["indexPath", "root", "files"],
@@ -1369,7 +1369,6 @@ DEFINITIONS: dict[str, Schema] = {
             "indexPath": {"type": "string"},
             "root": {"type": "string"},
             "files": {"type": "array", "items": {"type": "string"}},
-            "channel": {"type": "integer", "minimum": 0},
         },
     },
     # How many of ``files`` have no row yet, a row of another version, a current row, a row that failed and is not
@@ -1399,7 +1398,6 @@ DEFINITIONS: dict[str, Schema] = {
             "indexPath": {"type": "string"},
             "root": {"type": "string"},
             "files": {"type": "array", "items": {"type": "string"}},
-            "channel": {"type": "integer", "minimum": 0},
             "jobs": {"type": "integer", "minimum": 1},
         },
     },
