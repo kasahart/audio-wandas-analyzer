@@ -347,7 +347,6 @@ export interface FigureOptions {
     leaveForgets?: boolean;
 }
 
-/** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
 /** A point of a line is marked with a dot (FigureOptions.pointMarks) when both its neighbours are this far across, or more [CSS px]. */
 export const POINT_MARK_GAP = 6;
 const POINT_MARK_RADIUS = 2.5;
@@ -361,6 +360,7 @@ export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | n
     return points.flatMap((point, at): Array<[number, number]> => (point && far(point, points[at - 1]) && far(point, points[at + 1]) ? [[point[0], point[1]]] : []));
 }
 
+/** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
 export interface FigureInspection {
     figureId: string;
     generation: number;
