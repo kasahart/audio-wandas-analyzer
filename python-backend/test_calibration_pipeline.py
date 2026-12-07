@@ -575,13 +575,16 @@ def test_a_two_channel_recording_replaced_and_confirmed_again_on_one_channel(tmp
     """The backend's half of calibration-replace-2ch.json (#901); the store's half is in calibrationContracts.test.ts.
     Each step's stored profile is applied to the file then on disk: what applies, and what says it was set aside."""
     fixture = json.loads(SEQUENCE.read_text(encoding="utf-8"))
+    # Each recording written once and its bytes kept: libsndfile stamps a FLOAT WAV's PEAK chunk with the time, so
+    # writing the same samples again a second later would be other content (Codex on #921).
+    recordings: dict[str, bytes] = {}
+    for name, amplitude in (("old", 0.25), ("new", 0.5)):
+        _tone_file(tmp_path / f"{name}.wav", amplitude=amplitude)
+        recordings[name] = (tmp_path / f"{name}.wav").read_bytes()
+    contents = {f"<{name}>": file_content_id(tmp_path / f"{name}.wav") for name in recordings}
     file = tmp_path / "a.wav"
-    _tone_file(file, amplitude=0.25)
-    contents = {"<old>": file_content_id(file)}
-    _tone_file(file, amplitude=0.5)
-    contents["<new>"] = file_content_id(file)
     for step in fixture["steps"]:
-        _tone_file(file, amplitude=0.25 if step["onDisk"] == "old" else 0.5)
+        file.write_bytes(recordings[step["onDisk"]])
         # A fresh engine per step: rewrites of one size within one timestamp tick would look unchanged to its cache.
         engine = AnalysisEngine()
         assert [str(label) for label in engine.get_file(file).frame.labels] == fixture["labels"]
