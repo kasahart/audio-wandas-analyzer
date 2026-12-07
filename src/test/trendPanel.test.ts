@@ -68,7 +68,8 @@ function panel() {
         return now.map(message => message.op);
     };
     const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
-    return { trend, asked, timers, click, answer, update, state: () => trend.inspect().state };
+    const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
+    return { trend, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
@@ -101,7 +102,12 @@ test('a running update is followed by one chain of status asks, also after the v
     p.click('entry-trend');
     await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
     p.click('trend-update');
+    // Until the host says which update runs a Stop would name none (or the one before): it is not offered, and asks nothing.
+    assert.equal(p.stop.hidden, true, `${FIX}: showButtons hides Stop while starting`);
+    assert.equal(p.update.hidden, true);
+    p.click('trend-stop');
     assert.deepEqual(await p.answer({ start: RUNNING }), ['start']);
+    assert.equal(p.stop.hidden, false);
     assert.equal(p.state(), 'Reading 2 / 6');
     assert.equal(p.timers.length, 1);
     // The timer fires; while its status is on its way the view is closed and opened again.

@@ -107,6 +107,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     /** Each reading of the table: a later one makes an earlier one's replies stale. */
     let reading = 0;
     let updating = false;
+    /** Start was asked and the host has not said yet which update runs: there is nothing a Stop could name. */
+    let starting = false;
     let timer: number | undefined;
     /** Each following of an update's progress: opening the view again starts another, and the one before ends. */
     let following = 0;
@@ -114,7 +116,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const say = (text: string): void => { state.textContent = text; };
     const showButtons = (): void => {
         update.hidden = updating;
-        stop.hidden = !updating;
+        stop.hidden = !updating || starting;
     };
     const draw = (lines: readonly TrendLine[]): void => {
         figure.show(lines, Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH), LANE_PX);
@@ -205,9 +207,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         if (action === 'entry-trend') setOpen(!open);
         else if (action === 'trend-update' && !updating && !update.disabled) {
             updating = true;
+            starting = true;
             showButtons();
-            void ask('start').then(build => follow(build), error => { updating = false; showButtons(); fail(error); });
-        } else if (action === 'trend-stop' && updating) {
+            void ask('start').then(build => { starting = false; showButtons(); follow(build); }, error => { starting = false; updating = false; showButtons(); fail(error); });
+        } else if (action === 'trend-stop' && updating && !starting) {
             void ask('stop').catch(fail);
         }
     };
