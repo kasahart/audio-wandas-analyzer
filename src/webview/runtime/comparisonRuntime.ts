@@ -11,7 +11,7 @@ import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSett
 import { nextRequestId } from './hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from './lazyResponses';
 import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
-import type { FigurePick } from '../figure/index';
+import { markShown, type FigurePick } from '../figure/index';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_WAVE_LANE } from '../charts/trackRow';
@@ -681,7 +681,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const before = spectrumHarmonics;
         spectrumHarmonics = harmonicsAfterClick(before, {
             line: pick.line, x: pick.point.x, range: lane.range.x, log: lane.xLog,
-            peaks: lane.guides.filter(guide => guide.line === pick.line && guide.up !== undefined).map(guide => guide.at),
+            // The marks shown: one zoomed out of the lane's frame is not drawn, so a click is not beside it.
+            peaks: lane.guides.filter(guide => guide.line === pick.line && guide.upPx !== undefined && markShown(guide.upPx, lane.frame)).map(guide => guide.at),
         });
         renderOverlaySpectrum();
         return () => { spectrumHarmonics = before; renderOverlaySpectrum(); };

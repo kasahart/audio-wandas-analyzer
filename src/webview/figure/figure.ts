@@ -507,6 +507,28 @@ const OTHER_COLOUR = '#7f7f7f';
 const PEAK_MARK_PX = 6;
 /** The least room between two labels written beside guide lines; one that would come closer is left out. */
 const GUIDE_LABEL_GAP_PX = 3;
+/** How far beside its line a guide line's label starts. */
+const GUIDE_LABEL_OFFSET_PX = 3;
+
+/**
+ * Where the label of a guide line across (at `px`, `wide` pixels of text) is written at its lane's top: right of the
+ * line, or left of it where it would pass the frame. None for a line outside the frame (a picture mapped to a new
+ * range while the next is on its way can hold one) and for a label that would touch one of `written`: its line is
+ * drawn without it.
+ */
+export function guideLabelBox(px: number, wide: number, frame: { left: number; width: number }, written: ReadonlyArray<{ left: number; right: number }>): { left: number; right: number; leftOf: boolean } | undefined {
+    if (px < frame.left || px > frame.left + frame.width) return undefined;
+    const leftOf = px + GUIDE_LABEL_OFFSET_PX + wide > frame.left + frame.width;
+    const left = leftOf ? px - GUIDE_LABEL_OFFSET_PX - wide : px + GUIDE_LABEL_OFFSET_PX;
+    const right = left + wide;
+    if (written.some(other => left < other.right + GUIDE_LABEL_GAP_PX && right > other.left - GUIDE_LABEL_GAP_PX)) return undefined;
+    return { left, right, leftOf };
+}
+
+/** Whether a mark at a point (a peak of a line) is in its lane's frame: drawn, and what a click beside it can mean. */
+export function markShown(upPx: number, frame: { top: number; height: number }): boolean {
+    return upPx >= frame.top && upPx <= frame.top + frame.height;
+}
 
 /** Whose a lane is (an image's recording, a recording's own lane of lines): its name on a dark tag in the lane's corner, with its colour. */
 function paintLaneTitle(ctx: CanvasRenderingContext2D, frame: { left: number; top: number; width: number }, title: string, colour: string): void {
@@ -1511,7 +1533,7 @@ export function createFigure(options: FigureOptions): Figure {
             for (const guide of lane.guides) {
                 if (guide.upPx !== undefined) {
                     // A mark at a point (a peak of a line): a small arrowhead over it, in its line's colour.
-                    if (guide.upPx < frame.top || guide.upPx > frame.top + frame.height) continue;
+                    if (!markShown(guide.upPx, frame)) continue;
                     const tip = Math.max(frame.top + PEAK_MARK_PX, guide.upPx - 3);
                     ctx.fillStyle = (guide.line !== undefined ? options.lineStyle?.({ id: guide.line })?.colour : undefined) ?? OTHER_COLOUR;
                     ctx.beginPath();
@@ -1531,15 +1553,13 @@ export function createFigure(options: FigureOptions): Figure {
                 if (named && guide.axis === 'x') {
                     // Beside the line at the lane's top (a harmonic line: its multiple), left of it where it would pass the frame.
                     ctx.font = '10px sans-serif';
-                    const wide = ctx.measureText(named).width;
-                    const left = guide.px + 3 + wide > frame.left + frame.width;
-                    const box = left ? { left: guide.px - 3 - wide, right: guide.px - 3 } : { left: guide.px + 3, right: guide.px + 3 + wide };
-                    if (!labelled.some(other => box.left < other.right + GUIDE_LABEL_GAP_PX && box.right > other.left - GUIDE_LABEL_GAP_PX)) {
+                    const box = guideLabelBox(guide.px, ctx.measureText(named).width, frame, labelled);
+                    if (box) {
                         labelled.push(box);
                         ctx.fillStyle = '#bbb';
-                        ctx.textAlign = left ? 'right' : 'left';
+                        ctx.textAlign = 'left';
                         ctx.textBaseline = 'top';
-                        ctx.fillText(named, guide.px + (left ? -3 : 3), frame.top + 2);
+                        ctx.fillText(named, box.left, frame.top + 2);
                     }
                 }
                 if (named && guide.axis === 'y') {

@@ -116,6 +116,11 @@ def test_a_bin_under_the_silent_floor_is_no_peak() -> None:
 
     assert spectral_peaks(levels, freqs) == (20, 60)
     assert spectral_peaks(np.full(257, -300.0), freqs) == ()
+    # A pure tone with no noise: every other bin is silent, and the tone is still its peak (with its window's
+    # skirt beside it, as a periodic Hann window leaves).
+    tone = np.full(257, -300.0)
+    tone[[15, 16, 17]] = [-36.0, -30.0, -36.0]
+    assert spectral_peaks(tone, freqs) == (16,)
 
 
 def test_bands_have_no_peak(tmp_path: Path) -> None:
