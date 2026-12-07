@@ -192,6 +192,17 @@ export function planBulkCalibration(
     };
 }
 
+/**
+ * How many recordings of the list have the channel calibrated by the file itself (a .wdf) with none entered over it:
+ * left as they are whichever choice is made, so they are counted with neither the uncalibrated nor those to overwrite.
+ */
+export function fileCalibratedCount(surveys: readonly BulkSurvey[], profileOf: (filePath: string) => CalibrationProfile | undefined, channel: BulkChannel): number {
+    return surveys.filter(isSurveyed)
+        .filter(file => hasChannel(file, channel) && file.channels[channel.channelIndex].embedded === true
+            && channelState(profileOf(file.filePath), file, channel.channelIndex) !== 'calibrated')
+        .length;
+}
+
 /** How many recordings of the list have the channel calibrated now (the overwrite choice says so). */
 export function calibratedCount(surveys: readonly BulkSurvey[], profileOf: (filePath: string) => CalibrationProfile | undefined, channel: BulkChannel): number {
     return surveys.filter(isSurveyed)

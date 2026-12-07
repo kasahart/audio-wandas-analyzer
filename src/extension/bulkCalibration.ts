@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import {
-    calibratedCount, channelChoices, latestCalibrated, planBulkCalibration, isSurveyed,
+    calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed,
     type BulkChannel, type BulkPlan, type BulkSurvey, type BulkValues,
 } from '../shared/analysis/bulkCalibration';
 import { validateCalibrationValueInput } from '../shared/analysis/calibrationModel';
@@ -149,7 +149,7 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
     if (calibrated > 0) {
         const readable = surveys.filter(isSurveyed).filter(file => file.channels[channel.channelIndex]?.label === channel.label).length;
         const picked = await ui.pick([
-            { label: fillTemplate(strings.bulkCalScopeUncalibrated, { n: readable - calibrated }), description: strings.bulkCalScopeUncalibratedDetail, value: false },
+            { label: fillTemplate(strings.bulkCalScopeUncalibrated, { n: readable - calibrated - fileCalibratedCount(surveys, profileOf, channel) }), description: strings.bulkCalScopeUncalibratedDetail, value: false },
             { label: fillTemplate(strings.bulkCalScopeOverwrite, { n: calibrated }), value: true },
         ], fillTemplate(strings.bulkCalScopePlaceholder, { n: calibrated }));
         if (picked === undefined) return;

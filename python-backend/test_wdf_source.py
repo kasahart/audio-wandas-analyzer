@@ -146,9 +146,11 @@ def test_a_factor_entered_for_a_wdf_channel_is_checked_against_the_values_the_fi
     engine = AnalysisEngine()
     labels = [str(label) for label in engine.get_file(file).frame.labels]
 
-    # 5 Pa x 1e308 is past what a float holds: refused as for any source, by the 5 Pa the factor is of.
+    # The largest factor a channel may take is of its peak: 2e33 for the 5 Pa the file gives, 4e34 for the 0.25
+    # stored in it. 1e34 is between the two, so it is refused only when checked against the 5 Pa it is a factor of.
     with pytest.raises(InputError):
-        engine.get_analysis(file, _entered(labels, 1e308, "Pa", 2e-5))
+        engine.get_analysis(file, _entered(labels, 1e34, "Pa", 2e-5))
+    engine.get_analysis(file, _entered(labels, 1e33, "Pa", 2e-5))
 
 
 def test_a_wdf_saved_from_an_uncalibrated_recording_is_uncalibrated(tmp_path: Path) -> None:
@@ -213,6 +215,16 @@ def test_the_readers_of_many_files_read_a_wdf_as_a_track_does(tmp_path: Path) ->
     labels = [str(label) for label in engine.get_file(file).frame.labels]
     entered, state, _why = resolved_calibration(summary, 0, _entered(labels, 1.05, "Pa", 2e-5))
     assert state == "calibrated"
+    # A calibration entered for other content is left out and said so; the file's own still applies. So does it
+    # under a profile of other channels: the row is with the other Pa rows, not in a lane of its own.
+    stale = _entered(labels, 1.05, "Pa", 2e-5)
+    stale["channels"][0]["sourceContentId"] = "sha256:" + "0" * 64  # type: ignore[index]
+    left_out, state, _why = resolved_calibration(summary, 0, stale)
+    assert (state, left_out is not None and left_out.source) == ("sourceChanged", "embedded")
+    assert math.isclose(levels(summary, left_out)["leq"]["Z"], expected, abs_tol=0.01)
+    other, state, why = resolved_calibration(summary, 0, _entered(["x", "y"], 1.05, "Pa", 2e-5))
+    assert state == "invalid" and why
+    assert levels(summary, other)["calibrated"] is True
     assert math.isclose(levels(summary, entered)["leq"]["Z"], expected + 20 * math.log10(1.05), abs_tol=0.01)
 
 
