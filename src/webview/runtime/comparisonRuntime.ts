@@ -1840,6 +1840,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             playable: !!result.audioSource,
             lanesHtml: buildChannelLanes(result, i),
             referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
+            otherNames: trackStore.displayOrder.filter(other => other !== trackId).map(other => trackStore.require(other).result.fileName),
         }, STR);
     }
     // ── Rendering ──

@@ -231,3 +231,27 @@ test('tracks of files named alike stay told apart: a long name keeps its end (ru
         expect(fit).toEqual({ inside: true, headCut: true });
     }
 });
+
+test('tracks of recordings named by date and time keep the date in their headers: the part where the names differ stays in sight (#943)', async ({ page }) => {
+    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    const names = ['L1_20260901_080000.wav', 'L1_20260902_080000.wav'];
+    await page.evaluate(dispatchAnalysisUpdate, names.map(name => `/m/${name}`));
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    for (const [index, name] of names.entries()) {
+        const header = page.locator('.track-row').nth(index).locator('.track-name');
+        await expect(header.locator('.track-name-full')).toHaveText(name);
+        await expect(header.locator('.track-name-tail')).toHaveText(name.slice(3, -4));
+        // The day (the 8th character of the tail, "1" or "2") is drawn inside the header and inside the tail's box: a
+        // tail too long for the header gives way at its start, never at its end.
+        const seen = await header.evaluate(el => {
+            const box = el.getBoundingClientRect(), tailBox = el.querySelector('.track-name-tail')!.getBoundingClientRect();
+            const text = el.querySelector('.track-name-tail bdi')!.firstChild!;
+            const range = document.createRange();
+            range.setStart(text, 7); range.setEnd(text, 8);
+            const day = range.getBoundingClientRect();
+            const within = (inner: DOMRect, outer: DOMRect): boolean => inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
+            return { day: range.toString(), inHeader: within(day, box), inTail: within(day, tailBox) };
+        });
+        expect(seen).toEqual({ day: String(index + 1), inHeader: true, inTail: true });
+    }
+});

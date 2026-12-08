@@ -66,7 +66,9 @@ test('track row renders header, controls and the given lanes', () => {
     assert.ok(html.startsWith('<div class="track-row" id="track-row-2" data-track-id="track-3" data-file-path="/x/a&amp;b.wav">'));
     assert.ok(html.includes('<i>chip</i>'));
     assert.ok(html.includes('<div class="track-name" data-hint="/x/a&amp;b.wav" aria-description="/x/a&amp;b.wav">a&amp;b.wav</div>'));
-    assert.ok(html.includes('<div class="track-meta">2 ch &nbsp;48 kHz</div>'));
+    // The badges follow the channels and the rate on the meta line, so the name has the title row to itself (#943).
+    assert.match(html, /<div class="track-meta">2 ch &nbsp;48 kHz <span class="calibration-badge"[^>]*>[^<]*<\/span><\/div>/u);
+    assert.ok(html.indexOf('class="calibration-badge') > html.indexOf('class="track-meta"'));
     assert.ok(html.includes('id="offset-val-2"'));
     assert.ok(html.includes('<div class="track-channel-lanes"><i>lanes</i></div>'));
     assert.ok(html.includes('aria-label="Track height"'));
@@ -77,7 +79,7 @@ test('track row renders header, controls and the given lanes', () => {
 
 test('a track row writes its sample rate as every plot writes a frequency (plotText.frequencyText)', () => {
     for (const [rate, text] of [[48000, '48 kHz'], [44100, '44.1 kHz'], [22050, '22.05 kHz'], [16000, '16 kHz'], [8000, '8 kHz']] as const) {
-        assert.ok(trackRowHtml({ ...baseRow, sampleRateHz: rate }, rowStrings).includes(`<div class="track-meta">2 ch &nbsp;${text}</div>`), text);
+        assert.ok(trackRowHtml({ ...baseRow, sampleRateHz: rate }, rowStrings).includes(`<div class="track-meta">2 ch &nbsp;${text} <span class="calibration-badge`), text);
     }
 });
 
@@ -92,7 +94,7 @@ test('track row disables transport buttons without audio', () => {
 test('mono track row appends the channel summary to the meta line', () => {
     const channel = { label: 'L', peakAbsolute: 1.5, peakLevelDb: 80, fullScale: true } as unknown as ChannelSummary;
     const html = trackRowHtml({ ...baseRow, channelCount: 1, channels: [channel] }, rowStrings);
-    assert.ok(html.includes('<div class="track-meta">1 ch &nbsp;48 kHz &nbsp; <span>Pk 80.0 dBFS</span></div>'));
+    assert.match(html, /<div class="track-meta">1 ch &nbsp;48 kHz <span class="clip-badge"[^>]*>CLIP<\/span> <span class="calibration-badge"[^>]*>FS<\/span> &nbsp; <span>Pk 80.0 dBFS<\/span><\/div>/u);
     assert.ok(html.includes('data-hint="Full scale"'));
     assert.ok(html.includes('class="clip-badge"'));
     const csv = trackRowHtml({ ...baseRow, channelCount: 1, channels: [{ ...channel, fullScale: false, clipped: null }] }, rowStrings);
@@ -124,11 +126,11 @@ test('the reference button sits in a multi-channel lane header or in a mono trac
 test('a long track name gives way in its middle: the run number stays, a hidden copy holds the whole name (#841)', () => {
     const html = trackNameHtml('L1_900rpm_run001.wav', '/m/L1_900rpm_run001.wav');
     assert.equal(html, '<div class="track-name is-split" data-hint="/m/L1_900rpm_run001.wav" aria-description="/m/L1_900rpm_run001.wav">'
-        + '<span class="track-name-head" aria-hidden="true">L1_900rpm_</span><span class="track-name-tail" aria-hidden="true">run001</span>'
+        + '<span class="track-name-head" aria-hidden="true">L1_900rpm_</span><span class="track-name-tail" aria-hidden="true"><bdi dir="ltr">run001</bdi></span>'
         + '<span class="track-name-ext" aria-hidden="true">.wav</span><span class="track-name-full">L1_900rpm_run001.wav</span></div>');
     // The cut never splits what is seen as one character: a base and its combining mark (a macOS name in NFD), an emoji.
     for (const name of ['計測_前方マイク_ガ12345.wav'.normalize('NFD'), 'L1_900rpm_🎵12345.wav', 'L1_900rpm_👍🏽12345.wav']) {
-        const parts = /<span class="track-name-head" aria-hidden="true">(.*?)<\/span><span class="track-name-tail" aria-hidden="true">(.*?)<\/span>/u.exec(trackNameHtml(name, '/m/x'))!;
+        const parts = /<span class="track-name-head" aria-hidden="true">(.*?)<\/span><span class="track-name-tail" aria-hidden="true"><bdi dir="ltr">(.*?)<\/bdi><\/span>/u.exec(trackNameHtml(name, '/m/x'))!;
         assert.ok(parts, name);
         assert.ok(!/^\p{M}/u.test(parts[2]) && !/^[\uDC00-\uDFFF]/.test(parts[2]) && !/[\uD800-\uDBFF]$/.test(parts[1]), `${name}: ${parts[1]} | ${parts[2]}`);
         assert.equal(parts[1] + parts[2] + '.wav', name);
@@ -136,4 +138,18 @@ test('a long track name gives way in its middle: the run number stays, a hidden 
     }
     // A short name is one box, as before.
     assert.equal(trackNameHtml('Rec_0012.wav', '/m/Rec_0012.wav'), '<div class="track-name" data-hint="/m/Rec_0012.wav" aria-description="/m/Rec_0012.wav">Rec_0012.wav</div>');
+});
+
+test('a header keeps as much of its name\'s end as tells it from the other tracks shown: recordings named by date and time (#943)', () => {
+    const tail = (name: string, others: string[]): string | undefined =>
+        /<span class="track-name-tail" aria-hidden="true"><bdi dir="ltr">(.*?)<\/bdi><\/span>/u.exec(trackNameHtml(name, '/m/' + name, others))?.[1];
+    // The same hour on two days: 080000 is in both, so the tail goes back to the start of the part where they differ.
+    assert.equal(tail('L1_20260901_080000.wav', ['L1_20260902_080000.wav']), '20260901_080000');
+    assert.equal(tail('L1_20260902_080000.wav', ['L1_20260901_080000.wav', 'L2_20260913_080000.wav']), '20260902_080000');
+    // Run numbers already differ in their last six characters: the tail stays as it was (#841).
+    assert.equal(tail('L1_900rpm_run001.wav', ['L1_900rpm_run002.wav']), 'run001');
+    // Another folder's file of the same name is no help to tell apart, and asks nothing more.
+    assert.equal(tail('L1_900rpm_run001.wav', ['L1_900rpm_run001.wav']), 'run001');
+    // Names that differ in their first part are drawn whole (their start is what the box keeps).
+    assert.equal(trackNameHtml('L1_20260901.wav', '/m/L1_20260901.wav', ['L2_20260901.wav']), '<div class="track-name" data-hint="/m/L1_20260901.wav" aria-description="/m/L1_20260901.wav">L1_20260901.wav</div>');
 });

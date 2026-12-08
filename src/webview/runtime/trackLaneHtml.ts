@@ -54,6 +54,8 @@ export interface TrackRowSpec {
     roleChipHtml: string;
     /** Set on mono tracks, whose one lane has no header of its own. */
     referenceButtonHtml?: string;
+    /** The file names of the other tracks shown: the header keeps as much of the name's end as tells it from them. */
+    otherNames?: readonly string[];
 }
 
 export type TrackRowStrings = Pick<UiStrings,
@@ -72,25 +74,58 @@ export function trackNameText(name: Element | null | undefined): string {
     return (name?.querySelector('.track-name-full') ?? name)?.textContent?.trim() ?? '';
 }
 
+/** A character a name's parts are joined with: a tail that grows starts after one, never inside a number or a word. */
+const NAME_SEPARATOR = /^[_\-\s.]$/u;
+
+/**
+ * How many of `stem`'s last characters its header keeps in sight. At least TRACK_NAME_TAIL (the run number); when the
+ * name of another track shown has the same end, the tail grows to the first character from the end where they differ,
+ * then back to the start of that part of the name. So `L1_20260901_080000` beside `L1_20260902_080000` keeps
+ * `20260901_080000`, not `080000`, which both have: recordings named by date and time stay told apart (#943).
+ */
+function tailLength(characters: readonly string[], others: readonly (readonly string[])[]): number {
+    let length = TRACK_NAME_TAIL;
+    for (const other of others) {
+        if (other.length === characters.length && other.every((character, index) => character === characters[index])) continue;
+        let same = 0;
+        while (same < characters.length && same < other.length && characters[characters.length - 1 - same] === other[other.length - 1 - same]) same++;
+        length = Math.max(length, same + 1);
+    }
+    if (length === TRACK_NAME_TAIL) return length;
+    let cut = Math.max(characters.length - length, 0);
+    while (cut > 0 && !NAME_SEPARATOR.test(characters[cut - 1])) cut--;
+    return characters.length - cut;
+}
+
+function stemOf(fileName: string): string {
+    const dot = fileName.lastIndexOf('.');
+    return dot > 0 ? fileName.slice(0, dot) : fileName;
+}
+
 /**
  * A track's name in its narrow header (about 60 px). A long one gives way in its middle: the head takes the ellipsis,
- * the last characters before the extension (the run number) stay, and the extension is not drawn (every track is a
- * recording; the full path is the hint). So tracks of files named alike (…run001.wav, …run002.wav) stay told apart.
+ * the last characters before the extension (the run number, or as many as tell it from `others`, the names of the
+ * other tracks shown: tailLength) stay, and the extension is not drawn (every track is a recording; the full path is
+ * the hint). So tracks of files named alike (…run001.wav, …run002.wav, …20260901_080000.wav) stay told apart. When
+ * even the tail does not fit, it gives way at its start, so its end, where names differ, stays in sight.
  * The whole name is in `.track-name-full` (read by screen readers, and by the PNG export: `trackNameText`).
  */
-export function trackNameHtml(fileName: string, filePath: string): string {
-    const dot = fileName.lastIndexOf('.');
-    const stem = dot > 0 ? fileName.slice(0, dot) : fileName;
+export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
+    const stem = stemOf(fileName);
     const extension = fileName.slice(stem.length);
     // Counted in characters as seen (graphemes), so the cut never splits a surrogate pair or a base from its
     // combining mark (a macOS name in NFD: カ + ゙): the two halves are separate boxes that would not join again.
     const characters = graphemes(stem);
-    if (characters.length <= TRACK_NAME_TAIL + 4) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
-    const cut = characters.length - TRACK_NAME_TAIL;
+    const tail = tailLength(characters, others.map(other => graphemes(stemOf(other))));
+    // A name a little longer than the run number is drawn whole; one whose tail had to grow is cut wherever it can
+    // be, since the box cuts a whole name at its end, the place where these names differ.
+    if (tail >= characters.length || (tail === TRACK_NAME_TAIL && characters.length <= tail + 4)) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
+    const cut = characters.length - tail;
     // The halves are separate boxes, which a screen reader would read with a space between (and the hidden extension
     // not at all): it reads the whole name from a visually hidden copy instead, as the folder table's name does.
+    // The tail is drawn right to left so that, cut, it loses its start; its text is isolated left to right (<bdi>).
     return '<div class="track-name is-split"' + hintAttr(filePath) + '><span class="track-name-head" aria-hidden="true">' + escapeHtml(characters.slice(0, cut).join(''))
-        + '</span><span class="track-name-tail" aria-hidden="true">' + escapeHtml(characters.slice(cut).join('')) + '</span><span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension)
+        + '</span><span class="track-name-tail" aria-hidden="true"><bdi dir="ltr">' + escapeHtml(characters.slice(cut).join('')) + '</bdi></span><span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension)
         + '</span><span class="track-name-full">' + escapeHtml(fileName) + '</span></div>';
 }
 
@@ -108,11 +143,13 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '    <div class="track-drag-handle" draggable="true" data-track-id="' + trackId + '" aria-label="' + escapeHtml(strings.ariaDragHandle) + '" data-hint="' + escapeHtml(strings.ariaDragHandle) + '">≡</div>'
         // The track's role chip (its colour without a role): the same slots as the entry table's 0–3.
         + '    ' + spec.roleChipHtml
-        + '    ' + trackNameHtml(spec.fileName, spec.filePath)
-        + (isClipped(channels) ? '    <span class="clip-badge"' + hintAttr(strings.clipBadgeTitle) + '>CLIP</span>' : '')
-        + '    ' + calibrationBadgeHtml(channels, strings)
+        + '    ' + trackNameHtml(spec.fileName, spec.filePath, spec.otherNames ?? [])
         + '  </div>'
-        + '  <div class="track-meta">' + spec.channelCount + ' ch &nbsp;' + frequencyText(spec.sampleRateHz) + monoSummary + '</div>'
+        // The badges are on the line under the name, which leaves the name the header's width less the handle and the
+        // chip: about twice the room, enough for the date of a name that holds one (#943).
+        + '  <div class="track-meta">' + spec.channelCount + ' ch &nbsp;' + frequencyText(spec.sampleRateHz)
+        + (isClipped(channels) ? ' <span class="clip-badge"' + hintAttr(strings.clipBadgeTitle) + '>CLIP</span>' : '')
+        + ' ' + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
         + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackPlay) + '"' + disabled + '>▶</button>'
         + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackStop) + '"' + disabled + '>■</button>'
