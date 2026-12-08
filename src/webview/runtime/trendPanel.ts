@@ -189,8 +189,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     /** One reading at a time: a change told while one is under way (a bulk calibration tells one per recording) is read once, after it. */
     let busy = false;
     let again: { keep: boolean } | null = null;
-    const reread = (keep = false): void => {
-        if (busy) { again = { keep: keep || (again?.keep ?? false) }; return; }
+    const reread = (keep = false, beside = false): void => {
+        // `beside`: a reading that only follows the table's narrowing has no say on the state line of one already
+        // waiting (another folder's first reading must still write its count).
+        if (busy) { again = beside && again ? again : { keep: keep || (again?.keep ?? false) }; return; }
         busy = true;
         void read(keep).catch(fail).finally(() => {
             busy = false;
@@ -283,7 +285,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         },
         narrowedChanged() {
             // During an update the table is read when it ends, narrowed as the table is then.
-            if (open && !updating) reread(true);
+            if (open && !updating) reread(true, true);
         },
         themeChanged() {
             showLegend(legendOf);

@@ -1333,7 +1333,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** Set once the trend view exists (below): the folder table tells it when its filters leave other files. */
     let trendNarrowed: (() => void) | undefined;
     const entryScreen = createEntryScreen({
-        narrowedChanged: () => trendNarrowed?.(),
+        // Not in the Web version, which has no trend view: the table then never works its narrowing out.
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.() }),
         document,
         figures,
         window,

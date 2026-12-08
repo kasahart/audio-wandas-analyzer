@@ -202,7 +202,7 @@ export interface EntryScreen {
     /** What the table is narrowed to, for the report. */
     selection(): { value: string; group: string; filters: string[]; excluded: number };
     /**
-     * The files left by the table's filters and exclusions, whichever list is shown, and the channels (from 0) left
+     * The files left by the table's filters, exclusions and 「トラックのみ」, whichever list is shown, and the channels (from 0) left
      * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these.
      */
     narrowed(): Array<{ file: string; channels?: number[] }> | null;
@@ -590,13 +590,18 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (tracks.pending) { const adding = chosen.mode === 'all' ? notShown(listedFiles()) : []; tracks.pending = adding.length ? adding : null; }
         render();
         tellCompare();
-        const now = JSON.stringify(narrowed());
-        if (now !== narrowedTold) { narrowedTold = now; deps.narrowedChanged?.(); }
+        // Only for a screen that follows the narrowing (the trend view, where the host keeps a summary).
+        if (deps.narrowedChanged) {
+            const now = JSON.stringify(narrowed());
+            if (now !== narrowedTold) { narrowedTold = now; deps.narrowedChanged(); }
+        }
     }
     let narrowedTold = 'null';
     function narrowed(): Array<{ file: string; channels?: number[] }> | null {
-        if (!chosen.filters.length && !excluded.size) return null;
-        const left = visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded });
+        if (!chosen.filters.length && !excluded.size && !chosen.tracksOnly) return null;
+        // As the table's own list (rebuild), in no order: the filters, the exclusions and 「トラックのみ」.
+        const onTracks = chosen.tracksOnly ? shownFiles() : null;
+        const left = filteredRows({ rows, filters: chosen.filters, excluded }).filter(row => !onTracks || onTracks.has(row.filePath));
         if (left.length === rows.length) return null;
         // A row is a channel of its file where the file's channels are known; else the one row is the whole file.
         const files = new Map<string, { all: number; channels: number[] }>();

@@ -247,3 +247,17 @@ test('the trend is of the files the folder table is narrowed to: it says to how 
     assert.deepEqual(closed.asked, []);
     closed.trend.dispose();
 });
+
+test('another folder opened during a reading, then its table\'s narrowing changed, still writes the new folder\'s count', async () => {
+    let files: Array<{ file: string }> | null = [{ file: '/d/a.wav' }];
+    const p = panel(() => files);
+    p.click('entry-trend');
+    // The first reading is under way: another folder is listed, and the old folder's filters go with it.
+    p.trend.refresh(true);
+    files = null;
+    p.trend.narrowedChanged();
+    await p.answer({ plan, trend: NO_TREND });
+    await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
+    assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)', `${FIX}: reread — a narrowing's reading does not take the state line from a reading already waiting`);
+    p.trend.dispose();
+});
