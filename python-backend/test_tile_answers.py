@@ -51,6 +51,7 @@ def test_a_recording_that_is_no_track_is_answered_through_the_command(service: A
     answers = dict(dispatch(validate_request(command), service))
     assert result_violation("tile-answers", {"requestId": "r", **answers}) is None
     assert (answers["channelIndex"], answers["channelCount"]) == (1, 2)
+    assert answers["calibrated"] is False
     assert isinstance(STORE.get(str(answers["image"])), ImageData)
     assert EXTENTS.has(str(answers["imageExtent"]))
 

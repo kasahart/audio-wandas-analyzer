@@ -44,6 +44,8 @@ class TileAnswersResult(TypedDict):
     level: LevelWords
     #: The unit the samples are in.
     unit: str
+    #: Whether the channel is calibrated (R4: the figure's axis says when it is not).
+    calibrated: bool
     image: NotRequired[str]
     #: The key of the extent of the channel's whole STFT levels: what the other tiles share their colour range with
     #: (the spec's ``scaleWith``).

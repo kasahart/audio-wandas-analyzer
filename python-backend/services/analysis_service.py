@@ -765,6 +765,7 @@ class AnalysisService:
             "channelCount": channel_count,
             "level": {"unit": unit, "ref": ref, "label": label},
             "unit": str(getattr(frame.channels[channel], "unit", "") or ""),
+            "calibrated": channel < len(resolved.channels) and resolved.channels[channel].status == "calibrated",
             "sampleRateHz": rate,
             "durationSeconds": count / rate,
             "windowSize": n_fft,

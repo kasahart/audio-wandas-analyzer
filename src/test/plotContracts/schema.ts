@@ -77,13 +77,14 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'TrackAnswersResult.durationSeconds': 'the recording the kept answers are of; no row of the table shows it',
     'TrackAnswersResult.windowSize': 'the STFT the kept levels are of; no row of the table shows it',
     'TrackAnswersResult.hopSize': 'the STFT the kept levels are of; no row of the table shows it',
-    // A recording's tile picture kept by key (issue 962): the tile view that draws it is not on screen yet.
-    'TileAnswersResult.channelIndex': 'which channel the kept tile picture is of; no screen reads it yet (#962 part 3)',
-    'TileAnswersResult.channelCount': 'how many channels the recording has; no screen reads it yet (#962 part 3)',
-    'TileAnswersResult.sampleRateHz': 'the recording the kept tile picture is of; no screen reads it yet (#962 part 3)',
-    'TileAnswersResult.durationSeconds': 'the recording the kept tile picture is of; no screen reads it yet (#962 part 3)',
-    'TileAnswersResult.windowSize': 'the STFT the kept levels are of; no screen reads it yet (#962 part 3)',
-    'TileAnswersResult.hopSize': 'the STFT the kept levels are of; no screen reads it yet (#962 part 3)',
+    // A recording's tile picture kept by key (issue 962): the tile view (tilePanel.ts) draws the picture through the
+    // figure service and writes none of these as a value.
+    'TileAnswersResult.channelIndex': 'which channel the kept tile picture is of; the tile view draws the kept picture by key and shows no value of this',
+    'TileAnswersResult.channelCount': 'how many channels the recording has; the tile view draws the kept picture by key and shows no value of this',
+    'TileAnswersResult.sampleRateHz': 'the recording the kept tile picture is of; the tile view draws the kept picture by key and shows no value of this',
+    'TileAnswersResult.durationSeconds': 'the recording the kept tile picture is of; the tile view draws the kept picture by key and shows no value of this',
+    'TileAnswersResult.windowSize': 'the STFT the kept levels are of; the tile view draws the kept picture by key and shows no value of this',
+    'TileAnswersResult.hopSize': 'the STFT the kept levels are of; the tile view draws the kept picture by key and shows no value of this',
     'PairAnswersResponse.channelIndex':'which request or recording an answer belongs to; not shown',
     'PairAnswersResponse.analysisRevision': 'the analysis revision an answer is of, so a stale answer is dropped; not shown',
     'PairAnswersResponse.startSeconds': ['pair-view.summary'],

@@ -10,7 +10,7 @@ export const entryTable: ChartContract = {
     rows: [
         {
             id: 'entry-table.cells', value: 'summary', what: '表の値の列（CSV の数の列）と、ファイルの情報の列（長さ、標本化周波数、校正）',
-            computedIn: ['src/webview/runtime/entryTableHtml.ts:formatValue', 'src/webview/runtime/entryTableHtml.ts:datasetRowsHtml', 'src/webview/runtime/entryTableHtml.ts:infoCell', 'src/webview/runtime/entryRuntime.ts:rowInfo', 'src/webview/runtime/entryRuntime.ts:formatColumn'],
+            computedIn: ['src/webview/runtime/entryTableHtml.ts:formatValue', 'src/webview/runtime/entryTableHtml.ts:datasetRowsHtml', 'src/webview/runtime/entryTableHtml.ts:infoCell', 'src/webview/runtime/entryRuntime.ts:rowInfo', 'src/webview/runtime/entryRuntime.ts:tileRows', 'src/webview/runtime/entryRuntime.ts:formatColumn'],
             from: 'input', trace: '利用者が選んだ CSV のセルと、ファイルのヘッダが言う長さ・標本化周波数・ホストが言う校正。読むだけで、計算しない（解析の値の列は無い）。',
             tests: [
                 t('src/test/datasetTable.test.ts', 'rows are a recording and its channel; CSV attributes and the file\'s own information follow every channel'),

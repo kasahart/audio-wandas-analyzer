@@ -93,6 +93,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'configure-calibration',
     'entry-calibrate-all',
     'entry-trend',
+    'entry-view-table',
+    'entry-view-tiles',
     'trend-update',
     'trend-stop',
     'reanalyze-changed',
@@ -450,6 +452,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Show the levels of the folder\'s recordings over the time each was made, from the folder\'s summary table (updated only on its button, with counts and an estimate first; stoppable)',
         entryPoints: ['selection-toolbar'],
         triggers: ['entry-trend', 'trend-update', 'trend-stop'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'tiles',
+        label: 'Show the folder table\'s recordings as small spectrograms, in the table\'s order and under its filters (only the tiles on screen are drawn)',
+        entryPoints: ['selection-toolbar'],
+        triggers: ['entry-view-table', 'entry-view-tiles'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

@@ -512,6 +512,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "channelCount",
                 "level",
                 "unit",
+                "calibrated",
                 "sampleRateHz",
                 "durationSeconds",
                 "windowSize",
@@ -535,6 +536,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "unit": {
                     "type": "string"
+                },
+                "calibrated": {
+                    "type": "boolean"
                 },
                 "image": {
                     "type": "string"
@@ -4288,6 +4292,7 @@ export interface TileAnswersResult {
     channelCount: number;
     level: FigureLevel;
     unit: string;
+    calibrated: boolean;
     image?: string;
     imageExtent?: string;
     sampleRateHz: number;

@@ -311,6 +311,17 @@ export interface FigureOptions {
      */
     acrossAxis?: boolean;
     /**
+     * false: a lane's axis up is neither ticked nor named at its left. For Figures side by side on one axis up that
+     * the screen's first of a row draws for all of them (the folder table's tiles).
+     */
+    upAxis?: boolean;
+    /**
+     * false: an image lane has no colour bar beside it, and no room for one. For Figures whose images share one
+     * colour range that the screen says once for all of them (the folder table's tiles). The range itself is still
+     * the picture's (`inspect().lanes[].range.colour`).
+     */
+    colourBar?: boolean;
+    /**
      * Where the screen's own axis across has its ticks, as fractions (0–1) of the plot's width: a faint line is drawn
      * down every lane at each, lines and images alike (a row of a screen whose rows share one time ruler; with
      * `acrossAxis` false the Figure has no ticks across of its own).
@@ -692,7 +703,7 @@ export function createFigure(options: FigureOptions): Figure {
     /** The room right of the plots: an image lane's colour bar takes its own (of every lane: they share the axis across). */
     const laneGap = options.laneGap ?? LANE_GAP;
     const margin = { ...MARGIN, ...options.margin };
-    const rightRoom = (): number => margin.right + (spec?.lanes.some(lane => lane.kind === 'image') ? COLOUR_BAR_ROOM : 0);
+    const rightRoom = (): number => margin.right + (options.colourBar !== false && spec?.lanes.some(lane => lane.kind === 'image') ? COLOUR_BAR_ROOM : 0);
     const plotWidth = (): number => Math.max(1, size.width - margin.left - rightRoom());
     /** Each lane's frame, by the lanes' ids in order (a picture's, or the spec's before its picture comes). */
     const frames = (picture: { lanes: ReadonlyArray<{ id: string }> }): Map<string, { left: number; top: number; width: number; height: number }> => {
@@ -1411,18 +1422,20 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.fillStyle = GRID_COLOUR;
                 for (const px of gridOf(frame)) ctx.fillRect(px, frame.top, 1, frame.height);
                 ctx.restore();
-                paintColourBar(ctx, frame, lane.image.colour, paletteOf(viewed.lane));
-                const bar = colourBarBox(frame);
-                ctx.fillStyle = '#888';
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'middle';
-                for (const tick of lane.image.colourTicks) ctx.fillText(tick.text, bar.left + bar.width + 4, tick.px);
-                ctx.save();
-                ctx.translate(bar.left + bar.width + COLOUR_BAR.labels + COLOUR_BAR.name / 2, frame.top + frame.height / 2);
-                ctx.rotate(-Math.PI / 2);
-                ctx.textAlign = 'center';
-                drawName(ctx, lane.image.colourName, 0, -5, frame.height, 1);
-                ctx.restore();
+                if (options.colourBar !== false) {
+                    paintColourBar(ctx, frame, lane.image.colour, paletteOf(viewed.lane));
+                    const bar = colourBarBox(frame);
+                    ctx.fillStyle = '#888';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    for (const tick of lane.image.colourTicks) ctx.fillText(tick.text, bar.left + bar.width + 4, tick.px);
+                    ctx.save();
+                    ctx.translate(bar.left + bar.width + COLOUR_BAR.labels + COLOUR_BAR.name / 2, frame.top + frame.height / 2);
+                    ctx.rotate(-Math.PI / 2);
+                    ctx.textAlign = 'center';
+                    drawName(ctx, lane.image.colourName, 0, -5, frame.height, 1);
+                    ctx.restore();
+                }
                 // Whose image the lane is (images are a lane each, never overlaid): its recording's name in the corner, with its colour.
                 const title = options.laneLabel?.(lane.id);
                 if (title) {
@@ -1437,7 +1450,7 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             // (A name at the lane's end is kept in the canvas and out of the next lane: tickNameAt.)
-            for (const tick of lane.yTicks) if (tick.text) ctx.fillText(tick.text, frame.left - 4, tickNameAt(tick.px, frame, seen.lanes[index - 1]?.frame, seen.lanes[index + 1]?.frame, size.height));
+            if (options.upAxis !== false) for (const tick of lane.yTicks) if (tick.text) ctx.fillText(tick.text, frame.left - 4, tickNameAt(tick.px, frame, seen.lanes[index - 1]?.frame, seen.lanes[index + 1]?.frame, size.height));
             if (index === seen.lanes.length - 1 && options.acrossAxis !== false) {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'top';
@@ -1458,13 +1471,15 @@ export function createFigure(options: FigureOptions): Figure {
                 // Its name fitted to the room across the plot (R4: never drawn outside the canvas).
                 drawName(ctx, lane.axisNames.x, frame.left + frame.width / 2, frame.top + frame.height + 16, Math.min(frame.width, size.width - 4), 1);
             }
-            ctx.save();
-            ctx.translate(12, frame.top + frame.height / 2);
-            ctx.rotate(-Math.PI / 2);
-            ctx.textAlign = 'center';
-            // Up the lane, fitted to its height (two lines where it is short).
-            drawName(ctx, lane.axisNames.y, 0, -5, frame.height, 2);
-            ctx.restore();
+            if (options.upAxis !== false) {
+                ctx.save();
+                ctx.translate(12, frame.top + frame.height / 2);
+                ctx.rotate(-Math.PI / 2);
+                ctx.textAlign = 'center';
+                // Up the lane, fitted to its height (two lines where it is short).
+                drawName(ctx, lane.axisNames.y, 0, -5, frame.height, 2);
+                ctx.restore();
+            }
             // Whose distribution a bins lane is: its group's name and its n (the picture's count), above its frame
             // (in the room between two lanes, so it covers no bar).
             if (lane.bins && lane.tag) {

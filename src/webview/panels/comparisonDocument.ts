@@ -249,11 +249,33 @@ export function renderComparisonStyles(): string {
         .entry-trend-legend-item { white-space: nowrap; }
         .entry-trend-legend:empty { display: none; }
         .entry-trend-legend-mark { display: inline-block; width: 18px; margin-right: 4px; vertical-align: middle; border-top: 2px solid currentColor; }
+        .entry-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
+        /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
+        .entry-view-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+        .entry-view-switch { display: inline-flex; }
+        .entry-screen .entry-view-switch button { border-radius: 0; }
+        .entry-screen .entry-view-switch button:first-child { border-radius: 4px 0 0 4px; }
+        .entry-screen .entry-view-switch button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--accent, #3b82f6); color: #fff; border-color: transparent; }
+        .entry-screen.is-tiles .entry-table-wrap { display: none; }
+        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 8px 10px; }
+        .entry-tiles[hidden] { display: none; }
+        .entry-tiles-inner { position: relative; }
+        .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
+        .entry-tiles-empty[hidden] { display: none; }
+        .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
+        .entry-tile-figure { position: relative; }
+        .entry-tile-note { position: absolute; top: 0; right: 0; height: 110px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 11px; border: 1px dashed var(--line); box-sizing: border-box; }
+        .entry-tile-note[hidden] { display: none; }
+        .entry-tile-caption { display: flex; gap: 6px; height: 20px; line-height: 20px; font-size: 11px; white-space: nowrap; border-bottom: 2px solid transparent; }
+        .entry-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .entry-tile-value { color: var(--muted); }
+        .entry-tile.is-picked .entry-tile-caption { border-bottom-color: var(--text); font-weight: 600; }
         /* In a narrow window the distribution goes below the table, so the table keeps its value column in sight. */
         @media (max-width: 960px) {
             .entry-screen.is-max .entry-body { flex-direction: column; }
-            .entry-screen.is-max .entry-table-wrap { flex: 1 1 0; min-height: 120px; }
+            .entry-screen.is-max .entry-main { flex: 1 1 0; min-height: 120px; }
             .entry-screen.is-max .entry-side { width: auto; height: 300px; border-left: 0; border-top: 1px solid var(--line); flex-direction: row; }
             .entry-screen.is-max .entry-side > * { flex: 1 1 0; min-width: 0; }
         }
