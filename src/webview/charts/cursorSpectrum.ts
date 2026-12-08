@@ -69,6 +69,12 @@ export interface HarmonicsClick {
     readonly log: boolean;
     /** The frequencies of the peak marks on the line clicked (the figure service's guide lines of it). */
     readonly peaks: readonly number[];
+    /**
+     * The peak marks of every line of the lane clicked. Off every point the line read is the one nearest the pointer
+     * in height, which on the lower part of a peak's side is another line's floor: the mark beside the click across
+     * says whose peak was clicked.
+     */
+    readonly marks: ReadonlyArray<{ readonly line: string; readonly at: number }>;
 }
 
 /**
@@ -92,8 +98,11 @@ export const harmonicsAfterClick = (now: CursorHarmonics | null, click: Harmonic
     const nearest = click.peaks.reduce<number | null>((best, peak) => (best === null || apart(click.x, peak) < apart(click.x, best) ? peak : best), null);
     const beside = nearest !== null && apart(click.x, nearest) <= HARMONICS_CLICK_REACH ? nearest : null;
     // Off every point: only a peak mark beside the click across is clicked (the steep side of a peak is a long way
-    // from its points, yet on the line). Elsewhere it is the plot's empty part.
-    if (!click.near) return beside !== null ? { line: click.line, at: beside } : now;
+    // from its points, yet on the line), whichever line of the lane it is on. Elsewhere it is the plot's empty part.
+    if (!click.near) {
+        const mark = click.marks.reduce<{ line: string; at: number } | null>((best, item) => (best === null || apart(click.x, item.at) < apart(click.x, best.at) ? item : best), null);
+        return mark !== null && apart(click.x, mark.at) <= HARMONICS_CLICK_REACH ? { line: mark.line, at: mark.at } : now;
+    }
     return { line: click.line, at: beside ?? click.x };
 };
 
