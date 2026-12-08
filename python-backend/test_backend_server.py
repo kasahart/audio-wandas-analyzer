@@ -2247,3 +2247,27 @@ def test_a_summary_update_s_progress_runs_while_an_analysis_holds_the_only_analy
     assert replies["live"].get("ran") is True, (
         "Fix: backend_server.main runs summary-* steps on a worker of their own (summary)"
     )
+
+
+def test_a_summary_update_started_through_the_server_is_a_result_not_a_failure(monkeypatch, capsys, tmp_path):
+    # The real builds through main: the reply line is the result's keys beside requestId, so a key named "error" in
+    # the result made the host read every successful start as a failed request (issue #937).
+    root = tmp_path / "rec"
+    root.mkdir()
+    sf.write(root / "a.wav", np.zeros(800), 8000)
+    request = {
+        "cmd": "summary-start",
+        "requestId": "start",
+        "indexPath": str(tmp_path / "index.sqlite"),
+        "root": str(root),
+        "files": ["a.wav"],
+        "jobs": 1,
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request) + "\n"))
+
+    main(object(), workers=1, drain=True)  # type: ignore[arg-type]
+
+    reply = {reply["requestId"]: reply for reply in _replies(capsys.readouterr().out)}["start"]
+    assert "error" not in reply, "Fix: a successful reply carries no `error`, the key that marks a failed request"
+    assert (reply["total"], reply["failure"]) == (1, "")
+    assert result_violation("summary-start", reply) is None

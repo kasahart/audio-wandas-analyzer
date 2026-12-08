@@ -9,7 +9,9 @@ from jsonschema import Draft202012Validator
 
 from transport import protocol_schema
 from transport.protocol_schema import (
+    COMMANDS,
     DEFINITIONS,
+    RESERVED_RESULT_KEYS,
     dump_schema,
     first_violation,
     payload_violation,
@@ -143,6 +145,16 @@ def test_every_listed_object_rejects_unknown_keys() -> None:
     wav = {"requestId": "r", "wavBase64": "", "sampleRate": 8000}
     assert result_violation("export-wav-loop", wav) is None
     assert result_violation("export-wav-loop", {**wav, "cmd": "export-wav-loop"}) == "cmd"
+
+
+def test_no_result_has_a_field_named_as_a_reply_s_envelope_or_failure() -> None:
+    # A result travels beside requestId in one object, and the host takes ``error`` as a failed request and ``type``
+    # as a notification: the summary status's ``error: ""`` failed every summary update (issue #937).
+    clashes = {
+        command: sorted(RESERVED_RESULT_KEYS & set(DEFINITIONS[names["result"]].get("properties", {})))
+        for command, names in COMMANDS.items()
+    }
+    assert {command: keys for command, keys in clashes.items() if keys} == {}
 
 
 def _without_envelope(message: object, keys: frozenset[str]) -> object:

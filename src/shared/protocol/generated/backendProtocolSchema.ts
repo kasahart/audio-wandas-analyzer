@@ -3326,7 +3326,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "failed",
                 "running",
                 "stopped",
-                "error"
+                "failure"
             ],
             "properties": {
                 "buildId": {
@@ -3350,7 +3350,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "stopped": {
                     "type": "boolean"
                 },
-                "error": {
+                "failure": {
                     "type": "string"
                 }
             },
@@ -4744,7 +4744,7 @@ export interface SummaryStatusResult {
     failed: number;
     running: boolean;
     stopped: boolean;
-    error: string;
+    failure: string;
 }
 
 export interface SummaryRowsPayload {

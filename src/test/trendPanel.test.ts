@@ -74,7 +74,7 @@ function panel() {
     return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
-const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
+const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, failure: '' };
 
 test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {
     const p = panel();

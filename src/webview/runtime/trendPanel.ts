@@ -207,10 +207,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         const was = updating;
         updating = false;
         showButtons();
-        if (build.error) say(build.error);
+        if (build.failure) say(build.failure);
         else if (build.stopped) say(fillTemplate(strings.trendStopped, { done: build.done, total: build.total }));
         // What the update wrote is drawn; the state line keeps an update's own last word (an error, where it stopped).
-        if (was || build.error || build.stopped) reread(!!build.error || build.stopped);
+        if (was || build.failure || build.stopped) reread(!!build.failure || build.stopped);
     };
 
     const setOpen = (next: boolean): void => {
