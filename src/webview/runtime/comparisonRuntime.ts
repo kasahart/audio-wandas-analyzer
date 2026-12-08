@@ -45,7 +45,7 @@ import { domSnapshotBase, latestSpectrogramSnapshot, shellSnapshot } from './tes
 import { buildTrackSnapshot } from './comparisonSnapshot';
 import { syncCanvasSize } from './canvasSizing';
 import { trackRowFigureId } from './trackCanvasIds';
-import { channelLaneHtml, trackNameText, trackRowHtml } from './trackLaneHtml';
+import { channelLaneHtml, trackNameHtml, trackNameText, trackRowHtml } from './trackLaneHtml';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotHit, type PlotWindow } from './plotInteraction';
 import { plotUnderPointer } from './trackPointerEvents';
 import { attachHoverHints, createHintFooter, createTaskStatus, setHint, attachFocusHint } from './hintFooter';
@@ -1849,8 +1849,20 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             playable: !!result.audioSource,
             lanesHtml: buildChannelLanes(result, i),
             referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
-            otherNames: trackStore.displayOrder.filter(other => other !== trackId).map(other => trackStore.require(other).result.fileName),
+            otherNames: otherTrackNames(trackId),
         }, STR);
+    }
+    /** The file names of the tracks shown besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
+    function otherTrackNames(trackId: TrackId): string[] {
+        return trackStore.displayOrder.filter(other => other !== trackId).map(other => trackStore.require(other).result.fileName);
+    }
+    /** Each header's name drawn again against the tracks shown now (a track taken off may have been what one differed from). */
+    function refreshTrackNames(): void {
+        trackStore.displayOrder.forEach(trackId => {
+            const { protocolIndex, result } = trackStore.require(trackId);
+            const name = document.querySelector('#track-row-' + protocolIndex + ' .track-title-row .track-name');
+            if (name) name.outerHTML = trackNameHtml(result.fileName, result.filePath, otherTrackNames(trackId));
+        });
     }
     // ── Rendering ──
     /** Each track whose file changed after it was analysed shows its "analyse again" button; the others hide it. */
@@ -3333,6 +3345,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const pos = trackStore.displayOrder.indexOf(trackId);
         const n = pos !== -1 ? pos + 1 : idx + 1;
         trackStore.remove(trackId);
+        refreshTrackNames();
         messaging.releaseSource(record.result.filePath);
         // Off the track view is off the entry table's tracks and slots too.
         selection.remove(record.result.filePath);

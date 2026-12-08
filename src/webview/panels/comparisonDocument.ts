@@ -879,11 +879,10 @@ export function renderComparisonStyles(): string {
         #directory-selection-layout.sidebar-collapsed #selection-sidebar-rail { display: flex; }
         .track-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
         .track-title-row .track-name { flex: 1 1 auto; min-width: 0; }
-        /* A long name gives way in its middle (trackNameHtml): the head takes the ellipsis, the run number stays, the extension is not drawn. */
+        /* A long name is drawn as runs (trackNameHtml): the kept parts (the run number, the parts where the names of the tracks shown differ: #943) never give way; the runs between take the ellipsis; the extension is not drawn. */
         .track-name.is-split { display: flex; }
-        .track-name-head { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; flex-shrink: 1000; }
-        /* The tail gives way only once the head is down to its ellipsis, and then at its end: a grown tail starts where the names of the tracks shown differ (#943). */
-        .track-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .track-name-gap { flex: 0 1 auto; min-width: 1em; overflow: hidden; text-overflow: ellipsis; }
+        .track-name-keep { flex: none; }
         .track-meta .clip-badge, .track-meta .calibration-badge { vertical-align: middle; }
         .track-name-ext { display: none; }
         .track-name-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

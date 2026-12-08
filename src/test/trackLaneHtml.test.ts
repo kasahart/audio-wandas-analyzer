@@ -123,43 +123,64 @@ test('the reference button sits in a multi-channel lane header or in a mono trac
     assert.ok(!trackRowHtml(baseRow, rowStrings).includes('set-pair-reference'));
 });
 
+/** The runs a name is drawn as: a kept part as it is, a run that gives way as …; a name drawn whole as it is. */
+function drawnParts(html: string): string[] {
+    if (!html.includes('is-split')) return [/>([^<]*)<\/div>$/u.exec(html)![1]];
+    return Array.from(html.matchAll(/<span class="track-name-(keep|gap)" aria-hidden="true">(.*?)<\/span>/gu), match => match[1] === 'keep' ? match[2] : '…' + match[2]);
+}
+
 test('a long track name gives way in its middle: the run number stays, a hidden copy holds the whole name (#841)', () => {
     const html = trackNameHtml('L1_900rpm_run001.wav', '/m/L1_900rpm_run001.wav');
     assert.equal(html, '<div class="track-name is-split" data-hint="/m/L1_900rpm_run001.wav" aria-description="/m/L1_900rpm_run001.wav">'
-        + '<span class="track-name-head" aria-hidden="true">L1_900rpm_</span><span class="track-name-tail" aria-hidden="true">run001</span>'
+        + '<span class="track-name-gap" aria-hidden="true">L1_900rpm_</span><span class="track-name-keep" aria-hidden="true">run001</span>'
         + '<span class="track-name-ext" aria-hidden="true">.wav</span><span class="track-name-full">L1_900rpm_run001.wav</span></div>');
     // The cut never splits what is seen as one character: a base and its combining mark (a macOS name in NFD), an emoji.
     for (const name of ['計測_前方マイク_ガ12345.wav'.normalize('NFD'), 'L1_900rpm_🎵12345.wav', 'L1_900rpm_👍🏽12345.wav']) {
-        const parts = /<span class="track-name-head" aria-hidden="true">(.*?)<\/span><span class="track-name-tail" aria-hidden="true">(.*?)<\/span>/u.exec(trackNameHtml(name, '/m/x'))!;
-        assert.ok(parts, name);
-        assert.ok(!/^\p{M}/u.test(parts[2]) && !/^[\uDC00-\uDFFF]/.test(parts[2]) && !/[\uD800-\uDBFF]$/.test(parts[1]), `${name}: ${parts[1]} | ${parts[2]}`);
-        assert.equal(parts[1] + parts[2] + '.wav', name);
-        assert.equal(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(parts[2])).length, 6);
+        const parts = drawnParts(trackNameHtml(name, '/m/x'));
+        assert.equal(parts.length, 2, name);
+        assert.ok(!/^\p{M}/u.test(parts[1]) && !/^[\uDC00-\uDFFF]/.test(parts[1]) && !/[\uD800-\uDBFF]$/.test(parts[0]), `${name}: ${parts.join(' | ')}`);
+        assert.equal(parts.join('').slice(1) + '.wav', name);
+        assert.equal(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(parts[1])).length, 6);
     }
     // A short name is one box, as before.
     assert.equal(trackNameHtml('Rec_0012.wav', '/m/Rec_0012.wav'), '<div class="track-name" data-hint="/m/Rec_0012.wav" aria-description="/m/Rec_0012.wav">Rec_0012.wav</div>');
 });
 
-test('a header keeps the part of its name that tells it from the other tracks shown: recordings named by date and time (#943)', () => {
-    const tail = (name: string, others: string[]): string | undefined =>
-        /<span class="track-name-tail" aria-hidden="true">(.*?)<\/span>/u.exec(trackNameHtml(name, '/m/' + name, others))?.[1];
-    // The same hour on two days: 080000 is in both, so the tail starts at the part where they differ.
-    assert.equal(tail('L1_20260901_080000.wav', ['L1_20260902_080000.wav']), '20260901_080000');
-    // Two months, or a part after the time that every name has: the difference is at the tail's start, which stays.
-    assert.equal(tail('L1_20260801_080000_ch1.wav', ['L1_20260901_080000_ch1.wav']), '20260801_080000_ch1');
-    // Run numbers already differ in their last six characters: the tail stays as it was (#841).
-    assert.equal(tail('L1_900rpm_run001.wav', ['L1_900rpm_run002.wav']), 'run001');
-    // Another folder's file of the same name asks nothing more.
-    assert.equal(tail('L1_900rpm_run001.wav', ['L1_900rpm_run001.wav']), 'run001');
-    // Names that differ only in their first characters are told by the head, which keeps them: two lines by two runs
-    // keep the run number (a cut at the start would draw every name whole and cut the run number off its end).
-    const runs = ['L1_900rpm_microphone_front_run001.wav', 'L1_900rpm_microphone_front_run002.wav', 'L2_900rpm_microphone_front_run001.wav', 'L2_900rpm_microphone_front_run002.wav'];
-    assert.deepEqual(runs.map(name => tail(name, runs.filter(other => other !== name))), ['run001', 'run002', 'run001', 'run002']);
-    const days = ['L1_20260901_080000.wav', 'L1_20260902_080000.wav', 'L2_20260901_080000.wav', 'L2_20260902_080000.wav'];
-    assert.deepEqual(days.map(name => tail(name, days.filter(other => other !== name))), ['20260901_080000', '20260902_080000', '20260901_080000', '20260902_080000']);
-    // A name with no separator near the difference keeps a few characters before it, never the whole name.
-    assert.equal(tail('MicFrontLeft20260901080000.wav', ['MicFrontLeft20260902080000.wav']), '60901080000');
-    // The grown tail is counted in graphemes too: a cut never splits a base from its combining mark.
-    const nfd = ['計測_ガ_20260901_080000.wav'.normalize('NFD'), '計測_ガ_20260902_080000.wav'.normalize('NFD')];
-    assert.equal(tail(nfd[0], [nfd[1]]), '20260901_080000');
+test('a header keeps every part of its name that tells it from the other tracks shown: recordings named by date and time (#943)', () => {
+    // Each name of a set, drawn beside the others: kept parts as they are, the runs that give way as ….
+    const drawn = (names: string[]): string[] => names.map(name =>
+        drawnParts(trackNameHtml(name, '/m/' + name, names.filter(other => other !== name))).map(part => part.startsWith('…') ? '…' : part).join(''));
+    // The same hour on two days: 080000 is in both, so the day is what stays (with its month).
+    assert.deepEqual(drawn(['L1_200901_080000.wav', 'L1_200902_080000.wav']), ['…0901…', '…0902…']);
+    // Two months, with a part after the time that both have.
+    assert.deepEqual(drawn(['L1_200801_080000_ch1.wav', 'L1_200901_080000_ch1.wav']), ['…0801…', '…0901…']);
+    // Run numbers: the run number, as alone (#841); another folder's file of the same name asks nothing more.
+    assert.deepEqual(drawn(['L1_900rpm_run001.wav', 'L1_900rpm_run002.wav']), ['…run001', '…run002']);
+    assert.deepEqual(drawn(['L1_900rpm_run001.wav', 'L1_900rpm_run001.wav']), ['…run001', '…run001']);
+    // Two ways a set differs: both stay, whether the first one is at the very start (L1, L2) or further in (Mic1,
+    // Mic2), a word (Front, Rear), or the date beside the run number.
+    assert.deepEqual(drawn(['L1_900rpm_microphone_front_run001.wav', 'L1_900rpm_microphone_front_run002.wav', 'L2_900rpm_microphone_front_run001.wav', 'L2_900rpm_microphone_front_run002.wav']),
+        ['L1…run001', 'L1…run002', 'L2…run001', 'L2…run002']);
+    assert.deepEqual(drawn(['L1_200901_080000.wav', 'L1_200902_080000.wav', 'L2_200901_080000.wav', 'L2_200902_080000.wav']),
+        ['L1…0901…', 'L1…0902…', 'L2…0901…', 'L2…0902…']);
+    assert.deepEqual(drawn(['Mic1_900rpm_microphone_front_run001.wav', 'Mic1_900rpm_microphone_front_run002.wav', 'Mic2_900rpm_microphone_front_run001.wav', 'Mic2_900rpm_microphone_front_run002.wav']),
+        ['Mic1…run001', 'Mic1…run002', 'Mic2…run001', 'Mic2…run002']);
+    assert.deepEqual(drawn(['Front_200901_080000.wav', 'Front_200902_080000.wav', 'Rear_200901_080000.wav', 'Rear_200902_080000.wav']),
+        ['Front…0901…', 'Front…0902…', 'Rear…0901…', 'Rear…0902…']);
+    assert.deepEqual(drawn(['L1_200901_080000_run001.wav', 'L1_200901_080000_run002.wav', 'L1_200902_080000_run001.wav', 'L1_200902_080000_run002.wav']),
+        ['…0901…run001', '…0901…run002', '…0902…run001', '…0902…run002']);
+    // A name with no separator near the difference keeps a few characters around it, never the whole name.
+    assert.deepEqual(drawn(['MicFrontLeft200901080000.wav', 'MicFrontLeft200902080000.wav']), ['…901080…', '…902080…']);
+    // Counted in graphemes: a kept part (two characters before the difference in a long word) that starts at a base
+    // with its combining mark (NFD) keeps them together.
+    const nfd = ['ガガガガガガガガガガ1.wav'.normalize('NFD'), 'ガガガガガガガガガガ2.wav'.normalize('NFD')];
+    for (const name of nfd) {
+        const parts = drawnParts(trackNameHtml(name, '/m/x', nfd.filter(other => other !== name)));
+        assert.equal(parts.length, 2, parts.join(' | '));
+        assert.ok(!/^\p{M}/u.test(parts[1]), parts.join(' | '));
+        assert.equal(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(parts[1])).length, 3);
+        assert.equal(parts.join('').slice(1) + '.wav', name);
+    }
+    // A difference in the year keeps the year's last digit with the month and day.
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20270901_080000.wav']), ['…60901…', '…70901…']);
 });

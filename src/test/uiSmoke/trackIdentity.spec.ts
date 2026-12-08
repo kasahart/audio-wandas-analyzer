@@ -222,41 +222,51 @@ test('tracks of files named alike stay told apart: a long name keeps its end (ru
         // The whole name is one visually hidden copy (screen readers, the PNG export's row labels); the drawn halves are hidden from screen readers.
         await expect(header.locator('.track-name-full')).toHaveText(name);
         await expect(header.locator('[aria-hidden="true"]')).toHaveCount(3);
-        await expect(header.locator('.track-name-tail')).toHaveText(name.slice(-10, -4));
-        // The run number is drawn whole inside the header; the head is what gives way.
+        await expect(header.locator('.track-name-keep')).toHaveText(name.slice(-10, -4));
+        // The run number is drawn whole inside the header, not cut by a hair (it never shrinks); the start is what gives way.
         const fit = await header.evaluate(el => {
-            const box = el.getBoundingClientRect(), tail = el.querySelector('.track-name-tail')!.getBoundingClientRect(), head = el.querySelector<HTMLElement>('.track-name-head')!;
-            return { inside: tail.left >= box.left - 0.5 && tail.right <= box.right + 0.5, headCut: head.scrollWidth > head.clientWidth };
+            const box = el.getBoundingClientRect(), keep = el.querySelector<HTMLElement>('.track-name-keep')!, gap = el.querySelector<HTMLElement>('.track-name-gap')!;
+            const kept = keep.getBoundingClientRect();
+            return { inside: kept.left >= box.left - 0.5 && kept.right <= box.right + 0.5, whole: keep.scrollWidth <= keep.clientWidth, gapCut: gap.scrollWidth > gap.clientWidth };
         });
-        expect(fit).toEqual({ inside: true, headCut: true });
+        expect(fit).toEqual({ inside: true, whole: true, gapCut: true });
     }
 });
 
-test('tracks of recordings named by date and time keep the date in their headers: the part where the names differ stays in sight (#943)', async ({ page }) => {
-    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
-    // Two months apart, with a part after the time that both have: the tail is too long for the header, and gives
-    // way at its end, where the names agree.
-    const names = ['L1_20260801_080000_ch1.wav', 'L1_20260901_080000_ch1.wav'];
-    await page.evaluate(dispatchAnalysisUpdate, names.map(name => `/m/${name}`));
-    await expect(page.locator('.track-row')).toHaveCount(2);
-    for (const [index, name] of names.entries()) {
-        const row = page.locator('.track-row').nth(index);
-        const header = row.locator('.track-name');
-        await expect(header.locator('.track-name-full')).toHaveText(name);
-        await expect(header.locator('.track-name-tail')).toHaveText(name.slice(3, -4));
-        // The badge is on the meta line, which leaves the name the title row.
-        await expect(row.locator('.track-meta .calibration-badge')).toHaveCount(1);
-        await expect(row.locator('.track-title-row .calibration-badge')).toHaveCount(0);
-        // The month (the 6th and 7th characters of the tail) is drawn whole inside the tail's box, clear of the
-        // ellipsis at its end; the tail does overflow, so this is the cut at its end being where the names agree.
-        const seen = await header.evaluate(el => {
-            const tail = el.querySelector<HTMLElement>('.track-name-tail')!, tailBox = tail.getBoundingClientRect();
-            const range = document.createRange();
-            range.setStart(tail.firstChild!, 4); range.setEnd(tail.firstChild!, 6);
-            const month = range.getBoundingClientRect();
-            const ellipsis = parseFloat(getComputedStyle(tail).fontSize);
-            return { month: range.toString(), overflows: tail.scrollWidth > tail.clientWidth, clear: month.left >= tailBox.left - 0.5 && month.right <= tailBox.right - ellipsis };
-        });
-        expect(seen).toEqual({ month: name.slice(7, 9), overflows: true, clear: true });
+test('tracks of recordings named alike keep in their headers every part where their names differ: dates, lines, runs (#943)', async ({ page }) => {
+    // Sets of two ways of differing: each header keeps, drawn whole inside its box, every part that tells it from
+    // the other tracks shown, so no two headers read alike.
+    const sets = [
+        ['L1_20260801_080000_ch1.wav', 'L1_20260901_080000_ch1.wav'],
+        ['L1_20260901_080000.wav', 'L1_20260902_080000.wav', 'L2_20260901_080000.wav', 'L2_20260902_080000.wav'],
+        ['Mic1_900rpm_microphone_front_run001.wav', 'Mic1_900rpm_microphone_front_run002.wav', 'Mic2_900rpm_microphone_front_run001.wav', 'Mic2_900rpm_microphone_front_run002.wav'],
+        ['Front_20260901_080000.wav', 'Front_20260902_080000.wav', 'Rear_20260901_080000.wav', 'Rear_20260902_080000.wav'],
+        ['L1_20260901_080000_run001.wav', 'L1_20260901_080000_run002.wav', 'L1_20260902_080000_run001.wav', 'L1_20260902_080000_run002.wav'],
+    ];
+    for (const names of sets) {
+        await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+        await page.evaluate(dispatchAnalysisUpdate, names.map(name => `/m/${name}`));
+        await expect(page.locator('.track-row')).toHaveCount(names.length);
+        const headers = await page.locator('.track-row .track-title-row .track-name').evaluateAll(nodes => nodes.map(el => {
+            const box = el.getBoundingClientRect();
+            const kept = Array.from(el.querySelectorAll<HTMLElement>('.track-name-keep'));
+            return {
+                drawn: Array.from(el.querySelectorAll<HTMLElement>('.track-name-keep, .track-name-gap')).map(part => part.classList.contains('track-name-keep') ? part.textContent : '…').join(''),
+                clear: kept.every(part => { const rect = part.getBoundingClientRect(); return rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 && part.scrollWidth <= part.clientWidth; }),
+                full: el.querySelector('.track-name-full')?.textContent,
+            };
+        }));
+        expect(headers.map(header => header.full)).toEqual(names);
+        expect(headers.filter(header => !header.clear), JSON.stringify(headers)).toEqual([]);
+        expect(new Set(headers.map(header => header.drawn)).size, JSON.stringify(headers)).toBe(names.length);
     }
+    // The badges are on the meta line, which leaves the name the title row.
+    const row = page.locator('.track-row').first();
+    await expect(row.locator('.track-meta .calibration-badge')).toHaveCount(1);
+    await expect(row.locator('.track-title-row .calibration-badge')).toHaveCount(0);
+    // A track taken off: the others' headers are drawn again against the tracks left (two run numbers, one day).
+    for (const _ of [0, 1]) await page.locator('.track-row').nth(2).locator('[data-action="remove-track"]').click();
+    await expect(page.locator('.track-row .track-name-full')).toHaveText(sets.at(-1)!.slice(0, 2));
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect(page.locator('.track-row .track-title-row .track-name .track-name-keep')).toHaveText(['run001', 'run002']);
 });
