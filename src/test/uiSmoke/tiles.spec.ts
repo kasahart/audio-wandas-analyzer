@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
 
@@ -202,5 +202,93 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
     } finally {
         await tiles.stop();
         await stopFigures();
+    }
+});
+
+test('Tiles by group lie in rows of their own under the group\'s name; S and L change the tiles\' size; ↓ goes to the tile under', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // Recordings of three lines (5, 2 and 4 of them), listed in another order than by line: a CSV names each one's line.
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-groups-'));
+    const lines = ['line_a', 'line_b', 'line_c', 'line_a', 'line_a', 'line_c', 'line_b', 'line_a', 'line_c', 'line_c', 'line_a'];
+    const count: Record<string, number> = {};
+    const names = lines.map((line, index) => { count[line] = (count[line] ?? 0) + 1; return `${String(index + 1).padStart(2, '0')}_${line.slice(-1)}_${count[line]}.wav`; });
+    // The first recording has two channels: two rows of the table, one tile.
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.02 * (index + 1), 400 + 100 * index, RATE, index === 0 ? 2 : 1)));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: index === 0 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    await pickCsv(page, 'lines.csv', `filename,line,score\n${names.map((name, index) => `${name},${lines[index]},${index + 1}`).join('\n')}\n`);
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    const sizes = page.locator('[data-tiles-sizes]');
+    const groups = page.locator('[data-tiles-groups]');
+    try {
+        // The tiles' controls are theirs: not there while the table is shown.
+        await expect(sizes).toBeHidden();
+        await expect(groups).toBeHidden();
+        await expect(page.locator('[data-action="entry-group"]')).toHaveValue('csv:line');
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect(sizes).toBeVisible();
+        await expect(groups).toBeVisible();
+        await expect(page.locator('.entry-tile')).toHaveCount(11);
+        await expect(page.locator('.entry-tile-head')).toHaveCount(0);
+        const tops = (): Promise<number[]> => page.locator('.entry-tile').evaluateAll(found => [...new Set(found.map(tile => (tile as HTMLElement).offsetTop))].sort((a, b) => a - b));
+        const widthOf = (): Promise<number> => page.locator('.entry-tile canvas[data-figure]').nth(1).evaluate(canvas => canvas.getBoundingClientRect().width);
+        await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        const linesBefore = (await tops()).length;
+
+        // Rows per group: each folder begins a line of its own under its name and count.
+        await groups.locator('input').check();
+        await expect(page.locator('.entry-tile-head'), 'Rule: with rows per group each group has its heading. Fix: tilePanel.ts place()').toHaveCount(3);
+        await expect(page.locator('.entry-tile-head')).toHaveText([/line_a.*5/, /line_b.*2/, /line_c.*4/]);
+        expect((await tops()).length, 'a group begins a line of its own').toBeGreaterThanOrEqual(Math.max(3, linesBefore));
+        expect(await page.locator('.entry-tile [data-tile-caption] .entry-tile-name').allTextContents().then(found => found.map(name => name.replace(/^\d+_|\.wav.*$/g, ''))), 'Rule: by group the tiles come group after group, in the table\'s order inside a group. Fix: entryRuntime.ts tileRows()').toEqual(['a_1', 'a_2', 'a_3', 'a_4', 'a_5', 'b_1', 'b_2', 'c_1', 'c_2', 'c_3', 'c_4']);
+        const firstOf = (name: string): Promise<{ left: number; top: number }> => page.locator('.entry-tile').filter({ hasText: name }).evaluate(tile => ({ left: (tile as HTMLElement).offsetLeft, top: (tile as HTMLElement).offsetTop }));
+        expect((await firstOf('b_1')).left, 'Rule: a group\'s first tile begins the line. Fix: tilePanel.ts tileLayout()').toBe(0);
+        expect((await firstOf('c_1')).left).toBe(0);
+        expect((await firstOf('c_1')).top).toBeGreaterThan((await firstOf('b_1')).top);
+        await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+
+        // ↓ from a group's tile goes to the tile under it in the next group; ↑ comes back to the line above.
+        await page.locator('.entry-tile').filter({ hasText: 'b_2' }).click({ position: { x: 90, y: 50 } });
+        await page.keyboard.press('ArrowDown');
+        await expect(page.locator('.entry-tile.is-picked'), 'Rule: ↓ picks the tile under the picked one as the tiles lie. Fix: tilePanel.ts tileBeside()').toContainText('c_2');
+        await page.keyboard.press('ArrowUp');
+        await expect(page.locator('.entry-tile.is-picked')).toContainText('b_2');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('ArrowLeft');
+        await expect(page.locator('.entry-tile.is-picked'), '← goes on into the group before').toContainText('a_5');
+
+        // S and L: the same tiles, smaller and larger; the pressed size says so.
+        const medium = await widthOf();
+        await sizes.locator('[data-size="large"]').click();
+        await expect(sizes.locator('[data-size="large"]')).toHaveAttribute('aria-pressed', 'true');
+        await expect(sizes.locator('[data-size="medium"]')).toHaveAttribute('aria-pressed', 'false');
+        await expect.poll(widthOf, { message: 'Rule: L draws the tiles larger. Fix: tilePanel.ts TILE_SIZES' }).toBeGreaterThan(medium);
+        await expect(page.locator('.entry-tile.is-picked'), 'the picked tile stays picked and on screen').toBeInViewport();
+        await sizes.locator('[data-size="small"]').click();
+        await expect.poll(widthOf).toBeLessThan(medium);
+        await expect(page.locator('.entry-tile-head')).toHaveCount(3);
+        await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+
+        // Unchecked: the table's own order again, no heading.
+        await groups.locator('input').uncheck();
+        await expect(page.locator('.entry-tile-head')).toHaveCount(0);
+
+        // Excluded, then given back from the excluded list's tile: the recording comes back whole (both its rows), so
+        // nothing is left excluded and the list of all recordings is shown again.
+        await page.locator('.entry-tile').filter({ hasText: 'a_1' }).click({ position: { x: 40, y: 30 } });
+        await page.keyboard.press('Delete');
+        await expect(page.locator('.entry-tile')).toHaveCount(10);
+        await page.locator('[data-action="entry-view-excluded"]').click();
+        await expect(page.locator('.entry-tile')).toHaveCount(1);
+        await page.locator('.entry-tile').click({ position: { x: 40, y: 30 } });
+        await page.locator('.entry-tile [data-action="entry-row-restore"]').click();
+        await expect(page.locator('.entry-tile'), 'Rule: under a tile the restore button gives the recording back whole, as Delete took it. Fix: entryRuntime.ts actions entry-row-restore').toHaveCount(11);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
     }
 });

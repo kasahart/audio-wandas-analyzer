@@ -270,16 +270,19 @@ export function renderComparisonStyles(): string {
         .entry-tiles-inner { position: relative; }
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
+        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden] { display: none; }
+        .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+        .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
         .entry-tile-figure { position: relative; }
-        .entry-tile-note { position: absolute; top: 0; right: 0; height: 110px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 11px; border: 1px dashed var(--line); box-sizing: border-box; }
+        .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 11px; border: 1px dashed var(--line); box-sizing: border-box; }
         .entry-tile-note[hidden] { display: none; }
         .entry-tile-caption { display: flex; gap: 6px; height: 20px; line-height: 20px; font-size: 11px; white-space: nowrap; border-bottom: 2px solid transparent; }
         .entry-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile-value { color: var(--muted); }
         .entry-tile-memo { color: var(--muted); cursor: help; }
         .entry-tile-caption .entry-badge { align-self: center; }
-        .entry-tile-tools { display: flex; gap: 2px; height: 22px; align-items: center; }
+        .entry-tile-tools { display: flex; gap: 2px; height: 22px; align-items: center; white-space: nowrap; }
         .entry-tiles:focus { outline: none; }
         .entry-tiles:focus-visible .entry-tile.is-picked .entry-tile-figure { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-tile.is-picked .entry-tile-caption { border-bottom-color: var(--text); font-weight: 600; }

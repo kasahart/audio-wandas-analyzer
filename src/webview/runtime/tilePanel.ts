@@ -17,8 +17,15 @@ import { createTileFigure, type TileFigure } from '../screens/tileFigure';
 import { stepText } from '../shell/numberText';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 
-/** A tile's picture, its caption's line and the line of its tools under it (CSS px), the room between tiles, and the frequency axis left of a row. */
-export const TILE = { width: 180, height: 110, caption: 20, tools: 22, gap: 8, axis: 56 } as const;
+/**
+ * A tile of the usual (medium) size: its picture, its caption's line and the line of its tools under it (CSS px), the
+ * room between tiles, the frequency axis left of a row, and a group's heading line above its rows.
+ */
+export const TILE = { width: 180, height: 110, caption: 20, tools: 22, gap: 8, axis: 56, head: 24 } as const;
+/** The picture's sizes a tile can have: small to look over many, large to look into one (the same picture, drawn over more room). */
+export const TILE_SIZES = { small: { width: 120, height: 74 }, medium: { width: TILE.width, height: TILE.height }, large: { width: 270, height: 165 } } as const;
+export type TileSizeName = keyof typeof TILE_SIZES;
+export interface TileSize { width: number; height: number }
 /** How many pictures are asked of the host at a time: the rest of the screen's wait their turn. */
 const ASKING = 4;
 /** How many tiles' answers (their pictures' keys, no value) are remembered: the pictures themselves are the backend's. */
@@ -26,38 +33,100 @@ const REMEMBERED = 4096;
 
 /**
  * A tile as the table gives it: its row, its recording and channel (from 0), its caption's words, the slot it is in
- * (-1: none) and its memo.
+ * (-1: none), its memo, and the name of its group in the table's group column ('' where the table has none).
  */
-export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string }
+export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; group: string }
 
-/** How the tiles lie in a room `width` wide: so many a row, each row this high. */
-export function tileLayout(width: number, count: number): { columns: number; rows: number; rowHeight: number } {
-    const columns = Math.max(1, Math.floor((width - TILE.axis + TILE.gap) / (TILE.width + TILE.gap)));
-    return { columns, rows: Math.ceil(count / columns), rowHeight: TILE.height + TILE.caption + TILE.tools + TILE.gap };
+/** Tiles that lie together under a heading: so many, in the tiles' order. */
+export interface TileSection { label: string; count: number }
+/**
+ * How the tiles lie: `columns` a line; each line of tiles with its top, its first tile and how many it holds; each
+ * heading with its top. Without sections the lines follow each other; with sections each begins a line of its own
+ * under its heading.
+ */
+export interface TileLayout {
+    columns: number; rows: number; rowHeight: number; height: number; size: TileSize;
+    lines: ReadonlyArray<{ top: number; first: number; count: number }>;
+    heads: ReadonlyArray<{ top: number; label: string; count: number }>;
 }
 
-/** The tiles on screen for a scroll position (first, and one past the last): whole rows, none beyond the screen. A height not known yet counts as 600 px. */
-export function tileWindow(scrollTop: number, clientHeight: number, count: number, layout: { columns: number; rowHeight: number }): { first: number; last: number } {
-    const top = Math.max(0, Math.floor(scrollTop / layout.rowHeight));
-    const bottom = Math.ceil((scrollTop + (clientHeight || 600)) / layout.rowHeight);
-    return { first: Math.min(count, top * layout.columns), last: Math.min(count, bottom * layout.columns) };
+/** How `count` tiles of `size` lie in a room `width` wide; with `sections` (whose counts add up to `count`), a section begins a new line under its heading. */
+export function tileLayout(width: number, count: number, size: TileSize = TILE_SIZES.medium, sections: readonly TileSection[] | null = null): TileLayout {
+    const columns = Math.max(1, Math.floor((width - TILE.axis + TILE.gap) / (size.width + TILE.gap)));
+    const rowHeight = size.height + TILE.caption + TILE.tools + TILE.gap;
+    const lines: Array<{ top: number; first: number; count: number }> = [];
+    const heads: Array<{ top: number; label: string; count: number }> = [];
+    let top = 0;
+    let first = 0;
+    for (const section of sections ?? [{ label: '', count }]) {
+        if (sections) { heads.push({ top, label: section.label, count: section.count }); top += TILE.head; }
+        for (let done = 0; done < section.count; done += columns) {
+            lines.push({ top, first: first + done, count: Math.min(columns, section.count - done) });
+            top += rowHeight;
+        }
+        first += section.count;
+    }
+    return { columns, rows: lines.length, rowHeight, height: top, size, lines, heads };
 }
 
-/** Where tile `index` lies (CSS px): the first of a row has the frequency axis's room at its left. */
-export function tilePlace(index: number, layout: { columns: number; rowHeight: number }): { left: number; top: number; width: number; axis: number } {
-    const column = index % layout.columns;
+/** The line tile `index` lies in (-1: none). */
+function lineOf(index: number, layout: TileLayout): number {
+    let low = 0;
+    let high = layout.lines.length - 1;
+    while (low <= high) {
+        const middle = (low + high) >> 1;
+        const line = layout.lines[middle];
+        if (index < line.first) high = middle - 1; else if (index >= line.first + line.count) low = middle + 1; else return middle;
+    }
+    return -1;
+}
+
+/** The tiles on screen for a scroll position (first, and one past the last): whole lines, none beyond the screen. A height not known yet counts as 600 px. */
+export function tileWindow(scrollTop: number, clientHeight: number, count: number, layout: TileLayout): { first: number; last: number } {
+    const bottom = scrollTop + (clientHeight || 600);
+    const seen = layout.lines.filter(line => line.top + layout.rowHeight > scrollTop && line.top < bottom);
+    if (!seen.length) return { first: count, last: count };
+    const end = seen[seen.length - 1];
+    return { first: seen[0].first, last: end.first + end.count };
+}
+
+/** The headings on screen for a scroll position. */
+export function tileHeads(scrollTop: number, clientHeight: number, layout: TileLayout): TileLayout['heads'] {
+    const bottom = scrollTop + (clientHeight || 600);
+    return layout.heads.filter(head => head.top + TILE.head > scrollTop && head.top < bottom);
+}
+
+/** Where tile `index` lies (CSS px): the first of a line has the frequency axis's room at its left. */
+export function tilePlace(index: number, layout: TileLayout): { left: number; top: number; width: number; axis: number } {
+    const line = layout.lines[lineOf(index, layout)];
+    const column = line ? index - line.first : 0;
     const axis = column === 0 ? TILE.axis : 0;
-    return { left: column === 0 ? 0 : TILE.axis + column * (TILE.width + TILE.gap), top: Math.floor(index / layout.columns) * layout.rowHeight, width: axis + TILE.width, axis };
+    return { left: column === 0 ? 0 : TILE.axis + column * (layout.size.width + TILE.gap), top: line?.top ?? 0, width: axis + layout.size.width, axis };
 }
 
-/** The scroll position that brings tile `index`'s row wholly on screen by the least scroll (the position it has, if the row is there already). */
-export function tileFollow(index: number, scrollTop: number, clientHeight: number, layout: { columns: number; rowHeight: number }): number {
-    const top = Math.floor(index / layout.columns) * layout.rowHeight;
+/**
+ * The scroll position that brings tile `index`'s line wholly on screen by the least scroll (the position it has, if
+ * the line is there already). The first line of a group comes with the group's heading.
+ */
+export function tileFollow(index: number, scrollTop: number, clientHeight: number, layout: TileLayout): number {
+    const line = layout.lines[lineOf(index, layout)];
+    if (!line) return scrollTop;
+    const headed = layout.heads.some(head => head.top + TILE.head === line.top);
+    const top = headed ? line.top - TILE.head : line.top;
+    const bottom = line.top + layout.rowHeight;
     const height = clientHeight || 600;
-    // A room lower than a row shows the row's top (never its lower part alone).
-    if (top < scrollTop || layout.rowHeight >= height) return top;
-    if (top + layout.rowHeight > scrollTop + height) return top + layout.rowHeight - height;
+    // A room lower than a line shows the line's top (never its lower part alone).
+    if (top < scrollTop || bottom - top >= height) return top;
+    if (bottom > scrollTop + height) return bottom - height;
     return scrollTop;
+}
+
+/** The tile above (`step` -1) or under (+1) tile `index`: the one at its place in the line there, or that line's last; null where no line is. */
+export function tileBeside(index: number, step: -1 | 1, layout: TileLayout): number | null {
+    const at = lineOf(index, layout);
+    const to = layout.lines[at + step];
+    if (at < 0 || !to) return null;
+    return to.first + Math.min(index - layout.lines[at].first, to.count - 1);
 }
 
 export interface TilePanelDeps {
@@ -69,7 +138,8 @@ export interface TilePanelDeps {
     figures: FigureAnswers;
     post(message: TileRequestMessage): void;
     /** The table's rows as tiles, in its order (a recording once), and the row picked. */
-    rows(): { tiles: readonly TileRow[]; picked: string | null };
+    /** `grouping`: the name of the table's group column (null: the table has none), by which the tiles can lie in rows of their own. */
+    rows(): { tiles: readonly TileRow[]; picked: string | null; grouping: string | null };
     /** A row's tools as the table writes them (markup of the table's own buttons): asked for the picked tile alone. */
     tools(key: string): string;
     /** A tile was picked: the table picks its row. */
@@ -87,7 +157,11 @@ export interface TilePanel {
     isOpen(): boolean;
     /** How many tiles a row holds while the view is open; null while the table is shown. */
     columns(): number | null;
-    inspect(): { open: boolean; count: number; columns: number; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
+    /** Whether the tiles lie in rows of their own for each group (the table then gives them group after group). */
+    grouped(): boolean;
+    /** The tile above (-1) or under (+1) a tile, as they lie; null where none is. */
+    beside(key: string, step: -1 | 1): string | null;
+    inspect(): { open: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
     dispose(): void;
 }
 
@@ -105,9 +179,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const empty = part('[data-entry-tiles-empty]');
     const readout = screen.querySelector<HTMLElement>('[data-tiles-readout]');
     const colourKey = screen.querySelector<HTMLElement>('[data-tiles-key]');
+    const sizes = screen.querySelector<HTMLElement>('[data-tiles-sizes]');
+    const groups = screen.querySelector<HTMLElement>('[data-tiles-groups]');
     const words = { ...strings, range: rangePopoverStrings(strings) };
 
     let open = false;
+    let size: TileSizeName = 'medium';
+    /** Asked for by the checkbox; in effect only while the table has a group column (`grouping`). */
+    let byGroup = false;
+    let grouping: string | null = null;
     let tiles: readonly TileRow[] = [];
     let picked: string | null = null;
     let layout = tileLayout(0, 0);
@@ -125,7 +205,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const waiting = new Map<string, AnswerKey>();
     let asked = 0;
     /** The tiles on screen: each its element and, once its picture is kept, its Figure. */
-    const shown = new Map<string, { row: TileRow; index: number; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
+    const shown = new Map<string, { row: TileRow; index: number; at: string; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
     /** The colour ranges written above the tiles: one for each level the tiles on screen are in. */
     let colours: Array<{ name: string; low: string; high: string }> = [];
 
@@ -254,7 +334,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const place = tilePlace(tile.index, layout);
             const tileKey = tile.row.key;
             tile.figure ??= createTileFigure({
-                document, host, answers: deps.figures, words, label: tile.row.name, size: { width: TILE.width, height: TILE.height, axis: place.axis }, ...(readout ? { readout } : {}),
+                document, host, answers: deps.figures, words, label: tile.row.name, size: { ...layout.size, axis: place.axis }, ...(readout ? { readout } : {}),
                 // Drawn from its kept picture: a picture let go later is asked for again (the one retry is for a
                 // picture that is let go again before it was ever drawn).
                 drawn: keptDrawn => { if (keptDrawn) { const now = shown.get(tileKey); if (now) now.lost = false; } writeColours(); },
@@ -279,11 +359,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const figure = document.createElement('div');
         figure.className = 'entry-tile-figure';
         figure.dataset.tileFigure = '';
-        figure.style.height = `${TILE.height}px`;
+        figure.style.height = `${layout.size.height}px`;
         const said = document.createElement('div');
         said.className = 'entry-tile-note';
         said.dataset.tileNote = '';
         said.style.left = `${place.axis}px`;
+        said.style.height = `${layout.size.height}px`;
         said.hidden = true;
         const line = document.createElement('div');
         line.className = 'entry-tile-caption';
@@ -326,14 +407,37 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         }
     };
 
+    const grouped = (): boolean => byGroup && grouping !== null;
+    /** The tiles' groups as they follow each other (the table gives the tiles group after group while they lie by group). */
+    const sections = (): TileSection[] | null => {
+        if (!grouped()) return null;
+        const found: TileSection[] = [];
+        for (const row of tiles) {
+            const last = found[found.length - 1];
+            if (last && last.label === row.group) last.count += 1; else found.push({ label: row.group, count: 1 });
+        }
+        return found;
+    };
+    const at = (index: number): string => { const spot = tilePlace(index, layout); return `${spot.left},${spot.top},${spot.axis},${layout.size.width}`; };
+    /** The controls of the tiles in the row above them: the sizes, and the rows by group where the table has groups. */
+    const controls = (): void => {
+        if (sizes) {
+            sizes.hidden = !open;
+            for (const button of sizes.querySelectorAll<HTMLElement>('[data-size]')) button.setAttribute('aria-pressed', String(button.dataset.size === size));
+        }
+        if (groups) {
+            groups.hidden = !open || grouping === null;
+            const name = groups.querySelector<HTMLElement>('[data-tiles-groups-name]');
+            if (name && grouping !== null) name.textContent = strings.tilesByGroup.replace('{group}', grouping);
+        }
+    };
+
     /** Puts on screen the tiles the scroll position shows, and takes off those it no longer does. */
     const place = (): void => {
         if (!open) return;
         // The room is the inner element's: the box's own width counts its padding, where no tile can lie.
-        const next = tileLayout(inner.clientWidth, tiles.length);
-        const relaid = next.columns !== layout.columns;
-        layout = next;
-        inner.style.height = `${layout.rows * layout.rowHeight}px`;
+        layout = tileLayout(inner.clientWidth, tiles.length, TILE_SIZES[size], sections());
+        inner.style.height = `${layout.height}px`;
         // Scrolled to the picked row only now: the room to scroll in is as high as the rows there are now.
         if (following !== null) { const index = following; following = null; follow(index); }
         const { first, last } = tileWindow(box.scrollTop, box.clientHeight, tiles.length, layout);
@@ -341,9 +445,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         for (const [key, tile] of [...shown]) {
             const now = wanted.get(key);
             // Still there, at its place and of its recording: it stays, with its picture; its words follow the table's.
-            if (now && !relaid && now.index === tile.index && now.row.filePath === tile.row.filePath && now.row.channel === tile.row.channel) {
+            if (now && at(now.index) === tile.at && now.row.filePath === tile.row.filePath && now.row.channel === tile.row.channel) {
                 if (JSON.stringify(now.row) !== JSON.stringify(tile.row)) caption(tile.element, now.row);
                 tile.row = now.row;
+                tile.index = now.index;
                 continue;
             }
             // Gone from the screen, at another place, or of another recording: taken off (and put on again below).
@@ -357,9 +462,21 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (shown.has(key)) continue;
             const made = element(row, index);
             inner.append(made);
-            shown.set(key, { row, index, element: made, figure: null, picture: null, lost: false });
+            shown.set(key, { row, index, at: at(index), element: made, figure: null, picture: null, lost: false });
+        }
+        // The headings of the groups on screen: a group's name and how many tiles it has.
+        for (const old of inner.querySelectorAll('.entry-tile-head')) old.remove();
+        for (const head of [...tileHeads(box.scrollTop, box.clientHeight, layout)].reverse()) {
+            const line = document.createElement('div');
+            line.className = 'entry-tile-head';
+            line.dataset.tileHead = head.label;
+            line.style.top = `${head.top}px`;
+            line.style.height = `${TILE.head}px`;
+            line.textContent = strings.tilesGroupHead.replace('{group}', head.label || strings.dsFilterBlank).replace('{n}', String(head.count));
+            inner.prepend(line);
         }
         empty.hidden = tiles.length > 0;
+        controls();
         mark();
         askMore();
         draw();
@@ -368,6 +485,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const read = (): void => {
         const now = deps.rows();
         tiles = now.tiles;
+        grouping = now.grouping;
         const moved = now.picked !== picked;
         picked = now.picked;
         // A row picked elsewhere than by a press here (the table's arrow keys, the distribution): the tiles scroll to it.
@@ -397,7 +515,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         box.hidden = !open;
         // Opened: the picked tile's row is the table's picked row from here on (the table may have had another channel's
         // row of the recording picked: a tile is the recording, shown by its first listed row).
-        if (open) { read(); if (picked !== null) deps.pick(picked); } else { clear(); if (picked !== null) deps.reveal(picked); }
+        if (open) { read(); if (picked !== null) deps.pick(picked); } else { clear(); controls(); if (picked !== null) deps.reveal(picked); }
     };
 
     const onClick = (event: Event): void => {
@@ -405,6 +523,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const action = target?.closest<HTMLElement>('[data-action]')?.getAttribute('data-action');
         if (action === 'entry-view-tiles') { setOpen(true); return; }
         if (action === 'entry-view-table') { setOpen(false); return; }
+        if (!open) return;
+        // Another size, or rows by group: every tile lies elsewhere; the picked one stays on screen.
+        const again = (): void => { clear(); read(); following = picked === null ? null : tiles.findIndex(row => row.key === picked); place(); };
+        if (action === 'entry-tiles-size') {
+            const asked = target?.closest<HTMLElement>('[data-size]')?.dataset.size;
+            if (asked && asked in TILE_SIZES && asked !== size) { size = asked as TileSizeName; again(); }
+            return;
+        }
+        if (action === 'entry-tiles-groups') { byGroup = (target as HTMLInputElement).checked; again(); }
     };
     /** A press on a tile picks it (before the Figure's own gestures: a press on the picture picks too). */
     const onPress = (event: Event): void => {
@@ -451,8 +578,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         isOpen: () => open,
         columns: () => (open ? layout.columns : null),
+        grouped: () => open && grouped(),
+        beside(key, step) {
+            const to = tileBeside(tiles.findIndex(row => row.key === key), step, layout);
+            return to === null ? null : tiles[to]?.key ?? null;
+        },
         inspect: () => ({
-            open, count: tiles.length, columns: layout.columns, drawn: [...shown.keys()], picked, asked,
+            open, count: tiles.length, columns: layout.columns, size, heads: [...inner.querySelectorAll<HTMLElement>('.entry-tile-head')].map(head => head.textContent ?? ''), drawn: [...shown.keys()], picked, asked,
             notes: Object.fromEntries([...shown].flatMap(([key, tile]) => { const text = tile.element.querySelector<HTMLElement>('[data-tile-note]:not([hidden])')?.textContent; return text ? [[key, text] as const] : []; })),
             figures: Object.fromEntries([...shown].flatMap(([key, tile]) => (tile.figure ? [[key, tile.figure.inspect()] as const] : []))),
             colours: colours.map(said => ({ ...said })),
