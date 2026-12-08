@@ -472,7 +472,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             line.dataset.tileHead = head.label;
             line.style.top = `${head.top}px`;
             line.style.height = `${TILE.head}px`;
-            line.textContent = strings.tilesGroupHead.replace('{group}', () => head.label || strings.dsFilterBlank).replace('{n}', String(head.count));
+            line.textContent = strings.tilesGroupHead.replace(/\{(group|n)\}/g, (_, part: string) => (part === 'group' ? head.label || strings.dsFilterBlank : String(head.count)));
             inner.prepend(line);
         }
         empty.hidden = tiles.length > 0;
