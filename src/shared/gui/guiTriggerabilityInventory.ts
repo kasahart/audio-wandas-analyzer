@@ -35,6 +35,7 @@ export const GUI_TRIGGERABILITY_SCOPED_COMMAND_IDS = [
     'audioWandasAnalyzer.analyzeThisTarget',
     'audioWandasAnalyzer.selectPythonEnvironment',
     'audioWandasAnalyzer.configureCalibration',
+    'audioWandasAnalyzer.openSamples',
 ] as const;
 
 export const GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS = [
@@ -289,6 +290,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         entryPoints: ['welcome-view', 'drag-and-drop', 'command'],
         triggers: ['audioWandasAnalyzer.analyzeFile', 'welcome-drop-target'],
         regressionLayers: ['node:test', 'vscode-e2e'],
+    },
+    {
+        id: 'welcome-open-samples',
+        label: 'Write the synthetic samples (with the calibrator and four months of one fan for the trend view) into a picked folder and open it, from the welcome view or the command palette; a notification says where they are and what to try',
+        entryPoints: ['welcome-view', 'command'],
+        triggers: ['audioWandasAnalyzer.openSamples'],
+        regressionLayers: ['node:test'],
     },
     {
         id: 'explorer-open-target',

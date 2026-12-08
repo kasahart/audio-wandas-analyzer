@@ -79,6 +79,10 @@
             {
                 "command": "audioWandasAnalyzer.configureCalibration",
                 "title": "%command.configureCalibration.title%"
+            },
+            {
+                "command": "audioWandasAnalyzer.openSamples",
+                "title": "%command.openSamples.title%"
             }
         ],
         "menus": {

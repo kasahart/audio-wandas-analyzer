@@ -62,6 +62,7 @@ test('GUI triggerability inventory lists in-scope commands and excludes debug-on
         'audioWandasAnalyzer.analyzeThisTarget',
         'audioWandasAnalyzer.selectPythonEnvironment',
         'audioWandasAnalyzer.configureCalibration',
+        'audioWandasAnalyzer.openSamples',
     ]);
     assert.deepEqual(inventory.GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS, [
         'audioWandasAnalyzer.analyzeDebugFile',

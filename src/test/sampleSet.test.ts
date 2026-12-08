@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { channelsFromHeader } from '../shared/analysis/audioHeader';
 import { readDatasetCsv } from '../shared/dataset/datasetTable';
-import { SAMPLE_FIRST_TRACKS, SAMPLE_RATE_HZ, sampleSet } from '../shared/samples/sampleSet';
+import { MONITOR_FIRST_DAY, monitorWear, SAMPLE_FIRST_TRACKS, SAMPLE_RATE_HZ, sampleSet } from '../shared/samples/sampleSet';
 
 function pcm(bytes: Uint8Array): Int16Array {
     return new Int16Array(bytes.buffer.slice(bytes.byteOffset + 44, bytes.byteOffset + bytes.byteLength));
@@ -78,4 +78,27 @@ test('the shaker response rings at the structure\'s two resonances', () => {
 
 test('every visitor gets the same files', () => {
     assert.deepEqual(sampleSet().map(sample => sample.bytes), set.map(sample => sample.bytes));
+});
+
+test('the monitor records every working morning, with the weekends and the shutdown left out, and wears out before the bearing is replaced', () => {
+    const vscodeSet = sampleSet('vscode');
+    const monitor = vscodeSet.filter(sample => sample.path.startsWith('monitor/'));
+    const days = monitor.map(sample => /_(\d{8})_0900\.wav$/.exec(sample.path)?.[1]);
+    assert.ok(days.every(Boolean), 'every name carries its date and 09:00');
+    assert.equal(days[0], '20260803');
+    assert.equal(days.at(-1), '20261127');
+    for (const day of days) {
+        const date = new Date(`${day!.slice(0, 4)}-${day!.slice(4, 6)}-${day!.slice(6)}T00:00:00Z`);
+        assert.ok(date.getUTCDay() !== 0 && date.getUTCDay() !== 6, `${day} is a weekday`);
+    }
+    assert.ok(!days.some(day => day! >= '20260810' && day! <= '20260814'), 'the shutdown week has no recording');
+    assert.ok(!days.includes('20261012'));
+    assert.equal(monitor.length, 79);
+    // Worn most just before the replacement, new again after it; the whine grows with the wear.
+    assert.equal(monitorWear(MONITOR_FIRST_DAY), 0);
+    assert.ok(monitorWear(Date.UTC(2026, 9, 23)) > 0.9);
+    assert.equal(monitorWear(Date.UTC(2026, 9, 26)), 0);
+    const pcmOf = (day: string): Int16Array => pcm(vscodeSet.find(sample => sample.path === `monitor/fan-A_${day}_0900.wav`)!.bytes);
+    assert.ok(bandLevel(pcmOf('20261023'), 2780, 2820) - bandLevel(pcmOf('20260901'), 2780, 2820) > 20);
+    assert.ok(Math.abs(bandLevel(pcmOf('20261102'), 2780, 2820) - bandLevel(pcmOf('20260901'), 2780, 2820)) < 6);
 });

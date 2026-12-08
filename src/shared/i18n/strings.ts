@@ -973,6 +973,13 @@ export interface UiStrings {
     welcomeDropLabel: string;
     welcomeDropDescription: string;
     welcomeDropCommand: string;
+    welcomeSamplesLabel: string;
+    welcomeSamplesDescription: string;
+    /** The folder dialog's button: where the samples are written. */
+    samplesPickFolder: string;
+    samplesWriting: string;
+    /** Said once the samples are open: where they are and what to try. */
+    samplesWritten: string;
     debugPathNotConfigured: string;
     debugPathNotFound: string;
     analysisProgressTitle: string;
@@ -1876,6 +1883,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeDropLabel: 'Drop audio files or folders here',
         welcomeDropDescription: 'Click to choose a file or folder',
         welcomeDropCommand: 'Analyze File or Folder',
+        welcomeSamplesLabel: 'Open the samples',
+        welcomeSamplesDescription: 'Synthetic recordings to try every view',
+        samplesPickFolder: 'Write the samples here',
+        samplesWriting: 'Writing the samples…',
+        samplesWritten: 'Samples in {path}. Pick fans/scores.csv with "Choose CSV" for the fans\' scores; monitor/ is four months of one fan for Calibrate all (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa) and Trend.',
         debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
         debugPathNotFound: 'Debug audio path was not found: {path}. Update audioWandasAnalyzer.debugFilePath or add the file or directory.',
         analysisProgressTitle: 'Analyzing {files} with wandas',
@@ -2777,6 +2789,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeDropLabel: 'ここに音声ファイルやフォルダをドロップ',
         welcomeDropDescription: 'クリックしてファイルまたはフォルダを選択',
         welcomeDropCommand: 'ファイルまたはフォルダを解析',
+        welcomeSamplesLabel: 'サンプルを開く',
+        welcomeSamplesDescription: 'すべての画面を試せる合成音',
+        samplesPickFolder: 'ここにサンプルを書く',
+        samplesWriting: 'サンプルを書いています…',
+        samplesWritten: 'サンプルを {path} に書きました。ファンの異常スコアは「CSV を選ぶ」で fans/scores.csv を選びます。monitor/ は 1 台のファンの 4 か月分の録音で、まとめて校正（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）と推移で使えます。',
         debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',
         debugPathNotFound: 'デバッグ用の音声パスが見つかりません: {path}。audioWandasAnalyzer.debugFilePath を直すか、ファイルまたはフォルダを追加してください。',
         analysisProgressTitle: 'wandas で {files} を解析しています',
