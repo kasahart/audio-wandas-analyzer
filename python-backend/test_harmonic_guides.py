@@ -233,3 +233,25 @@ def test_harmonics_are_of_a_lines_lane_s_own_line_of_one_recording() -> None:
     ):
         with pytest.raises(SpecError, match="harmonics"):
             parse_spec(spec({"id": "s", "kind": kind, "lines": lines, "harmonics": harmonics}))
+
+
+def test_a_lane_with_its_peak_marks_turned_off_draws_none_and_keeps_its_harmonic_lines(tmp_path: Path) -> None:
+    keys = _keys(tmp_path)
+
+    assert _draw(keys, peaks=False) == []
+    # Only the marks are turned off: harmonic lines a spec asks for are drawn (the screen asks for none while off).
+    guides = _draw(keys, peaks=False, harmonics={"line": "ch0", "at": 250.0})
+    assert all(guide["id"].startswith("harmonic:") for guide in guides)
+    assert len(guides) == 10
+
+
+def test_only_a_lines_lane_s_marks_are_turned_off_and_peaks_is_true_or_false() -> None:
+    def spec(lane: dict[str, Any]) -> dict[str, Any]:
+        return {"lanes": [lane], "keys": [{"key": "k", "state": "usable", "version": "k"}]}
+
+    lines = [{"id": "a", "of": {"key": "k"}}]
+    assert parse_spec(spec({"id": "s", "kind": "lines", "lines": lines, "peaks": False})).lanes[0].peaks is False
+    assert parse_spec(spec({"id": "s", "kind": "lines", "lines": lines})).lanes[0].peaks is True
+    for kind, peaks in (("lines", "no"), ("lines", 0), ("band", False)):
+        with pytest.raises(SpecError, match="peaks"):
+            parse_spec(spec({"id": "s", "kind": kind, "lines": lines, "peaks": peaks}))

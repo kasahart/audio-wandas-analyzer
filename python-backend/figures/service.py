@@ -231,9 +231,11 @@ def _line_guides(lane: LaneSpec, lines: Sequence[LinePlan], answers: Mapping[str
     """目安の線 of a lines lane: a mark on each peak layer 1 found of its lines of one recording (Answer.peaks: nothing
     is found here), and the harmonic lines the spec asks for, one at each whole multiple of the place they start
     from, the first HARMONICS of them (none while their line is not drawn). Every one of them, wherever it is: those
-    outside the range the lane shows in the end are left out once that range is decided (_guides_shown)."""
+    outside the range the lane shows in the end are left out once that range is decided (_guides_shown). With the
+    lane's peak marks turned off (LaneSpec.peaks) no peak mark is drawn; harmonic lines the spec asks for still are
+    (the screen asks for none then)."""
     guides: list[Guide] = []
-    for plan in lines:
+    for plan in lines if lane.peaks else ():
         answer = answers.get(plan.key) if plan.key is not None else None
         if answer is None or plan.xs is not answer.xs:
             continue

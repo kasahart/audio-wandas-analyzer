@@ -1468,6 +1468,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         }
                     },
                     "additionalProperties": false
+                },
+                "peaks": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -4526,6 +4529,7 @@ export interface FigureLane {
     line: string;
     at: number;
 };
+    peaks?: boolean;
 }
 
 export interface FigureColumn {

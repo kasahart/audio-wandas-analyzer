@@ -33,7 +33,8 @@ scale is shared with (the Tracks rows' linked scales: a row a figure). They are 
 each is listed in ``keys``. The figure service takes of them only those of the lane's own unit and reference.
 
 A ``lines`` lane may say ``"harmonics": {"line": id, "at": x}``: the harmonic lines of a point the user picked
-on one of its lines of a key (the cursor spectrum's; HarmonicsSpec).
+on one of its lines of a key (the cursor spectrum's; HarmonicsSpec), and ``"peaks": false``: its lines' peak marks are
+not drawn (the user turned them off; the answers' peaks are the same).
 The Tracks rows name each recording's extent (tracks_answers.py: the smallest signal or image with the recording's
 least and most), so a recording counts whether its samples and levels are kept or not.
 """
@@ -126,6 +127,8 @@ class LaneSpec:
     scale_with: tuple[str, ...] = ()
     #: A lines lane's: the harmonic lines the user asked for (its guide lines).
     harmonics: HarmonicsSpec | None = None
+    #: A lines lane's: whether its lines' peak marks are drawn (``"peaks": false``: the user turned them off).
+    peaks: bool = True
 
 
 def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
@@ -335,6 +338,9 @@ def parse_spec(raw: object) -> FigureSpec:
             harmonics = _harmonics(lane.get("harmonics"), f"{where}.harmonics")
             if kind != "lines" or not any(line.id == harmonics.line and line.of == "key" for line in lines):
                 raise SpecError(f"{where}.harmonics: only of a lines lane's own line of one recording (a key)")
+        peaks = lane.get("peaks", True)
+        if not isinstance(peaks, bool) or (not peaks and kind != "lines"):
+            raise SpecError(f"{where}.peaks: true or false, and only a lines lane's marks are turned off")
         lanes.append(
             LaneSpec(
                 _text(lane.get("id"), f"{where}.id"),
@@ -346,6 +352,7 @@ def parse_spec(raw: object) -> FigureSpec:
                 axis == "own",
                 scale_with,
                 harmonics,
+                peaks,
             )
         )
     if any(lane.kind == "bins" for lane in lanes) and any(lane.kind != "bins" for lane in lanes):

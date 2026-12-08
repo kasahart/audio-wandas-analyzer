@@ -123,3 +123,10 @@ test('a slice request that asks for kept answers is answered with keys and no va
         sourceVersion: 'v2', stftSignature: '512/128/hann', analysisRevision: 4, cursorNorm: 0.5, scale: 'linear',
         channels: [{ channelIndex: 0, level: FS, key: 'k0' }], windowStartNorm: 0.4, windowEndNorm: 0.6, window: 'hann', bandsPerOctave: 3 });
 });
+
+test('with the peak marks turned off every lane says so and asks for no harmonic lines', () => {
+    const lines = [line('t1', 0), line('t2', 0, PA, true)];
+    assert.deepEqual(cursorSpectrum(lines)?.lanes.map(lane => 'peaks' in lane), [false, false], 'on (the default): the spec is as before');
+    const off = cursorSpectrum(lines, { line: 't1:0', at: 120 }, false);
+    assert.deepEqual(off?.lanes.map(lane => [lane.peaks, 'harmonics' in lane]), [[false, false], [false, false]]);
+});
