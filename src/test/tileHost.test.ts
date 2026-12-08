@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { getStrings } from '../shared/i18n/strings';
+import { parsePanelMessage } from '../shared/protocol/panelMessages';
+import { isTileRequestMessage } from '../shared/protocol/tileMessages';
+import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
+import { TileHost, type TileHostDeps } from '../extension/tileHost';
+
+const FIX = 'Fix: src/extension/tileHost.ts';
+const FOLDER = path.resolve('/data/fans');
+const LISTED = [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'b.wav')];
+const ANSWER = {
+    filePath: LISTED[0], channelIndex: 0, channelCount: 1, level: { unit: 'Pa', ref: 2e-5, label: 'dB SPL' }, unit: 'Pa',
+    image: 'k', imageExtent: 'e', sampleRateHz: 16000, durationSeconds: 10, windowSize: 1024, hopSize: 512,
+    calibrationSignature: 'c', sourceVersion: 'v', stftSignature: '1024/512/hann',
+};
+
+/** The extension's side of a tile over a stand-in backend: what it asks Python, in whose name. */
+function host(options: { calibrated?: string[]; stft?: boolean } = {}) {
+    const asked: Array<{ filePath: string; payload: Record<string, unknown> }> = [];
+    const deps: TileHostDeps = {
+        backend: {
+            requestTileAnswers: (async (filePath: string, payload: Record<string, unknown>) => {
+                asked.push({ filePath, payload });
+                return { ...ANSWER, filePath };
+            }),
+        },
+        files: () => LISTED,
+        calibration: filePath => ((options.calibrated ?? []).includes(filePath) ? { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } as never : undefined),
+        stftOptions: () => (options.stft ? { nFft: 2048, overlapPercent: 75, window: 'hann' } as never : undefined),
+        words: () => ({ notListed: 'Not a file this panel lists: {path}' }),
+    };
+    return { tile: new TileHost(deps), asked };
+}
+const ask = (file: string, more: Record<string, unknown> = {}) => ({ type: 'tile', requestId: 'r', file, scale: 'linear', ...more }) as const;
+
+test('a listed recording that is no track is asked of the backend with its calibration and the STFT settings', async () => {
+    const h = host({ calibrated: [LISTED[1]], stft: true });
+    const answer = await h.tile.handle(ask(LISTED[1], { channel: 1, scale: 'log' }));
+    assert.equal(answer.filePath, LISTED[1]);
+    assert.deepEqual(h.asked, [{ filePath: LISTED[1], payload: {
+        scale: 'log', channel: 1, stftOptions: { nFft: 2048, overlapPercent: 75, window: 'hann' },
+        calibrationProfile: { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] },
+    } }], FIX);
+});
+
+test('with no channel, calibration or settings named, none is invented', async () => {
+    const h = host();
+    await h.tile.handle(ask(LISTED[0]));
+    assert.deepEqual(h.asked, [{ filePath: LISTED[0], payload: { scale: 'linear', stftOptions: undefined, calibrationProfile: undefined } }], FIX);
+});
+
+test('a recording the panel does not list is refused before the backend is asked', async () => {
+    const h = host();
+    const elsewhere = path.resolve('/elsewhere/c.wav');
+    await assert.rejects(h.tile.handle(ask(elsewhere)), new RegExp(`Not a file this panel lists: .*c\\.wav`, 'u'), FIX);
+    assert.deepEqual(h.asked, [], `${FIX}: a path the webview names is read only when the panel lists it`);
+});
+
+test('the tile message names a recording, a scale and at most a channel from 0', () => {
+    assert.ok(isTileRequestMessage(ask(LISTED[0])));
+    assert.ok(isTileRequestMessage(ask(LISTED[0], { channel: 0 })));
+    assert.deepEqual(parsePanelMessage(ask(LISTED[0], { channel: 2 })), ask(LISTED[0], { channel: 2 }));
+    for (const wrong of [{ channel: -1 }, { channel: 0.5 }, { scale: 'mel' }, { file: 3 }, { requestId: undefined }]) {
+        assert.equal(parsePanelMessage({ ...ask(LISTED[0]), ...wrong }), undefined, `refused: ${JSON.stringify(wrong)}`);
+    }
+});
+
+/** The session's dispatch with only what a tile's reply needs. */
+function session(tile: ComparisonSessionPorts['tile'] | undefined) {
+    const published: SessionPublication[] = [];
+    const unsupported: string[] = [];
+    const ports = {
+        strings: getStrings('en'),
+        scope: () => ({ isCurrent: () => true, canPublish: () => true }),
+        publish: (message: SessionPublication) => { published.push(message); },
+        unsupported: (type: string) => { unsupported.push(type); },
+        showError: () => undefined,
+        tile,
+    } as unknown as ComparisonSessionPorts;
+    return { controller: new ComparisonSessionController(ports), published, unsupported };
+}
+
+test('a tile always gets its reply: the answer, the reason it failed, or that the host has none', async () => {
+    const h = host();
+    const answered = session(message => h.tile.handle(message));
+    await answered.controller.dispatch(ask(LISTED[0]));
+    await answered.controller.dispatch(ask(path.resolve('/elsewhere/c.wav')));
+    assert.deepEqual(answered.published.map(message => Object.keys(message).sort()), [['requestId', 'type', 'value'], ['error', 'requestId', 'type']]);
+    assert.equal((answered.published[0] as { value: { image: string } }).value.image, 'k');
+
+    const none = session(undefined);
+    await none.controller.dispatch(ask(LISTED[0]));
+    assert.deepEqual(none.unsupported, ['tile']);
+    assert.deepEqual(none.published, [{ type: 'tile-result', requestId: 'r', error: 'Tiles are not available here' }]);
+});
