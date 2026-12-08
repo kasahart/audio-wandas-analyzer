@@ -69,6 +69,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'zoom-reset',
     'link-scales',
     'frequency-scale',
+    'peak-marks',
     'spec-zoom-out',
     'spec-zoom-in',
     'spec-zoom-reset',
@@ -415,6 +416,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Draw every figure\'s frequency axis log or linear (one setting for all figures)',
         entryPoints: ['results-toolbar'],
         triggers: ['frequency-scale'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'peak-marks',
+        label: 'Show or hide the cursor spectrum\'s peak marks (off: no harmonic lines, a click starts none; kept)',
+        entryPoints: ['results-toolbar'],
+        triggers: ['peak-marks'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

@@ -92,3 +92,36 @@ test('a click on the cursor spectrum draws harmonic lines from the peak beside i
     expect(id).toBe('harmonic:1');
     expect(Math.abs(at - 2200)).toBeLessThanOrEqual(2 * BIN_HZ);
 });
+
+test('the ▼ peaks button turns the peak marks and their harmonic lines off, and a click then starts none', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setContent(buildUiSmokeHtml().replace('<script', TEST_ANSWERS_READS), { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => { await answerSlices(page); return (await page.locator(CURSOR_FIGURE).count()) > 0; }).toBe(true);
+    await drawnFigure(page);
+    const marks = (await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:'));
+    expect(marks.length).toBe(2);
+    const box = (await page.locator(CURSOR_FIGURE).boundingBox())!;
+    const clickMark = async (): Promise<void> => {
+        await page.mouse.click(box.x + marks[0].px + 4, box.y + marks[0].upPx! + 6);
+        await answerSlices(page);
+    };
+    await clickMark();
+    await expect.poll(async () => harmonics(await guidesOf(page)).length).toBe(8);
+
+    const button = page.locator('[data-action="peak-marks"]');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await button.click();
+    await answerSlices(page);
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => (await guidesOf(page)).length, 'Rule: with the peak marks off no mark and no harmonic line is drawn. Fix: togglePeakMarks (runtime/comparisonRuntime.ts) and cursorSpectrum\'s peaks (charts/cursorSpectrum.ts).').toBe(0);
+    await clickMark();
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await drawnFigure(page);
+    expect(await guidesOf(page), 'a click starts no harmonic lines while the marks are off').toEqual([]);
+
+    // On again: the marks come back (the harmonic lines wait for a new click).
+    await button.click();
+    await answerSlices(page);
+    await expect.poll(async () => (await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:')).length).toBe(2);
+    expect(harmonics(await guidesOf(page))).toEqual([]);
+});

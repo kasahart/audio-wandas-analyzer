@@ -660,6 +660,8 @@ export interface UiStrings {
     btnFrequencyLog: string;
     btnFrequencyLinear: string;
     hintFrequencyScale: string;
+    btnPeakMarks: string;
+    hintPeakMarks: string;
     /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
     rangeScaleTitle: string;
     rangeScaleShared: string;
@@ -1582,6 +1584,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFrequencyLog: 'Hz log',
         btnFrequencyLinear: 'Hz linear',
         hintFrequencyScale: 'Frequency axis log or linear (every figure)',
+        btnPeakMarks: '▼ Peaks',
+        hintPeakMarks: 'Show or hide the cursor spectrum\'s peak marks (off: a click draws no harmonic lines)',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
         rangeScaleLog: 'Log',
@@ -2488,6 +2492,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFrequencyLog: 'Hz 対数',
         btnFrequencyLinear: 'Hz リニア',
         hintFrequencyScale: '周波数軸を対数とリニアで切り替える（すべての図）',
+        btnPeakMarks: '▼ ピーク',
+        hintPeakMarks: 'カーソルスペクトルのピークの印を表示・非表示（非表示ではクリックしても倍音の線を出さない）',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',
         rangeScaleLog: '対数',

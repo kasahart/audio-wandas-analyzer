@@ -47,6 +47,8 @@ export interface PersistedWebviewState {
     frequencyScale?: 'log' | 'linear';
     /** The figures' places (track-rows, cursor-spectrum, compare) with a frequency scale of their own (#882). */
     frequencyScaleOwn?: Record<string, 'log' | 'linear'>;
+    /** The cursor spectrum's peak marks (and the harmonic lines a click on one draws); absent: shown. */
+    peakMarks?: boolean;
     sidebarCollapsed?: boolean;
     spectrumCollapsed?: boolean;
     /** Entry table slots 0–3 by file path. */
