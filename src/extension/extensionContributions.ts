@@ -1,7 +1,9 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
+import { sampleSet } from '../shared/samples/sampleSet';
 import { isDesktopSourceFile } from '../shared/utils/audioTarget';
+import { writeSampleFolder } from './sampleFolder';
 import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
 
 export interface AudioTargetController {
@@ -108,6 +110,31 @@ async function analyzeDebugTarget(
     await openTarget(controller, target);
 }
 
+/**
+ * Writes the sample set (the browser version's, with the calibrator and the monitor's months for calibration,
+ * Calibrate all and the trend view) into a folder the user picks, and opens it like any folder.
+ */
+async function openSamples(controller: AudioTargetController): Promise<void> {
+    const strings = getStrings(vscode.env.language);
+    const picked = await vscode.window.showOpenDialog({
+        canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
+        openLabel: strings.samplesPickFolder, defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
+    });
+    if (!picked?.[0]) return;
+    let folder: string;
+    try {
+        ({ folder } = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Notification, title: strings.samplesWriting },
+            () => writeSampleFolder(picked[0].fsPath, sampleSet('vscode')),
+        ));
+    } catch (error) {
+        reportOpenFailure(defaultTargetOpenHost, picked[0].fsPath, error);
+        return;
+    }
+    await openTarget(controller, vscode.Uri.file(folder));
+    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: folder }));
+}
+
 /** Why the host needs Python: an explicit command retries a failed environment check, a view does not. */
 export type PythonNeed = 'command' | 'view';
 
@@ -143,11 +170,15 @@ export function registerExtensionContributions(
         title: strings.welcomeDropCommand,
     };
     welcomeDropTarget.iconPath = new vscode.ThemeIcon('new-file');
+    const welcomeSamples = new vscode.TreeItem(strings.welcomeSamplesLabel);
+    welcomeSamples.description = strings.welcomeSamplesDescription;
+    welcomeSamples.command = { command: 'audioWandasAnalyzer.openSamples', title: strings.welcomeSamplesLabel };
+    welcomeSamples.iconPath = new vscode.ThemeIcon('beaker');
 
     const welcomeView = vscode.window.createTreeView('audioWandasAnalyzer.welcomeView', {
         treeDataProvider: {
             getTreeItem: (element: vscode.TreeItem) => element,
-            getChildren: () => [welcomeDropTarget],
+            getChildren: () => [welcomeDropTarget, welcomeSamples],
         },
         dragAndDropController: {
             dropMimeTypes: ['text/uri-list', 'application/vnd.code.tree.workbenchExplorerFiles'],
@@ -188,6 +219,10 @@ export function registerExtensionContributions(
                 if (selected) { await openTarget(controller, selected); }
             },
         ),
+        vscode.commands.registerCommand('audioWandasAnalyzer.openSamples', async () => {
+            needPython('command');
+            await openSamples(controller);
+        }),
         vscode.commands.registerCommand(
             'audioWandasAnalyzer.selectPythonEnvironment',
             selectPythonEnvironment,

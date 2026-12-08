@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
+import { join } from 'node:path';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import test from 'node:test';
 
 type Listener<T = unknown> = (event: T) => void;
@@ -13,6 +16,8 @@ function loadActivation(options: {
     capturePanelAnalysis?: boolean;
     /** The calibration revision every file reports (default: the real store's). */
     analysisRevision?: number;
+    /** The folder the open dialog answers with (default: cancelled). */
+    pickedFolder?: string;
 } = {}) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as {
@@ -34,6 +39,8 @@ function loadActivation(options: {
         environmentStatus: 'normal' as 'normal' | 'warning',
         openTabs: [] as unknown[],
         analyzedFiles: [] as string[][],
+        openedTargets: [] as string[],
+        informations: [] as string[],
         panelAnalysis: undefined as PanelAnalysisStub | undefined,
     };
     const listeners: {
@@ -82,7 +89,9 @@ function loadActivation(options: {
             },
             showQuickPick: async () => undefined,
             showErrorMessage: async () => undefined,
-            showOpenDialog: async () => undefined,
+            showOpenDialog: async () => (options.pickedFolder ? [{ fsPath: options.pickedFolder }] : undefined),
+            showInformationMessage: async (message: string) => { state.informations.push(message); return undefined; },
+            withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
             tabGroups: {
                 get all() { return [{ tabs: state.openTabs }]; },
                 onDidChangeTabs: (listener: Listener) => {
@@ -106,6 +115,7 @@ function loadActivation(options: {
             workspaceFolders: undefined,
         },
         StatusBarAlignment: { Left: 1 },
+        ProgressLocation: { Notification: 15 },
         CancellationError: class CancellationError extends Error {},
         Uri: { parse: (value: string) => ({ fsPath: value }), file: (value: string) => ({ fsPath: value }) },
         FileType: { Directory: 2 },
@@ -145,6 +155,7 @@ function loadActivation(options: {
             return {
                 PanelController: class {
                     constructor(_context: unknown, _backend: unknown, analysis: PanelAnalysisStub) { state.panelAnalysis = analysis; }
+                    async analyzeTarget(uri: { fsPath: string }): Promise<void> { state.openedTargets.push(uri.fsPath); }
                     dispose(): void {}
                 },
             };
@@ -262,6 +273,7 @@ test('activation registers the commands and welcome view without starting Python
             'audioWandasAnalyzer.analyzeFile',
             'audioWandasAnalyzer.analyzeDebugFile',
             'audioWandasAnalyzer.analyzeThisTarget',
+            'audioWandasAnalyzer.openSamples',
             'audioWandasAnalyzer.selectPythonEnvironment',
         ]);
         assert.deepEqual(harness.state.createdTreeViewIds, ['audioWandasAnalyzer.welcomeView']);
@@ -276,13 +288,35 @@ test('activation registers the commands and welcome view without starting Python
         assert.equal(harness.state.backendWarmupCalls, 0);
 
         const welcomeItems = harness.welcomeItems();
-        assert.equal(welcomeItems.length, 1);
+        assert.equal(welcomeItems.length, 2);
         assert.equal(welcomeItems[0].label, 'Drop audio files or folders here');
         assert.equal(welcomeItems[0].description, 'Click to choose a file or folder');
         assert.deepEqual(welcomeItems[0].command, { command: 'audioWandasAnalyzer.analyzeFile', title: 'Analyze File or Folder' });
         assert.equal(welcomeItems[0].iconPath?.id, 'new-file');
+        assert.equal(welcomeItems[1].label, 'Open the samples');
+        assert.deepEqual(welcomeItems[1].command, { command: 'audioWandasAnalyzer.openSamples', title: 'Open the samples' });
     } finally {
         harness.restore();
+    }
+});
+
+test('Open the samples writes them into the picked folder, opens that folder and says where they are and what to try', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'awa-open-samples-'));
+    const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent });
+    try {
+        harness.activate();
+        await harness.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
+        await settle();
+        const folder = join(parent, 'audio-analyzer-samples');
+        assert.deepEqual(harness.state.openedTargets, [folder]);
+        assert.ok(existsSync(join(folder, 'fans', 'scores.csv')));
+        assert.ok(existsSync(join(folder, 'calibrator-1kHz-94dB.wav')));
+        assert.ok(readdirSync(join(folder, 'monitor')).length > 50);
+        assert.equal(harness.state.informations.length, 1);
+        assert.match(harness.state.informations[0], new RegExp(`Samples in ${folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}.*fans/scores\.csv.*Trend`));
+    } finally {
+        harness.restore();
+        rmSync(parent, { recursive: true, force: true });
     }
 });
 

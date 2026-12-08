@@ -144,7 +144,8 @@ const FANS: Array<{ fault?: (fan: Fan) => Float64Array; score: number; line: str
     { score: 0.31, line: 'A', built: '2026-11-05' },
 ];
 
-function fanFiles(): SampleFile[] {
+/** The fans and `fans/scores.csv`; `others` are the set's other recordings, which get a row with no score. */
+function fanFiles(others: readonly SampleFile[]): SampleFile[] {
     const name = (index: number): string => `fan-${String(index + 1).padStart(2, '0')}.wav`;
     const files = FANS.map(({ fault }, index) => {
         // Spread like a real batch: speeds within ±1.5 %, levels within ±1 dB.
@@ -152,8 +153,8 @@ function fanFiles(): SampleFile[] {
         return { path: `fans/${name(index)}`, bytes: wavBytes((fault ?? fanSound)(fan)) };
     });
     // The other recordings of the set have a row too, with no score: every recording in the table has its CSV row.
-    const others = ['run-up.wav', 'input.wav', 'response.wav'].map(file => `${file},,,`);
-    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`), ...others].join('\n') + '\n';
+    const rest = others.filter(file => file.path.endsWith('.wav')).map(file => `${file.path.split('/').pop()},,,`);
+    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`), ...rest].join('\n') + '\n';
     return [...files, { path: 'fans/scores.csv', bytes: new TextEncoder().encode(csv) }];
 }
 
@@ -205,7 +206,57 @@ export function wavBytes(samples: Float64Array, sampleRate = SAMPLE_RATE_HZ): Ui
     return bytes;
 }
 
-/** The whole set, in the order a folder lists it. */
-export function sampleSet(): SampleFile[] {
-    return [...fanFiles(), runUp(), ...shaker()];
+/** A sound calibrator's 1 kHz tone at 94 dB SPL (1 Pa), recorded at 0.1 of full scale: a factor of 10 Pa calibrates it. */
+function calibrator(): SampleFile {
+    const tone = Float64Array.from({ length: SAMPLE_RATE_HZ * 4 }, (_, n) => Math.SQRT2 * 0.1 * Math.sin(2 * Math.PI * 1000 * n / SAMPLE_RATE_HZ));
+    return { path: 'calibrator-1kHz-94dB.wav', bytes: wavBytes(tone) };
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+/** The days the monitor records: weekdays from 3 Aug to 27 Nov 2026, but the summer shutdown (10–14 Aug) and a holiday (12 Oct). */
+export const MONITOR_FIRST_DAY = Date.UTC(2026, 7, 3);
+const MONITOR_LAST_DAY = Date.UTC(2026, 10, 27);
+const MONITOR_OFF = [[Date.UTC(2026, 7, 10), Date.UTC(2026, 7, 14)], [Date.UTC(2026, 9, 12), Date.UTC(2026, 9, 12)]];
+/** The bearing wears from 14 Sep and is replaced on 26 Oct. */
+const WEAR_FROM = Date.UTC(2026, 8, 14), BEARING_REPLACED = Date.UTC(2026, 9, 26);
+
+/** How worn the bearing is on a day: 0 new, growing faster and faster to 1 on the last day before it is replaced. */
+export function monitorWear(day: number): number {
+    if (day < WEAR_FROM || day >= BEARING_REPLACED) return 0;
+    return ((day - WEAR_FROM) / (BEARING_REPLACED - DAY_MS * 3 - WEAR_FROM)) ** 2;
+}
+
+/**
+ * The same fan recorded for two seconds every working morning at 09:00 (`monitor/fan-A_20260803_0900.wav`): its
+ * level wanders by a few tenths of a dB from day to day; as its bearing wears a whine at 2.8 kHz and a hiss above
+ * 2 kHz grow, until the bearing is replaced and the fan sounds as it did. The trend view draws its levels over the
+ * dates, with the gaps of the weekends and the shutdown, and the band heatmap shows where the wear is.
+ */
+function monitor(): SampleFile[] {
+    const files: SampleFile[] = [];
+    const length = SAMPLE_RATE_HZ * 2;
+    for (let day = MONITOR_FIRST_DAY, index = 0; day <= MONITOR_LAST_DAY; day += DAY_MS) {
+        const weekday = new Date(day).getUTCDay();
+        if (weekday === 0 || weekday === 6 || MONITOR_OFF.some(([from, to]) => day >= from && day <= to)) continue;
+        index++;
+        const wear = monitorWear(day);
+        const fan = { turnHz: 24, gain: 10 ** (0.4 * Math.sin(index * 2.9) / 20), seed: 1000 + index };
+        const hiss = resonance(whiteNoise(length, 5000 + index), 3200, 1.2);
+        const sound = fanSound(fan).subarray(0, length).map((value, n) => {
+            const t = n / SAMPLE_RATE_HZ;
+            return value + wear * (0.03 * Math.sin(2 * Math.PI * 2800 * t + 0.6 * Math.sin(2 * Math.PI * fan.turnHz * t)) + 0.08 * hiss[n]);
+        });
+        const date = new Date(day).toISOString().slice(0, 10).replaceAll('-', '');
+        files.push({ path: `monitor/fan-A_${date}_0900.wav`, bytes: wavBytes(sound) });
+    }
+    return files;
+}
+
+/**
+ * The set, in the order a folder lists it. `browser`: the part the browser version can use; the VS Code version
+ * also gets the calibrator and the monitor's recordings, for calibration, Calibrate all and the trend view.
+ */
+export function sampleSet(kind: 'browser' | 'vscode' = 'browser'): SampleFile[] {
+    const others = [runUp(), ...shaker(), ...(kind === 'browser' ? [] : [calibrator(), ...monitor()])];
+    return [...fanFiles(others), ...others];
 }
