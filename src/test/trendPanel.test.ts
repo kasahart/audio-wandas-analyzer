@@ -260,4 +260,22 @@ test('another folder opened during a reading, then its table\'s narrowing change
     await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
     assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)', `${FIX}: reread — a narrowing's reading does not take the state line from a reading already waiting`);
     p.trend.dispose();
+    // The other way round: the narrowing changed first, then another folder is listed.
+    const q = panel(() => files);
+    q.click('entry-trend');
+    q.trend.narrowedChanged();
+    q.trend.refresh(true);
+    await q.answer({ plan, trend: NO_TREND });
+    await q.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
+    assert.equal(q.state(), '3 recordings to read (3 new, 0 changed)', `${FIX}: reread — nor from one asked for after it`);
+    // And without another folder: a refresh after a narrowing's reading was queued writes its count too.
+    const r = panel(() => files);
+    r.click('entry-trend');
+    r.trend.narrowedChanged();
+    r.trend.refresh();
+    await r.answer({ plan, trend: NO_TREND });
+    await r.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
+    assert.equal(r.state(), '3 recordings to read (3 new, 0 changed)');
+    q.trend.dispose();
+    r.trend.dispose();
 });

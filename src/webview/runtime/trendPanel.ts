@@ -188,11 +188,15 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
 
     /** One reading at a time: a change told while one is under way (a bulk calibration tells one per recording) is read once, after it. */
     let busy = false;
-    let again: { keep: boolean } | null = null;
+    let again: { keep: boolean; beside: boolean } | null = null;
     const reread = (keep = false, beside = false): void => {
-        // `beside`: a reading that only follows the table's narrowing has no say on the state line of one already
-        // waiting (another folder's first reading must still write its count).
-        if (busy) { again = beside && again ? again : { keep: keep || (again?.keep ?? false) }; return; }
+        // `beside`: a reading that only follows the table's narrowing has no say on the state line: not of a reading
+        // already waiting, nor of one asked for after it (another folder's first reading must still write its count).
+        if (busy) {
+            if (beside) again ??= { keep, beside };
+            else again = { keep: keep || (!!again && !again.beside && again.keep), beside: false };
+            return;
+        }
         busy = true;
         void read(keep).catch(fail).finally(() => {
             busy = false;
@@ -273,8 +277,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         refresh(reset = false) {
             if (!open) return;
             if (reset) {
-                // Another folder's lines and counts are not this one's: off at once, whatever comes next.
+                // Another folder's lines and counts are not this one's: off at once, whatever comes next; a reading
+                // waiting for the last folder (its update's last word kept) is not this folder's either.
                 reading++;
+                again = null;
                 figure.hide();
                 showLegend([]);
                 notes.textContent = '';
