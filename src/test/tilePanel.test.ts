@@ -10,7 +10,7 @@ test('tiles fill the room across, the frequency axis taking its room once a row'
     assert.equal(tileLayout(TILE.axis + TILE.width, 10).columns, 1, FIX);
     assert.equal(tileLayout(TILE.axis + TILE.width + step - 1, 10).columns, 1, FIX);
     assert.equal(tileLayout(TILE.axis + TILE.width + step, 10).columns, 2, FIX);
-    assert.deepEqual(tileLayout(TILE.axis + 4 * step, 10), { columns: 4, rows: 3, rowHeight: TILE.height + TILE.caption + TILE.gap });
+    assert.deepEqual(tileLayout(TILE.axis + 4 * step, 10), { columns: 4, rows: 3, rowHeight: TILE.height + TILE.caption + TILE.tools + TILE.gap });
     assert.equal(tileLayout(0, 3).columns, 1, 'a room not measured yet still has a column');
     assert.equal(tileLayout(1000, 0).rows, 0);
 });

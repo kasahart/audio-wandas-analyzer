@@ -1341,9 +1341,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let trendNarrowed: (() => void) | undefined;
     let tilesPainted: (() => void) | undefined;
     let tilesScale: (() => void) | undefined;
+    let tilesColumns: (() => number | null) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.() }),
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null }),
         document,
         figures,
         window,
@@ -1445,11 +1446,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * extension answers `tile`); the Web version greys the switch (staticFooter.ts).
      */
     const tilePanel = trendScreen && !browserHost
-        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), pick: key => entryScreen.pickRow(key) })
+        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key) })
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();
         tilesScale = () => tilePanel.refresh();
+        tilesColumns = () => tilePanel.columns();
         messaging.onMessage(message => {
             if (message.type === 'tile-result') tilePanel.receive(message);
             // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).

@@ -611,6 +611,8 @@ export interface UiStrings {
     helpRowHarmonics: string;
     helpRowStepMenuEnter: string;
     helpEntryRows: string;
+    helpEntryTiles: string;
+    helpEntryExclude: string;
     helpEntrySlot: string;
     helpEntryBase: string;
     helpEntryOpen: string;
@@ -1545,7 +1547,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowHarmonicsKey: 'Click a line of the cursor spectrum',
         helpRowHarmonics: 'draw harmonic lines (1× to 10×) from the peak beside the click; click their first line to remove them',
         helpRowStepMenuEnter: 'in ＋\'s filter: add the first operation listed',
-        helpEntryRows: 'move between rows',
+        helpEntryRows: 'move between rows (in Tiles: a row of tiles up or down)',
+        helpEntryTiles: 'in Tiles: the tile before or after',
+        helpEntryExclude: 'exclude the row and go to the next',
         helpEntrySlot: 'put the row in a slot',
         helpEntryBase: 'with the pointer off the plots: make the row the base; on the base row, back to the group median. Over a plot, 0 shows all of that plot',
         helpEntryOpen: 'open the slotted rows in Compare',
@@ -2461,7 +2465,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowHarmonicsKey: 'カーソル位置スペクトルの線をクリック',
         helpRowHarmonics: 'そばのピークから高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える',
         helpRowStepMenuEnter: '＋ の絞り込みで: 先頭の操作を足す',
-        helpEntryRows: '行を移動',
+        helpEntryRows: '行を移動（タイルでは上下の段へ）',
+        helpEntryTiles: 'タイルで前後のタイルへ',
+        helpEntryExclude: '行を外して次へ進む',
         helpEntrySlot: '行をスロットに入れる',
         helpEntryBase: 'マウスがグラフの上にないとき: 行を基準にする。基準の行でもう一度押すと群の中央値へ。グラフの上では 0 はそのグラフを全体に戻す',
         helpEntryOpen: 'スロットの行を比較解析で開く',

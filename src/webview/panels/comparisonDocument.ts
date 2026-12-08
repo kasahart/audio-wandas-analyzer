@@ -277,6 +277,11 @@ export function renderComparisonStyles(): string {
         .entry-tile-caption { display: flex; gap: 6px; height: 20px; line-height: 20px; font-size: 11px; white-space: nowrap; border-bottom: 2px solid transparent; }
         .entry-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile-value { color: var(--muted); }
+        .entry-tile-memo { color: var(--muted); cursor: help; }
+        .entry-tile-caption .entry-badge { align-self: center; }
+        .entry-tile-tools { display: flex; gap: 2px; height: 22px; align-items: center; }
+        .entry-tiles:focus { outline: none; }
+        .entry-tiles:focus-visible .entry-tile.is-picked .entry-tile-figure { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-tile.is-picked .entry-tile-caption { border-bottom-color: var(--text); font-weight: 600; }
         /* In a narrow window the distribution goes below the table, so the table keeps its value column in sight. */
         @media (max-width: 960px) {

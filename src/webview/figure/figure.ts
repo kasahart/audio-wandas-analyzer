@@ -322,6 +322,12 @@ export interface FigureOptions {
      */
     colourBar?: boolean;
     /**
+     * false: the Figure takes no key (no step along the readout, no zoom keys), with the pointer on it or not. For
+     * Figures that are items of a list whose keys are the list's (the folder table's tiles: ← → pick the tile beside,
+     * 0 puts the picked one in the base slot).
+     */
+    keys?: boolean;
+    /**
      * Where the screen's own axis across has its ticks, as fractions (0–1) of the plot's width: a faint line is drawn
      * down every lane at each, lines and images alike (a row of a screen whose rows share one time ruler; with
      * `acrossAxis` false the Figure has no ticks across of its own).
@@ -2132,7 +2138,7 @@ export function createFigure(options: FigureOptions): Figure {
             // The keys are the Figure's with the pointer on it, or with the keyboard's focus on its canvas (Tab: R7).
             // Focus is the fallback: with the pointer on another plot, the keys are that plot's.
             const focused = !pointer && doc.activeElement === canvas && (presses.over === null || presses.over === token);
-            if ((!pointer && !focused) || disposed) return false;
+            if ((!pointer && !focused) || disposed || options.keys === false) return false;
             const zoom = zoomKeyAction(event.key);
             if (zoom) {
                 if (event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) return false;

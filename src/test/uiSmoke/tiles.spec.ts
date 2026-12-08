@@ -108,10 +108,41 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await expect(third).toHaveClass(/is-picked/);
         await expect(page.locator('.entry-tile.is-picked')).toHaveCount(1);
 
-        // The table's arrow keys move the picked row here too: the tiles scroll after it, so the picked tile stays on screen.
-        // (Pressed on its caption: a press on the picture gives the keys to the picture.)
-        await third.click({ position: { x: 90, y: 120 } });
-        for (let press = 0; press < onScreen + 2; press++) await page.keyboard.press('ArrowDown');
+        // The keys are the picked tile's, also after a press on its picture: → the next tile, ↓ the tile under it.
+        const keysOf = async (): Promise<string[]> => page.locator('.entry-tile').evaluateAll(tiles => tiles.map(tile => (tile as HTMLElement).dataset.key ?? ''));
+        const pickedNow = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
+        const order = await keysOf();
+        const columns = await page.locator('.entry-tile').evaluateAll(tiles => new Set(tiles.map(tile => (tile as HTMLElement).style.left)).size);
+        await page.keyboard.press('ArrowRight');
+        expect(await pickedNow(), 'Rule: → picks the next tile. Fix: entryRuntime.ts moveTile()').toBe(order[3]);
+        await page.keyboard.press('ArrowLeft');
+        expect(await pickedNow()).toBe(order[2]);
+        await page.keyboard.press('ArrowDown');
+        expect(await pickedNow(), 'Rule: ↓ picks the tile under the picked one. Fix: entryRuntime.ts (row-down with tileColumns)').toBe(order[2 + columns]);
+        await page.keyboard.press('ArrowUp');
+        expect(await pickedNow()).toBe(order[2]);
+
+        // The picked tile has the table's row tools under it; 0 puts it in the base slot, and its caption says so
+        // without the picture being drawn anew.
+        await expect(third.locator('[data-tile-tools] button')).toHaveCount(4);
+        await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button')).toHaveCount(0);
+        await third.locator('canvas[data-figure]').evaluate(canvas => { (canvas as HTMLCanvasElement & { kept?: boolean }).kept = true; });
+        await page.keyboard.press('0');
+        await expect(third.locator('[data-tile-caption] .entry-slot-0')).toHaveText('0');
+        expect(await third.locator('canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { kept?: boolean }).kept), 'Rule: a tile whose words change keeps its picture. Fix: tilePanel.ts place()').toBe(true);
+        // ✎ opens the memo at the tile; what is written marks the tile.
+        await third.locator('[data-action="entry-row-memo"]').click();
+        const memo = page.locator('[data-entry-memo-text]');
+        await expect(memo).toBeVisible();
+        await memo.fill('rattle');
+        await page.locator('[data-action="entry-memo-close"]').click();
+        await expect(third.locator('.entry-tile-memo')).toHaveAttribute('title', 'rattle');
+        await page.keyboard.press('0');
+        await expect(third.locator('[data-tile-caption] .entry-badge')).toHaveCount(0);
+
+        // Down past the screen: the tiles scroll after the picked tile, which stays on screen.
+        await third.click({ position: { x: 90, y: 50 } });
+        for (let press = 0; press < 12; press++) await page.keyboard.press('ArrowDown');
         await expect(page.locator('.entry-tile.is-picked'), 'Rule: a row picked by the keyboard is on screen. Fix: tilePanel.ts follow()').toHaveCount(1);
         expect(await box.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
         await expect(page.locator('.entry-tile.is-picked')).toBeInViewport();
@@ -125,13 +156,24 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         expect(await page.locator('.entry-tile canvas[data-figure]').count(), 'canvases stay bounded by the screen').toBeLessThanOrEqual(onScreen + 8);
         await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
 
+        // Delete excludes the picked recording and picks the next (at the end: the one before).
+        const last = page.locator('.entry-tile').last();
+        const lastKey = await last.getAttribute('data-key');
+        await last.click({ position: { x: 90, y: 50 } });
+        const before = (await keysOf()).length;
+        await page.keyboard.press('Delete');
+        await expect(page.locator(`.entry-tile[data-key="${lastKey}"]`)).toHaveCount(0);
+        expect((await keysOf()).length).toBe(before - 1);
+        const after = await pickedNow();
+        expect(after, 'Rule: Delete moves on to a neighbour. Fix: entryRuntime.ts excludeFocused()').toContain('fan_059');
+
         await expect(key, 'the colour key is the tiles\': gone with them').toBeVisible();
         await tableButton.click();
         await expect(key).toBeHidden();
         await expect(box).toBeHidden();
         await expect(page.locator('.entry-table-wrap')).toBeVisible();
         await expect(page.locator('.entry-tile')).toHaveCount(0);
-        await expect(page.locator(`[data-entry-rows] tr[data-key="${pickedKey}"]`), 'the tile picked is the table\'s picked row').toHaveClass(/is-focused/);
+        await expect(page.locator(`[data-entry-rows] tr[data-key="${after}"]`), 'the tile picked is the table\'s picked row').toHaveClass(/is-focused/);
     } finally {
         await tiles.stop();
         await stopFigures();

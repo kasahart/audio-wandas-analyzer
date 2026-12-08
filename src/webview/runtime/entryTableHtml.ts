@@ -258,7 +258,7 @@ export function nameHtml(name: string, title: string): string {
 }
 
 /** A row's tools right after its name: ▶, its slot (the badge once in one), ✎, 外す; those carrying state always show. */
-function toolsHtml(row: DatasetRow, view: DatasetScreenView, strings: EntryStrings): string {
+export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'memo'>, strings: EntryStrings): string {
     const key = escapeHtml(row.key);
     if (view.mode === 'excluded') return `<button type="button" class="entry-rbtn" data-action="entry-row-restore" data-key="${key}"${hintAttr(strings.dsRowRestore)}>${escapeHtml(strings.dsRowRestore)}</button>`;
     const playing = view.playing === row.filePath;
