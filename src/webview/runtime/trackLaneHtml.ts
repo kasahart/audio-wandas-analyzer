@@ -76,7 +76,7 @@ export function trackNameText(name: Element | null | undefined): string {
 
 /** A character a name's parts are joined with: a part of a name kept in sight is cut at them where it can be. */
 const NAME_SEPARATOR = /^[_\-\s.]$/u;
-/** How far from where names differ a kept part looks for the separator that starts or ends it. */
+/** A word longer than this keeps only the characters around where names differ, not its end. */
 const PART_REACH = 8;
 /** A part kept for a difference that is not near a separator: characters kept before it, and from it on. */
 const PART_BEFORE = 2;
@@ -91,7 +91,7 @@ interface NamePart { from: number; to: number; kept: boolean }
 
 /**
  * Which parts of `characters` (a name without its extension) its header keeps in sight, given `others` (the names
- * of the other tracks shown). Alone, or beside only names the same as its own, a name keeps its last TRACK_NAME_TAIL
+ * of the other tracks shown), and anything from `keepFrom` on. Alone, or beside only names the same as its own, a name keeps its last TRACK_NAME_TAIL
  * characters: the run number (#841). Beside other names, it keeps, for each other name, the part where the two
  * first differ: so L1_20260901_080000 beside L1_20260902_080000 keeps …0901…, not …080000, which both have (#943),
  * and a set of two microphones by two runs (Mic1_…_run001, Mic2_…_run002) keeps both Mic1 and run001. A kept part is
@@ -99,7 +99,7 @@ interface NamePart { from: number; to: number; kept: boolean }
  * characters of it: 20260901 against 20260902 keeps 0901, Mic1 against Mic2 keeps Mic1. Each part is short, so the
  * parts of a name that differs two ways (a date and a run number) fit the header together.
  */
-function nameParts(characters: readonly string[], others: readonly (readonly string[])[]): NamePart[] {
+function nameParts(characters: readonly string[], others: readonly (readonly string[])[], keepFrom = characters.length): NamePart[] {
     const length = characters.length;
     const keep = new Array<boolean>(length).fill(false);
     const mark = (from: number, to: number): void => { for (let index = Math.max(0, from); index < Math.min(length, to); index++) keep[index] = true; };
@@ -109,13 +109,14 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         compared = true;
         let at = 0;
         while (at < length && at < other.length && characters[at] === other[at]) at++;
-        // A name the other one starts with differs where it ends: its last word is what tells it.
-        if (at >= length) at = length - 1;
+        // A name the other one starts with differs where it ends: its last word is what tells it. One that differs at
+        // a separator (Mic1_ against Mic10_) differs in the word that ends there.
+        if (at >= length || (at > 0 && NAME_SEPARATOR.test(characters[at]))) at--;
         // The word the difference is in, between separators (or the name's ends).
         let to = at + 1;
-        while (to < length && to - at < PART_REACH && !NAME_SEPARATOR.test(characters[to])) to++;
+        while (to < length && !NAME_SEPARATOR.test(characters[to])) to++;
         let from = at;
-        while (from > 0 && at - from < PART_REACH && !NAME_SEPARATOR.test(characters[from - 1])) from--;
+        while (from > 0 && !NAME_SEPARATOR.test(characters[from - 1])) from--;
         // A long word (MicFrontLeft20260901080000) keeps only the characters around the difference. Another keeps its
         // end from the difference on, at least PART_INNER characters of it (TRACK_NAME_TAIL for the name's last word,
         // the run number): the day of a date (0901), the month and day (0801) where the month differs.
@@ -123,20 +124,23 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         else mark(Math.max(from, Math.min(at, to - (to === length ? TRACK_NAME_TAIL : PART_INNER))), to);
     }
     if (!compared) mark(length - TRACK_NAME_TAIL, length);
+    mark(keepFrom, length);
     const parts: NamePart[] = [];
     for (let index = 0; index < length; index++) {
         const last = parts.at(-1);
         if (last && last.kept === keep[index]) last.to = index + 1;
         else parts.push({ from: index, to: index + 1, kept: keep[index] });
     }
-    // A short gap is drawn: it joins the parts on either side of it.
+    // A short gap between two kept parts is drawn: its ellipsis would take as much room. At a name's start or end,
+    // where an ellipsis says that more of it is there, only a single character is.
     const joined: NamePart[] = [];
-    for (const part of parts) {
+    parts.forEach((part, index) => {
         const last = joined.at(-1);
-        if (!part.kept && part.to - part.from <= GAP_DRAWN) part.kept = true;
+        const inside = index > 0 && index < parts.length - 1;
+        if (!part.kept && part.to - part.from <= (inside ? GAP_DRAWN : 1)) part.kept = true;
         if (last && last.kept && part.kept) last.to = part.to;
         else joined.push(part);
-    }
+    });
     return joined;
 }
 
@@ -154,14 +158,18 @@ function stemOf(fileName: string): string {
  * PNG export: `trackNameText`).
  */
 export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
-    const stem = stemOf(fileName);
+    // Files that differ only in their extension (a recording and its .wdf) are told by it: it is part of the name,
+    // kept with the name's end.
+    const byExtension = others.some(other => other !== fileName && stemOf(other) === stemOf(fileName));
+    const stem = byExtension ? fileName : stemOf(fileName);
     const extension = fileName.slice(stem.length);
     // Counted in characters as seen (graphemes), so a cut never splits a surrogate pair or a base from its
     // combining mark (a macOS name in NFD: カ + ゙): the runs are separate boxes that would not join again.
     const characters = graphemes(stem);
-    const parts = nameParts(characters, others.map(other => graphemes(stemOf(other))));
-    // A name with nothing to give way (short, or kept whole) is one box, which gives way at its end.
-    if (parts.every(part => part.kept)) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
+    const parts = nameParts(characters, others.map(other => graphemes(byExtension ? other : stemOf(other))), byExtension ? graphemes(stemOf(fileName)).length - TRACK_NAME_TAIL : undefined);
+    // A name a little longer than the run number is one box, which gives way at its end, unless the other names
+    // shown ask for a part of it to give way first (a wide one: 前方計測データ1 beside 前方計測データ2).
+    if (characters.length <= TRACK_NAME_TAIL + 4 && (parts.every(part => part.kept) || !others.some(other => other !== fileName))) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
     // The runs are separate boxes, which a screen reader would read with a space between (and the hidden extension
     // not at all): it reads the whole name from a visually hidden copy instead, as the folder table's name does.
     return '<div class="track-name is-split"' + hintAttr(filePath) + '>'

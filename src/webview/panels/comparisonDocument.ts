@@ -880,7 +880,10 @@ export function renderComparisonStyles(): string {
         .track-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
         .track-title-row .track-name { flex: 1 1 auto; min-width: 0; }
         /* A long name is drawn as runs (trackNameHtml): the kept parts (the run number, the parts where the names of the tracks shown differ: #943) never give way; the runs between take the ellipsis; the extension is not drawn. */
-        .track-name.is-split { display: flex; }
+        /* A name whose kept parts alone are too wide for the header (a chip with a role, three ways of differing) loses its start, not the end where a run number is: the runs sit at the end then (flex-end), and at the start (the ::after's auto margin takes the room) when they fit. */
+        .track-name.is-split { display: flex; justify-content: flex-end; }
+        .track-name.is-split::after { content: ''; margin-right: auto; }
+        .track-name-gap, .track-name-keep { white-space: pre; }
         .track-name-gap { flex: 0 1 auto; min-width: 1em; overflow: hidden; text-overflow: ellipsis; }
         .track-name-keep { flex: none; }
         .track-meta .clip-badge, .track-meta .calibration-badge { vertical-align: middle; }

@@ -242,8 +242,12 @@ test('tracks of recordings named alike keep in their headers every part where th
         ['Mic1_900rpm_microphone_front_run001.wav', 'Mic1_900rpm_microphone_front_run002.wav', 'Mic2_900rpm_microphone_front_run001.wav', 'Mic2_900rpm_microphone_front_run002.wav'],
         ['Front_20260901_080000.wav', 'Front_20260902_080000.wav', 'Rear_20260901_080000.wav', 'Rear_20260902_080000.wav'],
         ['L1_20260901_080000_run001.wav', 'L1_20260901_080000_run002.wav', 'L1_20260902_080000_run001.wav', 'L1_20260902_080000_run002.wav'],
+        ['FrontMic_run001.wav', 'FrontMic_run002.wav', 'RearMic_run001.wav', 'RearMic_run002.wav'],
     ];
-    for (const names of sets) {
+    // Three ways of differing (line, day, run) are too wide for the header together: the name loses its start, and the
+    // last character of every kept part (where these names differ) stays in sight.
+    const crowded = ['L1_20260901_080000_run001.wav', 'L1_20260901_080000_run002.wav', 'L1_20260902_080000_run001.wav', 'L2_20260901_080000_run001.wav'];
+    for (const names of [...sets, crowded]) {
         await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
         await page.evaluate(dispatchAnalysisUpdate, names.map(name => `/m/${name}`));
         await expect(page.locator('.track-row')).toHaveCount(names.length);
@@ -253,20 +257,26 @@ test('tracks of recordings named alike keep in their headers every part where th
             return {
                 drawn: Array.from(el.querySelectorAll<HTMLElement>('.track-name-keep, .track-name-gap')).map(part => part.classList.contains('track-name-keep') ? part.textContent : '…').join(''),
                 clear: kept.every(part => { const rect = part.getBoundingClientRect(); return rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 && part.scrollWidth <= part.clientWidth; }),
+                ends: kept.length > 0 && kept.every(part => {
+                    const range = document.createRange(), text = part.firstChild!;
+                    range.setStart(text, text.textContent!.length - 1); range.setEnd(text, text.textContent!.length);
+                    const rect = range.getBoundingClientRect();
+                    return rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 && part.scrollWidth <= part.clientWidth;
+                }),
                 full: el.querySelector('.track-name-full')?.textContent,
             };
         }));
         expect(headers.map(header => header.full)).toEqual(names);
-        expect(headers.filter(header => !header.clear), JSON.stringify(headers)).toEqual([]);
+        expect(headers.filter(header => !(names === crowded ? header.ends : header.clear && header.ends)), JSON.stringify(headers)).toEqual([]);
         expect(new Set(headers.map(header => header.drawn)).size, JSON.stringify(headers)).toBe(names.length);
     }
     // The badges are on the meta line, which leaves the name the title row.
     const row = page.locator('.track-row').first();
     await expect(row.locator('.track-meta .calibration-badge')).toHaveCount(1);
     await expect(row.locator('.track-title-row .calibration-badge')).toHaveCount(0);
-    // A track taken off: the others' headers are drawn again against the tracks left (two run numbers, one day).
+    // A track taken off: the others' headers are drawn again against the tracks left (two run numbers, one day, one line).
     for (const _ of [0, 1]) await page.locator('.track-row').nth(2).locator('[data-action="remove-track"]').click();
-    await expect(page.locator('.track-row .track-name-full')).toHaveText(sets.at(-1)!.slice(0, 2));
+    await expect(page.locator('.track-row .track-name-full')).toHaveText(crowded.slice(0, 2));
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row .track-title-row .track-name .track-name-keep')).toHaveText(['run001', 'run002']);
 });

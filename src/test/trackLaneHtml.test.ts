@@ -148,8 +148,8 @@ test('a long track name gives way in its middle: the run number stays, a hidden 
 
 test('a header keeps every part of its name that tells it from the other tracks shown: recordings named by date and time (#943)', () => {
     // Each name of a set, drawn beside the others: kept parts as they are, the runs that give way as ….
-    const drawn = (names: string[]): string[] => names.map(name =>
-        drawnParts(trackNameHtml(name, '/m/' + name, names.filter(other => other !== name))).map(part => part.startsWith('…') ? '…' : part).join(''));
+    const drawn = (names: string[]): string[] => names.map((name, index) =>
+        drawnParts(trackNameHtml(name, '/m/' + name, names.filter((_, other) => other !== index))).map(part => part.startsWith('…') ? '…' : part).join(''));
     // The same hour on two days: 080000 is in both, so the day is what stays (with its month).
     assert.deepEqual(drawn(['L1_200901_080000.wav', 'L1_200902_080000.wav']), ['…0901…', '…0902…']);
     // Two months, with a part after the time that both have.
@@ -181,6 +181,18 @@ test('a header keeps every part of its name that tells it from the other tracks 
         assert.equal(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(parts[1])).length, 3);
         assert.equal(parts.join('').slice(1) + '.wav', name);
     }
+    // A name that differs at a separator (Mic1_ against Mic10_) keeps the word that ends there, not the next one.
+    assert.deepEqual(drawn(['Mic1_20260901_080000_run001.wav', 'Mic10_20260901_080000_run001.wav']), ['Mic1…', 'Mic10…']);
+    // A long word that differs at its start keeps a few characters there, whatever its length.
+    assert.deepEqual(drawn(['Measurement1_20260901_run001.wav', 'Calibration1_20260901_run001.wav']), ['Meas…', 'Cali…']);
+    // Parts separated by one separator are drawn joined; a name kept whole is still drawn as kept, not cut at its end.
+    assert.deepEqual(drawn(['FrontMic_run001.wav', 'FrontMic_run002.wav', 'RearMic_run001.wav', 'RearMic_run002.wav']),
+        ['FrontMic_run001', 'FrontMic_run002', 'RearMic_run001', 'RearMic_run002']);
+    assert.ok(trackNameHtml('FrontMic_run001.wav', '/m/x', ['RearMic_run001.wav']).includes('track-name-keep'));
+    // A short gap at a name's start still gives way.
+    assert.deepEqual(drawn(['前方計測データ1.wav', '前方計測データ2.wav']), ['…計測データ1', '…計測データ2']);
+    // A recording and its .wdf: the extension tells them, kept with the name's end.
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000.wdf']), ['…080000.wav', '…080000.wdf']);
     // A difference in the year keeps the year's last digit with the month and day.
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20270901_080000.wav']), ['…60901…', '…70901…']);
 });

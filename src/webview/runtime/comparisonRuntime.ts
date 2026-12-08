@@ -1852,16 +1852,17 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             otherNames: otherTrackNames(trackId),
         }, STR);
     }
-    /** The file names of the tracks shown besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
+    /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
     function otherTrackNames(trackId: TrackId): string[] {
-        return trackStore.displayOrder.filter(other => other !== trackId).map(other => trackStore.require(other).result.fileName);
+        return trackStore.displayOrder.filter(other => other !== trackId && !trackStore.require(other).runtime.hidden).map(other => trackStore.require(other).result.fileName);
     }
-    /** Each header's name drawn again against the tracks shown now (a track taken off may have been what one differed from). */
+    /** Each header's name drawn again against the tracks shown now (a track taken off or hidden may have been what one differed from). */
     function refreshTrackNames(): void {
         trackStore.displayOrder.forEach(trackId => {
             const { protocolIndex, result } = trackStore.require(trackId);
             const name = document.querySelector('#track-row-' + protocolIndex + ' .track-title-row .track-name');
-            if (name) name.outerHTML = trackNameHtml(result.fileName, result.filePath, otherTrackNames(trackId));
+            const html = trackNameHtml(result.fileName, result.filePath, otherTrackNames(trackId));
+            if (name && name.outerHTML !== html) name.outerHTML = html;
         });
     }
     // ── Rendering ──
@@ -2083,6 +2084,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         paintLoopRegion(ctx, W, H, viewState.loop.start, viewState.loop.end, waveformView.start, waveformView.end);
     }
     function updateVisibility() {
+        refreshTrackNames();
         // まず各行の display を更新する
         document.querySelectorAll<HTMLElement>('.track-row').forEach(function (row) {
             const trackId = trackIdFromElement(row);
@@ -3345,7 +3347,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const pos = trackStore.displayOrder.indexOf(trackId);
         const n = pos !== -1 ? pos + 1 : idx + 1;
         trackStore.remove(trackId);
-        refreshTrackNames();
         messaging.releaseSource(record.result.filePath);
         // Off the track view is off the entry table's tracks and slots too.
         selection.remove(record.result.filePath);
