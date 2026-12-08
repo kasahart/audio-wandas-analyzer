@@ -18,7 +18,7 @@
 4. **手順で解析する**：手順バーは [wandas](https://github.com/kasahart/wandas) のメソッドチェーンです（例：*入力 → ハイパス 20 Hz → 平均スペクトル*）。**＋** で wandas の処理を好きな位置に足し、手順を押すとその段の結果を全録音で見られます。
 5. **持ち出す**：PNG・CSV・WAV・Markdown / Notebook のレポートを書き出し、手順は wandas だけで実行できる `.recipe.json` として保存できます。
 
-![トラック：録音ごとに波形とスペクトログラム、カーソル位置のスペクトル](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.ja.png)
+![トラック：録音ごとに波形とスペクトログラム（fan-04 の 2.8 kHz のうなり、fan-09 の 3.5 kHz のカチカチ音）](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.ja.png)
 
 ![比較解析：正常なファンとスコアの高い 2 台の平均スペクトルを重ね、2〜4.5 kHz に拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.ja.png)
 

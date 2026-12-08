@@ -18,7 +18,7 @@
 4. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation anywhere in it; click a step to see its result for every recording.
 5. **Take it with you.** Export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
-![Tracks view: waveform over spectrogram for each recording, with the spectrum at the cursor](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.png)
+![Tracks view: waveform over spectrogram for each recording; fan-04's 2.8 kHz whine and fan-09's 3.5 kHz ticks show in the spectrograms](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.png)
 
 ![Compare view: the average spectra of a normal fan and the two highest-scoring fans overlaid, zoomed to 2–4.5 kHz](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.png)
 
