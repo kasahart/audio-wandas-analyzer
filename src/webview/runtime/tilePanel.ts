@@ -51,7 +51,8 @@ export function tilePlace(index: number, layout: { columns: number; rowHeight: n
 export function tileFollow(index: number, scrollTop: number, clientHeight: number, layout: { columns: number; rowHeight: number }): number {
     const top = Math.floor(index / layout.columns) * layout.rowHeight;
     const height = clientHeight || 600;
-    if (top < scrollTop) return top;
+    // A room lower than a row shows the row's top (never its lower part alone).
+    if (top < scrollTop || layout.rowHeight >= height) return top;
     if (top + layout.rowHeight > scrollTop + height) return top + layout.rowHeight - height;
     return scrollTop;
 }
@@ -101,6 +102,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let tiles: readonly TileRow[] = [];
     let picked: string | null = null;
     let layout = tileLayout(0, 0);
+    /** The tile to scroll to at the next placing (a row picked elsewhere than by a press here); null: none. */
+    let following: number | null = null;
     /**
      * The tiles' answers (the keys of their kept pictures), by what they are of: the recording, the channel and the
      * frequency scale. The webview knows no version of a recording that is no track, so the key's basis is `made`:
@@ -145,9 +148,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * unit, reference and level name, R1): a tile of another level keeps a range with those of its own.
      */
     const extents = (): Array<{ key: string; calibrated: boolean }> => [...new Map([...shown.values()].flatMap(tile => {
-        const value = kept.value(of(tile.row));
+        const value = tile.picture === 'lost' ? undefined : kept.value(of(tile.row));
         return value?.imageExtent ? [[value.imageExtent, { key: value.imageExtent, calibrated: value.calibrated }] as const] : [];
     })).values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    // (A tile whose picture could not be kept draws nothing: it has no part in the ranges, below.)
 
     /**
      * The frequency range the tiles on screen are shown over: from the lowest lower end to the highest upper end of
@@ -156,7 +160,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      */
     const frequency = (): [number, number] | null => {
         const limits = [...shown.values()].flatMap(tile => {
-            const found = kept.value(of(tile.row));
+            const found = tile.picture === 'lost' ? undefined : kept.value(of(tile.row));
             return found?.frequencyLowHz !== undefined && found.frequencyHighHz !== undefined ? [[found.frequencyLowHz, found.frequencyHighHz] as const] : [];
         });
         return limits.length ? [Math.min(...limits.map(found => found[0])), Math.max(...limits.map(found => found[1]))] : null;
@@ -191,7 +195,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         colourKey.hidden = colours.length === 0;
     };
 
-    /** The service let a tile's picture go: it is asked of the host again, once while the tile stays on screen. */
+    /**
+     * The service let a tile's picture go: it is asked of the host again. Let go again before it was drawn once, the
+     * store has no room for it: the tile says so and is not asked for in a circle (until it leaves the screen, or
+     * what the pictures are made from changes).
+     */
     const lostPicture = (key: string): void => {
         const tile = shown.get(key);
         if (!tile) return;
@@ -238,7 +246,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const tileKey = tile.row.key;
             tile.figure ??= createTileFigure({
                 document, host, answers: deps.figures, words, label: tile.row.name, size: { width: TILE.width, height: TILE.height, axis: place.axis }, ...(readout ? { readout } : {}),
-                drawn: writeColours,
+                // Drawn from its kept picture: a picture let go later is asked for again (the one retry is for a
+                // picture that is let go again before it was ever drawn).
+                drawn: keptDrawn => { if (keptDrawn) { const now = shown.get(tileKey); if (now) now.lost = false; } writeColours(); },
                 lost: () => lostPicture(tileKey),
             });
             tile.picture = drawing;
@@ -297,6 +307,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const relaid = next.columns !== layout.columns;
         layout = next;
         inner.style.height = `${layout.rows * layout.rowHeight}px`;
+        // Scrolled to the picked row only now: the room to scroll in is as high as the rows there are now.
+        if (following !== null) { const index = following; following = null; follow(index); }
         const { first, last } = tileWindow(box.scrollTop, box.clientHeight, tiles.length, layout);
         const wanted = new Map(tiles.slice(first, last).map((row, offset) => [row.key, { row, index: first + offset }] as const));
         for (const [key, tile] of [...shown]) {
@@ -305,6 +317,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (now && !relaid && now.index === tile.index && JSON.stringify(now.row) === JSON.stringify(tile.row)) continue;
             tile.figure?.dispose();
             tile.element.remove();
+            // A picture the store could not keep is not remembered as kept: the tile asks for it when it comes back.
+            if (tile.picture === 'lost') kept.forget(of(tile.row));
             shown.delete(key);
         }
         for (const [key, { row, index }] of wanted) {
@@ -325,14 +339,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const moved = now.picked !== picked;
         picked = now.picked;
         // A row picked elsewhere than by a press here (the table's arrow keys, the distribution): the tiles scroll to it.
-        if (open && moved && picked !== null) follow(tiles.findIndex(row => row.key === picked));
+        if (open && moved && picked !== null) following = tiles.findIndex(row => row.key === picked);
         place();
     };
 
     /** Scrolls the least that brings tile `index`'s row wholly on screen. */
     const follow = (index: number): void => {
         if (index < 0) return;
-        const to = tileFollow(index, box.scrollTop, box.clientHeight, tileLayout(inner.clientWidth, tiles.length));
+        const to = tileFollow(index, box.scrollTop, box.clientHeight, layout);
         if (to !== box.scrollTop) box.scrollTop = to;
     };
 
@@ -390,6 +404,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         refresh() {
             made += 1;
             kept.clear();
+            // The pictures are other ones now: a tile whose old picture the store let go starts afresh.
+            for (const tile of shown.values()) { tile.lost = false; if (tile.picture === 'lost') tile.picture = null; }
             if (!open) return;
             askMore();
             draw();

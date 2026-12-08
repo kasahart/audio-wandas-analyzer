@@ -42,6 +42,8 @@ test('a row picked by the keyboard is scrolled to by the least scroll; a row on 
     assert.equal(tileFollow(40, 0, 250, layout), 850);
     assert.equal(tileFollow(2, 850, 250, layout), 0, `${FIX}: a row above the screen is brought to its top`);
     assert.equal(tileFollow(40, 850, 250, layout), 850);
+    assert.equal(tileFollow(0, 0, 60, layout), 0, `${FIX}: a room lower than a row shows the row's top`);
+    assert.equal(tileFollow(5, 0, 60, layout), 100);
 });
 
 test('a tile is an image lane of its kept picture that shares its colour range with the other tiles on screen', () => {
