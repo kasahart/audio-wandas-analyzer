@@ -60,17 +60,30 @@ export interface HarmonicsClick {
     /** The line clicked and the frequency of its point read (Hz). */
     readonly line: string;
     readonly x: number;
+    /** The pointer was on the point itself (FigurePick.near), not only over its place across in the plot's empty part. */
+    readonly near: boolean;
+    /** The lines of the lane clicked: the harmonic lines are drawn in the lane of their own line only (lanes are per unit). */
+    readonly lane: readonly string[];
     /** The range shown across, and whether its axis is a log axis. */
     readonly range: readonly [number, number];
     readonly log: boolean;
     /** The frequencies of the peak marks on the line clicked (the figure service's guide lines of it). */
     readonly peaks: readonly number[];
+    /**
+     * The peak marks of every line of the lane clicked. Off every point the line read is the one nearest the pointer
+     * in height, which on the lower part of a peak's side is another line's floor: the mark beside the click across
+     * says whose peak was clicked.
+     */
+    readonly marks: ReadonlyArray<{ readonly line: string; readonly at: number }>;
 }
 
 /**
- * The harmonic lines after a click on a line's point. A click on the first of the lines shown (on their own line)
- * takes them away. Any other click starts them from the line's peak mark beside the place clicked, and where none is
- * beside it from the place itself. Which mark is beside a click is the screen's, as which button a click is on: the
+ * The harmonic lines after a click on a line's point. A click on the first of the lines shown (on their own line, or
+ * anywhere along its height in the empty part of the lane it is drawn in) takes them away. Any other click on a line starts them from
+ * the line's peak mark beside the place clicked, and where none is beside it from the place itself. A click off every
+ * point of a line (`near` false: the figure still reads the point under the pointer there) starts them only from a
+ * peak mark beside it across, which is how the steep side of a peak is clicked; anywhere else it is the plot's empty
+ * part and starts none, since lines drawn from it would be of a place the user never pointed at. Which mark is beside a click is the screen's, as which button a click is on: the
  * marks' frequencies are the figure service's, and none is found here.
  */
 export const harmonicsAfterClick = (now: CursorHarmonics | null, click: HarmonicsClick): CursorHarmonics | null => {
@@ -81,9 +94,19 @@ export const harmonicsAfterClick = (now: CursorHarmonics | null, click: Harmonic
         if (!click.log) return Math.abs(one - other) / (high - low);
         return one > 0 && other > 0 && low > 0 ? Math.abs(Math.log(one / other)) / Math.log(high / low) : Infinity;
     };
-    if (now && now.line === click.line && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
-    const beside = click.peaks.reduce<number | null>((best, peak) => (best === null || apart(click.x, peak) < apart(click.x, best) ? peak : best), null);
-    return { line: click.line, at: beside !== null && apart(click.x, beside) <= HARMONICS_CLICK_REACH ? beside : click.x };
+    if (now && (now.line === click.line || (!click.near && click.lane.includes(now.line))) && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
+    const nearest = click.peaks.reduce<number | null>((best, peak) => (best === null || apart(click.x, peak) < apart(click.x, best) ? peak : best), null);
+    const beside = nearest !== null && apart(click.x, nearest) <= HARMONICS_CLICK_REACH ? nearest : null;
+    // Off every point: only a peak mark beside the click across is clicked (the steep side of a peak is a long way
+    // from its points, yet on the line), whichever line of the lane it is on. Elsewhere it is the plot's empty part.
+    if (!click.near) {
+        // The nearest mark across, of any line of the lane; at the same distance the line read's own (two lines of a
+        // lane often have a mark at the same frequency: the same machine's tone).
+        const mark = click.marks.reduce<{ line: string; at: number } | null>((best, item) => (best === null || apart(click.x, item.at) < apart(click.x, best.at) ? item : best), null);
+        if (beside !== null && (mark === null || apart(click.x, beside) <= apart(click.x, mark.at))) return { line: click.line, at: beside };
+        return mark !== null && apart(click.x, mark.at) <= HARMONICS_CLICK_REACH ? { line: mark.line, at: mark.at } : now;
+    }
+    return { line: click.line, at: beside ?? click.x };
 };
 
 /** The multiple a guide line is of the harmonic lines' first (1: the first itself); null for any other guide. */
