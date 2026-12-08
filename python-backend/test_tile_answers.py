@@ -69,6 +69,8 @@ def test_few_cells_are_kept_cell_for_cell_and_the_extent_is_the_whole_stfts(
     np.testing.assert_array_equal(image.ys, freqs)
     assert image.extent == level_extent(levels)
     assert image.x_limits == (0.0, answers["durationSeconds"]) and image.y_limits == (0.0, float(freqs[-1]))
+    # The answer says the picture's frequency axis: tiles of other sample rates are shown over one range by it.
+    assert (answers["frequencyLowHz"], answers["frequencyHighHz"]) == (0.0, float(freqs[-1]))
 
 
 def test_more_cells_are_thinned_to_the_loudest_of_each_block() -> None:

@@ -758,6 +758,8 @@ export interface UiStrings {
     hintTiles: string;
     tilesLabel: string;
     tilesEmpty: string;
+    /** The name of the tiles' colour key (the row above the tiles): what the colours mean, for all tiles. */
+    tilesColourKey: string;
     tileWaiting: string;
     tileTooShort: string;
     tileNoPicture: string;
@@ -1679,6 +1681,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTiles: 'The same recordings as small spectrograms, in the table\'s order (VS Code)',
         tilesLabel: 'Recordings as spectrograms',
         tilesEmpty: 'No recording to show',
+        tilesColourKey: 'Colour of the tiles',
         tileWaiting: '…',
         tileTooShort: 'Too short for a spectrogram',
         tileNoPicture: 'No picture could be kept',
@@ -2594,6 +2597,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTiles: '同じ録音を、表の並びのまま小さいスペクトログラムで並べます (VS Code)',
         tilesLabel: '録音のスペクトログラム',
         tilesEmpty: '表示する録音がありません',
+        tilesColourKey: 'タイルの色',
         tileWaiting: '…',
         tileTooShort: '短すぎてスペクトログラムを作れません',
         tileNoPicture: '絵を保存できませんでした',

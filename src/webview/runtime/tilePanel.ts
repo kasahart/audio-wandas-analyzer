@@ -5,7 +5,8 @@
  * A tile's picture is the host's (tileHost.ts → python-backend/services/tile_answers.py), asked for by name and
  * drawn by the figure service (screens/tileFigure.ts): this panel computes nothing. Only the tiles on screen are
  * asked for and drawn; a tile scrolled out of sight gives its Figure up, and is drawn again from the kept picture
- * when it comes back.
+ * when it comes back. The tiles on screen share one frequency range and, among recordings whose levels compare, one
+ * colour range; the colour's meaning (quantity, unit, both ends) is written once, in the row above the tiles (R4).
  */
 import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import type { TileAnswersResult } from '../../shared/protocol/generated/backendProtocolSchema';
@@ -13,6 +14,7 @@ import type { TileRequestMessage, TileResultMessage } from '../../shared/protoco
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { createTileFigure, type TileFigure } from '../screens/tileFigure';
+import { stepText } from '../shell/numberText';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 
 /** A tile's picture and its caption's line (CSS px), the room between tiles, and the frequency axis left of a row. */
@@ -45,6 +47,15 @@ export function tilePlace(index: number, layout: { columns: number; rowHeight: n
     return { left: column === 0 ? 0 : TILE.axis + column * (TILE.width + TILE.gap), top: Math.floor(index / layout.columns) * layout.rowHeight, width: axis + TILE.width, axis };
 }
 
+/** The scroll position that brings tile `index`'s row wholly on screen by the least scroll (the position it has, if the row is there already). */
+export function tileFollow(index: number, scrollTop: number, clientHeight: number, layout: { columns: number; rowHeight: number }): number {
+    const top = Math.floor(index / layout.columns) * layout.rowHeight;
+    const height = clientHeight || 600;
+    if (top < scrollTop) return top;
+    if (top + layout.rowHeight > scrollTop + height) return top + layout.rowHeight - height;
+    return scrollTop;
+}
+
 export interface TilePanelDeps {
     document: Document;
     ResizeObserver?: typeof ResizeObserver;
@@ -66,7 +77,7 @@ export interface TilePanel {
     /** What the pictures are made from changed (a calibration, the STFT settings, a file written again, the frequency scale): they are asked for again. */
     refresh(): void;
     isOpen(): boolean;
-    inspect(): { open: boolean; count: number; columns: number; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection> };
+    inspect(): { open: boolean; count: number; columns: number; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
     dispose(): void;
 }
 
@@ -83,6 +94,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const inner = part('[data-entry-tiles-inner]');
     const empty = part('[data-entry-tiles-empty]');
     const readout = screen.querySelector<HTMLElement>('[data-tiles-readout]');
+    const colourKey = screen.querySelector<HTMLElement>('[data-tiles-key]');
     const words = { ...strings, range: rangePopoverStrings(strings) };
 
     let open = false;
@@ -101,7 +113,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const waiting = new Map<string, AnswerKey>();
     let asked = 0;
     /** The tiles on screen: each its element and, once its picture is kept, its Figure. */
-    const shown = new Map<string, { row: TileRow; index: number; element: HTMLElement; figure: TileFigure | null; picture: string | null }>();
+    const shown = new Map<string, { row: TileRow; index: number; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
+    /** The colour ranges written above the tiles: one for each level the tiles on screen are in. */
+    let colours: Array<{ name: string; low: string; high: string }> = [];
 
     const scale = (): 'log' | 'linear' => deps.figures.frequencyScale();
     const of = (row: TileRow): AnswerKey => answerKey({ ask: ['tile', row.channel, scale()], file: row.filePath, version: { basis: `tiles-${made}` } });
@@ -125,16 +139,78 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         place.hidden = !text;
     };
 
-    /** The extents of the tiles on screen whose pictures are kept: what each tile's colour range is shared with. */
-    const extents = (): string[] => [...new Set([...shown.values()].flatMap(tile => {
-        const extent = kept.value(of(tile.row))?.imageExtent;
-        return extent ? [extent] : [];
-    }))].sort();
+    /**
+     * The extents of the tiles on screen whose pictures are kept (each with whether its recording is calibrated): what
+     * each tile's colour range is shared with. The figure service shares a range only among levels that compare (one
+     * unit, reference and level name, R1): a tile of another level keeps a range with those of its own.
+     */
+    const extents = (): Array<{ key: string; calibrated: boolean }> => [...new Map([...shown.values()].flatMap(tile => {
+        const value = kept.value(of(tile.row));
+        return value?.imageExtent ? [[value.imageExtent, { key: value.imageExtent, calibrated: value.calibrated }] as const] : [];
+    })).values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+    /**
+     * The frequency range the tiles on screen are shown over: from the lowest lower end to the highest upper end of
+     * their pictures. Recordings of other sample rates end elsewhere; only a row's first tile has an axis, so every
+     * tile is drawn over this one range and a tone lies at one height in all of them (R4).
+     */
+    const frequency = (): [number, number] | null => {
+        const limits = [...shown.values()].flatMap(tile => {
+            const found = kept.value(of(tile.row));
+            return found?.frequencyLowHz !== undefined && found.frequencyHighHz !== undefined ? [[found.frequencyLowHz, found.frequencyHighHz] as const] : [];
+        });
+        return limits.length ? [Math.min(...limits.map(found => found[0])), Math.max(...limits.map(found => found[1]))] : null;
+    };
+
+    /**
+     * Writes what the tiles' colours mean, once for all tiles (R4): the quantity with its unit and reference, and both
+     * ends of the range, as the drawn pictures say them (a tile has no colour bar of its own). Recordings whose levels
+     * do not compare have a range each, so each is written.
+     */
+    const writeColours = (): void => {
+        const found = new Map<string, { name: string; low: string; high: string }>();
+        if (open) {
+            for (const tile of shown.values()) {
+                const image = tile.figure?.inspect().lanes[0]?.image;
+                if (!image) continue;
+                const said = { name: image.colourName, low: stepText(image.colour[0], 0.1), high: stepText(image.colour[1], 0.1) };
+                found.set(`${said.name}\n${said.low}\n${said.high}`, said);
+            }
+        }
+        const next = [...found.values()];
+        if (JSON.stringify(next) === JSON.stringify(colours)) return;
+        colours = next;
+        if (!colourKey) return;
+        colourKey.replaceChildren(...colours.map(said => {
+            const item = document.createElement('span');
+            item.className = 'entry-tiles-key-item';
+            const part = (className: string, text: string): HTMLElement => { const made = document.createElement('span'); made.className = className; made.textContent = text; return made; };
+            item.append(part('entry-tiles-key-end', said.low), part('entry-tiles-key-bar', ''), part('entry-tiles-key-end', said.high), part('entry-tiles-key-name', said.name));
+            return item;
+        }));
+        colourKey.hidden = colours.length === 0;
+    };
+
+    /** The service let a tile's picture go: it is asked of the host again, once while the tile stays on screen. */
+    const lostPicture = (key: string): void => {
+        const tile = shown.get(key);
+        if (!tile) return;
+        tile.figure?.dispose();
+        tile.figure = null;
+        // Let go a second time (the store has no room for it): the tile says so, and is not asked for in a circle.
+        if (tile.lost) { tile.picture = 'lost'; draw(); return; }
+        tile.lost = true;
+        tile.picture = null;
+        kept.forget(of(tile.row));
+        askMore();
+        draw();
+    };
 
     /** Draws the tiles on screen from what is kept: a Figure where a picture is, a word where none can be. */
     const draw = (): void => {
         const shared = extents();
-        const sharedKey = shared.join('\n');
+        const across = frequency();
+        const sharedKey = JSON.stringify([shared, across]);
         for (const tile of shown.values()) {
             const key = of(tile.row);
             const value = kept.value(key);
@@ -152,17 +228,24 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 note(tile.element, value.noLevels === 'too-short' ? strings.tileTooShort : strings.tileNoPicture);
                 continue;
             }
+            if (tile.lost && !tile.figure && tile.picture === 'lost') { note(tile.element, strings.tileNoPicture); continue; }
             note(tile.element, '');
             const drawing = `${value.image}\n${sharedKey}`;
             if (tile.figure && tile.picture === drawing) continue;
             const host = tile.element.querySelector<HTMLElement>('[data-tile-figure]');
             if (!host) continue;
             const place = tilePlace(tile.index, layout);
-            tile.figure ??= createTileFigure({ document, host, answers: deps.figures, words, label: tile.row.name, size: { width: TILE.width, height: TILE.height, axis: place.axis }, ...(readout ? { readout } : {}) });
+            const tileKey = tile.row.key;
+            tile.figure ??= createTileFigure({
+                document, host, answers: deps.figures, words, label: tile.row.name, size: { width: TILE.width, height: TILE.height, axis: place.axis }, ...(readout ? { readout } : {}),
+                drawn: writeColours,
+                lost: () => lostPicture(tileKey),
+            });
             tile.picture = drawing;
             // The colour's own extent is named by the picture; the others' share the range with it.
-            tile.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: shared.filter(key => key !== value.imageExtent) });
+            tile.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: shared.filter(other => other.key !== value.imageExtent), frequency: across });
         }
+        writeColours();
     };
 
     const element = (row: TileRow, index: number): HTMLElement => {
@@ -209,7 +292,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** Puts on screen the tiles the scroll position shows, and takes off those it no longer does. */
     const place = (): void => {
         if (!open) return;
-        const next = tileLayout(box.clientWidth, tiles.length);
+        // The room is the inner element's: the box's own width counts its padding, where no tile can lie.
+        const next = tileLayout(inner.clientWidth, tiles.length);
         const relaid = next.columns !== layout.columns;
         layout = next;
         inner.style.height = `${layout.rows * layout.rowHeight}px`;
@@ -227,7 +311,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (shown.has(key)) continue;
             const made = element(row, index);
             inner.append(made);
-            shown.set(key, { row, index, element: made, figure: null, picture: null });
+            shown.set(key, { row, index, element: made, figure: null, picture: null, lost: false });
         }
         empty.hidden = tiles.length > 0;
         mark();
@@ -238,13 +322,24 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const read = (): void => {
         const now = deps.rows();
         tiles = now.tiles;
+        const moved = now.picked !== picked;
         picked = now.picked;
+        // A row picked elsewhere than by a press here (the table's arrow keys, the distribution): the tiles scroll to it.
+        if (open && moved && picked !== null) follow(tiles.findIndex(row => row.key === picked));
         place();
+    };
+
+    /** Scrolls the least that brings tile `index`'s row wholly on screen. */
+    const follow = (index: number): void => {
+        if (index < 0) return;
+        const to = tileFollow(index, box.scrollTop, box.clientHeight, tileLayout(inner.clientWidth, tiles.length));
+        if (to !== box.scrollTop) box.scrollTop = to;
     };
 
     const clear = (): void => {
         for (const tile of shown.values()) { tile.figure?.dispose(); tile.element.remove(); }
         shown.clear();
+        writeColours();
     };
 
     const setOpen = (next: boolean): void => {
@@ -304,6 +399,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             open, count: tiles.length, columns: layout.columns, drawn: [...shown.keys()], picked, asked,
             notes: Object.fromEntries([...shown].flatMap(([key, tile]) => { const text = tile.element.querySelector<HTMLElement>('[data-tile-note]:not([hidden])')?.textContent; return text ? [[key, text] as const] : []; })),
             figures: Object.fromEntries([...shown].flatMap(([key, tile]) => (tile.figure ? [[key, tile.figure.inspect()] as const] : []))),
+            colours: colours.map(said => ({ ...said })),
         }),
         dispose() {
             screen.removeEventListener('click', onClick);

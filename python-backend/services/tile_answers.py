@@ -47,6 +47,10 @@ class TileAnswersResult(TypedDict):
     #: Whether the channel is calibrated (R4: the figure's axis says when it is not).
     calibrated: bool
     image: NotRequired[str]
+    #: The picture's frequency axis (its lower and upper end, Hz), with ``image``: recordings of other sample rates
+    #: end elsewhere, so the tiles of a screen are shown over one range (the view's) to share an axis.
+    frequencyLowHz: NotRequired[float]
+    frequencyHighHz: NotRequired[float]
     #: The key of the extent of the channel's whole STFT levels: what the other tiles share their colour range with
     #: (the spec's ``scaleWith``).
     imageExtent: NotRequired[str]

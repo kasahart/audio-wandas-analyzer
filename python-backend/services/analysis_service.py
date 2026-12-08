@@ -748,9 +748,10 @@ class AnalysisService:
         A picture the store holds already is not made again."""
         from services.analysis_engine import compute_spectrogram
         from services.analyzer import spectrogram_frame_centers
+        from services.answer_store import STORE
         from services.stage_combine import _channel_identity
         from services.tile_answers import keep_tile_image, tile_image_extent_key, tile_image_key, tile_kept
-        from services.tracks_answers import extent_kept, kept
+        from services.tracks_answers import ImageData, extent_kept
 
         cached, frame, resolved = self.engine.get_analysis(file_path, calibration_profile, source_version)
         count, rate = int(frame.n_samples), float(frame.sampling_rate)
@@ -789,8 +790,11 @@ class AnalysisService:
             levels = levels[0] if levels.ndim == 3 else levels
             freqs = np.asarray(stft.freqs, dtype=np.float64)
             keep_tile_image(key, extent_key, centres, freqs, levels, identity, scale, count / rate)
-        if kept(key):
+        picture = STORE.get(key)
+        if isinstance(picture, ImageData):
             answers["image"] = key
+            answers["frequencyLowHz"] = float(picture.y_limits[0])
+            answers["frequencyHighHz"] = float(picture.y_limits[1])
         if extent_kept(extent_key):
             answers["imageExtent"] = extent_key
         return answers

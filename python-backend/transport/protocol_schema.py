@@ -385,6 +385,10 @@ DEFINITIONS: dict[str, Schema] = {
             # The kept picture's key (its version is the key itself); absent when the store refused it or the
             # recording has no STFT (``noLevels``).
             "image": {"type": "string"},
+            # The picture's frequency axis (its lower and upper end, Hz), with ``image``: the tiles of a screen are
+            # shown over one range, so recordings of other sample rates share the axis drawn at a row's left.
+            "frequencyLowHz": _NUMBER,
+            "frequencyHighHz": _NUMBER,
             # The key of the extent of the channel's whole STFT levels: what the tiles share their colour range with.
             "imageExtent": {"type": "string"},
             "sampleRateHz": _NUMBER,

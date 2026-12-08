@@ -313,7 +313,14 @@ export class ComparisonSessionController {
     private async reanalyze(settings: SpectrogramSettings, scope: SessionScope): Promise<void> {
         { const pending = this.ports.saveSettings(settings); if (thenable(pending)) await pending; }
         const count = this.ports.activeFilePaths().length;
-        if (count === 0) return;
+        if (count === 0) {
+            // No track to analyse again, but the settings are other ones now: the page is told all the same (start, then
+            // end at once), so what it keeps of recordings that are no tracks (the folder table's tiles) is asked for
+            // again under the new settings, and its "analysing" notice ends.
+            { const pending = this.ports.publish({ type: 'reanalyze-start', count }); if (thenable(pending)) await pending; }
+            if (scope.isCurrent()) { const pending = this.ports.publish({ type: 'reanalyze-end' }); if (thenable(pending)) await pending; }
+            return;
+        }
         { const pending = this.ports.publish({ type: 'reanalyze-start', count }); if (thenable(pending)) await pending; }
         try {
             const results = await this.ports.reanalyze(settings.auto ? undefined : settings.stft, scope);

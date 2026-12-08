@@ -79,6 +79,8 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'TrackAnswersResult.hopSize': 'the STFT the kept levels are of; no row of the table shows it',
     // A recording's tile picture kept by key (issue 962): the tile view (tilePanel.ts) draws the picture through the
     // figure service and writes none of these as a value.
+    'TileAnswersResult.frequencyLowHz': 'the lower end of the kept tile picture\'s frequency axis; the tile view hands the widest of the screen\'s to the figure service as the range every tile is drawn over (the Figure writes the axis), and writes no value of it',
+    'TileAnswersResult.frequencyHighHz': 'the upper end of the kept tile picture\'s frequency axis; the tile view hands the widest of the screen\'s to the figure service as the range every tile is drawn over (the Figure writes the axis), and writes no value of it',
     'TileAnswersResult.channelIndex': 'which channel the kept tile picture is of; the tile view draws the kept picture by key and shows no value of this',
     'TileAnswersResult.channelCount': 'how many channels the recording has; the tile view draws the kept picture by key and shows no value of this',
     'TileAnswersResult.sampleRateHz': 'the recording the kept tile picture is of; the tile view draws the kept picture by key and shows no value of this',

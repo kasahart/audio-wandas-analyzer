@@ -543,6 +543,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "image": {
                     "type": "string"
                 },
+                "frequencyLowHz": {
+                    "type": "number"
+                },
+                "frequencyHighHz": {
+                    "type": "number"
+                },
                 "imageExtent": {
                     "type": "string"
                 },
@@ -4294,6 +4300,8 @@ export interface TileAnswersResult {
     unit: string;
     calibrated: boolean;
     image?: string;
+    frequencyLowHz?: number;
+    frequencyHighHz?: number;
     imageExtent?: string;
     sampleRateHz: number;
     durationSeconds: number;

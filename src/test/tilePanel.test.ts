@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TILE, tileLayout, tilePlace, tileWindow } from '../webview/runtime/tilePanel';
-import { tileSpec } from '../webview/screens/tileFigure';
+import { TILE, tileFollow, tileLayout, tilePlace, tileWindow } from '../webview/runtime/tilePanel';
+import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tilePanel.ts';
 
@@ -35,10 +35,24 @@ test('only the rows of tiles on screen are in the window: none before, none afte
     assert.deepEqual(tileWindow(0, 0, 100, layout), { first: 0, last: 24 }, 'a height not known yet counts as 600 px');
 });
 
+test('a row picked by the keyboard is scrolled to by the least scroll; a row on screen moves nothing', () => {
+    const layout = { columns: 4, rowHeight: 100 };
+    assert.equal(tileFollow(5, 0, 250, layout), 0, 'the second row is on screen');
+    assert.equal(tileFollow(9, 0, 250, layout), 50, `${FIX}: a row cut at the bottom is brought wholly in`);
+    assert.equal(tileFollow(40, 0, 250, layout), 850);
+    assert.equal(tileFollow(2, 850, 250, layout), 0, `${FIX}: a row above the screen is brought to its top`);
+    assert.equal(tileFollow(40, 850, 250, layout), 850);
+});
+
 test('a tile is an image lane of its kept picture that shares its colour range with the other tiles on screen', () => {
-    const alone = tileSpec({ key: 'a', calibrated: false, scaleWith: [] });
+    const alone = tileSpec({ key: 'a', calibrated: false, scaleWith: [], frequency: null });
     assert.deepEqual(alone, { lanes: [{ id: 'tile', kind: 'image', lines: [{ id: 'tile', of: { key: 'a' } }] }], keys: [{ key: 'a', state: 'usable', version: 'a', calibrated: false }] });
-    const shared = tileSpec({ key: 'a', calibrated: true, scaleWith: ['e2', 'e3'] });
+    const shared = tileSpec({ key: 'a', calibrated: true, scaleWith: [{ key: 'e2', calibrated: false }, { key: 'e3', calibrated: true }], frequency: null });
     assert.deepEqual(shared.lanes[0], { id: 'tile', kind: 'image', lines: [{ id: 'tile', of: { key: 'a' } }], scaleWith: ['e2', 'e3'] });
-    assert.deepEqual(shared.keys.map(key => key.key), ['a', 'e2', 'e3'], 'Fix: src/webview/screens/tileFigure.ts: every key the spec names is listed');
+    assert.deepEqual(shared.keys.map(key => [key.key, key.calibrated]), [['a', true], ['e2', false], ['e3', true]], 'Fix: src/webview/screens/tileFigure.ts: every key the spec names is listed, each with its own recording\'s calibration');
+});
+
+test('every tile is shown over the screen\'s one frequency range, so a row\'s one axis is true of all its tiles', () => {
+    assert.equal(tileView({ key: 'a', calibrated: false, scaleWith: [], frequency: null }), null);
+    assert.deepEqual(tileView({ key: 'a', calibrated: false, scaleWith: [], frequency: [0, 24000] }), { lanes: [{ lane: 'tile', y: [0, 24000] }] }, 'Fix: src/webview/screens/tileFigure.ts tileView');
 });

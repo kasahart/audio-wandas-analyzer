@@ -254,6 +254,12 @@ export function renderComparisonStyles(): string {
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
         .entry-view-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
         .entry-view-switch { display: inline-flex; }
+        .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
+        .entry-tiles-key[hidden] { display: none; }
+        .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+        .entry-tiles-key-end { font-variant-numeric: tabular-nums; }
+        /* The tiles' palette (figure/imageLane.ts, viridis), low to high. */
+        .entry-tiles-key-bar { width: 72px; height: 8px; border-radius: 2px; background: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725); }
         .entry-screen .entry-view-switch button { border-radius: 0; }
         .entry-screen .entry-view-switch button:first-child { border-radius: 4px 0 0 4px; }
         .entry-screen .entry-view-switch button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }

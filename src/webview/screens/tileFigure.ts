@@ -5,23 +5,33 @@
  * tile of a row). Tiles share one colour range by naming each other's extents (the spec's `scaleWith`).
  */
 import type { FigureAnswers } from '../answers/figureRequests';
-import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
 
-/** What a tile draws: its kept picture, whether it is calibrated, and the extents its colour range is shared with. */
+/** What a tile draws: its kept picture, whether it is calibrated, the extents its colour range is shared with, and the frequency range it is shown over. */
 export interface TilePicture {
     key: string;
     calibrated: boolean;
-    /** The extents of the other tiles on screen (their keys); its own is the picture's. */
-    scaleWith: readonly string[];
+    /** The extents of the other tiles on screen (their keys, and whether each one's recording is calibrated); its own is the picture's. */
+    scaleWith: ReadonlyArray<{ key: string; calibrated: boolean }>;
+    /**
+     * The frequency range (Hz) every tile on screen is shown over: recordings of other sample rates end elsewhere, and
+     * only a row's first tile has an axis, so all are drawn over the one range (R4). null: the picture's own.
+     */
+    frequency: readonly [number, number] | null;
 }
 
 /** The spec of one tile: an image lane of the kept picture. */
 export function tileSpec(picture: TilePicture): FigureSpec {
-    const others = picture.scaleWith.filter(key => key !== picture.key);
+    const others = picture.scaleWith.filter(other => other.key !== picture.key);
     return {
-        lanes: [{ id: 'tile', kind: 'image' as const, lines: [{ id: 'tile', of: { key: picture.key } }], ...(others.length ? { scaleWith: [...others] } : {}) }],
-        keys: [picture.key, ...others].map(key => ({ key, state: 'usable' as const, version: key, calibrated: picture.calibrated })),
+        lanes: [{ id: 'tile', kind: 'image' as const, lines: [{ id: 'tile', of: { key: picture.key } }], ...(others.length ? { scaleWith: others.map(other => other.key) } : {}) }],
+        keys: [{ key: picture.key, calibrated: picture.calibrated }, ...others].map(({ key, calibrated }) => ({ key, state: 'usable' as const, version: key, calibrated })),
     };
+}
+
+/** The view of one tile: the screen's frequency range, and its own whole length across. */
+export function tileView(picture: TilePicture): FigureView | null {
+    return picture.frequency ? { lanes: [{ lane: 'tile', y: [picture.frequency[0], picture.frequency[1]] }] } : null;
 }
 
 export interface TileFigureDeps {
@@ -38,6 +48,8 @@ export interface TileFigureDeps {
     size: { width: number; height: number; axis: number };
     /** A picture was drawn (or none could be). */
     drawn?(): void;
+    /** The service keeps the tile's picture no more (it let it go for room): the screen asks the host for it again. */
+    lost?(): void;
 }
 
 export interface TileFigure {
@@ -59,10 +71,15 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
         // The tiles share one readout: a tile the pointer left is read no more.
         leaveForgets: true,
     });
-    figure.on('picture', () => deps.drawn?.());
+    let showing: string | null = null;
+    figure.on('picture', members => {
+        // A picture the service let go (its store's room went to newer ones) is counted out with that reason.
+        const gone = members?.shown.excluded.some(item => item.key === showing && (item.reason === 'evicted' || item.reason === 'version'));
+        if (gone) deps.lost?.(); else deps.drawn?.();
+    });
     return {
-        // The range is the whole picture's: a tile is not zoomed by itself (the screen's ranges are for all tiles).
-        show: picture => figure.show(tileSpec(picture), null),
+        // Across, the range is the whole picture's: a tile is not zoomed by itself (the screen's ranges are for all tiles).
+        show: picture => { showing = picture.key; figure.show(tileSpec(picture), tileView(picture)); },
         inspect: () => figure.inspect(),
         dispose: () => figure.dispose(),
     };
