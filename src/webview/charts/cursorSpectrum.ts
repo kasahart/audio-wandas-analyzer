@@ -62,6 +62,8 @@ export interface HarmonicsClick {
     readonly x: number;
     /** The pointer was on the point itself (FigurePick.near), not only over its place across in the plot's empty part. */
     readonly near: boolean;
+    /** The lines of the lane clicked: the harmonic lines are drawn in the lane of their own line only (lanes are per unit). */
+    readonly lane: readonly string[];
     /** The range shown across, and whether its axis is a log axis. */
     readonly range: readonly [number, number];
     readonly log: boolean;
@@ -71,7 +73,7 @@ export interface HarmonicsClick {
 
 /**
  * The harmonic lines after a click on a line's point. A click on the first of the lines shown (on their own line, or
- * anywhere along its height in the plot's empty part) takes them away. Any other click on a line starts them from
+ * anywhere along its height in the empty part of the lane it is drawn in) takes them away. Any other click on a line starts them from
  * the line's peak mark beside the place clicked, and where none is beside it from the place itself. A click off every
  * point of a line (`near` false: the figure still reads the point under the pointer there) starts them only from a
  * peak mark beside it across, which is how the steep side of a peak is clicked; anywhere else it is the plot's empty
@@ -86,7 +88,7 @@ export const harmonicsAfterClick = (now: CursorHarmonics | null, click: Harmonic
         if (!click.log) return Math.abs(one - other) / (high - low);
         return one > 0 && other > 0 && low > 0 ? Math.abs(Math.log(one / other)) / Math.log(high / low) : Infinity;
     };
-    if (now && (now.line === click.line || !click.near) && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
+    if (now && (now.line === click.line || (!click.near && click.lane.includes(now.line))) && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
     const nearest = click.peaks.reduce<number | null>((best, peak) => (best === null || apart(click.x, peak) < apart(click.x, best) ? peak : best), null);
     const beside = nearest !== null && apart(click.x, nearest) <= HARMONICS_CLICK_REACH ? nearest : null;
     // Off every point: only a peak mark beside the click across is clicked (the steep side of a peak is a long way

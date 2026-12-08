@@ -51,7 +51,7 @@ test('the harmonic lines are declared on the lane of the line they are of, and n
 
 test('a click starts the harmonic lines from the peak mark beside it, else from the place clicked, and a click on their first line takes them away', () => {
     // 0 to 4 kHz shown on a linear axis: a mark is beside a click within 2 % of it (80 Hz).
-    const click = (x: number, more: Partial<HarmonicsClick> = {}): HarmonicsClick => ({ line: 't1:0', x, near: true, range: [0, 4000], log: false, peaks: [500, 1000], ...more });
+    const click = (x: number, more: Partial<HarmonicsClick> = {}): HarmonicsClick => ({ line: 't1:0', x, near: true, lane: ['t1:0', 't2:0'], range: [0, 4000], log: false, peaks: [500, 1000], ...more });
     assert.deepEqual(harmonicsAfterClick(null, click(540)), { line: 't1:0', at: 500 }, 'the mark beside the click, not the bin under the pointer');
     assert.deepEqual(harmonicsAfterClick(null, click(760)), { line: 't1:0', at: 760 }, 'between two marks and beside neither: the place itself');
     assert.deepEqual(harmonicsAfterClick(null, click(940)), { line: 't1:0', at: 1000 }, 'the nearer of two marks');
@@ -66,6 +66,8 @@ test('a click starts the harmonic lines from the peak mark beside it, else from 
     assert.equal(harmonicsAfterClick(null, click(760, { near: false })), null, `a click on no line drew harmonic lines. ${rule}`);
     assert.equal(harmonicsAfterClick(shown, click(2000, { near: false })), shown, `a click on no line moved the harmonic lines. ${rule}`);
     assert.equal(harmonicsAfterClick(null, click(540, { near: false, peaks: [] })), null, `a click on no line of a line with no mark drew harmonic lines. ${rule}`);
+    // Another lane (a recording in another unit): the lines are not drawn there, so its empty part takes nothing away.
+    assert.equal(harmonicsAfterClick(shown, click(520, { near: false, line: 't3:0', lane: ['t3:0'], peaks: [] })), shown, `a click in the empty part of a lane without the harmonic lines took them away. ${rule}`);
     // The steep side of a peak: on the drawn line but far from its points, so the read is not near. Beside the mark across, it is the peak's.
     assert.deepEqual(harmonicsAfterClick(null, click(505, { near: false })), { line: 't1:0', at: 500 }, 'the side of a peak, beside its mark across: from the mark');
     assert.deepEqual(harmonicsAfterClick(shown, click(1010, { near: false })), { line: 't1:0', at: 1000 }, 'the side of another peak: they start from its mark');
