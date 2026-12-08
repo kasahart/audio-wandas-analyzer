@@ -109,19 +109,28 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         compared = true;
         let at = 0;
         while (at < length && at < other.length && characters[at] === other[at]) at++;
-        // A name the other one starts with differs where it ends: its last word is what tells it. One that differs at
-        // a separator (Mic1_ against Mic10_) differs in the word that ends there.
-        if (at >= length || (at > 0 && NAME_SEPARATOR.test(characters[at]))) at--;
+        // A name the other one starts with differs where it ends: its last word is what tells it.
+        if (at >= length) at = length - 1;
+        // Where this name has a separator, the difference is in a word next to it: the word after it when the other
+        // name ends there (…_080000_filtered against …_080000), the word before it when the other one goes on with that
+        // word (Mic1_ against Mic10_), and the word before it with the separator when the other one has another
+        // separator there (L1_… against L1-…).
+        let withSeparator = false;
+        if (NAME_SEPARATOR.test(characters[at])) {
+            if (at >= other.length) at = Math.min(length - 1, at + 1);
+            else if (at > 0) { withSeparator = NAME_SEPARATOR.test(other[at]); at--; }
+        }
         // The word the difference is in, between separators (or the name's ends).
         let to = at + 1;
         while (to < length && !NAME_SEPARATOR.test(characters[to])) to++;
         let from = at;
         while (from > 0 && !NAME_SEPARATOR.test(characters[from - 1])) from--;
-        // A long word (MicFrontLeft20260901080000) keeps only the characters around the difference. Another keeps its
-        // end from the difference on, at least PART_INNER characters of it (TRACK_NAME_TAIL for the name's last word,
-        // the run number): the day of a date (0901), the month and day (0801) where the month differs.
-        if (to - from > PART_REACH) mark(at - PART_BEFORE, Math.min(length, at + PART_AFTER));
+        // A long word (MicFrontLeft20260901080000) keeps only the characters around the difference, inside the word.
+        // Another keeps its end from the difference on, at least PART_INNER characters of it (TRACK_NAME_TAIL for the
+        // name's last word, the run number): the day of a date (0901), the month and day (0801) where the month differs.
+        if (to - from > PART_REACH) mark(Math.max(from, at - PART_BEFORE), Math.min(to, at + PART_AFTER));
         else mark(Math.max(from, Math.min(at, to - (to === length ? TRACK_NAME_TAIL : PART_INNER))), to);
+        if (withSeparator) mark(at + 1, at + 2);
     }
     if (!compared) mark(length - TRACK_NAME_TAIL, length);
     mark(keepFrom, length);
@@ -144,6 +153,15 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
     return joined;
 }
 
+/** A name drawn whole beside other names is at most this wide, in drawnWidth's units: what the header surely holds. */
+const WHOLE_BESIDE_OTHERS = 12;
+/** A character that is drawn about twice as wide as a Latin one (a CJK ideograph, kana, hangul, a full-width form). */
+const WIDE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\uFF01-\uFF60\uFFE0-\uFFE6]/u;
+/** How wide `characters` are drawn, about: a Latin character is 1, a wide one 2. */
+function drawnWidth(characters: readonly string[]): number {
+    return characters.reduce((width, character) => width + (WIDE_CHARACTER.test(character) ? 2 : 1), 0);
+}
+
 function stemOf(fileName: string): string {
     const dot = fileName.lastIndexOf('.');
     return dot > 0 ? fileName.slice(0, dot) : fileName;
@@ -159,17 +177,21 @@ function stemOf(fileName: string): string {
  */
 export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
     // Files that differ only in their extension (a recording and its .wdf) are told by it: it is part of the name,
-    // kept with the name's end.
+    // kept (with the name's end when no other name shown has another stem).
     const byExtension = others.some(other => other !== fileName && stemOf(other) === stemOf(fileName));
     const stem = byExtension ? fileName : stemOf(fileName);
     const extension = fileName.slice(stem.length);
     // Counted in characters as seen (graphemes), so a cut never splits a surrogate pair or a base from its
     // combining mark (a macOS name in NFD: カ + ゙): the runs are separate boxes that would not join again.
     const characters = graphemes(stem);
-    const parts = nameParts(characters, others.map(other => graphemes(byExtension ? other : stemOf(other))), byExtension ? graphemes(stemOf(fileName)).length - TRACK_NAME_TAIL : undefined);
-    // A name a little longer than the run number is one box, which gives way at its end, unless the other names
-    // shown ask for a part of it to give way first (a wide one: 前方計測データ1 beside 前方計測データ2).
-    if (characters.length <= TRACK_NAME_TAIL + 4 && (parts.every(part => part.kept) || !others.some(other => other !== fileName))) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
+    const parts = nameParts(characters, others.map(other => graphemes(byExtension ? other : stemOf(other))), byExtension ? graphemes(stemOf(fileName)).length - (others.every(other => stemOf(other) === stemOf(fileName)) ? TRACK_NAME_TAIL : 0) : undefined);
+    // A name a little longer than the run number is one box, which gives way at its end. Beside other names, only
+    // one short enough to be drawn whole, extension and all: a longer or wider one (前方マイク_001 beside
+    // 後方マイク_002) is drawn in parts, so the part that tells it from them is not what gives way.
+    const whole = others.some(other => other !== fileName)
+        ? parts.every(part => part.kept) && drawnWidth(graphemes(fileName)) <= WHOLE_BESIDE_OTHERS
+        : characters.length <= TRACK_NAME_TAIL + 4;
+    if (whole) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
     // The runs are separate boxes, which a screen reader would read with a space between (and the hidden extension
     // not at all): it reads the whole name from a visually hidden copy instead, as the folder table's name does.
     return '<div class="track-name is-split"' + hintAttr(filePath) + '>'

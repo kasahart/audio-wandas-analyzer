@@ -188,11 +188,20 @@ test('a header keeps every part of its name that tells it from the other tracks 
     // Parts separated by one separator are drawn joined; a name kept whole is still drawn as kept, not cut at its end.
     assert.deepEqual(drawn(['FrontMic_run001.wav', 'FrontMic_run002.wav', 'RearMic_run001.wav', 'RearMic_run002.wav']),
         ['FrontMic_run001', 'FrontMic_run002', 'RearMic_run001', 'RearMic_run002']);
-    assert.ok(trackNameHtml('FrontMic_run001.wav', '/m/x', ['RearMic_run001.wav']).includes('track-name-keep'));
+    assert.match(trackNameHtml('FrontMic_run001.wav', '/m/x', ['FrontMic_run002.wav', 'RearMic_run001.wav']), /is-split"[^>]*><span class="track-name-keep" aria-hidden="true">FrontMic_run001<\/span><span class="track-name-ext"/u);
+    // A short name beside others is drawn the same way: never one box that would cut its end (and the extension) off.
+    assert.deepEqual(drawn(['前方マイク_001.wav', '前方マイク_002.wav', '後方マイク_001.wav', '後方マイク_002.wav']), ['前方マイク_001', '前方マイク_002', '後方マイク_001', '後方マイク_002']);
+    // A suffix after the other name's end is what tells it; a different separator is kept with the word before it.
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000_filtered.wav']), ['…080000', '…filtered']);
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1-20260901_080000.wav']), ['L1_…', 'L1-…']);
+    // A long word keeps characters inside itself only.
+    assert.deepEqual(drawn(['L1_Measurement1_20260901_run001.wav', 'L1_Calibration1_20260901_run001.wav']), ['…Meas…', '…Cali…']);
     // A short gap at a name's start still gives way.
     assert.deepEqual(drawn(['前方計測データ1.wav', '前方計測データ2.wav']), ['…計測データ1', '…計測データ2']);
     // A recording and its .wdf: the extension tells them, kept with the name's end.
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000.wdf']), ['…080000.wav', '…080000.wdf']);
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000.wdf', 'L1_20270901_080000.wav', 'L1_20270901_080000.wdf']),
+        ['…60901….wav', '…60901….wdf', '…70901….wav', '…70901….wdf']);
     // A difference in the year keeps the year's last digit with the month and day.
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20270901_080000.wav']), ['…60901…', '…70901…']);
 });

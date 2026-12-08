@@ -1856,13 +1856,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function otherTrackNames(trackId: TrackId): string[] {
         return trackStore.displayOrder.filter(other => other !== trackId && !trackStore.require(other).runtime.hidden).map(other => trackStore.require(other).result.fileName);
     }
+    /** The other names each header's name element was drawn against (one built with its row has none yet). */
+    const trackNameDrawnFor = new WeakMap<Element, string>();
     /** Each header's name drawn again against the tracks shown now (a track taken off or hidden may have been what one differed from). */
     function refreshTrackNames(): void {
         trackStore.displayOrder.forEach(trackId => {
             const { protocolIndex, result } = trackStore.require(trackId);
             const name = document.querySelector('#track-row-' + protocolIndex + ' .track-title-row .track-name');
-            const html = trackNameHtml(result.fileName, result.filePath, otherTrackNames(trackId));
-            if (name && name.outerHTML !== html) name.outerHTML = html;
+            if (!name) return;
+            // Drawn again only when the names it is drawn against changed (this runs on every render).
+            const others = otherTrackNames(trackId), key = others.join('\n');
+            if (trackNameDrawnFor.get(name) === key) return;
+            const fresh = document.createElement('div');
+            fresh.innerHTML = trackNameHtml(result.fileName, result.filePath, others);
+            const drawn = fresh.firstElementChild;
+            if (!drawn) return;
+            trackNameDrawnFor.set(drawn, key);
+            name.replaceWith(drawn);
         });
     }
     // ── Rendering ──
