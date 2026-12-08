@@ -45,7 +45,7 @@ import { domSnapshotBase, latestSpectrogramSnapshot, shellSnapshot } from './tes
 import { buildTrackSnapshot } from './comparisonSnapshot';
 import { syncCanvasSize } from './canvasSizing';
 import { trackRowFigureId } from './trackCanvasIds';
-import { channelLaneHtml, trackNameText, trackRowHtml } from './trackLaneHtml';
+import { channelLaneHtml, trackNameHtml, trackNameText, trackRowHtml } from './trackLaneHtml';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotHit, type PlotWindow } from './plotInteraction';
 import { plotUnderPointer } from './trackPointerEvents';
 import { attachHoverHints, createHintFooter, createTaskStatus, setHint, attachFocusHint } from './hintFooter';
@@ -1849,7 +1849,31 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             playable: !!result.audioSource,
             lanesHtml: buildChannelLanes(result, i),
             referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
+            otherNames: otherTrackNames(trackId),
         }, STR);
+    }
+    /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
+    function otherTrackNames(trackId: TrackId): string[] {
+        return trackStore.displayOrder.filter(other => other !== trackId && !trackStore.require(other).runtime.hidden).map(other => trackStore.require(other).result.fileName);
+    }
+    /** The other names each header's name element was drawn against (one built with its row has none yet). */
+    const trackNameDrawnFor = new WeakMap<Element, string>();
+    /** Each header's name drawn again against the tracks shown now (a track taken off or hidden may have been what one differed from). */
+    function refreshTrackNames(): void {
+        trackStore.displayOrder.forEach(trackId => {
+            const { protocolIndex, result } = trackStore.require(trackId);
+            const name = document.querySelector('#track-row-' + protocolIndex + ' .track-title-row .track-name');
+            if (!name) return;
+            // Drawn again only when the names it is drawn against changed (this runs on every render).
+            const others = otherTrackNames(trackId), key = others.join('\n');
+            if (trackNameDrawnFor.get(name) === key) return;
+            const fresh = document.createElement('div');
+            fresh.innerHTML = trackNameHtml(result.fileName, result.filePath, others);
+            const drawn = fresh.firstElementChild;
+            if (!drawn) return;
+            trackNameDrawnFor.set(drawn, key);
+            name.replaceWith(drawn);
+        });
     }
     // ── Rendering ──
     /** Each track whose file changed after it was analysed shows its "analyse again" button; the others hide it. */
@@ -2070,6 +2094,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         paintLoopRegion(ctx, W, H, viewState.loop.start, viewState.loop.end, waveformView.start, waveformView.end);
     }
     function updateVisibility() {
+        refreshTrackNames();
         // まず各行の display を更新する
         document.querySelectorAll<HTMLElement>('.track-row').forEach(function (row) {
             const trackId = trackIdFromElement(row);

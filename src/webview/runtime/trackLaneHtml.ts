@@ -54,6 +54,8 @@ export interface TrackRowSpec {
     roleChipHtml: string;
     /** Set on mono tracks, whose one lane has no header of its own. */
     referenceButtonHtml?: string;
+    /** The file names of the other tracks shown: the header keeps every part of the name that tells it from them. */
+    otherNames?: readonly string[];
 }
 
 export type TrackRowStrings = Pick<UiStrings,
@@ -72,26 +74,136 @@ export function trackNameText(name: Element | null | undefined): string {
     return (name?.querySelector('.track-name-full') ?? name)?.textContent?.trim() ?? '';
 }
 
+/** A character a name's parts are joined with: a part of a name kept in sight is cut at them where it can be. */
+const NAME_SEPARATOR = /^[_\-\s.]$/u;
+/** A word longer than this keeps only the characters around where names differ, not its end. */
+const PART_REACH = 8;
+/** A part kept for a difference that is not near a separator: characters kept before it, and from it on. */
+const PART_BEFORE = 2;
+const PART_AFTER = 4;
+/** A word inside a name (not its last) keeps at least this many of its last characters: room is short. */
+const PART_INNER = 4;
+/** A gap between kept parts this short is drawn: its ellipsis would take as much room. */
+const GAP_DRAWN = 2;
+
+/** One run of a header's name: kept (always drawn whole) or not (it gives way to an ellipsis first). */
+interface NamePart { from: number; to: number; kept: boolean }
+
 /**
- * A track's name in its narrow header (about 60 px). A long one gives way in its middle: the head takes the ellipsis,
- * the last characters before the extension (the run number) stay, and the extension is not drawn (every track is a
- * recording; the full path is the hint). So tracks of files named alike (…run001.wav, …run002.wav) stay told apart.
- * The whole name is in `.track-name-full` (read by screen readers, and by the PNG export: `trackNameText`).
+ * Which parts of `characters` (a name without its extension) its header keeps in sight, given `others` (the names
+ * of the other tracks shown). Alone, or beside only names the same as its own, a name keeps its last TRACK_NAME_TAIL
+ * characters: the run number (#841). Beside other names, it keeps, for each other name, the part where the two
+ * first differ: so L1_20260901_080000 beside L1_20260902_080000 keeps …0901…, not …080000, which both have (#943),
+ * and a set of two microphones by two runs (Mic1_…_run001, Mic2_…_run002) keeps both Mic1 and run001. A kept part is
+ * the end of the word (between separators) the difference is in, from the difference on and at least PART_INNER
+ * characters of it: 20260901 against 20260902 keeps 0901, Mic1 against Mic2 keeps Mic1. Each part is short, so the
+ * parts of a name that differs two ways (a date and a run number) fit the header together.
  */
-export function trackNameHtml(fileName: string, filePath: string): string {
+function nameParts(characters: readonly string[], others: readonly (readonly string[])[]): NamePart[] {
+    const length = characters.length;
+    const keep = new Array<boolean>(length).fill(false);
+    const mark = (from: number, to: number): void => { for (let index = Math.max(0, from); index < Math.min(length, to); index++) keep[index] = true; };
+    let compared = false;
+    for (const other of others) {
+        if (other.length === length && other.every((character, index) => character === characters[index])) continue;
+        compared = true;
+        let at = 0;
+        while (at < length && at < other.length && characters[at] === other[at]) at++;
+        // A name the other one starts with differs where it ends: its last word is what tells it.
+        if (at >= length) at = length - 1;
+        // Where this name has a separator, the difference is in a word next to it: the word after it when the other
+        // name ends there (…_080000_filtered against …_080000), the word before it when the other one goes on with that
+        // word (Mic1_ against Mic10_), and the word before it with the separator when the other one has another
+        // separator there (L1_… against L1-…).
+        let withSeparator = false;
+        if (NAME_SEPARATOR.test(characters[at])) {
+            if (at >= other.length) { while (at < length - 1 && NAME_SEPARATOR.test(characters[at])) at++; }
+            else if (at > 0) { withSeparator = NAME_SEPARATOR.test(other[at]); at--; }
+        }
+        // The word the difference is in, between separators (or the name's ends).
+        let to = at + 1;
+        while (to < length && !NAME_SEPARATOR.test(characters[to])) to++;
+        let from = at;
+        while (from > 0 && !NAME_SEPARATOR.test(characters[from - 1])) from--;
+        // A long word (MicFrontLeft20260901080000) keeps only the characters around the difference, inside the word.
+        // Another keeps its end from the difference on, at least PART_INNER characters of it (TRACK_NAME_TAIL for the
+        // name's last word, the run number): the day of a date (0901), the month and day (0801) where the month differs.
+        if (to - from > PART_REACH) mark(Math.max(from, at - PART_BEFORE), Math.min(to, at + PART_AFTER));
+        else mark(Math.max(from, Math.min(at, to - (to === length ? TRACK_NAME_TAIL : PART_INNER))), to);
+        if (withSeparator) mark(at + 1, at + 2);
+    }
+    if (!compared) mark(length - TRACK_NAME_TAIL, length);
+    const parts: NamePart[] = [];
+    for (let index = 0; index < length; index++) {
+        const last = parts.at(-1);
+        if (last && last.kept === keep[index]) last.to = index + 1;
+        else parts.push({ from: index, to: index + 1, kept: keep[index] });
+    }
+    // A short gap between two kept parts is drawn: its ellipsis would take as much room. At a name's start or end,
+    // where an ellipsis says that more of it is there, only a single character is.
+    const joined: NamePart[] = [];
+    parts.forEach((part, index) => {
+        const last = joined.at(-1);
+        const inside = index > 0 && index < parts.length - 1;
+        if (!part.kept && part.to - part.from <= (inside ? GAP_DRAWN : 1)) part.kept = true;
+        if (last && last.kept && part.kept) last.to = part.to;
+        else joined.push(part);
+    });
+    return joined;
+}
+
+/** A name drawn whole beside other names is at most this wide, in drawnWidth's units: what the header surely holds. */
+const WHOLE_BESIDE_OTHERS = 12;
+/** A character that is drawn about twice as wide as a Latin one (a CJK ideograph, kana, hangul, a full-width form). */
+const WIDE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\uFF01-\uFF60\uFFE0-\uFFE6]/u;
+/** How wide `characters` are drawn, about: a Latin character is 1, a wide one 2. */
+function drawnWidth(characters: readonly string[]): number {
+    return characters.reduce((width, character) => width + (WIDE_CHARACTER.test(character) ? 2 : 1), 0);
+}
+
+function stemOf(fileName: string): string {
     const dot = fileName.lastIndexOf('.');
-    const stem = dot > 0 ? fileName.slice(0, dot) : fileName;
+    return dot > 0 ? fileName.slice(0, dot) : fileName;
+}
+
+/**
+ * A track's name in its narrow header (the title row less the handle and the chip, about 80 px). A long one is drawn
+ * as runs: the parts nameParts keeps (the run number, or the parts that tell it from `others`, the names of the other
+ * tracks shown) are drawn whole, the runs between give way to an ellipsis, and the extension is not drawn (every
+ * track is a recording; the full path is the hint). So tracks of files named alike (…run001.wav, …run002.wav,
+ * …20260901_080000.wav) stay told apart. The whole name is in `.track-name-full` (read by screen readers, and by the
+ * PNG export: `trackNameText`).
+ */
+export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
+    const stem = stemOf(fileName);
     const extension = fileName.slice(stem.length);
-    // Counted in characters as seen (graphemes), so the cut never splits a surrogate pair or a base from its
-    // combining mark (a macOS name in NFD: カ + ゙): the two halves are separate boxes that would not join again.
+    // Counted in characters as seen (graphemes), so a cut never splits a surrogate pair or a base from its
+    // combining mark (a macOS name in NFD: カ + ゙): the runs are separate boxes that would not join again.
     const characters = graphemes(stem);
-    if (characters.length <= TRACK_NAME_TAIL + 4) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
-    const cut = characters.length - TRACK_NAME_TAIL;
-    // The halves are separate boxes, which a screen reader would read with a space between (and the hidden extension
+    const stems = others.map(stemOf);
+    // Files that differ only in their extension (a recording and its .wdf) are told by it: it is drawn, kept, after
+    // the name (with the name's end when no other name shown has another stem). Names are compared without it.
+    const byExtension = others.some((other, index) => other !== fileName && stems[index] === stem);
+    const parts = nameParts(characters, stems.map(graphemes));
+    const runs = parts.map(part => ({ text: characters.slice(part.from, part.to).join(''), kept: part.kept }));
+    if (byExtension) {
+        const last = runs.at(-1);
+        if (last?.kept) last.text += extension;
+        else runs.push({ text: extension, kept: true });
+    }
+    // A name a little longer than the run number is one box, which gives way at its end. Beside other names, only
+    // one short enough to be drawn whole, extension and all: a longer or wider one (前方マイク_001 beside
+    // 後方マイク_002) is drawn in parts, so the part that tells it from them is not what gives way.
+    const whole = others.some(other => other !== fileName)
+        ? runs.every(run => run.kept) && drawnWidth(graphemes(fileName)) <= WHOLE_BESIDE_OTHERS
+        : characters.length <= TRACK_NAME_TAIL + 4;
+    if (whole) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
+    // The runs are separate boxes, which a screen reader would read with a space between (and the hidden extension
     // not at all): it reads the whole name from a visually hidden copy instead, as the folder table's name does.
-    return '<div class="track-name is-split"' + hintAttr(filePath) + '><span class="track-name-head" aria-hidden="true">' + escapeHtml(characters.slice(0, cut).join(''))
-        + '</span><span class="track-name-tail" aria-hidden="true">' + escapeHtml(characters.slice(cut).join('')) + '</span><span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension)
-        + '</span><span class="track-name-full">' + escapeHtml(fileName) + '</span></div>';
+    return '<div class="track-name is-split"' + hintAttr(filePath) + '>'
+        + runs.map(run => '<span class="' + (run.kept ? 'track-name-keep' : 'track-name-gap') + '" aria-hidden="true">' + escapeHtml(run.text) + '</span>').join('')
+        + (byExtension ? '' : '<span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension) + '</span>')
+        + '<span class="track-name-full">' + escapeHtml(fileName) + '</span></div>';
 }
 
 export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): string {
@@ -108,11 +220,13 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '    <div class="track-drag-handle" draggable="true" data-track-id="' + trackId + '" aria-label="' + escapeHtml(strings.ariaDragHandle) + '" data-hint="' + escapeHtml(strings.ariaDragHandle) + '">≡</div>'
         // The track's role chip (its colour without a role): the same slots as the entry table's 0–3.
         + '    ' + spec.roleChipHtml
-        + '    ' + trackNameHtml(spec.fileName, spec.filePath)
-        + (isClipped(channels) ? '    <span class="clip-badge"' + hintAttr(strings.clipBadgeTitle) + '>CLIP</span>' : '')
-        + '    ' + calibrationBadgeHtml(channels, strings)
+        + '    ' + trackNameHtml(spec.fileName, spec.filePath, spec.otherNames ?? [])
         + '  </div>'
-        + '  <div class="track-meta">' + spec.channelCount + ' ch &nbsp;' + frequencyText(spec.sampleRateHz) + monoSummary + '</div>'
+        // The badges are on the line under the name, which leaves the name the header's width less the handle and the
+        // chip: about twice the room, enough for the date of a name that holds one (#943).
+        + '  <div class="track-meta">' + spec.channelCount + ' ch &nbsp;' + frequencyText(spec.sampleRateHz)
+        + (isClipped(channels) ? '<span class="clip-badge"' + hintAttr(strings.clipBadgeTitle) + '>CLIP</span>' : '')
+        + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
         + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackPlay) + '"' + disabled + '>▶</button>'
         + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackStop) + '"' + disabled + '>■</button>'

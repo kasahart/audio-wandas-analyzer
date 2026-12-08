@@ -879,10 +879,14 @@ export function renderComparisonStyles(): string {
         #directory-selection-layout.sidebar-collapsed #selection-sidebar-rail { display: flex; }
         .track-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
         .track-title-row .track-name { flex: 1 1 auto; min-width: 0; }
-        /* A long name gives way in its middle (trackNameHtml): the head takes the ellipsis, the run number stays, the extension is not drawn. */
-        .track-name.is-split { display: flex; }
-        .track-name-head { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; }
-        .track-name-tail { flex: none; }
+        /* A long name is drawn as runs (trackNameHtml): the kept parts (the run number, the parts where the names of the tracks shown differ: #943) never give way; the runs between take the ellipsis; the extension is not drawn. */
+        /* A name whose kept parts alone are too wide for the header (a chip with a role, three ways of differing) loses its start, not the end where a run number is: the runs sit at the end then (flex-end), and at the start (the ::after's auto margin takes the room) when they fit. */
+        .track-name.is-split { display: flex; justify-content: flex-end; }
+        .track-name.is-split::after { content: ''; margin-right: auto; }
+        .track-name-gap, .track-name-keep { white-space: pre; }
+        .track-name-gap { flex: 0 1 auto; min-width: 1em; overflow: hidden; text-overflow: ellipsis; }
+        .track-name-keep { flex: none; }
+        .track-meta .clip-badge, .track-meta .calibration-badge { vertical-align: middle; }
         .track-name-ext { display: none; }
         .track-name-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .track-drag-handle { cursor: grab; color: var(--muted); font-size: 12px; user-select: none; flex-shrink: 0; padding: 0 2px; line-height: 1; }
