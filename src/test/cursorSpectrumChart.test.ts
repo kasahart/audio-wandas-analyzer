@@ -62,9 +62,13 @@ test('a click starts the harmonic lines from the peak mark beside it, else from 
     assert.deepEqual(harmonicsAfterClick(shown, click(520, { line: 't2:0', peaks: [] })), { line: 't2:0', at: 520 }, 'another line at the same place: that line\'s, not taken away');
     assert.equal(harmonicsAfterClick(shown, click(0)), shown, 'a click at 0 Hz has no multiple: nothing changes');
     // The plot's empty part: the figure reads the point under the pointer (near false), which the user did not click.
-    const rule = 'Rule: only a click on a line starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts).';
-    assert.equal(harmonicsAfterClick(null, click(540, { near: false })), null, `a click on no line drew harmonic lines. ${rule}`);
-    assert.equal(harmonicsAfterClick(shown, click(1010, { near: false })), shown, `a click on no line moved the harmonic lines. ${rule}`);
+    const rule = 'Rule: only a click on a line or beside a peak mark starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts).';
+    assert.equal(harmonicsAfterClick(null, click(760, { near: false })), null, `a click on no line drew harmonic lines. ${rule}`);
+    assert.equal(harmonicsAfterClick(shown, click(2000, { near: false })), shown, `a click on no line moved the harmonic lines. ${rule}`);
+    assert.equal(harmonicsAfterClick(null, click(540, { near: false, peaks: [] })), null, `a click on no line of a line with no mark drew harmonic lines. ${rule}`);
+    // The steep side of a peak: on the drawn line but far from its points, so the read is not near. Beside the mark across, it is the peak's.
+    assert.deepEqual(harmonicsAfterClick(null, click(505, { near: false })), { line: 't1:0', at: 500 }, 'the side of a peak, beside its mark across: from the mark');
+    assert.deepEqual(harmonicsAfterClick(shown, click(1010, { near: false })), { line: 't1:0', at: 1000 }, 'the side of another peak: they start from its mark');
     assert.equal(harmonicsAfterClick(shown, click(520, { near: false, line: 't2:0' })), null, 'anywhere along the height of the first line, whichever line is under the pointer: taken away');
     // Zoomed in to 400 to 600 Hz, 2 % is 4 Hz: 540 Hz is no longer beside the 500 Hz mark.
     assert.deepEqual(harmonicsAfterClick(null, click(540, { range: [400, 600] })), { line: 't1:0', at: 540 });

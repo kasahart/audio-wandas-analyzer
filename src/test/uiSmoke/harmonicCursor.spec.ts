@@ -79,6 +79,11 @@ test('a click on the cursor spectrum draws harmonic lines from the peak beside i
     await drawnFigure(page);
     expect(harmonics(await guidesOf(page)), 'Rule: only a click on a line starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts) and spectrumPointClicked (runtime/comparisonRuntime.ts).').toEqual([]);
 
+    // The steep side of the 1 kHz peak, 20 dB under its top: on the drawn line, further from its points than a read
+    // reaches. Beside the mark across, so the lines start from the mark.
+    await clickAt(acrossOf(1000) + 1, upOf(-50));
+    await expect.poll(async () => harmonics(await guidesOf(page)).map(([, at]) => at)).toEqual([1000, 2000, 3000, 4000]);
+
     // On the line where no peak is beside the click (the bump at 2.2 kHz has no mark): they start from the bin clicked
     // (its multiples past 4 kHz have no line).
     await clickAt(acrossOf(2200) + 2, upOf(-40) + 3);
