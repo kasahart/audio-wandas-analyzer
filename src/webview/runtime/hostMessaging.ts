@@ -79,8 +79,11 @@ export type HostInboundMessage =
     | { type: 'reanalyze-start'; count: number }
     | { type: 'reanalyze-end' }
     | { type: 'analysis-file-progress'; current: number; total: number; fileName: string }
-    /** Lists a newly picked folder in the selection tree; no files leaves the tree for the plain results layout. `entry` opens the entry table on it. */
-    | { type: 'directory-selection'; rootPath: string; rootLabel?: string; filePaths: string[]; entry?: boolean }
+    /**
+     * Lists a newly picked folder in the selection tree; no files leaves the tree for the plain results layout. `entry` opens the entry table on it,
+     * with `csv` as its attribute CSV when the folder brings one (the samples' scores).
+     */
+    | { type: 'directory-selection'; rootPath: string; rootLabel?: string; filePaths: string[]; entry?: boolean; csv?: { name: string; text: string } }
     | EntryPublication
     | EntryProbePublication
     | ComparePublication
@@ -91,6 +94,11 @@ export type HostInboundMessage =
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object';
+}
+
+/** A CSV the host hands over with its name: `{ name, text }`. */
+function isNamedText(value: unknown): value is { name: string; text: string } {
+    return isRecord(value) && typeof value.name === 'string' && typeof value.text === 'string';
 }
 
 function hasString(value: Record<string, unknown>, key: string): boolean {
@@ -188,7 +196,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
             return hasString(value, 'rootPath') && (value.rootLabel === undefined || typeof value.rootLabel === 'string')
                 && Array.isArray(value.filePaths)
                 && value.filePaths.every(path => typeof path === 'string')
-                && (value.entry === undefined || typeof value.entry === 'boolean');
+                && (value.entry === undefined || typeof value.entry === 'boolean')
+                && (value.csv === undefined || isNamedText(value.csv));
         case 'entry-conditions':
             return hasString(value, 'requestId') && (value.table === null || isEntryConditionTable(value.table))
                 && (value.session === undefined || (!!value.session && typeof value.session === 'object' && !Array.isArray(value.session)))

@@ -3451,7 +3451,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (msg.type === 'directory-selection') {
             showDirectorySelection(msg.rootPath, msg.filePaths, msg.rootLabel, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
-            if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath);
+            if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);
             else entryScreen.addFiles(msg.filePaths);
             return;
         }
