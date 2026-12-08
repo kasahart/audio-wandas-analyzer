@@ -2428,6 +2428,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         },
                         "y": {
                             "type": "number"
+                        },
+                        "column": {
+                            "type": "integer",
+                            "minimum": 0
                         }
                     },
                     "additionalProperties": false
@@ -3536,6 +3540,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "type": "object",
             "required": [
                 "lines",
+                "images",
                 "rows",
                 "failed",
                 "untimed",
@@ -3545,6 +3550,51 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "examples"
             ],
             "properties": {
+                "images": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "channel",
+                            "bands",
+                            "unit",
+                            "ref",
+                            "label",
+                            "calibrated",
+                            "count"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string"
+                            },
+                            "channel": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "bands": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "unit": {
+                                "type": "string"
+                            },
+                            "ref": {
+                                "type": "number"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "calibrated": {
+                                "type": "boolean"
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
                 "lines": {
                     "type": "array",
                     "items": {
@@ -4549,6 +4599,7 @@ export interface FigureReadPayload {
     key?: string;
     x: number;
     y?: number;
+    column?: number;
 };
 }
 
@@ -4808,6 +4859,16 @@ export interface SummaryLevelRow {
 }
 
 export interface SummaryTrendResult {
+    images: {
+    key?: string;
+    channel: number;
+    bands: number;
+    unit: string;
+    ref: number;
+    label: string;
+    calibrated: boolean;
+    count: number;
+}[];
     lines: {
     key?: string;
     channel: number;

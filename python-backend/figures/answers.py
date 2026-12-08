@@ -106,6 +106,13 @@ class ImageAnswer:
     #: row's spectrogram is coloured by its whole recording's levels, so a zoom or a pan keeps the colours. None: the
     #: cells on screen (the comparison bench's heatmaps).
     extent: tuple[float, float] | None = None
+    #: What the columns are over: "time" (s into the file) or "date" (the time a recording was made, epoch s: a
+    #: column a recording).
+    x_kind: str = "time"
+    #: The columns' own edges (one more than the columns), where they are not halfway between neighbouring columns
+    #: (``thinning.cell_edges``): columns of unequal width, some of them holding no value (a stretch with no
+    #: recording). The one statement of where such a column is drawn, read and counted on screen.
+    x_edges: Values | None = None
 
     @property
     def y_log(self) -> bool:

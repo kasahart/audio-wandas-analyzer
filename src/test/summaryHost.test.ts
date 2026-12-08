@@ -24,7 +24,7 @@ function host(options: { folder?: string | null; storage?: string | null; files?
                     case 'summary-plan': return { new: 2, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null, jobs: 4 };
                     case 'summary-start': case 'summary-status': return STATUS;
                     case 'summary-stop': return { ...STATUS, running: false, stopped: true };
-                    case 'summary-trend': return { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+                    case 'summary-trend': return { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
                     default: throw new Error(`not asked by the host: ${command}`);
                 }
             }) as SummaryHostDeps['backend']['summary'],

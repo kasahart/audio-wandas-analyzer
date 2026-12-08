@@ -253,6 +253,8 @@ def image_axis_json(lane: ImagePlan, calibration: str) -> dict[str, Any]:
         "xScale": "linear",
         "yScale": "log" if answer.y_log else "linear",
         "y": answer.y_kind,
+        # Said only where it is not the file's own time (a trend's image: the time each recording was made).
+        **({"x": answer.x_kind} if answer.x_kind != "time" else {}),
         **({} if in_db else {"of": answer.quantity, **({"valueUnit": answer.unit} if answer.unit else {})}),
     }
 
@@ -283,6 +285,7 @@ def _image_lane(lane: ImagePlan, calibration: str, width: float, height: float, 
         positive=answer.y_positive,
         pooling=answer.pooling,
         cell_px=answer.cell_px,
+        x_edges=answer.x_edges,
     ).wire_points()
     return {
         "id": lane.id,
