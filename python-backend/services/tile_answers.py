@@ -77,30 +77,51 @@ def _blocks(count: int, most: int) -> np.ndarray:
     return (np.arange(blocks) * count) // blocks
 
 
-def _middles(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
-    """The middle of each block of ``values`` (ascending): halfway between its first and its last."""
+def _log_blocks(freqs: np.ndarray, most: int) -> np.ndarray:
+    """Where the rows at ``freqs`` (ascending, from 0 Hz or above) are cut into at most ``most`` blocks for a log
+    axis: the first row of each block. A row at 0 Hz, which a log axis has no place for, is a block of its own; the
+    rows above it fall into log-spaced bands from the first of them to the last, and the rows of one band are a
+    block. A band no row falls into makes none, so the low rows, further apart than a band is wide, each stay a row
+    of their own (the rule the figure service pools a log axis's rows by, figures/thinning.py ``drawn_image``)."""
+    zero = int(np.searchsorted(freqs, 0.0, side="right"))
+    above = freqs[zero:]
+    bands = most - zero
+    if above.size <= bands:
+        return np.arange(freqs.size)
+    span = float(np.log(above[-1] / above[0]))
+    band = np.minimum((np.log(above / above[0]) / span * bands).astype(np.int64), bands - 1)
+    starts = zero + np.flatnonzero(np.diff(band, prepend=-1) > 0)
+    return np.concatenate([np.arange(zero), starts])
+
+
+def _middles(values: np.ndarray, starts: np.ndarray, log: bool = False) -> np.ndarray:
+    """The middle of each block of ``values`` (ascending): halfway between its first and its last, on a log axis
+    their geometric mean (a block of one row is at that row)."""
     ends = np.append(starts[1:], values.size) - 1
-    return (values[starts] + values[ends]) / 2.0
+    first, last = values[starts], values[ends]
+    return np.where(ends > starts, np.sqrt(first * last), first) if log else (first + last) / 2.0
 
 
-def thinned(levels_db: np.ndarray, centres: np.ndarray, freqs: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def thinned(
+    levels_db: np.ndarray, centres: np.ndarray, freqs: np.ndarray, scale: XScale = "linear"
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """``levels_db`` (rows of frequency × columns of frames) as a tile keeps it: at most ``TILE_ROWS`` ×
     ``TILE_COLUMNS`` cells, each the loudest of a block of neighbouring cells (a cell with no value counts for none);
-    with them, each kept column's time and each kept row's frequency (the middle of its block). Levels with fewer
-    cells are kept as they are."""
+    with them, each kept column's time and each kept row's frequency (the middle of its block). The rows are cut
+    evenly for a linear frequency axis and in log-spaced bands for a log one (``_log_blocks``), so the tile has
+    about as many rows to each stretch of its height either way. Levels with fewer cells are kept as they are."""
     levels = np.asarray(levels_db)
+    freqs = np.asarray(freqs, dtype=np.float64)
     rows, columns = levels.shape
-    across, up = _blocks(columns, TILE_COLUMNS), _blocks(rows, TILE_ROWS)
+    log = scale == "log"
+    across = _blocks(columns, TILE_COLUMNS)
+    up = _log_blocks(freqs, TILE_ROWS) if log else _blocks(rows, TILE_ROWS)
     pooled = levels
     if across.size < columns:
         pooled = np.fmax.reduceat(pooled, across, axis=1)
     if up.size < rows:
         pooled = np.fmax.reduceat(pooled, up, axis=0)
-    return (
-        pooled,
-        _middles(np.asarray(centres, dtype=np.float64), across),
-        _middles(np.asarray(freqs, dtype=np.float64), up),
-    )
+    return pooled, _middles(np.asarray(centres, dtype=np.float64), across), _middles(freqs, up, log)
 
 
 def keep_tile_image(
@@ -117,7 +138,7 @@ def keep_tile_image(
     whether the store holds the picture. Across, the lane is the recording's own length; up, to the highest
     frequency of the STFT."""
     extent = level_extent(levels_db)
-    values, xs, ys = thinned(levels_db, centres, freqs)
+    values, xs, ys = thinned(levels_db, centres, freqs, scale)
     nyquist = float(freqs[-1]) if np.asarray(freqs).size else 0.0
     STORE.put(
         key,

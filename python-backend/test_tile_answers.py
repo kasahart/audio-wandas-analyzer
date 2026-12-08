@@ -4,6 +4,7 @@
 - The STFT is the one a Tracks row of the whole recording shows; levels with no more cells than a tile keeps are
   kept cell for cell.
 - Levels with more cells are thinned: each kept cell is the loudest of its block, at the block's middle.
+- For a log frequency axis the rows are cut in log-spaced bands: the low rows stay apart.
 - A picture the store holds is not made again; the extent kept beside it is the whole STFT's.
 - The figure service draws the picture as an image lane, and tiles share a colour range by their extents.
 - A recording shorter than half the STFT's window names no picture and says why; a channel it has not is refused.
@@ -102,6 +103,29 @@ def test_blocks_are_cut_evenly_and_a_cell_without_a_value_counts_for_none(monkey
     np.testing.assert_array_equal(pooled[1], [31.0, 34.0, 36.0, 39.0])
     np.testing.assert_array_equal(xs, [0.25, 1.5, 2.75, 4.0])
     np.testing.assert_array_equal(ys, [50.0, 250.0, 450.0])
+
+
+def test_for_a_log_axis_the_low_rows_stay_apart_and_the_high_ones_share_log_spaced_bands() -> None:
+    # A 2048-point STFT at 48 kHz: 1025 rows, 23.4 Hz apart. Cut evenly, rows 0-3 (0 to 70 Hz) would be one cell,
+    # a sixth of a log axis's height from 20 Hz.
+    freqs = np.arange(1025) * 48000 / 2048
+    levels = np.full((1025, 4), -80.0)
+    levels[1, :2] = -6.0  # 23 Hz in the first half
+    levels[3, 2:] = -6.0  # 70 Hz in the second
+    levels[1000, 1] = -3.0
+    pooled, _, ys = thinned(levels, np.arange(4.0), freqs, "log")
+    assert pooled.shape[0] == ys.size <= tile_answers.TILE_ROWS
+    np.testing.assert_array_equal(ys[:5], freqs[:5])
+    np.testing.assert_array_equal(pooled[1], [-6.0, -6.0, -80.0, -80.0])
+    np.testing.assert_array_equal(pooled[3], [-80.0, -80.0, -6.0, -6.0])
+    # Above, rows of one band are a cell at their geometric middle, the loudest of them kept; the cells' places are
+    # log-spaced: no cell is more than two bands from the next.
+    assert pooled.max() == -3.0 and np.all(np.diff(ys) > 0)
+    band = np.log(freqs[-1] / freqs[1]) / (tile_answers.TILE_ROWS - 1)
+    high = ys > 2000
+    assert high.sum() > 80 and np.all(np.diff(np.log(ys[high])) < 2 * band)
+    # The same levels for a linear axis are cut evenly.
+    assert thinned(levels, np.arange(4.0), freqs)[2][0] == pytest.approx(freqs[:5].mean(), abs=30)
 
 
 def test_a_kept_picture_is_not_made_again(service: AnalysisService) -> None:
