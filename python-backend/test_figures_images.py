@@ -344,7 +344,8 @@ def test_a_drawn_level_cell_none_of_whose_answer_cells_has_a_value_has_none_and_
 
 def test_a_cell_read_again_by_name_is_the_column_it_was_read_in_where_several_columns_are_at_one_place() -> None:
     """Rule: a trend's recordings made at one time share that time's column in equal parts and each keeps the
-    time as its place, so a named read says its column too (see docs/display-rules.md: 列の縁を答えが自分で持つ熱図). Fix: pick.pick_cell."""
+    time as its place, so a named read says its column too (see docs/display-rules.md: 列の縁を答えが自分で
+    持つ熱図). Fix: pick.pick_cell."""
     from figures.pick import CellNameAsk, pick_cell
 
     xs = np.array([0.0, 0.0, 0.0, 12.0])
