@@ -76,6 +76,7 @@ export class PythonBackendServer extends AnalysisClient {
         'release-track-detail': 60_000,
         'cursor-answers': 60_000,
         'track-answers': 300_000,
+        'tile-answers': 300_000,
         'pair-answers': 300_000,
         'region-peak': 300_000,
         'export-wav-loop': 300_000,

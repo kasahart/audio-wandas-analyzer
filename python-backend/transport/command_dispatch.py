@@ -126,6 +126,17 @@ def handle_track_answers(service: AnalysisService, command: Command) -> Mapping[
     )
 
 
+def handle_tile_answers(service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return service.tile_answers(
+        str(command["filePath"]),
+        channel=int(command.get("channel", 0)),
+        scale="log" if command.get("scale") == "log" else "linear",
+        stft_options=_stft_options(command),
+        calibration_profile=_calibration_profile(command),
+        source_version=_source_version(command),
+    )
+
+
 def handle_pair_answers(service: AnalysisService, command: Command) -> Mapping[str, object]:
     return service.pair_answers(
         command["reference"],
@@ -330,6 +341,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "release-track-detail": handle_release_track_detail,
     "cursor-answers": handle_cursor_answers,
     "track-answers": handle_track_answers,
+    "tile-answers": handle_tile_answers,
     "pair-answers": handle_pair_answers,
     "region-peak": handle_region_peak,
     "export-wav-loop": handle_export_wav_loop,

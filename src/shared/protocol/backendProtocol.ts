@@ -13,6 +13,8 @@ import type {
     CursorAnswersResult,
     TrackAnswersPayload,
     TrackAnswersResult,
+    TileAnswersPayload,
+    TileAnswersResult,
     ExportWavLoopPayload,
     ExportWavLoopResult,
     FigureCountPayload,
@@ -75,6 +77,8 @@ export type {
     CursorAnswersResult,
     TrackAnswersPayload,
     TrackAnswersResult,
+    TileAnswersPayload,
+    TileAnswersResult,
     ExportWavLoopPayload,
     ExportWavLoopResult,
     PairAnswersPayload,
@@ -103,6 +107,9 @@ export interface BackendCommandMap {
     'pair-answers': { payload: PairAnswersPayload; result: PairAnswersResult };
     // A Tracks row's answers (each channel's samples and STFT levels), kept by key the same way.
     'track-answers': { payload: TrackAnswersPayload; result: TrackAnswersResult };
+    // A recording's tile picture (one channel's STFT levels, thinned once), kept by key; the recording need not be a
+    // track (python-backend/services/tile_answers.py).
+    'tile-answers': { payload: TileAnswersPayload; result: TileAnswersResult };
     'region-peak': { payload: RegionPeakPayload; result: RegionPeakResult };
     'export-wav-loop': { payload: ExportWavLoopPayload; result: ExportWavLoopResult };
     'build-recipe': { payload: BuildRecipePayload; result: BuildRecipeResult };
@@ -141,6 +148,7 @@ export const BACKEND_COMMANDS = [
     'release-track-detail',
     'cursor-answers',
     'track-answers',
+    'tile-answers',
     'pair-answers',
     'region-peak',
     'export-wav-loop',
@@ -289,6 +297,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'cursor-answers': (value: unknown): value is CursorAnswersResult => schemaViolation('CursorAnswersResult', value) === null,
     'pair-answers': (value: unknown): value is PairAnswersResult => schemaViolation('PairAnswersResult', value) === null,
     'track-answers': (value: unknown): value is TrackAnswersResult => schemaViolation('TrackAnswersResult', value) === null,
+    'tile-answers': (value: unknown): value is TileAnswersResult => schemaViolation('TileAnswersResult', value) === null,
     'region-peak': (value: unknown): value is RegionPeakResult => schemaViolation('RegionPeakResult', value) === null,
     'export-wav-loop': isExportWavLoopResult,
     'build-recipe': isBuildRecipeResult,
