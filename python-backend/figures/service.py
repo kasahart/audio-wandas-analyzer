@@ -317,6 +317,39 @@ def _recording_lanes_together(plans: list[AnyPlan], spec: FigureSpec, ups: Mappi
     return [shared.get(plan.id, plan) if isinstance(plan, BandPlan) else plan for plan in plans]
 
 
+def _dates_together(plans: list[AnyPlan], across: Ends) -> list[AnyPlan]:
+    """The lanes over the recordings' times (a trend's level lines above its heatmaps) show the same part across,
+    whatever their kind: the line lanes are ranged together and the image lanes are, and here the two kinds are
+    (from the earliest first time to the latest last one), so a point is above the column of its own recording and
+    the one row of date ticks is every lane's. With a part across specified every lane already shows that part."""
+    lines = [
+        plan
+        for plan in plans
+        if isinstance(plan, LanePlan)
+        and plan.range is not None
+        and plan.whole is not None
+        and plan.named is not None
+        and plan.named.x_kind == "date"
+    ]
+    images = [plan for plan in plans if isinstance(plan, ImagePlan) and plan.answer.x_kind == "date"]
+    if not lines or not images:
+        return plans
+    ends = [*(cast(ConfirmedRange, plan.whole).x for plan in lines), *(plan.whole.x for plan in images)]
+    whole = (min(low for low, _ in ends), max(high for _, high in ends))
+    free = across == Ends(None, None)
+    together: list[AnyPlan] = []
+    for plan in plans:
+        if isinstance(plan, LanePlan) and any(plan is line for line in lines):
+            at, all_of = cast(ConfirmedRange, plan.range), cast(ConfirmedRange, plan.whole)
+            plan = replace(plan, range=replace(at, x=whole) if free else at, whole=replace(all_of, x=whole))
+        elif isinstance(plan, ImagePlan) and any(plan is image for image in images):
+            plan = replace(
+                plan, range=replace(plan.range, x=whole) if free else plan.range, whole=replace(plan.whole, x=whole)
+            )
+        together.append(plan)
+    return together
+
+
 def _delta_lanes_across(plans: list[AnyPlan], spec: FigureSpec) -> list[AnyPlan]:
     """A Δ lane shows the same part across as the lanes of the recordings it is of (計算イ). A Δ over time ends
     where the shorter recording does, and the lanes are drawn one under another over one width with the ticks
@@ -543,6 +576,7 @@ class FigureService:
                 )
             )
         plans = _recording_lanes_together(plans, spec, ups)
+        plans = _dates_together(plans, across)
         plans = _guides_shown(_delta_lanes_across(plans, spec))
         versions = {key: spec.keys[key].version for key in found.shown.used}
         ranges = {
@@ -584,6 +618,9 @@ class FigureService:
         specified they show the same part across (from the earliest first column to the latest last one) and up
         (of the same rows' axis), and share one colour range, taken of all their cells on screen (計算ア shows
         together only recordings on one axis against one reference: one against another is left out, with why).
+        A lane on a value axis of its own (the spec's ``axis``: a trend's lane a channel) is matched apart, so it
+        may be of another unit and reference: it shows the same part, and shares its colour range with the images
+        of its own unit and reference only.
         A lane whose scale is shared with other figures' images (``scaleWith``) takes their whole extents into its
         colour range too: those of its own quantity, unit and reference that keep one."""
         shown: dict[str, tuple[LaneSpec, ImageAnswer]] = {}
@@ -665,7 +702,12 @@ class FigureService:
                     *axes[lane_id],
                     image_colour(
                         a.quantity,
-                        [*extents.values(), *linked[lane_id]],
+                        # (A lane on an axis of its own may be of another unit and reference than its neighbours:
+                        # a colour range is shared only by the images of one.)
+                        [
+                            *(extents[other] for other, (_, b) in shown.items() if b.identity == a.identity),
+                            *linked[lane_id],
+                        ],
                         colours[lane_id] if specified else nothing,
                     ),
                 )

@@ -66,13 +66,14 @@ export function trendLanes(lines: readonly TrendLine[]): TrendLane[] {
 /**
  * The spec the figure service draws a trend from: a lane of lines per weighting and level identity, each line its kept
  * answer. Each lane is on a value axis of its own (`axis: 'own'`): the figure service would otherwise match all the
- * lanes as one group, keep one level identity and leave the others' lines out.
+ * lanes as one group, keep one level identity and leave the others' lines out. A heatmap lane likewise: a channel of
+ * another unit or reference than the others (one calibrated, one not) would be left out.
  */
 export function trendSpec(lanes: readonly TrendLane[], images: ReadonlyArray<TrendImage & { key: string }> = []): FigureSpec {
     return {
         lanes: [
             ...lanes.map(lane => ({ id: lane.id, kind: 'lines' as const, axis: 'own' as const, lines: lane.lines.map(line => ({ id: line.key, of: { key: line.key } })) })),
-            ...images.map(image => ({ id: image.key, kind: 'image' as const, lines: [{ id: image.key, of: { key: image.key } }] })),
+            ...images.map(image => ({ id: image.key, kind: 'image' as const, axis: 'own' as const, lines: [{ id: image.key, of: { key: image.key } }] })),
         ],
         keys: [
             ...lanes.flatMap(lane => lane.lines.map(line => ({ key: line.key, state: 'usable' as const, version: line.key, calibrated: line.calibrated }))),

@@ -381,11 +381,17 @@ def pick_cell(
         column, row = ask.column + ask.columns, ask.row + ask.rows
         if x_edges is not None and ask.columns:
             # Columns that say their own edges: a column with no answer in this row (a stretch with no recording, or
-            # a recording that has no such band) is no place to step to, so the step goes on past it, as a line's
-            # step passes its points of no value.
+            # a recording that has no such band) is no place to step to, so each step goes on past it, as a line's
+            # step passes its points of no value. Every step asked is counted over the columns with an answer:
+            # presses sent together land where the same presses sent one by one do (規則 R7).
             way = 1 if ask.columns > 0 else -1
-            while inside(column, row) and bool(np.isnan(values[row, column])):
+            column = ask.column
+            for _ in range(abs(ask.columns)):
                 column += way
+                while inside(column, row) and bool(np.isnan(values[row, column])):
+                    column += way
+                if not inside(column, row):
+                    break
         return _cell(xs, ys, values, column, row) if inside(column, row) else CellPick("outside")
     columns, rows = np.flatnonzero(xs == ask.x), np.flatnonzero(ys == ask.y)
     if not columns.size or not rows.size:

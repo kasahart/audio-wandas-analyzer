@@ -696,7 +696,8 @@ DEFINITIONS: dict[str, Schema] = {
             "kind": {"type": "string", "enum": ["lines", "image", "band", "bins"]},
             "lines": {"type": "array", "items": {"$ref": "#/$defs/FigureLine"}},
             # A lines lane on a value axis of its own (a gain above a phase above a coherence; a lane a unit and
-            # reference): what its lines are matched against is decided among its own keys (figures/spec.py).
+            # reference): what its lines are matched against is decided among its own keys (figures/spec.py). An
+            # image lane likewise (a trend's heatmap a channel): its colour range is shared with its like only.
             "axis": {"type": "string", "enum": ["own"]},
             # A band or image lane's: the keys (listed in the spec's keys) of other figures' answers its automatic
             # scale is shared with (the Tracks rows' linked scales); the service takes those of its unit and reference.

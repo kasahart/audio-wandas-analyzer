@@ -52,6 +52,9 @@ test('under the level lanes, a lane per band image that can be drawn, each its k
     assert.deepEqual(images.map(item => item.key), ['bands-1', 'bands-3'], 'an image with no key (one recording) has no lane');
     const spec = trendSpec(trendLanes([line('A', false, 'a-fs')]), images);
     assert.deepEqual(spec.lanes.map(lane => [lane.id, lane.kind, lane.lines.map(item => item.of)]), [[spec.lanes[0].id, 'lines', [{ key: 'a-fs' }]], ['bands-1', 'image', [{ key: 'bands-1' }]], ['bands-3', 'image', [{ key: 'bands-3' }]]], 'Fix: src/webview/screens/trendFigure.ts trendSpec');
+    // Rule: a heatmap lane is on a value axis of its own too. Matched as one group, the figure service keeps one level
+    // identity and leaves out the heatmap of a channel of another (one channel calibrated, the other not).
+    assert.deepEqual(spec.lanes.map(lane => lane.axis), ['own', 'own', 'own'], 'Fix: src/webview/screens/trendFigure.ts trendSpec gives every lane axis: \'own\'');
     assert.deepEqual(spec.keys.map(key => [key.key, key.calibrated]), [['a-fs', false], ['bands-1', false], ['bands-3', false]]);
 });
 
