@@ -61,15 +61,20 @@ export class SummaryHost {
                 // so never drawn without its calibration, which is only looked up for a listed recording).
                 // `only` (the folder table's filters) narrows the listed recordings; it never adds one.
                 const { indexPath, root } = await this.target();
-                const only = message.only ? new Set(message.only) : null;
+                const only = message.only ? new Map(message.only.map((item) => [item.file, item.channels])) : null;
                 const listed = this.deps.files().filter((filePath) => !only || only.has(filePath));
                 const files = listed.flatMap((filePath) => nameBelow(root, filePath) ?? []);
+                const channels = listed.flatMap((filePath) => {
+                    const name = nameBelow(root, filePath);
+                    const of = only?.get(filePath);
+                    return name && of ? [{ path: name, channels: of }] : [];
+                });
                 const calibrations = listed.flatMap((filePath) => {
                     const name = nameBelow(root, filePath);
                     const profile = this.deps.calibration(filePath);
                     return name && profile ? [{ path: name, profile }] : [];
                 });
-                return backend.summary('summary-trend', { indexPath, files, calibrations });
+                return backend.summary('summary-trend', { indexPath, files, ...(channels.length ? { channels } : {}), calibrations });
             }
         }
     }

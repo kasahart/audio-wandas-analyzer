@@ -9,7 +9,7 @@
  */
 import { fillTemplate, rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
+import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
@@ -30,8 +30,8 @@ export interface TrendPanelDeps {
     strings: UiStrings;
     figures: FigureAnswers;
     post(message: SummaryRequestMessage): void;
-    /** The files the folder table is narrowed to (its filters and exclusions), or null for every file: the trend is of these. */
-    narrowed?(): string[] | null;
+    /** The files, and their channels where not all, the folder table is narrowed to (its filters and exclusions), or null for all: the trend is of these. */
+    narrowed?(): SummaryNarrowing[] | null;
 }
 
 export interface TrendPanel {

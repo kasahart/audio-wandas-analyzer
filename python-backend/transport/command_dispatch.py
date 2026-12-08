@@ -295,7 +295,9 @@ def handle_summary_rows(_service: AnalysisService, command: Command) -> Mapping[
     # Imported when first asked, as the table's other modules are (builds).
     from services.summary_rows import level_rows
 
-    return level_rows(str(command["indexPath"]), _named_calibrations(command), _listed_files(command))
+    return level_rows(
+        str(command["indexPath"]), _named_calibrations(command), _listed_files(command), _listed_channels(command)
+    )
 
 
 def _named_calibrations(command: Command) -> dict[str, object]:
@@ -308,10 +310,19 @@ def _listed_files(command: Command) -> list[str] | None:
     return [str(name) for name in files] if isinstance(files, list) else None
 
 
+def _listed_channels(command: Command) -> dict[str, list[int]] | None:
+    named = command.get("channels")
+    if not isinstance(named, list):
+        return None
+    return {str(entry["path"]): [int(channel) for channel in entry["channels"]] for entry in named}
+
+
 def handle_summary_trend(_service: AnalysisService, command: Command) -> Mapping[str, object]:
     from services.summary_trend import trend
 
-    return trend(str(command["indexPath"]), _named_calibrations(command), _listed_files(command))
+    return trend(
+        str(command["indexPath"]), _named_calibrations(command), _listed_files(command), _listed_channels(command)
+    )
 
 
 COMMANDS: dict[str, CommandHandler] = {

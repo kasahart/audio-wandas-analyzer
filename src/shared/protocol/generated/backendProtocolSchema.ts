@@ -3371,6 +3371,29 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "type": "string"
                     }
                 },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "channels"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "channels": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
                 "calibrations": {
                     "type": "array",
                     "items": {
@@ -4750,6 +4773,10 @@ export interface SummaryStatusResult {
 export interface SummaryRowsPayload {
     indexPath: string;
     files?: string[];
+    channels?: {
+    path: string;
+    channels: number[];
+}[];
     calibrations?: {
     path: string;
     profile: CalibrationProfile;

@@ -202,10 +202,10 @@ export interface EntryScreen {
     /** What the table is narrowed to, for the report. */
     selection(): { value: string; group: string; filters: string[]; excluded: number };
     /**
-     * The files left by the table's filters and exclusions, whichever list is shown; null when neither narrows it
-     * (every file listed). The trend view draws these.
+     * The files left by the table's filters and exclusions, whichever list is shown, and the channels (from 0) left
+     * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these.
      */
-    narrowed(): string[] | null;
+    narrowed(): Array<{ file: string; channels?: number[] }> | null;
     /** Turns the "Compared" filter on: the compared files and their base. */
     showCompared(): void;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
@@ -594,11 +594,18 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (now !== narrowedTold) { narrowedTold = now; deps.narrowedChanged?.(); }
     }
     let narrowedTold = 'null';
-    function narrowed(): string[] | null {
+    function narrowed(): Array<{ file: string; channels?: number[] }> | null {
         if (!chosen.filters.length && !excluded.size) return null;
-        const left = [...new Set(visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded }).map(row => row.filePath))].sort();
-        // A file with a row left is left (a row is a channel where the table lists channels): every file left is no narrowing.
-        return left.length === new Set(rows.map(row => row.filePath)).size ? null : left;
+        const left = visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded });
+        if (left.length === rows.length) return null;
+        // A row is a channel of its file where the file's channels are known; else the one row is the whole file.
+        const files = new Map<string, { all: number; channels: number[] }>();
+        for (const row of left) {
+            const of = files.get(row.filePath) ?? { all: row.channels ?? 1, channels: [] };
+            of.channels.push(row.ch - 1);
+            files.set(row.filePath, of);
+        }
+        return [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([file, of]) => (of.channels.length >= of.all ? { file } : { file, channels: of.channels.sort((a, b) => a - b) }));
     }
     /** Redraws the bar, the head and the rows; popovers that are open stay as they are (what is typed in them is kept). */
     function paint(): void {

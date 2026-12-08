@@ -2,8 +2,8 @@
  * The summary table of a folder's recordings (python-backend/services/summary_index.py), between the webview's
  * trend view and the extension (summaryHost.ts). The webview names no place on the disk: the extension knows the
  * folder the panel lists, where its table is kept and each recording's calibration. The one thing the webview may
- * name is which of the listed recordings a trend is of (`only`: the folder table's filters); a path the panel does
- * not list is ignored. One request names a step; the reply carries what the backend returned for it.
+ * name is which of the listed recordings, and which of their channels, a trend is of (`only`: the folder table's
+ * filters); a path the panel does not list is ignored. One request names a step; the reply carries what the backend returned for it.
  */
 import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from './generated/backendProtocolSchema';
 
@@ -13,9 +13,19 @@ export interface SummaryRequestMessage {
     type: 'summary';
     requestId: string;
     op: SummaryOp;
-    /** `trend` only: the listed recordings to draw (paths as the panel lists them); absent, every listed one. */
-    only?: string[];
+    /** `trend` only: the listed recordings to draw; absent, every listed one in every channel. */
+    only?: SummaryNarrowing[];
 }
+
+/** A recording to draw (its path as the panel lists it) and, where not all of them, its channels (from 0). */
+export interface SummaryNarrowing { file: string; channels?: number[] }
+
+const isNarrowing = (value: unknown): value is SummaryNarrowing => {
+    if (!value || typeof value !== 'object') return false;
+    const item = value as Record<string, unknown>;
+    const channels = item['channels'];
+    return typeof item['file'] === 'string' && (channels === undefined || (Array.isArray(channels) && channels.every(channel => Number.isInteger(channel) && (channel as number) >= 0)));
+};
 
 /** What each step returns (the reply's `value`). */
 export interface SummaryValues {
@@ -41,5 +51,5 @@ export function isSummaryRequestMessage(value: unknown): value is SummaryRequest
     const message = value as Record<string, unknown>;
     const only = message['only'];
     return message['type'] === 'summary' && typeof message['requestId'] === 'string' && OPS.includes(message['op'] as SummaryOp)
-        && (only === undefined || (message['op'] === 'trend' && Array.isArray(only) && only.every(item => typeof item === 'string')));
+        && (only === undefined || (message['op'] === 'trend' && Array.isArray(only) && only.every(isNarrowing)));
 }

@@ -1434,13 +1434,25 @@ DEFINITIONS: dict[str, Schema] = {
     # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
     # folder, the calibration profile the host stores for it; a recording not named answers as read. ``files`` names
     # the recordings to read (paths below the folder, as the folder is listed now); without it every row is read,
-    # also of a recording that has left the folder.
+    # also of a recording that has left the folder. ``channels`` names the channels (from 0) to read of some
+    # recordings; one it does not name is read in every channel.
     "SummaryRowsPayload": {
         "type": "object",
         "required": ["indexPath"],
         "properties": {
             "indexPath": {"type": "string"},
             "files": {"type": "array", "items": {"type": "string"}},
+            "channels": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "channels"],
+                    "properties": {
+                        "path": {"type": "string"},
+                        "channels": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+                    },
+                },
+            },
             "calibrations": {
                 "type": "array",
                 "items": {

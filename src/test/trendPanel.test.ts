@@ -49,7 +49,7 @@ test('a lane is one weighting of one level identity: calibrated and uncalibrated
 // ── The panel over a stand-in host ────────────────────────────────────────────────────────────────────────────────
 
 /** The trend panel in the folder table's screen, its summary steps answered by hand. */
-function panel(narrowed?: () => string[] | null) {
+function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | null) {
     const page = figurePage();
     page.host.innerHTML = entryScreenHtml(STR);
     const screen = page.document.querySelector<HTMLElement>('[data-entry-screen]')!;
@@ -218,21 +218,21 @@ test('a theme switched while the trend is shown gives the legend and the lines t
 });
 
 test('the trend is of the files the folder table is narrowed to: it says to how many, and reads again when they change, counting no update', async () => {
-    let files: string[] | null = ['/d/a.wav', '/d/b.wav'];
+    let files: Array<{ file: string; channels?: number[] }> | null = [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0] }];
     const p = panel(() => files);
     p.click('entry-trend');
     const first = p.asked.find(message => message.op === 'trend');
-    assert.deepEqual(first?.only, ['/d/a.wav', '/d/b.wav'], `${FIX}: ask`);
+    assert.deepEqual(first?.only, [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0] }], `${FIX}: ask`);
     assert.ok(p.asked.filter(message => message.op !== 'trend').every(message => message.only === undefined), 'only a trend is narrowed');
     await p.answer({ plan, trend: { ...NO_TREND, rows: 2 } });
-    assert.match(p.trend.inspect().notes, /^Narrowed by the table to 2 files/u);
+    assert.match(p.trend.inspect().notes, /^Narrowed as the table is: 2 files/u);
     // Another filter: read again, the state line left as it was.
     const state = p.state();
     files = [];
     p.trend.narrowedChanged();
     assert.deepEqual(p.asked.at(-1)?.only, []);
     await p.answer({ plan, trend: NO_TREND });
-    assert.match(p.trend.inspect().notes, /^Narrowed by the table to 0 files/u, 'narrowed to nothing says so');
+    assert.match(p.trend.inspect().notes, /^Narrowed as the table is: 0 files/u, 'narrowed to nothing says so');
     assert.equal(p.state(), state);
     // No filter: every file, and no word about it.
     files = null;
@@ -242,7 +242,7 @@ test('the trend is of the files the folder table is narrowed to: it says to how 
     assert.doesNotMatch(p.trend.inspect().notes, /Narrowed/u);
     p.trend.dispose();
     // A closed view asks nothing.
-    const closed = panel(() => ['/d/a.wav']);
+    const closed = panel(() => [{ file: '/d/a.wav' }]);
     closed.trend.narrowedChanged();
     assert.deepEqual(closed.asked, []);
     closed.trend.dispose();
