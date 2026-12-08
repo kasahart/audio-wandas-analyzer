@@ -1446,7 +1446,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * extension answers `tile`); the Web version greys the switch (staticFooter.ts).
      */
     const tilePanel = trendScreen && !browserHost
-        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key) })
+        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key) })
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();

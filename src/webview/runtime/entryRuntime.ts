@@ -88,10 +88,9 @@ export interface CompareData {
 
 /**
  * A table row as a tile of the tile view (tilePanel.ts): its recording and channel (from 0), its caption's words, the
- * slot it is in (-1: none), its memo, and its row's tools as the table writes them (the same buttons, so a press is
- * the table's action on the row).
+ * slot it is in (-1: none) and its memo. (Its tools are asked for apart, for the picked tile alone: tileTools.)
  */
-export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; tools: string }
+export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string }
 
 export interface EntryScreenDeps {
     document: Document;
@@ -223,6 +222,8 @@ export interface EntryScreen {
      * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked.
      */
     tileRows(): { tiles: EntryTile[]; picked: string | null };
+    /** A row's tools as the table writes them (markup of its own buttons: a press is the table's action on the row), for the picked tile. */
+    tileTools(key: string): string;
     /** A tile was picked: its row takes the table's focus. */
     pickRow(key: string): void;
     /** The table is shown again after the tiles: the picked row is brought on screen. */
@@ -676,13 +677,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     /** The table's rows for the tile view: a recording once, in the table's order (the excluded list is the table's too). */
     function tileRows(): { tiles: EntryTile[]; picked: string | null } {
-        const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots, memo };
         const seen = new Set<string>();
         const tiles = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap(row => {
             if (seen.has(row.filePath)) return [];
             seen.add(row.filePath);
             const number = valueOf(row, chosen.value);
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', tools: toolsHtml(row, view, text) }];
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '' }];
         });
         // The picked row's recording, as the tile that stands for it.
         const pickedFile = focus.key ? byKey.get(focus.key)?.filePath : undefined;
@@ -994,14 +994,20 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (to < 0 || to >= tiles.length) return;
         focusOn(tiles[to].key);
     }
-    /** Excludes the focused row and moves the focus to the row after it (the one before, at the end): for going down a list by ear. */
+    /**
+     * Excludes what is picked and moves the focus on to what comes after it (what comes before, at the end): for
+     * going down a list by ear. In the table that is the focused row (a recording's channel) and the row after it; in
+     * the tile view a tile is a recording, so every row of the recording shown goes, and the next tile is picked.
+     */
     function excludeFocused(): void {
         if (chosen.mode !== 'all' || !focus.key) return;
-        const file = byKey.get(focus.key)?.filePath;
         const index = shownRows.findIndex(row => row.key === focus.key);
         if (index < 0) return;
-        const next = shownRows.slice(index + 1).find(row => row.filePath !== file) ?? shownRows.slice(0, index).reverse().find(row => row.filePath !== file);
-        excluded.add(focus.key);
+        const file = shownRows[index].filePath;
+        const going = deps.tileColumns?.() != null ? shownRows.filter(row => row.filePath === file) : [shownRows[index]];
+        const gone = new Set(going.map(row => row.key));
+        const next = shownRows.slice(index + 1).find(row => !gone.has(row.key)) ?? shownRows.slice(0, index).reverse().find(row => !gone.has(row.key));
+        for (const key of gone) excluded.add(key);
         focus.key = next?.key ?? null;
         rebuild();
     }
@@ -1402,6 +1408,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // ← and → are the tile view's: in the table they stay the browser's (its sideways scroll).
             if ((action === 'tile-left' || action === 'tile-right') && columns === null) return true;
             if (action) event.preventDefault();
+            // In the tile view a tile is a recording, shown by its first listed row: the keys act on that row, the one the
+            // tile's caption and tools are of (the table may have left the focus on another channel's row).
+            if (action && columns !== null) { const tile = tileRows().picked; if (tile !== null) focus.key = tile; }
             if (action === 'slot') { if (!event.repeat && focus.key && rows.some(row => row.key === focus.key)) setSlot(Number(event.key), focus.key); }
             else if (action === 'open') openSlotted();
             else if (action === 'play') { if (focus.key) deps.play?.(fileOfKey(focus.key)); }
@@ -1600,6 +1609,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         exportNotes: () => actions['entry-export-notes'](screen),
         narrowed,
         tileRows,
+        tileTools: key => { const row = byKey.get(key); return row ? toolsHtml(row, { mode: chosen.mode, playing: deps.playing?.() ?? null, slots, memo }, text) : ''; },
         pickRow: key => { if (byKey.has(key)) focusOn(key); },
         revealRow: key => { if (byKey.has(key)) focusRow(key, true); },
         showCompared() {

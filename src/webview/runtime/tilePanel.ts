@@ -26,9 +26,9 @@ const REMEMBERED = 4096;
 
 /**
  * A tile as the table gives it: its row, its recording and channel (from 0), its caption's words, the slot it is in
- * (-1: none), its memo, and its row's tools as the table writes them (markup of the table's own buttons).
+ * (-1: none) and its memo.
  */
-export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; tools: string }
+export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string }
 
 /** How the tiles lie in a room `width` wide: so many a row, each row this high. */
 export function tileLayout(width: number, count: number): { columns: number; rows: number; rowHeight: number } {
@@ -70,6 +70,8 @@ export interface TilePanelDeps {
     post(message: TileRequestMessage): void;
     /** The table's rows as tiles, in its order (a recording once), and the row picked. */
     rows(): { tiles: readonly TileRow[]; picked: string | null };
+    /** A row's tools as the table writes them (markup of the table's own buttons): asked for the picked tile alone. */
+    tools(key: string): string;
     /** A tile was picked: the table picks its row. */
     pick(key: string): void;
     /** The table is shown again: it brings the picked row on screen. */
@@ -319,7 +321,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             // The picked tile's tools lie under it: the table's own row buttons (written only when they change, so a
             // button that has the focus keeps it).
             const tools = tile.element.querySelector<HTMLElement>('[data-tile-tools]');
-            const markup = on ? tile.row.tools : '';
+            const markup = on ? deps.tools(tile.row.key) : '';
             if (tools && tools.dataset.written !== markup) { tools.innerHTML = markup; tools.dataset.written = markup; }
         }
     };
@@ -393,7 +395,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         tilesButton.setAttribute('aria-pressed', String(open));
         screen.classList.toggle('is-tiles', open);
         box.hidden = !open;
-        if (open) read(); else { clear(); if (picked !== null) deps.reveal(picked); }
+        // Opened: the picked tile's row is the table's picked row from here on (the table may have had another channel's
+        // row of the recording picked: a tile is the recording, shown by its first listed row).
+        if (open) { read(); if (picked !== null) deps.pick(picked); } else { clear(); if (picked !== null) deps.reveal(picked); }
     };
 
     const onClick = (event: Event): void => {
@@ -416,17 +420,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         deps.pick(key);
     };
     const onScroll = (): void => place();
-    /**
-     * A tile's picture takes no keyboard focus: the keys here are the table's, for the picked tile (arrows, 0–3,
-     * Space, M, Delete), so a press on a picture leaves the focus on the tiles' box.
-     */
-    const onFocus = (event: Event): void => {
-        if ((event.target as HTMLElement | null)?.closest('[data-tile-figure]')) box.focus({ preventScroll: true });
-    };
     screen.addEventListener('click', onClick);
     box.addEventListener('pointerdown', onPress, true);
     box.addEventListener('scroll', onScroll);
-    box.addEventListener('focusin', onFocus);
     const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => place()) : null;
     observer?.observe(box);
 
@@ -465,7 +461,6 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             screen.removeEventListener('click', onClick);
             box.removeEventListener('pointerdown', onPress, true);
             box.removeEventListener('scroll', onScroll);
-            box.removeEventListener('focusin', onFocus);
             observer?.disconnect();
             clear();
         },

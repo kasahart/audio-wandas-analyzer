@@ -21,21 +21,22 @@ let backend: RealBackend | undefined;
 let backendError = '';
 const NAMES = Array.from({ length: COUNT }, (_, index) => `fan_${String(index + 1).padStart(3, '0')}.wav`);
 
-/** One second of a tone as a 16-bit mono WAV: `amplitude` of full scale at `hz`. */
-function wav(amplitude: number, hz: number, rate = RATE): Buffer {
-    const data = Buffer.alloc(rate * 2);
-    for (let index = 0; index < rate; index++) data.writeInt16LE(Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * hz * index / rate)), index * 2);
+/** One second of a tone as a 16-bit WAV of `channels` channels (the same tone in each): `amplitude` of full scale at `hz`. */
+function wav(amplitude: number, hz: number, rate = RATE, channels = 1): Buffer {
+    const data = Buffer.alloc(rate * 2 * channels);
+    for (let index = 0; index < rate; index++) for (let channel = 0; channel < channels; channel++) data.writeInt16LE(Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * hz * index / rate)), (index * channels + channel) * 2);
     const head = Buffer.alloc(44);
-    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
-    head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
+    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(channels, 22);
+    head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2 * channels, 28); head.writeUInt16LE(2 * channels, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
     return Buffer.concat([head, data]);
 }
 
 test.beforeAll(() => {
     folder = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-'));
     // Louder and higher by the number: the tiles differ, and the first is the quietest.
-    // The second is sampled twice as fast: its picture ends at 8 kHz, the others' at 4 kHz.
-    NAMES.forEach((name, index) => writeFileSync(path.join(folder, name), wav(0.01 * (index + 1), 300 + 50 * index, index === 1 ? FAST : RATE)));
+    // The second is sampled twice as fast: its picture ends at 8 kHz, the others' at 4 kHz. The last has two channels
+    // (two rows of the table, one tile).
+    NAMES.forEach((name, index) => writeFileSync(path.join(folder, name), wav(0.01 * (index + 1), 300 + 50 * index, index === 1 ? FAST : RATE, index === COUNT - 1 ? 2 : 1)));
     try { backend = new RealBackend(); } catch (error) { backendError = error instanceof Error ? error.message : String(error); }
 });
 test.afterAll(() => {
@@ -58,7 +59,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
-    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
@@ -126,6 +127,10 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         // without the picture being drawn anew.
         await expect(third.locator('[data-tile-tools] button')).toHaveCount(4);
         await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button')).toHaveCount(0);
+        // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way.
+        await page.keyboard.press('Tab');
+        expect(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'Rule: a tile\'s picture is no Tab stop (FigureOptions.keys false). Fix: figure.ts canvas.tabIndex').toBe('entry-row-play');
+        await third.click({ position: { x: 90, y: 50 } });
         await third.locator('canvas[data-figure]').evaluate(canvas => { (canvas as HTMLCanvasElement & { kept?: boolean }).kept = true; });
         await page.keyboard.press('0');
         await expect(third.locator('[data-tile-caption] .entry-slot-0')).toHaveText('0');
@@ -156,13 +161,15 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         expect(await page.locator('.entry-tile canvas[data-figure]').count(), 'canvases stay bounded by the screen').toBeLessThanOrEqual(onScreen + 8);
         await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
 
-        // Delete excludes the picked recording and picks the next (at the end: the one before).
+        // Delete excludes the picked recording (both rows of this two-channel one: a tile is a recording) and picks the
+        // next (at the end: the one before).
         const last = page.locator('.entry-tile').last();
         const lastKey = await last.getAttribute('data-key');
         await last.click({ position: { x: 90, y: 50 } });
         const before = (await keysOf()).length;
         await page.keyboard.press('Delete');
         await expect(page.locator(`.entry-tile[data-key="${lastKey}"]`)).toHaveCount(0);
+        await expect(page.locator('.entry-tile').filter({ hasText: 'fan_060' }), 'Rule: a tile is a recording: Delete takes every row of it, so no tile of its other channel stays. Fix: entryRuntime.ts excludeFocused()').toHaveCount(0);
         expect((await keysOf()).length).toBe(before - 1);
         const after = await pickedNow();
         expect(after, 'Rule: Delete moves on to a neighbour. Fix: entryRuntime.ts excludeFocused()').toContain('fan_059');
@@ -174,6 +181,12 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await expect(page.locator('.entry-table-wrap')).toBeVisible();
         await expect(page.locator('.entry-tile')).toHaveCount(0);
         await expect(page.locator(`[data-entry-rows] tr[data-key="${after}"]`), 'the tile picked is the table\'s picked row').toHaveClass(/is-focused/);
+        // In the table Delete takes the picked row alone, and the row beside it is picked.
+        await page.locator(`[data-entry-rows] tr[data-key="${after}"] .entry-nm`).click();
+        await page.keyboard.press('Delete');
+        await expect(page.locator(`[data-entry-rows] tr[data-key="${after}"]`)).toHaveCount(0);
+        await expect(page.locator('[data-entry-rows] tr.is-focused')).toHaveCount(1);
+        expect(await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'), 'Rule: Delete moves on to the row beside. Fix: entryRuntime.ts excludeFocused()').toContain('fan_058');
     } finally {
         await tiles.stop();
         await stopFigures();
