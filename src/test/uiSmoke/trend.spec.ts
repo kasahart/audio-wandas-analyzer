@@ -81,10 +81,11 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(state).toHaveText(STR.trendCurrent.replace('{n}', '6'), { timeout: 120_000 });
     await expect(update).toBeDisabled();
     await expect(page.locator('[data-action="trend-stop"]'), 'Stop is offered only while an update runs').toBeHidden();
-    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length; }, { timeout: 30_000, message: 'the trend drew its lanes' }).toBe(2);
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length; }, { timeout: 30_000, message: 'the trend drew its lanes: two of levels (A, Z) and a band image a channel' }).toBe(4);
     const figure = await seen(page);
     expect(figure.failure).toBeNull();
-    for (const lane of figure.lanes) {
+    const levels = figure.lanes.slice(0, 2), bands = figure.lanes.slice(2);
+    for (const lane of levels) {
         expect(lane.axisNames.x).toBe(STR.axisDate);
         // Every channel of the recordings is a line of the lane: the second, at half the level, is drawn below the first.
         expect(lane.lines.length, 'Fix: python-backend/services/summary_index.py summarize_recording — a row for every channel').toBe(2);
@@ -105,7 +106,26 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     const legend = await page.locator('[data-trend-legend] [data-channel]').evaluateAll(items => items.map(item => [item.textContent, getComputedStyle(item).color]));
     expect(legend.map(([text]) => text)).toEqual(['ch1', 'ch2']);
     expect(legend[0][1]).not.toBe(legend[1][1]);
-    const colours = figure.lanes.map(lane => lane.lines.map(line => line.colour));
+    // Under them, each channel's 1/3-octave band levels over the same stretch of time (#940).
+    for (const lane of bands) {
+        expect(lane.axisNames, 'Fix: src/webview/figure/figure.ts axisNames — an image over recordings names its date axis').toEqual({ x: STR.axisDate, y: STR.axisFrequency });
+        expect(lane.range!.x, 'the image is over the same stretch as the levels: its columns stand under their dots').toEqual(levels[0].range!.x);
+        // Nothing is painted where there is no recording: the lane has no ground colour of its own (#940).
+        const ground = (lane as unknown as { image: { ground: [number, number] } }).image.ground;
+        expect(ground[1] - ground[0], 'Fix: src/webview/figure/figure.ts groundOf — an image over recordings paints no ground').toBe(0);
+    }
+    // A cell is read as the recording and the band it is of: the time in the name, the band's centre, its level.
+    const box = (await page.locator(FIGURE).boundingBox())!;
+    const frame = (bands[0] as unknown as { frame: { left: number; top: number; width: number; height: number } }).frame;
+    await page.mouse.move(box.x + frame.left + frame.width / 2, box.y + frame.top + frame.height / 2);
+    const readout = page.locator('.entry-trend-readout [data-plot-readout]');
+    await expect(readout, 'Fix: src/webview/figure/figure.ts readout — an image over recordings writes its date').toContainText('2026-03-03 12:00');
+    await expect(readout).toContainText(STR.trendBandsName.replace('{n}', '3').replace('{channel}', '1'));
+    await expect(readout).toContainText('Hz');
+    await expect(readout).toContainText('dBFS');
+    if (process.env.AWA_TREND_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SHOT });
+    await page.mouse.move(0, 0);
+    const colours = levels.map(lane => lane.lines.map(line => line.colour));
     expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineMark — a channel keeps its colour in every lane').toEqual(colours[1]);
     expect(new Set(colours[0]).size).toBe(2);
     const notes = page.locator('[data-trend-notes]');
@@ -119,7 +139,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         await page.setViewportSize({ width: viewport, height: 900 });
         await expect.poll(async () => { const [figureWide, room] = await widths(); return figureWide - room; }, { message: `Fix: src/webview/runtime/trendPanel.ts (its ResizeObserver) — the Figure follows a ${viewport} px window` }).toBe(0);
     }
-    expect((await seen(page)).lanes.length, 'the lanes are still drawn after the resize').toBe(2);
+    expect((await seen(page)).lanes.length, 'the lanes are still drawn after the resize').toBe(4);
 
     // The chip again: the table is back.
     await chip.click();

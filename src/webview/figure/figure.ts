@@ -989,7 +989,7 @@ export function createFigure(options: FigureOptions): Figure {
     /** An image lane of signed values (a cepstrogram's coefficients) is coloured about zero. */
     const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && lane.axis.of === 'cepstrum' ? 'signed' : options.imagePalette ?? 'grey');
     const axisNames = (lane: PictureLane): { x: string; y: string } => {
-        if (lane.kind === 'image') return { x: words.axisTime, y: rowsAxisName(words, lane.axis.y) };
+        if (lane.kind === 'image') return { x: lane.axis.x === 'date' ? words.axisDate : words.axisTime, y: rowsAxisName(words, lane.axis.y) };
         // A time signal: its values in their unit (none where the recording has none), said uncalibrated where the
         // picture's calibration word says so (R4).
         if (lane.kind === 'band') {
@@ -1037,7 +1037,7 @@ export function createFigure(options: FigureOptions): Figure {
             const value = band ? (lane.axis.quantity === 'delta' ? signedText(mark.point.value, false, lane.axis.unit) : amountText(mark.point.value, lane.axis.unit)) : lane?.kind === 'lines' ? lineValueText(lane, mark.point.value) : lane?.axis.quantity === 'delta' ? signedText(mark.point.value) : lane?.kind === 'image' && lane.axis.quantity !== 'level' ? amountText(mark.point.value, lane.axis.valueUnit) : levelText(mark.point.value, levelUnit(lane));
             // An image's cell: when (to its columns' step) and at what row (a frequency, a quefrency, a Bark band; to its rows' step); a signal's sample:
             // when (to its sample period); a line's point: its place across, in its axis's unit.
-            const when = (): string => secondsText(mark.point.x, spacingDecimals(mark.point.xStep, 2, 6));
+            const when = (): string => (lane?.axis.x === 'date' ? dateText(mark.point.x) : secondsText(mark.point.x, spacingDecimals(mark.point.xStep, 2, 6)));
             const rows = lane?.axis.y;
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
@@ -1102,7 +1102,7 @@ export function createFigure(options: FigureOptions): Figure {
         const under = underOf(lane.id);
         return {
             ...(under ? { under: { left: xPx(lane, under.columnEdges[0]), right: xPx(lane, under.columnEdges[under.columnEdges.length - 1]) } } : {}),
-            ground: groundOf(lane.frame, lane.x, wholeOf(lane, 'x')),
+            ground: groundOf(lane.frame, lane.x, wholeOf(lane, 'x'), lane.lane.axis.x),
             line: image.line, key: image.key, rows: image.cells.length, columns: image.cells[0]?.length ?? 0, colour: [colour[0], colour[1]], colourName: levelName(lane.lane),
             colourTicks: valueAxisTicks({ min: colour[0], max: colour[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: bar.yOf(tick.value) })),
             edges: {
@@ -1259,14 +1259,16 @@ export function createFigure(options: FigureOptions): Figure {
     /**
      * The stretch (px) of an image lane's frame painted with the colour of no value: where the image's whole axis
      * across lies (a recording's start to its end). Past it nothing is painted, so the plot does not read as silence
-     * where there is no recording.
+     * where there is no recording. An image over recordings (a date axis: a column a recording) has none at all: a
+     * cell with no value there is a stretch with no recording, never silence.
      */
-    const groundOf = (frame: { left: number; width: number }, x: AxisScale, whole: readonly [number, number] | null): [number, number] => {
+    const groundOf = (frame: { left: number; width: number }, x: AxisScale, whole: readonly [number, number] | null, across?: string): [number, number] => {
+        if (across === 'date') return [Math.round(frame.left), Math.round(frame.left)];
         const ends = whole ? [x.fraction(whole[0]), x.fraction(whole[1])].map(at => Math.max(0, Math.min(1, at))) : [0, 1];
         return [Math.round(frame.left + Math.min(ends[0], ends[1]) * frame.width), Math.round(frame.left + Math.max(ends[0], ends[1]) * frame.width)];
     };
-    const drawImageLane = (ctx: CanvasRenderingContext2D, id: string, image: DrawnImage, frame: { left: number; top: number; width: number; height: number }, x: AxisScale, up: AxisScale, colour: readonly [number, number], ratio: number, palette: ImagePalette, whole: readonly [number, number] | null): void => {
-        const [from, to] = groundOf(frame, x, whole);
+    const drawImageLane = (ctx: CanvasRenderingContext2D, id: string, image: DrawnImage, frame: { left: number; top: number; width: number; height: number }, x: AxisScale, up: AxisScale, colour: readonly [number, number], ratio: number, palette: ImagePalette, whole: readonly [number, number] | null, across?: string): void => {
+        const [from, to] = groundOf(frame, x, whole, across);
         ctx.fillStyle = emptyColourOf(palette);
         if (to > from) ctx.fillRect(from, frame.top, to - from, frame.height);
         // The image kept under, where the lane's own does not reach both sides of the plot.
@@ -1404,7 +1406,7 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.beginPath();
                 ctx.rect(frame.left, frame.top, frame.width, frame.height);
                 ctx.clip();
-                drawImageLane(ctx, lane.id, viewed.lane.image, frame, viewed.x, viewed.up, lane.image.colour, ratio, paletteOf(viewed.lane), wholeOf(viewed, 'x'));
+                drawImageLane(ctx, lane.id, viewed.lane.image, frame, viewed.x, viewed.up, lane.image.colour, ratio, paletteOf(viewed.lane), wholeOf(viewed, 'x'), viewed.lane.axis.x);
                 // The shared axis's ticks across, over the image (faint: a time is read down the rows).
                 ctx.fillStyle = GRID_COLOUR;
                 for (const px of gridOf(frame)) ctx.fillRect(px, frame.top, 1, frame.height);
