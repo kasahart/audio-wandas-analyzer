@@ -67,8 +67,13 @@ def _text(seconds: float) -> str:
     return str(np.datetime64(int(seconds), "s")).replace("T", " ")
 
 
-def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Collection[str] | None = None) -> Trend:
-    """Keep the table's lines over time and say what they hold; ``calibrations`` and ``files`` as for ``level_rows``."""
+def trend(
+    index_path: str | Path,
+    calibrations: Mapping[str, object],
+    files: Collection[str] | None = None,
+    channels: Mapping[str, Collection[int]] | None = None,
+) -> Trend:
+    """Keep the table's lines over time and say what they hold; the arguments are as for ``level_rows``."""
     answer: Trend = {
         "lines": [],
         "rows": 0,
@@ -83,7 +88,7 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
         return answer  # no update yet: reading must not create the table
     index = SummaryIndex(index_path)
     try:
-        stored = listed_rows(index.rows(), files)
+        stored = listed_rows(index.rows(), files, channels)
     finally:
         index.close()
 

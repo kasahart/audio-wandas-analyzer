@@ -124,6 +124,31 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await chip.click();
     await expect(page.locator('[data-trend]')).toBeHidden();
     await expect(page.locator('.entry-body')).toBeVisible();
+
+    // The table narrowed by one row (the first day's second channel taken out): that channel's line loses the point, the other keeps it.
+    const out = page.locator('[data-entry-rows] tr.entry-row[data-key*="m_20260301"]');
+    const pointsOf = async (): Promise<number[]> => (await seen(page)).lanes[0].lines.map(line => line.points.filter(Boolean).length);
+    await expect(out, 'the table lists a row a channel').toHaveCount(2);
+    await out.nth(1).hover();
+    await out.nth(1).locator('[data-action="entry-row-exclude"]').click();
+    await expect(out).toHaveCount(1);
+    await chip.click();
+    await expect(notes, 'Fix: src/webview/runtime/entryRuntime.ts narrowed() names the channels left of a file').toContainText(STR.trendNoteNarrowed.replace('{n}', '6'));
+    await expect.poll(pointsOf, { message: 'Fix: summaryHost.ts `channels` → python-backend/services/summary_rows.py listed_rows' }).toEqual([5, 4]);
+    await chip.click();
+    await expect(page.locator('.entry-body')).toBeVisible();
+
+    // The first day's recording taken out whole: the trend is of the rest, and says so.
+    for (let left = await out.count(); left > 0; left = await out.count()) {
+        await out.first().hover();
+        await out.first().locator('[data-action="entry-row-exclude"]').click();
+        await expect(out).toHaveCount(left - 1);
+    }
+    await chip.click();
+    await expect(notes, 'Fix: src/webview/runtime/entryRuntime.ts narrowed() → trendPanel.ts → summaryHost.ts `only`').toContainText(STR.trendNoteNarrowed.replace('{n}', '5'));
+    await expect.poll(async () => (await seen(page)).lanes[0]?.range?.x[0], { message: 'the excluded recording is not drawn: the axis starts at the next one' }).toBe(Date.UTC(2026, 2, 2, 12) / 1000);
+    await expect(state, 'an update is still of the whole folder').toHaveText(STR.trendCurrent.replace('{n}', '6'));
+    await chip.click();
     await summary.stop();
     expect(await stopFigures(), 'the backend refused no request').toEqual([]);
 });

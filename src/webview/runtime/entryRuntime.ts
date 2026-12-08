@@ -105,6 +105,8 @@ export interface EntryScreenDeps {
     openFiles(filePaths: string[], comparison: CompareData): void;
     /** New results or conditions while the comparison is open, so it can redraw. */
     compareChanged?(): void;
+    /** The files the table is narrowed to (`narrowed()`) changed. */
+    narrowedChanged?(): void;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
@@ -199,6 +201,11 @@ export interface EntryScreen {
     exportNotes(): void;
     /** What the table is narrowed to, for the report. */
     selection(): { value: string; group: string; filters: string[]; excluded: number };
+    /**
+     * The files left by the table's filters, exclusions and 「トラックのみ」, whichever list is shown, and the channels (from 0) left
+     * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these.
+     */
+    narrowed(): Array<{ file: string; channels?: number[] }> | null;
     /** Turns the "Compared" filter on: the compared files and their base. */
     showCompared(): void;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
@@ -583,6 +590,27 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (tracks.pending) { const adding = chosen.mode === 'all' ? notShown(listedFiles()) : []; tracks.pending = adding.length ? adding : null; }
         render();
         tellCompare();
+        // Only for a screen that follows the narrowing (the trend view, where the host keeps a summary).
+        if (deps.narrowedChanged) {
+            const now = JSON.stringify(narrowed());
+            if (now !== narrowedTold) { narrowedTold = now; deps.narrowedChanged(); }
+        }
+    }
+    let narrowedTold = 'null';
+    function narrowed(): Array<{ file: string; channels?: number[] }> | null {
+        if (!chosen.filters.length && !excluded.size && !chosen.tracksOnly) return null;
+        // As the table's own list (rebuild), in no order: the filters, the exclusions and 「トラックのみ」.
+        const onTracks = chosen.tracksOnly ? shownFiles() : null;
+        const left = filteredRows({ rows, filters: chosen.filters, excluded }).filter(row => !onTracks || onTracks.has(row.filePath));
+        if (left.length === rows.length) return null;
+        // A row is a channel of its file where the file's channels are known; else the one row is the whole file.
+        const files = new Map<string, { all: number; channels: number[] }>();
+        for (const row of left) {
+            const of = files.get(row.filePath) ?? { all: row.channels ?? 1, channels: [] };
+            of.channels.push(row.ch - 1);
+            files.set(row.filePath, of);
+        }
+        return [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([file, of]) => (of.channels.length >= of.all ? { file } : { file, channels: of.channels.sort((a, b) => a - b) }));
     }
     /** Redraws the bar, the head and the rows; popovers that are open stay as they are (what is typed in them is kept). */
     function paint(): void {
@@ -1501,6 +1529,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         openBatch: () => openBatch(),
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
+        narrowed,
         showCompared() {
             const compared = comparedKeys(slots);
             if (!compared.length) return;

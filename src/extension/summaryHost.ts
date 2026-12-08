@@ -59,13 +59,22 @@ export class SummaryHost {
             case 'trend': {
                 // The folder as it is listed now: a recording that left it stays in the table, but is not drawn (and
                 // so never drawn without its calibration, which is only looked up for a listed recording).
-                const { indexPath, root, files } = await this.target();
-                const calibrations = this.deps.files().flatMap((filePath) => {
+                // `only` (the folder table's filters) narrows the listed recordings; it never adds one.
+                const { indexPath, root } = await this.target();
+                const only = message.only ? new Map(message.only.map((item) => [item.file, item.channels])) : null;
+                const listed = this.deps.files().filter((filePath) => !only || only.has(filePath));
+                const files = listed.flatMap((filePath) => nameBelow(root, filePath) ?? []);
+                const channels = listed.flatMap((filePath) => {
+                    const name = nameBelow(root, filePath);
+                    const of = only?.get(filePath);
+                    return name && of ? [{ path: name, channels: of }] : [];
+                });
+                const calibrations = listed.flatMap((filePath) => {
                     const name = nameBelow(root, filePath);
                     const profile = this.deps.calibration(filePath);
                     return name && profile ? [{ path: name, profile }] : [];
                 });
-                return backend.summary('summary-trend', { indexPath, files, calibrations });
+                return backend.summary('summary-trend', { indexPath, files, ...(channels.length ? { channels } : {}), calibrations });
             }
         }
     }

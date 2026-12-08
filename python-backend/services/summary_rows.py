@@ -95,31 +95,43 @@ def _as_read(summary: Summary, channel: int) -> ResolvedChannelCalibration | Non
     return own if own.status == "calibrated" else None
 
 
-def listed_rows(rows: list[Row], files: Collection[str] | None) -> list[Row]:
+def listed_rows(
+    rows: list[Row], files: Collection[str] | None, channels: Mapping[str, Collection[int]] | None = None
+) -> list[Row]:
     """The rows of the recordings named in ``files`` (paths below the folder); every row when none are named.
+
+    ``channels`` names, for some recordings, the channels to read (from 0); a recording it does not name is read
+    in every channel. It is how a screen narrowed to some channels of a recording reads only those.
 
     The table keeps a recording that left the folder (its file may come back). A screen showing the folder as it is
     listed now names its recordings, so one that left is neither drawn nor counted — and never read without the
     calibration only a listed recording is given.
     """
-    if files is None:
-        return rows
-    wanted = set(files)
-    return [row for row in rows if row["path"] in wanted]
+    wanted = None if files is None else set(files)
+    only = {path: set(of) for path, of in (channels or {}).items()}
+    return [
+        row
+        for row in rows
+        if (wanted is None or row["path"] in wanted)
+        and (row["path"] not in only or row["channel"] in only[row["path"]])
+    ]
 
 
 def level_rows(
-    index_path: str | Path, calibrations: Mapping[str, object], files: Collection[str] | None = None
+    index_path: str | Path,
+    calibrations: Mapping[str, object],
+    files: Collection[str] | None = None,
+    channels: Mapping[str, Collection[int]] | None = None,
 ) -> LevelRows:
     """The table's rows as levels; ``calibrations`` maps a recording's path below the folder to its profile.
 
-    ``files`` names the recordings to read (see ``listed_rows``).
+    ``files`` names the recordings to read and ``channels`` the channels of some of them (see ``listed_rows``).
     """
     if not Path(index_path).is_file():
         return {"weightings": [], "bands": [], "rows": []}  # no update yet: reading must not create the table
     index = SummaryIndex(index_path)
     try:
-        stored = listed_rows(index.rows(), files)
+        stored = listed_rows(index.rows(), files, channels)
         weightings = list(DEFAULT_DEFINITION["levels"])
     finally:
         index.close()
