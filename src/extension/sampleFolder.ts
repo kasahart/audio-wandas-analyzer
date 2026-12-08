@@ -17,10 +17,11 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.byteLength === b.
 /**
  * Writes the samples into `<parent>/audio-analyzer-samples` and returns that folder. Asked again, it writes into the
  * same folder: a sample already there with the same bytes is left untouched (its calibration and the trend's summary
- * stay valid), a missing or changed one is written again, and any other file there is left as it is.
+ * stay valid), a missing or changed one is written again, and any other file there is left as it is. Picking that
+ * sample folder itself (likely when it is the open workspace) reuses it instead of nesting a second copy inside it.
  */
 export async function writeSampleFolder(parent: string, files: readonly SampleFile[], io: SampleFolderFs = fs): Promise<{ folder: string; written: number }> {
-    const folder = path.join(parent, SAMPLE_FOLDER_NAME);
+    const folder = path.basename(parent) === SAMPLE_FOLDER_NAME ? parent : path.join(parent, SAMPLE_FOLDER_NAME);
     let written = 0;
     for (const file of files) {
         const target = path.join(folder, ...file.path.split('/'));

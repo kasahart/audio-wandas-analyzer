@@ -29,6 +29,11 @@ test('the samples are written into their own folder, sub-folders made; asked aga
         // Nothing changed: nothing is written (a calibration bound to a sample's content stays valid).
         assert.equal((await writeSampleFolder(parent, files)).written, 0);
         assert.deepEqual(readdirSync(first.folder).sort(), ['a.wav', 'notes.txt', 'sub']);
+        // Picking the sample folder itself reuses it: no nested second copy.
+        const inside = await writeSampleFolder(first.folder, files);
+        assert.equal(inside.folder, first.folder);
+        assert.equal(inside.written, 0);
+        assert.deepEqual(readdirSync(first.folder).sort(), ['a.wav', 'notes.txt', 'sub']);
     } finally {
         rmSync(parent, { recursive: true, force: true });
     }
