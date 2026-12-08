@@ -27,6 +27,7 @@ import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { RecordingClaim, RecordingHost } from './recordingHost';
 import { SummaryHost } from './summaryHost';
+import { TileHost } from './tileHost';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { PanelMessage } from '../shared/protocol/panelMessages';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../shared/session/comparisonSessionController';
@@ -66,7 +67,8 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'calibrationFor'
     | 'calibrationSurvey'
     | 'record'
-    | 'summary'> {}
+    | 'summary'
+    | 'requestTileAnswers'> {}
 
 export interface PanelAnalysis {
     analyzeFiles: AnalysisOrchestrator['analyzeFiles'];
@@ -568,6 +570,13 @@ export class PanelController implements vscode.Disposable {
             panelReady: (message) => this.handlePanelReady(session, message),
             recording: (message) => this.recordingOf(session).handle(message),
             summary: (message) => this.summaryOf(session).handle(message),
+            tile: (message) => new TileHost({
+                backend: this.backend,
+                files: () => session.directorySelection?.allFilePaths ?? [],
+                calibration: (filePath) => this.calibration.profile(filePath),
+                stftOptions: () => loadPersistedStftOptions(this.context),
+                words: () => ({ notListed: this.strings().fileNotInSession }),
+            }).handle(message),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {
