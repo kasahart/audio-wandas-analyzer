@@ -6,9 +6,9 @@
 
 **[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：**サンプルで試す** を押すだけ。ファイルもインストールも要りません。音声は端末の外に出ません。長い録音や校正には [VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) を使います。
 
-![サンプルで試す → トラックでクリック・ズーム・移動・範囲選択・再生 → 役割を選ぶ → 比較解析で平均スペクトルの手順を押す → 囲んで拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
+![サンプルで試す（ファンと異常スコア） → トラックでクリック・ズーム・範囲を選んでループ・再生 → 役割を選ぶ → 比較解析で平均スペクトルの手順を押す → 囲んで拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
 
-*同梱サンプル：同じハムに、2.8 kHz の純音が乗ったものと、クリックが乗ったもの。*
+*同梱サンプル：ファン 12 台と異常スコアの CSV（4 台に不具合：うなり、アンバランス、カチカチ音、こすれ）、ギアボックスの回転上昇、加振器の入力と応答。VS Code 版の **サンプルを開く** では、校正器の音と 1 台のファンの 4 か月分（推移で見る）も加わります。*
 
 ## 使い方
 
@@ -20,7 +20,7 @@
 
 ![トラック：録音ごとに波形とスペクトログラム、カーソル位置のスペクトル](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.ja.png)
 
-![比較解析：3 本のサンプルの平均スペクトルを重ね描き](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.ja.png)
+![比較解析：正常なファンとスコアの高い 2 台の平均スペクトルを重ね、2〜4.5 kHz に拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.ja.png)
 
 ## ほかにも
 
