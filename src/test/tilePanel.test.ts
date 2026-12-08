@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/tilePanel';
-import { neighbourOf } from '../webview/runtime/entryRuntime';
+import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tilePanel.ts';
@@ -104,4 +104,12 @@ test('Delete in the tile view picks the tile beside, not a row of another channe
     assert.equal(neighbourOf(tiles, 3, new Set(['D#1'])), 'C#1', hint);
     assert.equal(neighbourOf(tiles, 1, new Set(['B#1', 'B#2'])), 'C#1', hint);
     assert.equal(neighbourOf([{ key: 'A#1' }], 0, new Set(['A#1'])), null, hint);
+});
+
+test('by group the tiles of a group lie together, also when two groups\' names count as the same number', () => {
+    const hint = 'Rule: with rows per group each group is gathered once (by its exact name), the table\'s order kept inside it. Fix: entryRuntime.ts tilesByGroup()';
+    const of = (groups: string[]): string[] => tilesByGroup(groups.map((group, index) => ({ group, index }))).map(tile => `${tile.group}:${tile.index}`);
+    assert.deepEqual(of(['b', 'a', 'b', 'a']), ['a:1', 'a:3', 'b:0', 'b:2'], hint);
+    assert.deepEqual(of(['1', '01', '1', '01']), ['1:0', '1:2', '01:1', '01:3'], hint);
+    assert.deepEqual(of(['1500', '900', '', '900']), ['900:1', '900:3', '1500:0', ':2'], `${hint} (numbers by value, the blank last)`);
 });

@@ -157,7 +157,7 @@ export interface TilePanel {
     isOpen(): boolean;
     /** How many tiles a row holds while the view is open; null while the table is shown. */
     columns(): number | null;
-    /** Whether the tiles lie in rows of their own for each group (the table then gives them group after group). */
+    /** Whether rows of their own for each group are asked for (the table then gives the tiles group after group, where it has a group column). */
     grouped(): boolean;
     /** The tile above (-1) or under (+1) a tile, as they lie; null where none is. */
     beside(key: string, step: -1 | 1): string | null;
@@ -428,7 +428,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (groups) {
             groups.hidden = !open || grouping === null;
             const name = groups.querySelector<HTMLElement>('[data-tiles-groups-name]');
-            if (name && grouping !== null) name.textContent = strings.tilesByGroup.replace('{group}', grouping);
+            if (name && grouping !== null) { const group = grouping; name.textContent = strings.tilesByGroup.replace('{group}', () => group); }
         }
     };
 
@@ -472,7 +472,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             line.dataset.tileHead = head.label;
             line.style.top = `${head.top}px`;
             line.style.height = `${TILE.head}px`;
-            line.textContent = strings.tilesGroupHead.replace('{group}', head.label || strings.dsFilterBlank).replace('{n}', String(head.count));
+            line.textContent = strings.tilesGroupHead.replace('{group}', () => head.label || strings.dsFilterBlank).replace('{n}', String(head.count));
             inner.prepend(line);
         }
         empty.hidden = tiles.length > 0;
@@ -578,7 +578,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         isOpen: () => open,
         columns: () => (open ? layout.columns : null),
-        grouped: () => open && grouped(),
+        // What was asked for, not whether a group column was there at the last reading: the table asks this while it
+        // makes the rows of the next one, and knows itself whether it has a group column now.
+        grouped: () => open && byGroup,
         beside(key, step) {
             const to = tileBeside(tiles.findIndex(row => row.key === key), step, layout);
             return to === null ? null : tiles[to]?.key ?? null;

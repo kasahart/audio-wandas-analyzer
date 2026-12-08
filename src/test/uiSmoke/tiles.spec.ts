@@ -272,6 +272,12 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
         await expect(page.locator('.entry-tile-head')).toHaveCount(3);
         await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
 
+        // The table's group taken away and chosen again: the tiles lie by group at once, each group once.
+        await page.locator('[data-action="entry-group"]').selectOption('none');
+        await expect(page.locator('.entry-tile-head')).toHaveCount(0);
+        await expect(groups).toBeHidden();
+        await page.locator('[data-action="entry-group"]').selectOption('csv:line');
+        await expect(page.locator('.entry-tile-head'), 'Rule: by group each group has one heading, also right after the group column comes back. Fix: tilePanel.ts grouped() / entryRuntime.ts tileRows()').toHaveText([/line_a.*5/, /line_b.*2/, /line_c.*4/]);
         // Unchecked: the table's own order again, no heading.
         await groups.locator('input').uncheck();
         await expect(page.locator('.entry-tile-head')).toHaveCount(0);

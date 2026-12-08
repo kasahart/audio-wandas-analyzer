@@ -87,6 +87,21 @@ export interface CompareData {
 }
 
 /**
+ * Tiles group after group: each group's tiles gathered by the group's exact name (in the order they came), the groups
+ * in the distribution's order (compareGroupNames; names it counts as equal, such as 1 and 01, stay groups apart, in
+ * the order they first came).
+ */
+export function tilesByGroup<T extends { group: string }>(tiles: readonly T[]): T[] {
+    const gathered = new Map<string, T[]>();
+    for (const tile of tiles) {
+        const group = gathered.get(tile.group);
+        if (group) group.push(tile); else gathered.set(tile.group, [tile]);
+    }
+    const order = [...gathered.keys()];
+    return order.map((name, index) => ({ name, index })).sort((a, b) => compareGroupNames(a.name, b.name) || a.index - b.index).flatMap(entry => gathered.get(entry.name) ?? []);
+}
+
+/**
  * What is picked after the entry at `at` goes: the next listed one that stays, at the end the one before. `listed` is
  * what the view shows (tiles, or the table's rows), so the pick moves to what is beside on screen.
  */
@@ -702,9 +717,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         });
         // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
         // order kept inside a group. The groups' names are shown as the distribution shows them.
-        const tiles = grouping !== null && deps.tileGrouped?.()
-            ? named.map((tile, index) => ({ tile, index })).sort((a, b) => compareGroupNames(a.tile.group, b.tile.group) || a.index - b.index).map(entry => entry.tile)
-            : named;
+        const tiles = grouping !== null && deps.tileGrouped?.() ? tilesByGroup(named) : named;
         if (grouping !== null) {
             const labels = groupLabels([...new Set(tiles.map(tile => tile.group))]);
             const prefix = chosen.group === 'ch' ? `${strings.dsCh} ` : '';
@@ -1462,7 +1475,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             else if (action === 'tile-left' || action === 'tile-right') moveTile(action === 'tile-right' ? 1 : -1);
             else if ((action === 'row-up' || action === 'row-down') && columns !== null) {
                 // The tile above or under, as the tile view lays them (a group's last line may be short).
-                const to = focus.key ? deps.tileBeside?.(focus.key, action === 'row-down' ? 1 : -1) ?? null : tileRows().tiles[0]?.key ?? null;
+                // (From the picked TILE, as ← → go: the picked row may be another channel's row of the recording.)
+                const { tiles, picked } = tileRows();
+                const to = picked !== null ? deps.tileBeside?.(picked, action === 'row-down' ? 1 : -1) ?? null : tiles[0]?.key ?? null;
                 if (to !== null) focusOn(to);
             }
             else if (action === 'row-up' || action === 'row-down') moveFocus(action === 'row-down' ? 1 : -1);
