@@ -270,6 +270,10 @@ def test_a_recording_is_a_column_as_wide_as_the_usual_interval_and_a_stretch_wit
     assert edges.tolist() == [-5.0, 5.0, 15.0, 25.0, 45.0, 52.0, 59.0, 69.0]
     assert places.tolist() == [0.0, 10.0, 20.0, 35.0, 50.0, 54.0, 64.0]
     assert usual_interval(np.array([3.0, 3.0])) is None and usual_interval(np.array([3.0])) is None
+    # Three recordings at one time share its column in equal parts: each has a width, and the edges ascend.
+    places, edges, recorded = recording_columns(np.array([0.0, 0.0, 0.0, 12.0, 24.0]), 12.0)
+    assert edges.tolist() == [-6.0, -2.0, 2.0, 6.0, 18.0, 30.0] and places.tolist() == [0.0, 0.0, 0.0, 12.0, 24.0]
+    assert recorded.all()
 
 
 def test_the_band_levels_are_kept_as_an_image_a_column_a_recording_and_nothing_is_painted_where_none_is(

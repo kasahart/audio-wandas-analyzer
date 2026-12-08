@@ -320,6 +320,11 @@ def test_columns_with_their_own_edges_are_pooled_by_place_and_a_blank_stretch_is
     assert (column_edges[blank[0]], column_edges[blank[0] + 1]) == (399.5, 999.5)
     assert all(value == -20.0 for at, value in enumerate(cells[0]) if at != blank[0])
     assert len(cells[0]) <= 2 + 2 * 21, "the recordings are pooled: at most a cell per two pixels"
+    # A blank column wider than a drawn cell but under two of them, its middle in the stretch of the recording
+    # before it: still a cell of its own (step 1.8 s; the blank 2.5 … 4.5 s).
+    from figures.thinning import place_blocks
+
+    assert place_blocks(np.array([1.5, 2.5, 4.5, 5.5]), (0.0, 360.0), 400.0).tolist() == [0, 1, 2, 3]
     # By index (columns of one width, the rule of every other image) the blank column would be in a block with
     # recordings, and the block painted over the whole stretch.
     assert all(

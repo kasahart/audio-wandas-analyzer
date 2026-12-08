@@ -108,23 +108,30 @@ def usual_interval(times: np.ndarray) -> float | None:
 def recording_columns(times: np.ndarray, width: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Where each recording's column is across the time axis (``times`` ascending, epoch s; ``width`` the usual
     interval): ``width`` wide around its time; two recordings no further apart than ``width`` meet halfway; between
-    two further apart lies a column of no recording. Returns every column's place (a blank one's: the middle of its
-    stretch), the columns' edges (one more), and which columns are recordings (in the order of ``times``)."""
-    times = np.asarray(times, dtype=np.float64)
+    two further apart lies a column of no recording. Recordings at one time (names that say only the day) share
+    that time's column in equal parts, in their order, so each has a column to be seen and read in. Returns every
+    column's place (a blank one's: the middle of its stretch), the columns' edges (one more, ascending), and which
+    columns are recordings (in the order of ``times``)."""
+    moments, counts = np.unique(np.asarray(times, dtype=np.float64), return_counts=True)
     half = width / 2
-    places: list[float] = [float(times[0])]
-    edges: list[float] = [float(times[0]) - half]
-    recorded: list[bool] = [True]
-    for before, after in zip(times[:-1].tolist(), times[1:].tolist(), strict=True):
-        if after - before <= width * _NEIGHBOUR:
-            edges.append((before + after) / 2)
-        else:
-            edges.extend((before + half, after - half))
-            places.append((before + after) / 2)
+    places: list[float] = []
+    edges: list[float] = []
+    recorded: list[bool] = []
+    left = float(moments[0]) - half
+    for at, (moment, count) in enumerate(zip(moments.tolist(), counts.tolist(), strict=True)):
+        after = float(moments[at + 1]) if at + 1 < moments.size else None
+        gap = after is not None and after - moment > width * _NEIGHBOUR
+        right = moment + half if after is None or gap else (moment + after) / 2
+        edges.extend(np.linspace(left, right, count + 1)[:-1].tolist())
+        places.extend([moment] * count)
+        recorded.extend([True] * count)
+        left = right
+        if after is not None and gap:
+            edges.append(right)
+            places.append((moment + after) / 2)
             recorded.append(False)
-        places.append(after)
-        recorded.append(True)
-    edges.append(float(times[-1]) + half)
+            left = after - half
+    edges.append(left)
     return np.asarray(places), np.asarray(edges), np.asarray(recorded, dtype=bool)
 
 

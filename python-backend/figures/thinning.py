@@ -298,7 +298,10 @@ def place_blocks(edges: np.ndarray, x_range: tuple[float, float], width: float, 
     if not step > 0 or edges.size < 2:
         return np.arange(edges.size)
     stretch = np.floor((edges[:-1] + edges[1:]) / 2 / step)
-    starts = np.flatnonzero(np.concatenate(([True], stretch[1:] != stretch[:-1])))
+    # A column as wide as a stretch or wider is cut off from both its neighbours: its middle alone would let it
+    # share a stretch with a narrow column beside it.
+    wide = np.diff(edges) >= step
+    starts = np.flatnonzero(np.concatenate(([True], (stretch[1:] != stretch[:-1]) | wide[1:] | wide[:-1])))
     return np.concatenate((starts, [edges.size - 1]))
 
 
