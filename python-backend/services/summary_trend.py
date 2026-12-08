@@ -135,6 +135,21 @@ def recording_columns(times: np.ndarray, width: float) -> tuple[np.ndarray, np.n
     return np.asarray(places), np.asarray(edges), np.asarray(recorded, dtype=bool)
 
 
+def line_with_gaps(times: np.ndarray, values: np.ndarray, width: float | None) -> tuple[np.ndarray, np.ndarray]:
+    """A line's points with a point of no value (NaN) in the middle of every stretch with no recording: between two
+    recordings further apart than the usual interval ``width``, the stretch where ``recording_columns`` lays a blank
+    column. The figure draws a line broken at a point of no value, so the line is not drawn where the image below
+    it is not painted. ``times`` ascending; with no usual interval (None) nothing is added. No value is changed."""
+    xs, ys = np.asarray(times, dtype=np.float64), np.asarray(values, dtype=np.float64)
+    if width is None or xs.size < 2:
+        return xs, ys
+    after = np.flatnonzero(np.diff(xs) > width * _NEIGHBOUR)
+    if not after.size:
+        return xs, ys
+    middles = (xs[after] + xs[after + 1]) / 2
+    return np.insert(xs, after + 1, middles), np.insert(ys, after + 1, np.nan)
+
+
 def _band_image(
     times: np.ndarray, columns: list[list[float]], centres: list[float], identity: tuple[str, float, str]
 ) -> ImageData | None:
@@ -277,9 +292,11 @@ def trend(
             key = answer_key(
                 "summary-trend", definition_key(DEFAULT_DEFINITION), channel, name, unit, ref, label, signature
             )
+            # (The kept line has a point of no value where no recording is: the count said is of recordings.)
+            line_xs, line_values = line_with_gaps(xs, np.asarray(by_weighting[name], dtype=np.float64)[order], width)
             line = LineData(
-                xs=xs,
-                values=np.asarray(by_weighting[name], dtype=np.float64)[order],
+                xs=line_xs,
+                values=line_values,
                 identity=(unit, ref, label),
                 quantity="level",
                 unit=None,
