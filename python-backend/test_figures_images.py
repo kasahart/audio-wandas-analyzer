@@ -353,11 +353,13 @@ def test_a_cell_read_again_by_name_is_the_column_it_was_read_in_where_several_co
     ys = np.array([100.0, 200.0])
     values = np.array([[-10.0, -20.0, -30.0, -40.0]] * 2)
 
-    def read(column: int | None) -> tuple[int, float]:
-        got = pick_cell(xs, ys, values, CellNameAsk(0.0, 100.0, column), (-6.0, 18.0), (80.0, 250.0), True, True, edges)
+    def read(column: int | None, across: tuple[float, float] = (-6.0, 18.0)) -> tuple[int, float]:
+        got = pick_cell(xs, ys, values, CellNameAsk(0.0, 100.0, column), across, (80.0, 250.0), True, True, edges)
         assert got.cell is not None
         return got.cell.column, got.cell.value
 
     assert [read(column) for column in (0, 1, 2)] == [(0, -10.0), (1, -20.0), (2, -30.0)]
     # No column said, or one that is not at this place (other data now): the first there.
     assert read(None) == (0, -10.0) and read(3) == (0, -10.0)
+    # Zoomed to the third alone (the first of that time is off screen): still read, as itself.
+    assert read(2, (2.0, 6.0)) == (2, -30.0)

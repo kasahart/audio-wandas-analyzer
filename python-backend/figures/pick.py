@@ -381,7 +381,7 @@ def pick_cell(
         column, row = ask.column + ask.columns, ask.row + ask.rows
         return _cell(xs, ys, values, column, row) if inside(column, row) else CellPick("outside")
     columns, rows = np.flatnonzero(xs == ask.x), np.flatnonzero(ys == ask.y)
-    if not columns.size or not rows.size or not inside(int(columns[0]), int(rows[0])):
+    if not columns.size or not rows.size:
         return CellPick("no-point")
     column = ask.column if ask.column is not None and bool(np.any(columns == ask.column)) else int(columns[0])
     if not inside(column, int(rows[0])):
