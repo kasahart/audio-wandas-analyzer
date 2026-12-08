@@ -15,9 +15,10 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the run of the push before it. On main every commit keeps a run of
-# its own, so a red run names the merge that broke it.
+# its own, so a red run names the merge that broke it. The event is in the group so that a weekly or hand-started
+# run on main never cancels the push run of the same commit (pages.yml deploys only after a successful push run).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
