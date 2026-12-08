@@ -144,7 +144,8 @@ const FANS: Array<{ fault?: (fan: Fan) => Float64Array; score: number; line: str
     { score: 0.31, line: 'A', built: '2026-11-05' },
 ];
 
-function fanFiles(): SampleFile[] {
+/** The fans and `fans/scores.csv`; `others` are the set's other recordings, which get a row with no score. */
+function fanFiles(others: readonly SampleFile[]): SampleFile[] {
     const name = (index: number): string => `fan-${String(index + 1).padStart(2, '0')}.wav`;
     const files = FANS.map(({ fault }, index) => {
         // Spread like a real batch: speeds within ±1.5 %, levels within ±1 dB.
@@ -152,8 +153,8 @@ function fanFiles(): SampleFile[] {
         return { path: `fans/${name(index)}`, bytes: wavBytes((fault ?? fanSound)(fan)) };
     });
     // The other recordings of the set have a row too, with no score: every recording in the table has its CSV row.
-    const others = ['run-up.wav', 'input.wav', 'response.wav'].map(file => `${file},,,`);
-    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`), ...others].join('\n') + '\n';
+    const rest = others.filter(file => file.path.endsWith('.wav')).map(file => `${file.path.split('/').pop()},,,`);
+    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`), ...rest].join('\n') + '\n';
     return [...files, { path: 'fans/scores.csv', bytes: new TextEncoder().encode(csv) }];
 }
 
@@ -256,6 +257,6 @@ function monitor(): SampleFile[] {
  * also gets the calibrator and the monitor's recordings, for calibration, Calibrate all and the trend view.
  */
 export function sampleSet(kind: 'browser' | 'vscode' = 'browser'): SampleFile[] {
-    const shared = [...fanFiles(), runUp(), ...shaker()];
-    return kind === 'browser' ? shared : [...shared, calibrator(), ...monitor()];
+    const others = [runUp(), ...shaker(), ...(kind === 'browser' ? [] : [calibrator(), ...monitor()])];
+    return [...fanFiles(others), ...others];
 }

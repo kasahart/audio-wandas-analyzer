@@ -43,16 +43,20 @@ test('every sample is a mono 16-bit WAV the header reader accepts, loud enough t
     assert.ok(set.reduce((sum, sample) => sum + sample.bytes.byteLength, 0) < 2 * 1024 ** 2);
 });
 
-test('the scores CSV reads as an attribute CSV with a row for every recording, a score for every fan', () => {
-    const csv = set.find(sample => sample.path === 'fans/scores.csv')!;
-    const read = readDatasetCsv(csv.bytes, 'scores.csv');
-    assert.equal(read.audioColumn, 'filename');
-    assert.ok(read.numeric.score);
-    const recordings = set.filter(sample => sample.path.endsWith('.wav')).map(sample => sample.path.split('/').pop()).sort();
-    assert.deepEqual(read.rows.map(row => row.filename).sort(), recordings);
-    for (const row of read.rows) assert.equal(row.score !== '', String(row.filename).startsWith('fan-'), String(row.filename));
-    for (const path of SAMPLE_FIRST_TRACKS) assert.ok(set.some(sample => sample.path === path), path);
-});
+for (const kind of ['browser', 'vscode'] as const) {
+    test(`the ${kind} set's scores CSV reads as an attribute CSV with a row for every recording, a score for every fan`, () => {
+        const files = kind === 'browser' ? set : sampleSet('vscode');
+        const csv = files.find(sample => sample.path === 'fans/scores.csv')!;
+        const read = readDatasetCsv(csv.bytes, 'scores.csv');
+        assert.equal(read.audioColumn, 'filename');
+        assert.ok(read.numeric.score);
+        const wavs = files.filter(sample => sample.path.endsWith('.wav'));
+        const fans = new Set(wavs.filter(sample => sample.path.startsWith('fans/')).map(sample => sample.path.split('/').pop()));
+        assert.deepEqual(read.rows.map(row => row.filename).sort(), wavs.map(sample => sample.path.split('/').pop()).sort());
+        for (const row of read.rows) assert.equal(row.score !== '', fans.has(String(row.filename)), String(row.filename));
+        for (const path of SAMPLE_FIRST_TRACKS) assert.ok(files.some(sample => sample.path === path), path);
+    });
+}
 
 test('each faulty fan stands out of a sound one where its fault is, and the high scores are the faulty fans', () => {
     const sound = wav('fans/fan-01.wav');

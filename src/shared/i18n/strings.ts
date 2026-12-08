@@ -1887,7 +1887,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeSamplesDescription: 'Synthetic recordings to try every view',
         samplesPickFolder: 'Write the samples here',
         samplesWriting: 'Writing the samples…',
-        samplesWritten: 'Samples in {path}. Pick fans/scores.csv with "Choose CSV" for the fans\' scores; monitor/ is four months of one fan for Calibrate all (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa) and Trend.',
+        samplesWritten: 'Samples in {path}. Pick fans/scores.csv with "Pick a CSV" for the fans\' scores; monitor/ is four months of one fan for Calibrate all (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa) and Trend.',
         debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
         debugPathNotFound: 'Debug audio path was not found: {path}. Update audioWandasAnalyzer.debugFilePath or add the file or directory.',
         analysisProgressTitle: 'Analyzing {files} with wandas',
