@@ -234,24 +234,29 @@ test('tracks of files named alike stay told apart: a long name keeps its end (ru
 
 test('tracks of recordings named by date and time keep the date in their headers: the part where the names differ stays in sight (#943)', async ({ page }) => {
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
-    const names = ['L1_20260901_080000.wav', 'L1_20260902_080000.wav'];
+    // Two months apart, with a part after the time that both have: the tail is too long for the header, and gives
+    // way at its end, where the names agree.
+    const names = ['L1_20260801_080000_ch1.wav', 'L1_20260901_080000_ch1.wav'];
     await page.evaluate(dispatchAnalysisUpdate, names.map(name => `/m/${name}`));
     await expect(page.locator('.track-row')).toHaveCount(2);
     for (const [index, name] of names.entries()) {
-        const header = page.locator('.track-row').nth(index).locator('.track-name');
+        const row = page.locator('.track-row').nth(index);
+        const header = row.locator('.track-name');
         await expect(header.locator('.track-name-full')).toHaveText(name);
         await expect(header.locator('.track-name-tail')).toHaveText(name.slice(3, -4));
-        // The day (the 8th character of the tail, "1" or "2") is drawn inside the header and inside the tail's box: a
-        // tail too long for the header gives way at its start, never at its end.
+        // The badge is on the meta line, which leaves the name the title row.
+        await expect(row.locator('.track-meta .calibration-badge')).toHaveCount(1);
+        await expect(row.locator('.track-title-row .calibration-badge')).toHaveCount(0);
+        // The month (the 6th and 7th characters of the tail) is drawn whole inside the tail's box, clear of the
+        // ellipsis at its end; the tail does overflow, so this is the cut at its end being where the names agree.
         const seen = await header.evaluate(el => {
-            const box = el.getBoundingClientRect(), tailBox = el.querySelector('.track-name-tail')!.getBoundingClientRect();
-            const text = el.querySelector('.track-name-tail bdi')!.firstChild!;
+            const tail = el.querySelector<HTMLElement>('.track-name-tail')!, tailBox = tail.getBoundingClientRect();
             const range = document.createRange();
-            range.setStart(text, 7); range.setEnd(text, 8);
-            const day = range.getBoundingClientRect();
-            const within = (inner: DOMRect, outer: DOMRect): boolean => inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
-            return { day: range.toString(), inHeader: within(day, box), inTail: within(day, tailBox) };
+            range.setStart(tail.firstChild!, 4); range.setEnd(tail.firstChild!, 6);
+            const month = range.getBoundingClientRect();
+            const ellipsis = parseFloat(getComputedStyle(tail).fontSize);
+            return { month: range.toString(), overflows: tail.scrollWidth > tail.clientWidth, clear: month.left >= tailBox.left - 0.5 && month.right <= tailBox.right - ellipsis };
         });
-        expect(seen).toEqual({ day: String(index + 1), inHeader: true, inTail: true });
+        expect(seen).toEqual({ month: name.slice(7, 9), overflows: true, clear: true });
     }
 });

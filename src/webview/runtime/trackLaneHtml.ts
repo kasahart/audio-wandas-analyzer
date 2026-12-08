@@ -74,27 +74,39 @@ export function trackNameText(name: Element | null | undefined): string {
     return (name?.querySelector('.track-name-full') ?? name)?.textContent?.trim() ?? '';
 }
 
-/** A character a name's parts are joined with: a tail that grows starts after one, never inside a number or a word. */
+/** A character a name's parts are joined with: a tail that grows starts after one where it can. */
 const NAME_SEPARATOR = /^[_\-\s.]$/u;
+/** The head keeps at least this many characters: a name that differs from another only there is told by its head. */
+const HEAD_KEEP = 2;
+/** How far back from where names differ a grown tail looks for the start of that part of the name. */
+const PART_BACK = 8;
+/** Where no separator is that near, the characters kept before the difference, so it is read in its place. */
+const PART_CONTEXT = 4;
 
 /**
- * How many of `stem`'s last characters its header keeps in sight. At least TRACK_NAME_TAIL (the run number); when the
- * name of another track shown has the same end, the tail grows to the first character from the end where they differ,
- * then back to the start of that part of the name. So `L1_20260901_080000` beside `L1_20260902_080000` keeps
- * `20260901_080000`, not `080000`, which both have: recordings named by date and time stay told apart (#943).
+ * Where `stem`'s header cuts it: the head is drawn before the cut (giving way to an ellipsis), the tail after it.
+ * The tail is the last TRACK_NAME_TAIL characters (the run number), unless the name of another track shown has the
+ * same last characters: then it starts at the part of the name where they differ, so `L1_20260901_080000` beside
+ * `L1_20260902_080000` keeps `20260901_080000`, not `080000`, which both have (#943). A name that differs from
+ * another only in its first HEAD_KEEP characters (L1_…, L2_…) asks nothing of the tail: its head shows that start.
+ * The difference is near the start of the tail, which gives way at its end when it does not fit, where the
+ * names agree.
  */
-function tailLength(characters: readonly string[], others: readonly (readonly string[])[]): number {
-    let length = TRACK_NAME_TAIL;
+function nameCut(characters: readonly string[], others: readonly (readonly string[])[]): number {
+    const usual = characters.length - TRACK_NAME_TAIL;
+    let differs = usual;
     for (const other of others) {
         if (other.length === characters.length && other.every((character, index) => character === characters[index])) continue;
         let same = 0;
         while (same < characters.length && same < other.length && characters[characters.length - 1 - same] === other[other.length - 1 - same]) same++;
-        length = Math.max(length, same + 1);
+        const at = characters.length - 1 - same;
+        if (at >= HEAD_KEEP) differs = Math.min(differs, at);
     }
-    if (length === TRACK_NAME_TAIL) return length;
-    let cut = Math.max(characters.length - length, 0);
-    while (cut > 0 && !NAME_SEPARATOR.test(characters[cut - 1])) cut--;
-    return characters.length - cut;
+    if (differs >= usual) return usual;
+    for (let cut = differs; cut >= Math.max(HEAD_KEEP, differs - PART_BACK); cut--) {
+        if (NAME_SEPARATOR.test(characters[cut - 1])) return cut;
+    }
+    return Math.max(HEAD_KEEP, differs - PART_CONTEXT);
 }
 
 function stemOf(fileName: string): string {
@@ -103,12 +115,11 @@ function stemOf(fileName: string): string {
 }
 
 /**
- * A track's name in its narrow header (about 60 px). A long one gives way in its middle: the head takes the ellipsis,
- * the last characters before the extension (the run number, or as many as tell it from `others`, the names of the
- * other tracks shown: tailLength) stay, and the extension is not drawn (every track is a recording; the full path is
- * the hint). So tracks of files named alike (…run001.wav, …run002.wav, …20260901_080000.wav) stay told apart. When
- * even the tail does not fit, it gives way at its start, so its end, where names differ, stays in sight.
- * The whole name is in `.track-name-full` (read by screen readers, and by the PNG export: `trackNameText`).
+ * A track's name in its narrow header (the title row less the handle and the chip, about 80 px). A long one gives
+ * way in its middle: the head takes the ellipsis, the tail (nameCut: the run number, or the part that tells it from
+ * `others`, the names of the other tracks shown) stays, and the extension is not drawn (every track is a recording;
+ * the full path is the hint). So tracks of files named alike (…run001.wav, …run002.wav, …20260901_080000.wav) stay
+ * told apart. The whole name is in `.track-name-full` (read by screen readers, and by the PNG export: `trackNameText`).
  */
 export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
     const stem = stemOf(fileName);
@@ -116,16 +127,13 @@ export function trackNameHtml(fileName: string, filePath: string, others: readon
     // Counted in characters as seen (graphemes), so the cut never splits a surrogate pair or a base from its
     // combining mark (a macOS name in NFD: カ + ゙): the two halves are separate boxes that would not join again.
     const characters = graphemes(stem);
-    const tail = tailLength(characters, others.map(other => graphemes(stemOf(other))));
-    // A name a little longer than the run number is drawn whole; one whose tail had to grow is cut wherever it can
-    // be, since the box cuts a whole name at its end, the place where these names differ.
-    if (tail >= characters.length || (tail === TRACK_NAME_TAIL && characters.length <= tail + 4)) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
-    const cut = characters.length - tail;
+    const cut = nameCut(characters, others.map(other => graphemes(stemOf(other))));
+    // A name a little longer than the run number is drawn whole (its box gives way at its end, after the run number).
+    if (cut < HEAD_KEEP || (cut === characters.length - TRACK_NAME_TAIL && cut <= 4)) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
     // The halves are separate boxes, which a screen reader would read with a space between (and the hidden extension
     // not at all): it reads the whole name from a visually hidden copy instead, as the folder table's name does.
-    // The tail is drawn right to left so that, cut, it loses its start; its text is isolated left to right (<bdi>).
     return '<div class="track-name is-split"' + hintAttr(filePath) + '><span class="track-name-head" aria-hidden="true">' + escapeHtml(characters.slice(0, cut).join(''))
-        + '</span><span class="track-name-tail" aria-hidden="true"><bdi dir="ltr">' + escapeHtml(characters.slice(cut).join('')) + '</bdi></span><span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension)
+        + '</span><span class="track-name-tail" aria-hidden="true">' + escapeHtml(characters.slice(cut).join('')) + '</span><span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension)
         + '</span><span class="track-name-full">' + escapeHtml(fileName) + '</span></div>';
 }
 
@@ -148,8 +156,8 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         // The badges are on the line under the name, which leaves the name the header's width less the handle and the
         // chip: about twice the room, enough for the date of a name that holds one (#943).
         + '  <div class="track-meta">' + spec.channelCount + ' ch &nbsp;' + frequencyText(spec.sampleRateHz)
-        + (isClipped(channels) ? ' <span class="clip-badge"' + hintAttr(strings.clipBadgeTitle) + '>CLIP</span>' : '')
-        + ' ' + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
+        + (isClipped(channels) ? '<span class="clip-badge"' + hintAttr(strings.clipBadgeTitle) + '>CLIP</span>' : '')
+        + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
         + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackPlay) + '"' + disabled + '>▶</button>'
         + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackStop) + '"' + disabled + '>■</button>'

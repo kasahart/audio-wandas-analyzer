@@ -882,8 +882,9 @@ export function renderComparisonStyles(): string {
         /* A long name gives way in its middle (trackNameHtml): the head takes the ellipsis, the run number stays, the extension is not drawn. */
         .track-name.is-split { display: flex; }
         .track-name-head { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; flex-shrink: 1000; }
-        /* The tail gives way only once the head is down to its ellipsis, and then at its start (right to left), so its end, where the names of the tracks shown differ, stays (#943). */
-        .track-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+        /* The tail gives way only once the head is down to its ellipsis, and then at its end: a grown tail starts where the names of the tracks shown differ (#943). */
+        .track-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .track-meta .clip-badge, .track-meta .calibration-badge { vertical-align: middle; }
         .track-name-ext { display: none; }
         .track-name-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .track-drag-handle { cursor: grab; color: var(--muted); font-size: 12px; user-select: none; flex-shrink: 0; padding: 0 2px; line-height: 1; }
