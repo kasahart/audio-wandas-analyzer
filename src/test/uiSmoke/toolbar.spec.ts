@@ -96,7 +96,9 @@ test('static page: a row\'s answers that came with nothing to draw are asked onc
 });
 
 test('static page: the empty view offers the samples, which open as a folder with its scores and three fans as tracks, and then is no longer offered', async ({ page }) => {
-    await openStaticPage(page);
+    // A CSV the user picked earlier is kept for their next folder: the samples' scores never take its place.
+    const mine = { name: 'mine.csv', text: 'filename,x\na.wav,1\n' };
+    await openStaticPage(page, `localStorage.setItem('audioWandasAnalyzer.viewState.csv', ${JSON.stringify(JSON.stringify(mine))});`);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const samples = page.locator('#empty-state [data-action="open-samples"]');
     await expect(samples).toHaveText(strings.btnTrySamples);
@@ -109,6 +111,7 @@ test('static page: the empty view offers the samples, which open as a folder wit
     await expect(page.locator('#entry-screen')).toContainText('scores.csv · 15/15');
     await expect(page.locator('#entry-screen')).toContainText('run-up.wav');
     await expect(samples).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {

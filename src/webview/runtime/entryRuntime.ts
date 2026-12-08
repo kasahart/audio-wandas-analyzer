@@ -135,7 +135,7 @@ export interface EntryScreenDeps {
 
 export interface EntryScreen {
     /** Lists `filePaths` from the opened folder `rootPath`, below which tables name recordings by path; maximized unless told not to. */
-    /** `csv`: an attribute CSV the folder brings, read as if picked (else the CSV kept from last time comes back). */
+    /** `csv`: an attribute CSV the folder brings, attached to it alone (else the CSV kept from last time comes back). */
     open(filePaths: string[], rootPath?: string, maximize?: boolean, csv?: { name: string; text: string }): void;
     /** Files added from elsewhere (＋ Add files, a drop): rows of the "added files" group, scanned like the rest. */
     addFiles(filePaths: string[]): void;
@@ -392,6 +392,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
 
     // ---- the dataset: the CSV the user picked, and what the user chose to see
     const attached: { csv: DatasetCsv | null; match: CsvMatch | null } = { csv: null, match: null };
+    /** The CSV the open folder brought with it (the samples' scores): its session keeps that one, not the user's kept CSV. */
+    let brought: { name: string; text: string } | undefined;
     const chosen: EntryChoices = defaultChoices();
     const excluded = new Set<string>();
     const memo = new Map<string, string>();
@@ -1375,7 +1377,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (savedRecipe !== undefined && savedRecipe !== null && !recipeState.edited) { deps.saveRecipe?.(undefined); deps.announce(strings.stepRecipeWarning); }
             // The CSV picked last time comes back if it still reads (and matches these recordings by its own rules).
             attached.csv = null; attached.match = null; chosen.value = 'none'; chosen.group = rootPath && filePaths.some(path => path.replaceAll('\\', '/').slice(rootPath.length + 1).includes('/')) ? 'folder:1' : 'none';
-            if (csv) deps.saveCsv?.(csv.text.length <= KEEP_CSV_BYTES ? csv : undefined);
+            // A CSV the folder brings is the folder's own: it is not kept as the CSV picked last time, so it never
+            // replaces the user's kept CSV nor attaches to the next folder opened.
+            brought = csv;
             const kept = csv ?? deps.loadCsv?.();
             if (kept) {
                 try { attached.csv = readDatasetCsv(new TextEncoder().encode(kept.text), kept.name); } catch { attached.csv = null; deps.saveCsv?.(undefined); }
@@ -1472,7 +1476,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (loading) {
                 applySession(publication.session, publication.csv);
                 // A CSV kept by the webview alone (before sessions) goes to the host's store with the next save.
-                if (!publication.csv && attached.csv) session.keepCsv(deps.loadCsv?.() ?? undefined);
+                if (!publication.csv && attached.csv) session.keepCsv(brought ?? deps.loadCsv?.() ?? undefined);
                 showSlotted();
             }
             rebuild();

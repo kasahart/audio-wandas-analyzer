@@ -2,7 +2,7 @@
  * Synthetic recordings to try the app with when no audio is at hand. They tell one story, a fan factory, so each part
  * of the app has something worth seeing:
  *
- * - `fans/`: twelve fans off the line, three seconds each. Nine are sound; four have a fault of their own kind (a
+ * - `fans/`: twelve fans off the line, three seconds each. Eight are sound; four have a fault of their own kind (a
  *   bearing whine, a loose part that ticks, a blade that rubs, an imbalance). `fans/scores.csv` gives each fan an
  *   anomaly score, as an inspection system would: sort the table by it, put a sound fan in the base slot and a
  *   suspect beside it, and the comparison shows what differs.

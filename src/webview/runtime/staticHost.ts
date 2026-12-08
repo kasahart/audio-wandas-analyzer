@@ -416,14 +416,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         // A visitor with no audio at hand can still try the whole flow: the samples open like a picked folder, with
         // their scores as its attribute CSV, and three of the fans start as tracks.
         openSamples: (): void => {
-            if (loading) { announce(strings.browserPreparing); return; }
-            const root = strings.sampleFolderName;
-            const set = sampleSet();
-            const csv = set.find(sample => sample.path.endsWith('.csv'));
-            const found = set.filter(sample => sample !== csv)
-                .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav' }) }));
-            openFolderFiles(root, found, csv && { name: csv.path.split('/').pop() ?? csv.path, text: new TextDecoder().decode(csv.bytes) });
-            void ports.selection?.({ type: 'analyze-selected-files', requestId: 'samples', filePaths: SAMPLE_FIRST_TRACKS.map(path => `/sources/${root}/${path}`).filter(path => folder.has(path)) });
+            announce(strings.browserPreparing);
+            if (loading) return;
+            // Building the set takes a moment (about 0.7 s): the status line says so first.
+            setTimeout(openSampleFolder, 0);
         },
         // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
         // (Read once the page starts, after the microphone below is made.)
@@ -590,6 +586,17 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         emitListing(true, csv);
         snapshot();
         announce(strings.browserFolderOpened.replace('{count}', String(files.length)));
+    }
+    /** The samples, listed as a folder of that name with their scores attached, and three fans checked as tracks. */
+    function openSampleFolder(): void {
+        if (loading) return;
+        const root = strings.sampleFolderName;
+        const set = sampleSet();
+        const csv = set.find(sample => sample.path.endsWith('.csv'));
+        const found = set.filter(sample => sample !== csv)
+            .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav' }) }));
+        openFolderFiles(root, found, csv && { name: csv.path.split('/').pop() ?? csv.path, text: new TextDecoder().decode(csv.bytes) });
+        void ports.selection?.({ type: 'analyze-selected-files', requestId: 'samples', filePaths: SAMPLE_FIRST_TRACKS.map(path => `/sources/${root}/${path}`).filter(path => folder.has(path)) });
     }
     /**
      * Chromium's folder input asks to "upload" the files although they never leave the page, so the
