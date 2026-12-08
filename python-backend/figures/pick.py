@@ -305,13 +305,13 @@ class CellPick:
     cell: Cell | None = None
 
 
-def cell_index(axis: np.ndarray, value: float, log: bool) -> int:
+def cell_index(axis: np.ndarray, value: float, log: bool, own_edges: np.ndarray | None = None) -> int:
     """The cell of ``axis`` (ascending) whose edges hold ``value``: a value on an edge is the lower cell's; −1 past
-    the first or last cell's outer edge."""
+    the first or last cell's outer edge. ``own_edges``: the cells' edges where the answer says them (a linear axis)."""
     axis = np.asarray(axis, dtype=np.float64)
     if not axis.size or not math.isfinite(value) or (log and value <= 0):
         return -1
-    edges = cell_edge_places(axis, log)
+    edges = cell_edge_places(axis, log) if own_edges is None else np.asarray(own_edges, dtype=np.float64)
     place = math.log(max(value, 1e-12)) if log else value
     if place < edges[0] or place > edges[-1]:
         return -1
@@ -337,6 +337,7 @@ def pick_cell(
     y_range: tuple[float, float],
     y_log: bool,
     y_positive: bool | None = None,
+    x_edges: np.ndarray | None = None,
 ) -> CellPick:
     """The cell read of an image (計算エ): of its answer's own cells (``values``: rows over ``ys``, columns over
     ``xs``, before any is averaged to draw: rule B), inside the lane's confirmed range.
@@ -356,7 +357,7 @@ def pick_cell(
     # The rows placed: of a frequency (log) or a quefrency axis the positive ones, as they are drawn.
     positive = y_log if y_positive is None else y_positive
     zero = int(np.searchsorted(ys, 0.0, side="right")) if positive else 0
-    columns_on = cells_on_screen(xs, x_range, False)
+    columns_on = cells_on_screen(xs, x_range, False, x_edges)
     rows_on = cells_on_screen(ys[zero:], y_range, y_log)
 
     def inside(column: int, row: int) -> bool:
@@ -368,7 +369,7 @@ def pick_cell(
         if not (bool(_inside(np.asarray(ask.x), x_range)) and bool(_inside(np.asarray(ask.y), y_range))):
             return CellPick("outside")
         placed = np.flatnonzero(ys > 0) if positive else np.arange(ys.size)
-        column = cell_index(xs, ask.x, False)
+        column = cell_index(xs, ask.x, False, x_edges)
         at = cell_index(ys[placed], ask.y, y_log)
         if column < 0 or at < 0 or not inside(column, int(placed[at])):
             return CellPick("outside")

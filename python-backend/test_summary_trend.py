@@ -12,7 +12,7 @@ from services.analysis_engine import file_content_id, file_version
 from services.answer_store import STORE
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, Target, summarize
 from services.summary_rows import level_rows
-from services.summary_trend import trend
+from services.summary_trend import recording_columns, trend, usual_interval
 from transport.command_dispatch import dispatch, validate_request
 from transport.figure_answers import StoreAnswers
 from transport.protocol_schema import DEFINITIONS, first_violation
@@ -79,7 +79,8 @@ def test_a_line_is_the_recordings_of_one_level_identity_in_the_order_of_their_na
     assert list(line.xs) == [_at(2026, 3, day, 12) for day in (1, 2, 3)]
     # Each point is the recording's own level of the table, none made here.
     assert list(line.values) == [rows[name]["leq"][1] for name in sorted(names)]
-    assert line.x_limits == (_at(2026, 3, 1, 12), _at(2026, 3, 3, 12))
+    # Across, half the usual interval (a day) past the first and last recording, as the image's columns reach.
+    assert line.x_limits == (_at(2026, 3, 1, 0), _at(2026, 3, 4, 0))
     assert made["examples"] == [
         {"path": name, "time": f"2026-03-0{day} 12:00:00"} for day, name in enumerate(sorted(names), 1)
     ]
@@ -152,7 +153,7 @@ def test_the_figure_service_draws_and_reads_a_kept_line_over_time(tmp_path: Path
         )
         assert picture["status"] == "picture", picture
         lane = picture["lanes"][0]
-        assert lane["range"]["x"] == [_at(2026, 3, 1, 6), _at(2026, 3, 10, 6)]
+        assert lane["range"]["x"] == [_at(2026, 2, 28, 18), _at(2026, 3, 10, 18)]
         assert (lane["axis"]["x"], lane["axis"]["referenceLabel"], lane["axis"]["of"]) == ("date", "dBFS", "level")
         assert len(lane["lines"][0]["xs"]) == 10  # fewer recordings than pixels: every one is drawn
     finally:
@@ -254,3 +255,107 @@ def test_only_the_channels_named_of_a_recording_are_read_and_a_recording_not_nam
     payload = {"indexPath": index_path, "files": names, "channels": [{"path": names[0], "channels": []}]}
     assert first_violation(DEFINITIONS["SummaryRowsPayload"], payload) is None
     assert dispatch(validate_request({"cmd": "summary-trend", "requestId": "t", **payload}), None)["rows"] == 2  # type: ignore[arg-type]
+
+
+def test_a_recording_is_a_column_as_wide_as_the_usual_interval_and_a_stretch_with_none_is_a_blank_column() -> None:
+    # Every 10 s, then nothing for 30 s, then two only 4 s apart.
+    times = np.array([0.0, 10.0, 20.0, 50.0, 54.0, 64.0])
+    width = usual_interval(times)
+    assert width == 10.0  # the median of 10, 10, 30, 4, 10
+
+    places, edges, recorded = recording_columns(times, width)
+
+    assert recorded.tolist() == [True, True, True, False, True, True, True]
+    # A column is 10 s wide around its recording; 50 and 54 meet halfway (52); 25 … 45 is no recording's.
+    assert edges.tolist() == [-5.0, 5.0, 15.0, 25.0, 45.0, 52.0, 59.0, 69.0]
+    assert places.tolist() == [0.0, 10.0, 20.0, 35.0, 50.0, 54.0, 64.0]
+    assert usual_interval(np.array([3.0, 3.0])) is None and usual_interval(np.array([3.0])) is None
+
+
+def test_the_band_levels_are_kept_as_an_image_a_column_a_recording_and_nothing_is_painted_where_none_is(
+    tmp_path: Path,
+) -> None:
+    # Daily, with the 4th to the 7th missing.
+    days = (1, 2, 3, 8, 9, 10)
+    names = [f"m_202603{day:02d}_060000.wav" for day in days]
+    for at, name in enumerate(names):
+        _write(tmp_path / name, 0.05 * (at + 1))
+    index_path = _table(tmp_path, *names)
+
+    def ask(command: str, **payload: Any) -> dict[str, Any]:
+        return dict(dispatch(validate_request({"cmd": command, "requestId": "r", **payload}), None))  # type: ignore[arg-type]
+
+    made = ask("summary-trend", indexPath=index_path)
+    assert first_violation(DEFINITIONS["SummaryTrendResult"], made) is None
+    (image,) = made["images"]
+    assert (image["channel"], image["bands"], image["label"], image["calibrated"], image["count"]) == (
+        0,
+        3,
+        "dBFS",
+        False,
+        6,
+    )
+    kept = StoreAnswers().answer(image["key"])
+    table = level_rows(index_path, {})
+    centres = next(band["freqs"] for band in table["bands"] if band["n"] == 3)
+    which = [band["n"] for band in table["bands"]].index(3)
+    rows = {row["path"]: row for row in table["rows"]}
+    assert kept is not None and (kept.x_kind, kept.quantity, kept.y_kind, kept.y_log) == (
+        "date",
+        "level",
+        "frequency",
+        True,
+    )
+    assert list(kept.ys) == centres
+    day = 86400.0
+    # A day wide around 06:00: from 18:00 the day before to 18:00.
+    assert list(kept.x_edges) == [_at(2026, 3, d) - day / 4 for d in (1, 2, 3, 4, 8, 9, 10, 11)]
+    # Each recording's column is its own band levels of the table, none made here; the 4th column is no recording's.
+    for column, name in zip((0, 1, 2, 4, 5, 6), names, strict=True):
+        assert kept.values[:, column].tolist() == rows[name]["bands"][which]
+    assert np.isnan(kept.values[:, 3]).all()
+    # The same stretch across as the level lines'.
+    line = StoreAnswers().answer(made["lines"][0]["key"])
+    assert line is not None and kept.x_limits == line.x_limits == (
+        _at(2026, 3, 1) - day / 4,
+        _at(2026, 3, 11) - day / 4,
+    )
+
+    key = image["key"]
+    spec = {
+        "lanes": [{"id": "bands", "kind": "image", "lines": [{"id": key, "of": {"key": key}}]}],
+        "keys": [{"key": key, "state": "usable", "version": key}],
+    }
+    try:
+        picture = ask(
+            "figure-draw",
+            figureId="summary-trend-bands",
+            generation=1,
+            requestNumber=1,
+            spec=spec,
+            width=900,
+            height=200,
+            view=None,
+            selection=None,
+        )
+        assert picture["status"] == "picture", picture
+        lane = picture["lanes"][0]
+        assert (lane["axis"]["x"], lane["axis"]["y"], lane["axis"]["referenceLabel"]) == ("date", "frequency", "dBFS")
+        drawn = lane["image"]
+        assert drawn["columnEdges"] == [float(edge) for edge in kept.x_edges]
+        assert all(row[3] is None for row in drawn["cells"]), "the days with no recording are not painted"
+        assert all(value is not None for row in drawn["cells"] for value in (row[2], row[4]))
+        # Read where there is no recording: no value; on a recording: its own band level.
+        read = {"figureId": "summary-trend-bands", "pictureId": picture["pictureId"], "requestNumber": 2}
+        # Noon on the 4th is nearer the 3rd's recording than any other, and yet no recording's: the 3rd's column
+        # ends at 18:00 on the 3rd (halfway between neighbouring columns is not where these end).
+        for requested, (when, status) in enumerate(
+            ((_at(2026, 3, 4, 12), "no-value"), (_at(2026, 3, 3, 12), "point")), 2
+        ):
+            pointer = {"lane": "bands", "x": when, "y": centres[4], "scale": [1, 1]}
+            got = ask("figure-read", **{**read, "requestNumber": requested}, pointer=pointer)
+            assert got["status"] == status, got
+        assert (got["point"]["x"], got["point"]["y"]) == (_at(2026, 3, 3, 6), centres[4])
+        assert got["point"]["value"] == rows[names[2]]["bands"][which][4]
+    finally:
+        ask("figure-release", figureId="summary-trend-bands")

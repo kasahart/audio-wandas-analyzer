@@ -1513,8 +1513,27 @@ DEFINITIONS: dict[str, Schema] = {
     # content or cannot be applied. ``examples`` shows how the first names were read. The request is summary-rows'.
     "SummaryTrendResult": {
         "type": "object",
-        "required": ["lines", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
+        "required": ["lines", "images", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
         "properties": {
+            # A channel's recordings' 1/``bands``-octave band levels over time, kept as an image for a figure: a
+            # column a recording. ``key`` is absent where there is none to draw (see services/summary_trend.py).
+            "images": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["channel", "bands", "unit", "ref", "label", "calibrated", "count"],
+                    "properties": {
+                        "key": {"type": "string"},
+                        "channel": {"type": "integer", "minimum": 0},
+                        "bands": {"type": "integer", "minimum": 1},
+                        "unit": {"type": "string"},
+                        "ref": _NUMBER,
+                        "label": {"type": "string"},
+                        "calibrated": {"type": "boolean"},
+                        "count": {"type": "integer", "minimum": 0},
+                    },
+                },
+            },
             "lines": {
                 "type": "array",
                 "items": {

@@ -264,6 +264,7 @@ def image_extent(
     quantity: str = "level",
     log: bool = True,
     positive: bool = True,
+    x_edges: np.ndarray | None = None,
 ) -> ImageExtent | None:
     """The extent of every answer cell on screen over ``x`` × ``y`` (``thinning.cells_on_screen``: any part of it
     inside the range; a level at or under the silent floor, and a missing value, left out): never of the cells
@@ -272,7 +273,7 @@ def image_extent(
     ys = np.asarray(ys, dtype=np.float64)
     zero = int(np.searchsorted(ys, 0.0, side="right")) if positive else 0
     first_row, last_row = cells_on_screen(ys[zero:], y, log)
-    first_column, last_column = cells_on_screen(xs, x, False)
+    first_column, last_column = cells_on_screen(xs, x, False, x_edges)
     # The cells on screen, looked at where the answer lies (a slice, never a copy: an image can be hundreds of MiB,
     # and a draw reserves the budget for one of it). The mask is a bit a cell.
     part = np.asarray(values, dtype=np.float64)[zero + first_row : zero + last_row, first_column:last_column]

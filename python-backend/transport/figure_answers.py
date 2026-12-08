@@ -166,7 +166,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         ys=data.ys,
         values=data.values,
         identity=data.identity,
-        axis=f"image|time|frequency|{data.y_scale}",
+        axis=f"image|{data.x_kind}|frequency|{data.y_scale}",
         quantity="level",
         x_limits=data.x_limits,
         y_limits=data.y_limits,
@@ -176,6 +176,8 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         y_scale=data.y_scale,
         cell_px=TRACK_CELL_PX,
         extent=data.extent,
+        x_kind=data.x_kind,
+        x_edges=data.x_edges,
     )
 
 

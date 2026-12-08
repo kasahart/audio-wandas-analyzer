@@ -156,15 +156,18 @@ def cell_edge_places(axis: np.ndarray, log: bool) -> np.ndarray:
     return np.concatenate(([at[0] - first / 2], (at[:-1] + at[1:]) / 2, [at[-1] + last / 2]))
 
 
-def cells_on_screen(axis: np.ndarray, ends: tuple[float, float], log: bool) -> tuple[int, int]:
+def cells_on_screen(
+    axis: np.ndarray, ends: tuple[float, float], log: bool, edges: np.ndarray | None = None
+) -> tuple[int, int]:
     """The cells of ``axis`` (ascending; positive on a log axis) on screen over ``ends`` (配置): the first, and one
     past the last, of the cells any part of which lies inside the range (by their edges, ``cell_edges``). (0, 0)
     with none. The one rule the cells are drawn, read, stepped to and their colour range taken by: a cell cut by
-    the range's end is drawn up to it and read there (not only the cells whose centre is inside)."""
+    the range's end is drawn up to it and read there (not only the cells whose centre is inside). ``edges``: the
+    cells' own edges where the answer says them (``ImageAnswer.x_edges``), in place of ``cell_edges``."""
     axis = np.asarray(axis, dtype=np.float64)
     if not axis.size:
         return (0, 0)
-    edges = cell_edges(axis, log)
+    edges = cell_edges(axis, log) if edges is None else np.asarray(edges, dtype=np.float64)
     low, high = min(ends), max(ends)
     first = int(np.searchsorted(edges[1:], low, side="right"))
     last = int(np.searchsorted(edges[:-1], high, side="left"))
@@ -172,12 +175,19 @@ def cells_on_screen(axis: np.ndarray, ends: tuple[float, float], log: bool) -> t
 
 
 def _loudest(levels_db: np.ndarray, axis: int) -> np.ndarray:
-    """The highest of the levels along ``axis`` (a missing one is passed over), floored at the level floor (silence
-    stays silence). Drawn cells only (第 1 節: 熱図は最大でまとめる): a drawn cell is one of its answer cells, the
-    loudest, so a click one frame long in half an hour is drawn at its own level, and the brightest drawn cell is the
-    colour range's top (the answer's highest level). An average would draw it tens of dB lower, or not at all."""
-    highest = np.fmax.reduce(levels_db, axis=axis, initial=FLOOR_DB)
-    return np.maximum(np.nan_to_num(highest, nan=FLOOR_DB, neginf=FLOOR_DB, posinf=-FLOOR_DB), FLOOR_DB)
+    """The highest of the levels along ``axis`` (a missing one is passed over; all missing: missing, so a cell of
+    no answer is not drawn as silence), floored at the level floor (silence stays silence). Drawn cells only
+    (第 1 節: 熱図は最大でまとめる): a drawn cell is one of its answer cells, the loudest, so a click one frame long
+    in half an hour is drawn at its own level, and the brightest drawn cell is the colour range's top (the answer's
+    highest level). An average would draw it tens of dB lower, or not at all."""
+    return _floored(np.fmax.reduce(levels_db, axis=axis))
+
+
+def _floored(highest: np.ndarray) -> np.ndarray:
+    """Pooled levels floored at the level floor; a block none of whose cells has a value keeps none."""
+    highest = np.asarray(highest, dtype=np.float64)
+    floored = np.maximum(np.nan_to_num(highest, nan=FLOOR_DB, neginf=FLOOR_DB, posinf=-FLOOR_DB), FLOOR_DB)
+    return np.where(np.isnan(highest), np.nan, floored)
 
 
 def _highest(values: np.ndarray, axis: int) -> np.ndarray:
@@ -207,8 +217,8 @@ def _pooled_columns(plane: np.ndarray, blocks: list[tuple[int, int]], pooling: s
         return np.where(-low > high, low, high)
     highest = np.fmax.reduceat(part, starts, axis=1).astype(np.float64)
     if pooling == "level":
-        # (``_loudest``: a block of no value is the floor, and nothing is under it.)
-        return np.maximum(np.nan_to_num(highest, nan=FLOOR_DB, neginf=FLOOR_DB, posinf=-FLOOR_DB), FLOOR_DB)
+        # (``_loudest``: nothing is under the floor, and a block of no value has none.)
+        return _floored(highest)
     return highest
 
 
@@ -276,6 +286,22 @@ def image_blocks(frames: int, width: float, cell_px: int = 2) -> np.ndarray:
     return _bucket_edges(frames, max(2, int(math.ceil(width / cell_px))))
 
 
+def place_blocks(edges: np.ndarray, x_range: tuple[float, float], width: float, cell_px: int = 2) -> np.ndarray:
+    """The edges of the column blocks for columns of unequal width (their own ``edges``, one more than the columns):
+    the columns whose middles lie in one stretch ``cell_px`` pixels wide are one block. A column wider than that is
+    always a block of its own, so a blank stretch between two recordings is never pooled with a recording (which
+    would paint it). The stretches are counted from 0 of the axis, not from the range's end: a pan keeps the blocks.
+    Columns of one width would be cut as ``image_blocks`` cuts them only by chance; this is the rule where the
+    answer says its columns' edges."""
+    edges = np.asarray(edges, dtype=np.float64)
+    step = (max(x_range) - min(x_range)) / max(width, 1.0) * cell_px
+    if not step > 0 or edges.size < 2:
+        return np.arange(edges.size)
+    stretch = np.floor((edges[:-1] + edges[1:]) / 2 / step)
+    starts = np.flatnonzero(np.concatenate(([True], stretch[1:] != stretch[:-1])))
+    return np.concatenate((starts, [edges.size - 1]))
+
+
 def drawn_image(
     xs: np.ndarray,
     ys: np.ndarray,
@@ -289,6 +315,7 @@ def drawn_image(
     positive: bool = True,
     pooling: str = "level",
     cell_px: int = 2,
+    x_edges: np.ndarray | None = None,
 ) -> DrawnImage:
     """The cells of an image (its answer: ``values``, rows over ``ys``, columns over ``xs`` s) to draw over
     ``x_range`` × ``y_range`` in a frame ``width`` × ``height`` CSS px (計算ウ). As said for a spectrogram (levels in
@@ -304,7 +331,8 @@ def drawn_image(
     Rows on a linear axis (``log`` false: Bark bands, quefrencies) with more than one per two pixels are pooled in
     blocks of neighbouring rows, cut as the columns are. ``pooling`` says how a block is pooled (``POOLS``).
     ``cell_px`` is the pixels a cell takes at least each way where the answer says other than two
-    (``ImageAnswer.cell_px``).
+    (``ImageAnswer.cell_px``). ``x_edges``: the columns' own edges where the answer says them
+    (``ImageAnswer.x_edges``: columns of unequal width, pooled by their place, ``place_blocks``).
     """
     pool = POOLS[pooling]
     decimals = _CELL_DECIMALS.get(pooling, 6)
@@ -313,7 +341,8 @@ def drawn_image(
     values = np.asarray(values)
     # The rows that are placed: of a frequency or a quefrency axis the positive ones (the rows after any at 0).
     zero = int(np.searchsorted(ys, 0.0, side="right")) if positive else 0
-    column_ends = cells_on_screen(xs, x_range, False)
+    every_column = cell_edges(xs, False) if x_edges is None else np.asarray(x_edges, dtype=np.float64)
+    column_ends = cells_on_screen(xs, x_range, False, every_column)
     row_ends = cells_on_screen(ys[zero:], y_range, log)
     columns = np.arange(*column_ends)
     rows = zero + np.arange(*row_ends)
@@ -321,10 +350,12 @@ def drawn_image(
         return DrawnImage(np.empty(0), np.empty(0), np.empty((0, 0)), decimals)
     # Looked at where the answer lies (a slice, not a copy).
     plane = values[:, column_ends[0] : column_ends[1]]
-    edges = image_blocks(columns.size, width, cell_px)
+    if x_edges is None:
+        edges = image_blocks(columns.size, width, cell_px)
+    else:
+        edges = place_blocks(every_column[column_ends[0] : column_ends[1] + 1], x_range, width, cell_px)
     blocks = [(int(a), int(b)) for a, b in zip(edges[:-1], edges[1:], strict=True) if b > a]
     columned = _pooled_columns(plane, blocks, pooling)
-    every_column = cell_edges(xs, False)
     column_edges = np.array(
         [every_column[columns[a]] for a, _ in blocks] + [every_column[columns[blocks[-1][1] - 1] + 1]]
     )

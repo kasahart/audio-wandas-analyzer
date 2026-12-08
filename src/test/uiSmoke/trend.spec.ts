@@ -97,8 +97,9 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         // Uncalibrated recordings say so on their axis (R4).
         expect(lane.axisNames.y).toBe(STR.axisLevelUncal.replace('{label}', 'dBFS'));
         expect(lane.xTicks.length, 'a date axis has its ticks').toBeGreaterThanOrEqual(2);
-        // From the first name's time to the last one's, as if UTC.
-        expect(lane.range!.x).toEqual([Date.UTC(2026, 2, 1, 12) / 1000, Date.UTC(2026, 2, 5, 12) / 1000]);
+        // From half the usual interval (a day) before the first name's time to as much after the last one's, as if
+        // UTC: the first and last recording's dots are whole, and the band image's columns reach as far.
+        expect(lane.range!.x).toEqual([Date.UTC(2026, 2, 1, 0) / 1000, Date.UTC(2026, 2, 6, 0) / 1000]);
     }
     // Each channel in its own colour, the same in both lanes, as the legend names it (R5).
     const legend = await page.locator('[data-trend-legend] [data-channel]').evaluateAll(items => items.map(item => [item.textContent, getComputedStyle(item).color]));
@@ -146,7 +147,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     }
     await chip.click();
     await expect(notes, 'Fix: src/webview/runtime/entryRuntime.ts narrowed() → trendPanel.ts → summaryHost.ts `only`').toContainText(STR.trendNoteNarrowed.replace('{n}', '5'));
-    await expect.poll(async () => (await seen(page)).lanes[0]?.range?.x[0], { message: 'the excluded recording is not drawn: the axis starts at the next one' }).toBe(Date.UTC(2026, 2, 2, 12) / 1000);
+    await expect.poll(async () => (await seen(page)).lanes[0]?.range?.x[0], { message: 'the excluded recording is not drawn: the axis starts half a day before the next one' }).toBe(Date.UTC(2026, 2, 2, 0) / 1000);
     await expect(state, 'an update is still of the whole folder').toHaveText(STR.trendCurrent.replace('{n}', '6'));
     await chip.click();
     await summary.stop();

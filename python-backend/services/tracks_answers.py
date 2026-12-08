@@ -83,8 +83,9 @@ class SignalData:
 
 @dataclass(frozen=True)
 class ImageData:
-    """One channel's STFT levels layer 1 keeps for a Tracks row's spectrogram lane: every cell (rows of frequency ×
-    columns of frames), never averaged to be drawn."""
+    """One channel's levels layer 1 keeps as an image, every cell, never averaged to be drawn: a Tracks row's STFT
+    levels (rows of frequency × columns of frames), or a trend's band levels (rows of band centres × a column a
+    recording, ``x_kind`` "date": services/summary_trend.py)."""
 
     #: Each frame's centre, s into the file.
     xs: np.ndarray
@@ -100,10 +101,15 @@ class ImageData:
     #: range is decided from: a time window's own STFT is coloured as the whole file's is, so a zoom keeps the
     #: colours. None for a recording that is silent throughout.
     extent: tuple[float, float] | None = None
+    #: "time" (s into the file) or "date" (when each column's recording was made, epoch s).
+    x_kind: str = "time"
+    #: The columns' own edges (one more than the columns) where they are not halfway between neighbouring columns.
+    x_edges: np.ndarray | None = None
 
     @property
     def nbytes(self) -> int:
-        return int(self.xs.nbytes + self.ys.nbytes + self.values.nbytes)
+        edges = 0 if self.x_edges is None else int(self.x_edges.nbytes)
+        return int(self.xs.nbytes + self.ys.nbytes + self.values.nbytes) + edges
 
 
 def level_extent(levels_db: np.ndarray) -> tuple[float, float] | None:

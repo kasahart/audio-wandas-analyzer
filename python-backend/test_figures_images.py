@@ -296,3 +296,42 @@ def test_images_of_one_figure_show_the_same_part_and_share_a_colour_range() -> N
     assert picture["members"]["shown"]["excluded"] == [{"key": "other", "reason": "other-reference"}]
     # The short recording's cells end where its answer does: nothing is drawn past it.
     assert quiet["image"]["columnEdges"][-1] == pytest.approx(0.95)
+
+
+def test_columns_with_their_own_edges_are_pooled_by_place_and_a_blank_stretch_is_never_painted() -> None:
+    """Rule: where an image says its columns' edges (ImageAnswer.x_edges: a trend's recordings, a blank column
+    where none was made), the columns are pooled by their place on screen, so a column wider than a drawn cell is
+    a cell of its own (see docs/display-rules.md R2). Fix: thinning.place_blocks / drawn_image."""
+    # 400 recordings 1 s apart, nothing for 600 s, 400 more: 801 columns, the 401st the blank one.
+    first, second = np.arange(400.0), 1000.0 + np.arange(400.0)
+    xs = np.concatenate((first, [699.5], second))
+    edges = np.concatenate((first - 0.5, [399.5, 999.5], second + 0.5))
+    ys = np.array([100.0, 200.0, 400.0])
+    values = np.full((3, xs.size), -20.0)
+    values[:, 400] = np.nan
+
+    # 140 px for 1400 s: a drawn cell (2 px) is 20 s, so recordings are pooled twenty at a time.
+    column_edges, _rows, cells = drawn_image(
+        xs, ys, values, (-0.5, 1399.5), (80.0, 500.0), 140.0, 60.0, x_edges=edges
+    ).wire_points()
+
+    blank = [at for at, value in enumerate(cells[0]) if value is None]
+    assert len(blank) == 1, "the stretch with no recording is one drawn cell of no value"
+    assert (column_edges[blank[0]], column_edges[blank[0] + 1]) == (399.5, 999.5)
+    assert all(value == -20.0 for at, value in enumerate(cells[0]) if at != blank[0])
+    assert len(cells[0]) <= 2 + 2 * 21, "the recordings are pooled: at most a cell per two pixels"
+    # By index (columns of one width, the rule of every other image) the blank column would be in a block with
+    # recordings, and the block painted over the whole stretch.
+    assert all(
+        value is not None for value in drawn_image(xs, ys, values, (0, 1399), (80, 500), 140, 60).wire_points()[2][0]
+    )
+
+
+def test_a_drawn_level_cell_none_of_whose_answer_cells_has_a_value_has_none_and_silence_is_still_the_floor() -> None:
+    from figures.levels import FLOOR_DB
+    from figures.thinning import _loudest
+
+    nan = float("nan")
+    values = np.array([[nan, nan], [nan, -30.0], [-np.inf, nan], [-np.inf, -np.inf]])
+    pooled = _loudest(values, axis=1)
+    assert np.isnan(pooled[0]) and pooled[1:].tolist() == [-30.0, FLOOR_DB, FLOOR_DB]
