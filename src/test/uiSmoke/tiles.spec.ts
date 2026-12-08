@@ -174,12 +174,17 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         const lastKey = await last.getAttribute('data-key');
         await last.click({ position: { x: 90, y: 50 } });
         const before = (await keysOf()).length;
+        // The button under the tile does what Delete does: the recording goes, the tile beside is picked.
+        await last.locator('[data-action="entry-row-exclude"]').click();
+        await expect(page.locator('.entry-tile').filter({ hasText: 'fan_060' }), 'Rule: under a tile the exclude button takes the recording, as Delete does. Fix: entryRuntime.ts actions entry-row-exclude').toHaveCount(0);
+        expect(await pickedNow(), 'Rule: the exclude button under a tile moves on to a neighbour. Fix: entryRuntime.ts actions entry-row-exclude').toContain('fan_059');
+        await page.locator('.entry-tile.is-picked').click({ position: { x: 90, y: 50 } });
         await page.keyboard.press('Delete');
         await expect(page.locator(`.entry-tile[data-key="${lastKey}"]`)).toHaveCount(0);
         await expect(page.locator('.entry-tile').filter({ hasText: 'fan_060' }), 'Rule: a tile is a recording: Delete takes every row of it, so no tile of its other channel stays. Fix: entryRuntime.ts excludeFocused()').toHaveCount(0);
-        expect((await keysOf()).length).toBe(before - 1);
+        expect((await keysOf()).length, 'two recordings went: one by the button, one by Delete').toBe(before - 2);
         const after = await pickedNow();
-        expect(after, 'Rule: Delete moves on to a neighbour. Fix: entryRuntime.ts excludeFocused()').toContain('fan_059');
+        expect(after, 'Rule: Delete moves on to a neighbour. Fix: entryRuntime.ts excludeFocused()').toContain('fan_058');
 
         await expect(key, 'the colour key is the tiles\': gone with them').toBeVisible();
         await tableButton.click();
@@ -193,7 +198,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await page.keyboard.press('Delete');
         await expect(page.locator(`[data-entry-rows] tr[data-key="${after}"]`)).toHaveCount(0);
         await expect(page.locator('[data-entry-rows] tr.is-focused')).toHaveCount(1);
-        expect(await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'), 'Rule: Delete moves on to the row beside. Fix: entryRuntime.ts excludeFocused()').toContain('fan_058');
+        expect(await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'), 'Rule: Delete moves on to the row beside. Fix: entryRuntime.ts excludeFocused()').toContain('fan_057');
     } finally {
         await tiles.stop();
         await stopFigures();

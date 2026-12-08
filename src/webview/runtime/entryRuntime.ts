@@ -1282,7 +1282,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-row-slot': withKey((key, target) => { popovers.slotMenu = null; renderPopovers(); setSlot(Number(target.getAttribute('data-slot')), key); }),
         'entry-row-memo': withKey(openMemo),
         'entry-memo-close': closeMemo,
-        'entry-row-exclude': withKey(key => { excluded.add(key); rebuild(); }),
+        // Under a tile the button is the tile's, as Delete is: the recording goes (every row of it) and the tile
+        // beside is picked. In the table it takes its own row and leaves the picked row alone.
+        'entry-row-exclude': withKey(key => {
+            if (deps.tileColumns?.() != null) { focus.key = key; excludeFocused(); return; }
+            excluded.add(key); rebuild();
+        }),
         'entry-row-restore': withKey(key => { excluded.delete(key); if (!excluded.size) chosen.mode = 'all'; rebuild(); }),
         'entry-batch': () => openBatch(),
         'entry-batch-go': () => exportBatch(),
