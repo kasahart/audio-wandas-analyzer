@@ -60,6 +60,8 @@ export interface HarmonicsClick {
     /** The line clicked and the frequency of its point read (Hz). */
     readonly line: string;
     readonly x: number;
+    /** The pointer was on the point itself (FigurePick.near), not only over its place across in the plot's empty part. */
+    readonly near: boolean;
     /** The range shown across, and whether its axis is a log axis. */
     readonly range: readonly [number, number];
     readonly log: boolean;
@@ -68,9 +70,11 @@ export interface HarmonicsClick {
 }
 
 /**
- * The harmonic lines after a click on a line's point. A click on the first of the lines shown (on their own line)
- * takes them away. Any other click starts them from the line's peak mark beside the place clicked, and where none is
- * beside it from the place itself. Which mark is beside a click is the screen's, as which button a click is on: the
+ * The harmonic lines after a click on a line's point. A click on the first of the lines shown (on their own line, or
+ * anywhere along its height in the plot's empty part) takes them away. Any other click on a line starts them from
+ * the line's peak mark beside the place clicked, and where none is beside it from the place itself. A click in the
+ * plot's empty part, on no line, starts none: the figure still reads the point under the pointer there, and lines
+ * drawn from it would be of a place the user never pointed at. Which mark is beside a click is the screen's, as which button a click is on: the
  * marks' frequencies are the figure service's, and none is found here.
  */
 export const harmonicsAfterClick = (now: CursorHarmonics | null, click: HarmonicsClick): CursorHarmonics | null => {
@@ -81,7 +85,8 @@ export const harmonicsAfterClick = (now: CursorHarmonics | null, click: Harmonic
         if (!click.log) return Math.abs(one - other) / (high - low);
         return one > 0 && other > 0 && low > 0 ? Math.abs(Math.log(one / other)) / Math.log(high / low) : Infinity;
     };
-    if (now && now.line === click.line && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
+    if (now && (now.line === click.line || !click.near) && apart(click.x, now.at) <= HARMONICS_CLICK_REACH) return null;
+    if (!click.near) return now;
     const beside = click.peaks.reduce<number | null>((best, peak) => (best === null || apart(click.x, peak) < apart(click.x, best) ? peak : best), null);
     return { line: click.line, at: beside !== null && apart(click.x, beside) <= HARMONICS_CLICK_REACH ? beside : click.x };
 };

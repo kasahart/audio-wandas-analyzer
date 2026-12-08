@@ -51,7 +51,7 @@ test('the harmonic lines are declared on the lane of the line they are of, and n
 
 test('a click starts the harmonic lines from the peak mark beside it, else from the place clicked, and a click on their first line takes them away', () => {
     // 0 to 4 kHz shown on a linear axis: a mark is beside a click within 2 % of it (80 Hz).
-    const click = (x: number, more: Partial<HarmonicsClick> = {}): HarmonicsClick => ({ line: 't1:0', x, range: [0, 4000], log: false, peaks: [500, 1000], ...more });
+    const click = (x: number, more: Partial<HarmonicsClick> = {}): HarmonicsClick => ({ line: 't1:0', x, near: true, range: [0, 4000], log: false, peaks: [500, 1000], ...more });
     assert.deepEqual(harmonicsAfterClick(null, click(540)), { line: 't1:0', at: 500 }, 'the mark beside the click, not the bin under the pointer');
     assert.deepEqual(harmonicsAfterClick(null, click(760)), { line: 't1:0', at: 760 }, 'between two marks and beside neither: the place itself');
     assert.deepEqual(harmonicsAfterClick(null, click(940)), { line: 't1:0', at: 1000 }, 'the nearer of two marks');
@@ -61,6 +61,11 @@ test('a click starts the harmonic lines from the peak mark beside it, else from 
     assert.deepEqual(harmonicsAfterClick(shown, click(1010)), { line: 't1:0', at: 1000 }, 'elsewhere on the same line: they start from there');
     assert.deepEqual(harmonicsAfterClick(shown, click(520, { line: 't2:0', peaks: [] })), { line: 't2:0', at: 520 }, 'another line at the same place: that line\'s, not taken away');
     assert.equal(harmonicsAfterClick(shown, click(0)), shown, 'a click at 0 Hz has no multiple: nothing changes');
+    // The plot's empty part: the figure reads the point under the pointer (near false), which the user did not click.
+    const rule = 'Rule: only a click on a line starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts).';
+    assert.equal(harmonicsAfterClick(null, click(540, { near: false })), null, `a click on no line drew harmonic lines. ${rule}`);
+    assert.equal(harmonicsAfterClick(shown, click(1010, { near: false })), shown, `a click on no line moved the harmonic lines. ${rule}`);
+    assert.equal(harmonicsAfterClick(shown, click(520, { near: false, line: 't2:0' })), null, 'anywhere along the height of the first line, whichever line is under the pointer: taken away');
     // Zoomed in to 400 to 600 Hz, 2 % is 4 Hz: 540 Hz is no longer beside the 500 Hz mark.
     assert.deepEqual(harmonicsAfterClick(null, click(540, { range: [400, 600] })), { line: 't1:0', at: 540 });
     // On a log axis the reach is a share of the axis's logarithm: 20 Hz to 20 kHz is three decades, 2 % of them a factor of 1.148.

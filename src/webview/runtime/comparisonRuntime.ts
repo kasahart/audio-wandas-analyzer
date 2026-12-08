@@ -680,10 +680,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (!lane?.range) return;
         const before = spectrumHarmonics;
         spectrumHarmonics = harmonicsAfterClick(before, {
-            line: pick.line, x: pick.point.x, range: lane.range.x, log: lane.xLog,
+            line: pick.line, x: pick.point.x, near: pick.near, range: lane.range.x, log: lane.xLog,
             // The marks shown: one zoomed out of the lane's frame is not drawn, so a click is not beside it.
             peaks: lane.guides.filter(guide => guide.line === pick.line && guide.upPx !== undefined && markShown(guide.upPx, lane.frame)).map(guide => guide.at),
         });
+        // A click that changes nothing (the plot's empty part) asks for no picture, and a double click has nothing to take back.
+        if (spectrumHarmonics === before) return;
         renderOverlaySpectrum();
         return () => { spectrumHarmonics = before; renderOverlaySpectrum(); };
     }

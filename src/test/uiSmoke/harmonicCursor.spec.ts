@@ -5,7 +5,7 @@ import { CURSOR_FIGURE, drawnFigure, laneOf, seenFigure } from './tracksFigures'
 /** The page's stand-in leaves the cursor spectrum's askings to this test, which answers them with lines of known peaks. */
 const TEST_ANSWERS_READS = '<script>window.__uiSmokeTestAnswersReads = true;</script><script';
 
-/** A bin every 10 Hz up to 4 kHz. The first channel has a tone at 500 Hz and one at 1 kHz; any other channel has none. */
+/** A bin every 10 Hz up to 4 kHz. The first channel has a tone at 500 Hz and one at 1 kHz, and a bump at 2.2 kHz the backend names no peak; any other channel has none. */
 const BIN_HZ = 10, BINS = 401;
 
 /** Answers every cursor spectrum request asked so far, as the backend does: a key a channel, and the peaks wandas would find. */
@@ -23,7 +23,7 @@ async function answerSlices(page: Page): Promise<void> {
             const xs = Array.from({ length: bins }, (_, index) => index * step);
             const lines = Array.from({ length: channels }, (_, channelIndex) => {
                 const values = xs.map(() => -80 - channelIndex * 5);
-                if (channelIndex === 0) { values[50] = -20; values[100] = -30; }
+                if (channelIndex === 0) { values[50] = -20; values[100] = -30; values[220] = -40; }
                 return { channelIndex, xs, values, level: { unit: 'FS', ref: 1, label: 'dBFS' }, xLimits: [0, 4000], peaks: channelIndex === 0 ? [50, 100] : [] };
             });
             window.postMessage(win.uiSmokeCursorAnswers(message, lines), '*');
@@ -67,9 +67,21 @@ test('a click on the cursor spectrum draws harmonic lines from the peak beside i
     await clickAt(first.px + 4, first.upPx! + 6);
     await expect.poll(async () => harmonics(await guidesOf(page))).toEqual([]);
 
-    // Where no peak is beside the click, they start from the bin clicked (its multiples past 4 kHz have no line).
-    const free = lane.frame.left + 0.55 * lane.frame.width;
-    await clickAt(free, lane.frame.top + lane.frame.height - 12);
+    // The plot's empty part, far from every point on show (the axis shows −60 to 0 dB: the floor at −80 dB is below it).
+    // The figure reads the point under the pointer there, but no line was clicked, so none is drawn (a click meant for
+    // nothing, or the first press of a drag let go at once).
+    const acrossOf = (hz: number): number => lane.frame.left + lane.frame.width * hz / 4000;
+    const [low, high] = [Math.min(...lane.range!.y), Math.max(...lane.range!.y)];
+    const upOf = (value: number): number => lane.frame.top + lane.frame.height * (high - value) / (high - low);
+    expect(Math.abs(upOf(-20) - first.upPx!), 'the test places a level as the figure does').toBeLessThanOrEqual(1);
+    await clickAt(acrossOf(3000), upOf(-10));
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await drawnFigure(page);
+    expect(harmonics(await guidesOf(page)), 'Rule: only a click on a line starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts) and spectrumPointClicked (runtime/comparisonRuntime.ts).').toEqual([]);
+
+    // On the line where no peak is beside the click (the bump at 2.2 kHz has no mark): they start from the bin clicked
+    // (its multiples past 4 kHz have no line).
+    await clickAt(acrossOf(2200) + 2, upOf(-40) + 3);
     await expect.poll(async () => harmonics(await guidesOf(page)).length).toBe(1);
     const [[id, at]] = harmonics(await guidesOf(page));
     expect(id).toBe('harmonic:1');
