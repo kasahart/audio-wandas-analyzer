@@ -410,6 +410,19 @@
         "ok": false,
         "reason": "Unable to read audio: Error in WAV file. No 'data' chunk marker."
       }
+    },
+    {
+      "command": "summary-start",
+      "response": {
+        "requestId": "summary-start",
+        "buildId": "b1",
+        "total": 2,
+        "done": 0,
+        "failed": 0,
+        "running": true,
+        "stopped": false,
+        "failure": ""
+      }
     }
   ],
   "invalidResponses": [

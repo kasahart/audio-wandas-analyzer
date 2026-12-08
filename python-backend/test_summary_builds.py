@@ -50,7 +50,7 @@ def test_an_update_writes_the_planned_rows_and_the_next_plan_has_nothing_left(tm
     ended = builds.status(started["buildId"])
 
     assert (started["total"], started["running"]) == (4, True)
-    assert (ended["done"], ended["failed"], ended["running"], ended["stopped"], ended["error"]) == (
+    assert (ended["done"], ended["failed"], ended["running"], ended["stopped"], ended["failure"]) == (
         4,
         1,
         False,

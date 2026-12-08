@@ -54,8 +54,9 @@ class Status(TypedDict):
     failed: int
     running: bool
     stopped: bool
-    #: Why the update itself ended early (the table could not be written); "" otherwise.
-    error: str
+    #: Why the update itself ended early (the table could not be written); "" otherwise. Not named ``error``: the
+    #: backend sends a result's keys beside ``requestId``, where ``error`` marks a failed request (issue #937).
+    failure: str
 
 
 def relative_name(name: str) -> str:
@@ -104,7 +105,7 @@ class _Build:
             "running": self.running,
             # A stop that arrives after the last row stopped nothing: nothing is left for the next update.
             "stopped": self.stop.is_set() and self.done < self.total,
-            "error": self.error,
+            "failure": self.error,
         }
 
 
