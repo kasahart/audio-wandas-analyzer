@@ -321,7 +321,8 @@ def _dates_together(plans: list[AnyPlan], across: Ends) -> list[AnyPlan]:
     """The lanes over the recordings' times (a trend's level lines above its heatmaps) show the same part across,
     whatever their kind: the line lanes are ranged together and the image lanes are, and here the two kinds are
     (from the earliest first time to the latest last one), so a point is above the column of its own recording and
-    the one row of date ticks is every lane's. With a part across specified every lane already shows that part."""
+    the one row of date ticks is every lane's. An end across that is specified is already every lane's: only the
+    ends left open are taken of the whole."""
     lines = [
         plan
         for plan in plans
@@ -336,16 +337,18 @@ def _dates_together(plans: list[AnyPlan], across: Ends) -> list[AnyPlan]:
         return plans
     ends = [*(cast(ConfirmedRange, plan.whole).x for plan in lines), *(plan.whole.x for plan in images)]
     whole = (min(low for low, _ in ends), max(high for _, high in ends))
-    free = across == Ends(None, None)
+
+    def shown(own: tuple[float, float]) -> tuple[float, float]:
+        # An end not specified is the whole's (one end alone may be: the other is still every lane's).
+        return (own[0] if across.low is not None else whole[0], own[1] if across.high is not None else whole[1])
+
     together: list[AnyPlan] = []
     for plan in plans:
         if isinstance(plan, LanePlan) and any(plan is line for line in lines):
             at, all_of = cast(ConfirmedRange, plan.range), cast(ConfirmedRange, plan.whole)
-            plan = replace(plan, range=replace(at, x=whole) if free else at, whole=replace(all_of, x=whole))
+            plan = replace(plan, range=replace(at, x=shown(at.x)), whole=replace(all_of, x=whole))
         elif isinstance(plan, ImagePlan) and any(plan is image for image in images):
-            plan = replace(
-                plan, range=replace(plan.range, x=whole) if free else plan.range, whole=replace(plan.whole, x=whole)
-            )
+            plan = replace(plan, range=replace(plan.range, x=shown(plan.range.x)), whole=replace(plan.whole, x=whole))
         together.append(plan)
     return together
 
