@@ -363,3 +363,24 @@ def test_a_cell_read_again_by_name_is_the_column_it_was_read_in_where_several_co
     assert read(None) == (0, -10.0) and read(3) == (0, -10.0)
     # Zoomed to the third alone (the first of that time is off screen): still read, as itself.
     assert read(2, (2.0, 6.0)) == (2, -30.0)
+
+
+def test_a_step_across_passes_a_blank_column_of_an_image_that_says_its_columns_edges() -> None:
+    """Rule: ← / → go to the next recording, not into the stretch with none (see docs/display-rules.md: 列の縁を
+    答えが自分で持つ熱図). Fix: pick.pick_cell (CellStepAsk)."""
+    from figures.pick import CellStepAsk, pick_cell
+
+    xs = np.array([0.0, 20.0, 40.0])
+    edges = np.array([-5.0, 5.0, 35.0, 45.0])
+    ys = np.array([100.0, 200.0])
+    nan = float("nan")
+    values = np.array([[-10.0, nan, -30.0]] * 2)
+
+    def step(column: int, columns: int) -> tuple[str, int | None]:
+        got = pick_cell(
+            xs, ys, values, CellStepAsk(column, 0, columns, 0), (-5.0, 45.0), (80.0, 250.0), True, True, edges
+        )
+        return got.status, got.cell.column if got.cell else None
+
+    assert step(0, 1) == ("point", 2) and step(2, -1) == ("point", 0)
+    assert step(2, 1) == ("outside", None) and step(0, -1) == ("outside", None)

@@ -2,7 +2,9 @@
  * The trend view's lanes: the levels of a folder's recordings over the time each was made, a lane per weighting and
  * level identity (unit, reference and whether calibrated: two of them never share an axis) and a line per channel. It decides nothing of what is drawn: the lines are kept by the backend under their keys
  * (python-backend/services/summary_trend.py) and the figure service draws and reads them. The screen's alone: where
- * the Figure is put, how high a lane is, and the names.
+ * the Figure is put, how high a lane is, and the names. Under the level lanes, a lane per kept image: one channel's
+ * 1/3-octave band levels, a column a recording (where a column is, and that a stretch with no recording is not
+ * painted, is the backend's: summary_trend.recording_columns).
  */
 import type { FigureAnswers } from '../answers/figureRequests';
 import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
@@ -18,6 +20,21 @@ export interface TrendLine {
     calibrated: boolean;
     count: number;
 }
+
+/** A band image of the trend as the summary says it: its key where it can be drawn. */
+export interface TrendImage {
+    key?: string;
+    channel: number;
+    bands: number;
+    unit: string;
+    ref: number;
+    label: string;
+    calibrated: boolean;
+    count: number;
+}
+
+/** The images with a key, in the order they came: each is a lane of its own (its id: its key). */
+export const trendImages = (images: readonly TrendImage[]): Array<TrendImage & { key: string }> => images.flatMap(image => (image.key === undefined ? [] : [{ ...image, key: image.key }]));
 
 /** A lane of the trend: the lines of one weighting and level identity, which may share an axis. */
 export interface TrendLane {
@@ -51,10 +68,16 @@ export function trendLanes(lines: readonly TrendLine[]): TrendLane[] {
  * answer. Each lane is on a value axis of its own (`axis: 'own'`): the figure service would otherwise match all the
  * lanes as one group, keep one level identity and leave the others' lines out.
  */
-export function trendSpec(lanes: readonly TrendLane[]): FigureSpec {
+export function trendSpec(lanes: readonly TrendLane[], images: ReadonlyArray<TrendImage & { key: string }> = []): FigureSpec {
     return {
-        lanes: lanes.map(lane => ({ id: lane.id, kind: 'lines' as const, axis: 'own' as const, lines: lane.lines.map(line => ({ id: line.key, of: { key: line.key } })) })),
-        keys: lanes.flatMap(lane => lane.lines.map(line => ({ key: line.key, state: 'usable' as const, version: line.key, calibrated: line.calibrated }))),
+        lanes: [
+            ...lanes.map(lane => ({ id: lane.id, kind: 'lines' as const, axis: 'own' as const, lines: lane.lines.map(line => ({ id: line.key, of: { key: line.key } })) })),
+            ...images.map(image => ({ id: image.key, kind: 'image' as const, lines: [{ id: image.key, of: { key: image.key } }] })),
+        ],
+        keys: [
+            ...lanes.flatMap(lane => lane.lines.map(line => ({ key: line.key, state: 'usable' as const, version: line.key, calibrated: line.calibrated }))),
+            ...images.map(image => ({ key: image.key, state: 'usable' as const, version: image.key, calibrated: image.calibrated })),
+        ],
     };
 }
 
@@ -70,14 +93,16 @@ export interface TrendFigureDeps {
     /** A line's name as the screen writes it ("LAeq ch1"). */
     lineName(line: TrendLine): string;
     /** How a line is drawn: the screen's legend shows the same (a channel's own, shared/gui/trendChannelStyle.ts; R5). */
-    lineMark(line: TrendLine): TrendLineMark;
+    lineMark(of: { channel: number }): TrendLineMark;
     /** A lane's name in its corner ("LAeq"). */
     laneName(lane: TrendLane): string;
+    /** A band image's name, in its lane's corner and in the readout ("1/3 oct ch1"). */
+    imageName(image: TrendImage): string;
 }
 
 export interface TrendFigure {
-    /** Shows `lines` in a Figure `width` wide, each lane `lane` high (CSS px); no lane at all hides it. */
-    show(lines: readonly TrendLine[], width: number, lane: number): void;
+    /** Shows `lines` and, under them, `images` in a Figure `width` wide, each lane `lane` high (CSS px); no lane at all hides it. */
+    show(lines: readonly TrendLine[], images: readonly TrendImage[], width: number, lane: number): void;
     /** The room across changed: the Figure shown is made `width` wide, its lanes as high as they were. */
     widen(width: number): void;
     /** Paints the Figure shown once more, asking for nothing: its lines' marks changed (the theme's colours). */
@@ -103,7 +128,7 @@ export const trendHeight = (lanes: number, lane: number): number => AROUND + lan
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
     let figure: Figure | null = null;
     let view: FigureView | null = null;
-    let shown: { spec: FigureSpec; names: Map<string, string>; marks: Map<string, TrendLine>; lanes: Map<string, string>; width: number; height: number } | null = null;
+    let shown: { spec: FigureSpec; names: Map<string, string>; marks: Map<string, { channel: number }>; lanes: Map<string, string>; width: number; height: number } | null = null;
     const leave = (): void => {
         figure?.dispose();
         figure = null;
@@ -112,10 +137,11 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
         deps.host.hidden = true;
     };
     return {
-        show(lines, width, lane) {
+        show(lines, images, width, lane) {
             const lanes = trendLanes(lines);
-            if (!lanes.length) { leave(); return; }
-            const height = trendHeight(lanes.length, lane);
+            const pictures = trendImages(images);
+            if (!lanes.length && !pictures.length) { leave(); return; }
+            const height = trendHeight(lanes.length + pictures.length, lane);
             deps.host.hidden = false;
             if (!figure) {
                 figure = createFigure({
@@ -131,13 +157,16 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                     },
                     lineLabel: line => shown?.names.get(line.id) ?? line.id,
                     laneTitle: id => shown?.lanes.get(id),
+                    // An image lane's name in its corner (the Figure writes an image lane's label there).
+                    laneLabel: id => shown?.lanes.get(id) ?? id,
+                    imagePalette: 'viridis',
                 });
                 figure.on('view', next => { view = next; if (shown) figure?.show(shown.spec, view); });
             } else figure.resize(width, height);
-            const spec = trendSpec(lanes);
+            const spec = trendSpec(lanes, pictures);
             // Other lines (another folder's, or after an update): the zoom was of the old ones.
             if (shown && JSON.stringify(shown.spec.lanes.map(item => item.id)) !== JSON.stringify(spec.lanes.map(item => item.id))) view = null;
-            shown = { spec, names: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const))), marks: new Map(lanes.flatMap(item => item.lines.map(line => [line.key, line] as const))), lanes: new Map(lanes.map(item => [item.id, deps.laneName(item)] as const)), width, height };
+            shown = { spec, names: new Map([...lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const)), ...pictures.map(image => [image.key, deps.imageName(image)] as const)]), marks: new Map<string, { channel: number }>([...lanes.flatMap(item => item.lines.map(line => [line.key, line] as const)), ...pictures.map(image => [image.key, image] as const)]), lanes: new Map([...lanes.map(item => [item.id, deps.laneName(item)] as const), ...pictures.map(image => [image.key, deps.imageName(image)] as const)]), width, height };
             figure.show(spec, view);
         },
         repaint() {

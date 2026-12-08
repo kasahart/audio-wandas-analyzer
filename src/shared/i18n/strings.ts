@@ -752,6 +752,7 @@ export interface UiStrings {
     trendOpen: string;
     hintTrend: string;
     trendLabel: string;
+    trendBandsName: string;
     trendUpdate: string;
     hintTrendUpdate: string;
     trendStop: string;
@@ -1655,6 +1656,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendOpen: 'Trend',
         hintTrend: 'The levels of the folder\'s recordings over the time each was made (VS Code)',
         trendLabel: 'Levels over recording time',
+        trendBandsName: '1/{n} oct ch{channel}',
         trendUpdate: 'Update summary',
         hintTrendUpdate: 'Reads the recordings not summarized yet and keeps each one\'s levels',
         trendStop: 'Stop',
@@ -2554,6 +2556,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendOpen: '推移',
         hintTrend: 'フォルダの録音のレベルを、録音した時刻の順に並べます (VS Code)',
         trendLabel: '録音時刻ごとのレベル',
+        trendBandsName: '1/{n} オクターブ ch{channel}',
         trendUpdate: '要約を更新',
         hintTrendUpdate: 'まだ要約していない録音を読み、録音ごとのレベルを保存します',
         trendStop: '止める',

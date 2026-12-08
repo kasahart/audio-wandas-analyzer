@@ -13,7 +13,7 @@ import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultM
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
-import { createTrendFigure, trendLanes, type TrendLine } from '../screens/trendFigure';
+import { createTrendFigure, trendLanes, type TrendImage, type TrendLine } from '../screens/trendFigure';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;
@@ -127,6 +127,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         // A channel has its own colour and line in every lane (R5: a recording without a role has its own; here a line is a channel).
         lineMark: line => trendChannelStyle(line.channel),
         laneName: lane => `L${lane.weighting}eq`,
+        imageName: image => strings.trendBandsName.replace('{n}', String(image.bands)).replace('{channel}', String(image.channel + 1)),
     });
 
     const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
@@ -154,8 +155,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         stop.hidden = !updating || starting;
     };
     const width = (): number => Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH);
-    const draw = (lines: readonly TrendLine[]): void => {
-        figure.show(lines, width(), LANE_PX);
+    const draw = (lines: readonly TrendLine[], images: readonly TrendImage[]): void => {
+        figure.show(lines, images, width(), LANE_PX);
         // The Figure's place was hidden until now: the width was the box's, its padding included. Shown, it has its own.
         figure.widen(width());
     };
@@ -183,7 +184,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         empty.hidden = drawn;
         empty.textContent = drawn ? '' : trend.rows === 0 ? strings.trendNoSummary : strings.trendNoLine;
         showLegend(trend.lines);
-        draw(trend.lines);
+        draw(trend.lines, trend.images);
     };
 
     /** One reading at a time: a change told while one is under way (a bulk calibration tells one per recording) is read once, after it. */

@@ -348,7 +348,7 @@ def pick_cell(
     - a pointer reads the answer cell whose edges hold its place (``cell_index``; outside the range, or past the
       outer edges: ``outside``); a cell with no value is ``no-value``;
     - a step moves ``columns`` across and ``rows`` up from a cell, to a cell whose place is inside the range
-      (``outside`` past it);
+      (``outside`` past it); where the columns say their own edges, a step across passes the columns of no value;
     - a name reads the cell at exactly that column's and row's place, or ``no-point``.
     """
     xs = np.asarray(xs, dtype=np.float64)
@@ -379,6 +379,13 @@ def pick_cell(
         return _cell(xs, ys, values, column, int(placed[at]))
     if isinstance(ask, CellStepAsk):
         column, row = ask.column + ask.columns, ask.row + ask.rows
+        if x_edges is not None and ask.columns:
+            # Columns that say their own edges: a column with no answer in this row (a stretch with no recording, or
+            # a recording that has no such band) is no place to step to, so the step goes on past it, as a line's
+            # step passes its points of no value.
+            way = 1 if ask.columns > 0 else -1
+            while inside(column, row) and bool(np.isnan(values[row, column])):
+                column += way
         return _cell(xs, ys, values, column, row) if inside(column, row) else CellPick("outside")
     columns, rows = np.flatnonzero(xs == ask.x), np.flatnonzero(ys == ask.y)
     if not columns.size or not rows.size:
