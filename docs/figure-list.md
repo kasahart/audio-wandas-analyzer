@@ -20,6 +20,7 @@
 | 入口の分布図（表の CSV の数の列を、群ごとの段に数える） | `screens/distributionFigure.ts`（`bins` の段） | 同じファイル |
 | Tracks のカーソルスペクトル（カーソルの時刻のスペクトル。単位や基準が違う録音は段を分ける）とその CSV | `charts/cursorSpectrum.ts` | `screens/tracksFigure.ts` |
 | Tracks のペアの図（基準のチャンネルから各チャンネルへの利得、位相、コヒーレンスの 3 段）。CSV の書き出しは無い（Tracks の CSV はカーソルスペクトルのもの） | `charts/pairSpectrum.ts` | `screens/tracksFigure.ts` |
+| 入口のタイル（表の録音を小さいスペクトログラムで並べる。1 録音が 1 つの Figure。画面に見えているタイルだけを描き、色の範囲は見えているタイルで 1 つ。時間の軸とカラーバーは持たず、周波数の軸は段の左端のタイルだけが描く） | `screens/tileFigure.ts`（`image` の段） | 同じファイル、`runtime/tilePanel.ts` |
 | Tracks の録音の行（チャンネルごとに波形とスペクトログラム、カラーバー。1 チャンネルが 1 つの Figure） | `charts/trackRow.ts` | `screens/trackRowFigure.ts`、`trackRows.ts`、`trackRowsScreen.ts` |
 
 ## 書き出すファイル

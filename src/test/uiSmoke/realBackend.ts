@@ -5,6 +5,8 @@ import type { PythonInvocation } from '../../extension/pythonInterpreter';
 import { testPython } from '../helpers/python';
 import type { SummaryCommand } from '../../shared/protocol/backendProtocol';
 import type { SummaryRequestMessage } from '../../shared/protocol/summaryMessages';
+import { TileHost } from '../../extension/tileHost';
+import type { TileRequestMessage } from '../../shared/protocol/tileMessages';
 import { SummaryHost } from '../../extension/summaryHost';
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
@@ -204,4 +206,34 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
     };
     const running = poll();
     return { asked, stop: async () => { stopped = true; await running; await host.dispose().catch(() => undefined); } };
+}
+
+/**
+ * Answers the page's `tile` messages (the folder table's tile view) as the VS Code version does: its own TileHost
+ * (extension/tileHost.ts) over `backend`, for the files given. `asked` lists the recordings it asked the backend
+ * for, in order; `stop` ends it.
+ */
+export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string }): { asked: string[]; stop(): Promise<void> } {
+    const asked: string[] = [];
+    const host = new TileHost({
+        backend: { requestTileAnswers: ((filePath: string, payload: Record<string, unknown>) => { asked.push(filePath); return backend.request({ cmd: 'tile-answers', filePath, ...Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)) }); }) as never },
+        files: () => of.files, calibration: () => undefined, stftOptions: () => undefined, words: () => ({ notListed: of.notListed }),
+    });
+    let seen = 0;
+    let stopped = false;
+    const poll = async (): Promise<void> => {
+        while (!stopped && !page.isClosed()) {
+            const posted = await page.evaluate(from => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages.slice(from), seen).catch(() => [] as Posted[]);
+            seen += posted.length;
+            for (const message of posted) {
+                if (message.type !== 'tile') continue;
+                const request = message as unknown as TileRequestMessage;
+                const reply = await host.handle(request).then(value => ({ type: 'tile-result', requestId: request.requestId, value }), (error: unknown) => ({ type: 'tile-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error) }));
+                if (!stopped) await page.evaluate(data => window.postMessage(data, '*'), reply).catch(() => undefined);
+            }
+            await new Promise(resolve => setTimeout(resolve, 30));
+        }
+    };
+    const running = poll();
+    return { asked, stop: async () => { stopped = true; await running; } };
 }

@@ -51,6 +51,7 @@ def test_a_recording_that_is_no_track_is_answered_through_the_command(service: A
     answers = dict(dispatch(validate_request(command), service))
     assert result_violation("tile-answers", {"requestId": "r", **answers}) is None
     assert (answers["channelIndex"], answers["channelCount"]) == (1, 2)
+    assert answers["calibrated"] is False
     assert isinstance(STORE.get(str(answers["image"])), ImageData)
     assert EXTENTS.has(str(answers["imageExtent"]))
 
@@ -68,6 +69,8 @@ def test_few_cells_are_kept_cell_for_cell_and_the_extent_is_the_whole_stfts(
     np.testing.assert_array_equal(image.ys, freqs)
     assert image.extent == level_extent(levels)
     assert image.x_limits == (0.0, answers["durationSeconds"]) and image.y_limits == (0.0, float(freqs[-1]))
+    # The answer says the picture's frequency axis: tiles of other sample rates are shown over one range by it.
+    assert (answers["frequencyLowHz"], answers["frequencyHighHz"]) == (0.0, float(freqs[-1]))
 
 
 def test_more_cells_are_thinned_to_the_loudest_of_each_block() -> None:

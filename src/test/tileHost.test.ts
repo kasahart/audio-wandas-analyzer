@@ -11,7 +11,7 @@ const FIX = 'Fix: src/extension/tileHost.ts';
 const FOLDER = path.resolve('/data/fans');
 const LISTED = [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'b.wav')];
 const ANSWER = {
-    filePath: LISTED[0], channelIndex: 0, channelCount: 1, level: { unit: 'Pa', ref: 2e-5, label: 'dB SPL' }, unit: 'Pa',
+    filePath: LISTED[0], channelIndex: 0, channelCount: 1, level: { unit: 'Pa', ref: 2e-5, label: 'dB SPL' }, unit: 'Pa', calibrated: true,
     image: 'k', imageExtent: 'e', sampleRateHz: 16000, durationSeconds: 10, windowSize: 1024, hopSize: 512,
     calibrationSignature: 'c', sourceVersion: 'v', stftSignature: '1024/512/hann',
 };
