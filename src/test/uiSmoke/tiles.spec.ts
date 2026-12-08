@@ -127,7 +127,14 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         // without the picture being drawn anew.
         await expect(third.locator('[data-tile-tools] button')).toHaveCount(4);
         await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button')).toHaveCount(0);
-        // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way.
+        // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way, and a press on a
+        // picture leaves the keyboard with the list (not with that picture's canvas, from where Tab would pass by the
+        // tools of a tile picked before it).
+        expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-entry-tiles')), 'Rule: a press on a tile\'s picture leaves the focus on the tiles\' list. Fix: tilePanel.ts onPress()').toBe(true);
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Tab');
+        expect(await page.evaluate(() => document.activeElement?.closest('.entry-tile')?.getAttribute('data-key')), 'Rule: Tab from the tiles\' list reaches the picked tile\'s tools. Fix: tilePanel.ts onPress()').toBe(order[1]);
+        await third.click({ position: { x: 90, y: 50 } });
         await page.keyboard.press('Tab');
         expect(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'Rule: a tile\'s picture is no Tab stop (FigureOptions.keys false). Fix: figure.ts canvas.tabIndex').toBe('entry-row-play');
         await third.click({ position: { x: 90, y: 50 } });

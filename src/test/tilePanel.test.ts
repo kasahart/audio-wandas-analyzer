@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TILE, tileFollow, tileLayout, tilePlace, tileWindow } from '../webview/runtime/tilePanel';
+import { neighbourOf } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tilePanel.ts';
@@ -57,4 +58,14 @@ test('a tile is an image lane of its kept picture that shares its colour range w
 test('every tile is shown over the screen\'s one frequency range, so a row\'s one axis is true of all its tiles', () => {
     assert.equal(tileView({ key: 'a', calibrated: false, scaleWith: [], frequency: null }), null);
     assert.deepEqual(tileView({ key: 'a', calibrated: false, scaleWith: [], frequency: [0, 24000] }), { lanes: [{ lane: 'tile', y: [0, 24000] }] }, 'Fix: src/webview/screens/tileFigure.ts tileView');
+});
+
+test('Delete in the tile view picks the tile beside, not a row of another channel listed later', () => {
+    // Rows sorted by a value: [A#1, B#1, C#1, B#2, D#1] → tiles [A#1, B#1, C#1, D#1].
+    const tiles = ['A#1', 'B#1', 'C#1', 'D#1'].map(key => ({ key }));
+    const hint = 'Rule: after Delete the pick moves to the next tile shown, at the end to the one before. Fix: entryRuntime.ts neighbourOf() / excludeFocused()';
+    assert.equal(neighbourOf(tiles, 2, new Set(['C#1'])), 'D#1', hint);
+    assert.equal(neighbourOf(tiles, 3, new Set(['D#1'])), 'C#1', hint);
+    assert.equal(neighbourOf(tiles, 1, new Set(['B#1', 'B#2'])), 'C#1', hint);
+    assert.equal(neighbourOf([{ key: 'A#1' }], 0, new Set(['A#1'])), null, hint);
 });

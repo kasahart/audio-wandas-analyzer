@@ -87,6 +87,16 @@ export interface CompareData {
 }
 
 /**
+ * What is picked after the entry at `at` goes: the next listed one that stays, at the end the one before. `listed` is
+ * what the view shows (tiles, or the table's rows), so the pick moves to what is beside on screen.
+ */
+export function neighbourOf(listed: readonly { key: string }[], at: number, gone: ReadonlySet<string>): string | null {
+    if (at < 0) return null;
+    const stays = (entry: { key: string }): boolean => !gone.has(entry.key);
+    return (listed.slice(at + 1).find(stays) ?? listed.slice(0, at).reverse().find(stays))?.key ?? null;
+}
+
+/**
  * A table row as a tile of the tile view (tilePanel.ts): its recording and channel (from 0), its caption's words, the
  * slot it is in (-1: none) and its memo. (Its tools are asked for apart, for the picked tile alone: tileTools.)
  */
@@ -1004,11 +1014,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const index = shownRows.findIndex(row => row.key === focus.key);
         if (index < 0) return;
         const file = shownRows[index].filePath;
-        const going = deps.tileColumns?.() != null ? shownRows.filter(row => row.filePath === file) : [shownRows[index]];
+        const inTiles = deps.tileColumns?.() != null;
+        const going = inTiles ? shownRows.filter(row => row.filePath === file) : [shownRows[index]];
         const gone = new Set(going.map(row => row.key));
-        const next = shownRows.slice(index + 1).find(row => !gone.has(row.key)) ?? shownRows.slice(0, index).reverse().find(row => !gone.has(row.key));
+        // The neighbour is the next of what is shown: a tile in the tile view (a recording's other channel may be
+        // listed far from its tile when the rows are sorted by a value), a row in the table.
+        const listed: { key: string; filePath: string }[] = inTiles ? tileRows().tiles : shownRows;
+        const next = neighbourOf(listed, inTiles ? listed.findIndex(tile => tile.filePath === file) : index, gone);
         for (const key of gone) excluded.add(key);
-        focus.key = next?.key ?? null;
+        focus.key = next;
         rebuild();
     }
     function moveFocus(step: number): void {
