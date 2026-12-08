@@ -1604,7 +1604,7 @@ DEFINITIONS: dict[str, Schema] = {
             },
         },
     },
-    # browser_service.browser_limits(); bounded so a skewed Worker cannot disable the host's pre-checks.
+    # browser_service.browser_limits(), which the page reads from its bundle (generated/browserLimits.ts, #884).
     "BrowserLimits": {
         "type": "object",
         # The host's file and export pre-checks read these four; the rest are published for the README.

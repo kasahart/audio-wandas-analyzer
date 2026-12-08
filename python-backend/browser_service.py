@@ -23,8 +23,9 @@ from services.live_answers import LIVE_HELD_SECONDS, keep_live, let_go
 from transport.command_dispatch import dispatch, validate_request
 
 MIB = 1024 * 1024
-# Browser session limits. This module is the single source; browser_limits() hands the
-# user-facing subset to the TypeScript host so its pre-checks and the README agree.
+# Browser session limits. This module is the single source; browser_limits() names the user-facing subset, which
+# scripts/check-single-sources.mjs writes into the page's bundle (browserLimits.ts) and the README, so the page's
+# pre-checks need no running Python (#884). Keep it one dict literal of "key": CONSTANT lines: that script reads it.
 # About the largest 16-bit PCM file whose load and default STFT fit the estimate below on their own
 # (about 7 min of 48 kHz stereo).
 MAX_INPUT_BYTES = 80 * MIB
@@ -287,11 +288,6 @@ def load_source(source_id: str, payload: bytes | bytearray | memoryview) -> str:
         return json.dumps(_service().engine.load(source_id, bytes(payload)))
     except sf.LibsndfileError as error:
         raise UnreadableFileError("Unable to read audio: invalid or unsupported data") from error
-
-
-@_json_reply
-def browser_limits_json() -> str:
-    return json.dumps(browser_limits())
 
 
 @_json_reply

@@ -77,7 +77,7 @@ async function initialize() {
     }
     // perf.py logs by default; a Worker has no one reading stderr, so it is silenced before the import.
     pyodide.runPython('import os; os.environ.setdefault("AWA_PERF_LOG", "0")');
-    pyodide.runPython('from browser_service import browser_limits_json, load_source, release_source, prepare_export_json, dispatch_json');
+    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, dispatch_json');
     downloads.clear();
     // Files from an earlier lock are dropped so the cache holds one runtime.
     const current = new Set(lock.assets.map(cacheKey));
@@ -106,10 +106,6 @@ self.onmessage = ({ data }) => {
                 const prepare = pyodide.globals.get('prepare_export_json');
                 try { output = prepare(JSON.stringify(data.commands)); }
                 finally { prepare.destroy(); }
-            } else if (data.cmd === 'limits') {
-                const limits = pyodide.globals.get('browser_limits_json');
-                try { output = limits(); }
-                finally { limits.destroy(); }
             } else if (data.cmd === 'unload') {
                 const release = pyodide.globals.get('release_source');
                 try { output = release(data.filePath); }

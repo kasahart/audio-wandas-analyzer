@@ -1,3 +1,4 @@
+import { BROWSER_LIMITS } from '../shared/protocol/generated/browserLimits';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -105,6 +106,7 @@ test('error payloads, notifications and Worker limits come from the schema', () 
     assert.equal(schemaViolation('BrowserLimits', { ...limits, maxSources: 0 }), 'maxSources');
     assert.equal(schemaViolation('BrowserLimits', { ...limits, maxExportBytes: 2 ** 53 }), 'maxExportBytes');
     assert.equal(schemaViolation('BrowserLimits', { ...limits, maxChannels: 0 }), 'maxChannels');
+    assert.equal(schemaViolation('BrowserLimits', BROWSER_LIMITS), null, 'Fix: node scripts/check-single-sources.mjs --write');
 });
 
 test('undefined properties count as absent, as after JSON serialization', () => {
