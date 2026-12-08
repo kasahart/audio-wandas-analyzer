@@ -679,11 +679,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.id === pick.lane);
         if (!lane?.range) return;
         const before = spectrumHarmonics;
+        const marks = lane.guides.flatMap(guide => (guide.line !== undefined && guide.upPx !== undefined && markShown(guide.upPx, lane.frame) ? [{ line: guide.line, at: guide.at }] : []));
         spectrumHarmonics = harmonicsAfterClick(before, {
-            line: pick.line, x: pick.point.x, range: lane.range.x, log: lane.xLog,
+            line: pick.line, x: pick.point.x, near: pick.near, lane: lane.lines.map(line => line.id), range: lane.range.x, log: lane.xLog,
             // The marks shown: one zoomed out of the lane's frame is not drawn, so a click is not beside it.
-            peaks: lane.guides.filter(guide => guide.line === pick.line && guide.upPx !== undefined && markShown(guide.upPx, lane.frame)).map(guide => guide.at),
+            peaks: marks.filter(mark => mark.line === pick.line).map(mark => mark.at),
+            marks,
         });
+        // A click that changes nothing (the plot's empty part) asks for no picture, and a double click has nothing to take back.
+        if (spectrumHarmonics === before) return;
         renderOverlaySpectrum();
         return () => { spectrumHarmonics = before; renderOverlaySpectrum(); };
     }
@@ -1330,7 +1334,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
         if (trackId) playback.toggle(trackId);
     }
+    /** Set once the trend view exists (below): the folder table tells it when its filters leave other files. */
+    let trendNarrowed: (() => void) | undefined;
     const entryScreen = createEntryScreen({
+        // Not in the Web version, which has no trend view: the table then never works its narrowing out.
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.() }),
         document,
         figures,
         window,
@@ -1412,9 +1420,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
     const trendPanel = trendScreen && !browserHost
-        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message) })
+        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed() })
         : undefined;
     if (trendPanel) {
+        trendNarrowed = () => trendPanel.narrowedChanged();
         messaging.onMessage(message => {
             if (message.type === 'summary-result') trendPanel.receive(message);
             // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.

@@ -9,7 +9,7 @@
  */
 import { fillTemplate, rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
+import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
@@ -30,6 +30,8 @@ export interface TrendPanelDeps {
     strings: UiStrings;
     figures: FigureAnswers;
     post(message: SummaryRequestMessage): void;
+    /** The files, and their channels where not all, the folder table is narrowed to (its filters and exclusions), or null for all: the trend is of these. */
+    narrowed?(): SummaryNarrowing[] | null;
 }
 
 export interface TrendPanel {
@@ -42,6 +44,8 @@ export interface TrendPanel {
     refresh(reset?: boolean): void;
     /** The theme went light or dark (the own colours were switched): the legend and the lines take the new ones, nothing is read. */
     themeChanged(): void;
+    /** The folder table is narrowed to other files: an open view reads the trend of those (no recording is read). */
+    narrowedChanged(): void;
     isOpen(): boolean;
     inspect(): { state: string; notes: string; empty: string; updating: boolean; figure: FigureInspection | null };
     dispose(): void;
@@ -66,13 +70,15 @@ export function planText(strings: UiStrings, plan: SummaryPlanResult): string {
 }
 
 /** What the trend leaves out or reads specially, a line each, and how the first names' times were read. */
-export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent: number): string {
+export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent: number, narrowed: number | null = null): string {
     const single = trend.lines.filter(line => line.key === undefined).length;
     const counts: Array<[string, number]> = [
         [strings.trendNoteUntimed, trend.untimed], [strings.trendNoteSilent, trend.silent], [strings.trendNoteFailed, trend.failed], [strings.trendNoteSourceChanged, trend.sourceChanged],
         [strings.trendNoteInvalid, trend.invalid], [strings.trendNoteSingle, single], [strings.trendNoteAbsent, absent],
     ];
-    const left = counts.filter(([, count]) => count > 0).map(([words, count]) => fillTemplate(words, { n: count })).join(' · ');
+    // First, and at 0 too: what is drawn is not the whole folder.
+    const only = narrowed === null ? [] : [fillTemplate(strings.trendNoteNarrowed, { n: narrowed })];
+    const left = [...only, ...counts.filter(([, count]) => count > 0).map(([words, count]) => fillTemplate(words, { n: count }))].join(' · ');
     const examples = trend.examples.map(example => fillTemplate(strings.trendExample, { name: example.path, time: example.time }));
     return [left, ...examples].filter(Boolean).join('\n');
 }
@@ -128,7 +134,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const ask = <K extends SummaryOp>(op: K): Promise<SummaryValues[K]> => new Promise<SummaryValues[K]>((resolve, reject) => {
         const requestId = `summary-${++asked}`;
         waiting.set(requestId, { resolve: value => resolve(value as SummaryValues[K]), reject });
-        deps.post({ type: 'summary', requestId, op });
+        const only = op === 'trend' ? deps.narrowed?.() : null;
+        deps.post({ type: 'summary', requestId, op, ...(only ? { only } : {}) });
     });
 
     let open = false;
@@ -164,12 +171,14 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const read = async (keep = false): Promise<void> => {
         const mine = ++reading;
         if (!keep) say(strings.trendReading);
+        // Asked for with the trend: the count said is of the files this trend was narrowed to.
+        const narrowed = deps.narrowed?.()?.length ?? null;
         const [plan, trend] = await Promise.all([ask('plan'), ask('trend')]);
         if (mine !== reading || !open) return;
         // While an update runs the state line is its progress (the view opened again during one).
         if (!keep && !updating) say(planText(strings, plan));
         update.disabled = plan.new + plan.changed === 0;
-        notes.textContent = trendNotes(strings, trend, plan.absent);
+        notes.textContent = trendNotes(strings, trend, plan.absent, narrowed);
         const drawn = trendLanes(trend.lines).length > 0;
         empty.hidden = drawn;
         empty.textContent = drawn ? '' : trend.rows === 0 ? strings.trendNoSummary : strings.trendNoLine;
@@ -179,9 +188,15 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
 
     /** One reading at a time: a change told while one is under way (a bulk calibration tells one per recording) is read once, after it. */
     let busy = false;
-    let again: { keep: boolean } | null = null;
-    const reread = (keep = false): void => {
-        if (busy) { again = { keep: keep || (again?.keep ?? false) }; return; }
+    let again: { keep: boolean; beside: boolean } | null = null;
+    const reread = (keep = false, beside = false): void => {
+        // `beside`: a reading that only follows the table's narrowing has no say on the state line: not of a reading
+        // already waiting, nor of one asked for after it (another folder's first reading must still write its count).
+        if (busy) {
+            if (beside) again ??= { keep, beside };
+            else again = { keep: keep || (!!again && !again.beside && again.keep), beside: false };
+            return;
+        }
         busy = true;
         void read(keep).catch(fail).finally(() => {
             busy = false;
@@ -262,8 +277,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         refresh(reset = false) {
             if (!open) return;
             if (reset) {
-                // Another folder's lines and counts are not this one's: off at once, whatever comes next.
+                // Another folder's lines and counts are not this one's: off at once, whatever comes next; a reading
+                // waiting for the last folder (its update's last word kept) is not this folder's either.
                 reading++;
+                again = null;
                 figure.hide();
                 showLegend([]);
                 notes.textContent = '';
@@ -271,6 +288,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 update.disabled = false;
             }
             if (!updating) reread();
+        },
+        narrowedChanged() {
+            // During an update the table is read when it ends, narrowed as the table is then.
+            if (open && !updating) reread(true, true);
         },
         themeChanged() {
             showLegend(legendOf);

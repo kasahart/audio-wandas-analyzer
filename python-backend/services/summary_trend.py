@@ -5,6 +5,10 @@ Behind the ``summary-trend`` command. A line is one channel's recordings of one 
 written in its file name (``recording_time.time_in_name``). The lines are kept by key for the figure service
 (``answer_store.STORE``), as a Tracks row's answers are; the reply carries the keys and the counts, no value.
 
+Beside the lines, an image per channel and level identity: the recordings' 1/3-octave band levels, a column a
+recording (``recording_columns`` says where a column is: as wide as the recordings' usual interval, and a stretch with
+no recording is a column of no value, so nothing is painted over it).
+
 Not on a line, and counted instead: a row that failed, a recording whose name says no time, and a silent recording
 (every sample 0: its level is no number, only wandas' floor, so it is said apart from the levels).
 """
@@ -18,10 +22,19 @@ from typing import NotRequired, TypedDict
 import numpy as np
 
 from services.answer_store import STORE
+from services.backend_errors import InputError
 from services.recording_time import time_in_name
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
 from services.summary_rows import listed_rows, resolved_calibration
-from services.tracks_answers import LineData, answer_key
+from services.tracks_answers import ImageData, LineData, answer_key, level_extent
+
+#: The bands the image is of: 1/N-octave, N of ``DEFAULT_DEFINITION["bands"]``.
+IMAGE_BANDS = 3
+
+#: Two recordings are neighbours (their columns meet, no blank between) up to this much over the usual interval:
+#: the room a sum of float seconds needs, far under a second in a decade.
+_NEIGHBOUR = 1.0 + 1e-9
+
 
 #: How many recordings' names and times the reply shows, so that the reader can check how the names were read.
 EXAMPLES = 3
@@ -43,6 +56,21 @@ class TrendLine(TypedDict):
     count: int
 
 
+class TrendImage(TypedDict):
+    #: The kept image's key for a figure. Absent where there is none to draw: fewer than two recordings at different
+    #: times (no usual interval), fewer than two bands, or the store could not keep it.
+    key: NotRequired[str]
+    channel: int
+    #: The bands are 1/``bands``-octave.
+    bands: int
+    unit: str
+    ref: float
+    label: str
+    calibrated: bool
+    #: Recordings in the image (a column each).
+    count: int
+
+
 class TrendExample(TypedDict):
     path: str
     #: The time read from the name, as "YYYY-MM-DD hh:mm:ss".
@@ -51,6 +79,7 @@ class TrendExample(TypedDict):
 
 class Trend(TypedDict):
     lines: list[TrendLine]
+    images: list[TrendImage]
     #: Rows of the table (one per recording and channel), and how many RECORDINGS: failed (no channel has answers,
     #: as a plan counts them), have no time in the name, have a silent channel. A recording is counted once.
     rows: int
@@ -67,10 +96,84 @@ def _text(seconds: float) -> str:
     return str(np.datetime64(int(seconds), "s")).replace("T", " ")
 
 
-def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Collection[str] | None = None) -> Trend:
-    """Keep the table's lines over time and say what they hold; ``calibrations`` and ``files`` as for ``level_rows``."""
+def usual_interval(times: np.ndarray) -> float | None:
+    """The recordings' usual interval [s]: the median of the intervals between consecutive recordings (``times``
+    ascending; two at one time are no interval). None with no interval. Where a recording's column is drawn from,
+    never a value of the recordings."""
+    steps = np.diff(np.asarray(times, dtype=np.float64))
+    steps = steps[steps > 0]
+    return float(np.median(steps)) if steps.size else None
+
+
+def recording_columns(times: np.ndarray, width: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Where each recording's column is across the time axis (``times`` ascending, epoch s; ``width`` the usual
+    interval): ``width`` wide around its time; two recordings no further apart than ``width`` meet halfway; between
+    two further apart lies a column of no recording. Recordings at one time (names that say only the day) share
+    that time's column in equal parts, in their order, so each has a column to be seen and read in. Returns every
+    column's place (a blank one's: the middle of its stretch), the columns' edges (one more, ascending), and which
+    columns are recordings (in the order of ``times``)."""
+    moments, counts = np.unique(np.asarray(times, dtype=np.float64), return_counts=True)
+    half = width / 2
+    places: list[float] = []
+    edges: list[float] = []
+    recorded: list[bool] = []
+    left = float(moments[0]) - half
+    for at, (moment, count) in enumerate(zip(moments.tolist(), counts.tolist(), strict=True)):
+        after = float(moments[at + 1]) if at + 1 < moments.size else None
+        gap = after is not None and after - moment > width * _NEIGHBOUR
+        right = moment + half if after is None or gap else (moment + after) / 2
+        edges.extend(np.linspace(left, right, count + 1)[:-1].tolist())
+        places.extend([moment] * count)
+        recorded.extend([True] * count)
+        left = right
+        if after is not None and gap:
+            edges.append(right)
+            places.append((moment + after) / 2)
+            recorded.append(False)
+            left = after - half
+    edges.append(left)
+    return np.asarray(places), np.asarray(edges), np.asarray(recorded, dtype=bool)
+
+
+def _band_image(
+    times: np.ndarray, columns: list[list[float]], centres: list[float], identity: tuple[str, float, str]
+) -> ImageData | None:
+    """The image of one channel's recordings (``times`` ascending, each with its bands' levels, lowest band first;
+    a recording at a low sample rate has fewer bands and no value above them)."""
+    width = usual_interval(times)
+    if width is None or len(centres) < 2:
+        return None
+    places, edges, recorded = recording_columns(times, width)
+    values = np.full((len(centres), places.size), np.nan)
+    for column, levels_db in zip(np.flatnonzero(recorded).tolist(), columns, strict=True):
+        values[: len(levels_db), column] = levels_db
+    ys = np.asarray(centres, dtype=np.float64)
+    # Up, the bands' own outer edges: half a band (1/6 octave for 1/3-octave bands) past the first and last centre.
+    half_band = 10 ** (0.15 / IMAGE_BANDS)
+    return ImageData(
+        xs=places,
+        ys=ys,
+        values=values,
+        identity=identity,
+        y_scale="log",
+        x_limits=(float(edges[0]), float(edges[-1])),
+        y_limits=(float(ys[0] / half_band), float(ys[-1] * half_band)),
+        extent=level_extent(values),
+        x_kind="date",
+        x_edges=edges,
+    )
+
+
+def trend(
+    index_path: str | Path,
+    calibrations: Mapping[str, object],
+    files: Collection[str] | None = None,
+    channels: Mapping[str, Collection[int]] | None = None,
+) -> Trend:
+    """Keep the table's lines over time and say what they hold; the arguments are as for ``level_rows``."""
     answer: Trend = {
         "lines": [],
+        "images": [],
         "rows": 0,
         "failed": 0,
         "untimed": 0,
@@ -83,7 +186,7 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
         return answer  # no update yet: reading must not create the table
     index = SummaryIndex(index_path)
     try:
-        stored = listed_rows(index.rows(), files)
+        stored = listed_rows(index.rows(), files, channels)
     finally:
         index.close()
 
@@ -91,6 +194,8 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
     # Per channel, level identity and whether it is a calibration's: the recordings' times, and their levels per
     # weighting.
     groups: dict[tuple[int, str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str]]] = {}
+    # Per the same, each recording's band levels (in the order of the group's times) and the bands' centres.
+    banded: dict[tuple[int, str, float, str, bool], tuple[list[list[float]], list[float]]] = {}
     answer["rows"] = len(stored)
     counted: dict[str, set[str]] = {name: set() for name in ("failed", "untimed", "silent", "sourceChanged", "invalid")}
     answered = {row["path"] for row in stored if row["summary"] is not None and row["status"] == "ok"}
@@ -120,10 +225,54 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
         signature.append(f"{row['path']}|{summary['contentId']}|{made['leq']}")
         for name in weightings:
             by_weighting[name].append(made["leq"][name])
+        columns, centres = banded.setdefault(identity, ([], []))
+        band = next((item for item in made["bands"] if item["n"] == IMAGE_BANDS), None)
+        freqs = band["freqs"] if band is not None else []
+        if freqs != centres[: len(freqs)] and centres != freqs[: len(centres)]:
+            raise InputError(
+                f"The summary rows of {row['path']!r} hold other 1/{IMAGE_BANDS}-octave bands than the table's"
+            )
+        if len(freqs) > len(centres):
+            centres[:] = freqs
+        columns.append(band["db"] if band is not None else [])
 
     for (channel, unit, ref, label, calibrated), (times, by_weighting, signature) in sorted(groups.items()):
         order = np.argsort(np.asarray(times, dtype=np.float64), kind="stable")
         xs = np.asarray(times, dtype=np.float64)[order]
+        # Across, half the usual interval past the first and last recording: the first and last column whole, and
+        # the lines' lanes over the same stretch as the image's.
+        width = usual_interval(xs)
+        x_limits = (
+            (float(xs[0]), float(xs[-1])) if width is None else (float(xs[0]) - width / 2, float(xs[-1]) + width / 2)
+        )
+        columns, centres = banded[(channel, unit, ref, label, calibrated)]
+        ordered = [columns[at] for at in order.tolist()]
+        image_key = answer_key(
+            "summary-trend-bands",
+            definition_key(DEFAULT_DEFINITION),
+            channel,
+            IMAGE_BANDS,
+            unit,
+            ref,
+            label,
+            signature,
+            ordered,
+        )
+        image = _band_image(xs, ordered, centres, (unit, ref, label))
+        if image is not None:
+            STORE.put(image_key, image)
+        shown: TrendImage = {
+            "channel": channel,
+            "bands": IMAGE_BANDS,
+            "unit": unit,
+            "ref": ref,
+            "label": label,
+            "calibrated": calibrated,
+            "count": int(xs.size),
+        }
+        if image is not None and STORE.has(image_key):
+            shown["key"] = image_key
+        answer["images"].append(shown)
         for name in weightings:
             key = answer_key(
                 "summary-trend", definition_key(DEFAULT_DEFINITION), channel, name, unit, ref, label, signature
@@ -136,7 +285,7 @@ def trend(index_path: str | Path, calibrations: Mapping[str, object], files: Col
                 unit=None,
                 x_kind="date",
                 x_scale="linear",
-                x_limits=(float(xs[0]), float(xs[-1])),
+                x_limits=x_limits,
             )
             if xs.size >= 2:
                 STORE.put(key, line)

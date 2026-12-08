@@ -3,7 +3,9 @@ import test from 'node:test';
 import { SessionRequests } from '../shared/analysis/analysisSession';
 import { createWorkerConnection, type PythonState, type WorkerSource } from '../webview/runtime/staticWorker';
 
-const LIMITS = { maxInputBytes: 16, maxSources: 8, maxTotalInputBytes: 64, maxExportBytes: 32 };
+const LIVE = { fromSeconds: 0, toSeconds: 1, windowSeconds: 10, channels: [] };
+/** A command that needs no selected file (the recording strip's), so it reaches a Worker with nothing loaded. */
+const live = { cmd: 'live', owner: 'take-1', startFrame: 0, rate: 48000, channels: 1 } as const;
 const flush = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 /** A Worker that records what it is sent; `answer` decides each reply (undefined: no reply yet). */
@@ -11,7 +13,7 @@ class FakeWorker {
     static all: FakeWorker[] = [];
     static answer: (command: Record<string, unknown>, worker: FakeWorker) => unknown = command => (
         command.cmd === 'load' ? { result: { filePath: `/sources/${String(command.sourceId)}` } }
-            : command.cmd === 'limits' ? { result: LIMITS } : { result: {} });
+            : command.cmd === 'live' ? { result: LIVE } : { result: {} });
     commands: Record<string, unknown>[] = [];
     terminated = false;
     onmessage?: (event: { data: unknown }) => void;
@@ -75,22 +77,15 @@ test('replies settle through the result validators, and a reply with extra outer
     FakeWorker.answer = defaultAnswer;
 });
 
-test('without a Worker only load, limits and the recording strip start one', async () => {
+test('without a Worker only load and the recording strip start one', async () => {
     FakeWorker.answer = defaultAnswer;
     const { audio } = connection();
     await assert.rejects(audio.request({ cmd: 'analyze', filePath: '/sources/a.wav' }), /No selected source/);
     await assert.rejects(audio.request({ cmd: 'live-end', owner: 'take-1' }), /No selected source/);
     assert.equal(FakeWorker.all.length, 0);
-    assert.deepEqual(await audio.request({ cmd: 'limits' }), LIMITS);
-    assert.equal(FakeWorker.all.length, 1);
     // A take recorded after a Clear stopped the Worker, with no file loaded, still gets its strip (#874).
-    const live = { fromSeconds: 0, toSeconds: 1, windowSeconds: 10, channels: [] };
-    FakeWorker.answer = command => (command.cmd === 'live' ? { result: live } : defaultAnswer(command, FakeWorker.all[0]));
-    const fresh = connection();
-    assert.deepEqual(await fresh.audio.request({ cmd: 'live', owner: 'take-1', startFrame: 0, rate: 48000, channels: 1 }, new ArrayBuffer(4)), live,
-        'Fix: staticWorker.ts startsAWorker names live');
+    assert.deepEqual(await audio.request(live, new ArrayBuffer(4)), LIVE, 'Fix: staticWorker.ts startsAWorker names live');
     assert.equal(FakeWorker.all.length, 1);
-    FakeWorker.answer = defaultAnswer;
 });
 
 test('a failed boot is replaced by the next request, which first loads the selected tracks again', async () => {
@@ -115,7 +110,7 @@ test('a restore that a Clear overtakes is cancelled, and a cancelled Recipe does
     await assert.rejects(restoring, /Analysis cancelled/);
     assert.equal(audio.recovering, false);
     const cancelled = { isCancellationRequested: true, onCancellationRequested: () => ({ dispose: () => undefined }) };
-    await assert.rejects(audio.request({ cmd: 'limits' }, undefined, undefined, cancelled), /Recipe execution cancelled/);
+    await assert.rejects(audio.request(live, undefined, undefined, cancelled), /Recipe execution cancelled/);
 });
 
 test('Clear releases sources in an idle Worker, restarts a busy one, and replaces one that cannot clear', async () => {
@@ -129,14 +124,14 @@ test('Clear releases sources in an idle Worker, restarts a busy one, and replace
     assert.deepEqual(events, ['cancel-reanalysis']);
 
     FakeWorker.answer = () => undefined;
-    const waiting = audio.request({ cmd: 'limits' });
+    const waiting = audio.request(live);
     audio.clear();
     await assert.rejects(waiting, /Analysis cancelled/);
     assert.equal(FakeWorker.all[0].terminated, true);
     assert.equal(audio.running, false);
 
-    FakeWorker.answer = command => (command.cmd === 'clear' ? { error: { code: 'input-error', kind: 'invalid-input', message: 'Unknown command' } } : { result: LIMITS });
-    await audio.request({ cmd: 'limits' });
+    FakeWorker.answer = command => (command.cmd === 'clear' ? { error: { code: 'input-error', kind: 'invalid-input', message: 'Unknown command' } } : { result: LIVE });
+    await audio.request(live);
     audio.clear();
     await flush();
     assert.equal(FakeWorker.all[1].terminated, true);
@@ -147,7 +142,7 @@ test('a crashed Worker is reset, its requests reject and the host is told; an ol
     FakeWorker.answer = () => undefined;
     const { audio, events } = connection();
     audio.start();
-    const waiting = audio.request({ cmd: 'limits' });
+    const waiting = audio.request(live);
     const crashed = FakeWorker.all[0];
     crashed.onerror?.();
     await assert.rejects(waiting, /Analysis cancelled/);

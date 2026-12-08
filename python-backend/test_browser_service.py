@@ -256,11 +256,9 @@ def test_browser_dispatch_errors_carry_codes(monkeypatch) -> None:
 
 
 def test_browser_limits_are_published_from_the_python_constants() -> None:
-    import json
-
     import browser_service as browser
 
-    limits = json.loads(browser.browser_limits_json())
+    limits = browser.browser_limits()
     assert first_violation(DEFINITIONS["BrowserLimits"], limits) is None
     assert limits == {
         "maxInputBytes": 80 * 1024 * 1024,

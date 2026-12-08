@@ -4,6 +4,7 @@ import { runAnalysisBatch } from '../../shared/analysis/analysisCoordinator';
 import { AnalysisClient, type AnalysisCancellationSignal } from '../../shared/analysis/analysisClient';
 import { userErrorText, type ScanResult, type BackendCommand, type BackendPayload, type BackendResult } from '../../shared/protocol/backendProtocol';
 import type { BrowserLimits } from '../../shared/protocol/generated/backendProtocolSchema';
+import { BROWSER_LIMITS } from '../../shared/protocol/generated/browserLimits';
 import { createWorkerConnection } from './staticWorker';
 import type { PanelMessage } from '../../shared/protocol/panelMessages';
 import { hasPlayableAudio, isSupportedAudioFile } from '../../shared/utils/audioTarget';
@@ -55,6 +56,8 @@ export interface StaticHostDeps {
     fetch: typeof fetch;
     URL: Pick<typeof URL, 'createObjectURL' | 'revokeObjectURL'>;
     setTimeout: typeof setTimeout;
+    /** The session limits (the build's copy of browser_service.py's, BROWSER_LIMITS); tests lower them. */
+    limits?: BrowserLimits;
     /** Files a scan must load before the Worker is replaced afterwards (20); tests lower it. */
 }
 
@@ -111,12 +114,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         },
         bootFailedReason: strings.browserPythonFailed,
     });
-    // Session limits come from browser_service.py through the Worker so pre-checks, the backend and the README agree.
-    let browserLimits: BrowserLimits | undefined;
-    /** Caches the Worker's limits only when every field is a positive safe integer, so a skewed Worker cannot disable the pre-checks. */
-    async function limits(): Promise<BrowserLimits> {
-        return browserLimits ??= await audioWorker.request({ cmd: 'limits' });
-    }
+    // Session limits are browser_service.py's, written into the bundle (browserLimits.ts), so the pre-checks and a
+    // recording's budget never wait for Python to start (#884). The Worker enforces the same constants.
+    const limit = deps.limits ?? BROWSER_LIMITS;
     const { bar, pick, folderPick, announce, showPythonState, reportUnavailable } = createStaticFooter(document, window, strings);
     const emit = (message: HostInboundMessage): void => { inboundListeners.forEach(listener => listener(message)); };
     /** The listed source files keyed by the `/sources/<relative path>` each one loads under. */
@@ -176,7 +176,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     async function scanEntryFile(path: string, stage: string, region?: { start: number; end: number }, override?: Record<string, unknown>, reference?: ScanReference): Promise<ScanResult> {
         const file = folder.get(path);
         if (!file) return { ok: false, reason: strings.entrySourceGone };
-        const limit = browserLimits ?? await limits();
         const tooLarge = inputTooLarge(file.size, limit, strings);
         if (tooLarge) return { ok: false, reason: tooLarge };
         const pairedFile = reference ? folder.get(reference.filePath) : undefined;
@@ -285,7 +284,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         async wavExport(message, scope) {
             const selected = message.filePaths.map(path => sources.get(path)).filter((source): source is Source => !!source);
             if (!selected.length) return undefined;
-            const limit = browserLimits ?? await limits();
             const regions = downloads.wavRegions({ maxEntries: limit.maxSources, maxBytes: limit.maxExportBytes });
             return {
                 sources: selected.map(source => ({ filePath: source.path, fileName: source.name })),
@@ -442,7 +440,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (!isLatest()) throw superseded;
                 let loadedPath: string | undefined;
                 try {
-                    const limit = browserLimits ?? await limits();
                     const refused = inputTooLarge(file.size, limit, strings) ?? sessionFull(file.size, sources.snapshot(source => source.inputBytes), limit, strings);
                     if (refused) throw new Error(refused);
                     const bytes = await file.arrayBuffer();
@@ -518,7 +515,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const microphone = createBrowserCapture({
         window, document, strings,
         budget: async () => {
-            const limit = await limits();
             const loaded = sources.snapshot(source => source.inputBytes);
             const left = limit.maxTotalInputBytes - loaded.reduce((sum, bytes) => sum + bytes, 0);
             // A take needs a source left and room for at least its header; then it may grow to one file's limit or what is left.
