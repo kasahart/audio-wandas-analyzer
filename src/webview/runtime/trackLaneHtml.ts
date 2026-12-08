@@ -54,7 +54,7 @@ export interface TrackRowSpec {
     roleChipHtml: string;
     /** Set on mono tracks, whose one lane has no header of its own. */
     referenceButtonHtml?: string;
-    /** The file names of the other tracks shown: the header keeps as much of the name's end as tells it from them. */
+    /** The file names of the other tracks shown: the header keeps every part of the name that tells it from them. */
     otherNames?: readonly string[];
 }
 
@@ -117,7 +117,7 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         // separator there (L1_… against L1-…).
         let withSeparator = false;
         if (NAME_SEPARATOR.test(characters[at])) {
-            if (at >= other.length) at = Math.min(length - 1, at + 1);
+            if (at >= other.length) { while (at < length - 1 && NAME_SEPARATOR.test(characters[at])) at++; }
             else if (at > 0) { withSeparator = NAME_SEPARATOR.test(other[at]); at--; }
         }
         // The word the difference is in, between separators (or the name's ends).
@@ -176,28 +176,35 @@ function stemOf(fileName: string): string {
  * PNG export: `trackNameText`).
  */
 export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
-    // Files that differ only in their extension (a recording and its .wdf) are told by it: it is part of the name,
-    // kept (with the name's end when no other name shown has another stem).
-    const byExtension = others.some(other => other !== fileName && stemOf(other) === stemOf(fileName));
-    const stem = byExtension ? fileName : stemOf(fileName);
+    const stem = stemOf(fileName);
     const extension = fileName.slice(stem.length);
     // Counted in characters as seen (graphemes), so a cut never splits a surrogate pair or a base from its
     // combining mark (a macOS name in NFD: カ + ゙): the runs are separate boxes that would not join again.
     const characters = graphemes(stem);
-    const parts = nameParts(characters, others.map(other => graphemes(byExtension ? other : stemOf(other))), byExtension ? graphemes(stemOf(fileName)).length - (others.every(other => stemOf(other) === stemOf(fileName)) ? TRACK_NAME_TAIL : 0) : undefined);
+    const stems = others.map(stemOf);
+    // Files that differ only in their extension (a recording and its .wdf) are told by it: it is drawn, kept, after
+    // the name (with the name's end when no other name shown has another stem). Names are compared without it.
+    const byExtension = others.some((other, index) => other !== fileName && stems[index] === stem);
+    const parts = nameParts(characters, stems.map(graphemes), byExtension && stems.every(other => other === stem) ? characters.length - TRACK_NAME_TAIL : undefined);
+    const runs = parts.map(part => ({ text: characters.slice(part.from, part.to).join(''), kept: part.kept }));
+    if (byExtension) {
+        const last = runs.at(-1);
+        if (last?.kept) last.text += extension;
+        else runs.push({ text: extension, kept: true });
+    }
     // A name a little longer than the run number is one box, which gives way at its end. Beside other names, only
     // one short enough to be drawn whole, extension and all: a longer or wider one (前方マイク_001 beside
     // 後方マイク_002) is drawn in parts, so the part that tells it from them is not what gives way.
     const whole = others.some(other => other !== fileName)
-        ? parts.every(part => part.kept) && drawnWidth(graphemes(fileName)) <= WHOLE_BESIDE_OTHERS
+        ? runs.every(run => run.kept) && drawnWidth(graphemes(fileName)) <= WHOLE_BESIDE_OTHERS
         : characters.length <= TRACK_NAME_TAIL + 4;
     if (whole) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
     // The runs are separate boxes, which a screen reader would read with a space between (and the hidden extension
     // not at all): it reads the whole name from a visually hidden copy instead, as the folder table's name does.
     return '<div class="track-name is-split"' + hintAttr(filePath) + '>'
-        + parts.map(part => '<span class="' + (part.kept ? 'track-name-keep' : 'track-name-gap') + '" aria-hidden="true">' + escapeHtml(characters.slice(part.from, part.to).join('')) + '</span>').join('')
-        + '<span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension)
-        + '</span><span class="track-name-full">' + escapeHtml(fileName) + '</span></div>';
+        + runs.map(run => '<span class="' + (run.kept ? 'track-name-keep' : 'track-name-gap') + '" aria-hidden="true">' + escapeHtml(run.text) + '</span>').join('')
+        + (byExtension ? '' : '<span class="track-name-ext" aria-hidden="true">' + escapeHtml(extension) + '</span>')
+        + '<span class="track-name-full">' + escapeHtml(fileName) + '</span></div>';
 }
 
 export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): string {

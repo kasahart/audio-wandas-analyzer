@@ -194,6 +194,10 @@ test('a header keeps every part of its name that tells it from the other tracks 
     // A suffix after the other name's end is what tells it; a different separator is kept with the word before it.
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000_filtered.wav']), ['…080000', '…filtered']);
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1-20260901_080000.wav']), ['L1_…', 'L1-…']);
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000 - filtered.wav']), ['…080000', '…filtered']);
+    // Processed copies and their .wdf: the suffix and the extension both stay.
+    assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20260901_080000.wdf', 'L1_20260901_080000_filtered.wav', 'L1_20260901_080000_filtered.wdf']),
+        ['…080000.wav', '…080000.wdf', '…filtered.wav', '…filtered.wdf']);
     // A long word keeps characters inside itself only.
     assert.deepEqual(drawn(['L1_Measurement1_20260901_run001.wav', 'L1_Calibration1_20260901_run001.wav']), ['…Meas…', '…Cali…']);
     // A short gap at a name's start still gives way.
