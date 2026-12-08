@@ -1089,8 +1089,10 @@ DEFINITIONS: dict[str, Schema] = {
                     "line": {"type": "string"},
                     "key": {"type": "string"},
                     "x": _NUMBER,
-                    # An image's cell: its place up the axis too.
+                    # An image's cell: its place up the axis too, and its column (the read's ``index``): several
+                    # columns can be at one place (a trend's recordings made at one time).
                     "y": _NUMBER,
+                    "column": {"type": "integer", "minimum": 0},
                 },
             },
         },

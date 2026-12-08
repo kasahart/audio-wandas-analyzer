@@ -2428,6 +2428,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         },
                         "y": {
                             "type": "number"
+                        },
+                        "column": {
+                            "type": "integer",
+                            "minimum": 0
                         }
                     },
                     "additionalProperties": false
@@ -4595,6 +4599,7 @@ export interface FigureReadPayload {
     key?: string;
     x: number;
     y?: number;
+    column?: number;
 };
 }
 

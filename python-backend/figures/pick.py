@@ -281,6 +281,9 @@ class CellNameAsk:
 
     x: float
     y: float
+    #: The column it was read in, which says which of several columns at one place it is (a trend's recordings
+    #: made at one time share a place); None, or a column not at ``x`` (other data now): the first column there.
+    column: int | None = None
 
 
 CellAsk = CellPointerAsk | CellStepAsk | CellNameAsk
@@ -380,7 +383,10 @@ def pick_cell(
     columns, rows = np.flatnonzero(xs == ask.x), np.flatnonzero(ys == ask.y)
     if not columns.size or not rows.size or not inside(int(columns[0]), int(rows[0])):
         return CellPick("no-point")
-    return _cell(xs, ys, values, int(columns[0]), int(rows[0]))
+    column = ask.column if ask.column is not None and bool(np.any(columns == ask.column)) else int(columns[0])
+    if not inside(column, int(rows[0])):
+        return CellPick("no-point")
+    return _cell(xs, ys, values, column, int(rows[0]))
 
 
 # --- A band lane (time signals): the sample read ---------------------------------------------------------------------

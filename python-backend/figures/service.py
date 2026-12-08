@@ -1200,7 +1200,8 @@ class FigureService:
                     raise FigureRequestError("step: expected a signed count of cells across (steps) or up (rows)")
                 ask = CellStepAsk(int(step["index"]), int(step["row"]), columns, rows)
             else:
-                ask = CellNameAsk(float(asked["x"]), float(asked["y"]))
+                column = asked.get("column")
+                ask = CellNameAsk(float(asked["x"]), float(asked["y"]), int(column) if column is not None else None)
         answer = plan.answer
         got: CellPick = pick_cell(
             answer.xs,
