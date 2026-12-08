@@ -6,6 +6,7 @@ import { isFigureCancelMessage, isFigureRequestMessage, type FigureCancelMessage
 import { schemaViolation } from './schemaValidation';
 import { isRecordingRequestMessage, type RecordingRequestMessage } from './recordingMessages';
 import { isSummaryRequestMessage, type SummaryRequestMessage } from './summaryMessages';
+import { isTileRequestMessage, type TileRequestMessage } from './tileMessages';
 import type {
     ComparisonPanelReadyMessage,
     RequestReanalyzeMessage,
@@ -82,7 +83,8 @@ export type PanelMessage =
     | ConfigureCalibrationMessage
     | EntryCalibrateAllMessage
     | RecordingRequestMessage
-    | SummaryRequestMessage;
+    | SummaryRequestMessage
+    | TileRequestMessage;
 
 function hasType(value: unknown, type: string): boolean {
     return !!value && typeof value === 'object' && (value as { type?: unknown }).type === type;
@@ -205,6 +207,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         }
         case 'recording': return isRecordingRequestMessage(value) ? value : undefined;
         case 'summary': return isSummaryRequestMessage(value) ? value : undefined;
+        case 'tile': return isTileRequestMessage(value) ? value : undefined;
         case 'show-info': {
             const message = (value as { message?: unknown }).message;
             return typeof message === 'string' ? { type: 'show-info', message } : undefined;

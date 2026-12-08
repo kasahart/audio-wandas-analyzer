@@ -12,6 +12,8 @@ import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '..
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
 import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../protocol/summaryMessages';
+import type { TileRequestMessage, TileResultMessage } from '../protocol/tileMessages';
+import type { TileAnswersResult } from '../protocol/generated/backendProtocolSchema';
 import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
 
@@ -31,7 +33,8 @@ export type SessionPublication =
     | ComparePublication
     | FigureResultMessage
     | RecordingResultMessage
-    | SummaryResultMessage;
+    | SummaryResultMessage
+    | TileResultMessage;
 
 export type PairSpectrumPublication =
     /** The pair figure's answers kept by key (asked by a `request-pair-spectrum`); a failure is a `pair-spectrum-error`. */
@@ -120,6 +123,11 @@ export interface ComparisonSessionPorts {
      * none). Throws with a sentence for the person when the step fails.
      */
     summary?(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]>;
+    /**
+     * A listed recording's tile picture, kept for the figure service (the VS Code version asks the backend; the Web
+     * version has none yet). Throws with a sentence for the person when there is none.
+     */
+    tile?(message: TileRequestMessage): Promise<TileAnswersResult>;
 }
 
 // Synchronous ports keep the message pipeline synchronous: a host that stores settings in memory and
@@ -241,6 +249,7 @@ export class ComparisonSessionController {
                     return;
                 case 'recording': await this.recording(message); return;
                 case 'summary': await this.summary(message); return;
+                case 'tile': await this.tile(message); return;
             }
         } catch (error) {
             if (scope.isCurrent()) this.ports.showError(this.reasonOf(error));
@@ -283,10 +292,35 @@ export class ComparisonSessionController {
         if (thenable(pending)) await pending;
     }
 
+    /** A tile always gets its reply, so the tile view never waits for nothing. */
+    private async tile(message: TileRequestMessage): Promise<void> {
+        const { requestId } = message;
+        let reply: TileResultMessage;
+        if (!this.ports.tile) {
+            this.ports.unsupported(message.type);
+            reply = { type: 'tile-result', requestId, error: 'Tiles are not available here' };
+        } else {
+            try {
+                reply = { type: 'tile-result', requestId, value: await this.ports.tile(message) };
+            } catch (error) {
+                reply = { type: 'tile-result', requestId, error: this.reasonOf(error) };
+            }
+        }
+        const pending = this.ports.publish(reply);
+        if (thenable(pending)) await pending;
+    }
+
     private async reanalyze(settings: SpectrogramSettings, scope: SessionScope): Promise<void> {
         { const pending = this.ports.saveSettings(settings); if (thenable(pending)) await pending; }
         const count = this.ports.activeFilePaths().length;
-        if (count === 0) return;
+        if (count === 0) {
+            // No track to analyse again, but the settings are other ones now: the page is told all the same (start, then
+            // end at once), so what it keeps of recordings that are no tracks (the folder table's tiles) is asked for
+            // again under the new settings, and its "analysing" notice ends.
+            { const pending = this.ports.publish({ type: 'reanalyze-start', count }); if (thenable(pending)) await pending; }
+            if (scope.isCurrent()) { const pending = this.ports.publish({ type: 'reanalyze-end' }); if (thenable(pending)) await pending; }
+            return;
+        }
         { const pending = this.ports.publish({ type: 'reanalyze-start', count }); if (thenable(pending)) await pending; }
         try {
             const results = await this.ports.reanalyze(settings.auto ? undefined : settings.stft, scope);

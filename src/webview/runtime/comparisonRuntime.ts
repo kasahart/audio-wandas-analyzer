@@ -93,6 +93,7 @@ import { watchLongComputations } from '../answers/longComputations';
 import { triggerAnchorDownload as downloadEntryCsv } from './exportDownloads';
 import { loopRegionClockText, ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
+import { createTilePanel } from './tilePanel';
 import { createTrendPanel } from './trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
@@ -410,6 +411,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const next = figures.frequencyScale() === 'log' ? 'linear' : 'log';
         figures.setFrequencyScale(next);
         persistWebviewState({ frequencyScale: next });
+        // A tile's picture is kept for one scale: the tiles ask for the other's.
+        tilesScale?.();
         for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="frequency-scale"]'))) {
             button.setAttribute('data-frequency-scale', next);
             button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
@@ -1336,9 +1339,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** Set once the trend view exists (below): the folder table tells it when its filters leave other files. */
     let trendNarrowed: (() => void) | undefined;
+    let tilesPainted: (() => void) | undefined;
+    let tilesScale: (() => void) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.() }),
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.() }),
         document,
         figures,
         window,
@@ -1432,6 +1437,24 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else if (message.type === 'directory-selection') trendPanel.refresh(message.entry === true && message.filePaths.length > 0);
             // A recording written again on disk: an update has it to read.
             else if (message.type === 'entry-source-changed' && message.current !== true) trendPanel.refresh();
+        });
+    }
+
+    /**
+     * The tile view of the folder table (tilePanel.ts), where the host keeps tile pictures (the VS Code version: its
+     * extension answers `tile`); the Web version greys the switch (staticFooter.ts).
+     */
+    const tilePanel = trendScreen && !browserHost
+        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), pick: key => entryScreen.pickRow(key) })
+        : undefined;
+    if (tilePanel) {
+        tilesPainted = () => tilePanel.rowsChanged();
+        tilesScale = () => tilePanel.refresh();
+        messaging.onMessage(message => {
+            if (message.type === 'tile-result') tilePanel.receive(message);
+            // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
+            else if (message.type === 'entry-calibration-changed' || message.type === 'reanalyze-start') tilePanel.refresh();
+            else if (message.type === 'entry-source-changed' && message.current !== true) tilePanel.refresh();
         });
     }
 

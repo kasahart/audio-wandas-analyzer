@@ -8,6 +8,7 @@ import { parseBackendResult } from '../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol/figureMessages';
 import type { RecordingResultMessage } from '../../shared/protocol/recordingMessages';
 import type { SummaryResultMessage } from '../../shared/protocol/summaryMessages';
+import type { TileResultMessage } from '../../shared/protocol/tileMessages';
 import type { RuntimeWindow, WebviewHostApi } from './types';
 
 export type HostOutboundMessage = PanelMessage
@@ -90,6 +91,7 @@ export type HostInboundMessage =
     | FigureResultMessage
     | RecordingResultMessage
     | SummaryResultMessage
+    | TileResultMessage
     | AnalysisUpdateMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -138,6 +140,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'recording-result':
         // A summary step's reply: its value is the backend's own answer for that step (protocol-checked there).
         case 'summary-result':
+        // A tile's reply: its value is the backend's own answer (protocol-checked there).
+        case 'tile-result':
             return hasString(value, 'requestId') && (hasString(value, 'error') !== isRecord(value.value));
         case 'track-detail-error':
             return hasString(value, 'requestId') && hasString(value, 'analysisId')

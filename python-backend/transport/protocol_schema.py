@@ -338,6 +338,71 @@ DEFINITIONS: dict[str, Schema] = {
             "sourceVersion": {"type": "string"},
         },
     },
+    # A recording's tile picture kept for the figure service (tile_answers.py): one channel's STFT levels, thinned
+    # once to the tile's cells. The recording need not be a track. No value is sent: the Figure draws it by key.
+    "TileAnswersPayload": {
+        "type": "object",
+        "required": ["filePath"],
+        "properties": {
+            "filePath": {"type": "string"},
+            # The channel the tile shows (the first when absent).
+            "channel": {"type": "integer", "minimum": 0},
+            # How the tile's frequency axis is drawn (linear when absent).
+            "scale": {"type": "string", "enum": ["log", "linear"]},
+            "stftOptions": {"$ref": "#/$defs/StftOptions"},
+            "calibrationProfile": {"$ref": "#/$defs/CalibrationProfile"},
+            # The version of the file the asking row was listed with: a file changed since is refused (stale-source).
+            "sourceVersion": {"type": "string"},
+        },
+    },
+    "TileAnswersResult": {
+        "type": "object",
+        "required": [
+            "filePath",
+            "channelIndex",
+            "channelCount",
+            "level",
+            "unit",
+            "calibrated",
+            "sampleRateHz",
+            "durationSeconds",
+            "windowSize",
+            "hopSize",
+            "calibrationSignature",
+            "sourceVersion",
+            "stftSignature",
+        ],
+        "properties": {
+            "filePath": {"type": "string"},
+            "channelIndex": {"type": "integer"},
+            # How many channels the recording has (the tile shows one of them).
+            "channelCount": {"type": "integer"},
+            # What the channel's levels are in (the tile's colour).
+            "level": {"$ref": "#/$defs/FigureLevel"},
+            "unit": {"type": "string"},
+            # Whether the channel is calibrated (the tile's axis says when it is not, R4).
+            "calibrated": {"type": "boolean"},
+            # The kept picture's key (its version is the key itself); absent when the store refused it or the
+            # recording has no STFT (``noLevels``).
+            "image": {"type": "string"},
+            # The picture's frequency axis (its lower and upper end, Hz), with ``image``: the tiles of a screen are
+            # shown over one range, so recordings of other sample rates share the axis drawn at a row's left.
+            "frequencyLowHz": _NUMBER,
+            "frequencyHighHz": _NUMBER,
+            # The key of the extent of the channel's whole STFT levels: what the tiles share their colour range with.
+            "imageExtent": {"type": "string"},
+            "sampleRateHz": _NUMBER,
+            "durationSeconds": _NUMBER,
+            # The STFT the levels are of.
+            "windowSize": {"type": "integer"},
+            "hopSize": {"type": "integer"},
+            # The recording is shorter than half the STFT's window.
+            "noLevels": {"type": "string", "enum": ["too-short"]},
+            "calibrationSignature": {"type": "string"},
+            "sourceVersion": {"type": "string"},
+            "stftSignature": {"type": "string"},
+        },
+    },
     "TrackAnswersResult": {
         "type": "object",
         "required": [
@@ -1673,6 +1738,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "analyze": {"payload": "AnalyzePayload", "result": "AnalysisResult"},
     "cursor-answers": {"payload": "CursorAnswersPayload", "result": "CursorAnswersResult"},
     "track-answers": {"payload": "TrackAnswersPayload", "result": "TrackAnswersResult"},
+    "tile-answers": {"payload": "TileAnswersPayload", "result": "TileAnswersResult"},
     "pair-answers": {"payload": "PairAnswersPayload", "result": "PairAnswersResult"},
     "region-peak": {"payload": "RegionPeakPayload", "result": "RegionPeakResult"},
     "export-wav-loop": {"payload": "ExportWavLoopPayload", "result": "ExportWavLoopResult"},

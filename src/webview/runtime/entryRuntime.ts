@@ -107,6 +107,8 @@ export interface EntryScreenDeps {
     compareChanged?(): void;
     /** The files the table is narrowed to (`narrowed()`) changed. */
     narrowedChanged?(): void;
+    /** The table was drawn again: its rows, their order or the row picked may have changed (the tile view follows). */
+    painted?(): void;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
@@ -207,6 +209,13 @@ export interface EntryScreen {
      * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these.
      */
     narrowed(): Array<{ file: string; channels?: number[] }> | null;
+    /**
+     * The table's rows as the tile view shows them: in its order, a recording once (its first row there, whose
+     * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked.
+     */
+    tileRows(): { tiles: Array<{ key: string; filePath: string; channel: number; name: string; value: string }>; picked: string | null };
+    /** A tile was picked: its row takes the table's focus. */
+    pickRow(key: string): void;
     /** Turns the "Compared" filter on: the compared files and their base. */
     showCompared(): void;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
@@ -652,6 +661,20 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         screen.dataset.mode = chosen.mode;
         scheduleDistribution();
         session.schedule();
+        deps.painted?.();
+    }
+    /** The table's rows for the tile view: a recording once, in the table's order (the excluded list is the table's too). */
+    function tileRows(): { tiles: Array<{ key: string; filePath: string; channel: number; name: string; value: string }>; picked: string | null } {
+        const seen = new Set<string>();
+        const tiles = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap(row => {
+            if (seen.has(row.filePath)) return [];
+            seen.add(row.filePath);
+            const number = valueOf(row, chosen.value);
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number) }];
+        });
+        // The picked row's recording, as the tile that stands for it.
+        const pickedFile = focus.key ? byKey.get(focus.key)?.filePath : undefined;
+        return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null };
     }
     /** Markup last written to an element by writeHtml, which writes it again only when it changes. */
     const written = new WeakMap<Element, string>();
@@ -1536,6 +1559,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
         narrowed,
+        tileRows,
+        pickRow: key => { if (byKey.has(key)) focusOn(key); },
         showCompared() {
             const compared = comparedKeys(slots);
             if (!compared.length) return;

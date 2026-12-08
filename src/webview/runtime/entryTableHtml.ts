@@ -104,7 +104,15 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <div class="entry-trend-figure" data-trend-figure hidden></div>
     </div>
     <div class="entry-body">
-        <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>
+        <div class="entry-main">
+            <div class="entry-view-row">
+                <span class="entry-view-switch" role="group" aria-label="${escapeHtml(strings.tilesSwitch)}"><button type="button" data-action="entry-view-table" aria-pressed="true">${escapeHtml(strings.tilesViewTable)}</button><button type="button" data-action="entry-view-tiles" aria-pressed="false"${hintAttr(strings.hintTiles)}>${escapeHtml(strings.tilesViewTiles)}</button></span>
+                <span class="entry-tiles-key" data-tiles-key role="group" aria-label="${escapeHtml(strings.tilesColourKey)}" hidden></span>
+                <span class="plot-readout entry-tiles-readout" data-plot-readout data-tiles-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span>
+            </div>
+            <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>
+            <div class="entry-tiles" data-entry-tiles role="listbox" aria-label="${escapeHtml(strings.tilesLabel)}" tabindex="0" hidden><div class="entry-tiles-inner" data-entry-tiles-inner></div><div class="entry-tiles-empty" data-entry-tiles-empty hidden>${escapeHtml(strings.tilesEmpty)}</div></div>
+        </div>
         <aside class="entry-side">
             <div class="entry-dist-area" data-entry-dist-area>
                 ${distributionHtml(strings)}

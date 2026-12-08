@@ -71,6 +71,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/staticDownloads.ts#entries': notAnswer('files of one download being written'),
     'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trendPanel.ts#waiting': notAnswer('the summary steps sent to the extension and waiting for their reply'),
+    'src/webview/runtime/tilePanel.ts#waiting': notAnswer('tile pictures on their way by request id: the store key each answer is kept under'),
+    'src/webview/runtime/tilePanel.ts#shown': notAnswer('the tiles on screen: each one\'s element and Figure (a drawing, taken off when it scrolls away)'),
     'src/webview/runtime/comparisonRuntime.ts#trackNameDrawnFor': notAnswer('per header name element, the other file names it was drawn against: a key, not an answer; it goes with the element'),
     'src/webview/runtime/comparisonRuntime.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
     'src/extension/panelController.ts#recordings': notAnswer('each panel\'s recording host, so a take still open is dropped when its panel closes'),

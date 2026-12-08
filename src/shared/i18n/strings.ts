@@ -751,6 +751,18 @@ export interface UiStrings {
     entryCalibrateAll: string;
     hintCalibrateAll: string;
     /** The trend view: the levels of a folder's recordings over the time each was made, from its summary table. */
+    /** The folder table's tile view: the same rows as small spectrograms. */
+    tilesSwitch: string;
+    tilesViewTable: string;
+    tilesViewTiles: string;
+    hintTiles: string;
+    tilesLabel: string;
+    tilesEmpty: string;
+    /** The name of the tiles' colour key (the row above the tiles): what the colours mean, for all tiles. */
+    tilesColourKey: string;
+    tileWaiting: string;
+    tileTooShort: string;
+    tileNoPicture: string;
     trendOpen: string;
     hintTrend: string;
     trendLabel: string;
@@ -1663,6 +1675,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calChannelLabel: 'Channel {n}: {label}',
         entryCalibrateAll: 'Calibrate all',
         hintCalibrateAll: 'Give the recordings listed one calibration of one channel (VS Code)',
+        tilesSwitch: 'How the recordings are shown',
+        tilesViewTable: 'Table',
+        tilesViewTiles: 'Tiles',
+        hintTiles: 'The same recordings as small spectrograms, in the table\'s order (VS Code)',
+        tilesLabel: 'Recordings as spectrograms',
+        tilesEmpty: 'No recording to show',
+        tilesColourKey: 'Colour of the tiles',
+        tileWaiting: '…',
+        tileTooShort: 'Too short for a spectrogram',
+        tileNoPicture: 'No picture could be kept',
         trendOpen: 'Trend',
         hintTrend: 'The levels of the folder\'s recordings over the time each was made (VS Code)',
         trendLabel: 'Levels over recording time',
@@ -2569,6 +2591,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calChannelLabel: 'チャンネル {n}: {label}',
         entryCalibrateAll: 'まとめて校正',
         hintCalibrateAll: '一覧の録音に、1 つのチャンネルの校正をまとめて入れます (VS Code)',
+        tilesSwitch: '録音の見せ方',
+        tilesViewTable: '表',
+        tilesViewTiles: 'タイル',
+        hintTiles: '同じ録音を、表の並びのまま小さいスペクトログラムで並べます (VS Code)',
+        tilesLabel: '録音のスペクトログラム',
+        tilesEmpty: '表示する録音がありません',
+        tilesColourKey: 'タイルの色',
+        tileWaiting: '…',
+        tileTooShort: '短すぎてスペクトログラムを作れません',
+        tileNoPicture: '絵を保存できませんでした',
         trendOpen: '推移',
         hintTrend: 'フォルダの録音のレベルを、録音した時刻の順に並べます (VS Code)',
         trendLabel: '録音時刻ごとのレベル',

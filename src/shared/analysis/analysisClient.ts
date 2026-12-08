@@ -1,4 +1,4 @@
-import type { StftOptions } from './analysisTypes';
+import type { CalibrationProfile, StftOptions } from './analysisTypes';
 import type {
     AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand, SummaryCommand,
     CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, RegionPeakResult, TrackAnswersResult,
@@ -130,6 +130,23 @@ export abstract class AnalysisClient {
             requestId,
             cancellation,
         );
+    }
+
+    /**
+     * A recording's tile picture kept by key for the figure service (the backend's `tile-answers`): keys, no value.
+     * The recording need not be a track, so its calibration is named by the caller, not looked up by a track's.
+     */
+    requestTileAnswers(
+        filePath: string,
+        payload: { scale: 'log' | 'linear'; channel?: number; stftOptions?: StftOptions; calibrationProfile?: CalibrationProfile },
+    ): Promise<BackendResult<'tile-answers'>> {
+        return this.request('tile-answers', {
+            filePath,
+            scale: payload.scale,
+            ...(payload.channel !== undefined ? { channel: payload.channel } : {}),
+            ...(payload.stftOptions ? { stftOptions: payload.stftOptions } : {}),
+            ...(payload.calibrationProfile ? { calibrationProfile: payload.calibrationProfile } : {}),
+        });
     }
 
     /** The cursor spectrum's answers kept by key for the figure service (the backend's `cursor-answers`): keys, no value. */

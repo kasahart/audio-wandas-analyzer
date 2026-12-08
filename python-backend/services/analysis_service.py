@@ -29,6 +29,7 @@ from services.backend_errors import AnalysisSettingsError, InputError
 
 if TYPE_CHECKING:
     from frames.level_identity import LevelIdentity
+    from services.tile_answers import TileAnswersResult
     from services.tracks_answers import (
         CursorAnswersResult,
         PairAnswersResult,
@@ -727,6 +728,75 @@ class AnalysisService:
         }
         if no_levels is not None:
             answers["noLevels"] = no_levels
+        return answers
+
+    def tile_answers(
+        self,
+        file_path: str | Path,
+        *,
+        channel: int = 0,
+        scale: XScale = "linear",
+        stft_options: Mapping[str, object] | None = None,
+        calibration_profile: object = None,
+        source_version: object = None,
+    ) -> TileAnswersResult:
+        """Keeps one channel's tile picture for the figure service and answers its key (tile_answers.py): what the
+        entry's tile of a recording is drawn from, whether or not the recording is a track.
+
+        The STFT is the one a Tracks row of the whole recording shows (``resolve_stft_params``: the settings given,
+        or the automatic ones), of ``channel`` alone; it is thinned once to the tile's cells and not kept itself.
+        A picture the store holds already is not made again."""
+        from services.analysis_engine import compute_spectrogram
+        from services.analyzer import spectrogram_frame_centers
+        from services.answer_store import STORE
+        from services.stage_combine import _channel_identity
+        from services.tile_answers import keep_tile_image, tile_image_extent_key, tile_image_key, tile_kept
+        from services.tracks_answers import ImageData, extent_kept
+
+        cached, frame, resolved = self.engine.get_analysis(file_path, calibration_profile, source_version)
+        count, rate = int(frame.n_samples), float(frame.sampling_rate)
+        channel_count = int(frame.n_channels)
+        if not 0 <= channel < channel_count:
+            raise AnalysisSettingsError(f"{cached.path.name} has no channel {channel + 1}")
+        n_fft, hop, window = resolve_stft_params(count, stft_options)
+        unit, ref, label = identity = _channel_identity(frame.channels[channel])
+        answers: TileAnswersResult = {
+            "filePath": str(file_path),
+            "channelIndex": channel,
+            "channelCount": channel_count,
+            "level": {"unit": unit, "ref": ref, "label": label},
+            "unit": str(getattr(frame.channels[channel], "unit", "") or ""),
+            "calibrated": channel < len(resolved.channels) and resolved.channels[channel].status == "calibrated",
+            "sampleRateHz": rate,
+            "durationSeconds": count / rate,
+            "windowSize": n_fft,
+            "hopSize": hop,
+            "calibrationSignature": resolved.signature,
+            "sourceVersion": cached.version,
+            "stftSignature": f"{n_fft}/{hop}/{window}",
+        }
+        if count < n_fft // 2:
+            # SciPy's padded STFT needs at least half a window of samples (as a Tracks row's: ``get_spectrogram``).
+            answers["noLevels"] = "too-short"
+            return answers
+        of = ("whole", n_fft, hop, window)
+        key = tile_image_key(cached.input_id, resolved.signature, channel, of, scale)
+        extent_key = tile_image_extent_key(cached.input_id, resolved.signature, channel, of)
+        if not tile_kept(key, extent_key):
+            stft = compute_spectrogram(frame.get_channel(channel), n_fft, hop, window)
+            found = spectrogram_frame_centers(stft)
+            centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate
+            levels = np.asarray(stft.dB)
+            levels = levels[0] if levels.ndim == 3 else levels
+            freqs = np.asarray(stft.freqs, dtype=np.float64)
+            keep_tile_image(key, extent_key, centres, freqs, levels, identity, scale, count / rate)
+        picture = STORE.get(key)
+        if isinstance(picture, ImageData):
+            answers["image"] = key
+            answers["frequencyLowHz"] = float(picture.y_limits[0])
+            answers["frequencyHighHz"] = float(picture.y_limits[1])
+        if extent_kept(extent_key):
+            answers["imageExtent"] = extent_key
         return answers
 
     def region_peak(self, sources: Sequence[Mapping[str, object]]) -> RegionPeakResult:

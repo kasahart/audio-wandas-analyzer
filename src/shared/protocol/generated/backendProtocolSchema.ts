@@ -472,6 +472,116 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "TileAnswersPayload": {
+            "type": "object",
+            "required": [
+                "filePath"
+            ],
+            "properties": {
+                "filePath": {
+                    "type": "string"
+                },
+                "channel": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "scale": {
+                    "type": "string",
+                    "enum": [
+                        "log",
+                        "linear"
+                    ]
+                },
+                "stftOptions": {
+                    "$ref": "#/$defs/StftOptions"
+                },
+                "calibrationProfile": {
+                    "$ref": "#/$defs/CalibrationProfile"
+                },
+                "sourceVersion": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "TileAnswersResult": {
+            "type": "object",
+            "required": [
+                "filePath",
+                "channelIndex",
+                "channelCount",
+                "level",
+                "unit",
+                "calibrated",
+                "sampleRateHz",
+                "durationSeconds",
+                "windowSize",
+                "hopSize",
+                "calibrationSignature",
+                "sourceVersion",
+                "stftSignature"
+            ],
+            "properties": {
+                "filePath": {
+                    "type": "string"
+                },
+                "channelIndex": {
+                    "type": "integer"
+                },
+                "channelCount": {
+                    "type": "integer"
+                },
+                "level": {
+                    "$ref": "#/$defs/FigureLevel"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "calibrated": {
+                    "type": "boolean"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "frequencyLowHz": {
+                    "type": "number"
+                },
+                "frequencyHighHz": {
+                    "type": "number"
+                },
+                "imageExtent": {
+                    "type": "string"
+                },
+                "sampleRateHz": {
+                    "type": "number"
+                },
+                "durationSeconds": {
+                    "type": "number"
+                },
+                "windowSize": {
+                    "type": "integer"
+                },
+                "hopSize": {
+                    "type": "integer"
+                },
+                "noLevels": {
+                    "type": "string",
+                    "enum": [
+                        "too-short"
+                    ]
+                },
+                "calibrationSignature": {
+                    "type": "string"
+                },
+                "sourceVersion": {
+                    "type": "string"
+                },
+                "stftSignature": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
         "TrackAnswersResult": {
             "type": "object",
             "required": [
@@ -3940,6 +4050,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "TrackAnswersPayload",
             "result": "TrackAnswersResult"
         },
+        "tile-answers": {
+            "payload": "TileAnswersPayload",
+            "result": "TileAnswersResult"
+        },
         "pair-answers": {
             "payload": "PairAnswersPayload",
             "result": "PairAnswersResult"
@@ -4046,7 +4160,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -4167,6 +4281,36 @@ export interface TrackAnswersPayload {
     calibrationProfile?: CalibrationProfile;
     analysisRevision?: number;
     sourceVersion?: string;
+}
+
+export interface TileAnswersPayload {
+    filePath: string;
+    channel?: number;
+    scale?: "log" | "linear";
+    stftOptions?: StftOptions;
+    calibrationProfile?: CalibrationProfile;
+    sourceVersion?: string;
+}
+
+export interface TileAnswersResult {
+    filePath: string;
+    channelIndex: number;
+    channelCount: number;
+    level: FigureLevel;
+    unit: string;
+    calibrated: boolean;
+    image?: string;
+    frequencyLowHz?: number;
+    frequencyHighHz?: number;
+    imageExtent?: string;
+    sampleRateHz: number;
+    durationSeconds: number;
+    windowSize: number;
+    hopSize: number;
+    noLevels?: "too-short";
+    calibrationSignature: string;
+    sourceVersion: string;
+    stftSignature: string;
 }
 
 export interface TrackAnswersResult {
