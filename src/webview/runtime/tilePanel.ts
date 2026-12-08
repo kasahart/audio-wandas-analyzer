@@ -17,20 +17,23 @@ import { createTileFigure, type TileFigure } from '../screens/tileFigure';
 import { stepText } from '../shell/numberText';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 
-/** A tile's picture and its caption's line (CSS px), the room between tiles, and the frequency axis left of a row. */
-export const TILE = { width: 180, height: 110, caption: 20, gap: 8, axis: 56 } as const;
+/** A tile's picture, its caption's line and the line of its tools under it (CSS px), the room between tiles, and the frequency axis left of a row. */
+export const TILE = { width: 180, height: 110, caption: 20, tools: 22, gap: 8, axis: 56 } as const;
 /** How many pictures are asked of the host at a time: the rest of the screen's wait their turn. */
 const ASKING = 4;
 /** How many tiles' answers (their pictures' keys, no value) are remembered: the pictures themselves are the backend's. */
 const REMEMBERED = 4096;
 
-/** A tile as the table gives it: its row, its recording and channel (from 0), and its caption's words. */
-export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string }
+/**
+ * A tile as the table gives it: its row, its recording and channel (from 0), its caption's words, the slot it is in
+ * (-1: none) and its memo.
+ */
+export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string }
 
 /** How the tiles lie in a room `width` wide: so many a row, each row this high. */
 export function tileLayout(width: number, count: number): { columns: number; rows: number; rowHeight: number } {
     const columns = Math.max(1, Math.floor((width - TILE.axis + TILE.gap) / (TILE.width + TILE.gap)));
-    return { columns, rows: Math.ceil(count / columns), rowHeight: TILE.height + TILE.caption + TILE.gap };
+    return { columns, rows: Math.ceil(count / columns), rowHeight: TILE.height + TILE.caption + TILE.tools + TILE.gap };
 }
 
 /** The tiles on screen for a scroll position (first, and one past the last): whole rows, none beyond the screen. A height not known yet counts as 600 px. */
@@ -67,8 +70,12 @@ export interface TilePanelDeps {
     post(message: TileRequestMessage): void;
     /** The table's rows as tiles, in its order (a recording once), and the row picked. */
     rows(): { tiles: readonly TileRow[]; picked: string | null };
+    /** A row's tools as the table writes them (markup of the table's own buttons): asked for the picked tile alone. */
+    tools(key: string): string;
     /** A tile was picked: the table picks its row. */
     pick(key: string): void;
+    /** The table is shown again: it brings the picked row on screen. */
+    reveal(key: string): void;
 }
 
 export interface TilePanel {
@@ -78,6 +85,8 @@ export interface TilePanel {
     /** What the pictures are made from changed (a calibration, the STFT settings, a file written again, the frequency scale): they are asked for again. */
     refresh(): void;
     isOpen(): boolean;
+    /** How many tiles a row holds while the view is open; null while the table is shown. */
+    columns(): number | null;
     inspect(): { open: boolean; count: number; columns: number; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
     dispose(): void;
 }
@@ -276,19 +285,32 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         said.dataset.tileNote = '';
         said.style.left = `${place.axis}px`;
         said.hidden = true;
-        const caption = document.createElement('div');
-        caption.className = 'entry-tile-caption';
-        caption.style.marginLeft = `${place.axis}px`;
-        const name = document.createElement('span');
-        name.className = 'entry-tile-name';
-        name.textContent = row.name;
-        name.title = row.name;
-        const value = document.createElement('span');
-        value.className = 'entry-tile-value';
-        value.textContent = row.value;
-        caption.append(name, value);
-        tile.append(figure, said, caption);
+        const line = document.createElement('div');
+        line.className = 'entry-tile-caption';
+        line.dataset.tileCaption = '';
+        line.style.marginLeft = `${place.axis}px`;
+        const tools = document.createElement('div');
+        tools.className = 'entry-tile-tools';
+        tools.dataset.tileTools = '';
+        tools.style.marginLeft = `${place.axis}px`;
+        tile.append(figure, said, line, tools);
+        caption(tile, row);
         return tile;
+    };
+
+    /** Writes a tile's caption: the slot it is in (the table's badge), its name, that it has a memo, and its value. */
+    const caption = (tile: HTMLElement, row: TileRow): void => {
+        const line = tile.querySelector<HTMLElement>('[data-tile-caption]');
+        if (!line) return;
+        const part = (className: string, text: string, title = ''): HTMLElement => { const made = document.createElement('span'); made.className = className; made.textContent = text; if (title) made.title = title; return made; };
+        line.replaceChildren(
+            ...(row.slot >= 0 ? [part(`entry-badge entry-slot-${row.slot}`, String(row.slot))] : []),
+            part('entry-tile-name', row.name, row.name),
+            ...(row.memo ? [part('entry-tile-memo', '✎', row.memo)] : []),
+            part('entry-tile-value', row.value),
+        );
+        tile.classList.toggle('has-slot', row.slot >= 0);
+        for (const slot of [0, 1, 2, 3]) tile.classList.toggle(`slot-${slot}`, row.slot === slot);
     };
 
     const mark = (): void => {
@@ -296,6 +318,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const on = tile.row.key === picked;
             tile.element.classList.toggle('is-picked', on);
             tile.element.setAttribute('aria-selected', String(on));
+            // The picked tile's tools lie under it: the table's own row buttons (written only when they change, so a
+            // button that has the focus keeps it).
+            const tools = tile.element.querySelector<HTMLElement>('[data-tile-tools]');
+            const markup = on ? deps.tools(tile.row.key) : '';
+            if (tools && tools.dataset.written !== markup) { tools.innerHTML = markup; tools.dataset.written = markup; }
         }
     };
 
@@ -313,8 +340,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const wanted = new Map(tiles.slice(first, last).map((row, offset) => [row.key, { row, index: first + offset }] as const));
         for (const [key, tile] of [...shown]) {
             const now = wanted.get(key);
-            // Gone from the screen, at another place, or of another recording or caption: taken off (and put on again below).
-            if (now && !relaid && now.index === tile.index && JSON.stringify(now.row) === JSON.stringify(tile.row)) continue;
+            // Still there, at its place and of its recording: it stays, with its picture; its words follow the table's.
+            if (now && !relaid && now.index === tile.index && now.row.filePath === tile.row.filePath && now.row.channel === tile.row.channel) {
+                if (JSON.stringify(now.row) !== JSON.stringify(tile.row)) caption(tile.element, now.row);
+                tile.row = now.row;
+                continue;
+            }
+            // Gone from the screen, at another place, or of another recording: taken off (and put on again below).
             tile.figure?.dispose();
             tile.element.remove();
             // A picture the store could not keep is not remembered as kept: the tile asks for it when it comes back.
@@ -363,7 +395,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         tilesButton.setAttribute('aria-pressed', String(open));
         screen.classList.toggle('is-tiles', open);
         box.hidden = !open;
-        if (open) read(); else clear();
+        // Opened: the picked tile's row is the table's picked row from here on (the table may have had another channel's
+        // row of the recording picked: a tile is the recording, shown by its first listed row).
+        if (open) { read(); if (picked !== null) deps.pick(picked); } else { clear(); if (picked !== null) deps.reveal(picked); }
     };
 
     const onClick = (event: Event): void => {
@@ -374,8 +408,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     };
     /** A press on a tile picks it (before the Figure's own gestures: a press on the picture picks too). */
     const onPress = (event: Event): void => {
-        const key = (event.target as HTMLElement | null)?.closest<HTMLElement>('.entry-tile')?.dataset.key;
-        if (key === undefined || key === picked) return;
+        const target = event.target as HTMLElement | null;
+        const key = target?.closest<HTMLElement>('.entry-tile')?.dataset.key;
+        if (key === undefined) return;
+        // The keys after a press on a tile are the tiles' (a press on a picture moves no focus by itself); a press on
+        // one of the tile's tools leaves the focus to that button.
+        if (!target?.closest('button')) box.focus({ preventScroll: true });
+        if (key === picked) return;
         picked = key;
         mark();
         deps.pick(key);
@@ -411,6 +450,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             draw();
         },
         isOpen: () => open,
+        columns: () => (open ? layout.columns : null),
         inspect: () => ({
             open, count: tiles.length, columns: layout.columns, drawn: [...shown.keys()], picked, asked,
             notes: Object.fromEntries([...shown].flatMap(([key, tile]) => { const text = tile.element.querySelector<HTMLElement>('[data-tile-note]:not([hidden])')?.textContent; return text ? [[key, text] as const] : []; })),
