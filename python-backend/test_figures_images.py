@@ -482,7 +482,15 @@ def test_a_trend_s_line_lane_and_heatmap_lane_show_the_same_dates() -> None:
     levels_lane, bands_lane = picture["lanes"]
     assert levels_lane["range"]["x"] == bands_lane["range"]["x"] == [50.0, 950.0]
     # One end alone specified (a zoom that leaves the other open): the open end is still every lane's.
-    for view, expected in (({"x": [300.0, None]}, [300.0, 950.0]), ({"x": [None, 600.0]}, [50.0, 600.0])):
+    # An end specified outside every recording: widened as any range is, never inverted (ranges._ends).
+    views = (
+        ({"x": [300.0, None]}, [300.0, 950.0]),
+        ({"x": [None, 600.0]}, [50.0, 600.0]),
+        ({"x": [1000.0, None]}, [1000.0, 1900.0]),
+        ({"x": [None, 20.0]}, [-880.0, 20.0]),
+        ({"x": [300.0, 600.0]}, [300.0, 600.0]),
+    )
+    for view, expected in views:
         zoomed = service.draw({**request, "requestNumber": 2, "view": view})
         assert zoomed["status"] == "picture", zoomed
         assert [lane["range"]["x"] for lane in zoomed["lanes"]] == [expected, expected]

@@ -143,6 +143,12 @@ def _ends(specified: Ends, auto: tuple[float, float], log: bool = False) -> tupl
     return (low, low + width) if specified.low is not None else (high - width, high)
 
 
+def confirmed_ends(specified: Ends, auto: tuple[float, float]) -> tuple[float, float]:
+    """A linear axis's confirmed ends of a specified range and an automatic one, by the one rule (_ends): for the
+    service, where it ranges lanes of several kinds together."""
+    return _ends(specified, auto)
+
+
 def confirmed_range(
     lines: Sequence[tuple[np.ndarray, np.ndarray]],
     quantity: str,

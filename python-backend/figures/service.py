@@ -92,6 +92,7 @@ from figures.ranges import (
     band_range,
     bins_count_axis,
     bins_range,
+    confirmed_ends,
     confirmed_range,
     image_axes,
     image_colour,
@@ -338,17 +339,17 @@ def _dates_together(plans: list[AnyPlan], across: Ends) -> list[AnyPlan]:
     ends = [*(cast(ConfirmedRange, plan.whole).x for plan in lines), *(plan.whole.x for plan in images)]
     whole = (min(low for low, _ in ends), max(high for _, high in ends))
 
-    def shown(own: tuple[float, float]) -> tuple[float, float]:
-        # An end not specified is the whole's (one end alone may be: the other is still every lane's).
-        return (own[0] if across.low is not None else whole[0], own[1] if across.high is not None else whole[1])
+    # The part shown, by the rule each lane's own range is decided by (a specified end exactly, an end left open
+    # the whole's, never inverted): one end alone may be specified, and it may be outside the whole.
+    shown = confirmed_ends(across, whole)
 
     together: list[AnyPlan] = []
     for plan in plans:
         if isinstance(plan, LanePlan) and any(plan is line for line in lines):
             at, all_of = cast(ConfirmedRange, plan.range), cast(ConfirmedRange, plan.whole)
-            plan = replace(plan, range=replace(at, x=shown(at.x)), whole=replace(all_of, x=whole))
+            plan = replace(plan, range=replace(at, x=shown), whole=replace(all_of, x=whole))
         elif isinstance(plan, ImagePlan) and any(plan is image for image in images):
-            plan = replace(plan, range=replace(plan.range, x=shown(plan.range.x)), whole=replace(plan.whole, x=whole))
+            plan = replace(plan, range=replace(plan.range, x=shown), whole=replace(plan.whole, x=whole))
         together.append(plan)
     return together
 
