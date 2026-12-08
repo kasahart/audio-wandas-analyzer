@@ -503,10 +503,13 @@ class FigureService:
                 answered = [(plan.xs, plan.values) for plan in lines]
                 limits = target.x_limits
                 shown = [answers[plan.key] for plan in lines if plan.key is not None and plan.key in answers]
-                if target.x_kind in ("frequency", "band"):
+                if target.x_kind in ("frequency", "band", "date"):
                     # A spectrum keeps its answers' own limits (20 Hz to the Nyquist frequency; bands: the outer
                     # edges of the first and last band, where the answer says them), of every line drawn: a
                     # recording of a higher sample rate is drawn to its own Nyquist frequency beside a lower one.
+                    # A trend's line too (half the usual interval past its first and last recording: the stretch
+                    # the image of the same recordings is drawn over, so the two lanes' times are one above the
+                    # other).
                     limits = (
                         min([limits[0], *(answer.x_limits[0] for answer in shown)]),
                         max([limits[1], *(answer.x_limits[1] for answer in shown)]),
@@ -619,6 +622,7 @@ class FigureService:
                 quantity=other.quantity,
                 log=other.y_log,
                 positive=other.y_positive,
+                x_edges=other.x_edges,
             )
 
         linked = {
@@ -645,7 +649,14 @@ class FigureService:
                 lane_id: ImageExtent(*a.extent)
                 if a.extent is not None
                 else image_extent(
-                    a.xs, a.ys, a.values, *axes[lane_id], quantity=a.quantity, log=a.y_log, positive=a.y_positive
+                    a.xs,
+                    a.ys,
+                    a.values,
+                    *axes[lane_id],
+                    quantity=a.quantity,
+                    log=a.y_log,
+                    positive=a.y_positive,
+                    x_edges=a.x_edges,
                 )
                 for lane_id, (_, a) in shown.items()
             }
@@ -1189,10 +1200,19 @@ class FigureService:
                     raise FigureRequestError("step: expected a signed count of cells across (steps) or up (rows)")
                 ask = CellStepAsk(int(step["index"]), int(step["row"]), columns, rows)
             else:
-                ask = CellNameAsk(float(asked["x"]), float(asked["y"]))
+                column = asked.get("column")
+                ask = CellNameAsk(float(asked["x"]), float(asked["y"]), int(column) if column is not None else None)
         answer = plan.answer
         got: CellPick = pick_cell(
-            answer.xs, answer.ys, answer.values, ask, plan.range.x, plan.range.y, answer.y_log, answer.y_positive
+            answer.xs,
+            answer.ys,
+            answer.values,
+            ask,
+            plan.range.x,
+            plan.range.y,
+            answer.y_log,
+            answer.y_positive,
+            answer.x_edges,
         )
         if got.cell is None:
             return {"status": got.status, "lane": plan.id}

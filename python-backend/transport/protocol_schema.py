@@ -1089,8 +1089,10 @@ DEFINITIONS: dict[str, Schema] = {
                     "line": {"type": "string"},
                     "key": {"type": "string"},
                     "x": _NUMBER,
-                    # An image's cell: its place up the axis too.
+                    # An image's cell: its place up the axis too, and its column (the read's ``index``): several
+                    # columns can be at one place (a trend's recordings made at one time).
                     "y": _NUMBER,
+                    "column": {"type": "integer", "minimum": 0},
                 },
             },
         },
@@ -1434,13 +1436,25 @@ DEFINITIONS: dict[str, Schema] = {
     # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
     # folder, the calibration profile the host stores for it; a recording not named answers as read. ``files`` names
     # the recordings to read (paths below the folder, as the folder is listed now); without it every row is read,
-    # also of a recording that has left the folder.
+    # also of a recording that has left the folder. ``channels`` names the channels (from 0) to read of some
+    # recordings; one it does not name is read in every channel.
     "SummaryRowsPayload": {
         "type": "object",
         "required": ["indexPath"],
         "properties": {
             "indexPath": {"type": "string"},
             "files": {"type": "array", "items": {"type": "string"}},
+            "channels": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "channels"],
+                    "properties": {
+                        "path": {"type": "string"},
+                        "channels": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+                    },
+                },
+            },
             "calibrations": {
                 "type": "array",
                 "items": {
@@ -1501,8 +1515,27 @@ DEFINITIONS: dict[str, Schema] = {
     # content or cannot be applied. ``examples`` shows how the first names were read. The request is summary-rows'.
     "SummaryTrendResult": {
         "type": "object",
-        "required": ["lines", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
+        "required": ["lines", "images", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
         "properties": {
+            # A channel's recordings' 1/``bands``-octave band levels over time, kept as an image for a figure: a
+            # column a recording. ``key`` is absent where there is none to draw (see services/summary_trend.py).
+            "images": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["channel", "bands", "unit", "ref", "label", "calibrated", "count"],
+                    "properties": {
+                        "key": {"type": "string"},
+                        "channel": {"type": "integer", "minimum": 0},
+                        "bands": {"type": "integer", "minimum": 1},
+                        "unit": {"type": "string"},
+                        "ref": _NUMBER,
+                        "label": {"type": "string"},
+                        "calibrated": {"type": "boolean"},
+                        "count": {"type": "integer", "minimum": 0},
+                    },
+                },
+            },
             "lines": {
                 "type": "array",
                 "items": {
@@ -1604,7 +1637,7 @@ DEFINITIONS: dict[str, Schema] = {
             },
         },
     },
-    # browser_service.browser_limits(); bounded so a skewed Worker cannot disable the host's pre-checks.
+    # browser_service.browser_limits(), which the page reads from its bundle (generated/browserLimits.ts, #884).
     "BrowserLimits": {
         "type": "object",
         # The host's file and export pre-checks read these four; the rest are published for the README.

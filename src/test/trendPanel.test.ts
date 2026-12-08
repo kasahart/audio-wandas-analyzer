@@ -27,7 +27,7 @@ test('before an update the view says how many recordings it would read, and for 
 
 test('what the trend leaves out is said with its count, and how the first names\' times were read', () => {
     const trend: SummaryTrendResult = {
-        lines: [line('A', false, 'k1'), line('A', true)], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0,
+        lines: [line('A', false, 'k1'), line('A', true)], images: [], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0,
         examples: [{ path: 'a_20260301.wav', time: '2026-03-01 00:00:00' }],
     };
     assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 with a silent channel · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00');
@@ -49,14 +49,14 @@ test('a lane is one weighting of one level identity: calibrated and uncalibrated
 // ── The panel over a stand-in host ────────────────────────────────────────────────────────────────────────────────
 
 /** The trend panel in the folder table's screen, its summary steps answered by hand. */
-function panel() {
+function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | null) {
     const page = figurePage();
     page.host.innerHTML = entryScreenHtml(STR);
     const screen = page.document.querySelector<HTMLElement>('[data-entry-screen]')!;
     const asked: SummaryRequestMessage[] = [];
     const timers: Array<() => void> = [];
     const trend = createTrendPanel({
-        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); },
+        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); }, ...(narrowed ? { narrowed } : {}),
         window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
     });
     const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
@@ -73,7 +73,7 @@ function panel() {
     const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
     return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
-const NO_TREND = { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+const NO_TREND = { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
 
 test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {
@@ -215,4 +215,67 @@ test('a theme switched while the trend is shown gives the legend and the lines t
         useLightRoleColors(false);
     }
     p.trend.dispose();
+});
+
+test('the trend is of the files the folder table is narrowed to: it says to how many, and reads again when they change, counting no update', async () => {
+    let files: Array<{ file: string; channels?: number[] }> | null = [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0] }];
+    const p = panel(() => files);
+    p.click('entry-trend');
+    const first = p.asked.find(message => message.op === 'trend');
+    assert.deepEqual(first?.only, [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0] }], `${FIX}: ask`);
+    assert.ok(p.asked.filter(message => message.op !== 'trend').every(message => message.only === undefined), 'only a trend is narrowed');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 2 } });
+    assert.match(p.trend.inspect().notes, /^Narrowed as the table is: 2 files/u);
+    // Another filter: read again, the state line left as it was.
+    const state = p.state();
+    files = [];
+    p.trend.narrowedChanged();
+    assert.deepEqual(p.asked.at(-1)?.only, []);
+    await p.answer({ plan, trend: NO_TREND });
+    assert.match(p.trend.inspect().notes, /^Narrowed as the table is: 0 files/u, 'narrowed to nothing says so');
+    assert.equal(p.state(), state);
+    // No filter: every file, and no word about it.
+    files = null;
+    p.trend.narrowedChanged();
+    assert.equal(p.asked.at(-1)?.only, undefined);
+    await p.answer({ plan, trend: NO_TREND });
+    assert.doesNotMatch(p.trend.inspect().notes, /Narrowed/u);
+    p.trend.dispose();
+    // A closed view asks nothing.
+    const closed = panel(() => [{ file: '/d/a.wav' }]);
+    closed.trend.narrowedChanged();
+    assert.deepEqual(closed.asked, []);
+    closed.trend.dispose();
+});
+
+test('another folder opened during a reading, then its table\'s narrowing changed, still writes the new folder\'s count', async () => {
+    let files: Array<{ file: string }> | null = [{ file: '/d/a.wav' }];
+    const p = panel(() => files);
+    p.click('entry-trend');
+    // The first reading is under way: another folder is listed, and the old folder's filters go with it.
+    p.trend.refresh(true);
+    files = null;
+    p.trend.narrowedChanged();
+    await p.answer({ plan, trend: NO_TREND });
+    await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
+    assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)', `${FIX}: reread — a narrowing's reading does not take the state line from a reading already waiting`);
+    p.trend.dispose();
+    // The other way round: the narrowing changed first, then another folder is listed.
+    const q = panel(() => files);
+    q.click('entry-trend');
+    q.trend.narrowedChanged();
+    q.trend.refresh(true);
+    await q.answer({ plan, trend: NO_TREND });
+    await q.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
+    assert.equal(q.state(), '3 recordings to read (3 new, 0 changed)', `${FIX}: reread — nor from one asked for after it`);
+    // And without another folder: a refresh after a narrowing's reading was queued writes its count too.
+    const r = panel(() => files);
+    r.click('entry-trend');
+    r.trend.narrowedChanged();
+    r.trend.refresh();
+    await r.answer({ plan, trend: NO_TREND });
+    await r.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND });
+    assert.equal(r.state(), '3 recordings to read (3 new, 0 changed)');
+    q.trend.dispose();
+    r.trend.dispose();
 });

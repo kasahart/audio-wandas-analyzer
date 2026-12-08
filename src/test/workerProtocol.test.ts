@@ -6,22 +6,17 @@ import { BackendProtocolError } from '../shared/protocol/backendProtocol';
 import { withoutResponseEnvelope } from '../shared/protocol/schemaValidation';
 import { parseWorkerMessage, parseWorkerResult } from '../webview/runtime/workerProtocol';
 
-const limits = { maxInputBytes: 16, maxSources: 8, maxTotalInputBytes: 64, maxExportBytes: 32 };
-
 test('Worker-only replies are checked against their own shapes', () => {
     assert.deepEqual(parseWorkerResult('load', { filePath: '/sources/a.wav' }), { filePath: '/sources/a.wav' });
     assert.deepEqual(parseWorkerResult('unload', {}), {});
     assert.deepEqual(parseWorkerResult('clear', {}), {});
     assert.deepEqual(parseWorkerResult('export-plan', { ignored: undefined }), { ignored: undefined });
-    assert.deepEqual(parseWorkerResult('limits', limits), limits);
     assert.throws(() => parseWorkerResult('load', {}), /Invalid load success response/);
     assert.throws(() => parseWorkerResult('load', { filePath: '' }), BackendProtocolError);
     assert.throws(() => parseWorkerResult('load', { filePath: '/sources/a.wav', extra: 1 }), /Invalid load success response/);
     assert.throws(() => parseWorkerResult('unload', { filePath: '/sources/a.wav' }), /Invalid unload success response/);
     assert.throws(() => parseWorkerResult('clear', undefined), /Invalid clear success response/);
     assert.throws(() => parseWorkerResult('export-plan', []), /Invalid export-plan success response/);
-    assert.throws(() => parseWorkerResult('limits', { ...limits, maxSources: '8' }), /Invalid limits response from the audio Worker/);
-    assert.throws(() => parseWorkerResult('limits', { ...limits, maxSources: 0 }), BackendProtocolError);
     const live = { fromSeconds: 2, toSeconds: 12, windowSeconds: 10, channels: [] };
     assert.deepEqual(parseWorkerResult('live', live), live);
     assert.deepEqual(parseWorkerResult('live-end', {}), {});

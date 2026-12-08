@@ -889,7 +889,7 @@ export function createFigure(options: FigureOptions): Figure {
     };
     /** A read by the selected point's name (c), with its recording key, after a redraw: kept if the new picture has it. */
     const readAgain = (from: Selected): void => {
-        const sent = keysAsk({ name: { lane: from.lane, line: from.line, ...(from.key !== undefined ? { key: from.key } : {}), x: from.point.x, ...(from.point.y !== undefined ? { y: from.point.y } : {}) } }, 0, from, (reply, number) => {
+        const sent = keysAsk({ name: { lane: from.lane, line: from.line, ...(from.key !== undefined ? { key: from.key } : {}), x: from.point.x, ...(from.point.y !== undefined ? { y: from.point.y } : {}), ...(from.point.row !== undefined ? { column: from.point.index } : {}) } }, 0, from, (reply, number) => {
             if (reply.status === 'point') { takeKeysReply(reply, number); return; }
             // Not in the new picture: the pointer's place is read.
             selected = null;

@@ -24,7 +24,7 @@ function host(options: { folder?: string | null; storage?: string | null; files?
                     case 'summary-plan': return { new: 2, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null, jobs: 4 };
                     case 'summary-start': case 'summary-status': return STATUS;
                     case 'summary-stop': return { ...STATUS, running: false, stopped: true };
-                    case 'summary-trend': return { lines: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+                    case 'summary-trend': return { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
                     default: throw new Error(`not asked by the host: ${command}`);
                 }
             }) as SummaryHostDeps['backend']['summary'],
@@ -91,6 +91,22 @@ test('the trend is asked with each calibrated recording\'s calibration under its
     } }], FIX);
 });
 
+test('a trend narrowed by the folder table names only those of the listed recordings, and their calibrations; a path the panel does not list is ignored', async () => {
+    const b = path.join(FOLDER, 'line2', 'b.wav');
+    const h = host({ calibrated: [path.join(FOLDER, 'a.wav'), b] });
+    await h.summary.handle({ ...ask('trend'), only: [{ file: b }, { file: path.resolve('/elsewhere/x.wav') }, { file: path.join(FOLDER, 'not-listed.wav') }] });
+    assert.deepEqual(h.asked[0].payload['files'], ['line2/b.wav'], `${FIX}: \`only\` narrows the listing, it never adds to it`);
+    assert.deepEqual((h.asked[0].payload['calibrations'] as Array<{ path: string }>).map(item => item.path), ['line2/b.wav']);
+    assert.equal(h.asked[0].payload['channels'], undefined, 'every channel of a file named without channels');
+    // Narrowed to nothing is nothing drawn, not everything.
+    await h.summary.handle({ ...ask('trend'), only: [] });
+    assert.deepEqual(h.asked[1].payload['files'], []);
+    // Some channels of a listed file: named to the backend under the file's name in the table; never of an unlisted one.
+    await h.summary.handle({ ...ask('trend'), only: [{ file: path.join(FOLDER, 'a.wav') }, { file: b, channels: [1] }, { file: path.resolve('/elsewhere/x.wav'), channels: [0] }] });
+    assert.deepEqual(h.asked[2].payload['files'], ['a.wav', 'line2/b.wav']);
+    assert.deepEqual(h.asked[2].payload['channels'], [{ path: 'line2/b.wav', channels: [1] }], FIX);
+});
+
 test('with no folder open, or nowhere to keep the table, the step fails in words and the backend is not asked', async () => {
     const none = host({ folder: null });
     await assert.rejects(none.summary.handle(ask('plan')), /no folder/u);
@@ -99,11 +115,14 @@ test('with no folder open, or nowhere to keep the table, the step fails in words
     assert.deepEqual([...none.asked, ...nowhere.asked], []);
 });
 
-test('a summary request names a step and nothing else: no path comes from the webview', () => {
+test('a summary request names a step and, for a trend only, which listed recordings it is of: nothing else comes from the webview', () => {
     assert.ok(isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'plan' }));
     assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'rows' }));
     assert.ok(!isSummaryRequestMessage({ type: 'summary', op: 'plan' }));
     assert.deepEqual(parsePanelMessage({ type: 'summary', requestId: 'r', op: 'trend' }), { type: 'summary', requestId: 'r', op: 'trend' });
+    assert.ok(isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'trend', only: [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0, 2] }] }));
+    for (const bad of [['/d/a.wav'], [{ file: 1 }], [{ file: '/d/a.wav', channels: [-1] }], [{ file: '/d/a.wav', channels: [0.5] }], [{ file: '/d/a.wav', channels: 'all' }]]) assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'trend', only: bad }), JSON.stringify(bad));
+    assert.ok(!isSummaryRequestMessage({ type: 'summary', requestId: 'r', op: 'start', only: [{ file: '/d/a.wav' }] }), 'an update is always of the whole folder');
 });
 
 test('every summary step gets one reply: the host\'s value, its failure in words, or that this host keeps no summary', async () => {
