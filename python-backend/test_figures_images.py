@@ -177,11 +177,21 @@ def _spec(keys: list[str], versions: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
-def _draw(answers: Mapping[str, ImageAnswer], view: dict[str, Any] | None = None) -> tuple[FigureService, Any]:
+def _draw(
+    answers: Mapping[str, ImageAnswer], view: dict[str, Any] | None = None, own: bool = False
+) -> tuple[FigureService, Any]:
     service = FigureService(_Source(answers), CombineOps())
     request = {"figureId": "f", "generation": 1, "requestNumber": 1, "width": 400, "height": 96 * len(answers)}
     versions = {key: answer.version for key, answer in answers.items()}
-    picture = service.draw({**request, "spec": _spec(list(answers), versions), "view": view})
+    spec = _spec(list(answers), versions)
+    if own:
+        # As the trend screen declares its heatmaps: a lane a channel, each on a value axis of its own, no roles.
+        spec["lanes"] = [
+            {"id": lane["id"], "kind": "image", "axis": "own", "lines": [{"id": line["id"], "of": line["of"]}]}
+            for lane in spec["lanes"]
+            for line in lane["lines"]
+        ]
+    picture = service.draw({**request, "spec": spec, "view": view})
     assert picture["status"] == "picture"
     assert result_violation("figure-draw", picture) is None, result_violation("figure-draw", picture)
     return service, picture
@@ -298,6 +308,26 @@ def test_images_of_one_figure_show_the_same_part_and_share_a_colour_range() -> N
     assert quiet["image"]["columnEdges"][-1] == pytest.approx(0.95)
 
 
+def test_image_lanes_on_an_axis_of_their_own_are_each_drawn_and_share_a_colour_range_with_their_like_only() -> None:
+    """Rule: an image lane on a value axis of its own (the spec's ``"axis": "own"``: a trend's heatmap a channel)
+    is matched among its own keys, so a channel against another reference is drawn too (matched as one group it was
+    left out as ``other-reference``); the lanes show the same part, and a colour range is shared only by the images
+    of one unit and reference (figures/service.py _image_plans). Fix: keep spec.py accepting the axis of an image
+    lane and _image_plans pooling the extents by identity."""
+    answers = {
+        "quiet": _level_image("quiet", 1.0, -30.0),
+        "loud": _level_image("loud", 2.0, -6.0),
+        "other": _level_image("other", 1.5, 74.0, "dB SPL"),
+    }
+    _, picture = _draw(answers, own=True)
+    quiet, loud, other = picture["lanes"]
+    assert picture["members"]["shown"]["excluded"] == []
+    assert quiet["range"]["x"] == loud["range"]["x"] == other["range"]["x"] == pytest.approx([0.0, 1.9])
+    assert quiet["range"]["colour"] == loud["range"]["colour"] == [-70.0, -5.0]
+    assert other["range"]["colour"] == [34.0, 74.0]
+    assert "image" in other
+
+
 def test_columns_with_their_own_edges_are_pooled_by_place_and_a_blank_stretch_is_never_painted() -> None:
     """Rule: where an image says its columns' edges (ImageAnswer.x_edges: a trend's recordings, a blank column
     where none was made), the columns are pooled by their place on screen, so a column wider than a drawn cell is
@@ -363,3 +393,104 @@ def test_a_cell_read_again_by_name_is_the_column_it_was_read_in_where_several_co
     assert read(None) == (0, -10.0) and read(3) == (0, -10.0)
     # Zoomed to the third alone (the first of that time is off screen): still read, as itself.
     assert read(2, (2.0, 6.0)) == (2, -30.0)
+
+
+def test_a_step_across_passes_a_blank_column_of_an_image_that_says_its_columns_edges() -> None:
+    """Rule: ← / → go to the next recording, not into the stretch with none (see docs/display-rules.md: 列の縁を
+    答えが自分で持つ熱図). Fix: pick.pick_cell (CellStepAsk)."""
+    from figures.pick import CellStepAsk, pick_cell
+
+    xs = np.array([0.0, 20.0, 40.0])
+    edges = np.array([-5.0, 5.0, 35.0, 45.0])
+    ys = np.array([100.0, 200.0])
+    nan = float("nan")
+    values = np.array([[-10.0, nan, -30.0]] * 2)
+
+    def step(column: int, columns: int) -> tuple[str, int | None]:
+        got = pick_cell(
+            xs, ys, values, CellStepAsk(column, 0, columns, 0), (-5.0, 45.0), (80.0, 250.0), True, True, edges
+        )
+        return got.status, got.cell.column if got.cell else None
+
+    assert step(0, 1) == ("point", 2) and step(2, -1) == ("point", 0)
+    assert step(2, 1) == ("outside", None) and step(0, -1) == ("outside", None)
+
+
+def test_presses_sent_together_step_over_as_many_recordings_as_sent_one_by_one() -> None:
+    """Rule: every step asked is counted over the columns with an answer, so ← / → pressed twice land on the same
+    recording whether the presses reach the service together or one by one (規則 R7; docs/display-rules.md: 列の
+    縁を答えが自分で持つ熱図). Fix: pick.pick_cell (CellStepAsk) counts each step past the blank columns."""
+    from figures.pick import CellStepAsk, pick_cell
+
+    xs = np.array([0.0, 20.0, 40.0, 50.0])
+    edges = np.array([-5.0, 5.0, 35.0, 45.0, 55.0])
+    ys = np.array([100.0, 200.0])
+    nan = float("nan")
+    values = np.array([[-10.0, nan, -30.0, -40.0]] * 2)
+
+    def step(column: int, columns: int) -> tuple[str, int | None]:
+        got = pick_cell(
+            xs, ys, values, CellStepAsk(column, 0, columns, 0), (-5.0, 55.0), (80.0, 250.0), True, True, edges
+        )
+        return got.status, got.cell.column if got.cell else None
+
+    assert step(0, 1) == ("point", 2) and step(2, 1) == ("point", 3)
+    assert step(0, 2) == ("point", 3) and step(3, -2) == ("point", 0)
+    assert step(0, 3) == ("outside", None)
+
+
+def test_a_trend_s_line_lane_and_heatmap_lane_show_the_same_dates() -> None:
+    """Rule: the lanes over the recordings' times show the same part across whatever their kind, so a point is
+    above its own recording's column and the one row of date ticks is every lane's (figures/service.py
+    _dates_together). Here a line reaches further than the image does (a channel whose image could not be made).
+    Fix: keep _dates_together after _recording_lanes_together in FigureService._prepare."""
+    from figures.answers import Answer
+
+    xs = np.array([100.0, 200.0])
+    image = ImageAnswer(
+        key="image",
+        version="image",
+        xs=xs,
+        ys=np.array([100.0, 200.0, 400.0]),
+        values=np.full((3, 2), -30.0),
+        identity=("FS", 1.0, "dBFS"),
+        axis="bands",
+        quantity="level",
+        x_limits=(50.0, 250.0),
+        y_limits=(80.0, 500.0),
+        nbytes=48,
+        x_kind="date",
+        x_edges=np.array([50.0, 150.0, 250.0]),
+        extent=(-30.0, -30.0),
+    )
+    times = np.array([100.0, 500.0, 900.0])
+    levels = np.array([-20.0, -25.0, -30.0])
+    line = Answer(
+        "line", "line", times, levels, ("FS", 1.0, "dBFS"), "trend", "level", "linear", (50.0, 950.0), 48, x_kind="date"
+    )
+    service = FigureService(_Source({"image": image, "line": line}), CombineOps())  # type: ignore[arg-type]
+    spec = {
+        "lanes": [
+            {"id": "levels", "kind": "lines", "axis": "own", "lines": [{"id": "line", "of": {"key": "line"}}]},
+            {"id": "bands", "kind": "image", "axis": "own", "lines": [{"id": "image", "of": {"key": "image"}}]},
+        ],
+        "keys": [{"key": key, "state": "usable", "version": key} for key in ("line", "image")],
+    }
+    request = {"figureId": "f", "generation": 1, "requestNumber": 1, "width": 400, "height": 240, "spec": spec}
+    picture = service.draw({**request, "view": None})
+    assert picture["status"] == "picture", picture
+    levels_lane, bands_lane = picture["lanes"]
+    assert levels_lane["range"]["x"] == bands_lane["range"]["x"] == [50.0, 950.0]
+    # One end alone specified (a zoom that leaves the other open): the open end is still every lane's.
+    # An end specified outside every recording: widened as any range is, never inverted (ranges._ends).
+    views = (
+        ({"x": [300.0, None]}, [300.0, 950.0]),
+        ({"x": [None, 600.0]}, [50.0, 600.0]),
+        ({"x": [1000.0, None]}, [1000.0, 1900.0]),
+        ({"x": [None, 20.0]}, [-880.0, 20.0]),
+        ({"x": [300.0, 600.0]}, [300.0, 600.0]),
+    )
+    for view, expected in views:
+        zoomed = service.draw({**request, "requestNumber": 2, "view": view})
+        assert zoomed["status"] == "picture", zoomed
+        assert [lane["range"]["x"] for lane in zoomed["lanes"]] == [expected, expected]

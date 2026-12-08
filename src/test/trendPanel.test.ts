@@ -8,7 +8,7 @@ import { createTrendPanel, estimateText, planText, trendNotes } from '../webview
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
-import { trendLanes, trendSpec } from '../webview/screens/trendFigure';
+import { trendImages, trendLanes, trendSpec, type TrendImage } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
 const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
@@ -46,6 +46,18 @@ test('a lane is one weighting of one level identity: calibrated and uncalibrated
     assert.deepEqual(trendLanes([line('A', false)]), []);
 });
 
+test('under the level lanes, a lane per band image that can be drawn, each its kept answer (#940)', () => {
+    const image = (channel: number, key?: string): TrendImage => ({ ...(key ? { key } : {}), channel, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: false, count: 4 });
+    const images = trendImages([image(0, 'bands-1'), image(1), image(2, 'bands-3')]);
+    assert.deepEqual(images.map(item => item.key), ['bands-1', 'bands-3'], 'an image with no key (one recording) has no lane');
+    const spec = trendSpec(trendLanes([line('A', false, 'a-fs')]), images);
+    assert.deepEqual(spec.lanes.map(lane => [lane.id, lane.kind, lane.lines.map(item => item.of)]), [[spec.lanes[0].id, 'lines', [{ key: 'a-fs' }]], ['bands-1', 'image', [{ key: 'bands-1' }]], ['bands-3', 'image', [{ key: 'bands-3' }]]], 'Fix: src/webview/screens/trendFigure.ts trendSpec');
+    // Rule: a heatmap lane is on a value axis of its own too. Matched as one group, the figure service keeps one level
+    // identity and leaves out the heatmap of a channel of another (one channel calibrated, the other not).
+    assert.deepEqual(spec.lanes.map(lane => lane.axis), ['own', 'own', 'own'], 'Fix: src/webview/screens/trendFigure.ts trendSpec gives every lane axis: \'own\'');
+    assert.deepEqual(spec.keys.map(key => [key.key, key.calibrated]), [['a-fs', false], ['bands-1', false], ['bands-3', false]]);
+});
+
 // ── The panel over a stand-in host ────────────────────────────────────────────────────────────────────────────────
 
 /** The trend panel in the folder table's screen, its summary steps answered by hand. */
@@ -74,7 +86,7 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
     return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
-const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, error: '' };
+const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, failure: '' };
 
 test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {
     const p = panel();

@@ -32,8 +32,9 @@ The reasons, in the order they are tried:
 
 A lines lane on an axis of its own (the spec's ``"axis": "own"``: a gain above a phase above a coherence; a lane a
 unit and reference) is matched apart: its target identity and axis are decided among its own keys by the same
-rules, and its keys are counted in the same two sets. ``Members.target`` is then of the lanes on the figure's axis
-(none when every lane is on its own), and ``Members.own`` says each such lane's.
+rules, and its keys are counted in the same two sets. An image lane may be on an axis of its own likewise (a trend's
+heatmap a channel, each of its channel's unit and reference). ``Members.target`` is then of the lanes on the
+figure's axis (none when every lane is on its own), and ``Members.own`` says each such lane's.
 
 A median, and the Δ of it, is drawn only once no recording of its group is ``pending``: of part of a group it is not
 drawn (the comparison waits, as it does today); stale, failed and evicted recordings are left out and counted.

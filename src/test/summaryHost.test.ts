@@ -11,7 +11,7 @@ import { nameBelow, SummaryHost, summaryIndexName, type SummaryHostDeps } from '
 const FIX = 'Fix: src/extension/summaryHost.ts';
 const FOLDER = path.resolve('/data/plant');
 const STORAGE = path.resolve('/storage/summary');
-const STATUS = { buildId: 'b1', total: 2, done: 0, failed: 0, running: true, stopped: false, error: '' };
+const STATUS = { buildId: 'b1', total: 2, done: 0, failed: 0, running: true, stopped: false, failure: '' };
 
 /** The extension's side of the summary table over a stand-in backend: what it asks Python, in whose name. */
 function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[] } = {}) {

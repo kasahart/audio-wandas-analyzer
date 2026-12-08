@@ -93,8 +93,8 @@ def test_a_key_of_a_lane_of_its_own_is_named_by_no_other_lane() -> None:
         )
 
 
-def test_only_a_lines_lane_is_on_an_axis_of_its_own() -> None:
-    with pytest.raises(SpecError, match="only a lines lane"):
-        _spec([{"id": "image", "kind": "image", "lines": [{"id": "p1", "of": {"key": "p1"}}], "axis": "own"}])
-    with pytest.raises(SpecError, match="only a lines lane"):
+def test_only_a_lines_or_an_image_lane_is_on_an_axis_of_its_own() -> None:
+    with pytest.raises(SpecError, match="only a lines or an image lane"):
+        _spec([{"id": "band", "kind": "band", "lines": [{"id": "p1", "of": {"key": "p1"}}], "axis": "own"}])
+    with pytest.raises(SpecError, match="only a lines or an image lane"):
         _spec([_lane("one", ["p1"], axis="shared")])

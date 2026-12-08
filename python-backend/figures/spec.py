@@ -120,7 +120,7 @@ class LaneSpec:
     rows: tuple[str, ...] = ()
     #: A band lane's: the trigger its signal is taken by (its guide lines).
     trigger: TriggerSpec | None = None
-    #: A lines lane on a value axis of its own (``"axis": "own"``): matched among its own keys.
+    #: A lines or an image lane on a value axis of its own (``"axis": "own"``): matched among its own keys.
     own_axis: bool = False
     #: A band or image lane's: the keys of other figures' answers its automatic scale is shared with.
     scale_with: tuple[str, ...] = ()
@@ -322,8 +322,8 @@ def parse_spec(raw: object) -> FigureSpec:
                 raise SpecError(f"{where}.trigger: only a band lane shows a recording as a trigger takes it")
             trigger = _trigger(lane.get("trigger"), f"{where}.trigger")
         axis = lane.get("axis")
-        if axis is not None and (axis != "own" or kind != "lines"):
-            raise SpecError(f'{where}.axis: only a lines lane is on an axis of its own ("own")')
+        if axis is not None and (axis != "own" or kind not in ("lines", "image")):
+            raise SpecError(f'{where}.axis: only a lines or an image lane is on an axis of its own ("own")')
         scale_raw = lane.get("scaleWith")
         if scale_raw is not None and (not isinstance(scale_raw, list) or kind not in ("band", "image")):
             raise SpecError(f"{where}.scaleWith: only a band or an image lane shares its scale (a list of keys)")

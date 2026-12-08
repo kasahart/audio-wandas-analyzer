@@ -696,7 +696,8 @@ DEFINITIONS: dict[str, Schema] = {
             "kind": {"type": "string", "enum": ["lines", "image", "band", "bins"]},
             "lines": {"type": "array", "items": {"$ref": "#/$defs/FigureLine"}},
             # A lines lane on a value axis of its own (a gain above a phase above a coherence; a lane a unit and
-            # reference): what its lines are matched against is decided among its own keys (figures/spec.py).
+            # reference): what its lines are matched against is decided among its own keys (figures/spec.py). An
+            # image lane likewise (a trend's heatmap a channel): its colour range is shared with its like only.
             "axis": {"type": "string", "enum": ["own"]},
             # A band or image lane's: the keys (listed in the spec's keys) of other figures' answers its automatic
             # scale is shared with (the Tracks rows' linked scales); the service takes those of its unit and reference.
@@ -1419,10 +1420,10 @@ DEFINITIONS: dict[str, Schema] = {
     # Asks the update to end after the rows being computed; the rows written stay.
     "SummaryStopPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
     # ``done`` of ``total`` rows are written, ``failed`` of them as failed rows. ``running`` false: the update has
-    # ended (all done, stopped, or ``error`` says why the table could not be written).
+    # ended (all done, stopped, or ``failure`` says why the table could not be written).
     "SummaryStatusResult": {
         "type": "object",
-        "required": ["buildId", "total", "done", "failed", "running", "stopped", "error"],
+        "required": ["buildId", "total", "done", "failed", "running", "stopped", "failure"],
         "properties": {
             "buildId": {"type": "string"},
             "total": {"type": "integer", "minimum": 0},
@@ -1430,7 +1431,7 @@ DEFINITIONS: dict[str, Schema] = {
             "failed": {"type": "integer", "minimum": 0},
             "running": {"type": "boolean"},
             "stopped": {"type": "boolean"},
-            "error": {"type": "string"},
+            "failure": {"type": "string"},
         },
     },
     # The table read as levels (services/summary_rows.py): ``calibrations`` names, by a recording's path below the
@@ -1871,6 +1872,10 @@ def first_violation(schema: Schema, value: object, path: str = "") -> str | None
 # only ``requestId``, so a ``cmd`` in a reply is reported as an unknown result field.
 REQUEST_ENVELOPE_KEYS = frozenset({"cmd", "requestId"})
 RESPONSE_ENVELOPE_KEYS = frozenset({"requestId"})
+# A reply's result fields are sent beside the envelope in one object (backend_server.py ``{**result, "requestId"}``),
+# and the host reads ``error`` as a failed request and ``type`` as a notification (src/extension/backendIpc.ts). So no
+# result may have a field of these names: a status with ``error: ""`` made every summary update fail (issue #937).
+RESERVED_RESULT_KEYS = frozenset({"requestId", "error", "type"})
 
 
 def payload_violation(command: str, value: object) -> str | None:
