@@ -100,9 +100,10 @@ export const harmonicsAfterClick = (now: CursorHarmonics | null, click: Harmonic
     // Off every point: only a peak mark beside the click across is clicked (the steep side of a peak is a long way
     // from its points, yet on the line), whichever line of the lane it is on. Elsewhere it is the plot's empty part.
     if (!click.near) {
-        // The line read first: two lines of a lane often have a mark at the same frequency (the same machine's tone).
-        if (beside !== null) return { line: click.line, at: beside };
+        // The nearest mark across, of any line of the lane; at the same distance the line read's own (two lines of a
+        // lane often have a mark at the same frequency: the same machine's tone).
         const mark = click.marks.reduce<{ line: string; at: number } | null>((best, item) => (best === null || apart(click.x, item.at) < apart(click.x, best.at) ? item : best), null);
+        if (beside !== null && (mark === null || apart(click.x, beside) <= apart(click.x, mark.at))) return { line: click.line, at: beside };
         return mark !== null && apart(click.x, mark.at) <= HARMONICS_CLICK_REACH ? { line: mark.line, at: mark.at } : now;
     }
     return { line: click.line, at: beside ?? click.x };

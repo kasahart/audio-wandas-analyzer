@@ -81,6 +81,9 @@ test('a click starts the harmonic lines from the peak mark beside it, else from 
     // Two lines with a mark at the same frequency: the line read is the one clicked, not the first declared.
     assert.deepEqual(harmonicsAfterClick(null, click(1005, { near: false, line: 't2:0', peaks: [1000], marks: [{ line: 't1:0', at: 1000 }, { line: 't2:0', at: 1000 }] })), { line: 't2:0', at: 1000 },
         'the side of a peak two lines share: the lines are of the line read');
+    // The line read has a mark within reach, but another line's mark is nearer across: the nearer one is the peak clicked.
+    assert.deepEqual(harmonicsAfterClick(null, click(1005, { near: false, line: 't2:0', peaks: [1060], marks: [{ line: 't1:0', at: 1000 }, { line: 't2:0', at: 1060 }] })), { line: 't1:0', at: 1000 },
+        'the side of a peak, with a further mark on the line read: from the nearer mark');
     assert.equal(harmonicsAfterClick(shown, click(520, { near: false, line: 't2:0' })), null, 'anywhere along the height of the first line, whichever line is under the pointer: taken away');
     // Zoomed in to 400 to 600 Hz, 2 % is 4 Hz: 540 Hz is no longer beside the 500 Hz mark.
     assert.deepEqual(harmonicsAfterClick(null, click(540, { range: [400, 600] })), { line: 't1:0', at: 540 });
