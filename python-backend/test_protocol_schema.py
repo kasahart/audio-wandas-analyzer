@@ -154,7 +154,10 @@ def test_no_result_has_a_field_named_as_a_reply_s_envelope_or_failure() -> None:
         command: sorted(RESERVED_RESULT_KEYS & set(DEFINITIONS[names["result"]].get("properties", {})))
         for command, names in COMMANDS.items()
     }
-    assert {command: keys for command, keys in clashes.items() if keys} == {}
+    assert {command: keys for command, keys in clashes.items() if keys} == {}, (
+        "Rule: a result is sent beside requestId in one object, where `error` marks a failed request and `type` a "
+        "notification (backendIpc.ts). Fix: give the result's field another name (as SummaryStatusResult.failure)."
+    )
 
 
 def _without_envelope(message: object, keys: frozenset[str]) -> object:

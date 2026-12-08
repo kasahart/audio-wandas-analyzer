@@ -1417,7 +1417,7 @@ DEFINITIONS: dict[str, Schema] = {
     # Asks the update to end after the rows being computed; the rows written stay.
     "SummaryStopPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
     # ``done`` of ``total`` rows are written, ``failed`` of them as failed rows. ``running`` false: the update has
-    # ended (all done, stopped, or ``error`` says why the table could not be written).
+    # ended (all done, stopped, or ``failure`` says why the table could not be written).
     "SummaryStatusResult": {
         "type": "object",
         "required": ["buildId", "total", "done", "failed", "running", "stopped", "failure"],

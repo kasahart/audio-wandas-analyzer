@@ -2251,7 +2251,13 @@ def test_a_summary_update_s_progress_runs_while_an_analysis_holds_the_only_analy
 
 def test_a_summary_update_started_through_the_server_is_a_result_not_a_failure(monkeypatch, capsys, tmp_path):
     # The real builds through main: the reply line is the result's keys beside requestId, so a key named "error" in
-    # the result made the host read every successful start as a failed request (issue #937).
+    # the result made the host read every successful start as a failed request (issue #937). Builds of its own, waited
+    # for, so no update thread outlives the test or leaves the backend's one table to the next.
+    from services.summary_builds import SummaryBuilds
+    from transport import command_dispatch
+
+    own = SummaryBuilds()
+    monkeypatch.setattr(command_dispatch, "builds", lambda: own)
     root = tmp_path / "rec"
     root.mkdir()
     sf.write(root / "a.wav", np.zeros(800), 8000)
@@ -2265,7 +2271,10 @@ def test_a_summary_update_started_through_the_server_is_a_result_not_a_failure(m
     }
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request) + "\n"))
 
-    main(object(), workers=1, drain=True)  # type: ignore[arg-type]
+    try:
+        main(object(), workers=1, drain=True)  # type: ignore[arg-type]
+    finally:
+        own.wait(60)
 
     reply = {reply["requestId"]: reply for reply in _replies(capsys.readouterr().out)}["start"]
     assert "error" not in reply, "Fix: a successful reply carries no `error`, the key that marks a failed request"
