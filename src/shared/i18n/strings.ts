@@ -90,6 +90,8 @@ export interface UiStrings {
     emptyNoTracks: string;
     btnTrySamples: string;
     hintTrySamples: string;
+    /** The folder the samples are listed under. */
+    sampleFolderName: string;
     selectionEmptyHint: string;
     btnOpenFile: string;
     btnOpenAnotherFolder: string;
@@ -985,7 +987,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         panelTitle: 'Audio Wandas Analyzer',
         emptyAllExcluded: 'All tracks are excluded',
         btnTrySamples: 'Try with samples',
-        hintTrySamples: 'Load three short synthetic recordings: a hum, the same hum with a 2.8 kHz whine, and with clicks',
+        hintTrySamples: 'Open a folder of synthetic recordings: twelve fans with their anomaly scores, a gearbox speeding up, and a structure shaken by noise',
+        sampleFolderName: 'samples',
         emptyNoTracks: 'Click ☐ on a row of the table to show its file here as a track; click ☑ to remove it',
         selectionEmptyHint: 'Open a folder to list every file here',
         btnOpenFile: '＋ Add files',
@@ -1885,7 +1888,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         panelTitle: 'Audio Wandas Analyzer',
         emptyAllExcluded: 'すべてのトラックが除外されています',
         btnTrySamples: 'サンプルで試す',
-        hintTrySamples: '短い合成音を 3 本読み込む：ハム音、同じハム音に 2.8 kHz の高い音、クリック',
+        hintTrySamples: '合成した録音のフォルダを開く：異常スコア付きのファン 12 台、回転が上がる歯車箱、ノイズで揺らした構造物',
+        sampleFolderName: 'サンプル',
         emptyNoTracks: '表の行の ☐ をクリックすると、そのファイルをここにトラックとして表示します。☑ をクリックで消えます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',
         btnOpenFile: '＋ファイルを追加',

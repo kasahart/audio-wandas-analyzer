@@ -95,7 +95,7 @@ test('static page: a row\'s answers that came with nothing to draw are asked onc
     await expect(page.locator('.track-row-says').first(), `a row whose answers came with nothing to draw must say so. ${fix}`).toHaveText(getStrings('en').rowTooLarge);
 });
 
-test('static page: the empty view offers the samples, which load as three tracks, and then is no longer offered', async ({ page }) => {
+test('static page: the empty view offers the samples, which open as a folder with its scores and three fans as tracks, and then is no longer offered', async ({ page }) => {
     await openStaticPage(page);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const samples = page.locator('#empty-state [data-action="open-samples"]');
@@ -103,7 +103,11 @@ test('static page: the empty view offers the samples, which load as three tracks
     await expect(samples).toBeVisible();
     await samples.click();
     await expect(page.locator('.track-row')).toHaveCount(3);
-    await expect(page.locator('.track-row').first()).toContainText('sample-1-hum');
+    await expect(page.locator('.track-row').first()).toContainText('fan-01');
+    // The folder is listed on the entry table with its scores attached: every recording has its CSV row.
+    await expect(page.locator('#entry-screen')).toBeVisible();
+    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 15/15');
+    await expect(page.locator('#entry-screen')).toContainText('run-up.wav');
     await expect(samples).toBeHidden();
 });
 

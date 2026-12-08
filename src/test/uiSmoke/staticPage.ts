@@ -40,7 +40,8 @@ function staticWorkerInit(detail: 'spectrogram' | 'none' = 'spectrogram'): strin
                 const result = command.cmd === 'load' ? { filePath: '/sources/' + command.sourceId }
                     : ['unload', 'clear', 'export-plan', 'live-end'].includes(command.cmd) ? {}
                     // The strip's pictures are answered as overtaken (no picture, no failure): what is checked is what is asked.
-                    : command.cmd === 'figure-draw' && (command.spec?.keys ?? []).some(key => String(key.key).startsWith('live-'))
+                    // So is the entry table's distribution (drawn once a CSV is attached, as the samples' scores are): this Worker has no figure service.
+                    : command.cmd === 'figure-draw' && ((command.spec?.keys ?? []).some(key => String(key.key).startsWith('live-')) || (command.spec?.lanes ?? []).some(lane => lane.kind === 'bins'))
                         ? { status: 'superseded', figureId: command.figureId, generation: command.generation, requestNumber: command.requestNumber }
                     : command.cmd === 'live' ? { fromSeconds: command.startFrame / command.rate, toSeconds: command.startFrame / command.rate + command.bytes.byteLength / 4 / command.channels / command.rate,
                         windowSeconds: 10, channels: Array.from({ length: command.channels }, (_, index) => ({ signal: 'live-signal-' + index, image: 'live-image-' + index })) }

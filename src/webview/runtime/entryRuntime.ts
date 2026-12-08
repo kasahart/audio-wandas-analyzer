@@ -135,7 +135,8 @@ export interface EntryScreenDeps {
 
 export interface EntryScreen {
     /** Lists `filePaths` from the opened folder `rootPath`, below which tables name recordings by path; maximized unless told not to. */
-    open(filePaths: string[], rootPath?: string, maximize?: boolean): void;
+    /** `csv`: an attribute CSV the folder brings, read as if picked (else the CSV kept from last time comes back). */
+    open(filePaths: string[], rootPath?: string, maximize?: boolean, csv?: { name: string; text: string }): void;
     /** Files added from elsewhere (＋ Add files, a drop): rows of the "added files" group, scanned like the rest. */
     addFiles(filePaths: string[]): void;
     /** Whether the table covers the window (maximized); in the side panel it is not "open" over the track view. */
@@ -1351,7 +1352,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
 
     return {
         dispose() { removeKeys(); distFigure?.dispose(); },
-        open(paths: string[], root = '', maximize = false): void {
+        open(paths: string[], root = '', maximize = false, csv?: { name: string; text: string }): void {
             filePaths = paths.filter(path => !isMetadataCandidate(path));
             rootPath = root;
             // The counts of a file's changes are kept over an opening: the comparison's pictures outlive it, and a
@@ -1374,7 +1375,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (savedRecipe !== undefined && savedRecipe !== null && !recipeState.edited) { deps.saveRecipe?.(undefined); deps.announce(strings.stepRecipeWarning); }
             // The CSV picked last time comes back if it still reads (and matches these recordings by its own rules).
             attached.csv = null; attached.match = null; chosen.value = 'none'; chosen.group = rootPath && filePaths.some(path => path.replaceAll('\\', '/').slice(rootPath.length + 1).includes('/')) ? 'folder:1' : 'none';
-            const kept = deps.loadCsv?.();
+            if (csv) deps.saveCsv?.(csv.text.length <= KEEP_CSV_BYTES ? csv : undefined);
+            const kept = csv ?? deps.loadCsv?.();
             if (kept) {
                 try { attached.csv = readDatasetCsv(new TextEncoder().encode(kept.text), kept.name); } catch { attached.csv = null; deps.saveCsv?.(undefined); }
             }

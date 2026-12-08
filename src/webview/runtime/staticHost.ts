@@ -21,7 +21,7 @@ import type { AnalysisResult, AnalysisResultWithError } from '../../shared/analy
 import type { ScanReference } from '../../shared/analysis/entryScan';
 import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
-import { sampleRecordings } from './sampleRecordings';
+import { SAMPLE_FIRST_TRACKS, sampleSet } from '../../shared/samples/sampleSet';
 import { createBrowserCapture } from './browserCapture';
 import { clockText, WAV_HEADER_BYTES } from './recordingWav';
 import {
@@ -413,10 +413,17 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         },
         emptyMessage: strings.browserEmptyPrompt,
         selectionPanel: true,
-        // A visitor with no audio at hand can still try the whole flow: the samples load like opened files.
+        // A visitor with no audio at hand can still try the whole flow: the samples open like a picked folder, with
+        // their scores as its attribute CSV, and three of the fans start as tracks.
         openSamples: (): void => {
             if (loading) { announce(strings.browserPreparing); return; }
-            openFiles(sampleRecordings().map(sample => new File([sample.bytes as BlobPart], sample.name, { type: 'audio/wav' })));
+            const root = strings.sampleFolderName;
+            const set = sampleSet();
+            const csv = set.find(sample => sample.path.endsWith('.csv'));
+            const found = set.filter(sample => sample !== csv)
+                .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav' }) }));
+            openFolderFiles(root, found, csv && { name: csv.path.split('/').pop() ?? csv.path, text: new TextDecoder().decode(csv.bytes) });
+            void ports.selection?.({ type: 'analyze-selected-files', requestId: 'samples', filePaths: SAMPLE_FIRST_TRACKS.map(path => `/sources/${root}/${path}`).filter(path => folder.has(path)) });
         },
         // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
         // (Read once the page starts, after the microphone below is made.)
@@ -570,17 +577,17 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         });
     }
     acceptDrops(window);
-    function emitListing(entry = false): void {
+    function emitListing(entry = false, csv?: { name: string; text: string }): void {
         const paths = Array.from(folder.keys());
-        emit({ type: 'directory-selection', ...listingRoot(paths), filePaths: paths, ...(entry ? { entry } : {}) });
+        emit({ type: 'directory-selection', ...listingRoot(paths), filePaths: paths, ...(entry ? { entry } : {}), ...(csv ? { csv } : {}) });
     }
-    /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. */
-    function openFolderFiles(rootName: string, files: FoundFile[]): void {
+    /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. `csv`: its attribute CSV. */
+    function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }): void {
         if (!files.length) { announce(strings.selectionNoSupported); return; }
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
         if (!listOpenedFolder(folder, rootName, files)) { announce(strings.browserFolderOpened.replace('{count}', String(files.length))); return; }
         // An opened folder starts on the entry table.
-        emitListing(true);
+        emitListing(true, csv);
         snapshot();
         announce(strings.browserFolderOpened.replace('{count}', String(files.length)));
     }
