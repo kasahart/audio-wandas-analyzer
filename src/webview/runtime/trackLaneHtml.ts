@@ -91,7 +91,7 @@ interface NamePart { from: number; to: number; kept: boolean }
 
 /**
  * Which parts of `characters` (a name without its extension) its header keeps in sight, given `others` (the names
- * of the other tracks shown), and anything from `keepFrom` on. Alone, or beside only names the same as its own, a name keeps its last TRACK_NAME_TAIL
+ * of the other tracks shown). Alone, or beside only names the same as its own, a name keeps its last TRACK_NAME_TAIL
  * characters: the run number (#841). Beside other names, it keeps, for each other name, the part where the two
  * first differ: so L1_20260901_080000 beside L1_20260902_080000 keeps …0901…, not …080000, which both have (#943),
  * and a set of two microphones by two runs (Mic1_…_run001, Mic2_…_run002) keeps both Mic1 and run001. A kept part is
@@ -99,7 +99,7 @@ interface NamePart { from: number; to: number; kept: boolean }
  * characters of it: 20260901 against 20260902 keeps 0901, Mic1 against Mic2 keeps Mic1. Each part is short, so the
  * parts of a name that differs two ways (a date and a run number) fit the header together.
  */
-function nameParts(characters: readonly string[], others: readonly (readonly string[])[], keepFrom = characters.length): NamePart[] {
+function nameParts(characters: readonly string[], others: readonly (readonly string[])[]): NamePart[] {
     const length = characters.length;
     const keep = new Array<boolean>(length).fill(false);
     const mark = (from: number, to: number): void => { for (let index = Math.max(0, from); index < Math.min(length, to); index++) keep[index] = true; };
@@ -133,7 +133,6 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         if (withSeparator) mark(at + 1, at + 2);
     }
     if (!compared) mark(length - TRACK_NAME_TAIL, length);
-    mark(keepFrom, length);
     const parts: NamePart[] = [];
     for (let index = 0; index < length; index++) {
         const last = parts.at(-1);
@@ -185,7 +184,7 @@ export function trackNameHtml(fileName: string, filePath: string, others: readon
     // Files that differ only in their extension (a recording and its .wdf) are told by it: it is drawn, kept, after
     // the name (with the name's end when no other name shown has another stem). Names are compared without it.
     const byExtension = others.some((other, index) => other !== fileName && stems[index] === stem);
-    const parts = nameParts(characters, stems.map(graphemes), byExtension && stems.every(other => other === stem) ? characters.length - TRACK_NAME_TAIL : undefined);
+    const parts = nameParts(characters, stems.map(graphemes));
     const runs = parts.map(part => ({ text: characters.slice(part.from, part.to).join(''), kept: part.kept }));
     if (byExtension) {
         const last = runs.at(-1);
