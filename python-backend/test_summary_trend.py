@@ -12,7 +12,7 @@ from services.analysis_engine import file_content_id, file_version
 from services.answer_store import STORE
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, Target, summarize
 from services.summary_rows import level_rows
-from services.summary_trend import recording_columns, trend, usual_interval
+from services.summary_trend import line_with_gaps, recording_columns, trend, usual_interval
 from transport.command_dispatch import dispatch, validate_request
 from transport.figure_answers import StoreAnswers
 from transport.protocol_schema import DEFINITIONS, first_violation
@@ -363,3 +363,71 @@ def test_the_band_levels_are_kept_as_an_image_a_column_a_recording_and_nothing_i
         assert got["point"]["value"] == rows[names[2]]["bands"][which][4]
     finally:
         ask("figure-release", figureId="summary-trend-bands")
+
+
+def test_a_line_has_a_point_of_no_value_in_every_stretch_where_the_image_has_a_blank_column() -> None:
+    """Rule: the line is broken where no recording is, by the rule the image's blank columns are laid by (two
+    recordings further apart than the usual interval; docs/display-rules.md: 推移の線). Fix:
+    services/summary_trend.py line_with_gaps (and recording_columns, which it must agree with)."""
+    times = np.array([0.0, 10.0, 20.0, 50.0, 60.0, 95.0])
+    values = np.array([-10.0, -11.0, -12.0, -13.0, -14.0, -15.0])
+    xs, ys = line_with_gaps(times, values, 10.0)
+    assert xs.tolist() == [0.0, 10.0, 20.0, 35.0, 50.0, 60.0, 77.5, 95.0]
+    assert np.isnan(ys[[3, 6]]).all() and ys[~np.isnan(ys)].tolist() == values.tolist()
+    # Each point of no value is in a blank column of the image, and every blank column has one.
+    places, edges, recorded = recording_columns(times, 10.0)
+    blanks = [(edges[at], edges[at + 1]) for at in np.flatnonzero(~recorded)]
+    assert len(blanks) == 2 and all(low < x < high for x, (low, high) in zip(xs[np.isnan(ys)], blanks, strict=True))
+    # Nothing is added between recordings as near as usual, at one time, or with no usual interval.
+    assert line_with_gaps(times[:3], values[:3], 10.0)[0].tolist() == [0.0, 10.0, 20.0]
+    assert line_with_gaps(np.array([5.0, 5.0]), values[:2], None)[0].tolist() == [5.0, 5.0]
+
+
+def test_the_level_line_is_not_drawn_across_the_days_with_no_recording_and_a_step_passes_them(tmp_path: Path) -> None:
+    # Daily, with the 4th to the 7th missing.
+    days = (1, 2, 3, 8, 9, 10)
+    names = [f"m_202603{day:02d}_060000.wav" for day in days]
+    for at, name in enumerate(names):
+        _write(tmp_path / name, 0.05 * (at + 1))
+    index_path = _table(tmp_path, *names)
+
+    def ask(command: str, **payload: Any) -> dict[str, Any]:
+        return dict(dispatch(validate_request({"cmd": command, "requestId": "r", **payload}), None))  # type: ignore[arg-type]
+
+    made = ask("summary-trend", indexPath=index_path)
+    said = made["lines"][0]
+    key = said["key"]
+    assert said["count"] == 6, "the count is of recordings, not of the line's points"
+    spec = {
+        "lanes": [{"id": "trend", "kind": "lines", "axis": "own", "lines": [{"id": key, "of": {"key": key}}]}],
+        "keys": [{"key": key, "state": "usable", "version": key}],
+    }
+    try:
+        picture = ask(
+            "figure-draw",
+            figureId="summary-trend-gap",
+            generation=1,
+            requestNumber=1,
+            spec=spec,
+            width=900,
+            height=200,
+            view=None,
+            selection=None,
+        )
+        assert picture["status"] == "picture", picture
+        lane = picture["lanes"][0]
+        line = lane["lines"][0]
+        assert [value is None for value in line["values"]] == [False, False, False, True, False, False, False]
+        assert line["xs"][3] == (_at(2026, 3, 3, 6) + _at(2026, 3, 8, 6)) / 2
+        low, high = lane["range"]["y"]
+        assert low < high, "the value axis is ranged of the recordings alone"
+        # → from the 3rd goes to the 8th: the point of no value is no place to stop at.
+        read = {"figureId": "summary-trend-gap", "pictureId": picture["pictureId"]}
+        pointer = {"lane": "trend", "x": _at(2026, 3, 3, 6), "y": line["values"][2], "scale": [1, 1]}
+        at = ask("figure-read", **read, requestNumber=2, pointer=pointer)
+        assert at["status"] == "point" and at["point"]["index"] == 2, at
+        step = {"lane": "trend", "line": key, "key": key, "version": at["version"], "index": 2, "steps": 1}
+        got = ask("figure-read", **read, requestNumber=3, step=step, dataId=picture["dataId"], generation=1)
+        assert got["status"] == "point" and got["point"]["x"] == _at(2026, 3, 8, 6), got
+    finally:
+        ask("figure-release", figureId="summary-trend-gap")
