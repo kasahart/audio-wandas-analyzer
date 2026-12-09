@@ -87,6 +87,21 @@ export interface CompareData {
 }
 
 /**
+ * Tiles group after group: each group's tiles gathered by the group's exact name (in the order they came), the groups
+ * in the distribution's order (compareGroupNames; names it counts as equal, such as 1 and 01, stay groups apart, in
+ * the order they first came).
+ */
+export function tilesByGroup<T extends { group: string }>(tiles: readonly T[]): T[] {
+    const gathered = new Map<string, T[]>();
+    for (const tile of tiles) {
+        const group = gathered.get(tile.group);
+        if (group) group.push(tile); else gathered.set(tile.group, [tile]);
+    }
+    const order = [...gathered.keys()];
+    return order.map((name, index) => ({ name, index })).sort((a, b) => compareGroupNames(a.name, b.name) || a.index - b.index).flatMap(entry => gathered.get(entry.name) ?? []);
+}
+
+/**
  * What is picked after the entry at `at` goes: the next listed one that stays, at the end the one before. `listed` is
  * what the view shows (tiles, or the table's rows), so the pick moves to what is beside on screen.
  */
@@ -98,9 +113,9 @@ export function neighbourOf(listed: readonly { key: string }[], at: number, gone
 
 /**
  * A table row as a tile of the tile view (tilePanel.ts): its recording and channel (from 0), its caption's words, the
- * slot it is in (-1: none) and its memo. (Its tools are asked for apart, for the picked tile alone: tileTools.)
+ * slot it is in (-1: none), its memo and its group's name in the table's group column ('' without one). (Its tools are asked for apart, for the picked tile alone: tileTools.)
  */
-export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string }
+export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; group: string }
 
 export interface EntryScreenDeps {
     document: Document;
@@ -127,6 +142,10 @@ export interface EntryScreenDeps {
     painted?(): void;
     /** How many tiles the tile view shows in a row while it is open (the arrow keys then move among tiles); null: the table is shown. */
     tileColumns?(): number | null;
+    /** Whether the tile view lays the tiles in rows of their own for each group: the tiles are then given group after group. */
+    tileGrouped?(): boolean;
+    /** The tile above (-1) or under (+1) a tile as the tile view lays them; null where none is. */
+    tileBeside?(key: string, step: -1 | 1): string | null;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
@@ -231,7 +250,7 @@ export interface EntryScreen {
      * The table's rows as the tile view shows them: in its order, a recording once (its first row there, whose
      * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked.
      */
-    tileRows(): { tiles: EntryTile[]; picked: string | null };
+    tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null };
     /** A row's tools as the table writes them (markup of its own buttons: a press is the table's action on the row), for the picked tile. */
     tileTools(key: string): string;
     /** A tile was picked: its row takes the table's focus. */
@@ -686,17 +705,27 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         deps.painted?.();
     }
     /** The table's rows for the tile view: a recording once, in the table's order (the excluded list is the table's too). */
-    function tileRows(): { tiles: EntryTile[]; picked: string | null } {
+    function tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null } {
         const seen = new Set<string>();
-        const tiles = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap(row => {
+        const grouping = chosen.group === 'none' ? null : groupLabel(chosen.group);
+        const named = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap(row => {
             if (seen.has(row.filePath)) return [];
             seen.add(row.filePath);
             const number = valueOf(row, chosen.value);
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '' }];
+            const group = grouping === null ? '' : datasetGroupOf(row, chosen.group);
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', group }];
         });
+        // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
+        // order kept inside a group. The groups' names are shown as the distribution shows them.
+        const tiles = grouping !== null && deps.tileGrouped?.() ? tilesByGroup(named) : named;
+        if (grouping !== null) {
+            const labels = groupLabels([...new Set(tiles.map(tile => tile.group))]);
+            const prefix = chosen.group === 'ch' ? `${strings.dsCh} ` : '';
+            for (const tile of tiles) tile.group = tile.group ? `${prefix}${labels.get(tile.group) ?? tile.group}` : '';
+        }
         // The picked row's recording, as the tile that stands for it.
         const pickedFile = focus.key ? byKey.get(focus.key)?.filePath : undefined;
-        return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null };
+        return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null, grouping };
     }
     /** Markup last written to an element by writeHtml, which writes it again only when it changes. */
     const written = new WeakMap<Element, string>();
@@ -995,7 +1024,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (!shownRows.some(row => row.key === key)) choose({ mode: 'all', filters: [], tracksOnly: false });
         focusRow(key, true);
     }
-    /** In the tile view: the focus moves `step` tiles on (a row of tiles is `tileColumns` of them); it stays at the first or last. */
+    /** In the tile view: the focus moves `step` tiles on; it stays at the first or last. */
     function moveTile(step: number): void {
         const { tiles, picked } = tileRows();
         if (!tiles.length) return;
@@ -1288,7 +1317,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (deps.tileColumns?.() != null) { focus.key = key; excludeFocused(); return; }
             excluded.add(key); rebuild();
         }),
-        'entry-row-restore': withKey(key => { excluded.delete(key); if (!excluded.size) chosen.mode = 'all'; rebuild(); }),
+        // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
+        'entry-row-restore': withKey(key => {
+            const file = deps.tileColumns?.() != null ? byKey.get(key)?.filePath : undefined;
+            for (const row of file === undefined ? [] : rows) if (row.filePath === file) excluded.delete(row.key);
+            excluded.delete(key);
+            if (!excluded.size) chosen.mode = 'all';
+            rebuild();
+        }),
         'entry-batch': () => openBatch(),
         'entry-batch-go': () => exportBatch(),
         'entry-batch-cancel': () => closePopovers(),
@@ -1437,7 +1473,13 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             else if (action === 'track') { if (focus.key && chosen.mode === 'all') { toggleTrack(focus.key); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
             else if (action === 'tile-left' || action === 'tile-right') moveTile(action === 'tile-right' ? 1 : -1);
-            else if ((action === 'row-up' || action === 'row-down') && columns !== null) moveTile(action === 'row-down' ? columns : -columns);
+            else if ((action === 'row-up' || action === 'row-down') && columns !== null) {
+                // The tile above or under, as the tile view lays them (a group's last line may be short).
+                // (From the picked TILE, as ← → go: the picked row may be another channel's row of the recording.)
+                const { tiles, picked } = tileRows();
+                const to = picked !== null ? deps.tileBeside?.(picked, action === 'row-down' ? 1 : -1) ?? null : tiles[0]?.key ?? null;
+                if (to !== null) focusOn(to);
+            }
             else if (action === 'row-up' || action === 'row-down') moveFocus(action === 'row-down' ? 1 : -1);
             return true;
         }),

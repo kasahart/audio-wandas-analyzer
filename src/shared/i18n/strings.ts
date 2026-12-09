@@ -764,6 +764,15 @@ export interface UiStrings {
     tilesEmpty: string;
     /** The name of the tiles' colour key (the row above the tiles): what the colours mean, for all tiles. */
     tilesColourKey: string;
+    tilesSizes: string;
+    tilesSizeSmall: string;
+    tilesSizeMedium: string;
+    tilesSizeLarge: string;
+    tilesSizeSmallName: string;
+    tilesSizeMediumName: string;
+    tilesSizeLargeName: string;
+    tilesByGroup: string;
+    tilesGroupHead: string;
     tileWaiting: string;
     tileTooShort: string;
     tileNoPicture: string;
@@ -1693,6 +1702,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesLabel: 'Recordings as spectrograms',
         tilesEmpty: 'No recording to show',
         tilesColourKey: 'Colour of the tiles',
+        tilesSizes: 'Size of the tiles',
+        tilesSizeSmall: 'S',
+        tilesSizeMedium: 'M',
+        tilesSizeLarge: 'L',
+        tilesSizeSmallName: 'Small tiles',
+        tilesSizeMediumName: 'Medium tiles',
+        tilesSizeLargeName: 'Large tiles',
+        tilesByGroup: 'Rows per {group}',
+        tilesGroupHead: '{group} ({n})',
         tileWaiting: '…',
         tileTooShort: 'Too short for a spectrogram',
         tileNoPicture: 'No picture could be kept',
@@ -2615,6 +2633,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesLabel: '録音のスペクトログラム',
         tilesEmpty: '表示する録音がありません',
         tilesColourKey: 'タイルの色',
+        tilesSizes: 'タイルの大きさ',
+        tilesSizeSmall: '小',
+        tilesSizeMedium: '中',
+        tilesSizeLarge: '大',
+        tilesSizeSmallName: '小さいタイル',
+        tilesSizeMediumName: '中くらいのタイル',
+        tilesSizeLargeName: '大きいタイル',
+        tilesByGroup: '{group} ごとに段を分ける',
+        tilesGroupHead: '{group}（{n} 件）',
         tileWaiting: '…',
         tileTooShort: '短すぎてスペクトログラムを作れません',
         tileNoPicture: '絵を保存できませんでした',

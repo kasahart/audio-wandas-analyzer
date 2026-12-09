@@ -1356,9 +1356,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let tilesPainted: (() => void) | undefined;
     let tilesScale: (() => void) | undefined;
     let tilesColumns: (() => number | null) | undefined;
+    let tilesGrouped: (() => boolean) | undefined;
+    let tilesBeside: ((key: string, step: -1 | 1) => string | null) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null }),
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null, tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null }),
         document,
         figures,
         window,
@@ -1466,6 +1468,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tilesPainted = () => tilePanel.rowsChanged();
         tilesScale = () => tilePanel.refresh();
         tilesColumns = () => tilePanel.columns();
+        tilesGrouped = () => tilePanel.grouped();
+        tilesBeside = (key, step) => tilePanel.beside(key, step);
         messaging.onMessage(message => {
             if (message.type === 'tile-result') tilePanel.receive(message);
             // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
