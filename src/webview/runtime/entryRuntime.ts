@@ -1452,9 +1452,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 // Esc closes the innermost thing: a popover, the step bar's form, the unmatched or excluded list;
                 // then the maximized table shrinks into the side panel, and the side panel hands the keys back.
                 if (closePopovers()) return true;
-                if (deps.closeTileLarge?.()) return true;
                 if (tracks.pending) { askTracks(null); return true; }
                 if (closeExportMenu()) return true;
+                if (deps.closeTileLarge?.()) return true;
                 if (chosen.mode !== 'all') { choose({ mode: 'all' }); return true; }
                 // The range picked on the distribution goes before the table shrinks.
                 if (maximized && valueRange()) { choose({ filters: chosen.filters.filter(filter => filter.column !== chosen.value) }); return true; }

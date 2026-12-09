@@ -277,14 +277,16 @@ export function renderComparisonStyles(): string {
         .entry-tiles-inner { position: relative; }
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
-        .entry-tiles-large { flex: none; border-top: 1px solid var(--line); padding: 4px 10px 8px; }
+        .entry-tiles-large { flex: none; border-top: 1px solid var(--line); padding: 4px 10px 8px; max-height: 60%; overflow-y: auto; }
         .entry-tiles-large[hidden] { display: none; }
         .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
-        .entry-tiles-large-title { flex: 1 1 auto; }
+        .entry-tiles-large-title { flex: 1 1 auto; min-width: 0; }
+        button.entry-tiles-large-close { flex: none; }
         button.entry-tiles-large-close { background: none; border: 1px solid transparent; border-radius: 3px; color: var(--muted); font: inherit; font-size: 14px; line-height: 1; padding: 1px 6px; cursor: pointer; }
         button.entry-tiles-large-close:hover, button.entry-tiles-large-close:focus-visible { border-color: var(--line); color: var(--text); }
         .entry-tiles-large-figures { display: flex; gap: 16px; align-items: flex-start; }
-        .entry-tiles-large-part { min-width: 0; }
+        .entry-tiles-large-figures.is-stacked { flex-direction: column; gap: 8px; }
+        .entry-tiles-large-part { flex: 1 1 0; min-width: 0; }
         .entry-tiles-large-caption { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 2px 56px; }
         .entry-tiles-large-part.slot-0 .entry-tiles-large-caption { color: var(--entry-base); }
         .entry-tiles-large-note { color: var(--muted); font-size: 11px; padding: 24px 0 24px 56px; }

@@ -47,6 +47,8 @@ export function tileView(picture: TilePicture): FigureView | null {
 
 /** The room under a picture for its time axis, where it has one (CSS px). */
 const ACROSS_ROOM = 30;
+/** The room right of a picture with a time axis: its last tick's number is written centred on the picture's end. */
+const RIGHT_ROOM = 14;
 
 export interface TileFigureDeps {
     document: Document;
@@ -83,8 +85,8 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
     const { size } = deps;
     const figure: Figure = createFigure({
         document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label,
-        size: { width: size.axis + size.width, height: size.height + (deps.across ? ACROSS_ROOM : 0) },
-        margin: { left: size.axis, right: 0, top: 0, bottom: deps.across ? ACROSS_ROOM : 0 }, acrossAxis: deps.across === true, upAxis: size.axis > 0, colourBar: false, keys: false, imagePalette: 'viridis',
+        size: { width: size.axis + size.width + (deps.across ? RIGHT_ROOM : 0), height: size.height + (deps.across ? ACROSS_ROOM : 0) },
+        margin: { left: size.axis, right: deps.across ? RIGHT_ROOM : 0, top: 0, bottom: deps.across ? ACROSS_ROOM : 0 }, acrossAxis: deps.across === true, upAxis: size.axis > 0, colourBar: false, keys: false, imagePalette: 'viridis',
         ...(deps.readout ? { readout: deps.readout } : {}),
         // The tile's caption names the recording: nothing is written over the picture; the readout names it.
         laneLabel: () => '',
