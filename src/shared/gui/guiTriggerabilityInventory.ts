@@ -307,7 +307,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'welcome-open-samples',
-        label: 'Write the synthetic samples (with the calibrator and four months of one fan for the trend view) into a picked folder and open it, from the welcome view or the command palette; a notification says where they are and what to try',
+        label: 'Pick a sample set (getting started, inspection, run-up, shaker, or the monitor\'s months with the calibrator), write it into a picked folder and open it, from the welcome view or the command palette; a notification says where it is and what to try',
         entryPoints: ['welcome-view', 'command'],
         triggers: ['audioWandasAnalyzer.openSamples'],
         regressionLayers: ['node:test'],
@@ -594,7 +594,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'static-browser-source',
-        label: 'Open short WAV and folders of them (picked or dropped), or the empty view\'s synthetic sample folder (its scores CSV attached, three fans checked): a folder opens on the entry table, files join its "added files" and load as tracks in a local Python Worker',
+        label: 'Open short WAV and folders of them (picked or dropped), or one of the empty view\'s synthetic sample sets (its CSV attached, its first recordings checked): a folder opens on the entry table, files join its "added files" and load as tracks in a local Python Worker',
         entryPoints: ['dialog', 'drag-and-drop', 'selection-toolbar'],
         triggers: ['browser-open-wav', 'browser-drop-wav', 'open-file', 'open-folder', 'open-samples'],
         regressionLayers: ['ui-smoke'],

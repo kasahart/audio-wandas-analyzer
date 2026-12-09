@@ -988,9 +988,18 @@ export function renderComparisonStyles(): string {
         }
         #empty-state.is-visible { display: flex; }
         /* The samples are the way to start for a visitor with no audio: a button of the prompt's size, not a toolbar one. */
-        #empty-state [data-action="open-samples"] { height: 28px; padding: 0 14px; font-size: 13px; }
+        #empty-state .sample-sets { width: min(820px, 92%); margin: 6px auto 4px; }
+        #empty-state #sample-sets-heading { margin: 0 0 8px; }
+        #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
+        #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+        #empty-state .sample-set:hover, #empty-state .sample-set:focus-visible { border-color: var(--accent); }
+        #empty-state .sample-set.is-start { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        #empty-state .sample-set-tag { font-size: 11px; color: var(--muted); }
+        #empty-state .sample-set.is-start .sample-set-tag { color: var(--accent); }
+        #empty-state .sample-set-title { font-size: 13px; font-weight: 600; }
+        #empty-state .sample-set-text { font-size: 12px; color: var(--muted); line-height: 1.45; }
         /* Once something is listed, the empty view no longer offers them. */
-        #directory-selection-layout:not(.is-empty) #empty-state [data-action="open-samples"], #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
+        #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
         #audio-host { display: none; }
 

@@ -2576,9 +2576,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         syncSelectionSummary();
         selectionLayout.addEventListener('click', function (event) {
-            const action = eventTarget(event)?.getAttribute?.('data-action');
+            const target = eventTarget(event)?.closest?.('[data-action]');
+            const action = target?.getAttribute('data-action');
             if (action) {
-                handleSelectionAction(action);
+                handleSelectionAction(action, target?.getAttribute('data-sample-set') ?? undefined);
             }
         });
         // The side panel's edge widens the entry table in it; let go past 60 % of the window, the table is maximized
@@ -2615,13 +2616,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             event.preventDefault();
         });
     }
-    function handleSelectionAction(action: string) {
+    function handleSelectionAction(action: string, sampleSet?: string) {
         if (action === 'open-file' || action === 'open-folder' || action === 'select-python-environment') {
             handleToolbarAction(action);
             return true;
         }
         if (action === 'open-samples') {
-            vscode.openSamples?.();
+            vscode.openSamples?.(sampleSet ?? 'start');
             return true;
         }
         if (action === 'record-audio') {

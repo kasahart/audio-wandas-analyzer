@@ -4,11 +4,11 @@
 
 **Find what sounds different, then see why.** Line up recordings, listen and look on one timeline, and overlay their spectra and other analyses on the same axes.
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: press **Try with samples**, no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Getting started** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![Try with samples (fans and their anomaly scores); on the tracks click, zoom, loop a range and listen; set roles, open Compare and click the Average spectrum step; drag a box to zoom in](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.gif)
 
-*The bundled samples: twelve fans with a CSV of anomaly scores (four have a fault: a whine, an imbalance, ticks, a rub), a gearbox run-up, and a shaker's input and response. In VS Code, **Open the Samples** adds a calibrator and four months of one fan for the trend view. To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
+*The bundled samples come in sets by what you want to do: getting started (a sound fan and a whining one), inspection (twelve fans with a CSV of anomaly scores; four have a fault: a whine, an imbalance, ticks, a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
 ## How it works
 

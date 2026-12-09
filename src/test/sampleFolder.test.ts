@@ -39,11 +39,10 @@ test('the samples are written into their own folder, sub-folders made; asked aga
     }
 });
 
-test('the VS Code set adds the calibrator and the monitor to the browser set', () => {
-    const browser = sampleSet('browser').map(file => file.path);
-    const vscode = sampleSet('vscode').map(file => file.path);
-    assert.deepEqual(vscode.slice(0, browser.length), browser);
-    assert.ok(vscode.includes('calibrator-1kHz-94dB.wav'));
-    assert.ok(vscode.some(path => path.startsWith('monitor/')));
-    assert.ok(!browser.some(path => path.startsWith('monitor/') || path.startsWith('calibrator')));
+test('the monitor\'s set holds the calibrator and the months of one fan, which the browser does not offer', () => {
+    const monitor = sampleSet('monitor');
+    const paths = monitor.files().map(file => file.path);
+    assert.ok(paths.includes('calibrator-1kHz-94dB.wav'));
+    assert.ok(paths.filter(path => path.startsWith('fan-A_')).length > 50);
+    assert.equal(monitor.browser, false);
 });
