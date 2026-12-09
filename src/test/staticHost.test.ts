@@ -991,3 +991,24 @@ test('Web tiles (#993): a file read for a tile or a scan is loaded as passing, s
     await settle(() => worker().commands.some(command => command.cmd === 'load'));
     assert.equal(worker().commands.find(command => command.cmd === 'load')!.passing, true);
 });
+
+test('Web tiles (#993): a picture over the memory budget says so for good (not asked again every few seconds); another failure does not', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    const answer = (kind: string): void => {
+        const asked = worker().commands.find(command => command.cmd === 'tile-answers' && !answered.has(command))!;
+        answered.add(asked);
+        worker().onmessage({ data: { requestId: asked.requestId, error: { code: 'input-error', kind, message: kind === 'out-of-memory' ? 'STFT exceeds prototype estimated memory budget; lower the overlap' : 'b.wav has no channel 3' } } });
+    };
+    const answered = new Set<Record<string, unknown>>();
+    const replyTo = (requestId: string) => app.received.find(message => message.type === 'tile-result' && message.requestId === requestId);
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
+    await settle(() => worker().commands.some(command => command.cmd === 'tile-answers'));
+    answer('out-of-memory');
+    await settle(() => !!replyTo('t1'));
+    assert.equal(replyTo('t1')!.lasting, true);
+    app.host.postMessage({ type: 'tile', requestId: 't2', file: '/sources/rec/c.wav', channel: 2, scale: 'linear' });
+    await settle(() => worker().commands.filter(command => command.cmd === 'tile-answers').length === 2);
+    answer('invalid-input');
+    await settle(() => !!replyTo('t2'));
+    assert.equal('lasting' in replyTo('t2')!, false);
+});

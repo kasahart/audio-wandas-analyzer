@@ -7,7 +7,7 @@ import type {
     StftOptions,
 } from '../analysis/analysisTypes';
 import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEntryOpen, runEntryProbe, type ComparePublication, type EntryProbePublication, type EntryPublication, type EntryScanPorts } from '../analysis/entryScan';
-import { backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
+import { BackendRequestError, backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
 import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
@@ -321,7 +321,9 @@ export class ComparisonSessionController {
             } catch (error) {
                 // A listed recording whose picture failed can still be listened to (the port gives no address for another).
                 const audio = scope.isCurrent() ? this.ports.tileAudio?.(message.file) : undefined;
-                reply = { type: 'tile-result', requestId, error: this.reasonOf(error), ...(audio !== undefined ? { audio } : {}) };
+                // Over a memory budget, asking again changes nothing until what the picture is made from does.
+                const lasting = error instanceof BackendRequestError && error.kind === 'out-of-memory';
+                reply = { type: 'tile-result', requestId, error: this.reasonOf(error), ...(lasting ? { lasting } : {}), ...(audio !== undefined ? { audio } : {}) };
             }
         }
         // Answered after the page that asked was replaced (another folder opened): its request ids are the new page's.

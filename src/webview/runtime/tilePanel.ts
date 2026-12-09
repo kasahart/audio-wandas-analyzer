@@ -1306,7 +1306,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             waiting.delete(message.requestId);
             const { key } = asking;
             // An answer asked for before a refresh is kept under the old basis: no tile asks for it any more.
-            if ('error' in message) kept.fail(key, message.error); else kept.ready(key, message.value);
+            // A lasting failure is not asked again by itself: refresh() (settings, a file changed) clears it.
+            if ('error' in message) kept.fail(key, message.error, message.lasting === true); else kept.ready(key, message.value);
             // (Kept first: the recording's length in it says whether the time shown holds any of its sound.)
             heard(asking.file, message);
             if (!open) return;

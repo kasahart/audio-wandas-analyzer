@@ -143,6 +143,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'summary-result':
         // A tile's reply: its value is the backend's own answer (protocol-checked there).
         case 'tile-result':
+            if (value.lasting !== undefined && value.lasting !== true) return false;
+        // falls through
         // A step of making the rest of the tiles: its value is the backend's own answer (protocol-checked there).
         case 'tile-build-result':
             return hasString(value, 'requestId') && (hasString(value, 'error') !== isRecord(value.value));
