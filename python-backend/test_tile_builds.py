@@ -117,6 +117,31 @@ def test_a_making_started_while_a_stopped_one_finishes_waits_for_it_and_a_stop_l
     assert second["total"] >= 6 - 2, "a stop right after the start left at most what one process had begun"
 
 
+def test_a_start_after_a_stop_answers_at_once_and_waits_for_the_stopped_one_on_its_thread(
+    tmp_path: Path,
+) -> None:
+    import threading
+    import time
+
+    from services.tile_builds import _Build
+
+    store, items = _folder(tmp_path, count=2)
+    builds = TileBuilds()
+    draining = _Build("old", 3)
+    draining.stop.set()
+    builds._build = draining  # noqa: SLF001 - a stopped making still finishing, as the summary lane sees it
+    builds._thread = threading.Thread(target=time.sleep, args=(2.0,))  # noqa: SLF001
+    builds._thread.start()  # noqa: SLF001
+    asked = time.monotonic()
+    started = builds.start(store, items, "linear", None, jobs=1)
+    assert time.monotonic() - asked < 1.0, "the lane that answers status and Stop is not held while the old one drains"
+    assert started["running"] is True
+    assert _rows(store) == 0, "nothing is made before the stopped making has ended"
+    builds.wait(180)
+    assert builds.status(started["buildId"])["done"] == 2
+    assert _rows(store) == 2
+
+
 def test_a_store_that_cannot_be_opened_is_said(tmp_path: Path) -> None:
     _store, items = _folder(tmp_path, count=1)
     with pytest.raises(InputError):

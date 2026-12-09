@@ -191,10 +191,10 @@ class TileBuilds:
         jobs: int | None = None,
     ) -> TileBuildStatus:
         with self._lock:
-            if self._build is not None and self._build.running and self._build.stop.is_set() and self._thread:
-                # A stopped making still finishes the pictures its processes had begun: the next one waits for it.
-                self._thread.join(STOPPING_WAIT_S)
-            if self._build is not None and self._build.running:
+            # A stopped making still finishes the pictures its processes had begun: the next one waits for it on its
+            # own thread (the summary lane this runs on must answer status and Stop meanwhile).
+            previous = self._thread if self._build is not None and self._build.running else None
+            if previous is not None and self._build is not None and not self._build.stop.is_set():
                 raise InputError("The rest of the tiles are already being made")
             store = TileStore.open(store_path)
             if store is None:
@@ -214,6 +214,7 @@ class TileBuilds:
                     scale,
                     dict(stft_options) if stft_options else None,
                     jobs or DEFAULT_JOBS,
+                    previous,
                 ),
                 name="awa-tiles",
                 daemon=True,
@@ -229,41 +230,70 @@ class TileBuilds:
         scale: XScale,
         stft_options: Mapping[str, object] | None,
         jobs: int,
+        previous: threading.Thread | None = None,
     ) -> None:
-        started = time.monotonic()
-        used = min(jobs, max(1, len(todo)))
         try:
-            if todo:
-                # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
-                with ProcessPoolExecutor(max_workers=used, mp_context=multiprocessing.get_context("spawn")) as pool:
-                    pending: set[Future[tuple[TileItem, bool]]] = set()
-                    queue = list(todo)
-                    while queue or pending:
-                        # No more than the processes take at once: a stop then leaves no picture waiting its turn.
-                        while queue and len(pending) < used and not build.stop.is_set():
-                            pending.add(pool.submit(_make_task, queue.pop(0), scale, stft_options, store_path))
-                        if not pending:
-                            break
-                        done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                        for future in done:
-                            _item, ok = future.result()
-                            build.done += 1
-                            build.failed += 0 if ok else 1
-                        if build.stop.is_set():
-                            queue.clear()
-                            pending = {future for future in pending if not future.cancel()}
-            if build.done:
+            if previous is not None:
+                previous.join(STOPPING_WAIT_S)
+                if previous.is_alive():
+                    build.error = "The tiles stopped before are still being made"
+                    return
+                if build.stop.is_set():
+                    return
+                # Counted again: the stopped making may have kept some of these since.
                 store = TileStore.open(store_path)
-                if store is not None:
-                    try:
-                        # In seconds of one process, so a making with another number of processes can be estimated.
-                        store.keep_seconds_per_tile((time.monotonic() - started) * used / build.done)
-                    finally:
-                        store.close()
+                if store is None:
+                    build.error = "The tile pictures cannot be kept on disk here"
+                    return
+                try:
+                    todo, _kept, _absent = _todo(store, todo, scale, stft_options)
+                finally:
+                    store.close()
+                build.total = len(todo)
+            self._make(build, store_path, todo, scale, stft_options, jobs)
         except Exception as error:  # noqa: BLE001 - told to the host through status; the thread has no caller
             build.error = f"{type(error).__name__}: {error}".splitlines()[0]
         finally:
             build.running = False
+
+    def _make(
+        self,
+        build: _Build,
+        store_path: str,
+        todo: list[TileItem],
+        scale: XScale,
+        stft_options: Mapping[str, object] | None,
+        jobs: int,
+    ) -> None:
+        started = time.monotonic()
+        used = min(jobs, max(1, len(todo)))
+        if todo:
+            # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
+            with ProcessPoolExecutor(max_workers=used, mp_context=multiprocessing.get_context("spawn")) as pool:
+                pending: set[Future[tuple[TileItem, bool]]] = set()
+                queue = list(todo)
+                while queue or pending:
+                    # No more than the processes take at once: a stop then leaves no picture waiting its turn.
+                    while queue and len(pending) < used and not build.stop.is_set():
+                        pending.add(pool.submit(_make_task, queue.pop(0), scale, stft_options, store_path))
+                    if not pending:
+                        break
+                    done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        _item, ok = future.result()
+                        build.done += 1
+                        build.failed += 0 if ok else 1
+                    if build.stop.is_set():
+                        queue.clear()
+                        pending = {future for future in pending if not future.cancel()}
+        if build.done:
+            store = TileStore.open(store_path)
+            if store is not None:
+                try:
+                    # In seconds of one process, so a making with another number of processes can be estimated.
+                    store.keep_seconds_per_tile((time.monotonic() - started) * used / build.done)
+                finally:
+                    store.close()
 
     def _named(self, build_id: str) -> _Build:
         build = self._build
