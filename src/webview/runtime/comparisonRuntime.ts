@@ -698,8 +698,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** The harmonic lines go (the ✕ beside their header, as a click on their first line). */
     function clearHarmonics(): void {
         if (!spectrumHarmonics) return;
+        // ✕ hides itself with the note: hand keyboard focus to the ▼ Peaks button beside the figure, not the page.
+        const hadFocus = document.activeElement?.closest('#spectrum-harmonics') != null;
         spectrumHarmonics = null;
         renderOverlaySpectrum();
+        if (hadFocus) document.querySelector<HTMLElement>('#spectrum-zoom-toolbar [data-action="peak-marks"]')?.focus();
     }
     /**
      * While harmonic lines are drawn, the spectrum's header says what they are (multiples of where the user clicked:

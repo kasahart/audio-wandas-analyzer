@@ -154,9 +154,11 @@ test('the ▼ peaks button is on the cursor spectrum\'s own bar; drawn harmonic 
     }, 'Rule: the harmonic lines\' ✕ stays whole in a narrow pane. Fix: .spectrum-harmonics CSS (panels/comparisonDocument.ts).').toBe(true);
     await page.setViewportSize({ width: 1200, height: 900 });
 
-    await note.locator('[data-action="harmonics-clear"]').click();
+    await note.locator('[data-action="harmonics-clear"]').focus();
+    await page.keyboard.press('Enter');
     await answerSlices(page);
     await expect.poll(async () => harmonics(await guidesOf(page)).length, 'the ✕ removes the harmonic lines').toBe(0);
     await expect(note).toBeHidden();
+    await expect(page.locator('#spectrum-zoom-toolbar [data-action="peak-marks"]'), 'keyboard focus moves to ▼ Peaks, not the page').toBeFocused();
     expect((await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:')).length, 'the peak marks stay').toBe(2);
 });
