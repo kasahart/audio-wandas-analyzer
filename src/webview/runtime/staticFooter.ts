@@ -99,7 +99,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     webStyles.textContent = 'body:has(#entry-screen.is-max:not([hidden])) #app-footer [role="status"] { visibility: hidden; }'
         + ` ${UNAVAILABLE_ACTIONS} { opacity: 0.4; cursor: not-allowed; }`
         // Said on the button, not only in the footer far away when pressed (#990): the product's name, in every language.
-        + ` :is(${TAGGED_UNAVAILABLE_ACTIONS})::after { content: "VS Code"; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font-size: 9px; vertical-align: 1px; }`
+        + ` :is(${TAGGED_UNAVAILABLE_ACTIONS})::after { content: "VS Code"; content: "VS Code" / ""; display: inline-block; white-space: nowrap; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font-size: 9px; vertical-align: 1px; }`
         + ' .web-unavailable-tip { position: fixed; z-index: 80; max-width: 280px; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); font-family: var(--font-ui); font-size: 12px; pointer-events: none; }'
         + ' @keyframes python-dot-pulse { 50% { opacity: 0.3; } }';
     bar.append(pick, folderPick, status, about, webStyles);
@@ -158,9 +158,11 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         tip.className = 'web-unavailable-tip';
         tip.setAttribute('aria-hidden', 'true');
         tip.textContent = strings.browserUnavailable;
-        tip.style.left = Math.max(4, Math.min(box.left, window.innerWidth - 284)) + 'px';
-        tip.style.top = Math.min(box.bottom + 4, window.innerHeight - 32) + 'px';
         document.body.append(tip);
+        // Measured once shown: under the button, or above it when the window ends first; never past the right edge.
+        const size = tip.getBoundingClientRect();
+        tip.style.left = Math.max(4, Math.min(box.left, window.innerWidth - size.width - 4)) + 'px';
+        tip.style.top = (box.bottom + 4 + size.height <= window.innerHeight - 4 ? box.bottom + 4 : Math.max(4, box.top - size.height - 4)) + 'px';
         tipTimer = setTimeout(hideTip, 4000);
     };
     const reportUnavailable = (): void => {
@@ -184,9 +186,13 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     });
     window.addEventListener('pointerdown', event => {
         if (about.open && !about.contains(event.target as Node)) about.open = false;
-        if (tip && !unavailableTarget(event)) hideTip();
     });
-    window.addEventListener('resize', clampAbout);
+    // The note sits at fixed coordinates: any press elsewhere (also on a control that stops the event), a key,
+    // a scroll or a resize takes it away rather than leave it over other controls.
+    window.addEventListener('pointerdown', event => { if (tip && !unavailableTarget(event)) hideTip(); }, true);
+    window.addEventListener('keydown', () => { if (tip) hideTip(); }, true);
+    window.addEventListener('scroll', () => { if (tip) hideTip(); }, { capture: true, passive: true });
+    window.addEventListener('resize', () => { hideTip(); clampAbout(); });
     const removeKeys = keyRouterFor(window).add({
         layer: 'popover',
         keydown(event) {

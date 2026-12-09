@@ -73,6 +73,8 @@ test('static page CSP allows the page and calibration clicks report unsupported 
     const [tipBox, buttonBox] = [await tip.boundingBox(), await calibration.boundingBox()];
     expect(tipBox && buttonBox && Math.abs(tipBox.y - (buttonBox.y + buttonBox.height)) < 12, 'Rule: the reason sits right under the button pressed. Fix: showTipUnder (runtime/staticFooter.ts).').toBe(true);
     await expect(page.locator('[aria-live="polite"]', { hasText: unsupported })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/staticFooter.ts).').toHaveCount(0);
     await calibration.focus();
     await expect(calibration).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator('span[role="status"]')).toHaveText(statusBefore!);
