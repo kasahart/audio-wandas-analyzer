@@ -187,15 +187,15 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     window.addEventListener('pointerdown', event => {
         if (about.open && !about.contains(event.target as Node)) about.open = false;
     });
-    // The note sits at fixed coordinates: any press elsewhere (also on a control that stops the event), a key,
+    // The note sits at fixed coordinates: any press elsewhere (also on a control that stops the event), Esc,
     // a scroll or a resize takes it away rather than leave it over other controls.
     window.addEventListener('pointerdown', event => { if (tip && !unavailableTarget(event)) hideTip(); }, true);
-    window.addEventListener('keydown', () => { if (tip) hideTip(); }, true);
     window.addEventListener('scroll', () => { if (tip) hideTip(); }, { capture: true, passive: true });
     window.addEventListener('resize', () => { hideTip(); clampAbout(); });
     const removeKeys = keyRouterFor(window).add({
         layer: 'popover',
         keydown(event) {
+            if (event.key === 'Escape' && tip && !about.open) { hideTip(); return true; }
             if (!about.open || event.key !== 'Escape') return false;
             about.open = false;
             aboutToggle.focus();
