@@ -874,6 +874,10 @@ export function renderComparisonStyles(): string {
         /* The readout keeps its full width; what was analysed gives way to it. */
         .spectrum-pane-header > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .spectrum-pane-header > .spectrum-readout { flex: none; margin-left: auto; }
+        /* What the harmonic lines are, while they are drawn, with their ✕: kept whole, first in the header. */
+        .spectrum-pane-header > .spectrum-harmonics { flex: none; display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-ui); color: var(--text); }
+        .spectrum-pane-header > .spectrum-harmonics[hidden] { display: none; }
+        .spectrum-harmonics .tb-btn { height: 16px; padding: 0 5px; font-size: 10px; }
         /* The pair view against a reference lane takes the right part of the spectrum section. */
         #pair-divider, #pair-spectrum-wrap { display: none; }
         #spectrum-section.has-pair #pair-divider { display: block; flex: none; width: 6px; cursor: col-resize; background: var(--line); }

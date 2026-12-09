@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
+import { escapeHtml } from '../shared/utils/webviewEscaping';
 import { resultsPaneHtml, trackAudioHtml, type ResultsPaneParts } from '../webview/runtime/resultsPaneHtml';
 
 const strings = getStrings('en');
@@ -76,4 +77,21 @@ test('results pane holds the hidden pair view beside the power spectrum', () => 
     // One Figure of three lanes on one frequency axis (gain, phase, γ²), made in its box, under one readout row.
     assert.ok(html.includes('<div id="pair-spectrum-figure" class="tracks-figure"></div>'));
     assert.ok(html.indexOf('id="pair-spectrum-readout"') < html.indexOf('id="pair-spectrum-plot"'));
+});
+
+test('the peak marks button is on the cursor spectrum\'s own bar, pressed unless the marks were turned off (#990)', () => {
+    const html = resultsPaneHtml(parts, strings);
+    const bar = html.slice(html.indexOf('id="spectrum-zoom-toolbar"'), html.indexOf('id="spectrum-split"'));
+    assert.ok(bar.includes('<button class="tb-btn is-active" data-action="peak-marks"'), 'on the spectrum bar, on by default');
+    const off = resultsPaneHtml({ ...parts, peakMarks: false }, strings);
+    assert.ok(off.includes('<button class="tb-btn" data-action="peak-marks"'));
+    assert.ok(off.includes('aria-pressed="false" style="margin-right:6px">' + escapeHtml(strings.btnPeakMarks) + '</button>'));
+});
+
+test('the cursor spectrum\'s header holds the harmonic lines\' note and ✕, hidden until lines are drawn (#990)', () => {
+    const html = resultsPaneHtml(parts, strings);
+    const header = html.slice(html.indexOf('id="spectrum-overlay-header"'), html.indexOf('id="spectrum-overlay-plot"'));
+    assert.ok(header.includes('<span id="spectrum-harmonics" class="spectrum-harmonics" hidden>'));
+    assert.ok(header.includes('data-action="harmonics-clear"'));
+    assert.ok(header.includes('>' + escapeHtml(strings.btnHarmonicsClear) + '</button>'));
 });

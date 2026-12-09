@@ -47,9 +47,6 @@ test('every toolbar control carries a footer hint', () => {
     }
 });
 
-test('the peak marks button is pressed unless the marks were turned off', () => {
-    assert.ok(toolbarHtml(spec, strings).includes('<button class="tb-btn tb-track-only is-active" data-action="peak-marks"'), 'on by default');
-    const off = toolbarHtml({ ...spec, peakMarks: false }, strings);
-    assert.ok(off.includes('<button class="tb-btn tb-track-only" data-action="peak-marks"'));
-    assert.ok(off.includes('aria-pressed="false">' + escapeHtml(strings.btnPeakMarks) + '</button>'));
+test('the peak marks button is not in the toolbar: it is on the cursor spectrum\'s own bar (#990)', () => {
+    assert.ok(!toolbarHtml(spec, strings).includes('data-action="peak-marks"'));
 });
