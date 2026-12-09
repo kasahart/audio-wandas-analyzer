@@ -2,11 +2,11 @@
  * Synthetic recordings to try the app with when no audio is at hand. They tell one story, a fan factory, split into
  * sets by what one wants to do, so a first look opens only what that needs:
  *
- * - `start`: a sound fan and one with a bearing whine. Two tracks: play, waveform, spectrogram, and a line that
+ * - `start`: a normal fan and one with a bearing whine. Two tracks: play, waveform, spectrogram, and a line that
  *   only one of them has.
- * - `inspect`: twelve fans off the line, three seconds each. Eight are sound; four have a fault of their own kind (a
+ * - `inspect`: twelve fans off the line, three seconds each. Eight are normal; four have a fault of their own kind (a
  *   bearing whine, a loose part that ticks, a blade that rubs, an imbalance). `scores.csv` gives each fan an
- *   anomaly score, as an inspection system would: sort the table by it, put a sound fan in the base slot and a
+ *   anomaly score, as an inspection system would: sort the table by it, put a normal fan in the base slot and a
  *   suspect beside it, and the comparison shows what differs.
  * - `run-up`: a gearbox speeding up. Its gear-mesh orders climb across the spectrogram and ring up a fixed
  *   resonance on the way; the cursor spectrum's peaks and harmonics show the orders.

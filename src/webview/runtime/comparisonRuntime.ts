@@ -2576,6 +2576,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         syncSelectionSummary();
+        // The Samples ▾ menu closes like the other menus: a press outside it or Esc.
+        const closeSampleSets = (event: Event): void => {
+            const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
+            if (!menu?.open) return;
+            if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) menu.open = false;
+        };
+        document.addEventListener('pointerdown', closeSampleSets, true);
+        document.addEventListener('keydown', closeSampleSets);
         selectionLayout.addEventListener('click', function (event) {
             const target = eventTarget(event)?.closest?.('[data-action]');
             const action = target?.getAttribute('data-action');
