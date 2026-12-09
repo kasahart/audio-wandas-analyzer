@@ -29,6 +29,9 @@ import {
     LoadFailures, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
 } from './staticSources';
 
+/** The time every generated sample file carries (2026-01-01). */
+const SAMPLE_FILE_TIME = Date.UTC(2026, 0, 1);
+
 /** A Worker task this long (a scan of a slow step) is one whose answer the user should see before the next task begins. */
 export const LONG_TASK_MS = 1000;
 /**
@@ -595,8 +598,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const root = `${strings.sampleFolderName}-${set.id}`;
         const files = set.files();
         const csv = files.find(sample => sample.path.endsWith('.csv'));
+        // One fixed time for every sample file: a set opened again is the same folder (staticSources sameFile), not a copy.
         const found = files.filter(sample => sample !== csv)
-            .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav' }) }));
+            .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav', lastModified: SAMPLE_FILE_TIME }) }));
         openFolderFiles(root, found, csv && { name: csv.path.split('/').pop() ?? csv.path, text: new TextDecoder().decode(csv.bytes) });
         void ports.selection?.({ type: 'analyze-selected-files', requestId: 'samples', filePaths: set.firstTracks.map(path => `/sources/${root}/${path}`).filter(path => folder.has(path)) });
     }

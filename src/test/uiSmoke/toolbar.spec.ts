@@ -138,6 +138,12 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row').first()).toContainText('input');
     await expect(menu).not.toHaveAttribute('open', '');
+    // Back to the first set: the same folder again, not a second copy of it beside the first.
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="start"]').click();
+    await expect(page.locator('.track-row').first()).toContainText('fan-normal');
+    await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(4);
+    await expect(page.locator('#entry-dock tr[data-file-path*="(2)"]')).toHaveCount(0);
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {
@@ -704,6 +710,12 @@ test('the track\'s … menu stays open through repeated ±10 ms nudges', async (
     await expect(page.locator('#track-row-0 .track-offset-val')).toContainText('0.020');
     await menu.locator('[data-action="offset-reset"]').click();
     await expect(menu).not.toHaveAttribute('open', '');
+    // Back to the first set: the same folder again, not a second copy of it beside the first.
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="start"]').click();
+    await expect(page.locator('.track-row').first()).toContainText('fan-normal');
+    await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(4);
+    await expect(page.locator('#entry-dock tr[data-file-path*="(2)"]')).toHaveCount(0);
 });
 
 test('a click on a lane\'s offset opens its field at once; a double click resets the offset to 0 and leaves no field (R13)', async ({ page }) => {
