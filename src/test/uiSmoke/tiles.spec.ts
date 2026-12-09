@@ -435,7 +435,7 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await expect(ranges).toBeVisible();
 
         // Same for all (the default): every tile from 0 to the longest recording's end, whatever its own length.
-        const acrossOf = async (): Promise<unknown[]> => (await drawn()).map(seen => seen.lanes[0].range.x);
+        const acrossOf = async (): Promise<unknown[]> => (await drawn()).map(seen => seen?.lanes[0]?.range.x);
         await expect.poll(acrossOf, { message: 'Rule: recordings of other lengths lie on one time scale, to the longest one\'s end. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 2], [0, 0.5]].map(() => [0, 2]));
         await expect(ranges.locator('[data-axis="x"]')).toHaveText('Time 0–2 s');
 
@@ -525,6 +525,23 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await keys.filter({ hasText: uncalibrated }).click();
         await page.locator('#entry-tiles-range-auto').click();
         await expect.poll(async () => (await drawn()).map(seen => JSON.stringify(seen.lanes[0].image?.colour))).not.toContain('[-90,-30]');
+
+        // A typed range set aside (from 1.5 s on, its blank end out of order once the 2 s recording is taken out) is
+        // drawn as automatic, and a field edited from what is shown applies what is shown (no hidden end is used).
+        await ranges.locator('[data-axis="x"]').click();
+        await page.locator('#entry-tiles-range-min').fill('1.5');
+        await page.locator('#entry-tiles-range-max').fill('');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect.poll(acrossOf).toEqual([[1.5, 2], [1.5, 2], [1.5, 2]]);
+        await page.locator(`.entry-tile[data-key^="${calibrated}"] [data-tile-caption]`).click();
+        await page.keyboard.press('Delete');
+        await expect.poll(async () => (await tilesSeen(page)).length).toBe(2);
+        await expect.poll(acrossOf, { message: 'Rule: a typed range out of order is not drawn. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 1]]);
+        await ranges.locator('[data-axis="x"]').click();
+        await expect(page.locator('#entry-tiles-range-max')).toHaveValue('1');
+        await page.locator('#entry-tiles-range-max').fill('0.8');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect.poll(acrossOf, { message: 'Rule: an end left as shown is the drawn one, not a typed range set aside. Fix: tilePanel.ts typedDrawn()' }).toEqual([[0, 0.8], [0, 0.8]]);
     } finally {
         await tiles.stop();
         await stopFigures();

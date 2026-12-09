@@ -407,15 +407,21 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) {
             // Each over its own length, no time is the screen's: the button says so (not the first tile's length).
             const text = button.dataset.axis === 'x'
-                ? (fit === 'own' && !typed.x ? strings.tilesRangeTimeOwn : fill(strings.tilesRangeTime, ranges.x))
+                ? (fit === 'own' && !typedDrawn('x') ? strings.tilesRangeTimeOwn : fill(strings.tilesRangeTime, ranges.x))
                 : fill(strings.tilesRangeFrequency, ranges.y);
             if (button.textContent !== text) button.textContent = text;
         }
     };
 
-    const fitNote = (): string => (fit === 'own'
+    /** The range typed for an axis where it is drawn (a typed range whose blank end fell out of order is not). */
+    const typedDrawn = (axis: 'x' | 'y'): TileEnds => {
+        const ends = typed[axis];
+        const whole = axis === 'x' ? tileAcross('together', null, longest()) : frequencyAuto();
+        return ends && inOrder(filledEnds(ends, whole)) ? ends : null;
+    };
+    const fitNote = (): string => (fit === 'own' && !typedDrawn('x')
         ? strings.tilesFitOwnNote
-        : typed.x ? strings.tilesFitTypedNote : strings.tilesFitTogetherNote.replace('{s}', () => stepText(longest() ?? 0, 0.01)));
+        : typedDrawn('x') ? strings.tilesFitTypedNote : strings.tilesFitTogetherNote.replace('{s}', () => stepText(longest() ?? 0, 0.01)));
     /** The button that opened the range field: the focus goes back to it when the field closes. */
     let opener: HTMLElement | null = null;
     /** Opens the range field of the tiles' time, frequency or colour axis: what is applied there holds for every tile. */
@@ -445,7 +451,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             apply(min, max) {
                 // Applied as shown, nothing changes (R9): an automatic range stays automatic, a fit stays.
                 // An end left as shown keeps what it was (an automatic end stays automatic), as a Figure's own field does.
-                const before = axis === 'colour' ? (colourLevel !== null ? colourTyped.get(colourLevel) ?? null : null) : typed[axis];
+                // (Only a typed range that is drawn: one set aside because its blank end fell out of order is not.)
+                const before = axis === 'colour' ? (colourLevel !== null ? colourTyped.get(colourLevel) ?? null : null) : typedDrawn(axis);
                 const asShown = (value: number | null, at: 0 | 1): boolean => (value === null ? '' : exactFieldText(value)) === shownText[at];
                 if (asShown(min, 0) && asShown(max, 1)) return;
                 const low = asShown(min, 0) ? before?.[0] ?? null : min;
@@ -476,7 +483,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                         const fields = (): { min: string; max: string } => { const drawnAcross = across(); return { min: drawnAcross?.[0] != null ? exactFieldText(drawnAcross[0]) : '', max: drawnAcross?.[1] != null ? exactFieldText(drawnAcross[1]) : '' }; };
                         // Every button can be pressed: the one chosen already says so. Same for all, pressed under a
                         // typed range, takes the typed range off (from 0 to the longest recording again).
-                        if (id === fit && !(id === 'together' && typed.x)) return { chosen: fit, note: strings.tilesFitAlready.replace('{note}', () => fitNote()) };
+                        if (id === fit && !(id === 'together' && typedDrawn('x'))) return { chosen: fit, note: strings.tilesFitAlready.replace('{note}', () => fitNote()) };
                         fit = id === 'own' ? 'own' : 'together';
                         // No range typed across holds any more.
                         typed.x = null;
