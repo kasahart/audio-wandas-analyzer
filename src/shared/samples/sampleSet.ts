@@ -1,29 +1,30 @@
 /**
- * Synthetic recordings to try the app with when no audio is at hand. They tell one story, a fan factory, so each part
- * of the app has something worth seeing:
+ * Synthetic recordings to try the app with when no audio is at hand. They tell one story, a fan factory, split into
+ * sets by what one wants to do, so a first look opens only what that needs:
  *
- * - `fans/`: twelve fans off the line, three seconds each. Eight are sound; four have a fault of their own kind (a
- *   bearing whine, a loose part that ticks, a blade that rubs, an imbalance). `fans/scores.csv` gives each fan an
- *   anomaly score, as an inspection system would: sort the table by it, put a sound fan in the base slot and a
+ * - `start`: a normal fan and one with a bearing whine. Two tracks: play, waveform, spectrogram, and a line that
+ *   only one of them has.
+ * - `inspect`: twelve fans off the line, three seconds each. Eight are normal; four have a fault of their own kind (a
+ *   bearing whine, a loose part that ticks, a blade that rubs, an imbalance). `scores.csv` gives each fan an
+ *   anomaly score, as an inspection system would: sort the table by it, put a normal fan in the base slot and a
  *   suspect beside it, and the comparison shows what differs.
- * - `run-up.wav`: a gearbox speeding up. Its gear-mesh orders climb across the spectrogram and ring up a fixed
+ * - `run-up`: a gearbox speeding up. Its gear-mesh orders climb across the spectrogram and ring up a fixed
  *   resonance on the way; the cursor spectrum's peaks and harmonics show the orders.
- * - `shaker/`: white noise into a structure (`input.wav`) and what a sensor on it picked up (`response.wav`): make
+ * - `shaker`: white noise into a structure (`input.wav`) and what a sensor on it picked up (`response.wav`): make
  *   the input the reference track to read the structure's two resonances off the transfer function and coherence.
+ * - `monitor` (VS Code only): a calibrator and four months of one fan recorded every weekday morning, for Calibrate
+ *   all and the trend view.
  *
  * Every visitor gets the same files: the noise is seeded. They are built where they are used (no audio is shipped)
  * as 16-bit mono WAV, and depend on nothing but this module.
  */
 export const SAMPLE_RATE_HZ = 16000;
 
-/** A file of the sample set: its path below the set's folder ("fans/fan-01.wav") and its bytes. */
+/** A file of a sample set: its path below the set's folder ("fan-01.wav") and its bytes. */
 export interface SampleFile {
     path: string;
     bytes: Uint8Array;
 }
-
-/** The fans whose recordings start as tracks, so the first view already compares a sound fan with two faulty ones. */
-export const SAMPLE_FIRST_TRACKS = ['fans/fan-01.wav', 'fans/fan-04.wav', 'fans/fan-09.wav'] as const;
 
 /** A small deterministic generator (uniform in -1..1), so every visitor gets the same recordings. */
 function noise(seed: number): () => number {
@@ -144,18 +145,19 @@ const FANS: Array<{ fault?: (fan: Fan) => Float64Array; score: number; line: str
     { score: 0.31, line: 'A', built: '2026-11-05' },
 ];
 
-/** The fans and `fans/scores.csv`; `others` are the set's other recordings, which get a row with no score. */
-function fanFiles(others: readonly SampleFile[]): SampleFile[] {
+/** Fan `index` of the line (0–11), recorded as a sound or a faulty fan as FANS says. */
+function fanRecording(index: number): Uint8Array {
+    // Spread like a real batch: speeds within ±1.5 %, levels within ±1 dB.
+    const fan = { turnHz: 24 * (1 + 0.015 * Math.sin(index * 2.3)), gain: 10 ** (Math.sin(index * 1.7) / 20), seed: 101 + 10 * index };
+    return wavBytes((FANS[index].fault ?? fanSound)(fan));
+}
+
+/** The twelve fans and `scores.csv`, with a row for every fan. */
+function fanFiles(): SampleFile[] {
     const name = (index: number): string => `fan-${String(index + 1).padStart(2, '0')}.wav`;
-    const files = FANS.map(({ fault }, index) => {
-        // Spread like a real batch: speeds within ±1.5 %, levels within ±1 dB.
-        const fan = { turnHz: 24 * (1 + 0.015 * Math.sin(index * 2.3)), gain: 10 ** (Math.sin(index * 1.7) / 20), seed: 101 + 10 * index };
-        return { path: `fans/${name(index)}`, bytes: wavBytes((fault ?? fanSound)(fan)) };
-    });
-    // The other recordings of the set have a row too, with no score: every recording in the table has its CSV row.
-    const rest = others.filter(file => file.path.endsWith('.wav')).map(file => `${file.path.split('/').pop()},,,`);
-    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`), ...rest].join('\n') + '\n';
-    return [...files, { path: 'fans/scores.csv', bytes: new TextEncoder().encode(csv) }];
+    const files = FANS.map((_, index) => ({ path: name(index), bytes: fanRecording(index) }));
+    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`)].join('\n') + '\n';
+    return [...files, { path: 'scores.csv', bytes: new TextEncoder().encode(csv) }];
 }
 
 /** A gearbox (23 teeth) speeding up from 6 to 40 turns a second; its mesh orders pass a resonance at 1.25 kHz. */
@@ -188,8 +190,8 @@ function shaker(): SampleFile[] {
     const sensor = whiteNoise(length, 22).map(value => 0.015 * value);
     const response = add(structure, add(input.map(value => 0.02 * value), sensor));
     return [
-        { path: 'shaker/input.wav', bytes: wavBytes(input) },
-        { path: 'shaker/response.wav', bytes: wavBytes(response) },
+        { path: 'input.wav', bytes: wavBytes(input) },
+        { path: 'response.wav', bytes: wavBytes(response) },
     ];
 }
 
@@ -247,16 +249,38 @@ function monitor(): SampleFile[] {
             return value + wear * (0.03 * Math.sin(2 * Math.PI * 2800 * t + 0.6 * Math.sin(2 * Math.PI * fan.turnHz * t)) + 0.08 * hiss[n]);
         });
         const date = new Date(day).toISOString().slice(0, 10).replaceAll('-', '');
-        files.push({ path: `monitor/fan-A_${date}_0900.wav`, bytes: wavBytes(sound) });
+        files.push({ path: `fan-A_${date}_0900.wav`, bytes: wavBytes(sound) });
     }
     return files;
 }
 
-/**
- * The set, in the order a folder lists it. `browser`: the part the browser version can use; the VS Code version
- * also gets the calibrator and the monitor's recordings, for calibration, Calibrate all and the trend view.
- */
-export function sampleSet(kind: 'browser' | 'vscode' = 'browser'): SampleFile[] {
-    const others = [runUp(), ...shaker(), ...(kind === 'browser' ? [] : [calibrator(), ...monitor()])];
-    return [...fanFiles(others), ...others];
+/** The sets, in the order they are offered. */
+export const SAMPLE_SET_IDS = ['start', 'inspect', 'run-up', 'shaker', 'monitor'] as const;
+export type SampleSetId = typeof SAMPLE_SET_IDS[number];
+
+/** What a set holds and how it opens. */
+export interface SampleSet {
+    id: SampleSetId;
+    /** Whether the browser version offers it: the monitor's set needs calibration and the trend view (VS Code). */
+    browser: boolean;
+    /** The recordings that start as tracks when the set opens in the browser. */
+    firstTracks: readonly string[];
+    /** Its files, built when asked (in the order a folder lists them). */
+    files(): SampleFile[];
+}
+
+export const SAMPLE_SETS: readonly SampleSet[] = [
+    { id: 'start', browser: true, firstTracks: ['fan-normal.wav', 'fan-whine.wav'], files: () => [{ path: 'fan-normal.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
+    // The first view already compares a sound fan with two faulty ones.
+    { id: 'inspect', browser: true, firstTracks: ['fan-01.wav', 'fan-04.wav', 'fan-09.wav'], files: fanFiles },
+    { id: 'run-up', browser: true, firstTracks: ['run-up.wav'], files: () => [runUp()] },
+    { id: 'shaker', browser: true, firstTracks: ['input.wav', 'response.wav'], files: shaker },
+    { id: 'monitor', browser: false, firstTracks: [], files: () => [calibrator(), ...monitor()] },
+];
+
+/** The set named `id`. */
+export function sampleSet(id: SampleSetId): SampleSet {
+    const found = SAMPLE_SETS.find(set => set.id === id);
+    if (!found) throw new Error(`No sample set ${id}`);
+    return found;
 }

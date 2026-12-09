@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { escapeHtml } from '../shared/utils/webviewEscaping';
+import { resultsPaneHtml } from '../webview/runtime/resultsPaneHtml';
 import { toolbarHtml, type ToolbarSpec } from '../webview/runtime/toolbarHtml';
 
 const strings = getStrings('en');
@@ -49,4 +50,19 @@ test('every toolbar control carries a footer hint', () => {
 
 test('the peak marks button is not in the toolbar: it is on the cursor spectrum\'s own bar (#990)', () => {
     assert.ok(!toolbarHtml(spec, strings).includes('data-action="peak-marks"'));
+});
+
+test('a button\'s or menu\'s spoken name contains the words it shows, in both languages (WCAG 2.5.3 Label in Name)', () => {
+    for (const locale of ['en', 'ja'] as const) {
+        const html = resultsPaneHtml({ toolbarHtml: toolbarHtml(spec, getStrings(locale)), tracksHtml: '', audioHtml: '', emptyMessage: '', axisWidth: 64, spectrumBandsPerOctave: 0 }, getStrings(locale));
+        let checked = 0;
+        for (const [, label, text] of html.matchAll(/<(?:button|summary)\b[^>]* aria-label="([^"]*)"[^>]*>([^<]*)<\/(?:button|summary)>/g)) {
+            const shown = text.trim();
+            if (!/[\p{L}\p{N}]/u.test(shown)) continue; // a symbol such as ⚙ or −: its name says what it does instead
+            checked += 1;
+            assert.ok(label.includes(shown), `Rule: a control's aria-label contains its visible text (${locale}: "${shown}" vs "${label}"). Fix: the aria* string in src/shared/i18n/strings.ts.`);
+        }
+        assert.match(html, /<summary class="tb-btn"[^>]* aria-label="[^"⋯]*">⋯<\/summary>/, `${locale}: Rule: a symbol-only menu (⋯) is named by its hint alone, without the symbol read out. Fix: toolbarMenu in toolbarHtml.ts.`);
+        assert.ok(checked >= 3, `${locale}: the rule reached ${checked} controls; the pattern no longer finds the toolbar's and the spectrum bar's labelled controls`);
+    }
 });

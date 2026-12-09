@@ -281,7 +281,7 @@ test('renderScript: monaural tracks keep waveform and spectrogram in one body wi
     assert.equal(row.querySelector('.track-channel-lane-header'), null);
 
     const meta = row.querySelector('.track-meta');
-    assert.match(meta?.textContent || '', /^1 ch.*Peak −6\.0 dB/,
+    assert.match(meta?.textContent || '', /^1 ch.*Max −6\.0 dB/,
         'mono track の概要値は下部凡例ではなく track meta に表示されること');
 
     // One box a channel: its Figure draws the waveform over the spectrogram in it.
@@ -1488,8 +1488,8 @@ test('renderScript: multichannel track UI renders all channel sublanes without a
 
     const laneTexts = Array.from(env.dom.window.document.querySelectorAll('#track-row-0 .track-channel-lane-header'))
         .map((el) => el.textContent || '');
-    assert.ok(laneTexts.some((text) => /Channel 1 \/ 2 \(Left\).*Peak −6\.0 dB/.test(text)), laneTexts.join('\n'));
-    assert.ok(laneTexts.some((text) => /Channel 2 \/ 2 \(Right\).*Peak −0\.4 dB/.test(text)), laneTexts.join('\n'));
+    assert.ok(laneTexts.some((text) => /Channel 1 \/ 2 \(Left\).*Max −6\.0 dB/.test(text)), laneTexts.join('\n'));
+    assert.ok(laneTexts.some((text) => /Channel 2 \/ 2 \(Right\).*Max −0\.4 dB/.test(text)), laneTexts.join('\n'));
 
     assert.equal(env.dom.window.document.getElementById('metrics-bar'), null);
     assert.equal(env.dom.window.document.querySelector('#metrics-item-0'), null);
@@ -1505,7 +1505,7 @@ test('renderScript: channel peak metrics use backend-provided levels without rec
     const firstLane = env.dom.window.document.querySelector(
         '#track-row-0 .track-channel-lane-header',
     );
-    assert.match(firstLane?.textContent ?? '', /Peak 45\.6 dB/);
+    assert.match(firstLane?.textContent ?? '', /Max 45\.6 dB/);
 
     env.dom.window.document.querySelector('[data-action="export-report"]')?.dispatchEvent(
         new env.dom.window.MouseEvent('click', { bubbles: true }),

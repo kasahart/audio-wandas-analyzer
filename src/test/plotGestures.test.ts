@@ -34,8 +34,8 @@ const SHARED: Record<string, string> = {
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'shell/rangePopover.ts': { sites: ['element:click', 'element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), its choice buttons (the tiles\' time fit, #962), Apply, Auto and close buttons' },
     'runtime/comparisonRuntime.ts': {
-        sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click', 'document:dblclick', 'loopTimeDisplayEl:click', 'tracksWrapper:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel', 'selectionLayout:click', 'resizer:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'],
-        why: 'the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), the loop time copied, the waveform/spectrogram split (.track-split) and the side panel\'s edge dragged, the folder selection\'s buttons',
+        sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click', 'document:dblclick', 'loopTimeDisplayEl:click', 'tracksWrapper:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel', 'document:pointerdown', 'document:keydown', 'selectionLayout:click', 'resizer:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'],
+        why: 'the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), the loop time copied, the waveform/spectrogram split (.track-split) and the side panel\'s edge dragged, the folder selection\'s buttons, and a press outside the Samples ▾ menu or Esc closing it',
     },
     'runtime/tilePanel.ts': { sites: ['screen:click', 'box:pointerdown', 'box:dblclick', 'largeBox?:dblclick', 'largeBox?:pointerdown'], why: 'the [Table | Tiles] switch, a double click on a tile\'s frequency axis (or the larger view\'s axes) opening the screen\'s range field (a tile\'s own knows only its own picture), a double click on a tile\'s picture opening the larger view, a press in the larger view giving the keys back to the tiles\' list, and a press on a tile picking it as the table picks a row and giving the tiles\' list the keyboard focus, whose keys are the table\'s for the picked tile (a tile\'s picture itself is a Figure\'s, with the Figure\'s own pointer gestures and no keys: FigureOptions.keys)' },
     'runtime/tileMaking.ts': { sites: ['box:click'], why: 'the tile view\'s line of making the rest: its Make the rest and Stop buttons (no plot)' },
@@ -49,7 +49,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/separatorKeys.ts': { sites: ['document:focusin'], why: 'a focused resize edge says its value' },
     'runtime/spectrogramSettingsPopover.ts': { sites: ['field(\'spec-reset\'):click', 'field(\'spec-apply\'):click', 'document:click'], why: 'a lane\'s spectrogram settings: its gear button, Reset and Apply, a click outside closes it' },
     'runtime/staticDialogs.ts': { sites: ['button:click', 'document:pointerdown'], why: 'a press outside a dialog of the browser build closes it; its buttons' },
-    'runtime/staticFooter.ts': { sites: ['window:click', 'window:mouseover', 'window:focusin', 'window:pointerdown'], why: 'the browser build\'s footer and its about popover; a control the browser build does not have says so' },
+    'runtime/staticFooter.ts': { sites: ['window:click', 'window:mouseover', 'window:focusin', 'window:pointerdown', 'window:pointerdown'], why: 'the browser build\'s footer and its about popover; a control the browser build does not have says so, and any press elsewhere takes that note away' },
     'runtime/staticHost.ts': { sites: ['target:dragover', 'target:dragleave', 'target:drop'], why: 'files dropped on the browser build\'s page' },
     'runtime/recordingSession.ts': { sites: ['*:click'], why: 'the recording bar\'s Stop and Cancel buttons' },
     'runtime/stepBar.ts': { sites: ['element:click', 'element:keydown', 'document:pointerdown'], why: 'the step bar\'s chips, menu and forms' },
@@ -78,7 +78,7 @@ const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; off
     'runtime/separatorKeys.ts': { layers: ['widget'], why: 'a focused resize edge moved with the arrow keys' },
     'runtime/spectrogramSettingsPopover.ts': { layers: ['popover'], why: 'Esc closes a lane\'s spectrogram settings' },
     'runtime/staticDialogs.ts': { layers: ['popover'], why: 'Esc closes a dialog of the browser build' },
-    'runtime/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover' },
+    'runtime/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },
     'runtime/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
     'runtime/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
     'runtime/trackStageMode.ts': { layers: ['stage'], why: 'the comparison\'s keys: 1–3, B, D, Esc', offPlots: 'the comparison\'s shared window' },

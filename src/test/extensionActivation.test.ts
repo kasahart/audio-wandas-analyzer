@@ -20,6 +20,8 @@ function loadActivation(options: {
     pickedFolder?: string;
     /** The notices answer with their first button, as if the user pressed it. */
     pressNoticeButton?: boolean;
+    /** The quick pick answers with the item whose `set.id` is this (the sample set to open). */
+    pickedSampleSet?: string;
 } = {}) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as {
@@ -90,7 +92,7 @@ function loadActivation(options: {
                     dispose() {},
                 };
             },
-            showQuickPick: async () => undefined,
+            showQuickPick: async (items: Array<{ set?: { id: string } }>) => (options.pickedSampleSet ? items.find(item => item.set?.id === options.pickedSampleSet) : undefined),
             showErrorMessage: async () => undefined,
             showOpenDialog: async () => (options.pickedFolder ? [{ fsPath: options.pickedFolder }] : undefined),
             showInformationMessage: async (message: string, ...items: string[]) => { state.informations.push(message); return options.pressNoticeButton ? items[0] : undefined; },
@@ -303,24 +305,48 @@ test('activation registers the commands and welcome view without starting Python
     }
 });
 
-test('Open the samples writes them into the picked folder, opens that folder, says where they are and what to try, and offers the guide to one\'s own data', async () => {
+test('Open the samples asks which set, writes only that set into the picked folder, opens it, says what to try, and offers the guide to one\'s own data', async () => {
     const parent = mkdtempSync(join(tmpdir(), 'awa-open-samples-'));
-    const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent, pressNoticeButton: true });
+    const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent, pressNoticeButton: true, pickedSampleSet: 'monitor' });
     try {
         harness.activate();
         await harness.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
         await settle();
-        const folder = join(parent, 'audio-analyzer-samples');
+        const folder = join(parent, 'audio-analyzer-samples', 'monitor');
         assert.deepEqual(harness.state.openedTargets, [folder]);
-        assert.ok(existsSync(join(folder, 'fans', 'scores.csv')));
         assert.ok(existsSync(join(folder, 'calibrator-1kHz-94dB.wav')));
-        assert.ok(readdirSync(join(folder, 'monitor')).length > 50);
+        assert.ok(readdirSync(folder).length > 50);
+        assert.deepEqual(readdirSync(join(parent, 'audio-analyzer-samples')), ['monitor'], 'only the chosen set is written');
         assert.equal(harness.state.informations.length, 1);
-        assert.match(harness.state.informations[0], new RegExp(`Samples in ${folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}.*fans/scores\.csv.*Trend`));
+        assert.match(harness.state.informations[0], new RegExp(`Samples in ${folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}\\. .*Trend`));
         // The notice's button opens the guide to what to record for one's own data.
         assert.deepEqual(harness.state.externals, ['https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md']);
     } finally {
         harness.restore();
+        rmSync(parent, { recursive: true, force: true });
+    }
+});
+
+test('Open the samples with the inspection set says to pick its scores CSV; dismissing the question writes nothing', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'awa-open-samples-'));
+    try {
+        const none = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent });
+        try {
+            none.activate();
+            await none.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
+            await settle();
+            assert.deepEqual(none.state.openedTargets, []);
+            assert.ok(!existsSync(join(parent, 'audio-analyzer-samples')));
+        } finally { none.restore(); }
+        const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent, pickedSampleSet: 'inspect' });
+        try {
+            harness.activate();
+            await harness.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
+            await settle();
+            assert.ok(existsSync(join(parent, 'audio-analyzer-samples', 'inspect', 'scores.csv')));
+            assert.match(harness.state.informations[0], /Pick scores\.csv with "Pick a CSV"/);
+        } finally { harness.restore(); }
+    } finally {
         rmSync(parent, { recursive: true, force: true });
     }
 });

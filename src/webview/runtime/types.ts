@@ -70,8 +70,9 @@ export interface WebviewHostApi {
     emptyMessage?: string;
     /** Shows the selection panel from the start; the host fills it with `directory-selection` messages. */
     selectionPanel?: boolean;
-    /** Loads short synthetic recordings to try the app with; offered on the empty view while nothing is listed. */
-    openSamples?(): void;
+    /** Loads short synthetic recordings to try the app with: sample set `set` (samples/sampleSet.ts SAMPLE_SETS),
+     * opened like a picked folder. Offered on the empty view while nothing is listed. */
+    openSamples?(set: string): void;
     /**
      * The browser version's microphone (browserCapture.ts) and where its choices are kept; the page makes the one
      * recording session of every host from it (VS Code's webview gets no microphone: the panel records through the

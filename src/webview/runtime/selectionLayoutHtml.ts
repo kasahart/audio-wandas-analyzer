@@ -2,6 +2,8 @@ import type { UiStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 import { panelToggleHtml, type PanelCollapseStrings } from './panelCollapse';
+import { SAMPLE_SETS } from '../../shared/samples/sampleSet';
+import { sampleSetText, type SampleSetStrings } from '../../shared/samples/sampleSetText';
 
 export interface SelectionLayoutParts {
     rootPath: string;
@@ -14,18 +16,29 @@ export interface SelectionLayoutParts {
      * goes when it is stopped: the browser version downloads it, VS Code saves it into the folder (#886).
      */
     record?: 'downloads' | 'saves';
+    /** The host opens sample sets (the browser): once something is listed, a menu beside the file buttons opens another. */
+    samples?: boolean;
 }
 
 export type SelectionLayoutStrings = Pick<UiStrings,
     | 'selectionEmptyHint' | 'btnOpenFile' | 'btnOpenFolder' | 'btnOpenAnotherFolder'
     | 'hintOpenFile' | 'hintOpenFolder' | 'hintBrowserOpenFolder' | 'hintTreeResizer' | 'ariaResizeSidebar'
-    | 'btnRecord' | 'hintRecord' | 'hintRecordSaved'> & PanelCollapseStrings;
+    | 'btnRecord' | 'hintRecord' | 'hintRecordSaved' | 'samplesMenu' | 'sampleStartHere'> & SampleSetStrings & PanelCollapseStrings;
 
 /** Until the panel lists something there is no "another" folder to open. */
 export function selectionFolderButton(listed: boolean, strings: SelectionLayoutStrings): { text: string; hint: string } {
     return listed
         ? { text: strings.btnOpenAnotherFolder, hint: strings.hintOpenFolder }
         : { text: strings.btnOpenFolder, hint: strings.hintBrowserOpenFolder };
+}
+
+/** The sample sets the browser offers, as a menu: the empty view lists them, and this opens another later. */
+function sampleSetsMenuHtml(strings: SelectionLayoutStrings): string {
+    const items = SAMPLE_SETS.filter(set => set.browser).map(set => {
+        const words = sampleSetText(set.id, strings);
+        return '<button type="button" class="tb-btn" data-action="open-samples" data-sample-set="' + escapeHtml(set.id) + '">' + escapeHtml(words.tag + ' · ' + words.title) + '</button>';
+    }).join('');
+    return '<details class="sample-sets-menu" id="sample-sets-menu"><summary class="tb-btn">' + escapeHtml(strings.samplesMenu) + ' ▾</summary><div class="sample-sets-pop">' + items + '</div></details>';
 }
 
 export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: SelectionLayoutStrings): string {
@@ -40,6 +53,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + '    <button class="tb-btn" data-action="open-file"' + hintAttr(strings.hintOpenFile) + '>' + escapeHtml(strings.btnOpenFile) + '</button>'
         + '    <button class="tb-btn" data-action="open-folder"' + hintAttr(folder.hint) + '>' + escapeHtml(folder.text) + '</button>'
         + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(parts.record === 'saves' ? strings.hintRecordSaved : strings.hintRecord) + '>' + escapeHtml(strings.btnRecord) + '</button>' : '')
+        + (parts.samples ? sampleSetsMenuHtml(strings) : '')
         + pythonButton
         + '  </div>'
         + '  <div id="selection-body">'

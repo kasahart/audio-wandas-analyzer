@@ -88,8 +88,16 @@ export interface UiStrings {
     panelTitle: string;
     emptyAllExcluded: string;
     emptyNoTracks: string;
-    btnTrySamples: string;
-    hintTrySamples: string;
+    /** The empty view's heading over the sample sets. */
+    samplesChoose: string;
+    /** The mark on the set to start with. */
+    sampleStartHere: string;
+    /** Each sample set: who it is for, what it is, what it holds and shows (samples/sampleSet.ts SAMPLE_SETS). */
+    sampleStartTag: string; sampleStartTitle: string; sampleStartText: string;
+    sampleInspectTag: string; sampleInspectTitle: string; sampleInspectText: string;
+    sampleRunUpTag: string; sampleRunUpTitle: string; sampleRunUpText: string;
+    sampleShakerTag: string; sampleShakerTitle: string; sampleShakerText: string;
+    sampleMonitorTag: string; sampleMonitorTitle: string; sampleMonitorText: string;
     /** The folder the samples are listed under. */
     sampleFolderName: string;
     selectionEmptyHint: string;
@@ -685,6 +693,10 @@ export interface UiStrings {
     specSettingsPlaceholderAuto: string;
     specSettingsPlaceholderNyquist: string;
     specSettingsColorRange: string;
+    /** The settings' button that restores the defaults (not the zoom's "All"). */
+    specSettingsReset: string;
+    /** Which figures the display fields change: the level range is both the spectrograms' colours and the cursor spectrum's dB axis. */
+    specSettingsDisplayNote: string;
     specSettingsWindowBoxcar: string;
     btnExportPng: string;
     btnExportPngTitle: string;
@@ -1049,8 +1061,14 @@ export interface UiStrings {
     /** The folder dialog's button: where the samples are written. */
     samplesPickFolder: string;
     samplesWriting: string;
-    /** Said once the samples are open: where they are and what to try. */
+    /** The question that picks the set to write. */
+    samplesPickSet: string;
+    /** The browser's menu that opens another sample set once something is listed. */
+    samplesMenu: string;
+    /** Said once the samples are open: where they are ({path}) and what to try ({next}). */
     samplesWritten: string;
+    /** Added for the inspection set in VS Code, where its CSV is picked by hand. */
+    samplesPickScores: string;
     /** The guide that says what to record so the samples' features work on one's own recordings, and its address. */
     ownDataGuide: string;
     ownDataGuideUrl: string;
@@ -1067,8 +1085,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
     en: {
         panelTitle: 'Audio Wandas Analyzer',
         emptyAllExcluded: 'All tracks are excluded',
-        btnTrySamples: 'Try with samples',
-        hintTrySamples: 'Open a folder of synthetic recordings: twelve fans with their anomaly scores, a gearbox speeding up, and a structure shaken by noise',
+        samplesChoose: 'Try with samples: pick what you want to do',
+        sampleStartHere: 'Start here',
+        sampleStartTag: 'Getting started', sampleStartTitle: 'Listen and look', sampleStartText: 'A normal fan and one that whines: two recordings. Play them, see the waveform and spectrogram, and spot the difference.',
+        sampleInspectTag: 'Inspection', sampleInspectTitle: 'Line up and find the odd one', sampleInspectText: 'Twelve fans and their anomaly scores (CSV). Listen from the highest score down.',
+        sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
+        sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
+        sampleMonitorTag: 'Maintenance', sampleMonitorTitle: 'Change over months', sampleMonitorText: 'Four months of one fan and a calibrator, for Calibrate all and Trend (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa).',
         sampleFolderName: 'samples',
         emptyNoTracks: 'Click ☐ on a row of the table to show its file here as a track; click ☑ to remove it',
         selectionEmptyHint: 'Open a folder to list every file here',
@@ -1136,7 +1159,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: 'Selected regions exported as PCM16 WAV.',
         browserFolderOpened: 'Opened a folder with {count} readable files. Put files in slots 0–3 or click ☐ on a row to show them as tracks.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
-        browserUnavailable: 'Not available in the browser version.',
+        browserUnavailable: 'Only in the VS Code version: not available in the browser.',
 
         btnOpenAnotherFolder: 'Open another folder',
         btnOpenFolder: 'Open Folder',
@@ -1152,10 +1175,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageChooseRoles: 'Choose recordings to compare: their chips in the legend',
         stageLayoutOverlay: 'Overlay',
         hintContentStage: 'Compare the tracks through an analysis: build it from wandas steps and see every track at any step, overlaid',
-        btnSpectrogramSettingsTitle: 'Spectrogram settings',
-        btnSpectrumSettingsTitle: 'Frequency analysis settings (shared with the spectrogram)',
-        toolbarZoomLabel: 'Zoom:',
-        btnZoomReset: 'Reset',
+        btnSpectrogramSettingsTitle: 'Frequency analysis settings (the spectrograms and the cursor spectrum)',
+        btnSpectrumSettingsTitle: 'Frequency analysis settings (the spectrograms and the cursor spectrum)',
+        toolbarZoomLabel: 'Time:',
+        btnZoomReset: 'All',
         toolbarExportLabel: 'Export',
         heightTrackLabel: 'Track',
         heightSpectrumLabel: 'Spectrum',
@@ -1393,7 +1416,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterLow: 'From',
         dsFilterHigh: 'To',
         dsFilterAdd: '＋ Filter',
-        dsTrackMark: 'On a track (click to show or remove it)',
+        dsTrackMark: 'Show as a track (click to show or remove it)',
         dsTracksOnly: 'Tracks only {n}',
         hintTracksOnly: 'Show only the rows whose file is on a track',
         dsTracksAll: 'Show the {n} listed files as tracks',
@@ -1635,11 +1658,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaResizeSpectrumHeight: 'Spectrum panel height',
         ariaResizeSidebar: 'Width of the file list',
         helpRowStepDrag: 'step bar: drag a step to move it (the region stays where it is)',
-        helpRowZoomKeys: 'zoom in / out / reset',
+        helpRowZoomKeys: 'zoom in / out / all',
         playbackTimePrefix: '▶',
         playbackDisplayTitle: 'Playback position',
-        clipBadgeTitle: 'Peak ≥ 0.99 — possible clipping',
-        peakLabel: 'Peak',
+        clipBadgeTitle: 'Max ≥ 0.99 — possible clipping',
+        peakLabel: 'Max',
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
         calibrationBadgePartialHint: 'Some channels use physical calibration',
@@ -1673,12 +1696,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specSettingsOverlap: 'Overlap',
         specSettingsWindow: 'Window',
         specSettingsDisplayLegend: 'Display',
-        specSettingsDbMin: 'Colour range low (dB)',
-        specSettingsDbMax: 'Colour range high (dB)',
+        specSettingsDbMin: 'Level range low (dB)',
+        specSettingsDbMax: 'Level range high (dB)',
         specSettingsMaxFreqHz: 'Max frequency (Hz)',
         specSettingsPlaceholderAuto: 'auto',
         specSettingsPlaceholderNyquist: 'Nyquist',
-        specSettingsColorRange: 'Colour range (dB)',
+        specSettingsColorRange: 'Level range (dB)',
+        specSettingsReset: 'Defaults',
+        specSettingsDisplayNote: 'The level range is the spectrograms\' colours and the cursor spectrum\'s dB axis; the max frequency is both figures\'.',
         specSettingsWindowBoxcar: 'Rectangular',
         btnExportPng: 'Export PNG',
         btnExportPngTitle: 'Export visible tracks as PNG',
@@ -1695,7 +1720,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaToolbar: 'Main toolbar',
         ariaZoomOut: 'Zoom out',
         ariaZoomIn: 'Zoom in',
-        ariaZoomReset: 'Reset zoom',
+        ariaZoomReset: 'All (show the whole time range)',
         ariaRemoveTrack: 'Remove track',
         ariaTrackPlay: 'Play / pause track',
         ariaTrackStop: 'Stop track',
@@ -1884,7 +1909,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportCsvOmitted: '{count} spectrum(s) left out of the CSV: they could not be computed at the cursor ({names})',
         ariaSpecZoomIn: 'Spectrum zoom in',
         ariaSpecZoomOut: 'Spectrum zoom out',
-        ariaSpecZoomReset: 'Spectrum zoom reset',
+        ariaSpecZoomReset: 'All (show the whole spectrum)',
         btnSpecZoomReset: 'All',
         specRangeTitle: 'Range',
         waveRangeAxisAmplitude: 'Amplitude',
@@ -1904,7 +1929,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trackSplitLabel: 'Waveform / spectrogram split',
         hintZoomOut: 'Zoom out in time (key: −)',
         hintZoomIn: 'Zoom in in time (key: +)',
-        hintZoomReset: 'Show the whole time range (key: 0, or double-click a lane)',
+        hintZoomReset: 'Show the whole time range of the tracks (key: 0, or double-click a lane)',
         hintMenuExport: 'Everything that is written out: the tracks (PNG, CSV, WAV, report), the comparison folder, the Recipe for many files, the table and its memos',
         hintOpenRecipe: 'Put a wandas .recipe.json in the step bar and run it on the compared recordings',
         hintSaveRecipe: 'Save the bottom panel analysis over whole files, with its current settings, as a recipe',
@@ -1947,7 +1972,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpecWindow: 'Window function applied to each frame',
         hintSpecDisplay: 'Display range, applied immediately (empty = auto)',
         hintSpecReset: 'Restore the default settings',
-        hintSpecApply: 'Recompute the spectrogram with these STFT settings',
+        hintSpecApply: 'Recompute the spectrograms and the cursor spectrum with these STFT settings',
         hintBrowserOpenFolder: 'Open a folder in the table',
         hintBrowserAbout: 'Show limits, unavailable features and how audio is handled',
         pairReferenceHint: 'Transfer function reference',
@@ -2020,7 +2045,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeSamplesDescription: 'Synthetic recordings to try every view',
         samplesPickFolder: 'Write the samples here',
         samplesWriting: 'Writing the samples…',
-        samplesWritten: 'Samples in {path}. Pick fans/scores.csv with "Pick a CSV" for the fans\' scores; monitor/ is four months of one fan for Calibrate all (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa) and Trend.',
+        samplesPickSet: 'Which samples? Pick what you want to do',
+        samplesMenu: 'Samples',
+        samplesWritten: 'Samples in {path}. {next}',
+        samplesPickScores: 'Pick scores.csv with "Pick a CSV" to see the scores.',
         ownDataGuide: 'What to record to do the same with your own data',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md',
         debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
@@ -2034,8 +2062,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
     ja: {
         panelTitle: 'Audio Wandas Analyzer',
         emptyAllExcluded: 'すべてのトラックが除外されています',
-        btnTrySamples: 'サンプルで試す',
-        hintTrySamples: '合成した録音のフォルダを開く：異常スコア付きのファン 12 台、回転が上がる歯車箱、ノイズで揺らした構造物',
+        samplesChoose: 'サンプルで試す：やりたいことを選んでください',
+        sampleStartHere: '最初はここから',
+        sampleStartTag: 'はじめて', sampleStartTitle: 'まず聴いて見る', sampleStartText: 'ふつうのファンと、音のおかしいファンの 2 本。再生して、波形とスペクトログラムで違いを見つけます。',
+        sampleInspectTag: '検査', sampleInspectTitle: '並べて、違うものを探す', sampleInspectText: '同じファン 12 台と異常スコアの CSV。スコアの高い順に聴いて確かめます。',
+        sampleRunUpTag: '開発', sampleRunUpTitle: '回転と共振', sampleRunUpText: '止まった状態から加速する歯車箱。回転に比例する音と共振を見ます。',
+        sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
+        sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
         sampleFolderName: 'サンプル',
         emptyNoTracks: '表の行の ☐ をクリックすると、そのファイルをここにトラックとして表示します。☑ をクリックで消えます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',
@@ -2103,7 +2136,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: '選択区間をPCM16 WAVで書き出しました。',
         browserFolderOpened: '読み込めるファイルを{count}件含むフォルダを開きました。0〜3 のスロットに入れるか、行の ☐ でトラックとして表示します。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
-        browserUnavailable: 'Web版では未対応です。',
+        browserUnavailable: 'VS Code 版だけの機能です（ブラウザ版では使えません）。',
 
         btnOpenAnotherFolder: '別のフォルダを開く',
         btnOpenFolder: 'フォルダを開く',
@@ -2119,10 +2152,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageChooseRoles: '比べる録音を選ぶ：凡例のチップで',
         stageLayoutOverlay: '重ねる',
         hintContentStage: '比較解析：wandas の手順を組んで、どの段でもトラックどうしを重ねて比べる',
-        btnSpectrogramSettingsTitle: 'スペクトログラム設定',
-        btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと共通）',
-        toolbarZoomLabel: 'ズーム:',
-        btnZoomReset: 'リセット',
+        btnSpectrogramSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
+        btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
+        toolbarZoomLabel: '時間:',
+        btnZoomReset: '全域',
         toolbarExportLabel: '書き出し',
         heightTrackLabel: 'トラック',
         heightSpectrumLabel: 'スペクトル',
@@ -2360,7 +2393,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterLow: '下限',
         dsFilterHigh: '上限',
         dsFilterAdd: '＋ 絞り込み',
-        dsTrackMark: 'トラックに表示中（クリックで表示・解除）',
+        dsTrackMark: 'トラックに表示（クリックで表示・解除）',
         dsTracksOnly: 'トラックのみ {n}',
         hintTracksOnly: 'トラックに出ているファイルの行だけを表示',
         dsTracksAll: '表の {n} ファイルをすべてトラックに出す',
@@ -2602,11 +2635,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaResizeSpectrumHeight: 'スペクトル欄の高さ',
         ariaResizeSidebar: 'ファイル一覧の幅',
         helpRowStepDrag: '手順バー: 手順をドラッグして並べ替え（区間は動かせない）',
-        helpRowZoomKeys: 'ズームイン / アウト / リセット',
+        helpRowZoomKeys: 'ズームイン / アウト / 全域',
         playbackTimePrefix: '▶',
         playbackDisplayTitle: '再生位置',
-        clipBadgeTitle: 'ピーク ≥ 0.99 — クリッピングの可能性',
-        peakLabel: 'ピーク',
+        clipBadgeTitle: '最大値 ≥ 0.99 — クリッピングの可能性',
+        peakLabel: '最大値',
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',
         calibrationBadgePartialHint: '一部のチャンネルのみ物理量に校正済み',
@@ -2640,12 +2673,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specSettingsOverlap: '重なり率',
         specSettingsWindow: '窓関数',
         specSettingsDisplayLegend: '表示',
-        specSettingsDbMin: 'カラー範囲の下限 (dB)',
-        specSettingsDbMax: 'カラー範囲の上限 (dB)',
+        specSettingsDbMin: 'レベル範囲の下限 (dB)',
+        specSettingsDbMax: 'レベル範囲の上限 (dB)',
         specSettingsMaxFreqHz: '最大周波数 (Hz)',
         specSettingsPlaceholderAuto: '自動',
         specSettingsPlaceholderNyquist: 'ナイキスト',
-        specSettingsColorRange: 'カラー範囲 (dB)',
+        specSettingsColorRange: 'レベル範囲 (dB)',
+        specSettingsReset: '既定に戻す',
+        specSettingsDisplayNote: 'レベル範囲はスペクトログラムの色と下のスペクトルの縦軸、最大周波数は両方の図に効きます',
         specSettingsWindowBoxcar: '矩形',
         btnExportPng: 'PNG 出力',
         btnExportPngTitle: '表示中のトラックを PNG として出力',
@@ -2662,7 +2697,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaToolbar: 'メインツールバー',
         ariaZoomOut: 'ズームアウト',
         ariaZoomIn: 'ズームイン',
-        ariaZoomReset: 'ズームリセット',
+        ariaZoomReset: '全域（時間を全体に戻す）',
         ariaRemoveTrack: 'トラックを削除',
         ariaTrackPlay: 'トラックを再生／一時停止',
         ariaTrackStop: 'トラックを停止',
@@ -2851,7 +2886,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportCsvOmitted: 'カーソル位置のスペクトルを計算できなかった {count} 件を CSV から除きました ({names})',
         ariaSpecZoomIn: 'スペクトル拡大',
         ariaSpecZoomOut: 'スペクトル縮小',
-        ariaSpecZoomReset: 'スペクトルズームリセット',
+        ariaSpecZoomReset: '全域（スペクトル全体を表示）',
         btnSpecZoomReset: '全域',
         specRangeTitle: 'レンジ',
         waveRangeAxisAmplitude: '振幅',
@@ -2871,7 +2906,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trackSplitLabel: '波形とスペクトログラムの境目',
         hintZoomOut: '時間方向にズームアウト（キー: −）',
         hintZoomIn: '時間方向にズームイン（キー: +）',
-        hintZoomReset: '全体を表示（キー: 0、またはレーンをダブルクリック）',
+        hintZoomReset: 'トラックの時間を全体に戻す（キー: 0、またはレーンをダブルクリック）',
         hintMenuExport: '書き出しはすべてここ：トラック（PNG・CSV・WAV・レポート）、比較フォルダ、レシピのまとめ、表とメモ',
         hintOpenRecipe: '手元の wandas .recipe.json を手順バーに読み込み、比較中の録音に適用する',
         hintSaveRecipe: '下のパネルの解析を、今の設定でファイル全体を計算するレシピとして保存',
@@ -2914,7 +2949,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpecWindow: '各フレームにかける窓関数',
         hintSpecDisplay: '表示範囲。すぐに反映されます（空欄は自動）',
         hintSpecReset: '既定の設定に戻す',
-        hintSpecApply: 'この STFT 設定でスペクトログラムを再計算',
+        hintSpecApply: 'この STFT 設定でスペクトログラムと下のスペクトルを再計算',
         hintBrowserOpenFolder: 'フォルダを開き、一覧で選ぶ',
         hintBrowserAbout: '制限・未対応機能・音声の扱いを表示',
         pairReferenceHint: '伝達関数の参照',
@@ -2987,7 +3022,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeSamplesDescription: 'すべての画面を試せる合成音',
         samplesPickFolder: 'ここにサンプルを書く',
         samplesWriting: 'サンプルを書いています…',
-        samplesWritten: 'サンプルを {path} に書きました。ファンの異常スコアは「CSV を選ぶ」で fans/scores.csv を選びます。monitor/ は 1 台のファンの 4 か月分の録音で、まとめて校正（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）と推移で使えます。',
+        samplesPickSet: 'どのサンプルにしますか。やりたいことを選んでください',
+        samplesMenu: 'サンプル',
+        samplesWritten: 'サンプルを {path} に書きました。{next}',
+        samplesPickScores: '「CSV を選ぶ」で scores.csv を選ぶと、スコアが表に出ます。',
         ownDataGuide: '自分のデータで同じことをするための揃え方',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md',
         debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',
