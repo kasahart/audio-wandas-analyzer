@@ -252,8 +252,12 @@ export function renderComparisonStyles(): string {
         .entry-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
-        .entry-view-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
-        .entry-view-switch { display: inline-flex; }
+        .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+        /* A narrow side panel never breaks a switch's words letter by letter: the row wraps instead. */
+        .entry-view-switch { display: inline-flex; flex: none; }
+        .entry-view-switch > button { white-space: nowrap; }
+        /* The tiles' readout keeps its room while the pointer is off the tiles: the row wraps once, not at each hover. */
+        .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
         .entry-tiles-key[hidden] { display: none; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -270,7 +274,7 @@ export function renderComparisonStyles(): string {
         .entry-tiles-inner { position: relative; }
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
-        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden] { display: none; }
+        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden], .entry-tiles-chain[hidden] { display: none; }
         .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
         .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
@@ -281,6 +285,8 @@ export function renderComparisonStyles(): string {
         .entry-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile-value { color: var(--muted); }
         .entry-tile-memo { color: var(--muted); cursor: help; }
+        .entry-tile-playing { color: var(--text); font-weight: 600; flex: none; }
+        .entry-tile-playing::before { content: '▶ '; }
         .entry-tile-caption .entry-badge { align-self: center; }
         .entry-tile-tools { display: flex; gap: 2px; height: 22px; align-items: center; white-space: nowrap; }
         .entry-tiles:focus { outline: none; }

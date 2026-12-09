@@ -68,7 +68,7 @@ test('the tile message names a recording, a scale and at most a channel from 0',
 });
 
 /** The session's dispatch with only what a tile's reply needs. */
-function session(tile: ComparisonSessionPorts['tile'] | undefined) {
+function session(tile: ComparisonSessionPorts['tile'] | undefined, tileAudio?: ComparisonSessionPorts['tileAudio']) {
     const published: SessionPublication[] = [];
     const unsupported: string[] = [];
     const ports = {
@@ -78,6 +78,7 @@ function session(tile: ComparisonSessionPorts['tile'] | undefined) {
         unsupported: (type: string) => { unsupported.push(type); },
         showError: () => undefined,
         tile,
+        tileAudio,
     } as unknown as ComparisonSessionPorts;
     return { controller: new ComparisonSessionController(ports), published, unsupported };
 }
@@ -94,4 +95,27 @@ test('a tile always gets its reply: the answer, the reason it failed, or that th
     await none.controller.dispatch(ask(LISTED[0]));
     assert.deepEqual(none.unsupported, ['tile']);
     assert.deepEqual(none.published, [{ type: 'tile-result', requestId: 'r', error: 'Tiles are not available here' }]);
+});
+
+test('a tile\'s reply carries the address its recording is played from, also when its picture failed; none for a recording the panel does not list', async () => {
+    const h = host();
+    // As the VS Code version's port: an address only for a recording the panel lists.
+    const address = (file: string): string | undefined => (LISTED.includes(file) ? `https://file+.vscode-resource/${path.basename(file)}` : undefined);
+    const playing = session(message => h.tile.handle(message), address);
+    await playing.controller.dispatch(ask(LISTED[0]));
+    await playing.controller.dispatch(ask(path.resolve('/elsewhere/c.wav')));
+    assert.equal((playing.published[0] as { audio?: string }).audio, address(LISTED[0]));
+    assert.equal('audio' in playing.published[1], false, 'a recording the panel does not list gets no address');
+    const failing = session(async () => { throw new Error('no picture'); }, address);
+    await failing.controller.dispatch(ask(LISTED[0]));
+    assert.deepEqual(failing.published, [{ type: 'tile-result', requestId: 'r', error: 'no picture', audio: address(LISTED[0]) }], 'Rule: a listed recording whose picture failed can still be listened to. Fix: comparisonSessionController.ts tile() asks tileAudio in the failure too');
+});
+
+test('a tile answered after the page that asked was replaced (another folder) is not sent: its request ids are the new page\'s', async () => {
+    const h = host();
+    let current = true;
+    const replaced = session(async message => { const value = await h.tile.handle(message); current = false; return value; }, () => 'address');
+    (replaced.controller as unknown as { ports: { scope: () => unknown } }).ports.scope = () => ({ isCurrent: () => current, canPublish: () => true });
+    await replaced.controller.dispatch(ask(LISTED[0]));
+    assert.deepEqual(replaced.published, [], 'Rule: a reply goes only to the page that asked. Fix: comparisonSessionController.ts tile() checks scope.isCurrent() before publishing');
 });

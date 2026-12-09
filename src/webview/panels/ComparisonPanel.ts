@@ -146,6 +146,11 @@ export class ComparisonPanel {
         ComparisonPanel.resultsByPanel.set(panel, [...results]);
     }
 
+    /** The address the panel's page plays a recording from ('' where Chromium cannot play this kind of file). */
+    public static audioSource(panel: vscode.WebviewPanel, filePath: string): string {
+        return audioSourceFor(panel, filePath);
+    }
+
     public static getResults(panel: object): AnalysisResultWithError[] {
         return ComparisonPanel.resultsByPanel.get(panel) ?? [];
     }
