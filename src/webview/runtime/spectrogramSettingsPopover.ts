@@ -8,7 +8,7 @@ import { keyRouterFor } from '../shell/keyRouter';
 export type SpectrogramSettingsPopoverStrings = Pick<UiStrings,
     'specSettingsAuto' | 'specSettingsStftLegend' | 'specSettingsNFft' | 'specSettingsOverlap' | 'specSettingsWindow'
     | 'specSettingsDisplayLegend' | 'specSettingsDbMin' | 'specSettingsDbMax' | 'specSettingsMaxFreqHz'
-    | 'btnZoomReset' | 'stepApply' | 'specSettingsPlaceholderAuto' | 'specSettingsPlaceholderNyquist'
+    | 'specSettingsReset' | 'stepApply' | 'specSettingsPlaceholderAuto' | 'specSettingsPlaceholderNyquist'
     | 'settingsApplyHint' | 'hintSpecAuto' | 'hintSpecNFft' | 'hintSpecOverlap' | 'hintSpecWindow' | 'hintSpecDisplay'
     | 'hintSpecReset' | 'hintSpecApply' | 'specSettingsColorRange' | 'specSettingsWindowBoxcar'>;
 
@@ -60,7 +60,7 @@ export function spectrogramSettingsPopoverHtml(strings: SpectrogramSettingsPopov
         + row(strings.specSettingsMaxFreqHz, strings.hintSpecDisplay, number('spec-maxfreq', strings.specSettingsPlaceholderNyquist, strings.specSettingsMaxFreqHz, ' min="1"'))
         + '</fieldset>'
         + '<div class="spec-pop-bar">'
-        + '<button type="button" class="tb-btn" id="spec-reset"' + hintAttr(strings.hintSpecReset) + '>' + escapeHtml(strings.btnZoomReset) + '</button>'
+        + '<button type="button" class="tb-btn" id="spec-reset"' + hintAttr(strings.hintSpecReset) + '>' + escapeHtml(strings.specSettingsReset) + '</button>'
         + '<button type="button" class="tb-btn spec-pop-apply" id="spec-apply"' + hintAttr(strings.hintSpecApply) + '>' + escapeHtml(strings.stepApply) + '</button>'
         + '</div>'
         + '</div>';

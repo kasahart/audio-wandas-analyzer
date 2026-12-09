@@ -685,6 +685,8 @@ export interface UiStrings {
     specSettingsPlaceholderAuto: string;
     specSettingsPlaceholderNyquist: string;
     specSettingsColorRange: string;
+    /** The settings' button that restores the defaults (not the zoom's "All"). */
+    specSettingsReset: string;
     specSettingsWindowBoxcar: string;
     btnExportPng: string;
     btnExportPngTitle: string;
@@ -1679,6 +1681,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specSettingsPlaceholderAuto: 'auto',
         specSettingsPlaceholderNyquist: 'Nyquist',
         specSettingsColorRange: 'Colour range (dB)',
+        specSettingsReset: 'Defaults',
         specSettingsWindowBoxcar: 'Rectangular',
         btnExportPng: 'Export PNG',
         btnExportPngTitle: 'Export visible tracks as PNG',
@@ -2646,6 +2649,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specSettingsPlaceholderAuto: '自動',
         specSettingsPlaceholderNyquist: 'ナイキスト',
         specSettingsColorRange: 'カラー範囲 (dB)',
+        specSettingsReset: '既定に戻す',
         specSettingsWindowBoxcar: '矩形',
         btnExportPng: 'PNG 出力',
         btnExportPngTitle: '表示中のトラックを PNG として出力',
