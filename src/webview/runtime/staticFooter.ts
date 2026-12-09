@@ -5,12 +5,7 @@ import { keyRouterFor } from '../shell/keyRouter';
 import type { PythonState } from './staticWorker';
 
 /** Actions the browser version cannot run: greyed out, and a press says why instead of acting. */
-const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"], [data-action="entry-trend"], [data-action="entry-view-tiles"]';
-/**
- * The one with room for a "VS Code" tag on the button itself: Tiles sits in a switch with Table, which works, so its
- * grey alone reads as "not chosen". The bar's Calibrate all and Trend would wrap the side panel's top row with a tag.
- */
-const TAGGED_UNAVAILABLE_ACTIONS = '[data-action="entry-view-tiles"]';
+const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"], [data-action="entry-trend"]';
 
 /** The Web version's footer controls, beside the runtime's hint text and version. */
 export interface StaticFooter {
@@ -98,8 +93,6 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     // docked beside the lanes, the lanes are on screen and their status stays.
     webStyles.textContent = 'body:has(#entry-screen.is-max:not([hidden])) #app-footer [role="status"] { visibility: hidden; }'
         + ` ${UNAVAILABLE_ACTIONS} { opacity: 0.4; cursor: not-allowed; }`
-        // Said on the button, not only in the footer far away when pressed (#990): the product's name, in every language.
-        + ` :is(${TAGGED_UNAVAILABLE_ACTIONS})::after { content: "VS Code"; content: "VS Code" / ""; display: inline-block; white-space: nowrap; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font-size: 9px; vertical-align: 1px; }`
         + ' .web-unavailable-tip { position: fixed; z-index: 80; max-width: 280px; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); font-family: var(--font-ui); font-size: 12px; pointer-events: none; }'
         + ' @keyframes python-dot-pulse { 50% { opacity: 0.3; } }';
     bar.append(pick, folderPick, status, about, webStyles);

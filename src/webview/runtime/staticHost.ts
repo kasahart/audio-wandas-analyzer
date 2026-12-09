@@ -7,6 +7,8 @@ import type { BrowserLimits } from '../../shared/protocol/generated/backendProto
 import { BROWSER_LIMITS } from '../../shared/protocol/generated/browserLimits';
 import { createWorkerConnection } from './staticWorker';
 import type { PanelMessage } from '../../shared/protocol/panelMessages';
+import type { TileRequestMessage } from '../../shared/protocol/tileMessages';
+import type { TileAnswersResult } from '../../shared/protocol/generated/backendProtocolSchema';
 import { hasPlayableAudio, isSupportedAudioFile } from '../../shared/utils/audioTarget';
 import { getStrings, pickLocale } from '../../shared/i18n/strings';
 import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../shared/analysis/savedSpectrogramSettings';
@@ -63,6 +65,10 @@ export interface StaticHostDeps {
     limits?: BrowserLimits;
     /** Files a scan must load before the Worker is replaced afterwards (20); tests lower it. */
 }
+
+/** Where a task waits in the Worker's turn order (`enqueueBatch`). */
+type TurnRank = 'first' | 'turn' | 'last';
+const TURN_RANKS: readonly TurnRank[] = ['first', 'turn', 'last'];
 
 function missingBootstrap(): never {
     throw new Error('Comparison Webview bootstrap data is unavailable');
@@ -142,7 +148,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
      * one's answer asks for (it reaches the comparison a few frames later) is in the queue and goes first. Before, a
      * comparison of slow steps (loudness: about a minute a file) showed nothing until its last file was computed.
      */
-    const waiting: Array<{ task: () => Promise<void>; first: boolean }> = [];
+    const waiting: Array<{ task: () => Promise<void>; rank: TurnRank }> = [];
     let draining = false;
     async function drain(): Promise<void> {
         draining = true;
@@ -153,16 +159,20 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         }
         draining = false;
     }
-    /** Runs `task` in turn; an idle queue starts it now. `first`: ahead of the tasks still waiting (after those put first before it). */
-    function enqueueBatch(task: () => Promise<void>, first = false): void {
-        const at = first ? waiting.findIndex(item => !item.first) : -1;
-        waiting.splice(at < 0 ? waiting.length : at, 0, { task, first });
+    /**
+     * Runs `task` in turn; an idle queue starts it now. `first`: ahead of the tasks still waiting (after those put
+     * first before it). `last`: behind every task, also those that come while it waits (a tile's picture, #993: the
+     * tracks, scans and draws the person asked for go ahead of the tiles that fill the screen).
+     */
+    function enqueueBatch(task: () => Promise<void>, rank: TurnRank = 'turn'): void {
+        const at = waiting.findIndex(item => TURN_RANKS.indexOf(item.rank) > TURN_RANKS.indexOf(rank));
+        waiting.splice(at < 0 ? waiting.length : at, 0, { task, rank });
         if (!draining) void drain();
     }
 
     /** Runs `task` in the Worker's turn order and settles with its outcome. */
-    function exclusive<T>(task: () => Promise<T>, first = false): Promise<T> {
-        return new Promise<T>((resolve, reject) => { enqueueBatch(() => task().then(resolve, reject), first); });
+    function exclusive<T>(task: () => Promise<T>, rank: TurnRank = 'turn'): Promise<T> {
+        return new Promise<T>((resolve, reject) => { enqueueBatch(() => task().then(resolve, reject), rank); });
     }
     let entryRecipe: Promise<RecipeDocument> | undefined;
     function loadEntryRecipe(): Promise<RecipeDocument> {
@@ -190,7 +200,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const loaded: string[] = [];
             const workerPath = async (at: string, bytes: File): Promise<string> => {
                 if (sources.get(at)) return at;
-                const into = (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length) }, await bytes.arrayBuffer())).filePath;
+                const into = (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await bytes.arrayBuffer())).filePath;
                 loaded.push(into);
                 return into;
             };
@@ -202,6 +212,58 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 for (const into of loaded) await audioWorker.request({ cmd: 'unload', filePath: into }).catch(() => undefined);
             }
         });
+    }
+
+    /**
+     * A listed recording's tile picture (#993; the VS Code version's is tileHost.ts): a recording that is not a track
+     * is loaded into the Worker for its picture only, as a scan reads it, and the picture is kept in the Worker's
+     * memory (the figure service draws the tile from it); nothing is kept on disk. It waits behind every other task.
+     */
+    async function tileEntryFile(message: TileRequestMessage): Promise<TileAnswersResult> {
+        const listed = folder.get(message.file);
+        if (!listed) throw new Error(strings.entrySourceGone);
+        const tooLarge = inputTooLarge(listed.size, limit, strings);
+        if (tooLarge) throw new Error(tooLarge);
+        // The list's own generation, not the tracks': taking every track off (no Clear) leaves the folder's tiles.
+        const myList = listGeneration;
+        return exclusive(async () => {
+            // Cleared or listed again while it waited: the recording asked for may be gone or another file.
+            if (myList !== listGeneration || folder.get(message.file) !== listed) throw new Error(strings.entrySourceGone);
+            const track = sources.get(message.file);
+            const loaded = track ? undefined
+                : (await audioWorker.request({ cmd: 'load', sourceId: message.file.slice('/sources/'.length), passing: true }, await listed.arrayBuffer())).filePath;
+            try {
+                const calibrationProfile = track && !('error' in track.result) ? track.result.calibrationProfile : undefined;
+                return await analysisClient.requestTileAnswers(loaded ?? message.file, {
+                    scale: message.scale,
+                    ...(message.channel !== undefined ? { channel: message.channel } : {}),
+                    ...stft(),
+                    ...(calibrationProfile ? { calibrationProfile } : {}),
+                });
+            } finally {
+                if (loaded) await audioWorker.request({ cmd: 'unload', filePath: loaded }).catch(() => undefined);
+            }
+        }, 'last');
+    }
+    /**
+     * The addresses tiles play listed recordings from (object URLs of their files), let go when the list is cleared.
+     * Never a track's own: that one is let go when the track is taken off, while its tile stays.
+     */
+    const tileUrls = new Map<string, { file: File; url: string }>();
+    function tileAudio(filePath: string): string | undefined {
+        const file = folder.get(filePath);
+        if (!file) return undefined;
+        if (!hasPlayableAudio(file.name)) return '';
+        const kept = tileUrls.get(filePath);
+        if (kept?.file === file) return kept.url;
+        if (kept) URL.revokeObjectURL(kept.url);
+        const url = URL.createObjectURL(file);
+        tileUrls.set(filePath, { file, url });
+        return url;
+    }
+    function forgetTileUrls(): void {
+        tileUrls.forEach(({ url }) => URL.revokeObjectURL(url));
+        tileUrls.clear();
     }
 
     /** Drops every source; an idle Worker only releases them, so Pyodide boots once per page. */
@@ -232,13 +294,17 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const source = sources.get(path);
         if (!source) return;
         sources.delete(path);
-        if (folder.has(path)) snapshot();
         if (!sources.size && !loading) {
+            if (folder.has(path)) snapshot();
             dispose(); emit({ type: 'reanalyze-end' });
             announce(strings.browserRemoved); return;
         }
         const myGeneration = sourceGeneration.current;
-        try { await audioWorker.request({ cmd: 'unload', filePath: path }); }
+        // Sent before the tracks' news: a tile refused over the memory budget asks again on that news, and the Worker
+        // (one command at a time, in order) must judge it with this track's memory already let go (#993).
+        const unloading = audioWorker.request({ cmd: 'unload', filePath: path });
+        if (folder.has(path)) snapshot();
+        try { await unloading; }
         catch (error) { if (sourceGeneration.isCurrent(myGeneration)) { dispose(); snapshot(); emit({ type: 'reanalyze-end' }); announce(failedWith(strings.browserRemoveFailed, error)); } }
     }
     async function fetchJson(url: string): Promise<unknown> {
@@ -251,6 +317,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const ports: ComparisonSessionPorts = {
         strings,
         scope(message: PanelMessage): SessionScope {
+            // A tile's picture is of the listed file, not of a track: only a list cleared makes its reply stale
+            // (taking every track off ends the tracks' generation, and the tile view would wait for it forever).
+            if (message.type === 'tile') {
+                const myList = listGeneration;
+                const isListed = (): boolean => myList === listGeneration;
+                return { isCurrent: isListed, canPublish: isListed };
+            }
             const myGeneration = sourceGeneration.current;
             const myReanalysis = message.type === 'request-reanalyze' ? reanalysisGeneration.advance() : undefined;
             const owner = 'filePath' in message ? sources.get(message.filePath) : undefined;
@@ -325,7 +398,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!message.filePaths.length) {
                 selectionRequests++;
                 dispose();
-                if (message.clearAll) { listGeneration++; folder.clear(); emitListing(); }
+                if (message.clearAll) { listGeneration++; folder.clear(); forgetTileUrls(); emitListing(); }
                 snapshot(); emit({ type: 'reanalyze-end' }); announce(strings.browserCleared);
                 return;
             }
@@ -369,6 +442,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 }), isLatest);
             });
         },
+        // The folder table's tile view (#993): pictures in memory only; no making of the rest (no `tileBuild`).
+        tile: tileEntryFile,
+        tileAudio,
         showInformation: announce,
         showError: announce,
         unsupported: reportUnavailable,
@@ -381,7 +457,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             scan: (path, stage, region, recipe, reference) => scanEntryFile(path, stage, region, recipe, reference),
             // In turn with the scans: the values they kept are in the Worker that ran them.
             // The figure service, in turn with the scans in the one Worker (which cannot cancel: a superseded draw runs out).
-            figure: (command, payload) => exclusive(() => analysisClient.figure(command, payload), true),
+            figure: (command, payload) => exclusive(() => analysisClient.figure(command, payload), 'first'),
             recipe: loadEntryRecipe,
             // The picked folder's CSV/TSV files are listed beside its recordings; the browser cannot reach the folder above.
             readFile: async path => {

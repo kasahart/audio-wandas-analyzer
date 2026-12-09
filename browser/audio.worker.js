@@ -100,7 +100,8 @@ self.onmessage = ({ data }) => {
             if (data.cmd === 'load') {
                 const sourceBytes = pyodide.toPy(new Uint8Array(data.bytes));
                 const load = pyodide.globals.get('load_source');
-                try { output = load(data.sourceId, sourceBytes); }
+                // `passing`: read for one answer and let go right after (a scan, a tile's picture): no track.
+                try { output = load(data.sourceId, sourceBytes, data.passing === true); }
                 finally { load.destroy(); sourceBytes.destroy(); }
             } else if (data.cmd === 'export-plan') {
                 const prepare = pyodide.globals.get('prepare_export_json');

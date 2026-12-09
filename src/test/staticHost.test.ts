@@ -884,3 +884,146 @@ test('after a short scan the next file does not wait', { timeout: SETTLE_LIMIT_M
     await settle(() => !!scanOf('b.wav'));
     assert.ok(Date.now() - replied < AFTER_LONG_TASK_MS, 'b.wav is asked for at once');
 });
+
+/** A tile's answer as tile_answers.py gives it (keys of the kept picture, no value). */
+const tileAnswer = (filePath: string) => ({
+    filePath, channelIndex: 0, channelCount: 1, level: { unit: 'dBFS', ref: 1, label: 'dBFS' }, unit: 'dBFS', calibrated: false,
+    image: 'tile-image:1', imageExtent: 'tile-image-extent:1', frequencyLowHz: 0, frequencyHighHz: 8000, sampleRateHz: 16000,
+    durationSeconds: 10, windowSize: 1024, hopSize: 512, calibrationSignature: 'c', sourceVersion: 'v', stftSignature: 's',
+});
+
+test('Web tiles (#993): a listed recording is read into the Worker for its picture only, and the reply carries its sound', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    const tileCommand = () => worker().commands.find(command => command.cmd === 'tile-answers');
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', channel: 1, scale: 'log' });
+    await settle(() => !!tileCommand());
+    const asked = tileCommand()!;
+    assert.equal(asked.filePath, '/sources/rec/b.wav');
+    assert.equal(asked.channel, 1);
+    assert.equal(asked.scale, 'log');
+    assert.equal('storePath' in asked, false, 'nothing is kept on disk');
+    worker().reply(asked, tileAnswer('/sources/rec/b.wav'));
+    await settle(() => app.received.some(message => message.type === 'tile-result'));
+    const reply = app.received.find(message => message.type === 'tile-result')!;
+    assert.equal((reply.value as { image: string }).image, 'tile-image:1');
+    assert.match(String(reply.audio), /^blob:fixture-/);
+    await settle(() => worker().commands.some(command => command.cmd === 'unload'));
+    assert.deepEqual(worker().commands.filter(command => ['load', 'tile-answers', 'unload'].includes(String(command.cmd))).map(command => command.cmd),
+        ['load', 'tile-answers', 'unload'], 'the recording is let go once its picture is made');
+    assert.equal(worker().loadedSources.size, 0);
+
+    // The same recording asked again plays from the same address; the list cleared lets the address go.
+    app.host.postMessage({ type: 'tile', requestId: 't2', file: '/sources/rec/b.wav', scale: 'log' });
+    await settle(() => worker().commands.filter(command => command.cmd === 'tile-answers').length === 2);
+    worker().reply(worker().commands.filter(command => command.cmd === 'tile-answers')[1], tileAnswer('/sources/rec/b.wav'));
+    await settle(() => app.received.filter(message => message.type === 'tile-result').length === 2);
+    assert.equal(app.received.filter(message => message.type === 'tile-result')[1].audio, reply.audio);
+    app.clear(true);
+    await settle(() => app.revoked.includes(String(reply.audio)));
+});
+
+test('Web tiles (#993): a recording the folder does not list has no tile, and its reply says why', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/elsewhere.wav', scale: 'linear' });
+    await settle(() => app.received.some(message => message.type === 'tile-result'));
+    const reply = app.received.find(message => message.type === 'tile-result')!;
+    assert.equal(reply.error, app.browser.__APP_STRINGS__.entrySourceGone);
+    assert.equal('audio' in reply, false);
+    assert.equal(worker().commands.some(command => command.cmd === 'load' || command.cmd === 'tile-answers'), false);
+});
+
+test('Web tiles (#993): a tile\'s picture waits behind the scans and loads that come after it', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker, commands, scanOf, scan } = comparisonFolder();
+    const order = () => worker().commands.filter(command => command.cmd === 'scan' || command.cmd === 'tile-answers')
+        .map(command => `${String(command.cmd)} ${String(command.filePath).split('/').pop()}`);
+    scan('track-stage-1', ['a.wav']);
+    await settle(() => !!scanOf('a.wav'));
+    // While a.wav's scan runs, a tile asks for b.wav's picture, then another scan comes.
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
+    for (let turn = 0; turn < 20; turn++) await flush();
+    scan('entry-hold-1', ['c.wav']);
+    for (let turn = 0; turn < 20; turn++) await flush();
+    worker().reply(scanOf('a.wav')!);
+    await settle(() => !!scanOf('c.wav'));
+    worker().reply(scanOf('c.wav')!);
+    await settle(() => order().length === 3);
+    assert.deepEqual(order(), ['scan a.wav', 'scan c.wav', 'tile-answers b.wav']);
+    assert.ok(commands().length >= 2);
+});
+
+test('Web tiles (#993): a track\'s tile plays from an address of its own, which taking the track off does not let go', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r1', filePaths: ['/sources/rec/a.wav'] });
+    await settle(() => (app.received.filter(message => message.type === 'analysis-update').at(-1)?.results as unknown[] | undefined)?.length === 1);
+    const trackUrl = String((app.received.filter(message => message.type === 'analysis-update').at(-1)!.results as Array<{ audioSource: string }>)[0].audioSource);
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/a.wav', scale: 'linear' });
+    await settle(() => worker().commands.some(command => command.cmd === 'tile-answers'));
+    assert.equal(worker().commands.filter(command => command.cmd === 'load').length, 1, 'a track is read where it is, not loaded again');
+    worker().reply(worker().commands.find(command => command.cmd === 'tile-answers')!, tileAnswer('/sources/rec/a.wav'));
+    await settle(() => app.received.some(message => message.type === 'tile-result'));
+    const audio = String(app.received.find(message => message.type === 'tile-result')!.audio);
+    assert.notEqual(audio, trackUrl);
+    // Every track taken off (not Clear): the track's address goes, the tile's stays with the listed file.
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r2', filePaths: [] });
+    await settle(() => app.revoked.includes(trackUrl));
+    assert.equal(app.revoked.includes(audio), false);
+});
+
+test('Web tiles (#993): tiles waiting their turn still get their pictures after every track is taken off', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker, scanOf, scan } = comparisonFolder();
+    scan('track-stage-1', ['a.wav']);
+    await settle(() => !!scanOf('a.wav'));
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
+    for (let turn = 0; turn < 20; turn++) await flush();
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r2', filePaths: [] });
+    await settle(() => worker().commands.some(command => command.cmd === 'tile-answers'), app.workers);
+    worker().reply(worker().commands.find(command => command.cmd === 'tile-answers')!, tileAnswer('/sources/rec/b.wav'));
+    // Its reply reaches the tile view: taking the tracks off leaves the list, whose tiles they are, as it was.
+    await settle(() => app.received.some(message => message.type === 'tile-result'));
+    const reply = app.received.find(message => message.type === 'tile-result')!;
+    assert.equal(reply.error, undefined, 'the tile is not told its recording is gone');
+    assert.equal((reply.value as { image: string }).image, 'tile-image:1');
+});
+
+test('Web tiles (#993): a track taken off is let go in the Worker before the tracks\' news, which a refused tile asks again on', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r1', filePaths: ['/sources/rec/a.wav', '/sources/rec/b.wav'] });
+    await settle(() => (app.received.filter(message => message.type === 'analysis-update').at(-1)?.results as unknown[] | undefined)?.length === 2);
+    const unloadsAtNews: number[] = [];
+    const push = app.received.push.bind(app.received);
+    app.received.push = (...messages) => {
+        for (const message of messages) if (message.type === 'analysis-update') unloadsAtNews.push(worker().commands.filter(command => command.cmd === 'unload').length);
+        return push(...messages);
+    };
+    app.host.releaseSource!('/sources/rec/a.wav');
+    await settle(() => unloadsAtNews.length > 0);
+    assert.equal(unloadsAtNews[0], 1, 'Rule: the Worker lets the track go before the page hears the tracks changed (a tile asked then is judged on the memory freed). Fix: releaseSource (runtime/staticHost.ts).');
+});
+
+test('Web tiles (#993): a file read for a tile or a scan is loaded as passing, so it needs no track\'s place', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
+    await settle(() => worker().commands.some(command => command.cmd === 'load'));
+    assert.equal(worker().commands.find(command => command.cmd === 'load')!.passing, true);
+});
+
+test('Web tiles (#993): a picture over the memory budget says so for good (not asked again every few seconds); another failure does not', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    const answer = (kind: string): void => {
+        const asked = worker().commands.find(command => command.cmd === 'tile-answers' && !answered.has(command))!;
+        answered.add(asked);
+        worker().onmessage({ data: { requestId: asked.requestId, error: { code: 'input-error', kind, message: kind === 'out-of-memory' ? 'STFT exceeds prototype estimated memory budget; lower the overlap' : 'b.wav has no channel 3' } } });
+    };
+    const answered = new Set<Record<string, unknown>>();
+    const replyTo = (requestId: string) => app.received.find(message => message.type === 'tile-result' && message.requestId === requestId);
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
+    await settle(() => worker().commands.some(command => command.cmd === 'tile-answers'));
+    answer('out-of-memory');
+    await settle(() => !!replyTo('t1'));
+    assert.equal(replyTo('t1')!.lasting, true);
+    app.host.postMessage({ type: 'tile', requestId: 't2', file: '/sources/rec/c.wav', channel: 2, scale: 'linear' });
+    await settle(() => worker().commands.filter(command => command.cmd === 'tile-answers').length === 2);
+    answer('invalid-input');
+    await settle(() => !!replyTo('t2'));
+    assert.equal('lasting' in replyTo('t2')!, false);
+});

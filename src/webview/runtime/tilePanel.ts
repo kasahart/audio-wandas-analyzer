@@ -219,6 +219,11 @@ export interface TilePanel {
     rowsChanged(): void;
     /** What the pictures are made from changed (a calibration, the STFT settings, a file written again, the frequency scale): they are asked for again. */
     refresh(): void;
+    /**
+     * The tracks changed: the memory a picture is made in may have changed with them (the Web version's budget
+     * counts the tracks loaded), so a picture refused for good over a budget is asked for again.
+     */
+    tracksChanged(): void;
     /** Another folder: the ranges typed and the time fit are this folder's, and go with it. */
     forget(): void;
     isOpen(): boolean;
@@ -296,7 +301,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const kept = createAnswerStore<TileAnswersResult>({ capacity: REMEMBERED, retried: () => { if (open) { askMore(); draw(); } } });
     let made = 0;
     /** Each picture on its way, by request id: the answer it is and its recording. */
-    const waiting = new Map<string, { key: AnswerKey; file: string }>();
+    const waiting = new Map<string, { key: AnswerKey; file: string; turn: number }>();
+    /** The pictures refused for good (over a memory budget), until the tracks or what they are made from change. */
+    const refused = new Set<AnswerKey>();
+    /** Counts tracksChanged(): a refusal judged before the tracks changed is not kept for good. */
+    let tracksTurn = 0;
     let asked = 0;
     /**
      * A tile's sound: one element for the whole view (a tile is no track). The address a recording is played from
@@ -419,7 +428,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const key = of(tile.row);
             if (!kept.ask(key)) continue;
             const requestId = `tile-${++asked}`;
-            waiting.set(requestId, { key, file: tile.row.filePath });
+            waiting.set(requestId, { key, file: tile.row.filePath, turn: tracksTurn });
             deps.post({ type: 'tile', requestId, file: tile.row.filePath, channel: tile.row.channel, scale: scale() });
         }
     };
@@ -429,7 +438,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const key = of(row);
         if (!kept.ask(key)) return;
         const requestId = `tile-${++asked}`;
-        waiting.set(requestId, { key, file: row.filePath });
+        waiting.set(requestId, { key, file: row.filePath, turn: tracksTurn });
         deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
     };
 
@@ -1117,7 +1126,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const answer = of(row);
             if (kept.ask(answer)) {
                 const requestId = `tile-${++asked}`;
-                waiting.set(requestId, { key: answer, file: row.filePath });
+                waiting.set(requestId, { key: answer, file: row.filePath, turn: tracksTurn });
                 deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
             } else if (![...waiting.values()].some(on => on.file === row.filePath)) {
                 const requestId = `tile-sound-${++sounded}`;
@@ -1306,7 +1315,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             waiting.delete(message.requestId);
             const { key } = asking;
             // An answer asked for before a refresh is kept under the old basis: no tile asks for it any more.
-            if ('error' in message) kept.fail(key, message.error); else kept.ready(key, message.value);
+            // A lasting failure is not asked again by itself: refresh() (settings, a file changed) clears it.
+            // Judged before the tracks changed (memory freed since): an ordinary failure, asked again after a pause.
+            const lasting = 'error' in message && message.lasting === true && asking.turn === tracksTurn;
+            if ('error' in message) kept.fail(key, message.error, lasting); else kept.ready(key, message.value);
+            if (lasting) refused.add(key);
             // (Kept first: the recording's length in it says whether the time shown holds any of its sound.)
             heard(asking.file, message);
             if (!open) return;
@@ -1325,8 +1338,18 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             making?.settingsChanged();
             made += 1;
             kept.clear();
+            refused.clear();
             // The pictures are other ones now: a tile whose old picture the store let go starts afresh.
             for (const tile of shown.values()) { tile.lost = false; if (tile.picture === 'lost') tile.picture = null; }
+            if (!open) return;
+            askMore();
+            draw();
+        },
+        tracksChanged() {
+            tracksTurn += 1;
+            if (!refused.size) return;
+            refused.forEach(key => kept.forget(key));
+            refused.clear();
             if (!open) return;
             askMore();
             draw();
@@ -1336,6 +1359,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             popover.close();
             stopSound();
             closeLarge();
+            // Another list: a path may now name another recording (the Web version's /sources/<folder>/… after a
+            // Clear), so no picture, address or request of the old one is used; replies to those are let pass.
+            made += 1;
+            kept.clear();
+            refused.clear();
+            waiting.clear();
+            listening.clear();
+            sources.clear();
+            for (const tile of shown.values()) { tile.lost = false; if (tile.picture === 'lost') tile.picture = null; }
             typed.x = null;
             typed.y = null;
             colourTyped.clear();

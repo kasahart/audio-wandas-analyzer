@@ -7,7 +7,7 @@ import type {
     StftOptions,
 } from '../analysis/analysisTypes';
 import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEntryOpen, runEntryProbe, type ComparePublication, type EntryProbePublication, type EntryPublication, type EntryScanPorts } from '../analysis/entryScan';
-import { backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
+import { BackendRequestError, backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
 import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
@@ -125,8 +125,8 @@ export interface ComparisonSessionPorts {
      */
     summary?(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]>;
     /**
-     * A listed recording's tile picture, kept for the figure service (the VS Code version asks the backend; the Web
-     * version has none yet). Throws with a sentence for the person when there is none.
+     * A listed recording's tile picture, kept for the figure service (the VS Code version asks the backend and keeps it
+     * on disk too; the Web version reads the recording into its Worker for the picture only and keeps it in memory). Throws with a sentence for the person when there is none.
      */
     tile?(message: TileRequestMessage): Promise<TileAnswersResult>;
     /**
@@ -137,7 +137,7 @@ export interface ComparisonSessionPorts {
     tileAudio?(filePath: string): string | undefined;
     /**
      * A step of making the rest of the folder's tile pictures (the VS Code version keeps them on disk through the
-     * backend; the Web version has no tiles). Throws with a sentence for the person when the step fails.
+     * backend; the Web version, which keeps no pictures on disk, has none). Throws with a sentence for the person when the step fails.
      */
     tileBuild?(message: TileBuildRequestMessage): Promise<TileBuildValues[TileBuildRequestMessage['op']]>;
 }
@@ -321,7 +321,9 @@ export class ComparisonSessionController {
             } catch (error) {
                 // A listed recording whose picture failed can still be listened to (the port gives no address for another).
                 const audio = scope.isCurrent() ? this.ports.tileAudio?.(message.file) : undefined;
-                reply = { type: 'tile-result', requestId, error: this.reasonOf(error), ...(audio !== undefined ? { audio } : {}) };
+                // Over a memory budget, asking again changes nothing until what the picture is made from does.
+                const lasting = error instanceof BackendRequestError && error.kind === 'out-of-memory';
+                reply = { type: 'tile-result', requestId, error: this.reasonOf(error), ...(lasting ? { lasting } : {}), ...(audio !== undefined ? { audio } : {}) };
             }
         }
         // Answered after the page that asked was replaced (another folder opened): its request ids are the new page's.

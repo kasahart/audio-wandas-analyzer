@@ -25,7 +25,8 @@ export interface TileRequestMessage {
  */
 export type TileResultMessage =
     | { type: 'tile-result'; requestId: string; value: TileAnswersResult; audio?: string }
-    | { type: 'tile-result'; requestId: string; error: string; audio?: string };
+    /** `lasting`: asking again fails the same way (over a memory budget) until what the picture is made from changes. */
+    | { type: 'tile-result'; requestId: string; error: string; lasting?: true; audio?: string };
 
 export function isTileRequestMessage(value: unknown): value is TileRequestMessage {
     if (!value || typeof value !== 'object') return false;
