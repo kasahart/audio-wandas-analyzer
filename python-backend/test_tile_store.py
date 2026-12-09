@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -49,7 +50,7 @@ def _fresh(monkeypatch: pytest.MonkeyPatch | None = None) -> AnalysisService:
 
 
 def _rows(store: Path) -> int:
-    with sqlite3.connect(store) as db:
+    with closing(sqlite3.connect(store)) as db, db:
         return int(db.execute("SELECT COUNT(*) FROM tiles").fetchone()[0])
 
 
@@ -122,7 +123,7 @@ def test_a_file_that_cannot_be_opened_makes_the_tile_without_it(tmp_path: Path) 
 def test_a_file_of_another_version_is_emptied(tmp_path: Path) -> None:
     sound, store = _sound(tmp_path / "a.wav"), tmp_path / "tiles.sqlite"
     _fresh().tile_answers(sound, store_path=str(store))
-    with sqlite3.connect(store) as db:
+    with closing(sqlite3.connect(store)) as db, db:
         db.execute("UPDATE meta SET value = ? WHERE key = 'schema'", (str(SCHEMA_VERSION + 1),))
     TileStore(store).close()
     assert _rows(store) == 0
@@ -146,10 +147,10 @@ def test_a_picture_made_by_other_code_is_made_again(tmp_path: Path, monkeypatch:
 def test_a_row_that_cannot_be_read_or_a_damaged_file_is_made_again(tmp_path: Path) -> None:
     sound, store = _sound(tmp_path / "a.wav"), tmp_path / "tiles.sqlite"
     made = _fresh().tile_answers(sound, store_path=str(store))
-    with sqlite3.connect(store) as db:
+    with closing(sqlite3.connect(store)) as db, db:
         db.execute("UPDATE tiles SET picture = ?", (b"PK not a zip",))
     assert _fresh().tile_answers(sound, store_path=str(store)) == made
-    with sqlite3.connect(store) as db:
+    with closing(sqlite3.connect(store)) as db, db:
         db.execute("UPDATE tiles SET answer = 'null'")
     assert _fresh().tile_answers(sound, store_path=str(store)) == made
     for name in (store, Path(f"{store}-wal"), Path(f"{store}-shm")):
