@@ -12,7 +12,9 @@ export interface ToolbarSpec {
 /** Controls marked tb-track-only act on the track lanes (time zoom, the lanes' exports) and hide in the steps view. */
 export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
     function toolbarMenu(label: string, hint: string, content: string, classes: string, id: string) {
-        return '<details class="tb-menu' + classes + '" id="' + id + '"><summary class="tb-btn"' + hintAttr(hint) + ' aria-label="' + escapeHtml(hint) + '">' + escapeHtml(label) + '</summary><div class="tb-menu-popover">' + content + '</div></details>';
+        // The spoken name starts with the words shown (WCAG 2.5.3 Label in Name), unless the hint already says them.
+        const name = !/[\p{L}\p{N}]/u.test(label) || hint.includes(label) ? hint : label + ': ' + hint; // a symbol (⋯) is not read out
+        return '<details class="tb-menu' + classes + '" id="' + id + '"><summary class="tb-btn"' + hintAttr(hint) + ' aria-label="' + escapeHtml(name) + '">' + escapeHtml(label) + '</summary><div class="tb-menu-popover">' + content + '</div></details>';
     }
     // Every export of the panel is here: the lanes', the comparison's (steps view), the Recipe's and the table's.
     const exportMenu = '<button class="tb-btn tb-track-only" data-action="export-png"' + hintAttr(strings.btnExportPngTitle) + '>' + escapeHtml(strings.btnExportPng) + '</button>'
@@ -32,7 +34,6 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '<button class="tb-btn" data-action="toggle-follow-cursor"' + hintAttr(strings.btnFollowCursorTitle) + '>' + escapeHtml(strings.btnFollowCursor) + '</button>';
     return '<span class="tb-label">' + escapeHtml(strings.toolbarTrackLabel) + '</span>'
         + '<button class="tb-btn' + (spec.contentType === 'waveform' ? ' is-active' : '') + '" data-action="content-waveform"' + hintAttr(strings.hintContentWaveform) + '>' + escapeHtml(strings.btnWaveform) + '</button>'
-        + '<button class="tb-btn" data-action="spectrogram-settings" data-hint="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '" aria-label="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '"' + (spec.contentType === 'stage' ? ' style="display:none"' : '') + '>⚙</button>'
         + '<button class="tb-btn' + (spec.contentType === 'stage' ? ' is-active' : '') + '" data-action="content-stage"' + hintAttr(strings.hintContentStage) + '>' + escapeHtml(strings.btnStage) + '</button>'
         + '<div class="tb-sep tb-track-only"></div>'
         + '<span class="tb-label tb-track-only">' + escapeHtml(strings.toolbarZoomLabel) + '</span>'
@@ -42,6 +43,9 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '<button class="tb-btn tb-track-only' + (spec.linkScales ? ' is-active' : '') + '" data-action="link-scales"' + hintAttr(strings.hintLinkScales) + ' aria-pressed="' + String(!!spec.linkScales) + '">' + escapeHtml(strings.btnLinkScales) + '</button>'
         // One setting for every figure's frequency axis (Tracks, the cursor spectrum, Compare): shown on both screens.
         + '<button class="tb-btn" data-action="frequency-scale" data-frequency-scale="' + (spec.frequencyScale ?? 'linear') + '"' + hintAttr(strings.hintFrequencyScale) + '>' + escapeHtml(spec.frequencyScale === 'log' ? strings.btnFrequencyLog : strings.btnFrequencyLinear) + '</button>'
+        // The frequency analysis settings (the spectrograms' and the cursor spectrum's), beside the figures' other
+        // display settings: not inside the Tracks | Compare switch, where it read as a setting of the view (#990).
+        + '<button class="tb-btn" data-action="spectrogram-settings" data-hint="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '" aria-label="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '"' + (spec.contentType === 'stage' ? ' style="display:none"' : '') + '>⚙</button>'
         + toolbarMenu('⋯', strings.toolbarMore, moreMenu, ' tb-track-only', 'tb-more-menu')
         + '<div class="tb-sep"></div>'
         + toolbarMenu(strings.toolbarExportLabel, strings.hintMenuExport, exportMenu, '', 'tb-export-menu')
