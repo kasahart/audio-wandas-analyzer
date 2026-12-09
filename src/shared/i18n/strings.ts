@@ -1059,6 +1059,8 @@ export interface UiStrings {
     samplesWriting: string;
     /** The question that picks the set to write. */
     samplesPickSet: string;
+    /** The browser's menu that opens another sample set once something is listed. */
+    samplesMenu: string;
     /** Said once the samples are open: where they are ({path}) and what to try ({next}). */
     samplesWritten: string;
     /** Added for the inspection set in VS Code, where its CSV is picked by hand. */
@@ -1081,7 +1083,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAllExcluded: 'All tracks are excluded',
         samplesChoose: 'Try with samples: pick what you want to do',
         sampleStartHere: 'Start here',
-        sampleStartTag: 'Getting started', sampleStartTitle: 'Listen and look', sampleStartText: 'A sound fan and one that whines: two recordings. Play them, see the waveform and spectrogram, and spot the difference.',
+        sampleStartTag: 'Getting started', sampleStartTitle: 'Listen and look', sampleStartText: 'A normal fan and one that whines: two recordings. Play them, see the waveform and spectrogram, and spot the difference.',
         sampleInspectTag: 'Inspection', sampleInspectTitle: 'Line up and find the odd one', sampleInspectText: 'Twelve fans and their anomaly scores (CSV). Listen from the highest score down.',
         sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
         sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
@@ -2038,6 +2040,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesPickFolder: 'Write the samples here',
         samplesWriting: 'Writing the samples…',
         samplesPickSet: 'Which samples? Pick what you want to do',
+        samplesMenu: 'Samples',
         samplesWritten: 'Samples in {path}. {next}',
         samplesPickScores: 'Pick scores.csv with "Pick a CSV" to see the scores.',
         ownDataGuide: 'What to record to do the same with your own data',
@@ -3012,6 +3015,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesPickFolder: 'ここにサンプルを書く',
         samplesWriting: 'サンプルを書いています…',
         samplesPickSet: 'どのサンプルにしますか。やりたいことを選んでください',
+        samplesMenu: 'サンプル',
         samplesWritten: 'サンプルを {path} に書きました。{next}',
         samplesPickScores: '「CSV を選ぶ」で scores.csv を選ぶと、スコアが表に出ます。',
         ownDataGuide: '自分のデータで同じことをするための揃え方',

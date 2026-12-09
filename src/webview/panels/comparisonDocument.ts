@@ -990,6 +990,12 @@ export function renderComparisonStyles(): string {
         /* The samples are the way to start for a visitor with no audio: a button of the prompt's size, not a toolbar one. */
         #empty-state .sample-sets { width: min(820px, 92%); margin: 6px auto 4px; }
         #empty-state #sample-sets-heading { margin: 0 0 8px; }
+        .sample-sets-menu { position: relative; }
+        .sample-sets-menu > summary { list-style: none; }
+        .sample-sets-menu > summary::-webkit-details-marker { display: none; }
+        .sample-sets-pop { position: absolute; left: 0; top: calc(100% + 2px); z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+        .sample-sets-pop button { text-align: left; white-space: nowrap; }
+        #directory-selection-layout.is-empty .sample-sets-menu { display: none; }
         #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
         #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
         #empty-state .sample-set:hover, #empty-state .sample-set:focus-visible { border-color: var(--accent); }

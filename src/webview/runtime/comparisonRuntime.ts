@@ -1819,6 +1819,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
             record: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
+            samples: typeof vscode.openSamples === 'function',
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -2622,6 +2623,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return true;
         }
         if (action === 'open-samples') {
+            const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
+            if (menu) menu.open = false;
             vscode.openSamples?.(sampleSet ?? 'start');
             return true;
         }

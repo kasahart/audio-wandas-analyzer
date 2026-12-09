@@ -124,12 +124,20 @@ test('static page: the empty view offers the sample sets, the one to start with 
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
 
-test('static page: the first sample set opens just its two fans, both as tracks', async ({ page }) => {
+test('static page: the first sample set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="start"]').click();
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row').first()).toContainText('fan-normal');
     await expect(page.locator('.track-row').nth(1)).toContainText('fan-whine');
+    // The set list has left the empty view, but another set is one menu away, without reloading the page.
+    const menu = page.locator('#sample-sets-menu');
+    await expect(menu).toBeVisible();
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="shaker"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect(page.locator('.track-row').first()).toContainText('input');
+    await expect(menu).not.toHaveAttribute('open', '');
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {

@@ -119,8 +119,9 @@ async function openSamples(controller: AudioTargetController): Promise<void> {
     const strings = getStrings(vscode.env.language);
     const choice = await vscode.window.showQuickPick(SAMPLE_SETS.map(set => {
         const words = sampleSetText(set.id, strings);
-        return { label: words.title, description: words.tag + (set.id === 'start' ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };
-    }), { placeHolder: strings.samplesPickSet });
+        // Named by the tag the README and the guide use; typing the title or a word of the text finds it too.
+        return { label: words.tag, description: words.title + (set.id === 'start' ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };
+    }), { placeHolder: strings.samplesPickSet, matchOnDescription: true, matchOnDetail: true });
     if (!choice) return;
     const set = choice.set;
     const picked = await vscode.window.showOpenDialog({
