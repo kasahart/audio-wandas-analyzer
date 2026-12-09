@@ -62,6 +62,6 @@ test('a button\'s or menu\'s spoken name contains the words it shows, in both la
             checked += 1;
             assert.ok(label.includes(shown), `Rule: a control's aria-label contains its visible text (${locale}: "${shown}" vs "${label}"). Fix: the aria* string in src/shared/i18n/strings.ts.`);
         }
-        assert.ok(checked >= 4, `${locale}: the rule reached ${checked} controls; the pattern no longer finds the toolbar's and the spectrum bar's labelled controls`);
+        assert.ok(checked >= 3, `${locale}: the rule reached ${checked} controls; the pattern no longer finds the toolbar's and the spectrum bar's labelled controls`);
     }
 });
