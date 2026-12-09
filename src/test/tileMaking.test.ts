@@ -163,3 +163,15 @@ test('opened while this panel\'s making still runs (the page made afresh), the l
     l.making.settingsChanged();
     assert.deepEqual(l.posted.slice(before).map(message => message.op), ['stop'], `${FIX}: the followed making is this page's to stop`);
 });
+
+test('closed or given other settings while asking whether a making runs, the line stops it and follows nothing', async () => {
+    for (const leave of ['close', 'settings'] as const) {
+        const l = line();
+        l.making.open();
+        if (leave === 'close') l.making.close(); else l.making.settingsChanged();
+        assert.deepEqual(l.posted.map(message => message.op), ['status', 'stop'], `${FIX}: a making found later is stopped (${leave})`);
+        l.making.receive({ type: 'tile-build-result', requestId: l.posted[0].requestId, value: { build: status({ done: 1 }) } as never });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(l.making.inspect().making, false, `${FIX}: the old making's status is not followed (${leave})`);
+    }
+});

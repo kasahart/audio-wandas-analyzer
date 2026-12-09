@@ -70,6 +70,8 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
     let todo = 0;
     /** A making this view started runs (or is being started). */
     let making = false;
+    /** Opened and asking whether a making of this panel runs: one that does is this page's to stop meanwhile. */
+    let resuming = false;
     let counted = '';
     let planTimer: number | null = null;
     let followTimer: number | null = null;
@@ -156,8 +158,9 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
 
     const stopMaking = (): void => {
         if (followTimer !== null) { deps.clearTimeout(followTimer); followTimer = null; }
-        if (!making) return;
+        if (!making && !resuming) return;
         making = false;
+        resuming = false;
         todo = 0;
         buttons();
         round += 1;
@@ -169,11 +172,13 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
      */
     const resume = (): void => {
         const mine = ++round;
+        resuming = true;
         void ask('status').then(status => {
             if (mine !== round || !open) return;
+            resuming = false;
             if (status.build?.running && !status.build.stopped) follow(status.build);
             else count();
-        }, () => { if (mine === round && open) count(); });
+        }, () => { if (mine === round && open) { resuming = false; count(); } });
     };
     /** The host knows no making of this view's any more (the panel was opened again): count afresh. */
     const ended = (): void => {
