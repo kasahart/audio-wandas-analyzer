@@ -779,6 +779,10 @@ export interface UiStrings {
     tilesPlaying: string;
     /** Said when a tile's recording cannot be played in the page (`{name}`: the recording). */
     tilesCannotPlay: string;
+    tilesNothingShown: string;
+    tilesSlots: string;
+    tilesSlotPlay: string;
+    tilesSlotStop: string;
     /** The tiles' time range, a button above them (`{low}`, `{high}`: seconds). */
     tilesRangeTime: string;
     tilesRangeTimeOwn: string;
@@ -1737,6 +1741,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesChain: 'Play the next one after',
         tilesPlaying: 'Playing',
         tilesCannotPlay: '{name} cannot be played here',
+        tilesNothingShown: '{name} has no sound in the time shown',
+        tilesSlots: 'Play a slot',
+        tilesSlotPlay: 'Play {slot} ({name}) over the time shown; the picked tile stays',
+        tilesSlotStop: 'Stop {slot} ({name})',
         tilesRangeTime: 'Time {low}–{high} s',
         tilesRangeTimeOwn: 'Time: each its own',
         tilesRangeFrequency: 'Frequency {low}–{high} Hz',
@@ -1746,7 +1754,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesFitOwn: 'Each its own',
         tilesFitTogetherNote: 'Every tile from 0 to the longest recording ({s} s); a shorter one ends where it ends.',
         tilesFitOwnNote: 'Each tile over its own whole length (each its own time scale).',
-        tilesFitTypedNote: 'Every tile over the range typed. Same for all takes it off (from 0 to the longest recording).',
+        tilesFitTypedNote: 'Every tile over the range typed, and ▶ plays only that time. Same for all takes it off (from 0 to the longest recording).',
         tilesFitAlready: 'Already so: {note}',
         tileWaiting: '…',
         tileTooShort: 'Too short for a spectrogram',
@@ -2682,6 +2690,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesChain: '続けて再生する',
         tilesPlaying: '再生中',
         tilesCannotPlay: '{name} はここでは再生できません',
+        tilesNothingShown: '{name} は表示中の時間に録音がありません',
+        tilesSlots: 'スロットを再生',
+        tilesSlotPlay: '{slot}（{name}）を表示中の時間だけ再生します。選んだタイルはそのままです',
+        tilesSlotStop: '{slot}（{name}）を止める',
         tilesRangeTime: '時間 {low}–{high} s',
         tilesRangeTimeOwn: '時間 タイルごと',
         tilesRangeFrequency: '周波数 {low}–{high} Hz',
@@ -2691,7 +2703,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesFitOwn: 'タイルごと',
         tilesFitTogetherNote: 'すべてのタイルを 0 から最も長い録音（{s} 秒）まで表示します。短い録音は途中で終わります。',
         tilesFitOwnNote: 'タイルごとに全長を表示します（時間の縮尺はタイルごと）。',
-        tilesFitTypedNote: 'すべてのタイルを入力した範囲で表示しています。「そろえる」で入力を外します（0 からいちばん長い録音まで）。',
+        tilesFitTypedNote: 'すべてのタイルを入力した範囲で表示し、▶ もその時間だけ再生します。「そろえる」で入力を外します（0 からいちばん長い録音まで）。',
         tilesFitAlready: 'すでにこの表示です: {note}',
         tileWaiting: '…',
         tileTooShort: '短すぎてスペクトログラムを作れません',

@@ -277,7 +277,13 @@ export function renderComparisonStyles(): string {
         .entry-tiles-inner { position: relative; }
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
-        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden], .entry-tiles-chain[hidden] { display: none; }
+        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden], .entry-tiles-chain[hidden], .entry-tiles-slots[hidden] { display: none; }
+        .entry-tiles-slots { display: inline-flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+        button.entry-tiles-slot { background: none; border: 1px solid var(--line); border-left: 3px solid var(--entry-base); border-radius: 3px; padding: 1px 6px; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; max-width: min(16em, 100%); overflow: hidden; text-overflow: ellipsis; }
+        button.entry-tiles-slot.slot-1 { border-left-color: var(--entry-compare); }
+        button.entry-tiles-slot.slot-2 { border-left-color: var(--entry-slot-2); }
+        button.entry-tiles-slot.slot-3 { border-left-color: var(--entry-slot-3); }
+        button.entry-tiles-slot[aria-pressed="true"] { background: var(--line); }
         .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
         .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
