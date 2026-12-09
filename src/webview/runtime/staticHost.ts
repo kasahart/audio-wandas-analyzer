@@ -221,10 +221,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         if (!listed) throw new Error(strings.entrySourceGone);
         const tooLarge = inputTooLarge(listed.size, limit, strings);
         if (tooLarge) throw new Error(tooLarge);
-        const myGeneration = sourceGeneration.current;
+        // The list's own generation, not the tracks': taking every track off (no Clear) leaves the folder's tiles.
+        const myList = listGeneration;
         return exclusive(async () => {
             // Cleared or listed again while it waited: the recording asked for may be gone or another file.
-            if (!sourceGeneration.isCurrent(myGeneration) || folder.get(message.file) !== listed) throw new Error(strings.entrySourceGone);
+            if (myList !== listGeneration || folder.get(message.file) !== listed) throw new Error(strings.entrySourceGone);
             const track = sources.get(message.file);
             const loaded = track ? undefined
                 : (await audioWorker.request({ cmd: 'load', sourceId: message.file.slice('/sources/'.length) }, await listed.arrayBuffer())).filePath;
@@ -241,14 +242,15 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             }
         }, 'last');
     }
-    /** The addresses tiles play listed recordings from (object URLs of their files), let go when the list is cleared. */
+    /**
+     * The addresses tiles play listed recordings from (object URLs of their files), let go when the list is cleared.
+     * Never a track's own: that one is let go when the track is taken off, while its tile stays.
+     */
     const tileUrls = new Map<string, { file: File; url: string }>();
     function tileAudio(filePath: string): string | undefined {
         const file = folder.get(filePath);
         if (!file) return undefined;
         if (!hasPlayableAudio(file.name)) return '';
-        const track = sources.get(filePath);
-        if (track?.file === file) return track.url;
         const kept = tileUrls.get(filePath);
         if (kept?.file === file) return kept.url;
         if (kept) URL.revokeObjectURL(kept.url);
