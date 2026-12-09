@@ -62,6 +62,7 @@ test('a button\'s or menu\'s spoken name contains the words it shows, in both la
             checked += 1;
             assert.ok(label.includes(shown), `Rule: a control's aria-label contains its visible text (${locale}: "${shown}" vs "${label}"). Fix: the aria* string in src/shared/i18n/strings.ts.`);
         }
+        assert.match(html, /<summary class="tb-btn"[^>]* aria-label="[^"⋯]*">⋯<\/summary>/, `${locale}: Rule: a symbol-only menu (⋯) is named by its hint alone, without the symbol read out. Fix: toolbarMenu in toolbarHtml.ts.`);
         assert.ok(checked >= 3, `${locale}: the rule reached ${checked} controls; the pattern no longer finds the toolbar's and the spectrum bar's labelled controls`);
     }
 });

@@ -58,7 +58,7 @@ export function spectrogramSettingsPopoverHtml(strings: SpectrogramSettingsPopov
         + number('spec-dbmin', strings.specSettingsPlaceholderAuto, strings.specSettingsDbMin) + '<span aria-hidden="true">–</span>'
         + number('spec-dbmax', strings.specSettingsPlaceholderAuto, strings.specSettingsDbMax) + '</span></div>'
         + row(strings.specSettingsMaxFreqHz, strings.hintSpecDisplay, number('spec-maxfreq', strings.specSettingsPlaceholderNyquist, strings.specSettingsMaxFreqHz, ' min="1"'))
-        // The level range is not only the spectrograms' colours: the cursor spectrum's height follows it too (#990).
+        // The level range is not only the spectrograms' colours: the cursor spectrum's dB axis follows it too (#990).
         + '<div class="spec-pop-note">' + escapeHtml(strings.specSettingsDisplayNote) + '</div>'
         + '</fieldset>'
         + '<div class="spec-pop-bar">'

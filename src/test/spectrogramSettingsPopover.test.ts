@@ -127,7 +127,7 @@ test('the display range applies as it is typed, once per value, and a half-typed
 test('the settings use plain words: FFT size, Level range (dB), Max frequency (Hz), and say which figures the display fields change (#990)', () => {
     const { document } = setup(CUSTOM);
     const text = document.getElementById('spec-settings-popover')!.textContent ?? '';
-    for (const words of ['FFT size', 'Overlap', 'Window', 'Level range (dB)', 'Max frequency (Hz)', 'the cursor spectrum\'s height']) assert.ok(text.includes(words), words);
+    for (const words of ['FFT size', 'Overlap', 'Window', 'Level range (dB)', 'Max frequency (Hz)', 'the cursor spectrum\'s dB axis']) assert.ok(text.includes(words), words);
     assert.ok(!text.includes('n_fft'));
     assert.equal(document.getElementById('spec-dbmin')!.getAttribute('aria-label'), 'Level range low (dB)');
 });

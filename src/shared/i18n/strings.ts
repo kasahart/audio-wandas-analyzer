@@ -687,7 +687,7 @@ export interface UiStrings {
     specSettingsColorRange: string;
     /** The settings' button that restores the defaults (not the zoom's "All"). */
     specSettingsReset: string;
-    /** Which figures the display fields change: the level range is both the spectrograms' colours and the cursor spectrum's height. */
+    /** Which figures the display fields change: the level range is both the spectrograms' colours and the cursor spectrum's dB axis. */
     specSettingsDisplayNote: string;
     specSettingsWindowBoxcar: string;
     btnExportPng: string;
@@ -1684,7 +1684,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specSettingsPlaceholderNyquist: 'Nyquist',
         specSettingsColorRange: 'Level range (dB)',
         specSettingsReset: 'Defaults',
-        specSettingsDisplayNote: 'The level range is the spectrograms\' colours and the cursor spectrum\'s height; the max frequency is both figures\'.',
+        specSettingsDisplayNote: 'The level range is the spectrograms\' colours and the cursor spectrum\'s dB axis; the max frequency is both figures\'.',
         specSettingsWindowBoxcar: 'Rectangular',
         btnExportPng: 'Export PNG',
         btnExportPngTitle: 'Export visible tracks as PNG',
