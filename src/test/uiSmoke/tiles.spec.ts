@@ -925,3 +925,31 @@ test('another list (a Clear, another folder) lets go of the tiles\' pictures and
         await stopFigures();
     }
 });
+
+test('a picture refused for good over a memory budget is asked again when the tracks change (the budget counts them) (#993)', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    type Asked = { type: string; requestId: string; file: string };
+    const asked = (): Promise<Asked[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Asked[] }).__uiSmokePostedMessages.filter(message => message.type === 'tile'));
+    await page.locator('[data-action="entry-view-tiles"]').click();
+    await expect.poll(async () => (await asked()).length).toBeGreaterThanOrEqual(1);
+    const first = (await asked())[0];
+    // The host says no picture on screen fits the memory left, for good (each refusal frees a place for the next tile).
+    const replied = new Set<string>();
+    await expect.poll(async () => {
+        const fresh = (await asked()).filter(message => !replied.has(message.requestId));
+        for (const message of fresh) {
+            replied.add(message.requestId);
+            await page.evaluate(reply => window.postMessage(reply, '*'), { type: 'tile-result', requestId: message.requestId, error: 'Loading exceeds browser estimated memory budget; remove another track', lasting: true });
+        }
+        return fresh.length;
+    }, { message: 'every tile on screen asked once and refused' }).toBe(0);
+    await expect(page.locator('.entry-tile').first().locator('[data-tile-note]:not([hidden])')).toContainText('memory budget');
+    expect((await asked()).filter(message => message.file === first.file).length, 'a picture refused for good is not asked again by itself').toBe(1);
+    // A track taken off: the memory may be there now, and the tile asks again.
+    await page.evaluate(() => window.postMessage({ type: 'analysis-update', results: [] }, '*'));
+    await expect.poll(async () => (await asked()).filter(message => message.file === first.file).length,
+        { message: 'Rule: a picture refused over a budget is asked again when the tracks change. Fix: tilePanel.ts tracksChanged()' }).toBe(2);
+});

@@ -73,6 +73,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trendPanel.ts#waiting': notAnswer('the summary steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/tilePanel.ts#waiting': notAnswer('tile pictures on their way by request id: the store key each answer is kept under, and its recording'),
+    'src/webview/runtime/tilePanel.ts#refused': notAnswer('the keys of pictures refused for good over a memory budget (asked again when the tracks change), not answers'),
     'src/webview/runtime/tilePanel.ts#sources': notAnswer('the address each recording is played from, as the host said it with a picture (no computed value; the same for every version of the recording)'),
     'src/webview/runtime/tilePanel.ts#listening': notAnswer('addresses asked for to play a tile, by request id: the tile'),
     'src/webview/runtime/tilePanel.ts#colourTyped': notAnswer('a colour range the person typed for the tiles of one level, by level: numbers as typed, no host answer'),

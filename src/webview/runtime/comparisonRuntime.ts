@@ -1521,6 +1521,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // Another folder, or the list cleared (the Web version then may list other recordings under the same paths).
             else if (message.type === 'directory-selection' && (message.entry === true || message.filePaths.length === 0)) tilePanel.forget();
             else if (message.type === 'entry-source-changed' && message.current !== true) tilePanel.refresh();
+            // Other tracks hold other memory: a picture refused over a budget may fit now.
+            else if (message.type === 'analysis-update') tilePanel.tracksChanged();
         });
     }
 
