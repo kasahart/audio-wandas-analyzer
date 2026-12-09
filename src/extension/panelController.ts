@@ -104,6 +104,8 @@ export interface PanelFactory {
         existingPanel: PanelHandle | undefined,
         settings: SpectrogramSettings,
     ): PanelHandle;
+    /** The address the panel's page plays a recording from, as a track's sound has it ('' where it cannot play this kind of file). */
+    audioSource?(panel: PanelHandle, filePath: string): string;
 }
 
 export interface PanelControllerHost {
@@ -122,6 +124,7 @@ export interface PanelControllerHost {
 
 const defaultPanelFactory: PanelFactory = {
     getResults: (panel) => ComparisonPanel.getResults(panel),
+    audioSource: (panel, filePath) => ComparisonPanel.audioSource(panel as vscode.WebviewPanel, filePath),
     updateResults: (panel, results) => ComparisonPanel.updateResults(panel, results),
     replaceResult: (panel, result) => ComparisonPanel.replaceResult(panel, result),
     updateDirectoryResults: (results, panel, selectedFilePaths) => ComparisonPanel.updateDirectoryResults(
@@ -577,6 +580,8 @@ export class PanelController implements vscode.Disposable {
                 stftOptions: () => loadPersistedStftOptions(this.context),
                 words: () => ({ notListed: this.strings().fileNotInSession }),
             }).handle(message),
+            // The address a track's sound would have: the folder's recordings are among the panel's resource roots.
+            tileAudio: (filePath) => this.panelFactory.audioSource?.(session.panel, filePath),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {

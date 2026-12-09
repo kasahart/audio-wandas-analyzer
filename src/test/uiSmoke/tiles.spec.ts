@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
@@ -296,5 +296,75 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
         await tiles.stop();
         await stopFigures();
         rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a tile plays without becoming a track; again stops it; when it ends the next tile is picked and played', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    // The page plays the recording itself (as the panel's resource address would give it).
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
+    const chain = page.locator('[data-tiles-chain]');
+    const playingTiles = page.locator('.entry-tile.is-playing');
+    const sound = page.locator('audio[data-tiles-sound]');
+    const tracks = (): Promise<number> => page.locator('audio[id^="track-audio-"]').count();
+    const pickedNow = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
+    try {
+        await expect(chain).toBeHidden();
+        const tracksBefore = await tracks();
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect(chain).toBeVisible();
+        await expect(chain.locator('input')).toBeChecked();
+        const order = await page.locator('.entry-tile').evaluateAll(found => found.map(tile => (tile as HTMLElement).dataset.key ?? ''));
+        await page.locator('.entry-tile').first().locator('[data-tile-caption]').click();
+        expect(await pickedNow()).toBe(order[0]);
+
+        // Space plays the picked tile: its caption says so, the table's ▶ under it turns to ■, and no track is made.
+        await page.keyboard.press('Space');
+        await expect(playingTiles, 'Rule: Space in the tile view plays the picked tile. Fix: comparisonRuntime.ts play() → tilePanel.play()').toHaveCount(1);
+        await expect(playingTiles).toHaveAttribute('data-key', order[0]);
+        await expect(playingTiles.locator('.entry-tile-playing')).toHaveText(STR.tilesPlaying);
+        await expect(page.locator('.entry-tile.is-picked [data-action="entry-row-play"]')).toHaveText('■');
+        // (This page's play() does nothing: the sound element is asked to play the recording, and its end is told it.)
+        const source = (): Promise<string> => sound.evaluate(element => element.getAttribute('src') ?? '');
+        const end = (): Promise<void> => sound.evaluate(element => { element.dispatchEvent(new Event('ended')); });
+        expect(await source(), 'the tile\'s own recording is played, from the address the host gave').toMatch(/^data:audio\/wav;base64,/);
+        expect(await tracks(), 'Rule: a tile is listened to without making the recording a track. Fix: tilePanel.ts startSound()').toBe(tracksBefore);
+
+        // Space again stops it.
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
+        await expect(page.locator('.entry-tile.is-picked [data-action="entry-row-play"]')).toHaveText('▶');
+        expect(await source(), 'stopped: the sound lets its recording go').toBe('');
+
+        // Played to its end, the next tile is picked and plays (「続けて再生する」 is on); the ▶ under a tile plays it too.
+        await page.locator('.entry-tile.is-picked [data-action="entry-row-play"]').click();
+        await expect(playingTiles).toHaveAttribute('data-key', order[0]);
+        const firstSource = await source();
+        await end();
+        await expect.poll(pickedNow, { message: 'Rule: when a tile\'s sound ends the next is picked and played. Fix: tilePanel.ts playNext()' }).toBe(order[1]);
+        await expect(playingTiles).toHaveAttribute('data-key', order[1]);
+        expect(await source()).not.toBe(firstSource);
+
+        // Off: the sound ends and nothing follows.
+        await chain.locator('input').uncheck();
+        await end();
+        await expect(playingTiles).toHaveCount(0);
+        expect(await pickedNow()).toBe(order[1]);
+        expect(await tracks()).toBe(tracksBefore);
+
+        // Back to the table: nothing of the tiles plays.
+        await page.locator('.entry-tile.is-picked [data-tile-caption]').click();
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(1);
+        await page.locator('[data-action="entry-view-table"]').click();
+        expect(await source(), 'Rule: leaving the tile view stops its sound. Fix: tilePanel.ts setOpen()').toBe('');
+    } finally {
+        await tiles.stop();
+        await stopFigures();
     }
 });

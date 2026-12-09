@@ -98,6 +98,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'entry-view-tiles',
     'entry-tiles-size',
     'entry-tiles-groups',
+    'entry-tiles-chain',
     'trend-update',
     'trend-stop',
     'reanalyze-changed',
@@ -468,9 +469,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'tiles',
-        label: 'Show the folder table\'s recordings as small spectrograms, in the table\'s order and under its filters (only the tiles on screen are drawn)',
+        label: 'Show the folder table\'s recordings as small spectrograms, in the table\'s order and under its filters (only the tiles on screen are drawn), and listen to them one after another without making them tracks',
         entryPoints: ['selection-toolbar'],
-        triggers: ['entry-view-table', 'entry-view-tiles', 'entry-tiles-size', 'entry-tiles-groups', '← / →'],
+        triggers: ['entry-view-table', 'entry-view-tiles', 'entry-tiles-size', 'entry-tiles-groups', 'entry-tiles-chain', '← / →'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

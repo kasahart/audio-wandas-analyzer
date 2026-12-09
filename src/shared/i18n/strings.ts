@@ -773,6 +773,12 @@ export interface UiStrings {
     tilesSizeLargeName: string;
     tilesByGroup: string;
     tilesGroupHead: string;
+    /** The tiles' checkbox: when a tile's sound ends, the next tile is picked and played. */
+    tilesChain: string;
+    /** On the tile whose sound plays. */
+    tilesPlaying: string;
+    /** Said when a tile's recording cannot be played in the page (`{name}`: the recording). */
+    tilesCannotPlay: string;
     tileWaiting: string;
     tileTooShort: string;
     tileNoPicture: string;
@@ -1711,6 +1717,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesSizeLargeName: 'Large tiles',
         tilesByGroup: 'Rows per {group}',
         tilesGroupHead: '{group} ({n})',
+        tilesChain: 'Play the next one after',
+        tilesPlaying: 'Playing',
+        tilesCannotPlay: '{name} cannot be played here',
         tileWaiting: '…',
         tileTooShort: 'Too short for a spectrogram',
         tileNoPicture: 'No picture could be kept',
@@ -2642,6 +2651,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesSizeLargeName: '大きいタイル',
         tilesByGroup: '{group} ごとに段を分ける',
         tilesGroupHead: '{group}（{n} 件）',
+        tilesChain: '続けて再生する',
+        tilesPlaying: '再生中',
+        tilesCannotPlay: '{name} はここでは再生できません',
         tileWaiting: '…',
         tileTooShort: '短すぎてスペクトログラムを作れません',
         tileNoPicture: '絵を保存できませんでした',

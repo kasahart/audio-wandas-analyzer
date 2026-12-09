@@ -146,6 +146,12 @@ export interface TilePanelDeps {
     pick(key: string): void;
     /** The table is shown again: it brings the picked row on screen. */
     reveal(key: string): void;
+    /** Says a sentence to the person (a recording that cannot be played). */
+    say(text: string): void;
+    /** A tile's sound starts: whatever else plays (a track) stops. */
+    soundStarts(): void;
+    /** The tile playing changed (the table's ▶ of its row turns to ■, and back). */
+    playingChanged(): void;
 }
 
 export interface TilePanel {
@@ -161,7 +167,16 @@ export interface TilePanel {
     grouped(): boolean;
     /** The tile above (-1) or under (+1) a tile, as they lie; null where none is. */
     beside(key: string, step: -1 | 1): string | null;
-    inspect(): { open: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
+    /**
+     * Plays a recording's tile (the picked one where it is the recording's; it need not be a track), or stops it when
+     * it plays. With 「続けて再生する」 on, the next tile is picked and played when the sound ends.
+     */
+    play(filePath: string): void;
+    /** The recording whose tile plays (or is about to); null: none. */
+    playing(): string | null;
+    /** Stops a tile's sound (a track starts playing). */
+    stopSound(): void;
+    inspect(): { open: boolean; playing: string | null; chain: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
     dispose(): void;
 }
 
@@ -181,6 +196,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const colourKey = screen.querySelector<HTMLElement>('[data-tiles-key]');
     const sizes = screen.querySelector<HTMLElement>('[data-tiles-sizes]');
     const groups = screen.querySelector<HTMLElement>('[data-tiles-groups]');
+    const chainBox = screen.querySelector<HTMLElement>('[data-tiles-chain]');
     const words = { ...strings, range: rangePopoverStrings(strings) };
 
     let open = false;
@@ -201,9 +217,22 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      */
     const kept = createAnswerStore<TileAnswersResult>({ capacity: REMEMBERED, retried: () => { if (open) { askMore(); draw(); } } });
     let made = 0;
-    /** Each picture on its way, by request id: the answer it is. */
-    const waiting = new Map<string, AnswerKey>();
+    /** Each picture on its way, by request id: the answer it is and its recording. */
+    const waiting = new Map<string, { key: AnswerKey; file: string }>();
     let asked = 0;
+    /**
+     * A tile's sound: one element for the whole view (a tile is no track). The address a recording is played from
+     * comes with its picture ('' where the page cannot play it); a tile played before its picture came asks for it.
+     */
+    const sources = new Map<string, string>();
+    /** Each address asked for to play a tile, by request id: the tile. */
+    const listening = new Map<string, string>();
+    let sounded = 0;
+    let sound: HTMLAudioElement | null = null;
+    /** The tile playing, or about to (its address on its way); null: none. */
+    let playingKey: string | null = null;
+    /** When the sound ends, the next tile is picked and played. */
+    let chain = true;
     /** The tiles on screen: each its element and, once its picture is kept, its Figure. */
     const shown = new Map<string, { row: TileRow; index: number; at: string; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
     /** The colour ranges written above the tiles: one for each level the tiles on screen are in. */
@@ -219,7 +248,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const key = of(tile.row);
             if (!kept.ask(key)) continue;
             const requestId = `tile-${++asked}`;
-            waiting.set(requestId, key);
+            waiting.set(requestId, { key, file: tile.row.filePath });
             deps.post({ type: 'tile', requestId, file: tile.row.filePath, channel: tile.row.channel, scale: scale() });
         }
     };
@@ -389,7 +418,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             part('entry-tile-name', row.name, row.name),
             ...(row.memo ? [part('entry-tile-memo', '✎', row.memo)] : []),
             part('entry-tile-value', row.value),
+            ...(row.key === playingKey ? [part('entry-tile-playing', strings.tilesPlaying)] : []),
         );
+        tile.classList.toggle('is-playing', row.key === playingKey);
         tile.classList.toggle('has-slot', row.slot >= 0);
         for (const slot of [0, 1, 2, 3]) tile.classList.toggle(`slot-${slot}`, row.slot === slot);
     };
@@ -425,6 +456,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             sizes.hidden = !open;
             for (const button of sizes.querySelectorAll<HTMLElement>('[data-size]')) button.setAttribute('aria-pressed', String(button.dataset.size === size));
         }
+        if (chainBox) chainBox.hidden = !open;
         if (groups) {
             groups.hidden = !open || grouping === null;
             const name = groups.querySelector<HTMLElement>('[data-tiles-groups-name]');
@@ -485,6 +517,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const read = (): void => {
         const now = deps.rows();
         tiles = now.tiles;
+        // The tile playing is no longer among the tiles (excluded, filtered out): its sound stops.
+        if (playingKey !== null && !tiles.some(row => row.key === playingKey)) stopSound();
         grouping = now.grouping;
         const moved = now.picked !== picked;
         picked = now.picked;
@@ -506,9 +540,92 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         writeColours();
     };
 
+    /** The tile playing is another (or none): its caption says so, and the table's ▶ follows. */
+    const setPlaying = (key: string | null): void => {
+        if (key === playingKey) return;
+        const before = playingKey;
+        playingKey = key;
+        for (const tile of shown.values()) if (tile.row.key === before || tile.row.key === key) caption(tile.element, tile.row);
+        deps.playingChanged();
+    };
+
+    function stopSound(): void {
+        if (sound && sound.getAttribute('src')) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
+        setPlaying(null);
+    }
+
+    const audio = (): HTMLAudioElement => {
+        if (sound) return sound;
+        const made = document.createElement('audio');
+        made.preload = 'auto';
+        made.dataset.tilesSound = '';
+        made.hidden = true;
+        made.addEventListener('ended', () => {
+            const from = playingKey;
+            stopSound();
+            if (chain && open && from !== null) playNext(from);
+        });
+        made.addEventListener('error', () => {
+            // An element let go (no address) says nothing; a recording the page cannot decode is said.
+            if (!made.getAttribute('src') || playingKey === null) return;
+            const row = tiles.find(found => found.key === playingKey);
+            stopSound();
+            if (row) deps.say(cannotPlay(row));
+        });
+        // In the page's body: the table's screen moves (docked, maximized), and a sound element moved stops playing.
+        document.body.append(made);
+        sound = made;
+        return made;
+    };
+    const cannotPlay = (row: TileRow): string => strings.tilesCannotPlay.replace('{name}', () => row.name);
+
+    /** Plays a tile from its start: its address known, at once; else once the host has said it. */
+    const startSound = (key: string): void => {
+        const row = tiles.find(found => found.key === key);
+        if (!row) return;
+        stopSound();
+        const source = sources.get(row.filePath);
+        if (source === '') { deps.say(cannotPlay(row)); return; }
+        deps.soundStarts();
+        setPlaying(key);
+        if (source === undefined) {
+            const requestId = `tile-sound-${++sounded}`;
+            listening.set(requestId, key);
+            deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
+            return;
+        }
+        begin(key, source);
+    };
+    const begin = (key: string, source: string): void => {
+        const element = audio();
+        element.src = source;
+        element.play().catch((error: unknown) => {
+            // Stopped before it started (another tile, Stop) is no failure.
+            if ((error as { name?: string } | null)?.name === 'AbortError' || playingKey !== key) return;
+            const row = tiles.find(found => found.key === key);
+            stopSound();
+            if (row) deps.say(cannotPlay(row));
+        });
+    };
+
+    /** The tile after `from` that can be played is picked (the table picks its row, the tiles scroll to it) and played. */
+    const playNext = (from: string): void => {
+        const index = tiles.findIndex(row => row.key === from);
+        if (index < 0) return;
+        const next = tiles.slice(index + 1).findIndex(row => sources.get(row.filePath) !== '');
+        if (next < 0) return;
+        const row = tiles[index + 1 + next];
+        picked = row.key;
+        following = index + 1 + next;
+        deps.pick(row.key);
+        place();
+        startSound(row.key);
+    };
+
     const setOpen = (next: boolean): void => {
         if (open === next) return;
         open = next;
+        if (!open) stopSound();
         tableButton.setAttribute('aria-pressed', String(!open));
         tilesButton.setAttribute('aria-pressed', String(open));
         screen.classList.toggle('is-tiles', open);
@@ -531,7 +648,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (asked && asked in TILE_SIZES && asked !== size) { size = asked as TileSizeName; again(); }
             return;
         }
-        if (action === 'entry-tiles-groups') { byGroup = (target as HTMLInputElement).checked; again(); }
+        if (action === 'entry-tiles-groups') { byGroup = (target as HTMLInputElement).checked; again(); return; }
+        if (action === 'entry-tiles-chain') chain = (target as HTMLInputElement).checked;
     };
     /** A press on a tile picks it (before the Figure's own gestures: a press on the picture picks too). */
     const onPress = (event: Event): void => {
@@ -555,9 +673,25 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
 
     return {
         receive(message) {
-            const key = waiting.get(message.requestId);
-            if (key === undefined) return;
+            const listened = listening.get(message.requestId);
+            if (listened !== undefined) {
+                listening.delete(message.requestId);
+                const row = tiles.find(found => found.key === listened);
+                if (!row) return;
+                // A host that cannot say where to play from: the page cannot play it.
+                if (!('error' in message)) sources.set(row.filePath, message.audio ?? '');
+                if (playingKey !== listened) return;
+                const source = 'error' in message ? '' : message.audio ?? '';
+                if (source) { begin(listened, source); return; }
+                stopSound();
+                deps.say('error' in message ? message.error : cannotPlay(row));
+                return;
+            }
+            const asking = waiting.get(message.requestId);
+            if (asking === undefined) return;
             waiting.delete(message.requestId);
+            const { key } = asking;
+            if (!('error' in message)) sources.set(asking.file, message.audio ?? '');
             // An answer asked for before a refresh is kept under the old basis: no tile asks for it any more.
             if ('error' in message) kept.fail(key, message.error); else kept.ready(key, message.value);
             if (!open) return;
@@ -577,6 +711,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             draw();
         },
         isOpen: () => open,
+        play(filePath) {
+            if (!open) return;
+            if (playingKey !== null && tiles.find(row => row.key === playingKey)?.filePath === filePath) { stopSound(); return; }
+            const key = picked !== null && tiles.find(row => row.key === picked)?.filePath === filePath ? picked : tiles.find(row => row.filePath === filePath)?.key;
+            if (key !== undefined) startSound(key);
+        },
+        playing: () => (playingKey === null ? null : tiles.find(row => row.key === playingKey)?.filePath ?? null),
+        stopSound,
         columns: () => (open ? layout.columns : null),
         // What was asked for, not whether a group column was there at the last reading: the table asks this while it
         // makes the rows of the next one, and knows itself whether it has a group column now.
@@ -586,7 +728,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             return to === null ? null : tiles[to]?.key ?? null;
         },
         inspect: () => ({
-            open, count: tiles.length, columns: layout.columns, size, heads: [...inner.querySelectorAll<HTMLElement>('.entry-tile-head')].map(head => head.textContent ?? ''), drawn: [...shown.keys()], picked, asked,
+            open, playing: playingKey, chain, count: tiles.length, columns: layout.columns, size, heads: [...inner.querySelectorAll<HTMLElement>('.entry-tile-head')].map(head => head.textContent ?? ''), drawn: [...shown.keys()], picked, asked,
             notes: Object.fromEntries([...shown].flatMap(([key, tile]) => { const text = tile.element.querySelector<HTMLElement>('[data-tile-note]:not([hidden])')?.textContent; return text ? [[key, text] as const] : []; })),
             figures: Object.fromEntries([...shown].flatMap(([key, tile]) => (tile.figure ? [[key, tile.figure.inspect()] as const] : []))),
             colours: colours.map(said => ({ ...said })),
@@ -596,6 +738,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             box.removeEventListener('pointerdown', onPress, true);
             box.removeEventListener('scroll', onScroll);
             observer?.disconnect();
+            stopSound();
+            sound?.remove();
             clear();
         },
     };

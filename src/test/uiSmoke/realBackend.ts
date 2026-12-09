@@ -210,10 +210,11 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
 
 /**
  * Answers the page's `tile` messages (the folder table's tile view) as the VS Code version does: its own TileHost
- * (extension/tileHost.ts) over `backend`, for the files given. `asked` lists the recordings it asked the backend
- * for, in order; `stop` ends it.
+ * (extension/tileHost.ts) over `backend`, for the files given, with the address to play each from where `audio`
+ * gives one (the VS Code version's is the panel's resource address). `asked` lists the recordings it asked the
+ * backend for, in order; `stop` ends it.
  */
-export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string }): { asked: string[]; stop(): Promise<void> } {
+export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string }): { asked: string[]; stop(): Promise<void> } {
     const asked: string[] = [];
     const host = new TileHost({
         backend: { requestTileAnswers: ((filePath: string, payload: Record<string, unknown>) => { asked.push(filePath); return backend.request({ cmd: 'tile-answers', filePath, ...Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)) }); }) as never },
@@ -228,7 +229,7 @@ export function bridgeTiles(page: Page, backend: RealBackend, of: { files: strin
             for (const message of posted) {
                 if (message.type !== 'tile') continue;
                 const request = message as unknown as TileRequestMessage;
-                const reply = await host.handle(request).then(value => ({ type: 'tile-result', requestId: request.requestId, value }), (error: unknown) => ({ type: 'tile-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error) }));
+                const reply = await host.handle(request).then(value => ({ type: 'tile-result', requestId: request.requestId, value, ...(of.audio ? { audio: of.audio(request.file) } : {}) }), (error: unknown) => ({ type: 'tile-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error) }));
                 if (!stopped) await page.evaluate(data => window.postMessage(data, '*'), reply).catch(() => undefined);
             }
             await new Promise(resolve => setTimeout(resolve, 30));

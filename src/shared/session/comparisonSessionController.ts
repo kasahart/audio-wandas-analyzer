@@ -128,6 +128,12 @@ export interface ComparisonSessionPorts {
      * version has none yet). Throws with a sentence for the person when there is none.
      */
     tile?(message: TileRequestMessage): Promise<TileAnswersResult>;
+    /**
+     * The address the webview plays a listed recording from ('' where it cannot play this kind of file): sent with
+     * the recording's tile picture, so a tile is listened to without making the recording a track. Asked only after
+     * the picture was answered (the recording is listed).
+     */
+    tileAudio?(filePath: string): string | undefined;
 }
 
 // Synchronous ports keep the message pipeline synchronous: a host that stores settings in memory and
@@ -301,7 +307,9 @@ export class ComparisonSessionController {
             reply = { type: 'tile-result', requestId, error: 'Tiles are not available here' };
         } else {
             try {
-                reply = { type: 'tile-result', requestId, value: await this.ports.tile(message) };
+                const value = await this.ports.tile(message);
+                const audio = this.ports.tileAudio?.(message.file);
+                reply = { type: 'tile-result', requestId, value, ...(audio !== undefined ? { audio } : {}) };
             } catch (error) {
                 reply = { type: 'tile-result', requestId, error: this.reasonOf(error) };
             }

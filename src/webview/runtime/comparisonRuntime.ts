@@ -93,7 +93,7 @@ import { watchLongComputations } from '../answers/longComputations';
 import { triggerAnchorDownload as downloadEntryCsv } from './exportDownloads';
 import { loopRegionClockText, ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
-import { createTilePanel } from './tilePanel';
+import { createTilePanel, type TilePanel } from './tilePanel';
 import { createTrendPanel } from './trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
@@ -226,6 +226,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     playback.onChange(function (change) {
         if (change === 'playback') {
+            // A track plays: a tile's sound stops (one sound at a time).
+            if (playback.isRunning()) tileSound?.stopSound();
             updatePlaybackButtons();
             return;
         }
@@ -233,6 +235,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** The file the entry table last drew as playing (its row's ■). */
     let entryPlaying: string | null = null;
+    /** Set once the tile view exists (below): a tile's sound, which is no track's. */
+    let tileSound: Pick<TilePanel, 'isOpen' | 'play' | 'playing' | 'stopSound'> | undefined;
     let spectrumCursorNorm = 0;
     /** What the next frame draws: everything, or only the cursor (a playback frame where nothing else moved). */
     let pendingRender: 'all' | 'cursor' | null = null;
@@ -1384,6 +1388,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setShown: (filePath, shown) => setFilesShown([filePath], shown),
         setShownMany: (filePaths, shown) => setFilesShown(filePaths, shown),
         play(filePath) {
+            // In the tile view a row's ▶ (and Space) plays its tile, without making the recording a track.
+            if (tileSound?.isOpen()) { tileSound.play(filePath); return; }
             const record = trackRecordForPath(filePath);
             if (record && !record.runtime.hidden) { playback.toggle(record.id); return; }
             // Not a track yet (or hidden): shown as one, it plays once analysed.
@@ -1392,7 +1398,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             playWhenReady();
         },
         playing() {
-            return playingPath();
+            return entryPlayingPath();
         },
         recordingColor(filePath) {
             // As its track is drawn: its role's colour, else its own (undefined for a file not shown as a track).
@@ -1462,7 +1468,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * extension answers `tile`); the Web version greys the switch (staticFooter.ts).
      */
     const tilePanel = trendScreen && !browserHost
-        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key) })
+        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key),
+            say: text => { announce(text); messaging.post({ type: 'show-info', message: text }); },
+            soundStarts: () => { const trackId = playback.playingTrackId(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
+            playingChanged: () => followEntryPlaying() })
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();
@@ -1470,6 +1479,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tilesColumns = () => tilePanel.columns();
         tilesGrouped = () => tilePanel.grouped();
         tilesBeside = (key, step) => tilePanel.beside(key, step);
+        tileSound = tilePanel;
         messaging.onMessage(message => {
             if (message.type === 'tile-result') tilePanel.receive(message);
             // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
@@ -2213,7 +2223,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             }
         });
         // The entry table's row ▶ turns to ■ on the file playing.
-        const playing = playingPath();
+        followEntryPlaying();
+    }
+    /** The file playing as the folder table shows it: a tile's, else a track's. */
+    function entryPlayingPath(): string | null {
+        return tileSound?.playing() ?? playingPath();
+    }
+    /** The entry table's row ▶ turns to ■ on the file playing (and back). */
+    function followEntryPlaying(): void {
+        const playing = entryPlayingPath();
         if (playing !== entryPlaying) {
             entryPlaying = playing;
             entryScreen.tracksChanged();

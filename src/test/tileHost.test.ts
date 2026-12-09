@@ -68,7 +68,7 @@ test('the tile message names a recording, a scale and at most a channel from 0',
 });
 
 /** The session's dispatch with only what a tile's reply needs. */
-function session(tile: ComparisonSessionPorts['tile'] | undefined) {
+function session(tile: ComparisonSessionPorts['tile'] | undefined, tileAudio?: ComparisonSessionPorts['tileAudio']) {
     const published: SessionPublication[] = [];
     const unsupported: string[] = [];
     const ports = {
@@ -78,6 +78,7 @@ function session(tile: ComparisonSessionPorts['tile'] | undefined) {
         unsupported: (type: string) => { unsupported.push(type); },
         showError: () => undefined,
         tile,
+        tileAudio,
     } as unknown as ComparisonSessionPorts;
     return { controller: new ComparisonSessionController(ports), published, unsupported };
 }
@@ -94,4 +95,15 @@ test('a tile always gets its reply: the answer, the reason it failed, or that th
     await none.controller.dispatch(ask(LISTED[0]));
     assert.deepEqual(none.unsupported, ['tile']);
     assert.deepEqual(none.published, [{ type: 'tile-result', requestId: 'r', error: 'Tiles are not available here' }]);
+});
+
+test('a tile\'s answer carries the address its recording is played from, where the host says one; a failure carries none', async () => {
+    const h = host();
+    const addressed: string[] = [];
+    const playing = session(message => h.tile.handle(message), file => { addressed.push(file); return `https://file+.vscode-resource/${path.basename(file)}`; });
+    await playing.controller.dispatch(ask(LISTED[0]));
+    await playing.controller.dispatch(ask(path.resolve('/elsewhere/c.wav')));
+    assert.equal((playing.published[0] as { audio?: string }).audio, `https://file+.vscode-resource/${path.basename(LISTED[0])}`);
+    assert.equal('audio' in playing.published[1], false, 'a recording the panel does not list gets no address');
+    assert.deepEqual(addressed, [LISTED[0]], 'Rule: the address is asked only for a recording the panel lists (after its picture was answered). Fix: comparisonSessionController.ts tile()');
 });

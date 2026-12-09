@@ -17,9 +17,13 @@ export interface TileRequestMessage {
     scale: 'log' | 'linear';
 }
 
-/** A tile's reply: the backend's answer, or why there is none, worded for the person. */
+/**
+ * A tile's reply: the backend's answer, or why there is none, worded for the person. With the answer, where the host
+ * can say it, the address the webview plays the recording from (the same a track's sound has; '' where the webview
+ * cannot play this kind of file): a tile is listened to without making the recording a track.
+ */
 export type TileResultMessage =
-    | { type: 'tile-result'; requestId: string; value: TileAnswersResult }
+    | { type: 'tile-result'; requestId: string; value: TileAnswersResult; audio?: string }
     | { type: 'tile-result'; requestId: string; error: string };
 
 export function isTileRequestMessage(value: unknown): value is TileRequestMessage {
