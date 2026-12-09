@@ -294,13 +294,17 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const source = sources.get(path);
         if (!source) return;
         sources.delete(path);
-        if (folder.has(path)) snapshot();
         if (!sources.size && !loading) {
+            if (folder.has(path)) snapshot();
             dispose(); emit({ type: 'reanalyze-end' });
             announce(strings.browserRemoved); return;
         }
         const myGeneration = sourceGeneration.current;
-        try { await audioWorker.request({ cmd: 'unload', filePath: path }); }
+        // Sent before the tracks' news: a tile refused over the memory budget asks again on that news, and the Worker
+        // (one command at a time, in order) must judge it with this track's memory already let go (#993).
+        const unloading = audioWorker.request({ cmd: 'unload', filePath: path });
+        if (folder.has(path)) snapshot();
+        try { await unloading; }
         catch (error) { if (sourceGeneration.isCurrent(myGeneration)) { dispose(); snapshot(); emit({ type: 'reanalyze-end' }); announce(failedWith(strings.browserRemoveFailed, error)); } }
     }
     async function fetchJson(url: string): Promise<unknown> {

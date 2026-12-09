@@ -985,6 +985,21 @@ test('Web tiles (#993): tiles waiting their turn still get their pictures after 
     assert.equal((reply.value as { image: string }).image, 'tile-image:1');
 });
 
+test('Web tiles (#993): a track taken off is let go in the Worker before the tracks\' news, which a refused tile asks again on', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r1', filePaths: ['/sources/rec/a.wav', '/sources/rec/b.wav'] });
+    await settle(() => (app.received.filter(message => message.type === 'analysis-update').at(-1)?.results as unknown[] | undefined)?.length === 2);
+    const unloadsAtNews: number[] = [];
+    const push = app.received.push.bind(app.received);
+    app.received.push = (...messages) => {
+        for (const message of messages) if (message.type === 'analysis-update') unloadsAtNews.push(worker().commands.filter(command => command.cmd === 'unload').length);
+        return push(...messages);
+    };
+    app.host.releaseSource!('/sources/rec/a.wav');
+    await settle(() => unloadsAtNews.length > 0);
+    assert.equal(unloadsAtNews[0], 1, 'Rule: the Worker lets the track go before the page hears the tracks changed (a tile asked then is judged on the memory freed). Fix: releaseSource (runtime/staticHost.ts).');
+});
+
 test('Web tiles (#993): a file read for a tile or a scan is loaded as passing, so it needs no track\'s place', { timeout: SETTLE_LIMIT_MS }, async () => {
     const { app, worker } = comparisonFolder();
     app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
