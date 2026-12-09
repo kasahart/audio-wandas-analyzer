@@ -301,9 +301,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const kept = createAnswerStore<TileAnswersResult>({ capacity: REMEMBERED, retried: () => { if (open) { askMore(); draw(); } } });
     let made = 0;
     /** Each picture on its way, by request id: the answer it is and its recording. */
-    const waiting = new Map<string, { key: AnswerKey; file: string }>();
+    const waiting = new Map<string, { key: AnswerKey; file: string; turn: number }>();
     /** The pictures refused for good (over a memory budget), until the tracks or what they are made from change. */
     const refused = new Set<AnswerKey>();
+    /** Counts tracksChanged(): a refusal judged before the tracks changed is not kept for good. */
+    let tracksTurn = 0;
     let asked = 0;
     /**
      * A tile's sound: one element for the whole view (a tile is no track). The address a recording is played from
@@ -426,7 +428,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const key = of(tile.row);
             if (!kept.ask(key)) continue;
             const requestId = `tile-${++asked}`;
-            waiting.set(requestId, { key, file: tile.row.filePath });
+            waiting.set(requestId, { key, file: tile.row.filePath, turn: tracksTurn });
             deps.post({ type: 'tile', requestId, file: tile.row.filePath, channel: tile.row.channel, scale: scale() });
         }
     };
@@ -436,7 +438,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const key = of(row);
         if (!kept.ask(key)) return;
         const requestId = `tile-${++asked}`;
-        waiting.set(requestId, { key, file: row.filePath });
+        waiting.set(requestId, { key, file: row.filePath, turn: tracksTurn });
         deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
     };
 
@@ -1124,7 +1126,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const answer = of(row);
             if (kept.ask(answer)) {
                 const requestId = `tile-${++asked}`;
-                waiting.set(requestId, { key: answer, file: row.filePath });
+                waiting.set(requestId, { key: answer, file: row.filePath, turn: tracksTurn });
                 deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
             } else if (![...waiting.values()].some(on => on.file === row.filePath)) {
                 const requestId = `tile-sound-${++sounded}`;
@@ -1314,8 +1316,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const { key } = asking;
             // An answer asked for before a refresh is kept under the old basis: no tile asks for it any more.
             // A lasting failure is not asked again by itself: refresh() (settings, a file changed) clears it.
-            if ('error' in message) kept.fail(key, message.error, message.lasting === true); else kept.ready(key, message.value);
-            if ('error' in message && message.lasting === true) refused.add(key);
+            // Judged before the tracks changed (memory freed since): an ordinary failure, asked again after a pause.
+            const lasting = 'error' in message && message.lasting === true && asking.turn === tracksTurn;
+            if ('error' in message) kept.fail(key, message.error, lasting); else kept.ready(key, message.value);
+            if (lasting) refused.add(key);
             // (Kept first: the recording's length in it says whether the time shown holds any of its sound.)
             heard(asking.file, message);
             if (!open) return;
@@ -1342,6 +1346,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             draw();
         },
         tracksChanged() {
+            tracksTurn += 1;
             if (!refused.size) return;
             refused.forEach(key => kept.forget(key));
             refused.clear();

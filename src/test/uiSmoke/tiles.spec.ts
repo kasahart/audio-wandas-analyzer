@@ -952,4 +952,14 @@ test('a picture refused for good over a memory budget is asked again when the tr
     await page.evaluate(() => window.postMessage({ type: 'analysis-update', results: [] }, '*'));
     await expect.poll(async () => (await asked()).filter(message => message.file === first.file).length,
         { message: 'Rule: a picture refused over a budget is asked again when the tracks change. Fix: tilePanel.ts tracksChanged()' }).toBe(2);
+    // The tracks change again while that ask is on its way: its refusal was judged on the memory before, so it is not
+    // kept for good and the tile asks once more after the usual pause (the other tiles' asks answered as they come).
+    await page.evaluate(() => window.postMessage({ type: 'analysis-update', results: [] }, '*'));
+    await expect.poll(async () => {
+        for (const message of (await asked()).filter(on => !replied.has(on.requestId))) {
+            replied.add(message.requestId);
+            await page.evaluate(reply => window.postMessage(reply, '*'), { type: 'tile-result', requestId: message.requestId, error: 'Loading exceeds browser estimated memory budget; remove another track', lasting: true });
+        }
+        return (await asked()).filter(message => message.file === first.file).length;
+    }, { message: 'Rule: a refusal judged before the tracks changed is not kept for good. Fix: tilePanel.ts tracksTurn', timeout: 20_000 }).toBe(3);
 });
