@@ -67,6 +67,11 @@ test('static page CSP allows the page and calibration clicks report unsupported 
     await page.mouse.move(700, 450);
     await calibration.click();
     await expect(page.locator('#hint-footer')).toHaveText(unsupported);
+    // Said beside the button pressed as well (#990).
+    const tip = page.locator('.web-unavailable-tip');
+    await expect(tip).toHaveText(unsupported);
+    const [tipBox, buttonBox] = [await tip.boundingBox(), await calibration.boundingBox()];
+    expect(tipBox && buttonBox && Math.abs(tipBox.y - (buttonBox.y + buttonBox.height)) < 12, 'Rule: the reason sits right under the button pressed. Fix: showTipUnder (runtime/staticFooter.ts).').toBe(true);
     await expect(page.locator('[aria-live="polite"]', { hasText: unsupported })).toHaveCount(1);
     await calibration.focus();
     await expect(calibration).toHaveAttribute('aria-disabled', 'true');

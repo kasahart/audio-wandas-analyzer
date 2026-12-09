@@ -80,6 +80,11 @@ test('an action the browser cannot run is stopped and explained in the footer an
     assert.equal(reached, false);
     assert.equal(document.getElementById('hint-footer')?.textContent, strings.browserUnavailable);
     assert.ok(Array.from(footer.bar.querySelectorAll('[aria-live="polite"]')).some(region => region.textContent === strings.browserUnavailable));
+    // Said beside the button pressed too, not only in the footer far away (#990); a press elsewhere takes it away.
+    const tip = document.querySelector('.web-unavailable-tip');
+    assert.equal(tip?.textContent, strings.browserUnavailable, 'Rule: an unavailable action says why beside the button. Fix: showTipUnder (runtime/staticFooter.ts).');
+    document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+    assert.equal(document.querySelector('.web-unavailable-tip'), null);
     calibrate.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }));
     assert.equal(calibrate.getAttribute('aria-disabled'), 'true');
     assert.equal(calibrate.getAttribute('aria-description'), strings.browserUnavailable);
