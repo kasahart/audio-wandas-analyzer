@@ -74,6 +74,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tilePanel.ts#waiting': notAnswer('tile pictures on their way by request id: the store key each answer is kept under, and its recording'),
     'src/webview/runtime/tilePanel.ts#sources': notAnswer('the address each recording is played from, as the host said it with a picture (no computed value; the same for every version of the recording)'),
     'src/webview/runtime/tilePanel.ts#listening': notAnswer('addresses asked for to play a tile, by request id: the tile'),
+    'src/webview/runtime/tilePanel.ts#colourTyped': notAnswer('a colour range the person typed for the tiles of one level, by level: numbers as typed, no host answer'),
     'src/webview/runtime/tilePanel.ts#shown': notAnswer('the tiles on screen: each one\'s element and Figure (a drawing, taken off when it scrolls away)'),
     'src/webview/runtime/comparisonRuntime.ts#trackNameDrawnFor': notAnswer('per header name element, the other file names it was drawn against: a key, not an answer; it goes with the element'),
     'src/webview/runtime/comparisonRuntime.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
@@ -134,9 +135,6 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
 /** Host answers written into an object's field outside the store, each with why it is not an answer kept there. */
 export const NOT_ANSWER_WRITES: Record<string, Listed> = {
-    'src/webview/runtime/tilePanel.ts#typed.x': notAnswer('a time range the person typed (or dragged, or set on a tile) for all tiles: numbers as typed, no host answer'),
-    'src/webview/runtime/tilePanel.ts#typed.y': notAnswer('a frequency range the person typed for all tiles: numbers as typed, no host answer'),
-    'src/webview/runtime/tilePanel.ts#typed.colour': notAnswer('a colour range the person typed for all tiles: numbers as typed, no host answer'),
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.testSnapshot': notAnswer('the test bridge\'s last snapshot, read by the tests only'),
     'src/webview/runtime/entryRuntime.ts#recipeState.standard': notAnswer('the host\'s entry Recipe document, the chain the scans run (not an answer of one)'),
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),

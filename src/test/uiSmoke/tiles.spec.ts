@@ -414,7 +414,11 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
     const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
-    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    // The second recording is calibrated (Pa): its level does not compare with the others' (dBFS), so a colour range
+    // typed for theirs never holds for it (R1).
+    const calibrated = path.join(root, names[1]);
+    const profile = { schemaVersion: 1, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated', source: 'manual', factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, calibration: file => (file === calibrated ? profile : undefined) });
     const ranges = page.locator('[data-tiles-ranges]');
     const pop = page.locator('#entry-tiles-range-popover');
     const drawn = async (): Promise<Seen[]> => (await tilesSeen(page)).map(tile => tile.seen as Seen);
@@ -431,42 +435,81 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await expect(ranges).toBeVisible();
 
         // Same for all (the default): every tile from 0 to the longest recording's end, whatever its own length.
-        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.x), { message: 'Rule: recordings of other lengths lie on one time scale, to the longest one\'s end. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 2], [0, 0.5]].map(() => [0, 2]));
+        const acrossOf = async (): Promise<unknown[]> => (await drawn()).map(seen => seen.lanes[0].range.x);
+        await expect.poll(acrossOf, { message: 'Rule: recordings of other lengths lie on one time scale, to the longest one\'s end. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 2], [0, 0.5]].map(() => [0, 2]));
         await expect(ranges.locator('[data-axis="x"]')).toHaveText('Time 0–2 s');
 
-        // Each its own, from the time range's field: the choice stays open and says what is drawn.
-        await ranges.locator('[data-axis="x"]').click();
-        await expect(pop).toBeVisible();
-        await page.locator('#entry-tiles-range-choice-own').click();
-        await expect(pop).toBeVisible();
-        await expect(page.locator('#entry-tiles-range-choice-own')).toHaveAttribute('aria-pressed', 'true');
-        await expect(page.locator('#entry-tiles-range-choices-note')).toHaveText(STR.tilesFitOwnNote);
-        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.x)).toEqual([[0, 1], [0, 2], [0, 0.5]]);
-        // Pressed again it says that it is so already.
-        await page.locator('#entry-tiles-range-choice-own').click();
-        await expect(page.locator('#entry-tiles-range-choices-note')).toContainText(STR.tilesFitAlready.replace('{note}', '').trim());
-        // A range typed across holds for all tiles (and puts them on one scale again).
-        await apply('0.2', '0.4');
-        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.x), { message: 'Rule: a time range typed once holds for every tile. Fix: tilePanel.ts openRange()' }).toEqual([[0.2, 0.4], [0.2, 0.4], [0.2, 0.4]]);
-
-        // Frequency, from a row's own frequency axis (a double click left of the first tile's picture): for all tiles.
+        // Frequency first, from a row's own frequency axis (a double click left of the first tile's picture): for all
+        // tiles, and the time range the Figure hands back with it is not taken as typed (it stays automatic).
         const first = page.locator('.entry-tile').first().locator('canvas[data-figure]');
         const box = (await first.boundingBox())!;
         await first.dblclick({ position: { x: 20, y: box.height / 2 } });
         await page.locator('[id$="-range-min"]:visible').fill('500');
-        await page.locator('[id$="-range-max"]:visible').fill('2000');
+        await page.locator('[id$="-range-max"]:visible').fill('');
         await page.locator('[id$="-range-apply"]:visible').click();
-        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.y), { message: 'Rule: a frequency range set on one tile\'s axis holds for every tile. Fix: tileFigure.ts viewed → tilePanel.ts viewed()' }).toEqual([[500, 2000], [500, 2000], [500, 2000]]);
-        await expect(ranges.locator('[data-axis="y"]')).toHaveText('Frequency 500–2000 Hz');
+        const upOf = async (): Promise<unknown[]> => (await drawn()).map(seen => seen.lanes[0].range.y);
+        await expect.poll(upOf, { message: 'Rule: a frequency range set on one tile\'s axis holds for every tile, a blank end at the screen\'s own end. Fix: tileFigure.ts viewed → tilePanel.ts viewed() / filledEnds()' }).toEqual([[500, RATE / 2], [500, RATE / 2], [500, RATE / 2]]);
+        await expect(ranges.locator('[data-axis="y"]')).toHaveText(`Frequency 500–${RATE / 2} Hz`);
 
-        // Colour, from the colour key: for all tiles, numbers as typed.
-        await page.locator('[data-tiles-key]').click();
+        // Each its own, from the time range's field (opened from the keys: under its button): the choice stays open,
+        // says what is drawn, and the fields follow it.
+        await ranges.locator('[data-axis="x"]').focus();
+        await page.keyboard.press('Enter');
         await expect(pop).toBeVisible();
+        const opener = (await ranges.locator('[data-axis="x"]').boundingBox())!;
+        expect((await pop.boundingBox())!.y, 'opened from the keys, the field lies under its button').toBeGreaterThan(opener.y);
+        await page.locator('#entry-tiles-range-choice-own').click();
+        await expect(pop).toBeVisible();
+        await expect(page.locator('#entry-tiles-range-choice-own')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#entry-tiles-range-choices-note')).toHaveText(STR.tilesFitOwnNote);
+        await expect.poll(acrossOf, { message: 'Rule: a range the Figure handed back untouched is not held as typed. Fix: tilePanel.ts viewed()' }).toEqual([[0, 1], [0, 2], [0, 0.5]]);
+        await expect(ranges.locator('[data-axis="x"]')).toHaveText(STR.tilesRangeTimeOwn);
+        // Pressed again it says that it is so already; Space on a choice is the button's (nothing behind it acts).
+        await page.locator('#entry-tiles-range-choice-own').click();
+        await expect(page.locator('#entry-tiles-range-choices-note')).toContainText(STR.tilesFitAlready.replace('{note}', '').trim());
+        await page.locator('#entry-tiles-range-choice-together').focus();
+        await page.keyboard.press('Space');
+        await expect(page.locator('#entry-tiles-range-choice-together'), 'Rule: Space on the popover\'s buttons presses them. Fix: rangePopover.ts keydown').toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#entry-tiles-range-min')).toHaveValue('0');
+        await expect(page.locator('#entry-tiles-range-max')).toHaveValue('2');
+        await page.locator('#entry-tiles-range-choice-own').click();
+        // Applied as shown, nothing changes (the fit stays each its own); Esc gives the focus back to the button.
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect(pop).toBeHidden();
+        await expect.poll(acrossOf, { message: 'Rule: Apply with the fields as shown changes nothing (R9). Fix: tilePanel.ts openRange() apply' }).toEqual([[0, 1], [0, 2], [0, 0.5]]);
+        await expect(ranges.locator('[data-axis="x"]'), 'the focus is back on the button that opened the field').toBeFocused();
+        // A range typed across holds for all tiles (and puts them on one scale again); one past the whole is refused.
+        await ranges.locator('[data-axis="x"]').click();
+        await page.locator('#entry-tiles-range-min').fill('3');
+        await page.locator('#entry-tiles-range-max').fill('4');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect(page.locator('#entry-tiles-range-error')).toHaveText(STR.specRangeErrorOutside);
+        await apply('0.2', '0.4');
+        await expect.poll(acrossOf, { message: 'Rule: a time range typed once holds for every tile. Fix: tilePanel.ts openRange()' }).toEqual([[0.2, 0.4], [0.2, 0.4], [0.2, 0.4]]);
+        // Same for all takes a typed range off.
+        await ranges.locator('[data-axis="x"]').click();
+        await expect(page.locator('#entry-tiles-range-choices-note')).toHaveText(STR.tilesFitTypedNote);
+        await page.locator('#entry-tiles-range-choice-together').click();
+        await expect.poll(acrossOf).toEqual([[0, 2], [0, 2], [0, 2]]);
+        await page.keyboard.press('Escape');
+        await expect(pop).toBeHidden();
+
+        // Colour, from the colour key: one range a level, and what is typed for one level holds for every tile of it,
+        // never for a level that does not compare (R1).
+        const keys = page.locator('[data-tiles-key] .entry-tiles-key-item');
+        await expect(keys, 'one colour range for each level on screen').toHaveCount(2);
+        const uncalibrated = (await drawn())[0].lanes[0].image?.colourName ?? '';
+        const own = keys.filter({ hasText: uncalibrated });
+        await expect(own).toHaveCount(1);
+        const otherBefore = (await drawn())[1].lanes[0].image?.colour;
+        await own.click();
+        await expect(pop).toBeVisible();
+        await expect(page.locator('#entry-tiles-range-popover')).toContainText(uncalibrated);
         await apply('-90', '-30');
-        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].image?.colour), { message: 'Rule: a colour range typed once holds for every tile. Fix: tilePanel.ts openRange()' }).toEqual([[-90, -30], [-90, -30], [-90, -30]]);
+        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].image?.colour), { message: 'Rule: a colour range typed holds for every tile of its level and for no other level (R1). Fix: tilePanel.ts colourTyped / openRange()' }).toEqual([[-90, -30], otherBefore, [-90, -30]]);
 
         // Automatic again.
-        await page.locator('[data-tiles-key]').click();
+        await keys.filter({ hasText: uncalibrated }).click();
         await page.locator('#entry-tiles-range-auto').click();
         await expect.poll(async () => (await drawn()).map(seen => JSON.stringify(seen.lanes[0].image?.colour))).not.toContain('[-90,-30]');
     } finally {

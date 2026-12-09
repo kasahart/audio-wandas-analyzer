@@ -214,11 +214,11 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
  * gives one (the VS Code version's is the panel's resource address). `asked` lists the recordings it asked the
  * backend for, in order; a `held` file's request is answered only after `release()`; `stop` ends it.
  */
-export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string) => boolean }): { asked: string[]; release(): void; stop(): Promise<void> } {
+export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string) => boolean; calibration?: (file: string) => unknown }): { asked: string[]; release(): void; stop(): Promise<void> } {
     const asked: string[] = [];
     const host = new TileHost({
         backend: { requestTileAnswers: ((filePath: string, payload: Record<string, unknown>) => { asked.push(filePath); return backend.request({ cmd: 'tile-answers', filePath, ...Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)) }); }) as never },
-        files: () => of.files, calibration: () => undefined, stftOptions: () => undefined, words: () => ({ notListed: of.notListed }),
+        files: () => of.files, calibration: file => of.calibration?.(file) as never, stftOptions: () => undefined, words: () => ({ notListed: of.notListed }),
     });
     let seen = 0;
     let stopped = false;

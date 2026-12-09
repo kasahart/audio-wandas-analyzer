@@ -16,7 +16,7 @@ import type { FigureInspection } from '../figure/index';
 import { createTileFigure, type TileFigure } from '../screens/tileFigure';
 import { exactFieldText, stepText } from '../shell/numberText';
 import { installRangePopover } from '../shell/rangePopover';
-import type { FigureView } from '../figure/index';
+import type { FigureTypedAxis, FigureView } from '../figure/index';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 
 /**
@@ -51,11 +51,21 @@ export function longestOf(tiles: readonly TileRow[]): number | null {
     return longest;
 }
 
+/** Ends typed with a blank one: the blank end is the screen's automatic one, so every tile ends at one place (R4). */
+export function filledEnds(typed: TileEnds, auto: TileEnds): TileEnds {
+    if (!typed) return auto;
+    return [typed[0] ?? auto?.[0] ?? null, typed[1] ?? auto?.[1] ?? null];
+}
+
 /** The time range every tile is drawn over: one typed for all, else from 0 to the longest recording's end (fit together), else none (each its own). */
 export function tileAcross(fit: TileFit, typed: TileEnds, longest: number | null): TileEnds {
-    if (typed) return typed;
-    return fit === 'together' && longest !== null ? [0, longest] : null;
+    const whole: TileEnds = longest !== null ? [0, longest] : null;
+    if (typed) return filledEnds(typed, whole);
+    return fit === 'together' ? whole : null;
 }
+
+/** Whether ends lie in order (an end left automatic is in order). */
+export const inOrder = (ends: TileEnds): boolean => !ends || ends[0] === null || ends[1] === null || ends[1] > ends[0];
 
 /** Ends of a view as typed for all (null where both ends are automatic). */
 const endsOf = (ends: ReadonlyArray<number | null> | undefined): TileEnds => (ends && ends.some(end => end !== null) ? [ends[0] ?? null, ends[1] ?? null] : null);
@@ -183,6 +193,8 @@ export interface TilePanel {
     rowsChanged(): void;
     /** What the pictures are made from changed (a calibration, the STFT settings, a file written again, the frequency scale): they are asked for again. */
     refresh(): void;
+    /** Another folder: the ranges typed and the time fit are this folder's, and go with it. */
+    forget(): void;
     isOpen(): boolean;
     /** How many tiles a row holds while the view is open; null while the table is shown. */
     columns(): number | null;
@@ -221,6 +233,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const groups = screen.querySelector<HTMLElement>('[data-tiles-groups]');
     const chainBox = screen.querySelector<HTMLElement>('[data-tiles-chain]');
     const rangeBox = screen.querySelector<HTMLElement>('[data-tiles-ranges]');
+    const popoverWords = rangePopoverStrings(strings);
+    const popoverRoot = (): HTMLElement | null => document.getElementById('entry-tiles-range-popover');
     const popover = installRangePopover(document, {
         rootId: 'entry-tiles-range-popover', badgeId: 'entry-tiles-range-badge', idPrefix: 'entry-tiles-range', strings: rangePopoverStrings(strings),
         position: (clientX, clientY, width, height, viewportWidth, viewportHeight) => ({ left: Math.max(4, Math.min(clientX, viewportWidth - width - 4)), top: Math.max(4, Math.min(clientY, viewportHeight - height - 4)) }),
@@ -270,26 +284,39 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** The tiles on screen: each its element and, once its picture is kept, its Figure. */
     const shown = new Map<string, { row: TileRow; index: number; at: string; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
     /** The colour ranges written above the tiles: one for each level the tiles on screen are in. */
-    let colours: Array<{ name: string; low: string; high: string }> = [];
+    let colours: Array<{ name: string; low: string; high: string; level: string }> = [];
     /** How recordings of other lengths lie in time, and the ranges typed for all tiles (time, frequency, colour). */
     let fit: TileFit = 'together';
-    const typed: { x: TileEnds; y: TileEnds; colour: TileEnds } = { x: null, y: null, colour: null };
-    const across = (): TileEnds => tileAcross(fit, typed.x, longestOf(tiles) ?? longestKept());
+    const typed: { x: TileEnds; y: TileEnds } = { x: null, y: null };
+    /** Colour ranges typed, one for each level (levels that do not compare, R1, never share one). */
+    const colourTyped = new Map<string, TileEnds>();
+    /** The longest recording of the tiles: from the table's lengths and from the pictures kept, whichever is longer. */
+    const longest = (): number | null => { const known = [longestOf(tiles), longestKept()].filter((found): found is number => found !== null); return known.length ? Math.max(...known) : null; };
+    const across = (): TileEnds => tileAcross(fit, typed.x, longest());
     /** The longest recording of the tiles whose pictures are kept (where the table knows no lengths). */
     const longestKept = (): number | null => {
         let longest: number | null = null;
         for (const tile of shown.values()) { const value = kept.value(of(tile.row)); if (value && (longest === null || value.durationSeconds > longest)) longest = value.durationSeconds; }
         return longest;
     };
-    const rangesKey = (): string => JSON.stringify([across(), typed.y, typed.colour]);
+    const rangesKey = (): string => JSON.stringify([across(), typed.y, [...colourTyped]]);
     /** A range set on one tile (its frequency axis's field, a drag, a double click that resets) is the screen's: every tile is drawn with it. */
-    const viewed = (view: FigureView): void => {
+    const viewed = (view: FigureView, level: string | null, axis?: FigureTypedAxis): void => {
         const lane = view.lanes?.find(item => item.lane === 'tile');
-        typed.x = endsOf(view.x);
-        typed.y = endsOf(lane?.y);
-        typed.colour = endsOf(lane?.colour);
-        // Ends typed across hold for all tiles: their fit is together from then on.
-        if (typed.x) fit = 'together';
+        const same = (a: TileEnds, b: TileEnds): boolean => JSON.stringify(a) === JSON.stringify(b);
+        // A tile's Figure hands back every axis of its view: an axis is the person's only where it was typed, or
+        // where it differs from what the screen drew it with (else an automatic range would be held as typed).
+        const x = endsOf(view.x), y = endsOf(lane?.y), colour = endsOf(lane?.colour);
+        const changed = (which: 'x' | 'y' | 'colour', now: TileEnds, drawnWith: TileEnds): boolean => (axis ? axis.axis === which : !same(now, drawnWith));
+        // (An end the tile's own axis left open is the screen's automatic one; ends out of order change nothing.)
+        if (changed('x', x, across()) && inOrder(tileAcross('together', x, longest()))) {
+            typed.x = x;
+            // Ends typed across hold for all tiles: their fit is together from then on.
+            if (x) fit = 'together';
+        }
+        if (changed('y', y, frequency()) && inOrder(filledEnds(y, frequencyAuto()))) typed.y = y;
+        // A colour range set on one tile holds for the tiles of its level only.
+        if (level !== null && changed('colour', colour, colourTyped.get(level) ?? null)) { if (colour) colourTyped.set(level, colour); else colourTyped.delete(level); }
         draw();
     };
 
@@ -331,8 +358,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * their pictures. Recordings of other sample rates end elsewhere; only a row's first tile has an axis, so every
      * tile is drawn over this one range and a tone lies at one height in all of them (R4).
      */
-    const frequency = (): readonly [number | null, number | null] | null => {
-        if (typed.y) return typed.y;
+    const frequency = (): TileEnds => filledEnds(typed.y, frequencyAuto());
+    /** The widest frequency range of the tiles on screen (what the axis is without a typed range). */
+    const frequencyAuto = (): TileEnds => {
         const limits = [...shown.values()].flatMap(tile => {
             const found = tile.picture === 'lost' ? undefined : kept.value(of(tile.row));
             return found?.frequencyLowHz !== undefined && found.frequencyHighHz !== undefined ? [[found.frequencyLowHz, found.frequencyHighHz] as const] : [];
@@ -340,16 +368,19 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         return limits.length ? [Math.min(...limits.map(found => found[0])), Math.max(...limits.map(found => found[1]))] : null;
     };
 
+    /** The level a tile's picture is in: tiles of one level share a colour range, others never (R1). */
+    const levelOf = (value: TileAnswersResult): string => JSON.stringify([value.level, value.unit, value.calibrated]);
+    const tileLevel = (row: TileRow): string | null => { const value = kept.value(of(row)); return value ? levelOf(value) : null; };
     /**
-     * Writes what the tiles' colours mean, once for all tiles (R4): the quantity with its unit and reference, and both
-     * ends of the range, as the drawn pictures say them (a tile has no colour bar of its own). Recordings whose levels
-     * do not compare have a range each, so each is written.
+     * The first drawn tile's ranges as its Figure drew them (of the level asked, where one is): what the range buttons
+     * say and their fields show.
      */
-    /** The first drawn tile's ranges as its Figure drew them: what the range buttons say and their fields show. */
-    const drawnRanges = (): { x: [number, number]; y: [number, number]; colour: [number, number] | null; names: { x: string; y: string; colour: string } } | null => {
+    const drawnRanges = (level: string | null = null): { x: [number, number]; y: [number, number]; colour: [number, number] | null; names: { x: string; y: string; colour: string }; level: string | null } | null => {
         for (const tile of shown.values()) {
             const lane = tile.figure?.inspect().lanes[0];
-            if (lane?.range) return { x: lane.range.x, y: lane.range.y, colour: lane.image ? lane.image.colour : null, names: { ...lane.axisNames, colour: lane.image?.colourName ?? '' } };
+            const its = tileLevel(tile.row);
+            if (level !== null && its !== level) continue;
+            if (lane?.range) return { x: lane.range.x, y: lane.range.y, colour: lane.image ? lane.image.colour : null, names: { ...lane.axisNames, colour: lane.image?.colourName ?? '' }, level: its };
         }
         return null;
     };
@@ -359,24 +390,40 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const ranges = open ? drawnRanges() : null;
         rangeBox.hidden = !ranges;
         if (!ranges) return;
-        const fill = (text: string, ends: [number, number]): string => text.replace(/\{(low|high)\}/g, (_, end: string) => stepText(end === 'low' ? ends[0] : ends[1], 0.01));
+        // Written as finely as the range needs, so a narrow one keeps two ends (at most 0.01 of the unit's steps).
+        const fill = (text: string, ends: [number, number]): string => {
+            const step = Math.min(0.01, 10 ** Math.floor(Math.log10(Math.max(Math.abs(ends[1] - ends[0]), 1e-9) / 100)));
+            return text.replace(/\{(low|high)\}/g, (_, end: string) => stepText(end === 'low' ? ends[0] : ends[1], step));
+        };
         for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) {
-            const text = button.dataset.axis === 'x' ? fill(strings.tilesRangeTime, ranges.x) : fill(strings.tilesRangeFrequency, ranges.y);
+            // Each over its own length, no time is the screen's: the button says so (not the first tile's length).
+            const text = button.dataset.axis === 'x'
+                ? (fit === 'own' && !typed.x ? strings.tilesRangeTimeOwn : fill(strings.tilesRangeTime, ranges.x))
+                : fill(strings.tilesRangeFrequency, ranges.y);
             if (button.textContent !== text) button.textContent = text;
         }
     };
 
-    const fitNote = (): string => (fit === 'together'
-        ? strings.tilesFitTogetherNote.replace('{s}', () => stepText(longestOf(tiles) ?? longestKept() ?? 0, 0.01))
-        : strings.tilesFitOwnNote);
+    const fitNote = (): string => (fit === 'own'
+        ? strings.tilesFitOwnNote
+        : typed.x ? strings.tilesFitTypedNote : strings.tilesFitTogetherNote.replace('{s}', () => stepText(longest() ?? 0, 0.01)));
+    /** The button that opened the range field: the focus goes back to it when the field closes. */
+    let opener: HTMLElement | null = null;
     /** Opens the range field of the tiles' time, frequency or colour axis: what is applied there holds for every tile. */
-    const openRange = (axis: 'x' | 'y' | 'colour', at: { clientX: number; clientY: number }): void => {
-        const ranges = drawnRanges();
+    const openRange = (axis: 'x' | 'y' | 'colour', at: { clientX: number; clientY: number }, level: string | null = null): void => {
+        const ranges = drawnRanges(axis === 'colour' ? level : null);
         if (!ranges) return;
         const ends = axis === 'x' ? ranges.x : axis === 'y' ? ranges.y : ranges.colour;
         if (!ends) return;
+        const colourLevel = ranges.level;
+        // The whole each axis has on this screen: from 0 to the longest recording, the widest frequency range.
+        const whole = (): TileEnds => (axis === 'x' ? tileAcross('together', null, longest()) : axis === 'y' ? frequencyAuto() : null);
+        const set = (next: TileEnds): void => {
+            if (axis === 'colour') { if (colourLevel !== null) { if (next) colourTyped.set(colourLevel, next); else colourTyped.delete(colourLevel); } } else typed[axis] = next;
+        };
         // The field is named as the tiles' Figure names that axis (R4).
         const mapping = { label: ranges.names[axis] };
+        const shownText = [exactFieldText(ends[0]), exactFieldText(ends[1])];
         popover.open({
             axisLabel: mapping.label,
             horizontal: axis === 'x',
@@ -384,40 +431,59 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             max: exactFieldText(ends[1]),
             clientX: at.clientX, clientY: at.clientY,
             apply(min, max) {
-                // An end applied as shown keeps its place (the field's number is the drawn end, R9).
-                const set: TileEnds = min === null && max === null ? null : [min, max];
-                typed[axis] = set;
-                if (axis === 'x' && set) fit = 'together';
+                // Applied as shown, nothing changes (R9): an automatic range stays automatic, a fit stays.
+                if (min !== null && max !== null && exactFieldText(min) === shownText[0] && exactFieldText(max) === shownText[1]) return;
+                const next: TileEnds = min === null && max === null ? null : [min, max];
+                // A blank end is the screen's own end (every tile ends there); ends outside the screen's whole are refused.
+                const bounds = whole();
+                const filled = filledEnds(next, bounds);
+                if (!inOrder(filled)) return popoverWords.invalid;
+                if (bounds && filled && ((filled[0] !== null && bounds[0] !== null && filled[0] < bounds[0]) || (filled[1] !== null && bounds[1] !== null && filled[1] > bounds[1]))) return popoverWords.outside;
+                set(next);
+                if (axis === 'x' && next) fit = 'together';
                 draw();
+                return undefined;
             },
-            auto() { typed[axis] = null; draw(); },
+            auto() { set(null); draw(); },
+            closed() {
+                // The focus goes back to the button that opened the field (where it is still on the page).
+                const now = document.activeElement;
+                if (opener?.isConnected && (!now || now === document.body || popoverRoot()?.contains(now))) opener.focus();
+            },
             ...(axis === 'x' ? {
                 choices: {
                     title: strings.tilesFit,
                     options: [{ id: 'together', label: strings.tilesFitTogether }, { id: 'own', label: strings.tilesFitOwn }],
                     chosen: fit, note: fitNote(),
                     choose: (id: string) => {
-                        // Every button can be pressed: the one chosen already says so.
-                        if (id === fit) return { chosen: fit, note: strings.tilesFitAlready.replace('{note}', () => fitNote()) };
+                        const fields = (): { min: string; max: string } => { const drawnAcross = across(); return { min: drawnAcross?.[0] != null ? exactFieldText(drawnAcross[0]) : '', max: drawnAcross?.[1] != null ? exactFieldText(drawnAcross[1]) : '' }; };
+                        // Every button can be pressed: the one chosen already says so. Same for all, pressed under a
+                        // typed range, takes the typed range off (from 0 to the longest recording again).
+                        if (id === fit && !(id === 'together' && typed.x)) return { chosen: fit, note: strings.tilesFitAlready.replace('{note}', () => fitNote()) };
                         fit = id === 'own' ? 'own' : 'together';
-                        // Each over its own length: no range typed across holds any more.
-                        if (fit === 'own') typed.x = null;
+                        // No range typed across holds any more.
+                        typed.x = null;
                         draw();
-                        return { chosen: fit, note: fitNote() };
+                        return { chosen: fit, note: fitNote(), ...fields() };
                     },
                 },
             } : {}),
         });
     };
 
+    /**
+     * Writes what the tiles' colours mean, once for all tiles (R4): the quantity with its unit and reference, and both
+     * ends of the range, as the drawn pictures say them (a tile has no colour bar of its own). Recordings whose levels
+     * do not compare have a range each, so each is written.
+     */
     const writeColours = (): void => {
         writeRanges();
-        const found = new Map<string, { name: string; low: string; high: string }>();
+        const found = new Map<string, { name: string; low: string; high: string; level: string }>();
         if (open) {
             for (const tile of shown.values()) {
                 const image = tile.figure?.inspect().lanes[0]?.image;
                 if (!image) continue;
-                const said = { name: image.colourName, low: stepText(image.colour[0], 0.1), high: stepText(image.colour[1], 0.1) };
+                const said = { name: image.colourName, low: stepText(image.colour[0], 0.1), high: stepText(image.colour[1], 0.1), level: tileLevel(tile.row) ?? '' };
                 found.set(`${said.name}\n${said.low}\n${said.high}`, said);
             }
         }
@@ -428,6 +494,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         colourKey.replaceChildren(...colours.map(said => {
             const item = document.createElement('span');
             item.className = 'entry-tiles-key-item';
+            // A press on this level's range opens its own field (R1).
+            item.dataset.level = said.level;
             const part = (className: string, text: string): HTMLElement => { const made = document.createElement('span'); made.className = className; made.textContent = text; return made; };
             item.append(part('entry-tiles-key-end', said.low), part('entry-tiles-key-bar', ''), part('entry-tiles-key-end', said.high), part('entry-tiles-key-name', said.name));
             return item;
@@ -491,11 +559,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 // picture that is let go again before it was ever drawn).
                 drawn: keptDrawn => { if (keptDrawn) { const now = shown.get(tileKey); if (now) now.lost = false; } writeColours(); },
                 lost: () => lostPicture(tileKey),
-                viewed,
+                viewed: (view, typedAxis) => { const now = shown.get(tileKey); viewed(view, now ? tileLevel(now.row) : null, typedAxis); },
             });
             tile.picture = drawing;
             // The colour's own extent is named by the picture; the others' share the range with it.
-            tile.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: shared.filter(other => other.key !== value.imageExtent), frequency: up, across: time, colour: typed.colour });
+            tile.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: shared.filter(other => other.key !== value.imageExtent), frequency: up, across: time, colour: colourTyped.get(levelOf(value)) ?? null });
         }
         writeColours();
     };
@@ -641,6 +709,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const read = (): void => {
         const now = deps.rows();
         tiles = now.tiles;
+        // No tile left (all filtered out or excluded): the range field has nothing to act on.
+        if (!tiles.length) popover.close();
         // The recording playing is no longer among the tiles (excluded, filtered out): its sound stops. Still there
         // under another row (its first listed channel changed), it plays on, as that tile.
         if (playingKey !== null && !tiles.some(row => row.key === playingKey)) {
@@ -794,7 +864,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const setOpen = (next: boolean): void => {
         if (open === next) return;
         open = next;
-        if (!open) stopSound();
+        if (!open) { stopSound(); popover.close(); }
         tableButton.setAttribute('aria-pressed', String(!open));
         tilesButton.setAttribute('aria-pressed', String(open));
         screen.classList.toggle('is-tiles', open);
@@ -811,7 +881,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (action === 'entry-view-table') { setOpen(false); return; }
         if (!open) return;
         // The trend view covers the tiles (and the ▶ that stops them): their sound stops.
-        if (action === 'entry-trend') { stopSound(); return; }
+        if (action === 'entry-trend') { stopSound(); popover.close(); return; }
         // Another size, or rows by group: every tile lies elsewhere; the picked one stays on screen.
         const again = (): void => { clear(); read(); following = picked === null ? null : tiles.findIndex(row => row.key === picked); place(); };
         if (action === 'entry-tiles-size') {
@@ -824,7 +894,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (action === 'entry-tiles-range') {
             const axis = target?.closest<HTMLElement>('[data-axis]')?.dataset.axis;
             const at = event as MouseEvent;
-            if (axis === 'x' || axis === 'y' || axis === 'colour') openRange(axis, { clientX: at.clientX, clientY: at.clientY });
+            const level = target?.closest<HTMLElement>('[data-level]')?.dataset.level ?? null;
+            opener = target?.closest<HTMLElement>('[data-action]') ?? null;
+            // Pressed from the keys (Enter, Space), a click has no place: the field opens under the button.
+            const rect = opener?.getBoundingClientRect();
+            const place = at.detail === 0 && rect ? { clientX: rect.left, clientY: rect.bottom + 4 } : { clientX: at.clientX, clientY: at.clientY };
+            if (axis === 'x' || axis === 'y' || axis === 'colour') openRange(axis, place, level || null);
         }
     };
     /** A press on a tile picks it (before the Figure's own gestures: a press on the picture picks too). */
@@ -874,6 +949,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (!open) return;
             askMore();
             draw();
+        },
+        forget() {
+            popover.close();
+            typed.x = null;
+            typed.y = null;
+            colourTyped.clear();
+            fit = 'together';
+            if (open) draw();
         },
         isOpen: () => open,
         play(filePath) {

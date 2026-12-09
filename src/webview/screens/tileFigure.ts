@@ -5,7 +5,7 @@
  * tile of a row). Tiles share one colour range by naming each other's extents (the spec's `scaleWith`).
  */
 import type { FigureAnswers } from '../answers/figureRequests';
-import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureTypedAxis, type FigureView, type FigureWords } from '../figure/index';
 
 /** What a tile draws: its kept picture, whether it is calibrated, the extents its colour range is shared with, and the frequency range it is shown over. */
 export interface TilePicture {
@@ -23,7 +23,7 @@ export interface TilePicture {
      * length, or a range typed for all); null: the tile's own whole length.
      */
     across?: readonly [number | null, number | null] | null;
-    /** A colour range typed for all tiles (its level's unit); null: the shared automatic one. */
+    /** A colour range typed for the tiles of this tile's level (its unit and reference); null: the shared automatic one. */
     colour?: readonly [number | null, number | null] | null;
 }
 
@@ -65,7 +65,7 @@ export interface TileFigureDeps {
      * A range was set on this tile (its frequency axis's range field, a drag, a double click that resets): the
      * screen's ranges are for all tiles, so the screen takes it and draws every tile with it.
      */
-    viewed?(view: FigureView): void;
+    viewed?(view: FigureView, typed?: FigureTypedAxis): void;
 }
 
 export interface TileFigure {
@@ -88,7 +88,7 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
         leaveForgets: true,
     });
     let showing: string | null = null;
-    figure.on('view', view => deps.viewed?.(view));
+    figure.on('view', (view, typed) => deps.viewed?.(view, typed));
     figure.on('picture', members => {
         // A picture the service let go (its store's room went to newer ones) is counted out with that reason.
         const gone = members?.shown.excluded.some(item => item.key === showing && (item.reason === 'evicted' || item.reason === 'version'));

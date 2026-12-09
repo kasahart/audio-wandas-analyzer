@@ -51,7 +51,9 @@ export interface RangePopoverRequest {
      * stays open, the chosen button shows pressed, and `note` (what is drawn now) is written under it. Every button
      * can be pressed, the chosen one too (`choose` then says so in its note).
      */
-    choices?: { title: string; options: ReadonlyArray<{ id: string; label: string }>; chosen: string; note: string; choose(id: string): { chosen: string; note: string } };
+    choices?: { title: string; options: ReadonlyArray<{ id: string; label: string }>; chosen: string; note: string; choose(id: string): { chosen: string; note: string; min?: string; max?: string } };
+    /** Told when the popover closes (Apply, Auto, ×, Esc or a press outside): the opener can take the focus back. */
+    closed?(): void;
 }
 
 export interface RangePopover {
@@ -217,9 +219,11 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     doc.body.appendChild(pop);
 
     function close(): void {
+        const was = active;
         pop.style.display = 'none';
         error.textContent = '';
         active = null;
+        was?.closed?.();
     }
     function parse(input: HTMLInputElement): number | null | undefined {
         const text = input.value.trim();
@@ -247,9 +251,12 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     const removeKeys = keyWindow ? keyRouterFor(keyWindow).add({
         layer: 'popover',
         keydown(event) {
-            if (event.key !== 'Escape' || pop.style.display === 'none') return false;
-            close();
-            return true;
+            if (pop.style.display === 'none') return false;
+            if (event.key === 'Escape') { close(); return true; }
+            // A key on one of the popover's buttons (Space, Enter) is the button's own: it goes to no table, plot
+            // or playback behind. Its fields keep theirs (Enter applies, from their own listener).
+            const target = event.target as Element | null;
+            return !!target && pop.contains(target) && !target.closest('input, textarea, select');
         },
     }) : () => undefined;
     const pressOutside = (event: MouseEvent): void => {
@@ -271,6 +278,8 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             scaleRow.style.display = request.scale ? 'flex' : 'none';
             choiceBox.style.display = request.choices ? 'flex' : 'none';
             choiceRow.replaceChildren();
+            choiceRow.removeAttribute('aria-label');
+            choiceNote.textContent = '';
             if (request.choices) {
                 const choices = request.choices;
                 const caption = doc.createElement('span');
@@ -284,7 +293,14 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
                     element.className = 'tb-btn';
                     element.dataset['choice'] = option.id;
                     element.textContent = option.label;
-                    element.addEventListener('click', () => { const now = choices.choose(option.id); showChoices(now.chosen, now.note); });
+                    element.addEventListener('click', () => {
+                        const now = choices.choose(option.id);
+                        // The fields say the range the choice draws, so an Apply after it applies what is shown (R9).
+                        if (now.min !== undefined) minInput.value = now.min;
+                        if (now.max !== undefined) maxInput.value = now.max;
+                        error.textContent = '';
+                        showChoices(now.chosen, now.note);
+                    });
                     choiceRow.appendChild(element);
                 }
                 showChoices(choices.chosen, choices.note);

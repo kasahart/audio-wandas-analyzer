@@ -781,6 +781,7 @@ export interface UiStrings {
     tilesCannotPlay: string;
     /** The tiles' time range, a button above them (`{low}`, `{high}`: seconds). */
     tilesRangeTime: string;
+    tilesRangeTimeOwn: string;
     /** The tiles' frequency range, a button above them (`{low}`, `{high}`: Hz). */
     tilesRangeFrequency: string;
     /** The colour key above the tiles, as a button: it opens the colours' range. */
@@ -792,6 +793,7 @@ export interface UiStrings {
     /** `{s}`: the longest recording's length in seconds. */
     tilesFitTogetherNote: string;
     tilesFitOwnNote: string;
+    tilesFitTypedNote: string;
     /** The fit pressed again: `{note}` is what is drawn. */
     tilesFitAlready: string;
     tileWaiting: string;
@@ -1736,6 +1738,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesPlaying: 'Playing',
         tilesCannotPlay: '{name} cannot be played here',
         tilesRangeTime: 'Time {low}–{high} s',
+        tilesRangeTimeOwn: 'Time: each its own',
         tilesRangeFrequency: 'Frequency {low}–{high} Hz',
         tilesRangeColour: 'Colour range of all tiles',
         tilesFit: 'Recordings of other lengths',
@@ -1743,6 +1746,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesFitOwn: 'Each its own',
         tilesFitTogetherNote: 'Every tile from 0 to the longest recording ({s} s); a shorter one ends where it ends.',
         tilesFitOwnNote: 'Each tile over its own whole length (each its own time scale).',
+        tilesFitTypedNote: 'Every tile over the range typed. Same for all takes it off (from 0 to the longest recording).',
         tilesFitAlready: 'Already so: {note}',
         tileWaiting: '…',
         tileTooShort: 'Too short for a spectrogram',
@@ -2679,6 +2683,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesPlaying: '再生中',
         tilesCannotPlay: '{name} はここでは再生できません',
         tilesRangeTime: '時間 {low}–{high} s',
+        tilesRangeTimeOwn: '時間 タイルごと',
         tilesRangeFrequency: '周波数 {low}–{high} Hz',
         tilesRangeColour: '全タイルの色の範囲',
         tilesFit: '長さの違う録音',
@@ -2686,6 +2691,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesFitOwn: 'タイルごと',
         tilesFitTogetherNote: 'すべてのタイルを 0 から最も長い録音（{s} 秒）まで表示します。短い録音は途中で終わります。',
         tilesFitOwnNote: 'タイルごとに全長を表示します（時間の縮尺はタイルごと）。',
+        tilesFitTypedNote: 'すべてのタイルを入力した範囲で表示しています。「そろえる」で入力を外します（0 からいちばん長い録音まで）。',
         tilesFitAlready: 'すでにこの表示です: {note}',
         tileWaiting: '…',
         tileTooShort: '短すぎてスペクトログラムを作れません',
