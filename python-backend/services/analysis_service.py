@@ -765,9 +765,11 @@ class AnalysisService:
                 kept = self._stored_tile(store, file_path, asked, channel, scale, source_version)
                 if kept is not None:
                     return kept
-            answers = self._made_tile(file_path, channel, scale, stft_options, calibration_profile, source_version)
+            answers, cached = self._made_tile(
+                file_path, channel, scale, stft_options, calibration_profile, source_version
+            )
             if store is not None:
-                self._keep_tile(store, answers, asked, scale)
+                self._keep_tile(store, answers, cached, asked, scale)
             return answers
         finally:
             if store is not None:
@@ -796,7 +798,10 @@ class AnalysisService:
         if isinstance(key, str):
             if picture is None:
                 return None
-            if not STORE.has(key):
+            if STORE.has(key):
+                # Read, so the store keeps it as one of the latest it was asked for.
+                STORE.get(key)
+            else:
                 STORE.put(key, picture)
             if not STORE.has(key):
                 # Over the store's budget: made afresh, as a picture the store refuses always is.
@@ -808,17 +813,18 @@ class AnalysisService:
             del answers["imageExtent"]
         return answers
 
-    def _keep_tile(self, store: TileStore, answers: TileAnswersResult, asked: str, scale: XScale) -> None:
-        """Keeps a tile made in the folder's file of pictures: with its picture, or a recording too short for one."""
+    def _keep_tile(
+        self, store: TileStore, answers: TileAnswersResult, cached: CachedAnalysis, asked: str, scale: XScale
+    ) -> None:
+        """Keeps a tile made in the folder's file of pictures (from ``cached``, the read of the recording it was made
+        from): with its picture and extent, or a recording too short for one. A tile the figure service could not
+        keep whole is not kept on disk either: it is made again when asked."""
         from services.answer_store import STORE
         from services.tracks_answers import ImageData
 
-        cached = self.engine.get_file(answers["filePath"])
-        if cached.version != answers["sourceVersion"]:
-            return
         key = answers.get("image")
         picture = STORE.get(key) if isinstance(key, str) else None
-        if key is not None and not isinstance(picture, ImageData):
+        if key is not None and (not isinstance(picture, ImageData) or "imageExtent" not in answers):
             return
         if key is None and "noLevels" not in answers:
             return
@@ -833,7 +839,8 @@ class AnalysisService:
         stft_options: Mapping[str, object] | None,
         calibration_profile: object,
         source_version: object,
-    ) -> TileAnswersResult:
+    ) -> tuple[TileAnswersResult, CachedAnalysis]:
+        """The tile made from the recording, and the read of the recording it was made from."""
         from services.analysis_engine import compute_spectrogram
         from services.analyzer import spectrogram_frame_centers
         from services.answer_store import STORE
@@ -866,7 +873,7 @@ class AnalysisService:
         if count < n_fft // 2:
             # SciPy's padded STFT needs at least half a window of samples (as a Tracks row's: ``get_spectrogram``).
             answers["noLevels"] = "too-short"
-            return answers
+            return answers, cached
         of = ("whole", n_fft, hop, window)
         key = tile_image_key(cached.input_id, resolved.signature, channel, of, scale)
         extent_key = tile_image_extent_key(cached.input_id, resolved.signature, channel, of)
@@ -885,7 +892,7 @@ class AnalysisService:
             answers["frequencyHighHz"] = float(picture.y_limits[1])
         if extent_kept(extent_key):
             answers["imageExtent"] = extent_key
-        return answers
+        return answers, cached
 
     def region_peak(self, sources: Sequence[Mapping[str, object]]) -> RegionPeakResult:
         """The largest |sample| of the channels named over each one's stretch (the file's 0..1, both ends in): one

@@ -7,7 +7,8 @@ picture made by ``AnalysisService.tile_answers`` and its answer, as they were ma
 
 A row is one recording's channel on one frequency axis (log or linear): the version of the file it was made from
 (``source``: the path and ``file_version``, as the engine names a read of the file) and the settings it was asked
-with (``asked``: the STFT settings and the calibration given) say whether it is still the answer. A row of another
+with (``asked``: the STFT settings and the calibration given, and the code that made it: an update that changes
+how a picture is made makes it again) say whether it is still the answer. A row of another
 version or other settings is replaced by the next picture made, so the file holds at most one picture a recording,
 channel and axis.
 
@@ -17,6 +18,9 @@ be read or written makes the tile without it (``TileStore.open`` answers None).
 
 from __future__ import annotations
 
+import contextlib
+import functools
+import hashlib
 import io
 import json
 import logging
@@ -34,6 +38,7 @@ from services.tracks_answers import ImageData, XScale, answer_key
 LOG = logging.getLogger(__name__)
 
 #: Bump when a row's columns, its answer's JSON or its picture's arrays change: a file of another version is emptied.
+#: (A change of how a picture is made needs no bump: a row's ``asked`` names the code that made it, ``maker``.)
 SCHEMA_VERSION = 1
 
 
@@ -44,9 +49,41 @@ def source_of(file_path: str | Path) -> tuple[str, str]:
     return str(path), json.dumps([str(path), *file_version(path.stat())])
 
 
+#: The code a tile's picture is made by (beside wandas): a picture made by another version of any of them is made
+#: again. Its thinning, its floor and level extent, the STFT settings it resolves, the levels' constants.
+_MAKERS = (
+    "services/tile_answers.py",
+    "services/tracks_answers.py",
+    "services/analyzer.py",
+    "services/analysis_engine.py",
+    "frames/stage_view.py",
+    "frames/analysis_spec.py",
+)
+
+
+@functools.cache
+def maker() -> str:
+    """Which code made a picture: wandas' version and the bytes of the backend's files that make it. An update of
+    either makes every kept picture again (a row's ``asked`` carries it), so no picture of an older rule is shown."""
+    import wandas as wd
+
+    digest = hashlib.sha256(str(wd.__version__).encode())
+    root = Path(__file__).resolve().parents[1]
+    for name in _MAKERS:
+        digest.update(name.encode())
+        digest.update((root / name).read_bytes())
+    return digest.hexdigest()
+
+
 def asked_of(stft_options: Mapping[str, object] | None, calibration_profile: object) -> str:
-    """The settings a picture was asked with, as one key: the STFT settings and the calibration as given."""
-    return answer_key("tile-asked", dict(stft_options) if stft_options else None, calibration_profile or None)
+    """The settings a picture was asked with, as one key: the STFT settings and the calibration as given, and the
+    code it is made by (``maker``)."""
+    return answer_key(
+        "tile-asked",
+        dict(stft_options) if stft_options else None,
+        None if calibration_profile is None else calibration_profile,
+        maker(),
+    )
 
 
 def _picture_bytes(picture: ImageData) -> bytes:
@@ -89,35 +126,54 @@ class TileStore:
     """One folder's tile pictures in one SQLite file."""
 
     def __init__(self, file: str | Path) -> None:
-        self._db = sqlite3.connect(str(file), timeout=5.0)
-        self._db.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS tiles (
-                path TEXT NOT NULL, channel INTEGER NOT NULL, scale TEXT NOT NULL,
-                source TEXT NOT NULL, asked TEXT NOT NULL, answer TEXT NOT NULL, picture BLOB,
-                made REAL NOT NULL,
-                PRIMARY KEY (path, channel, scale)
-            );
-            """
-        )
-        found = self._db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
-        if found is None or found[0] != str(SCHEMA_VERSION):
-            # Pictures can be made again: a file of another version is emptied rather than read.
-            self._db.execute("DELETE FROM tiles")
-            self._db.execute("INSERT OR REPLACE INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
-            self._db.commit()
+        # Several of the backend's threads (a tile each) and another window's backend may open the file at once.
+        self._db = sqlite3.connect(str(file), timeout=30.0, isolation_level=None)
+        try:
+            # Readers do not wait for a writer (a picture a few hundred kB), nor a writer for readers.
+            with contextlib.suppress(sqlite3.OperationalError):
+                self._db.execute("PRAGMA journal_mode=WAL")
+            # One opener at a time looks at the version and empties the file: a picture another opener has just
+            # written is never taken for one of another version.
+            self._db.execute("BEGIN IMMEDIATE")
+            self._db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS tiles ("
+                " path TEXT NOT NULL, channel INTEGER NOT NULL, scale TEXT NOT NULL,"
+                " source TEXT NOT NULL, asked TEXT NOT NULL, answer TEXT NOT NULL, picture BLOB, made REAL NOT NULL,"
+                " PRIMARY KEY (path, channel, scale))"
+            )
+            found = self._db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
+            if found is None or found[0] != str(SCHEMA_VERSION):
+                # Pictures can be made again: a file of another version is emptied rather than read.
+                self._db.execute("DELETE FROM tiles")
+                self._db.execute("INSERT OR REPLACE INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
+            self._db.execute("COMMIT")
+        except BaseException:
+            self._db.close()
+            raise
 
     @classmethod
     def open(cls, file: str | Path | None) -> TileStore | None:
-        """The store in ``file``, or None (no file named, or one that cannot be opened): the tile is made without."""
+        """The store in ``file``, or None (no file named, or one that cannot be opened): the tile is made without.
+
+        A file that is not a database (damaged) holds nothing worth keeping: it is removed and made afresh once."""
         if not file:
             return None
-        try:
-            return cls(file)
-        except (sqlite3.Error, OSError) as error:
-            LOG.warning("tile pictures are not kept on disk (%s): %s", file, error)
-            return None
+        for attempt in (1, 2):
+            try:
+                return cls(file)
+            except sqlite3.DatabaseError as error:
+                if attempt == 1 and not isinstance(error, sqlite3.OperationalError) and Path(file).is_file():
+                    LOG.warning("a damaged file of tile pictures is made afresh (%s): %s", file, error)
+                    for name in (str(file), f"{file}-wal", f"{file}-shm"):
+                        Path(name).unlink(missing_ok=True)
+                    continue
+                LOG.warning("tile pictures are not kept on disk (%s): %s", file, error)
+                return None
+            except (sqlite3.Error, OSError) as error:
+                LOG.warning("tile pictures are not kept on disk (%s): %s", file, error)
+                return None
+        return None
 
     def close(self) -> None:
         self._db.close()
@@ -135,9 +191,15 @@ class TileStore:
             ).fetchone()
             if row is None:
                 return None
-            answer = cast(dict[str, object], json.loads(row[0]))
-            return answer, (_picture_of(row[1]) if row[1] is not None else None)
-        except (sqlite3.Error, OSError, ValueError, KeyError) as error:
+            answer = json.loads(row[0])
+            if not isinstance(answer, dict) or not isinstance(answer.get("sourceVersion"), str):
+                raise ValueError("the kept answer is not a tile's")
+            if isinstance(answer.get("image"), str) != (row[1] is not None) or (
+                row[1] is None and "noLevels" not in answer
+            ):
+                raise ValueError("the kept answer and picture do not go together")
+            return cast(dict[str, object], answer), (_picture_of(bytes(row[1])) if row[1] is not None else None)
+        except Exception as error:  # noqa: BLE001 - a row that cannot be read is made again, whatever is wrong with it
             LOG.warning("a kept tile picture could not be read: %s", error)
             return None
 
@@ -154,6 +216,7 @@ class TileStore:
         """Keeps a picture made (None: an answer with no picture, a recording too short for one) in place of the
         recording's channel's picture on this axis; whether it was written."""
         try:
+            self._db.execute("BEGIN IMMEDIATE")
             self._db.execute(
                 "INSERT OR REPLACE INTO tiles VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
@@ -167,8 +230,10 @@ class TileStore:
                     time.time(),
                 ),
             )
-            self._db.commit()
+            self._db.execute("COMMIT")
             return True
         except (sqlite3.Error, OSError) as error:
             LOG.warning("a tile picture could not be kept on disk: %s", error)
+            with contextlib.suppress(sqlite3.Error):
+                self._db.execute("ROLLBACK")
             return False

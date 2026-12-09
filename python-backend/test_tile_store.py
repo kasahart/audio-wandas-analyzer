@@ -126,3 +126,57 @@ def test_a_file_of_another_version_is_emptied(tmp_path: Path) -> None:
         db.execute("UPDATE meta SET value = ? WHERE key = 'schema'", (str(SCHEMA_VERSION + 1),))
     TileStore(store).close()
     assert _rows(store) == 0
+
+
+def test_a_picture_made_by_other_code_is_made_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from services import tile_answers, tile_store
+
+    sound, store = _sound(tmp_path / "a.wav", seconds=3.0), tmp_path / "tiles.sqlite"
+    _fresh().tile_answers(sound, store_path=str(store))
+    # Another rule of thinning (an update of the backend or of wandas): the kept picture is not the answer any more.
+    monkeypatch.setattr(tile_answers, "TILE_COLUMNS", 8)
+    monkeypatch.setattr(tile_store, "maker", lambda: "another")
+    again = _fresh().tile_answers(sound, store_path=str(store))
+    picture = STORE.get(again["image"])
+    assert isinstance(picture, ImageData)
+    assert picture.values.shape[1] <= 8
+    assert _rows(store) == 1
+
+
+def test_a_row_that_cannot_be_read_or_a_damaged_file_is_made_again(tmp_path: Path) -> None:
+    sound, store = _sound(tmp_path / "a.wav"), tmp_path / "tiles.sqlite"
+    made = _fresh().tile_answers(sound, store_path=str(store))
+    with sqlite3.connect(store) as db:
+        db.execute("UPDATE tiles SET picture = ?", (b"PK not a zip",))
+    assert _fresh().tile_answers(sound, store_path=str(store)) == made
+    with sqlite3.connect(store) as db:
+        db.execute("UPDATE tiles SET answer = 'null'")
+    assert _fresh().tile_answers(sound, store_path=str(store)) == made
+    for name in (store, Path(f"{store}-wal"), Path(f"{store}-shm")):
+        name.unlink(missing_ok=True)
+    store.write_bytes(b"this is not a database at all, just some bytes" * 100)
+    assert _fresh().tile_answers(sound, store_path=str(store)) == made
+    assert _rows(store) == 1, "the damaged file is made afresh and keeps the picture"
+
+
+def test_several_openers_at_once_keep_every_picture(tmp_path: Path) -> None:
+    import threading
+
+    sounds = [_sound(tmp_path / f"s{i}.wav", 300.0 + 50 * i) for i in range(6)]
+    store = tmp_path / "tiles.sqlite"
+    service = _fresh()
+    errors: list[BaseException] = []
+
+    def ask(path: Path) -> None:
+        try:
+            service.tile_answers(path, store_path=str(store))
+        except BaseException as error:  # noqa: BLE001 - reported by the assert below
+            errors.append(error)
+
+    threads = [threading.Thread(target=ask, args=(path,)) for path in sounds]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(60)
+    assert errors == []
+    assert _rows(store) == len(sounds), "a first opener never empties a picture another one has just written"
