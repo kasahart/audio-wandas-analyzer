@@ -6,14 +6,19 @@ on:
   pull_request:
   # release.yml runs these jobs on the tagged commit before it publishes.
   workflow_call:
+  # macOS is checked here, not on every push: see the comment at verify's matrix.
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 # A new push to a pull request cancels the run of the push before it. On main every commit keeps a run of
-# its own, so a red run names the merge that broke it.
+# its own, so a red run names the merge that broke it. The event is in the group so that a weekly or hand-started
+# run on main never cancels the push run of the same commit (pages.yml deploys only after a successful push run).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,7 +29,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS is a target OS, but GitHub often has no hosted macOS runner free: the job then waits 15 minutes and is
+        # cancelled with "The job was not acquired by Runner of type hosted even after multiple attempts", although no
+        # step ran. So pull requests and pushes to main run Linux and Windows only, and macOS runs where a wait does
+        # no harm: weekly on main (schedule), on demand (workflow_dispatch: Actions > CI > Run workflow), and on the
+        # tagged commit of a release (release.yml calls this workflow on a tag push, so the ref is refs/tags/...).
+        os: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+          && '["ubuntu-latest", "windows-latest", "macos-latest"]'
+          || '["ubuntu-latest", "windows-latest"]') }}
     env:
       # The operation catalog's probe (minutes) runs once, on Linux; its result does not depend on the OS.
       AWA_SLOW: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}

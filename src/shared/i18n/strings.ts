@@ -611,6 +611,8 @@ export interface UiStrings {
     helpRowHarmonics: string;
     helpRowStepMenuEnter: string;
     helpEntryRows: string;
+    helpEntryTiles: string;
+    helpEntryExclude: string;
     helpEntrySlot: string;
     helpEntryBase: string;
     helpEntryOpen: string;
@@ -660,6 +662,8 @@ export interface UiStrings {
     btnFrequencyLog: string;
     btnFrequencyLinear: string;
     hintFrequencyScale: string;
+    btnPeakMarks: string;
+    hintPeakMarks: string;
     /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
     rangeScaleTitle: string;
     rangeScaleShared: string;
@@ -1543,9 +1547,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpSectionSymbols: 'Symbols and colours',
         helpRowResizeKeys: 'on a focused resize edge: move it (Shift: faster; Home / End: smallest / largest)',
         helpRowHarmonicsKey: 'Click a line of the cursor spectrum',
-        helpRowHarmonics: 'draw harmonic lines (1× to 10×) from the peak beside the click; click their first line to remove them',
+        helpRowHarmonics: 'draw harmonic lines (1× to 10×) from the peak beside the click; click their first line to remove them (while ▼ Peaks is on)',
         helpRowStepMenuEnter: 'in ＋\'s filter: add the first operation listed',
-        helpEntryRows: 'move between rows',
+        helpEntryRows: 'move between rows (in Tiles: a row of tiles up or down)',
+        helpEntryTiles: 'in Tiles: the tile before or after',
+        helpEntryExclude: 'exclude the row and go to the next',
         helpEntrySlot: 'put the row in a slot',
         helpEntryBase: 'with the pointer off the plots: make the row the base; on the base row, back to the group median. Over a plot, 0 shows all of that plot',
         helpEntryOpen: 'open the slotted rows in Compare',
@@ -1594,6 +1600,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFrequencyLog: 'Hz log',
         btnFrequencyLinear: 'Hz linear',
         hintFrequencyScale: 'Frequency axis log or linear (every figure)',
+        btnPeakMarks: '▼ Peaks',
+        hintPeakMarks: 'Show or hide the cursor spectrum\'s peak marks (off: a click draws no harmonic lines)',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
         rangeScaleLog: 'Log',
@@ -1825,7 +1833,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintWheelGestures: 'Wheel: scroll tracks / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll in time',
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
         hintRectZoomDrag: 'Drag: zoom into the box / Alt+Drag: loop region / Shift+Drag: shift track in time',
-        hintSpectrumPlot: 'Click: harmonic lines from the peak (again: remove) / Drag: zoom into the box / Double-click: reset zoom / ← →: step through frequency bins',
+        hintSpectrumPlot: 'Click: harmonic lines from the peak (again: remove; with ▼ Peaks on) / Drag: zoom into the box / Double-click: reset zoom / ← →: step through frequency bins',
         hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
         hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
@@ -2459,9 +2467,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpSectionSymbols: '記号と色',
         helpRowResizeKeys: 'フォーカスした境界で: 動かす（Shift: 大きく、Home / End: 最小 / 最大）',
         helpRowHarmonicsKey: 'カーソル位置スペクトルの線をクリック',
-        helpRowHarmonics: 'そばのピークから高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える',
+        helpRowHarmonics: 'そばのピークから高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える（▼ ピークがオンのとき）',
         helpRowStepMenuEnter: '＋ の絞り込みで: 先頭の操作を足す',
-        helpEntryRows: '行を移動',
+        helpEntryRows: '行を移動（タイルでは上下の段へ）',
+        helpEntryTiles: 'タイルで前後のタイルへ',
+        helpEntryExclude: '行を外して次へ進む',
         helpEntrySlot: '行をスロットに入れる',
         helpEntryBase: 'マウスがグラフの上にないとき: 行を基準にする。基準の行でもう一度押すと群の中央値へ。グラフの上では 0 はそのグラフを全体に戻す',
         helpEntryOpen: 'スロットの行を比較解析で開く',
@@ -2510,6 +2520,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFrequencyLog: 'Hz 対数',
         btnFrequencyLinear: 'Hz リニア',
         hintFrequencyScale: '周波数軸を対数とリニアで切り替える（すべての図）',
+        btnPeakMarks: '▼ ピーク',
+        hintPeakMarks: 'カーソルスペクトルのピークの印を表示・非表示（非表示ではクリックしても高調波の線を出さない）',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',
         rangeScaleLog: '対数',
@@ -2741,7 +2753,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintWheelGestures: 'ホイール: トラックをスクロール / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 時間方向にスクロール',
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
         hintRectZoomDrag: 'ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ループ区間 / Shift+ドラッグ: トラックの時間をずらす',
-        hintSpectrumPlot: 'クリック: ピークから高調波の線 (もう一度で消す) / ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
+        hintSpectrumPlot: 'クリック: ピークから高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
         hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',

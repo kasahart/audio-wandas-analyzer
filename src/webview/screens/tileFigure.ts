@@ -63,7 +63,7 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
     const figure: Figure = createFigure({
         document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label,
         size: { width: size.axis + size.width, height: size.height },
-        margin: { left: size.axis, right: 0, top: 0, bottom: 0 }, acrossAxis: false, upAxis: size.axis > 0, colourBar: false, imagePalette: 'viridis',
+        margin: { left: size.axis, right: 0, top: 0, bottom: 0 }, acrossAxis: false, upAxis: size.axis > 0, colourBar: false, keys: false, imagePalette: 'viridis',
         ...(deps.readout ? { readout: deps.readout } : {}),
         // The tile's caption names the recording: nothing is written over the picture; the readout names it.
         laneLabel: () => '',

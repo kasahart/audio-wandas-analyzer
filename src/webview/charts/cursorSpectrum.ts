@@ -22,6 +22,9 @@
  * the line gone from the figure, there are none. Where they start from is the click's (harmonicsAfterClick): the
  * line's peak mark beside the place clicked (wandas found the peaks; the figure service marked them), or the place
  * itself. Nothing is computed of the spectrum here.
+ *
+ * The user may turn the peak marks off (the toolbar's ▼ button): each lane then says `"peaks": false` and no
+ * harmonic lines are asked for (the screen takes no click as a start of them).
  */
 import type { FigureKey, FigureLane, FigureSpec } from '../figure/index';
 
@@ -132,7 +135,7 @@ export const cursorLane = (at: number): string => (at === 0 ? CURSOR_LANE : `${C
 const levelName = (level: CursorLevel): string => JSON.stringify([level.unit, level.ref, level.label]);
 
 /** The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). */
-export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null): FigureSpec | null => {
+export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true): FigureSpec | null => {
     if (!lines.length) return null;
     const groups = new Map<string, CursorSpectrumLine[]>();
     for (const line of lines) {
@@ -145,7 +148,8 @@ export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: 
         kind: 'lines' as const,
         lines: group.map(line => ({ id: line.id, of: { key: line.key } })),
         ...(own ? { axis: 'own' as const } : {}),
-        ...(harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
+        ...(peaks ? {} : { peaks: false }),
+        ...(peaks && harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
     }));
     // Each key once: two tracks of one file at one place name the same kept answer.
     const keys = new Map<string, FigureKey>();

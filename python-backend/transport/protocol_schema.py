@@ -792,6 +792,8 @@ DEFINITIONS: dict[str, Schema] = {
                 "required": ["line", "at"],
                 "properties": {"line": {"type": "string"}, "at": _NUMBER},
             },
+            # A lines lane's peak marks: false, the user turned them off (none is drawn; the answers are the same).
+            "peaks": {"type": "boolean"},
         },
     },
     # A number column of the user's table as answers/ hands it: a value per table row (null: left blank).

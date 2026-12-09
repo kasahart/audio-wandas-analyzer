@@ -1,7 +1,7 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 
 export type GlobalShortcutAction = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'toggle-follow-cursor' | 'zoom-to-selection';
-export type EntryKeyAction = 'row-up' | 'row-down' | 'slot' | 'open' | 'play' | 'track' | 'memo';
+export type EntryKeyAction = 'row-up' | 'row-down' | 'tile-left' | 'tile-right' | 'slot' | 'open' | 'play' | 'track' | 'memo' | 'exclude';
 export type CompareKeyAction = 'slot' | 'toggle-base' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'play' | 'back';
 
 /**
@@ -46,12 +46,14 @@ export const LANE_KEYS: readonly KeyRow<GlobalShortcutAction>[] = [
 
 export const ENTRY_KEYS: readonly KeyRow<EntryKeyAction>[] = [
     { shortcut: '↑ / ↓', labelKey: 'helpEntryRows', bind: { ArrowUp: 'row-up', ArrowDown: 'row-down' } },
+    { shortcut: '← / →', labelKey: 'helpEntryTiles', bind: { ArrowLeft: 'tile-left', ArrowRight: 'tile-right' } },
     { shortcut: '1–3', labelKey: 'helpEntrySlot', bind: { 1: 'slot', 2: 'slot', 3: 'slot' } },
     { shortcut: '0', labelKey: 'helpEntryBase', bind: { 0: 'slot' } },
     { shortcut: 'Enter', labelKey: 'helpEntryOpen', bind: { Enter: 'open' } },
     { shortcut: 'Space', labelKey: 'helpEntryPlay', bind: { ' ': 'play' } },
     { shortcut: 'T', labelKey: 'helpEntryTrack', bind: { t: 'track', T: 'track' } },
     { shortcut: 'M', labelKey: 'helpEntryMemo', bind: { m: 'memo', M: 'memo' } },
+    { shortcut: 'Delete', labelKey: 'helpEntryExclude', bind: { Delete: 'exclude' } },
     { shortcut: 'Esc', labelKey: 'helpEntryEsc' },
 ];
 

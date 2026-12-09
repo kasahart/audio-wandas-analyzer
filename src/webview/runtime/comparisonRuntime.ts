@@ -418,6 +418,17 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
         }
     }
+    /** The cursor spectrum's peak marks on or off: off, its harmonic lines go too and a click starts none; the setting is kept. */
+    function togglePeakMarks(): void {
+        peakMarks = !peakMarks;
+        persistWebviewState({ peakMarks });
+        if (!peakMarks) spectrumHarmonics = null;
+        for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="peak-marks"]'))) {
+            button.classList.toggle('is-active', peakMarks);
+            button.setAttribute('aria-pressed', String(peakMarks));
+        }
+        renderOverlaySpectrum();
+    }
     function syncLinkScalesButton(): void {
         const button = buttonMatching(document, '[data-action="link-scales"]');
         if (button) {
@@ -668,6 +679,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let cursorFigure: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
     /** The cursor spectrum's harmonic lines: the line clicked and the frequency they start from; none until a click. */
     let spectrumHarmonics: CursorHarmonics | null = null;
+    /** Whether the cursor spectrum marks its peaks (the toolbar's ▼ button; kept). Off: no harmonic lines either. */
+    let peakMarks = persistedStore.snapshot.peakMarks ?? true;
     /**
      * A click on a point of the cursor spectrum: its harmonic lines start from the line's peak mark beside it (or
      * from the point), and a click on their first line takes them away (charts/cursorSpectrum.ts). A double click
@@ -679,6 +692,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return multiple === null ? undefined : multiple === 1 ? frequencyText(guide.at) : `${multiple}×`;
     }
     function spectrumPointClicked(pick: FigurePick): (() => void) | void {
+        if (!peakMarks) return;
         const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.id === pick.lane);
         if (!lane?.range) return;
         const before = spectrumHarmonics;
@@ -1341,9 +1355,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let trendNarrowed: (() => void) | undefined;
     let tilesPainted: (() => void) | undefined;
     let tilesScale: (() => void) | undefined;
+    let tilesColumns: (() => number | null) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.() }),
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null }),
         document,
         figures,
         window,
@@ -1445,11 +1460,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * extension answers `tile`); the Web version greys the switch (staticFooter.ts).
      */
     const tilePanel = trendScreen && !browserHost
-        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), pick: key => entryScreen.pickRow(key) })
+        ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key) })
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();
         tilesScale = () => tilePanel.refresh();
+        tilesColumns = () => tilePanel.columns();
         messaging.onMessage(message => {
             if (message.type === 'tile-result') tilePanel.receive(message);
             // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
@@ -1830,6 +1846,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             contentType,
             linkScales: scalesLinked,
             frequencyScale: figures.frequencyScale(),
+            peakMarks,
         }, STR);
     }
     function buildChannelLane(result: ComparisonTrackState, trackIndex: number, channelIndex: number) {
@@ -2792,6 +2809,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'toggle-follow-cursor': toggleFollowCursor,
             'link-scales': toggleLinkedScales,
             'frequency-scale': toggleFrequencyScale,
+            'peak-marks': togglePeakMarks,
             'zoom-to-selection': zoomToSelection,
             'open-recipe': openRecipe,
             'save-recipe': saveRecipe,
@@ -3295,7 +3313,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             shownSpectrumCursor.keep();
             return;
         }
-        screen.show(cursorSpectrum(lines, spectrumHarmonics), spectrumPaint, spectrumSettingsRange());
+        screen.show(cursorSpectrum(lines, spectrumHarmonics, peakMarks), spectrumPaint, spectrumSettingsRange());
         if (screen.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time and the
             // legend stay that picture's until this one arrives (spectrumPictureArrived).
