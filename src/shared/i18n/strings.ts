@@ -1140,7 +1140,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: 'Selected regions exported as PCM16 WAV.',
         browserFolderOpened: 'Opened a folder with {count} readable files. Put files in slots 0–3 or click ☐ on a row to show them as tracks.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
-        browserUnavailable: 'Not available in the browser version.',
+        browserUnavailable: 'Only in the VS Code version: not available in the browser.',
 
         btnOpenAnotherFolder: 'Open another folder',
         btnOpenFolder: 'Open Folder',
@@ -2109,7 +2109,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: '選択区間をPCM16 WAVで書き出しました。',
         browserFolderOpened: '読み込めるファイルを{count}件含むフォルダを開きました。0〜3 のスロットに入れるか、行の ☐ でトラックとして表示します。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
-        browserUnavailable: 'Web版では未対応です。',
+        browserUnavailable: 'VS Code 版だけの機能です（ブラウザ版では使えません）。',
 
         btnOpenAnotherFolder: '別のフォルダを開く',
         btnOpenFolder: 'フォルダを開く',

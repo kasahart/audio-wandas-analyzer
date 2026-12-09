@@ -6,6 +6,11 @@ import type { PythonState } from './staticWorker';
 
 /** Actions the browser version cannot run: greyed out, and a press says why instead of acting. */
 const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"], [data-action="entry-trend"], [data-action="entry-view-tiles"]';
+/**
+ * The one with room for a "VS Code" tag on the button itself: Tiles sits in a switch with Table, which works, so its
+ * grey alone reads as "not chosen". The bar's Calibrate all and Trend would wrap the side panel's top row with a tag.
+ */
+const TAGGED_UNAVAILABLE_ACTIONS = '[data-action="entry-view-tiles"]';
 
 /** The Web version's footer controls, beside the runtime's hint text and version. */
 export interface StaticFooter {
@@ -93,6 +98,9 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     // docked beside the lanes, the lanes are on screen and their status stays.
     webStyles.textContent = 'body:has(#entry-screen.is-max:not([hidden])) #app-footer [role="status"] { visibility: hidden; }'
         + ` ${UNAVAILABLE_ACTIONS} { opacity: 0.4; cursor: not-allowed; }`
+        // Said on the button, not only in the footer far away when pressed (#990): the product's name, in every language.
+        + ` :is(${TAGGED_UNAVAILABLE_ACTIONS})::after { content: "VS Code"; content: "VS Code" / ""; display: inline-block; white-space: nowrap; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font-size: 9px; vertical-align: 1px; }`
+        + ' .web-unavailable-tip { position: fixed; z-index: 80; max-width: 280px; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); font-family: var(--font-ui); font-size: 12px; pointer-events: none; }'
         + ' @keyframes python-dot-pulse { 50% { opacity: 0.3; } }';
     bar.append(pick, folderPick, status, about, webStyles);
     // The footer row keeps the version at its right end, after the Web controls.
@@ -139,14 +147,34 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     unavailableAnnouncer.setAttribute('aria-live', 'polite');
     unavailableAnnouncer.style.cssText = pythonState.style.cssText;
     bar.append(unavailableAnnouncer);
+    // A press says why right under the button pressed, for a few seconds (the footer says it too).
+    let tip: HTMLElement | null = null;
+    let tipTimer: ReturnType<typeof setTimeout> | undefined;
+    const hideTip = (): void => { tip?.remove(); tip = null; if (tipTimer !== undefined) clearTimeout(tipTimer); tipTimer = undefined; };
+    const showTipUnder = (target: Element): void => {
+        hideTip();
+        const box = target.getBoundingClientRect();
+        tip = document.createElement('div');
+        tip.className = 'web-unavailable-tip';
+        tip.setAttribute('aria-hidden', 'true');
+        tip.textContent = strings.browserUnavailable;
+        document.body.append(tip);
+        // Measured once shown: under the button, or above it when the window ends first; never past the right edge.
+        const size = tip.getBoundingClientRect();
+        tip.style.left = Math.max(4, Math.min(box.left, window.innerWidth - size.width - 4)) + 'px';
+        tip.style.top = (box.bottom + 4 + size.height <= window.innerHeight - 4 ? box.bottom + 4 : Math.max(4, box.top - size.height - 4)) + 'px';
+        tipTimer = setTimeout(hideTip, 4000);
+    };
     const reportUnavailable = (): void => {
         showInFooter(strings.browserUnavailable);
         unavailableAnnouncer.textContent = strings.browserUnavailable;
     };
     window.addEventListener('click', event => {
-        if (!unavailableTarget(event)) return;
+        const target = unavailableTarget(event);
+        if (!target) return;
         event.stopPropagation(); event.preventDefault();
         reportUnavailable();
+        showTipUnder(target);
     }, true);
     window.addEventListener('mouseover', event => { if (unavailableTarget(event)) showInFooter(strings.browserUnavailable); });
     // The runtime builds these buttons, so they are marked unavailable for assistive technology when they gain focus.
@@ -156,11 +184,18 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         target.setAttribute('aria-disabled', 'true');
         target.setAttribute('aria-description', strings.browserUnavailable);
     });
-    window.addEventListener('pointerdown', event => { if (about.open && !about.contains(event.target as Node)) about.open = false; });
-    window.addEventListener('resize', clampAbout);
+    window.addEventListener('pointerdown', event => {
+        if (about.open && !about.contains(event.target as Node)) about.open = false;
+    });
+    // The note sits at fixed coordinates: any press elsewhere (also on a control that stops the event), Esc,
+    // a scroll or a resize takes it away rather than leave it over other controls.
+    window.addEventListener('pointerdown', event => { if (tip && !unavailableTarget(event)) hideTip(); }, true);
+    window.addEventListener('scroll', () => { if (tip) hideTip(); }, { capture: true, passive: true });
+    window.addEventListener('resize', () => { hideTip(); clampAbout(); });
     const removeKeys = keyRouterFor(window).add({
         layer: 'popover',
         keydown(event) {
+            if (event.key === 'Escape' && tip && !about.open) { hideTip(); return true; }
             if (!about.open || event.key !== 'Escape') return false;
             about.open = false;
             aboutToggle.focus();
