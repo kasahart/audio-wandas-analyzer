@@ -79,11 +79,11 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         current++;
         try {
             await run();
-            console.log(`Journey ${current}/6 ${name}: passed.`);
+            console.log(`Journey ${current}/7 ${name}: passed.`);
         } catch (error) {
             await page.screenshot({ path: path.join(root, 'test-results/journey-failure.png') }).catch(() => undefined);
             throw new Error([
-                `Journey step ${current}/6 "${name}" broke.`,
+                `Journey step ${current}/7 "${name}" broke.`,
                 `What the user did: ${did}`,
                 `Where to look: ${look}`,
                 'Screenshot: test-results/journey-failure.png. Run it alone: npm run build:browser && node scripts/test-browser-journey.js',
@@ -112,6 +112,22 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 await row('b-compare.wav').waitFor();
                 assert.deepEqual(await rows.evaluateAll(found => found.map(node => (node.getAttribute('data-key') ?? '').split('/').pop())), ['a-base.wav', 'b-compare.wav'],
                     'the table lists the two WAVs, one row each, and not the text file');
+            });
+
+        await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, then pressed Table',
+            'src/webview/runtime/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tilePanel.ts', async () => {
+                await page.locator('[data-action="entry-view-tiles"]').click();
+                await page.waitForFunction(() => {
+                    const tiles = [...document.querySelectorAll('.entry-tile')];
+                    return tiles.length === 2 && tiles.every(tile => {
+                        const seen = tile.querySelector('canvas[data-figure]')?.__figureInspect?.();
+                        return seen && !seen.waiting && !seen.failure && seen.lanes.length === 1 && seen.lanes[0].image && !tile.querySelector('[data-tile-note]:not([hidden])');
+                    });
+                }, null, { timeout: 120000 });
+                // The Web version keeps the pictures in memory only: it has no line to make the rest of them.
+                assert.equal(await page.locator('[data-tiles-make]').isVisible(), false, 'the browser version shows no "Make the rest"');
+                await page.locator('[data-action="entry-view-table"]').click();
+                await row('b-compare.wav').waitFor();
             });
 
         await step('put the recordings in slots', 'hovered each row and chose 0 (base) and 1 (compare 1) in its 0–3 menu',
@@ -210,7 +226,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 assert.equal(Number(run.stdout.trim()), LOW_HZ, 'wandas, running the exported Recipe on the base, finds the same peak');
             });
         assert.deepEqual(errors, [], `the page threw: ${errors.join('\n')}`);
-        console.log('Journey (open a folder → slots → compare → add a step → export → run the Recipe in wandas) passed.');
+        console.log('Journey (open a folder → tiles → slots → compare → add a step → export → run the Recipe in wandas) passed.');
     } finally {
         await page.close();
         fs.rmSync(folder, { recursive: true, force: true });

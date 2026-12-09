@@ -1387,7 +1387,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let tilesCloseLarge: (() => boolean) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null, tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null, closeTileLarge: () => tilesCloseLarge?.() ?? false }),
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.() }),
+        painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null, tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null, closeTileLarge: () => tilesCloseLarge?.() ?? false,
         document,
         figures,
         window,
@@ -1493,15 +1494,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
 
     /**
-     * The tile view of the folder table (tilePanel.ts), where the host keeps tile pictures (the VS Code version: its
-     * extension answers `tile`); the Web version greys the switch (staticFooter.ts).
+     * The tile view of the folder table (tilePanel.ts): the host answers `tile` (the VS Code version: its extension,
+     * pictures kept on disk; the Web version: staticHost.ts, pictures in the Worker's memory only, #993). Only the
+     * VS Code version makes the rest of the pictures: the Web version is given no timers, so the tiles have no such line.
      */
-    const tilePanel = trendScreen && !browserHost
+    const tilePanel = trendScreen
         ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key),
             say: text => { announce(text); messaging.post({ type: 'show-info', message: text }); },
             soundStarts: () => { const trackId = playback.playingTrackId(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
             playingChanged: () => followEntryPlaying(),
-            timers: { setTimeout: (run, ms) => window.setTimeout(run, ms), clearTimeout: id => window.clearTimeout(id) } })
+            ...(browserHost ? {} : { timers: { setTimeout: (run: () => void, ms: number) => window.setTimeout(run, ms), clearTimeout: (id: number) => window.clearTimeout(id) } }) })
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();

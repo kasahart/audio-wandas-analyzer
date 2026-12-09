@@ -67,6 +67,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/trackStageMode.ts#FIGURE_FRAMES': notAnswer('a constant: the Frame kinds whose lines the Figure overlays'),
     'src/webview/runtime/trackStageModel.ts#baseAllowed': notAnswer('a constant: the steps a base group may compare'),
     'src/webview/runtime/staticHost.ts#folder': notAnswer('the files of the folder opened in the browser'),
+    'src/webview/runtime/staticHost.ts#tileUrls': notAnswer('the object URLs tiles play listed files from (addresses of the files, not answers)'),
     'src/webview/runtime/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
     'src/webview/runtime/staticDownloads.ts#entries': notAnswer('files of one download being written'),
     'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),

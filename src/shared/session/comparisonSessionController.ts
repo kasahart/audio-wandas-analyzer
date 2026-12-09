@@ -125,8 +125,8 @@ export interface ComparisonSessionPorts {
      */
     summary?(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]>;
     /**
-     * A listed recording's tile picture, kept for the figure service (the VS Code version asks the backend; the Web
-     * version has none yet). Throws with a sentence for the person when there is none.
+     * A listed recording's tile picture, kept for the figure service (the VS Code version asks the backend and keeps it
+     * on disk too; the Web version reads the recording into its Worker for the picture only and keeps it in memory). Throws with a sentence for the person when there is none.
      */
     tile?(message: TileRequestMessage): Promise<TileAnswersResult>;
     /**
@@ -137,7 +137,7 @@ export interface ComparisonSessionPorts {
     tileAudio?(filePath: string): string | undefined;
     /**
      * A step of making the rest of the folder's tile pictures (the VS Code version keeps them on disk through the
-     * backend; the Web version has no tiles). Throws with a sentence for the person when the step fails.
+     * backend; the Web version, which keeps no pictures on disk, has none). Throws with a sentence for the person when the step fails.
      */
     tileBuild?(message: TileBuildRequestMessage): Promise<TileBuildValues[TileBuildRequestMessage['op']]>;
 }

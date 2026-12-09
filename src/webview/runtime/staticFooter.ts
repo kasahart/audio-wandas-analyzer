@@ -5,7 +5,7 @@ import { keyRouterFor } from '../shell/keyRouter';
 import type { PythonState } from './staticWorker';
 
 /** Actions the browser version cannot run: greyed out, and a press says why instead of acting. */
-const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"], [data-action="entry-trend"], [data-action="entry-view-tiles"]';
+const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"], [data-action="entry-trend"]';
 
 /** The Web version's footer controls, beside the runtime's hint text and version. */
 export interface StaticFooter {
