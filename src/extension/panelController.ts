@@ -527,10 +527,12 @@ export class PanelController implements vscode.Disposable {
             strings: this.strings(),
             scope: (message: PanelMessage): SessionScope => {
                 const revision = message.type === 'request-reanalyze' ? session.beginStateRequest() : undefined;
-                // A tile is of the folder it was asked in: another folder opened in the panel (a new page) gets no reply to it.
-                const folder = message.type === 'tile' ? session.directorySelection : undefined;
+                // A tile (and a count or making of the rest) is of the folder it was asked in: another folder opened in
+                // the panel (a new page, whose request ids start again) gets no reply to it.
+                const ofFolder = message.type === 'tile' || message.type === 'tile-build';
+                const folder = ofFolder ? session.directorySelection : undefined;
                 return {
-                    isCurrent: () => (revision === undefined ? !session.isDisposed : session.isCurrent(revision)) && (message.type !== 'tile' || session.directorySelection === folder),
+                    isCurrent: () => (revision === undefined ? !session.isDisposed : session.isCurrent(revision)) && (!ofFolder || session.directorySelection === folder),
                     canPublish: (filePath, analysisRevision) => this.canPostLazyResult(session, filePath, analysisRevision),
                 };
             },

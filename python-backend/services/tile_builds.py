@@ -93,9 +93,6 @@ def _todo(
 
 _WORKER: object = None
 
-#: How long a new making waits for a stopped one to finish the pictures it had begun [s].
-STOPPING_WAIT_S = 90.0
-
 
 def _kept(store_path: str, item: TileItem, scale: XScale, stft_options: Mapping[str, object] | None) -> bool:
     store = TileStore.open(store_path)
@@ -234,10 +231,8 @@ class TileBuilds:
     ) -> None:
         try:
             if previous is not None:
-                previous.join(STOPPING_WAIT_S)
-                if previous.is_alive():
-                    build.error = "The tiles stopped before are still being made"
-                    return
+                # No time limit: a making that gave up waiting would let a third one start beside the one draining.
+                previous.join()
                 if build.stop.is_set():
                     return
                 # Counted again: the stopped making may have kept some of these since.
