@@ -278,8 +278,8 @@ export function renderComparisonStyles(): string {
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
         .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden], .entry-tiles-chain[hidden], .entry-tiles-slots[hidden] { display: none; }
-        .entry-tiles-slots { display: inline-flex; gap: 4px; flex: none; }
-        button.entry-tiles-slot { background: none; border: 1px solid var(--line); border-left: 3px solid var(--entry-base); border-radius: 3px; padding: 1px 6px; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
+        .entry-tiles-slots { display: inline-flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+        button.entry-tiles-slot { background: none; border: 1px solid var(--line); border-left: 3px solid var(--entry-base); border-radius: 3px; padding: 1px 6px; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; max-width: min(16em, 100%); overflow: hidden; text-overflow: ellipsis; }
         button.entry-tiles-slot.slot-1 { border-left-color: var(--entry-compare); }
         button.entry-tiles-slot.slot-2 { border-left-color: var(--entry-slot-2); }
         button.entry-tiles-slot.slot-3 { border-left-color: var(--entry-slot-3); }

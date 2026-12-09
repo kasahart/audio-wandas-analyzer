@@ -403,6 +403,19 @@ test('in a narrow side panel the [Table | Tiles] switch keeps each word on one l
         const { height, line } = await button.evaluate(element => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight) || parseFloat(getComputedStyle(element).fontSize) * 1.4 }));
         expect(height, `Rule: a switch's word is not broken letter by letter (${action}). Fix: comparisonDocument.ts .entry-view-switch > button { white-space: nowrap }`).toBeLessThan(line * 2);
     }
+    // Three slots filled: their buttons wrap inside the panel instead of running past it.
+    await page.locator('[data-action="entry-view-table"]').click();
+    for (const [index, key] of [[0, '0'], [1, '1'], [2, '2']] as const) {
+        await page.locator('[data-entry-rows] tr').nth(index).locator('td').first().click();
+        await page.keyboard.press(key);
+    }
+    await page.locator('[data-action="entry-view-tiles"]').click();
+    const slotButtons = page.locator('[data-tiles-slots] [data-action="entry-tiles-slot"]');
+    await expect(slotButtons).toHaveCount(3);
+    const right = await page.locator('#entry-dock').evaluate(element => element.getBoundingClientRect().right);
+    for (const edge of await slotButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().right))) {
+        expect(edge, 'Rule: the slot buttons stay inside a narrow panel. Fix: comparisonDocument.ts .entry-tiles-slots (flex-wrap, min-width 0)').toBeLessThanOrEqual(right + 0.5);
+    }
 });
 
 test('the tiles\' time, frequency and colour ranges are set once for all; recordings of other lengths lie on one time scale or each on its own', async ({ page }) => {

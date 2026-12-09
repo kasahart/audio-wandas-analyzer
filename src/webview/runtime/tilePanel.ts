@@ -610,7 +610,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const time = across();
         const sharedKey = JSON.stringify([shared, up, rangesKey()]);
         // The time shown changed while a sound plays over the old one: it stops (▶ plays the new time).
-        if (spanSaid !== null && playingKey !== null) { const row = rowOf(playingKey); if (row && JSON.stringify(shownSpan(row)) !== spanSaid) stopSound(); }
+        if (spanSaid !== null && playingKey !== null) { const row = rowOf(playingKey); if (row && shownKey() !== spanSaid) stopSound(); }
         for (const tile of shown.values()) {
             const key = of(tile.row);
             const value = kept.value(key);
@@ -919,11 +919,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const whole = longest() ?? seconds;
         const start = ends[0] ?? 0;
         const end = ends[1] ?? whole;
-        if (end !== null && end <= start) return null;
+        // (Before anything else: a start at or past the recording's end leaves none of it to play.)
         if (seconds !== null && start >= seconds) return 'none';
+        if (end !== null && end <= start) return null;
         // An end at or past the recording's own end: it plays to its end (its own end is the sound's end).
         return [start, end !== null && (seconds === null || end < seconds) ? end : null];
     };
+    /** The time shown as typed (with the screen's end where one is blank): a recording's length found out later changes nothing of it. */
+    const shownKey = (): string => { const ends = typedDrawn('x'); return JSON.stringify([ends, ends && ends.includes(null) ? longest() : null]); };
     const nothingShown = (row: TileRow): string => strings.tilesNothingShown.replace('{name}', () => row.name);
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown: its address known, at once; else once the host has said it. */
@@ -988,7 +991,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
         spanStart = span ? span[0] : null;
         spanEnd = span ? span[1] : null;
-        spanSaid = JSON.stringify(span);
+        spanSaid = shownKey();
         element.src = span ? `${source}#t=${spanText(span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source;
         element.play().catch((error: unknown) => {
             // Stopped before it started (another tile, Stop) is no failure.
