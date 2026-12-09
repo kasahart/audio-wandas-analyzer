@@ -806,3 +806,51 @@ test('a double click on a tile\'s picture shows it larger with the base beside i
         rmSync(root, { recursive: true, force: true });
     }
 });
+
+test('a base of its own level, off the tiles, has its colour range in the key while seen larger, and the key opens it', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-large-level-'));
+    const names = ['m_1.wav', 'm_2.wav'];
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, 1)));
+    const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    // The first recording is calibrated (Pa): its level is not the other's (dBFS).
+    const calibrated = files[0].filePath;
+    const profile = { schemaVersion: 1, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated', source: 'manual', factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, calibration: file => (file === calibrated ? profile : undefined) });
+    const large = page.locator('[data-tiles-large]');
+    const keys = page.locator('[data-tiles-key] .entry-tiles-key-item');
+    const pop = page.locator('#entry-tiles-range-popover');
+    const baseSeen = (): Promise<Seen | null> => page.locator('[data-tiles-large] [data-large-part="base"] canvas[data-figure]').evaluate(canvas => ((canvas as HTMLCanvasElement & { __figureInspect?: () => unknown }).__figureInspect?.() ?? null) as Seen | null).catch(() => null);
+    try {
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect.poll(async () => (await tilesSeen(page)).length === 2 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        // The calibrated recording in the base slot, then taken off the tiles: the other is the only tile.
+        await page.locator(`.entry-tile[data-key^="${calibrated}"] [data-tile-caption]`).click();
+        await page.keyboard.press('0');
+        await page.keyboard.press('Delete');
+        await expect.poll(async () => (await tilesSeen(page)).length).toBe(1);
+        await expect(keys).toHaveCount(1);
+        const picture = page.locator('.entry-tile').first().locator('canvas[data-figure]');
+        const box = (await picture.boundingBox())!;
+        await picture.dblclick({ position: { x: box.width - 20, y: box.height / 2 } });
+        await expect(large).toBeVisible();
+        await expect.poll(async () => (await baseSeen())?.lanes[0]?.image?.colourName ?? '', { timeout: 60_000 }).not.toBe('');
+        const baseName = (await baseSeen())!.lanes[0].image!.colourName;
+        await expect(keys, 'the base\'s level has its own colour range in the key').toHaveCount(2);
+        await keys.filter({ hasText: baseName }).click();
+        await expect(pop, 'Rule: the colour range of a level only the larger view draws opens its field. Fix: tilePanel.ts drawnRanges() reads the larger view too').toBeVisible();
+        await expect(pop).toContainText(baseName);
+        await page.locator('#entry-tiles-range-min').fill('-60');
+        await page.locator('#entry-tiles-range-max').fill('20');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect.poll(async () => (await baseSeen())?.lanes[0]?.image?.colour).toEqual([-60, 20]);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});

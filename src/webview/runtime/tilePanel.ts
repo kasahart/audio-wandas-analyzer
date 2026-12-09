@@ -465,7 +465,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * say and their fields show.
      */
     const drawnRanges = (level: string | null = null): { x: [number, number]; y: [number, number]; colour: [number, number] | null; names: { x: string; y: string; colour: string }; level: string | null } | null => {
-        for (const tile of shown.values()) {
+        // The larger view's figures too: its base may be the only one of its level (off screen or filtered out).
+        const drawnFigures = [...shown.values(), ...(largeOpen ? largeParts.values() : [])];
+        for (const tile of drawnFigures) {
+            if (!tile.row) continue;
             const lane = tile.figure?.inspect().lanes[0];
             const its = tileLevel(tile.row);
             if (level !== null && its !== level) continue;
