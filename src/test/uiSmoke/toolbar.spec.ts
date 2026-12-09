@@ -121,6 +121,14 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(page.locator('#entry-screen')).not.toContainText('run-up.wav');
     await expect(sets.first()).toBeHidden();
     await expect(guide).toBeHidden();
+    // Another set, then back: the inspection set's scores come back with it.
+    const menu = page.locator('#sample-sets-menu');
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="shaker"]').click();
+    await expect(page.locator('#entry-screen')).not.toContainText('scores.csv');
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="inspect"]').click();
+    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
 

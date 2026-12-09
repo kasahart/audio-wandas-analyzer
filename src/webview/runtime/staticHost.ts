@@ -586,7 +586,12 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }): void {
         if (!files.length) { announce(strings.selectionNoSupported); return; }
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
-        if (!listOpenedFolder(folder, rootName, files)) { announce(strings.browserFolderOpened.replace('{count}', String(files.length))); return; }
+        if (!listOpenedFolder(folder, rootName, files)) {
+            // Already listed: a folder that brings its CSV (a sample set opened again) gets it back, as another folder may have replaced it.
+            if (csv) emitListing(true, csv);
+            announce(strings.browserFolderOpened.replace('{count}', String(files.length)));
+            return;
+        }
         // An opened folder starts on the entry table.
         emitListing(true, csv);
         snapshot();
