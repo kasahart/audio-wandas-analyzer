@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Compare: a step can be clicked again while a loop plays. The step bar was rebuilt on every frame of playback, so the press and the release landed on different elements and the click was lost (#960).
 - Updated to wandas 0.15.0 (#973).
 - README: the sample caption, the demo GIF and the two screenshots show the new samples (#959).
 - A guide, `docs/own-data.md` (日本語: `docs/own-data.ja.md`), says what to record so that what the samples show works on your own recordings (similar machines and a scores CSV, a run-up, input and response, a calibrator, a series named by date and time). The README links to it from the samples' caption; the browser version links to it beside **Try with samples** and in **About the browser version**; in VS Code, **Open the Samples** offers it when it is done (#972).
