@@ -87,3 +87,17 @@ test('Delete on a chip removes its step, M bypasses it; a button naming no step 
     assert.equal(changes.length, 2);
 });
 
+
+test('the same chain handed in again keeps the bar\'s elements, so a step pressed while playback repaints still gets its click (#960)', () => {
+    const { bar } = mountBar();
+    bar.set({ recipe: entry, sampleRate: 16000, stage: undefined });
+    const step = bar.element.querySelector('.step-body');
+    assert.ok(step);
+    // The compare view hands the bar its state on every frame of playback: nothing changed, nothing is rebuilt.
+    for (let frame = 0; frame < 3; frame++) bar.set({ recipe: entry, sampleRate: 16000, stage: undefined });
+    assert.equal(bar.element.querySelector('.step-body'), step, 'Rule: the step bar is rebuilt only when what it shows changes (see stepBar.ts render). Fix: compare the new HTML with the last drawn before replacing it.');
+    // A change (another step shown) is drawn.
+    const id = bar.element.querySelector('[data-step-id]')?.getAttribute('data-step-id') ?? undefined;
+    bar.set({ recipe: entry, sampleRate: 16000, stage: id });
+    assert.notEqual(bar.element.querySelector('.step-body'), step);
+});

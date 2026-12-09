@@ -160,10 +160,17 @@ export function createStepBar(deps: {
     }
     const menuListHtml = (): string => (menu && state.recipe ? stepMenuListHtml(menu, menuContext(state.recipe)) : '');
     const menuHtml = (): string => (menu && state.recipe ? stepMenuHtml(menu, menuContext(state.recipe)) : '');
+    /** What the bar last drew, and its first node, so that a repaint with the same chain keeps the same elements. */
+    let drawn: { html: string; first: ChildNode | null } | null = null;
     function render(): void {
         const steps = state.recipe ? recipeSteps(state.recipe, limits()) : [];
         const form = open ? steps.find(step => step.id === open) : undefined;
-        element.innerHTML = chipsHtml() + (form ? formHtml(form) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks()) : '');
+        const html = chipsHtml() + (form ? formHtml(form) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks()) : '');
+        // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
+        // it then would replace a step between its press and its release, and the click would be lost (#960).
+        if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
+        element.innerHTML = html;
+        drawn = { html, first: element.firstChild };
         if (form) place(`[data-step-id="${CSS.escape(form.id)}"]`, '[data-step-form]');
         if (presetOpen) place('[data-action="step-preset-open"]', '[data-step-preset-menu]');
         if (menu) place(`[data-after="${CSS.escape(menu.after ?? '')}"]`, '[data-step-menu]');
