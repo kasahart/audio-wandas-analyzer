@@ -1336,6 +1336,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             popover.close();
             stopSound();
             closeLarge();
+            // Another list: a path may now name another recording (the Web version's /sources/<folder>/… after a
+            // Clear), so no picture, address or request of the old one is used; replies to those are let pass.
+            made += 1;
+            kept.clear();
+            waiting.clear();
+            listening.clear();
+            sources.clear();
+            for (const tile of shown.values()) { tile.lost = false; if (tile.picture === 'lost') tile.picture = null; }
             typed.x = null;
             typed.y = null;
             colourTyped.clear();

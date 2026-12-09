@@ -902,3 +902,26 @@ test('the tiles\' pictures are kept on disk; the line says how many are left and
         rmSync(storage, { recursive: true, force: true });
     }
 });
+
+test('another list (a Clear, another folder) lets go of the tiles\' pictures and requests on their way: the tiles ask afresh (#993)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    // No answer comes (as in the Web version, where a list cleared drops the replies to it).
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, held: () => true });
+    const posted = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'tile').length);
+    try {
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect.poll(posted, { message: 'four on their way at a time' }).toBe(4);
+        // The list cleared, then what the pictures are made from changes: the tiles ask again, not behind the four.
+        await page.evaluate(() => window.postMessage({ type: 'directory-selection', rootPath: '/sources', rootLabel: '', filePaths: [] }, '*'));
+        await page.evaluate(() => window.postMessage({ type: 'reanalyze-start', count: 0 }, '*'));
+        await expect.poll(posted, { message: 'Rule: another list drops the requests on their way, whose replies may never come. Fix: tilePanel.ts forget()' }).toBe(8);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+    }
+});

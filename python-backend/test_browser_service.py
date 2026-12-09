@@ -460,3 +460,38 @@ def test_the_page_s_newest_seconds_become_the_strip_s_answers_and_go_when_the_ta
     for bad in [(3, samples.tobytes()), (2, b"\0\0\0")]:
         reply = json.loads(keep_live_json("take-9", 0, rate, *bad))
         assert reply["error"]["code"] != INTERNAL_ERROR, "a malformed snapshot is turned down as input"
+
+
+def test_a_file_read_for_one_answer_is_no_track_and_needs_no_room_among_them() -> None:
+    """#993: with every track place taken, a tile's picture (or a scan) still reads its file; it counts in memory
+    only."""
+    import browser_service as browser
+
+    service = create_service()
+    payload = FIXTURE.read_bytes()
+    for index in range(browser.MAX_SOURCES):
+        service.engine.load(f"track-{index}.wav", payload)
+    with pytest.raises(ValueError, match="session limit"):
+        service.engine.load("one-more.wav", payload)
+    path = service.engine.load("tile.wav", payload, passing=True)["filePath"]
+    answers = service.tile_answers(path)
+    assert answers["image"]
+    service.engine.discard(path)
+    # Let go, it leaves no place behind: the tracks are still full, and a passing read may come again.
+    with pytest.raises(ValueError, match="session limit"):
+        service.engine.load("one-more.wav", payload)
+    service.engine.load("tile.wav", payload, passing=True)
+
+
+def test_a_tile_s_stft_is_held_to_the_browser_budget_as_a_track_s_is(monkeypatch) -> None:
+    """#993: a tile's picture is made from a whole STFT too: refused before it is computed where it would not fit."""
+    import browser_service as browser
+
+    service = create_service()
+    # A picture kept already (another test's of the same fixture) is not made again.
+    STORE.clear()
+    path = service.engine.load("tile.wav", FIXTURE.read_bytes(), passing=True)["filePath"]
+    # The fixture is short, so the budget is lowered until no STFT of it fits beside what is loaded.
+    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", service.engine.estimated_bytes(0) + 1)
+    with pytest.raises(ValueError, match="memory budget"):
+        service.tile_answers(path)

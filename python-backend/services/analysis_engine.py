@@ -365,6 +365,10 @@ class AnalysisEngine:
         with self._lock:
             self._files.clear()
 
+    def check_stft_budget(self, length: int, channels: int, n_fft: int, hop_length: int) -> None:
+        """Raises MemoryBudgetError where an STFT of ``length`` samples would not fit (the browser's Worker: its
+        engine says; a desktop process has no such estimate)."""
+
     @property
     def cache_bytes(self) -> int:
         with self._lock:

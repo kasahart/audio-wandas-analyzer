@@ -70,8 +70,11 @@ class BrowserEngine(AnalysisEngine):
         super().__init__(128 * MIB)
         # Reloading a source under the same identity must not reuse pair spectra cached for the old bytes.
         self._loads = itertools.count(1)
+        # Files read for one answer and let go right after (a folder-table scan, a tile's picture, #993): they hold
+        # memory like a track but are no track, so the person's count of tracks and their input total leave them out.
+        self._passing: set[Path] = set()
 
-    def load(self, source_id: str, payload: bytes) -> dict[str, object]:
+    def load(self, source_id: str, payload: bytes, passing: bool = False) -> dict[str, object]:
         if not payload or len(payload) > MAX_INPUT_BYTES:
             raise InputError(f"Select a non-empty file up to {_mib(MAX_INPUT_BYTES)}")
         suffix = Path(source_id).suffix.lower()
@@ -113,9 +116,10 @@ class BrowserEngine(AnalysisEngine):
         if path in self._files:
             raise InputError("Source identity is already loaded")
         frame_bytes = length * channels * dtype.itemsize
-        input_bytes = self.input_bytes + len(payload)
+        tracks = [entry for at, entry in self._files.items() if at not in self._passing]
+        input_bytes = sum(entry.identity[1] for entry in tracks) + len(payload)
         decoded_bytes = sum(entry.frame_nbytes for entry in self._files.values()) + frame_bytes
-        if len(self._files) >= MAX_SOURCES or input_bytes > MAX_TOTAL_INPUT_BYTES:
+        if not passing and (len(tracks) >= MAX_SOURCES or input_bytes > MAX_TOTAL_INPUT_BYTES):
             raise InputError(
                 f"Browser session limit: up to {MAX_SOURCES} files / {_mib(MAX_TOTAL_INPUT_BYTES)} total input"
             )
@@ -135,6 +139,8 @@ class BrowserEngine(AnalysisEngine):
             input_id=(content_id := f"sha256:{hashlib.sha256(payload).hexdigest()}"),
             content_id=content_id,
         )
+        if passing:
+            self._passing.add(path)
         # POSIX on every host (the Pyodide FS is POSIX; str() of a WindowsPath would give backslashes).
         return {"filePath": path.as_posix()}
 
@@ -173,6 +179,15 @@ class BrowserEngine(AnalysisEngine):
 
     def discard(self, file_path: str | Path) -> None:
         self._files.pop(Path(file_path), None)
+        self._passing.discard(Path(file_path))
+
+    def clear(self) -> None:
+        super().clear()
+        self._passing.clear()
+
+    def check_stft_budget(self, length: int, channels: int, n_fft: int, hop_length: int) -> None:
+        if self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) > MAX_ESTIMATED_BYTES:
+            raise MemoryBudgetError("STFT exceeds prototype estimated memory budget; lower the overlap")
 
     def discard_spectrograms(self, file_path: str | Path) -> None:
         cached = self.get_file(file_path)
@@ -199,8 +214,7 @@ class BrowserEngine(AnalysisEngine):
         )
         if existing is not None:
             return existing
-        if self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) > MAX_ESTIMATED_BYTES:
-            raise MemoryBudgetError("STFT exceeds prototype estimated memory budget; lower the overlap")
+        self.check_stft_budget(length, channels, n_fft, hop_length)
         return super().get_spectrogram(file_path, n_fft, hop_length, window, calibration_profile, source_version)
 
 
@@ -283,9 +297,10 @@ def _json_reply(function: Callable[..., str]) -> Callable[..., str]:
 
 
 @_json_reply
-def load_source(source_id: str, payload: bytes | bytearray | memoryview) -> str:
+def load_source(source_id: str, payload: bytes | bytearray | memoryview, passing: bool = False) -> str:
+    """``passing``: read for one answer and let go right after (no track: BrowserEngine.load)."""
     try:
-        return json.dumps(_service().engine.load(source_id, bytes(payload)))
+        return json.dumps(_service().engine.load(source_id, bytes(payload), bool(passing)))
     except sf.LibsndfileError as error:
         raise UnreadableFileError("Unable to read audio: invalid or unsupported data") from error
 

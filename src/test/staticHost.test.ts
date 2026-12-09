@@ -976,8 +976,18 @@ test('Web tiles (#993): tiles waiting their turn still get their pictures after 
     app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
     for (let turn = 0; turn < 20; turn++) await flush();
     app.host.postMessage({ type: 'analyze-selected-files', requestId: 'r2', filePaths: [] });
-    await settle(() => app.workers.some(each => each.commands.some(command => command.cmd === 'tile-answers'))
-        || app.received.some(message => message.type === 'tile-result'), app.workers);
-    assert.equal(app.received.find(message => message.type === 'tile-result')?.error, undefined, 'the tile is not told its recording is gone');
-    assert.ok(worker().commands.some(command => command.cmd === 'tile-answers'));
+    await settle(() => worker().commands.some(command => command.cmd === 'tile-answers'), app.workers);
+    worker().reply(worker().commands.find(command => command.cmd === 'tile-answers')!, tileAnswer('/sources/rec/b.wav'));
+    // Its reply reaches the tile view: taking the tracks off leaves the list, whose tiles they are, as it was.
+    await settle(() => app.received.some(message => message.type === 'tile-result'));
+    const reply = app.received.find(message => message.type === 'tile-result')!;
+    assert.equal(reply.error, undefined, 'the tile is not told its recording is gone');
+    assert.equal((reply.value as { image: string }).image, 'tile-image:1');
+});
+
+test('Web tiles (#993): a file read for a tile or a scan is loaded as passing, so it needs no track\'s place', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const { app, worker } = comparisonFolder();
+    app.host.postMessage({ type: 'tile', requestId: 't1', file: '/sources/rec/b.wav', scale: 'linear' });
+    await settle(() => worker().commands.some(command => command.cmd === 'load'));
+    assert.equal(worker().commands.find(command => command.cmd === 'load')!.passing, true);
 });

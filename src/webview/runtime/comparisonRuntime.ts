@@ -1518,7 +1518,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else if (message.type === 'tile-build-result') tilePanel.receiveBuild(message);
             // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
             else if (message.type === 'entry-calibration-changed' || message.type === 'reanalyze-start') tilePanel.refresh();
-            else if (message.type === 'directory-selection' && message.entry === true && message.filePaths.length > 0) tilePanel.forget();
+            // Another folder, or the list cleared (the Web version then may list other recordings under the same paths).
+            else if (message.type === 'directory-selection' && (message.entry === true || message.filePaths.length === 0)) tilePanel.forget();
             else if (message.type === 'entry-source-changed' && message.current !== true) tilePanel.refresh();
         });
     }

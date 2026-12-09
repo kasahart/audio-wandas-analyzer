@@ -878,6 +878,8 @@ class AnalysisService:
         key = tile_image_key(cached.input_id, resolved.signature, channel, of, scale)
         extent_key = tile_image_extent_key(cached.input_id, resolved.signature, channel, of)
         if not tile_kept(key, extent_key):
+            # Of one channel, as a Tracks row's STFT is checked first (the browser's Worker has a budget).
+            self.engine.check_stft_budget(count, 1, n_fft, hop)
             stft = compute_spectrogram(frame.get_channel(channel), n_fft, hop, window)
             found = spectrogram_frame_centers(stft)
             centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate

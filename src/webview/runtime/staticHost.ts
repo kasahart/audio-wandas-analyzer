@@ -197,7 +197,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const loaded: string[] = [];
             const workerPath = async (at: string, bytes: File): Promise<string> => {
                 if (sources.get(at)) return at;
-                const into = (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length) }, await bytes.arrayBuffer())).filePath;
+                const into = (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await bytes.arrayBuffer())).filePath;
                 loaded.push(into);
                 return into;
             };
@@ -228,7 +228,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (myList !== listGeneration || folder.get(message.file) !== listed) throw new Error(strings.entrySourceGone);
             const track = sources.get(message.file);
             const loaded = track ? undefined
-                : (await audioWorker.request({ cmd: 'load', sourceId: message.file.slice('/sources/'.length) }, await listed.arrayBuffer())).filePath;
+                : (await audioWorker.request({ cmd: 'load', sourceId: message.file.slice('/sources/'.length), passing: true }, await listed.arrayBuffer())).filePath;
             try {
                 const calibrationProfile = track && !('error' in track.result) ? track.result.calibrationProfile : undefined;
                 return await analysisClient.requestTileAnswers(loaded ?? message.file, {
@@ -310,6 +310,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const ports: ComparisonSessionPorts = {
         strings,
         scope(message: PanelMessage): SessionScope {
+            // A tile's picture is of the listed file, not of a track: only a list cleared makes its reply stale
+            // (taking every track off ends the tracks' generation, and the tile view would wait for it forever).
+            if (message.type === 'tile') {
+                const myList = listGeneration;
+                const isListed = (): boolean => myList === listGeneration;
+                return { isCurrent: isListed, canPublish: isListed };
+            }
             const myGeneration = sourceGeneration.current;
             const myReanalysis = message.type === 'request-reanalyze' ? reanalysisGeneration.advance() : undefined;
             const owner = 'filePath' in message ? sources.get(message.filePath) : undefined;
