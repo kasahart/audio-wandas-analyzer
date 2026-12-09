@@ -306,8 +306,9 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
     const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
-    // The page plays the recording itself (as the panel's resource address would give it); the third it cannot play.
-    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => (path.basename(file) === NAMES[2] ? '' : `data:audio/wav;base64,${readFileSync(file).toString('base64')}`) });
+    // The page plays the recording itself (as the panel's resource address would give it); `silent` it cannot play.
+    let silent = '';
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => (path.basename(file) === silent ? '' : `data:audio/wav;base64,${readFileSync(file).toString('base64')}`) });
     const chain = page.locator('[data-tiles-chain]');
     const playingTiles = page.locator('.entry-tile.is-playing');
     const sound = page.locator('audio[data-tiles-sound]');
@@ -349,16 +350,27 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect.poll(pickedNow, { message: 'Rule: when a tile\'s sound ends the next is picked and played. Fix: tilePanel.ts playNext()' }).toBe(order[1]);
         await expect(playingTiles).toHaveAttribute('data-key', order[1]);
         expect(await source()).not.toBe(firstSource);
-        // One the page cannot play is passed over.
+        // One the page cannot play, found out only when the chain reaches it (its tile was not on screen, so not
+        // asked for), is passed over without a word, and the one after it plays.
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
+        const seen = await page.locator('.entry-tile').evaluateAll(found => found.map(tile => (tile as HTMLElement).dataset.key ?? ''));
+        expect(seen.length, 'some tiles are below the screen').toBeLessThan(COUNT - 2);
+        silent = NAMES[seen.length];
+        const lastSeen = page.locator(`.entry-tile[data-key="${seen[seen.length - 1]}"]`);
+        await lastSeen.locator('[data-tile-caption]').click();
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveAttribute('data-key', seen[seen.length - 1]);
         await end();
-        await expect.poll(pickedNow, { message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play. Fix: tilePanel.ts playNext() / cannot()' }).toBe(order[3]);
-        await expect(playingTiles).toHaveAttribute('data-key', order[3]);
+        await expect.poll(async () => path.basename(((await pickedNow()) ?? '').split('#')[0]), { message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play, also one found out late. Fix: tilePanel.ts heard() / cannot()' }).toBe(NAMES[seen.length + 1]);
+        await expect.poll(async () => path.basename(((await playingTiles.getAttribute('data-key')) ?? '').split('#')[0])).toBe(NAMES[seen.length + 1]);
+        expect(await page.locator('#a11y-announce').textContent() ?? '', 'passed over without a word').not.toContain(STR.tilesCannotPlay.replace('{name}', '').trim());
 
         // Off: the sound ends and nothing follows.
         await chain.locator('input').uncheck();
         await end();
         await expect(playingTiles).toHaveCount(0);
-        expect(await pickedNow()).toBe(order[3]);
+        expect(path.basename(((await pickedNow()) ?? '').split('#')[0])).toBe(NAMES[seen.length + 1]);
         expect(await tracks()).toBe(tracksBefore);
 
         // Back to the table: nothing of the tiles plays.

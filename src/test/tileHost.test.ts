@@ -97,15 +97,18 @@ test('a tile always gets its reply: the answer, the reason it failed, or that th
     assert.deepEqual(none.published, [{ type: 'tile-result', requestId: 'r', error: 'Tiles are not available here' }]);
 });
 
-test('a tile\'s answer carries the address its recording is played from, where the host says one; a failure carries none', async () => {
+test('a tile\'s reply carries the address its recording is played from, also when its picture failed; none for a recording the panel does not list', async () => {
     const h = host();
-    const addressed: string[] = [];
-    const playing = session(message => h.tile.handle(message), file => { addressed.push(file); return `https://file+.vscode-resource/${path.basename(file)}`; });
+    // As the VS Code version's port: an address only for a recording the panel lists.
+    const address = (file: string): string | undefined => (LISTED.includes(file) ? `https://file+.vscode-resource/${path.basename(file)}` : undefined);
+    const playing = session(message => h.tile.handle(message), address);
     await playing.controller.dispatch(ask(LISTED[0]));
     await playing.controller.dispatch(ask(path.resolve('/elsewhere/c.wav')));
-    assert.equal((playing.published[0] as { audio?: string }).audio, `https://file+.vscode-resource/${path.basename(LISTED[0])}`);
+    assert.equal((playing.published[0] as { audio?: string }).audio, address(LISTED[0]));
     assert.equal('audio' in playing.published[1], false, 'a recording the panel does not list gets no address');
-    assert.deepEqual(addressed, [LISTED[0]], 'Rule: the address is asked only for a recording the panel lists (after its picture was answered). Fix: comparisonSessionController.ts tile()');
+    const failing = session(async () => { throw new Error('no picture'); }, address);
+    await failing.controller.dispatch(ask(LISTED[0]));
+    assert.deepEqual(failing.published, [{ type: 'tile-result', requestId: 'r', error: 'no picture', audio: address(LISTED[0]) }], 'Rule: a listed recording whose picture failed can still be listened to. Fix: comparisonSessionController.ts tile() asks tileAudio in the failure too');
 });
 
 test('a tile answered after the page that asked was replaced (another folder) is not sent: its request ids are the new page\'s', async () => {

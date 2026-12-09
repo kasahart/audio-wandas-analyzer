@@ -20,11 +20,12 @@ export interface TileRequestMessage {
 /**
  * A tile's reply: the backend's answer, or why there is none, worded for the person. With the answer, where the host
  * can say it, the address the webview plays the recording from (the same a track's sound has; '' where the webview
- * cannot play this kind of file): a tile is listened to without making the recording a track.
+ * cannot play this kind of file): a tile is listened to without making the recording a track. A listed recording
+ * whose picture failed still has its address: it can be listened to without one.
  */
 export type TileResultMessage =
     | { type: 'tile-result'; requestId: string; value: TileAnswersResult; audio?: string }
-    | { type: 'tile-result'; requestId: string; error: string };
+    | { type: 'tile-result'; requestId: string; error: string; audio?: string };
 
 export function isTileRequestMessage(value: unknown): value is TileRequestMessage {
     if (!value || typeof value !== 'object') return false;

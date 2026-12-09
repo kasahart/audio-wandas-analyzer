@@ -130,8 +130,8 @@ export interface ComparisonSessionPorts {
     tile?(message: TileRequestMessage): Promise<TileAnswersResult>;
     /**
      * The address the webview plays a listed recording from ('' where it cannot play this kind of file): sent with
-     * the recording's tile picture, so a tile is listened to without making the recording a track. Asked only after
-     * the picture was answered (the recording is listed).
+     * the recording's tile picture (or with why there is none), so a tile is listened to without making the recording
+     * a track. undefined for a recording the panel does not list.
      */
     tileAudio?(filePath: string): string | undefined;
 }
@@ -312,7 +312,9 @@ export class ComparisonSessionController {
                 const audio = this.ports.tileAudio?.(message.file);
                 reply = { type: 'tile-result', requestId, value, ...(audio !== undefined ? { audio } : {}) };
             } catch (error) {
-                reply = { type: 'tile-result', requestId, error: this.reasonOf(error) };
+                // A listed recording whose picture failed can still be listened to (the port gives no address for another).
+                const audio = scope.isCurrent() ? this.ports.tileAudio?.(message.file) : undefined;
+                reply = { type: 'tile-result', requestId, error: this.reasonOf(error), ...(audio !== undefined ? { audio } : {}) };
             }
         }
         // Answered after the page that asked was replaced (another folder opened): its request ids are the new page's.

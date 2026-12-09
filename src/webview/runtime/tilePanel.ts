@@ -639,14 +639,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     };
     /** A recording's address came (or why there is none): the tile pressed to play it plays, or says it cannot. */
     const heard = (file: string, message: TileResultMessage): void => {
-        if (!('error' in message)) sources.set(file, message.audio ?? '');
+        // (A failed picture may still carry its address: the recording can be listened to without it.)
+        if (!('error' in message) || message.audio !== undefined) sources.set(file, message.audio ?? '');
         const key = awaiting;
         const row = key === null ? undefined : tiles.find(found => found.key === key);
         if (key === null || !row || row.filePath !== file || playingKey !== key) return;
         awaiting = null;
-        const source = 'error' in message ? '' : message.audio ?? '';
+        const source = message.audio ?? '';
         if (source) { begin(key, source); return; }
-        cannot(key, 'error' in message ? message.error : null);
+        cannot(key, 'error' in message && message.audio === undefined ? message.error : null);
     };
     const begin = (key: string, source: string): void => {
         const element = audio();
@@ -753,7 +754,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         isOpen: () => open,
         play(filePath) {
-            if (!open) return;
+            // Covered by the trend view, the tiles (and their ▶) are not seen: nothing of them starts playing.
+            if (!open || screen.classList.contains('is-trend')) return;
             if (playingKey !== null && tiles.find(row => row.key === playingKey)?.filePath === filePath) { stopSound(); return; }
             const key = picked !== null && tiles.find(row => row.key === picked)?.filePath === filePath ? picked : tiles.find(row => row.filePath === filePath)?.key;
             if (key !== undefined) startSound(key);
