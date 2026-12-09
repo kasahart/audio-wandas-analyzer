@@ -940,9 +940,27 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         mark();
         deps.pick(key);
     };
+    /**
+     * A double click on a tile's frequency axis opens the screen's frequency field (as the view row's Frequency
+     * button does), before the tile's Figure opens its own: a tile's own field knows only its own picture's whole (a
+     * low-rate tile's top is not the screen's), so the screen's range would be held to that tile.
+     */
+    const onAxisDouble = (event: MouseEvent): void => {
+        const canvas = (event.target as Element | null)?.closest?.('.entry-tile canvas[data-figure]');
+        const key = canvas?.closest<HTMLElement>('.entry-tile')?.dataset.key;
+        const tile = key === undefined ? undefined : shown.get(key);
+        if (!canvas || !tile) return;
+        const axis = tilePlace(tile.index, layout).axis;
+        if (axis <= 0 || event.clientX - canvas.getBoundingClientRect().left > axis) return;
+        event.preventDefault();
+        event.stopPropagation();
+        opener = canvas as HTMLElement;
+        openRange('y', { clientX: event.clientX, clientY: event.clientY });
+    };
     const onScroll = (): void => place();
     screen.addEventListener('click', onClick);
     box.addEventListener('pointerdown', onPress, true);
+    box.addEventListener('dblclick', onAxisDouble, true);
     box.addEventListener('scroll', onScroll);
     const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => place()) : null;
     observer?.observe(box);
@@ -1010,6 +1028,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         dispose() {
             screen.removeEventListener('click', onClick);
             box.removeEventListener('pointerdown', onPress, true);
+            box.removeEventListener('dblclick', onAxisDouble, true);
             box.removeEventListener('scroll', onScroll);
             observer?.disconnect();
             stopSound();

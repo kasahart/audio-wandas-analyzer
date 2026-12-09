@@ -556,7 +556,17 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
         await page.locator('[id$="-range-min"]:visible').fill('500');
         await page.locator('[id$="-range-max"]:visible').fill(String(RATE / 2));
         await page.locator('[id$="-range-apply"]:visible').click();
-        await expect.poll(upOf, { message: 'Rule: an end a tile\'s own axis holds at its picture\'s top is that top, for every tile (R4). Fix: tilePanel.ts viewed() ownEnds' }).toEqual([[500, RATE / 2], [500, RATE / 2]]);
+        await expect.poll(upOf, { message: 'Rule: an end a tile\'s own axis holds at its picture\'s top is that top, for every tile (R4). Fix: tilePanel.ts onAxisDouble → openRange()' }).toEqual([[500, RATE / 2], [500, RATE / 2]]);
+        // Min only, Max left as shown (the screen's top, past this tile's own): the top stays the screen's.
+        await first.dblclick({ position: { x: 20, y: box.height / 2 } });
+        await expect(page.locator('#entry-tiles-range-popover'), 'Rule: a tile\'s frequency axis opens the screen\'s field. Fix: tilePanel.ts onAxisDouble').toBeVisible();
+        await page.locator('#entry-tiles-range-auto').click();
+        await expect.poll(upOf).toEqual([[0, FAST / 2], [0, FAST / 2]]);
+        await first.dblclick({ position: { x: 20, y: box.height / 2 } });
+        await expect(page.locator('#entry-tiles-range-max')).toHaveValue(String(FAST / 2));
+        await page.locator('#entry-tiles-range-min').fill('500');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect.poll(upOf, { message: 'Rule: an end left as shown keeps what it was. Fix: tilePanel.ts openRange() asShown' }).toEqual([[500, FAST / 2], [500, FAST / 2]]);
     } finally {
         await tiles.stop();
         await stopFigures();
