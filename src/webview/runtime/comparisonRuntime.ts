@@ -1819,6 +1819,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             sidebarCollapsed: layout.sidebarCollapsed,
             resultsPaneHtml,
             record: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
+            samples: typeof vscode.openSamples === 'function',
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -2575,10 +2576,19 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         syncSelectionSummary();
+        // The Samples ▾ menu closes like the other menus: a press outside it or Esc.
+        const closeSampleSets = (event: Event): void => {
+            const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
+            if (!menu?.open) return;
+            if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) menu.open = false;
+        };
+        document.addEventListener('pointerdown', closeSampleSets, true);
+        document.addEventListener('keydown', closeSampleSets);
         selectionLayout.addEventListener('click', function (event) {
-            const action = eventTarget(event)?.getAttribute?.('data-action');
+            const target = eventTarget(event)?.closest?.('[data-action]');
+            const action = target?.getAttribute('data-action');
             if (action) {
-                handleSelectionAction(action);
+                handleSelectionAction(action, target?.getAttribute('data-sample-set') ?? undefined);
             }
         });
         // The side panel's edge widens the entry table in it; let go past 60 % of the window, the table is maximized
@@ -2615,13 +2625,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             event.preventDefault();
         });
     }
-    function handleSelectionAction(action: string) {
+    function handleSelectionAction(action: string, sampleSet?: string) {
         if (action === 'open-file' || action === 'open-folder' || action === 'select-python-environment') {
             handleToolbarAction(action);
             return true;
         }
         if (action === 'open-samples') {
-            vscode.openSamples?.();
+            const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
+            if (menu) menu.open = false;
+            vscode.openSamples?.(sampleSet ?? 'start');
             return true;
         }
         if (action === 'record-audio') {

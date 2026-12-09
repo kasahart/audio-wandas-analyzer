@@ -88,8 +88,16 @@ export interface UiStrings {
     panelTitle: string;
     emptyAllExcluded: string;
     emptyNoTracks: string;
-    btnTrySamples: string;
-    hintTrySamples: string;
+    /** The empty view's heading over the sample sets. */
+    samplesChoose: string;
+    /** The mark on the set to start with. */
+    sampleStartHere: string;
+    /** Each sample set: who it is for, what it is, what it holds and shows (samples/sampleSet.ts SAMPLE_SETS). */
+    sampleStartTag: string; sampleStartTitle: string; sampleStartText: string;
+    sampleInspectTag: string; sampleInspectTitle: string; sampleInspectText: string;
+    sampleRunUpTag: string; sampleRunUpTitle: string; sampleRunUpText: string;
+    sampleShakerTag: string; sampleShakerTitle: string; sampleShakerText: string;
+    sampleMonitorTag: string; sampleMonitorTitle: string; sampleMonitorText: string;
     /** The folder the samples are listed under. */
     sampleFolderName: string;
     selectionEmptyHint: string;
@@ -1053,8 +1061,14 @@ export interface UiStrings {
     /** The folder dialog's button: where the samples are written. */
     samplesPickFolder: string;
     samplesWriting: string;
-    /** Said once the samples are open: where they are and what to try. */
+    /** The question that picks the set to write. */
+    samplesPickSet: string;
+    /** The browser's menu that opens another sample set once something is listed. */
+    samplesMenu: string;
+    /** Said once the samples are open: where they are ({path}) and what to try ({next}). */
     samplesWritten: string;
+    /** Added for the inspection set in VS Code, where its CSV is picked by hand. */
+    samplesPickScores: string;
     /** The guide that says what to record so the samples' features work on one's own recordings, and its address. */
     ownDataGuide: string;
     ownDataGuideUrl: string;
@@ -1071,8 +1085,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
     en: {
         panelTitle: 'Audio Wandas Analyzer',
         emptyAllExcluded: 'All tracks are excluded',
-        btnTrySamples: 'Try with samples',
-        hintTrySamples: 'Open a folder of synthetic recordings: twelve fans with their anomaly scores, a gearbox speeding up, and a structure shaken by noise',
+        samplesChoose: 'Try with samples: pick what you want to do',
+        sampleStartHere: 'Start here',
+        sampleStartTag: 'Getting started', sampleStartTitle: 'Listen and look', sampleStartText: 'A normal fan and one that whines: two recordings. Play them, see the waveform and spectrogram, and spot the difference.',
+        sampleInspectTag: 'Inspection', sampleInspectTitle: 'Line up and find the odd one', sampleInspectText: 'Twelve fans and their anomaly scores (CSV). Listen from the highest score down.',
+        sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
+        sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
+        sampleMonitorTag: 'Maintenance', sampleMonitorTitle: 'Change over months', sampleMonitorText: 'Four months of one fan and a calibrator, for Calibrate all and Trend (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa).',
         sampleFolderName: 'samples',
         emptyNoTracks: 'Click ☐ on a row of the table to show its file here as a track; click ☑ to remove it',
         selectionEmptyHint: 'Open a folder to list every file here',
@@ -2026,7 +2045,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeSamplesDescription: 'Synthetic recordings to try every view',
         samplesPickFolder: 'Write the samples here',
         samplesWriting: 'Writing the samples…',
-        samplesWritten: 'Samples in {path}. Pick fans/scores.csv with "Pick a CSV" for the fans\' scores; monitor/ is four months of one fan for Calibrate all (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa) and Trend.',
+        samplesPickSet: 'Which samples? Pick what you want to do',
+        samplesMenu: 'Samples',
+        samplesWritten: 'Samples in {path}. {next}',
+        samplesPickScores: 'Pick scores.csv with "Pick a CSV" to see the scores.',
         ownDataGuide: 'What to record to do the same with your own data',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md',
         debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
@@ -2040,8 +2062,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
     ja: {
         panelTitle: 'Audio Wandas Analyzer',
         emptyAllExcluded: 'すべてのトラックが除外されています',
-        btnTrySamples: 'サンプルで試す',
-        hintTrySamples: '合成した録音のフォルダを開く：異常スコア付きのファン 12 台、回転が上がる歯車箱、ノイズで揺らした構造物',
+        samplesChoose: 'サンプルで試す：やりたいことを選んでください',
+        sampleStartHere: '最初はここから',
+        sampleStartTag: 'はじめて', sampleStartTitle: 'まず聴いて見る', sampleStartText: 'ふつうのファンと、音のおかしいファンの 2 本。再生して、波形とスペクトログラムで違いを見つけます。',
+        sampleInspectTag: '検査', sampleInspectTitle: '並べて、違うものを探す', sampleInspectText: '同じファン 12 台と異常スコアの CSV。スコアの高い順に聴いて確かめます。',
+        sampleRunUpTag: '開発', sampleRunUpTitle: '回転と共振', sampleRunUpText: '止まった状態から加速する歯車箱。回転に比例する音と共振を見ます。',
+        sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
+        sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
         sampleFolderName: 'サンプル',
         emptyNoTracks: '表の行の ☐ をクリックすると、そのファイルをここにトラックとして表示します。☑ をクリックで消えます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',
@@ -2995,7 +3022,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         welcomeSamplesDescription: 'すべての画面を試せる合成音',
         samplesPickFolder: 'ここにサンプルを書く',
         samplesWriting: 'サンプルを書いています…',
-        samplesWritten: 'サンプルを {path} に書きました。ファンの異常スコアは「CSV を選ぶ」で fans/scores.csv を選びます。monitor/ は 1 台のファンの 4 か月分の録音で、まとめて校正（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）と推移で使えます。',
+        samplesPickSet: 'どのサンプルにしますか。やりたいことを選んでください',
+        samplesMenu: 'サンプル',
+        samplesWritten: 'サンプルを {path} に書きました。{next}',
+        samplesPickScores: '「CSV を選ぶ」で scores.csv を選ぶと、スコアが表に出ます。',
         ownDataGuide: '自分のデータで同じことをするための揃え方',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md',
         debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',

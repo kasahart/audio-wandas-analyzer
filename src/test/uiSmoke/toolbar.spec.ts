@@ -106,29 +106,71 @@ test('static page: a row\'s answers that came with nothing to draw are asked onc
     await expect(page.locator('.track-row-says').first(), `a row whose answers came with nothing to draw must say so. ${fix}`).toHaveText(getStrings('en').rowTooLarge);
 });
 
-test('static page: the empty view offers the samples, which open as a folder with its scores and three fans as tracks, and then is no longer offered', async ({ page }) => {
+test('static page: the empty view offers the sample sets, the one to start with first; a set opens as a folder with its CSV and first tracks, and then is no longer offered', async ({ page }) => {
     // A CSV the user picked earlier is kept for their next folder: the samples' scores never take its place.
     const mine = { name: 'mine.csv', text: 'filename,x\na.wav,1\n' };
     await openStaticPage(page, `localStorage.setItem('audioWandasAnalyzer.viewState.csv', ${JSON.stringify(JSON.stringify(mine))});`);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
-    const samples = page.locator('#empty-state [data-action="open-samples"]');
-    await expect(samples).toHaveText(strings.btnTrySamples);
-    await expect(samples).toBeVisible();
-    // Beside it, the guide to what to record so the same works on one's own recordings.
+    const sets = page.locator('#empty-state [data-action="open-samples"]');
+    await expect(page.locator('#sample-sets-heading')).toHaveText(strings.samplesChoose);
+    // The browser offers the sets it can show (not the monitor's months, which need calibration and the trend view).
+    expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['start', 'inspect', 'run-up', 'shaker']);
+    await expect(sets.first()).toHaveClass(/is-start/);
+    await expect(sets.first()).toContainText(strings.sampleStartHere);
+    await expect(sets.first()).toContainText(strings.sampleStartTitle);
+    // Beside them, the guide to what to record so the same works on one's own recordings.
     const guide = page.locator('#empty-state a.own-data-guide');
     await expect(guide).toHaveText(strings.ownDataGuide);
     await expect(guide).toHaveAttribute('href', strings.ownDataGuideUrl);
     await expect(guide).toBeVisible();
-    await samples.click();
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
     await expect(page.locator('.track-row')).toHaveCount(3);
     await expect(page.locator('.track-row').first()).toContainText('fan-01');
     // The folder is listed on the entry table with its scores attached: every recording has its CSV row.
     await expect(page.locator('#entry-screen')).toBeVisible();
-    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 15/15');
-    await expect(page.locator('#entry-screen')).toContainText('run-up.wav');
-    await expect(samples).toBeHidden();
+    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/12');
+    await expect(page.locator('#entry-screen')).not.toContainText('run-up.wav');
+    await expect(sets.first()).toBeHidden();
     await expect(guide).toBeHidden();
+    // Another set, then back: the inspection set's scores come back with it.
+    const menu = page.locator('#sample-sets-menu');
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="shaker"]').click();
+    await expect(page.locator('#entry-screen')).not.toContainText('scores.csv');
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="inspect"]').click();
+    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
+});
+
+test('static page: the first sample set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {
+    await openStaticPage(page);
+    await page.locator('#empty-state [data-sample-set="start"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect(page.locator('.track-row').first()).toContainText('fan-normal');
+    await expect(page.locator('.track-row').nth(1)).toContainText('fan-whine');
+    // The set list has left the empty view, but another set is one menu away, without reloading the page.
+    const menu = page.locator('#sample-sets-menu');
+    await expect(menu).toBeVisible();
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="shaker"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect(page.locator('.track-row').first()).toContainText('input');
+    await expect(menu).not.toHaveAttribute('open', '');
+    // It closes like the other menus: a press outside it, or Esc.
+    await menu.locator('summary').click();
+    await expect(menu).toHaveAttribute('open', '');
+    await page.mouse.click(900, 700);
+    await expect(menu).not.toHaveAttribute('open', '');
+    await menu.locator('summary').click();
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toHaveAttribute('open', '');
+    // Back to the first set: the same folder again, not a second copy of it beside the first.
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="start"]').click();
+    await expect(page.locator('.track-row').first()).toContainText('fan-normal');
+    await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(4);
+    await expect(page.locator('#entry-dock tr[data-file-path*="(2)"]')).toHaveCount(0);
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {

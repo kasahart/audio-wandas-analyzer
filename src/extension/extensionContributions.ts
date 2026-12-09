@@ -1,7 +1,8 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
-import { sampleSet } from '../shared/samples/sampleSet';
+import { SAMPLE_SETS } from '../shared/samples/sampleSet';
+import { sampleSetText } from '../shared/samples/sampleSetText';
 import { isDesktopSourceFile } from '../shared/utils/audioTarget';
 import { writeSampleFolder } from './sampleFolder';
 import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
@@ -111,29 +112,40 @@ async function analyzeDebugTarget(
 }
 
 /**
- * Writes the sample set (the browser version's, with the calibrator and the monitor's months for calibration,
- * Calibrate all and the trend view) into a folder the user picks, and opens it like any folder.
+ * Asks which sample set to try, writes it into `audio-analyzer-samples/<set>` in a folder the user picks, and opens it
+ * like any folder. The notice says where it is and what to try, and offers the guide to one's own recordings.
  */
 async function openSamples(controller: AudioTargetController): Promise<void> {
     const strings = getStrings(vscode.env.language);
+    const choice = await vscode.window.showQuickPick(SAMPLE_SETS.map(set => {
+        const words = sampleSetText(set.id, strings);
+        // Named by the tag the README and the guide use; typing the title or a word of the text finds it too.
+        return { label: words.tag, description: words.title + (set.id === 'start' ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };
+    }), { placeHolder: strings.samplesPickSet, matchOnDescription: true, matchOnDetail: true });
+    if (!choice) return;
+    const set = choice.set;
     const picked = await vscode.window.showOpenDialog({
         canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
         openLabel: strings.samplesPickFolder, defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
     });
     if (!picked?.[0]) return;
+    const files = set.files();
     let folder: string;
     try {
         ({ folder } = await vscode.window.withProgress(
             { location: vscode.ProgressLocation.Notification, title: strings.samplesWriting },
-            () => writeSampleFolder(picked[0].fsPath, sampleSet('vscode')),
+            () => writeSampleFolder(picked[0].fsPath, files.map(file => ({ ...file, path: `${set.id}/${file.path}` }))),
         ));
     } catch (error) {
         reportOpenFailure(defaultTargetOpenHost, picked[0].fsPath, error);
         return;
     }
-    await openTarget(controller, vscode.Uri.file(folder));
+    const opened = path.join(folder, set.id);
+    await openTarget(controller, vscode.Uri.file(opened));
+    // Here a set's CSV is picked by hand (the browser attaches it): the notice says so.
+    const next = sampleSetText(set.id, strings).text + (files.some(file => file.path.endsWith('.csv')) ? ` ${strings.samplesPickScores}` : '');
     // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.
-    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: folder }), strings.ownDataGuide).then(answer => {
+    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: opened, next }), strings.ownDataGuide).then(answer => {
         if (answer === strings.ownDataGuide) void vscode.env.openExternal(vscode.Uri.parse(strings.ownDataGuideUrl));
     });
 }
