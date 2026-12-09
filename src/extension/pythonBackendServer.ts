@@ -98,6 +98,11 @@ export class PythonBackendServer extends AnalysisClient {
         'record-cancel': 30_000,
         // The strip's picture of a take's newest seconds: one STFT of 10 s.
         'record-live': 30_000,
+        // Making the rest of the tiles: counting stats every tile's file; the making runs on the backend's own thread.
+        'tile-plan': 120_000,
+        'tile-start': 120_000,
+        'tile-status': 30_000,
+        'tile-stop': 30_000,
         // The summary table: counting stats every listed file; the update itself runs on the backend's own thread.
         'summary-plan': 120_000,
         'summary-start': 120_000,

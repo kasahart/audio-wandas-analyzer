@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, cast
 
 from services.backend_errors import InputError
 from services.recorder import recorder
@@ -13,6 +13,8 @@ from transport.protocol_schema import payload_violation
 if TYPE_CHECKING:
     from services.analysis_service import AnalysisService
     from services.summary_builds import SummaryBuilds
+    from services.tile_builds import TileBuilds, TileItem
+    from services.tracks_answers import XScale
 
 Command = dict[str, Any]
 CommandHandler = Callable[[Any, Command], Mapping[str, object]]
@@ -286,6 +288,42 @@ def _summary_request(command: Command) -> tuple[str, str, list[str]]:
     )
 
 
+def tile_builds() -> TileBuilds:
+    # Imported when first asked, as the summary table's builds are.
+    from services.tile_builds import builds as made
+
+    return made()
+
+
+def _tile_request(command: Command) -> tuple[str, list[TileItem], XScale, Mapping[str, object] | None]:
+    tiles = cast(Sequence[Mapping[str, object]], command["tiles"])
+    items: list[TileItem] = []
+    for tile in tiles:
+        item: TileItem = {"filePath": str(tile["filePath"]), "channel": int(cast(int, tile["channel"]))}
+        if tile.get("calibrationProfile") is not None:
+            item["calibrationProfile"] = tile["calibrationProfile"]
+        items.append(item)
+    scale: XScale = "log" if command.get("scale") == "log" else "linear"
+    return str(command["storePath"]), items, scale, _stft_options(command)
+
+
+def handle_tile_plan(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return tile_builds().plan(*_tile_request(command))
+
+
+def handle_tile_start(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    jobs = command.get("jobs")
+    return tile_builds().start(*_tile_request(command), jobs=jobs if isinstance(jobs, int) else None)
+
+
+def handle_tile_status(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return tile_builds().status(str(command["buildId"]))
+
+
+def handle_tile_stop(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return tile_builds().stop(str(command["buildId"]))
+
+
 def handle_summary_plan(_service: AnalysisService, command: Command) -> Mapping[str, object]:
     return builds().plan(*_summary_request(command))
 
@@ -360,6 +398,10 @@ COMMANDS: dict[str, CommandHandler] = {
     "record-stop": handle_record_stop,
     "record-cancel": handle_record_cancel,
     "record-live": handle_record_live,
+    "tile-plan": handle_tile_plan,
+    "tile-start": handle_tile_start,
+    "tile-status": handle_tile_status,
+    "tile-stop": handle_tile_stop,
     "summary-plan": handle_summary_plan,
     "summary-start": handle_summary_start,
     "summary-status": handle_summary_status,

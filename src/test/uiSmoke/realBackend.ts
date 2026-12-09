@@ -6,7 +6,7 @@ import { testPython } from '../helpers/python';
 import type { SummaryCommand } from '../../shared/protocol/backendProtocol';
 import type { SummaryRequestMessage } from '../../shared/protocol/summaryMessages';
 import { TileHost } from '../../extension/tileHost';
-import type { TileRequestMessage } from '../../shared/protocol/tileMessages';
+import type { TileBuildRequestMessage, TileRequestMessage } from '../../shared/protocol/tileMessages';
 import { SummaryHost } from '../../extension/summaryHost';
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
@@ -214,12 +214,15 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
  * gives one (the VS Code version's is the panel's resource address). `asked` lists the recordings it asked the
  * backend for, in order; a `held` file's request is answered only after `release()`; `stop` ends it.
  */
-export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string) => boolean; calibration?: (file: string) => unknown; folder?: string; storage?: string }): { asked: string[]; release(): void; stop(): Promise<void> } {
+export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string) => boolean; calibration?: (file: string) => unknown; folder?: string; storage?: string; noStore?: string }): { asked: string[]; release(): void; stop(): Promise<void> } {
     const asked: string[] = [];
     const host = new TileHost({
-        backend: { requestTileAnswers: ((filePath: string, payload: Record<string, unknown>) => { asked.push(filePath); return backend.request({ cmd: 'tile-answers', filePath, ...Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)) }); }) as never },
+        backend: {
+            requestTileAnswers: ((filePath: string, payload: Record<string, unknown>) => { asked.push(filePath); return backend.request({ cmd: 'tile-answers', filePath, ...Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)) }); }) as never,
+            tileBuild: ((command: string, payload: Record<string, unknown>) => backend.request({ cmd: command, ...payload })) as never,
+        },
         files: () => of.files, calibration: file => of.calibration?.(file) as never, stftOptions: () => undefined,
-        folder: () => of.folder, storage: async () => of.storage, words: () => ({ notListed: of.notListed }),
+        folder: () => of.folder, storage: async () => of.storage, words: () => ({ notListed: of.notListed, noStore: of.noStore ?? 'no store' }),
     });
     let seen = 0;
     let stopped = false;
@@ -231,6 +234,12 @@ export function bridgeTiles(page: Page, backend: RealBackend, of: { files: strin
             seen += posted.length;
             const due = released ? holding.splice(0) : [];
             for (const message of [...due, ...posted]) {
+                if (message.type === 'tile-build') {
+                    const request = message as unknown as TileBuildRequestMessage;
+                    const reply = await host.build(request).then(value => ({ type: 'tile-build-result', requestId: request.requestId, value }), (error: unknown) => ({ type: 'tile-build-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error) }));
+                    if (!stopped) await page.evaluate(data => window.postMessage(data, '*'), reply).catch(() => undefined);
+                    continue;
+                }
                 if (message.type !== 'tile') continue;
                 const request = message as unknown as TileRequestMessage;
                 // A held file's request waits unanswered until release(): a test can then
@@ -243,5 +252,5 @@ export function bridgeTiles(page: Page, backend: RealBackend, of: { files: strin
         }
     };
     const running = poll();
-    return { asked, release: () => { released = true; }, stop: async () => { stopped = true; await running; } };
+    return { asked, release: () => { released = true; }, stop: async () => { stopped = true; await running; await host.dispose().catch(() => undefined); } };
 }

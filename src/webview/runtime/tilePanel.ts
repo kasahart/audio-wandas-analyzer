@@ -10,7 +10,7 @@
  */
 import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import type { TileAnswersResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { TileRequestMessage, TileResultMessage } from '../../shared/protocol/tileMessages';
+import type { TileBuildRequestMessage, TileBuildResultMessage, TileRequestMessage, TileResultMessage } from '../../shared/protocol/tileMessages';
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { createTileFigure, type TileFigure } from '../screens/tileFigure';
@@ -19,6 +19,7 @@ import { installRangePopover } from '../shell/rangePopover';
 import type { FigureTypedAxis, FigureView } from '../figure/index';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 import { levelIdentityOf } from './figureModel';
+import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
 
 /**
  * A tile of the usual (medium) size: its picture, its caption's line and the line of its tools under it (CSS px), the
@@ -189,7 +190,7 @@ export interface TilePanelDeps {
     screen: HTMLElement;
     strings: UiStrings;
     figures: FigureAnswers;
-    post(message: TileRequestMessage): void;
+    post(message: TileRequestMessage | TileBuildRequestMessage): void;
     /** The table's rows as tiles, in its order (a recording once), and the row picked. */
     /** `grouping`: the name of the table's group column (null: the table has none), by which the tiles can lie in rows of their own. */
     /** `slots`: the rows in the base and compare slots (0–3; null where a slot is empty), shown among the tiles or not. */
@@ -206,10 +207,14 @@ export interface TilePanelDeps {
     soundStarts(): void;
     /** The tile playing changed (the table's ▶ of its row turns to ■, and back). */
     playingChanged(): void;
+    /** The page's timers, for following a making of the rest of the tiles (none: the tiles have no such line). */
+    timers?: Pick<TileMakingDeps, 'setTimeout' | 'clearTimeout'>;
 }
 
 export interface TilePanel {
     receive(message: TileResultMessage): void;
+    /** A step of making the rest of the tiles' pictures answered. */
+    receiveBuild(message: TileBuildResultMessage): void;
     /** The table was drawn again (its rows, order or picked row may have changed): the tiles follow. */
     rowsChanged(): void;
     /** What the pictures are made from changed (a calibration, the STFT settings, a file written again, the frequency scale): they are asked for again. */
@@ -234,7 +239,7 @@ export interface TilePanel {
     stopSound(): void;
     /** Closes the larger view where it is open (Esc): whether it was. */
     closeLarge(): boolean;
-    inspect(): { open: boolean; playing: string | null; chain: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }>; large: Array<{ part: 'picked' | 'base'; key: string; figure: FigureInspection | null }> | null };
+    inspect(): { open: boolean; playing: string | null; chain: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }>; large: Array<{ part: 'picked' | 'base'; key: string; figure: FigureInspection | null }> | null; making: ReturnType<TileMaking['inspect']> | null };
     dispose(): void;
 }
 
@@ -273,6 +278,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let byGroup = false;
     let grouping: string | null = null;
     let tiles: readonly TileRow[] = [];
+    // The line that makes the rest of the tiles' pictures (none where the screen has no such line).
+    const makeBox = screen.querySelector<HTMLElement>('[data-tiles-make]');
+    const making: TileMaking | null = makeBox && deps.timers ? createTileMaking({
+        box: makeBox, strings, post: message => deps.post(message), tiles: () => tiles, scale: () => deps.figures.frequencyScale(), ...deps.timers,
+    }) : null;
     let picked: string | null = null;
     let layout = tileLayout(0, 0);
     /** The tile to scroll to at the next placing (a row picked elsewhere than by a press here); null: none. */
@@ -1180,6 +1190,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // Opened: the picked tile's row is the table's picked row from here on (the table may have had another channel's
         // row of the recording picked: a tile is the recording, shown by its first listed row).
         if (open) { read(); if (picked !== null) deps.pick(picked); } else { clear(); controls(); if (picked !== null) deps.reveal(picked); }
+        if (open) making?.open(); else making?.close();
     };
 
     const onClick = (event: Event): void => {
@@ -1302,10 +1313,16 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             askMore();
             draw();
         },
+        receiveBuild(message) {
+            making?.receive(message);
+        },
         rowsChanged() {
             if (open) read();
+            making?.tilesChanged();
         },
         refresh() {
+            // A making of the rest would keep pictures of what they were made from before.
+            making?.settingsChanged();
             made += 1;
             kept.clear();
             // The pictures are other ones now: a tile whose old picture the store let go starts afresh.
@@ -1315,6 +1332,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             draw();
         },
         forget() {
+            making?.settingsChanged();
             popover.close();
             stopSound();
             closeLarge();
@@ -1349,8 +1367,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             figures: Object.fromEntries([...shown].flatMap(([key, tile]) => (tile.figure ? [[key, tile.figure.inspect()] as const] : []))),
             colours: colours.map(said => ({ ...said })),
             large: largeOpen ? [...largeParts].map(([part, held]) => ({ part, key: held.key.slice(part.length + 1), figure: held.figure?.inspect() ?? null })) : null,
+            making: making?.inspect() ?? null,
         }),
         dispose() {
+            making?.dispose();
             screen.removeEventListener('click', onClick);
             box.removeEventListener('pointerdown', onPress, true);
             box.removeEventListener('dblclick', onAxisDouble, true);

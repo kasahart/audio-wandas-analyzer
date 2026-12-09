@@ -12,7 +12,7 @@ import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '..
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
 import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../protocol/summaryMessages';
-import type { TileRequestMessage, TileResultMessage } from '../protocol/tileMessages';
+import type { TileBuildRequestMessage, TileBuildResultMessage, TileBuildValues, TileRequestMessage, TileResultMessage } from '../protocol/tileMessages';
 import type { TileAnswersResult } from '../protocol/generated/backendProtocolSchema';
 import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
@@ -34,7 +34,8 @@ export type SessionPublication =
     | FigureResultMessage
     | RecordingResultMessage
     | SummaryResultMessage
-    | TileResultMessage;
+    | TileResultMessage
+    | TileBuildResultMessage;
 
 export type PairSpectrumPublication =
     /** The pair figure's answers kept by key (asked by a `request-pair-spectrum`); a failure is a `pair-spectrum-error`. */
@@ -134,6 +135,11 @@ export interface ComparisonSessionPorts {
      * a track. undefined for a recording the panel does not list.
      */
     tileAudio?(filePath: string): string | undefined;
+    /**
+     * A step of making the rest of the folder's tile pictures (the VS Code version keeps them on disk through the
+     * backend; the Web version has no tiles). Throws with a sentence for the person when the step fails.
+     */
+    tileBuild?(message: TileBuildRequestMessage): Promise<TileBuildValues[TileBuildRequestMessage['op']]>;
 }
 
 // Synchronous ports keep the message pipeline synchronous: a host that stores settings in memory and
@@ -256,6 +262,7 @@ export class ComparisonSessionController {
                 case 'recording': await this.recording(message); return;
                 case 'summary': await this.summary(message); return;
                 case 'tile': await this.tile(message, scope); return;
+                case 'tile-build': await this.tileBuild(message, scope); return;
             }
         } catch (error) {
             if (scope.isCurrent()) this.ports.showError(this.reasonOf(error));
@@ -318,6 +325,25 @@ export class ComparisonSessionController {
             }
         }
         // Answered after the page that asked was replaced (another folder opened): its request ids are the new page's.
+        if (!scope.isCurrent()) return;
+        const pending = this.ports.publish(reply);
+        if (thenable(pending)) await pending;
+    }
+
+    /** A step of making the rest of the tiles always gets its reply, so the tile view never waits for nothing. */
+    private async tileBuild(message: TileBuildRequestMessage, scope: SessionScope): Promise<void> {
+        const { requestId } = message;
+        let reply: TileBuildResultMessage;
+        if (!this.ports.tileBuild) {
+            this.ports.unsupported(message.type);
+            reply = { type: 'tile-build-result', requestId, error: 'Tiles are not available here' };
+        } else {
+            try {
+                reply = { type: 'tile-build-result', requestId, value: await this.ports.tileBuild(message) };
+            } catch (error) {
+                reply = { type: 'tile-build-result', requestId, error: this.reasonOf(error) };
+            }
+        }
         if (!scope.isCurrent()) return;
         const pending = this.ports.publish(reply);
         if (thenable(pending)) await pending;

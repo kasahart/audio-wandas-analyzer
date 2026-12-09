@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
-import { getStrings } from '../../shared/i18n/strings';
+import { fillTemplate, getStrings } from '../../shared/i18n/strings';
 
 /**
  * The tile view of the folder table (runtime/tilePanel.ts), through the REAL backend and the extension's own tile
@@ -852,5 +852,53 @@ test('a base of its own level, off the tiles, has its colour range in the key wh
         await tiles.stop();
         await stopFigures();
         rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('the tiles\' pictures are kept on disk; the line says how many are left and Make the rest makes them, the screen\'s first', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-make-'));
+    const storage = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-store-'));
+    const names = Array.from({ length: 24 }, (_, index) => `k_${String(index + 1).padStart(2, '0')}.wav`);
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.02 * (index + 1), 300 + 40 * index, RATE, 1, 0.5)));
+    const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 0.5, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, folder: root, storage, noStore: STR.tilesNoStore });
+    const line = page.locator('[data-tiles-make]');
+    const state = line.locator('[data-tiles-make-state]');
+    const make = line.locator('[data-action="entry-tiles-make"]');
+    try {
+        await expect(line, 'the line is the tiles\': hidden with the table').toBeHidden();
+        // Large tiles: only some of the 24 are on screen, and only those are made by being shown.
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await page.locator('[data-action="entry-tiles-size"][data-size="large"]').click();
+        await expect(line).toBeVisible();
+        await expect.poll(async () => { const seen = await tilesSeen(page); return seen.length > 0 && seen.every(tile => tile.seen && !tile.seen.waiting && !tile.note); }, { timeout: 120_000 }).toBe(true);
+        const onScreen = (await tilesSeen(page)).length;
+        expect(onScreen).toBeLessThan(names.length);
+        // Counted afresh (the table and back): the tiles drawn are kept (with any drawn before the size changed), the
+        // rest are to be made.
+        await page.locator('[data-action="entry-view-table"]').click();
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        const counted = new RegExp(`^${fillTemplate(STR.tilesMakeToMake, { kept: '(\\d+)', total: names.length, todo: '(\\d+)' })}$`, 'u');
+        await expect(state, 'Rule: the tiles shown are kept on disk, and the line counts the rest. Fix: tileHost.ts storePath / tileMaking.ts count()').toHaveText(counted, { timeout: 30_000 });
+        const [, kept, todo] = counted.exec((await state.textContent()) ?? '')!.map(Number);
+        expect(kept, 'every tile drawn is kept on disk').toBeGreaterThanOrEqual(onScreen);
+        expect(kept + todo).toBe(names.length);
+        expect(todo).toBeGreaterThan(0);
+        await expect(make).toBeVisible();
+        await make.click();
+        await expect(state, 'Rule: Make the rest makes every tile\'s picture and then says so. Fix: tile_builds.py / tileMaking.ts follow()').toHaveText(
+            fillTemplate(STR.tilesMakeCurrent, { n: names.length }), { timeout: 180_000 });
+        await expect(make).toBeHidden();
+        await expect(line.locator('[data-action="entry-tiles-make-stop"]')).toBeHidden();
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(storage, { recursive: true, force: true });
     }
 });
