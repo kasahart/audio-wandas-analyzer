@@ -630,10 +630,15 @@ export class PanelController implements vscode.Disposable {
         };
     }
 
-    /** A panel's page is about to be replaced: a take running there is ended and kept first (recordingHost.endPage). */
+    /**
+     * A panel's page is about to be replaced: a take running there is ended and kept first (recordingHost.endPage),
+     * and a making of the rest of the tiles it started is stopped (the new page has no Stop for it; what was made stays).
+     */
     private async endRecording(panel: PanelHandle | undefined): Promise<void> {
         const session = panel ? this.sessions.get(panel) : undefined;
-        if (session) await this.recordings.get(session)?.endPage('replaced');
+        if (!session) return;
+        await this.tiles.get(session)?.dispose().catch(() => undefined);
+        await this.recordings.get(session)?.endPage('replaced');
     }
 
     private recordingOf(session: PanelSession<PanelHandle>): RecordingHost {
