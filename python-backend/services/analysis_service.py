@@ -140,21 +140,25 @@ def spectral_peaks(levels_db: np.ndarray, freqs: np.ndarray) -> tuple[int, ...]:
     asks), lowest first: the cursor spectrum's marks, and what its harmonic lines start from.
 
     A bin at or under the silent floor (``analysis_spec.SILENT_DB``) is not drawn or read, so it is no peak, and
-    in the median the peaks stand over it counts as the floor itself: a spectrum mostly silent (a filter's stop
-    band, a pure tone with no noise) marks its tones, not the numerical residue under the floor."""
+    in the median the peaks stand over it counts as the floor itself (wandas' ``min_level_db``): a spectrum mostly
+    silent (a filter's stop band, a pure tone with no noise) marks its tones, not the numerical residue under the
+    floor. wandas keeps the highest few (of two as high, the lower in frequency) and returns them lowest first."""
     from wandas.processing.peaks import find_spectral_peaks
 
     from frames.analysis_spec import SILENT_DB
 
     if levels_db.size < 3:
         return ()
-    floor = float(np.median(np.maximum(levels_db, SILENT_DB)))
-    found = find_spectral_peaks(levels_db, freqs, min_prominence_db=PEAK_MIN_PROMINENCE_DB)
-    over = (found["level_db"] > SILENT_DB) & (found["level_db"] >= floor + PEAK_OVER_MEDIAN_DB)
-    frequency, level = found["frequency"][over], found["level_db"][over]
-    # The highest few (of two as high, the lower in frequency: wandas' ``max_peaks`` rule), then lowest first.
-    highest = np.sort(np.argsort(-level, kind="stable")[:PEAK_COUNT])
-    return tuple(int(at) for at in np.searchsorted(freqs, frequency[highest]))
+    found = find_spectral_peaks(
+        levels_db,
+        freqs,
+        min_prominence_db=PEAK_MIN_PROMINENCE_DB,
+        max_peaks=PEAK_COUNT,
+        min_level_db=SILENT_DB,
+        min_over_floor_db=PEAK_OVER_MEDIAN_DB,
+        floor="median",
+    )
+    return tuple(int(at) for at in np.searchsorted(freqs, found["frequency"]))
 
 
 class OctaveBands(NamedTuple):
