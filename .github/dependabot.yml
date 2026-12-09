@@ -17,9 +17,14 @@ updates:
       # Must not exceed engines.vscode, or vsce refuses to package.
       - dependency-name: '@types/vscode'
         update-types: [version-update:semver-major, version-update:semver-minor]
-  # pyproject.toml lower bounds and the CI pins in python-backend/constraints.txt.
+  # The CI pins in python-backend/constraints.txt. Lower bounds in pyproject.toml and
+  # python-backend/requirements.txt move only when a pin leaves them (increase-if-necessary);
+  # raising them on every bump would drop Python 3.11, which we support.
+  # Dependabot pins one version for every Python: if its PR fails to install on 3.11, regenerate
+  # constraints.txt with the uv command at its top instead (it keeps a 3.11 line per package).
   - package-ecosystem: pip
     directories: [/, /python-backend]
+    versioning-strategy: increase-if-necessary
     schedule:
       interval: weekly
     groups:
