@@ -23,7 +23,7 @@ export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaSpecZoomOut' | 'ariaSpecZoomIn' | 'ariaSpecZoomReset' | 'btnSpecZoomReset'
     | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
     | 'hintSpectrumFft' | 'hintSpectrumOctave1' | 'hintSpectrumOctave3'
-    | 'pairSectionTitle' | 'hintPairDivider' | 'hintPairPlot' | 'btnTrySamples' | 'hintTrySamples'> & PanelCollapseStrings;
+    | 'pairSectionTitle' | 'hintPairDivider' | 'hintPairPlot' | 'btnTrySamples' | 'hintTrySamples' | 'ownDataGuide' | 'ownDataGuideUrl'> & PanelCollapseStrings;
 
 function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPaneStrings): string {
     const state = (bands: SpectrumBandsSetting) => (bands === selected ? ' is-active" aria-pressed="true"' : '" aria-pressed="false"');
@@ -38,7 +38,8 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '  <div id="ruler-row"><div id="ruler-spacer"></div><div id="ruler-axis-spacer" style="width:' + parts.axisWidth + 'px;flex:none"></div><canvas id="ruler-canvas"' + hintAttr(strings.hintWheelGestures) + '></canvas></div>'
         + '  <div id="stacked-wrap">' + parts.tracksHtml + '</div>'
         + '  <div id="empty-state"><p>' + escapeHtml(parts.emptyMessage) + '</p>'
-        + (parts.samples ? '<button class="tb-btn" data-action="open-samples"' + hintAttr(strings.hintTrySamples) + '>' + escapeHtml(strings.btnTrySamples) + '</button>' : '')
+        + (parts.samples ? '<button class="tb-btn" data-action="open-samples"' + hintAttr(strings.hintTrySamples) + '>' + escapeHtml(strings.btnTrySamples) + '</button>'
+            + '<a class="own-data-guide" href="' + escapeHtml(strings.ownDataGuideUrl) + '" target="_blank" rel="noopener">' + escapeHtml(strings.ownDataGuide) + '</a>' : '')
         + '</div>'
         + '</div>'
         + '<div id="spectrum-section"' + (parts.spectrumCollapsed ? ' class="is-collapsed"' : '') + '>'

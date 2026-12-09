@@ -18,6 +18,8 @@ function loadActivation(options: {
     analysisRevision?: number;
     /** The folder the open dialog answers with (default: cancelled). */
     pickedFolder?: string;
+    /** The notices answer with their first button, as if the user pressed it. */
+    pressNoticeButton?: boolean;
 } = {}) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as {
@@ -41,6 +43,7 @@ function loadActivation(options: {
         analyzedFiles: [] as string[][],
         openedTargets: [] as string[],
         informations: [] as string[],
+        externals: [] as string[],
         panelAnalysis: undefined as PanelAnalysisStub | undefined,
     };
     const listeners: {
@@ -57,7 +60,7 @@ function loadActivation(options: {
         constructor(readonly viewType: string) {}
     }
     const vscodeStub = {
-        env: { language: 'en' },
+        env: { language: 'en', openExternal: async (uri: { fsPath: string }) => { state.externals.push(uri.fsPath); return true; } },
         ExtensionMode: { Production: 1, Development: 2, Test: 3 },
         commands: {
             registerCommand: (commandId: string, handler: (...args: unknown[]) => unknown) => {
@@ -90,7 +93,7 @@ function loadActivation(options: {
             showQuickPick: async () => undefined,
             showErrorMessage: async () => undefined,
             showOpenDialog: async () => (options.pickedFolder ? [{ fsPath: options.pickedFolder }] : undefined),
-            showInformationMessage: async (message: string) => { state.informations.push(message); return undefined; },
+            showInformationMessage: async (message: string, ...items: string[]) => { state.informations.push(message); return options.pressNoticeButton ? items[0] : undefined; },
             withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
             tabGroups: {
                 get all() { return [{ tabs: state.openTabs }]; },
@@ -300,9 +303,9 @@ test('activation registers the commands and welcome view without starting Python
     }
 });
 
-test('Open the samples writes them into the picked folder, opens that folder and says where they are and what to try', async () => {
+test('Open the samples writes them into the picked folder, opens that folder, says where they are and what to try, and offers the guide to one\'s own data', async () => {
     const parent = mkdtempSync(join(tmpdir(), 'awa-open-samples-'));
-    const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent });
+    const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent, pressNoticeButton: true });
     try {
         harness.activate();
         await harness.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
@@ -314,6 +317,8 @@ test('Open the samples writes them into the picked folder, opens that folder and
         assert.ok(readdirSync(join(folder, 'monitor')).length > 50);
         assert.equal(harness.state.informations.length, 1);
         assert.match(harness.state.informations[0], new RegExp(`Samples in ${folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}.*fans/scores\.csv.*Trend`));
+        // The notice's button opens the guide to what to record for one's own data.
+        assert.deepEqual(harness.state.externals, ['https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md']);
     } finally {
         harness.restore();
         rmSync(parent, { recursive: true, force: true });

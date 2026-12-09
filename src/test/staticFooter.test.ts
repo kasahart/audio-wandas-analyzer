@@ -54,7 +54,12 @@ test('About closes on Escape, giving focus back to its toggle, and on a press ou
     const about = document.querySelector<HTMLDetailsElement>('[data-browser-about]')!;
     const toggle = about.querySelector<HTMLElement>('summary')!;
     assert.equal(toggle.textContent, strings.browserAbout);
-    assert.equal(about.querySelectorAll('li').length, 6);
+    assert.equal(about.querySelectorAll('li').length, 7);
+    // The last item links to the guide on what to record for one's own data, in a new tab.
+    const guide = about.querySelector<HTMLAnchorElement>('li:last-child a')!;
+    assert.equal(guide.textContent, strings.ownDataGuide);
+    assert.equal(guide.href, strings.ownDataGuideUrl);
+    assert.equal(guide.target, '_blank');
     about.open = true;
     dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     assert.equal(about.open, false);

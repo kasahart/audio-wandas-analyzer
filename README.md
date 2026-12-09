@@ -8,7 +8,7 @@
 
 ![Try with samples (fans and their anomaly scores); on the tracks click, zoom, loop a range and listen; set roles, open Compare and click the Average spectrum step; drag a box to zoom in](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.gif)
 
-*The bundled samples: twelve fans with a CSV of anomaly scores (four have a fault: a whine, an imbalance, ticks, a rub), a gearbox run-up, and a shaker's input and response. In VS Code, **Open the Samples** adds a calibrator and four months of one fan for the trend view.*
+*The bundled samples: twelve fans with a CSV of anomaly scores (four have a fault: a whine, an imbalance, ticks, a rub), a gearbox run-up, and a shaker's input and response. In VS Code, **Open the Samples** adds a calibrator and four months of one fan for the trend view. To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
 ## How it works
 

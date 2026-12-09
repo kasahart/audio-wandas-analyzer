@@ -950,7 +950,8 @@ export function renderComparisonStyles(): string {
         /* The samples are the way to start for a visitor with no audio: a button of the prompt's size, not a toolbar one. */
         #empty-state [data-action="open-samples"] { height: 28px; padding: 0 14px; font-size: 13px; }
         /* Once something is listed, the empty view no longer offers them. */
-        #directory-selection-layout:not(.is-empty) #empty-state [data-action="open-samples"] { display: none; }
+        #directory-selection-layout:not(.is-empty) #empty-state [data-action="open-samples"], #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
+        #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
         #audio-host { display: none; }
 
         /* ── Directory selection ── */

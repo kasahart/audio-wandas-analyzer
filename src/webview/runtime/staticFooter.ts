@@ -65,6 +65,16 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         item.textContent = text;
         aboutPanel.append(item);
     }
+    // What to record so the samples' features work on one's own recordings: the guide in the repository.
+    const guideItem = document.createElement('li');
+    const guide = document.createElement('a');
+    guide.href = strings.ownDataGuideUrl;
+    guide.target = '_blank';
+    guide.rel = 'noopener';
+    guide.textContent = strings.ownDataGuide;
+    guide.style.color = 'var(--accent)';
+    guideItem.append(guide);
+    aboutPanel.append(guideItem);
     about.append(aboutToggle, aboutPanel);
     // The disclosure sits at the footer's right end, so the panel opens leftwards and shifts back inside a window narrower than it.
     const clampAbout = (): void => {
