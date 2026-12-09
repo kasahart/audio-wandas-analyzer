@@ -17,7 +17,8 @@ const ANSWER = {
 };
 
 /** The extension's side of a tile over a stand-in backend: what it asks Python, in whose name. */
-function host(options: { calibrated?: string[]; stft?: boolean; folder?: string; storage?: string | Error } = {}) {
+function host(options: { calibrated?: string[]; stft?: boolean; folder?: string; storage?: string | Error; startGate?: () => Promise<void> | undefined } = {}) {
+    let builds = 0;
     const asked: Array<{ filePath: string; payload: Record<string, unknown> }> = [];
     const built: Array<{ command: string; payload: Record<string, unknown> }> = [];
     const deps: TileHostDeps = {
@@ -29,7 +30,11 @@ function host(options: { calibrated?: string[]; stft?: boolean; folder?: string;
             tileBuild: (async (command: string, payload: Record<string, unknown>) => {
                 built.push({ command, payload });
                 if (command === 'tile-plan') return { kept: 0, todo: 2, absent: 0, secondsPerTile: null, jobs: 2 };
-                return { buildId: 'b1', total: 2, done: 0, failed: 0, running: command !== 'tile-stop', stopped: command === 'tile-stop', failure: '' };
+                if (command === 'tile-start') {
+                    builds += 1;
+                    await options.startGate?.();
+                }
+                return { buildId: `b${builds}`, total: 2, done: 0, failed: 0, running: command !== 'tile-stop', stopped: command === 'tile-stop', failure: '' };
             }) as never,
         },
         files: () => LISTED,
@@ -161,6 +166,22 @@ test('making the rest counts and makes only listed recordings, each with its cal
     assert.deepEqual(h.built.slice(1).map(step => [step.command, step.payload]), [
         ['tile-start', expected], ['tile-status', { buildId: 'b1' }], ['tile-stop', { buildId: 'b1' }],
     ], `${FIX}: a making started here is followed by its id and stopped when the panel closes`);
+});
+
+test('a stop or a close that comes before Python answered the start stops the making that start began', async () => {
+    const held: { gate?: Promise<void>; answer?: () => void } = {};
+    const h = host({ folder: FOLDER, storage: path.resolve('/storage/tiles'), startGate: () => held.gate });
+    const tiles = [{ file: LISTED[0], channel: 0 }];
+    await h.tile.build({ type: 'tile-build', requestId: 's1', op: 'start', tiles, scale: 'log' });
+    held.gate = new Promise<void>(resolve => { held.answer = resolve; });
+    const second = h.tile.build({ type: 'tile-build', requestId: 's2', op: 'start', tiles, scale: 'log' });
+    const stopped = h.tile.build({ type: 'tile-build', requestId: 'x', op: 'stop' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(h.built.some(step => step.command === 'tile-stop'), false, 'the stop waits for the start it follows');
+    held.answer?.();
+    await Promise.all([second, stopped]);
+    assert.deepEqual(h.built.filter(step => step.command === 'tile-stop').map(step => step.payload), [{ buildId: 'b2' }],
+        'Rule: a stop stops the making started last, also when its start was still on its way. Fix: tileHost.ts build() awaits `starting` before stop/status/dispose');
 });
 
 test('without a folder or a place to keep pictures, the rest cannot be made, and says so', async () => {

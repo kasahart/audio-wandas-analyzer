@@ -41,6 +41,8 @@ export function tileStoreName(folder: string): string {
 export class TileHost {
     /** The making of the rest started last in this panel: its id names it in `status` and `stop`. */
     private buildId: string | undefined;
+    /** The `start` still on its way to Python: a `stop`, `status` or close that comes meanwhile waits for its id. */
+    private starting: Promise<unknown> | undefined;
 
     constructor(private readonly deps: TileHostDeps) {}
 
@@ -54,17 +56,31 @@ export class TileHost {
         switch (message.op) {
             case 'plan': return backend.tileBuild('tile-plan', await this.planned(message));
             case 'start': {
-                const started = await backend.tileBuild('tile-start', await this.planned(message));
-                this.buildId = started.buildId;
-                return started;
+                this.buildId = undefined;
+                const run = (async () => {
+                    const started = await backend.tileBuild('tile-start', await this.planned(message));
+                    this.buildId = started.buildId;
+                    return started;
+                })();
+                this.starting = run.catch(() => undefined);
+                return run;
             }
-            case 'status': return this.buildId ? { build: await backend.tileBuild('tile-status', { buildId: this.buildId }) } : {};
-            case 'stop': return this.buildId ? { build: await backend.tileBuild('tile-stop', { buildId: this.buildId }) } : {};
+            case 'status': {
+                await this.starting;
+                return this.buildId ? { build: await backend.tileBuild('tile-status', { buildId: this.buildId }) } : {};
+            }
+            case 'stop': {
+                // Messages are handled side by side: a stop pressed (or a close) before Python answered the start
+                // stops the making that start began, not none or the one before.
+                await this.starting;
+                return this.buildId ? { build: await backend.tileBuild('tile-stop', { buildId: this.buildId }) } : {};
+            }
         }
     }
 
     /** The panel is closed: the making it started is stopped (the pictures made stay on disk). */
     async dispose(): Promise<void> {
+        await this.starting;
         const buildId = this.buildId;
         this.buildId = undefined;
         if (buildId) await this.deps.backend.tileBuild('tile-stop', { buildId });
