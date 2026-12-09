@@ -250,7 +250,7 @@ export interface EntryScreen {
      * The table's rows as the tile view shows them: in its order, a recording once (its first row there, whose
      * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked.
      */
-    tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null };
+    tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null; slots: Array<EntryTile | null> };
     /** A row's tools as the table writes them (markup of its own buttons: a press is the table's action on the row), for the picked tile. */
     tileTools(key: string): string;
     /** A tile was picked: its row takes the table's focus. */
@@ -705,7 +705,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         deps.painted?.();
     }
     /** The table's rows for the tile view: a recording once, in the table's order (the excluded list is the table's too). */
-    function tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null } {
+    function tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null; slots: Array<EntryTile | null> } {
         const seen = new Set<string>();
         const grouping = chosen.group === 'none' ? null : groupLabel(chosen.group);
         const named = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap(row => {
@@ -727,7 +727,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         }
         // The picked row's recording, as the tile that stands for it.
         const pickedFile = focus.key ? byKey.get(focus.key)?.filePath : undefined;
-        return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null, grouping };
+        // The slots' rows, shown among the tiles or not (each can be played by its own button above the tiles).
+        const slotted = slots.map((key, slot): EntryTile | null => {
+            const row = key ? byKey.get(key) : undefined;
+            if (!key || !row) return null;
+            const seconds = headers.info.get(row.filePath)?.durationS;
+            return { key, filePath: row.filePath, channel: row.ch - 1, name: rowName(key), value: '', slot, memo: memo.get(key) ?? '', group: '', ...(seconds !== undefined ? { seconds } : {}) };
+        });
+        return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null, grouping, slots: slotted };
     }
     /** Markup last written to an element by writeHtml, which writes it again only when it changes. */
     const written = new WeakMap<Element, string>();

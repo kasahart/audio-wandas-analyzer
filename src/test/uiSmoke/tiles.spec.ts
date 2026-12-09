@@ -590,3 +590,76 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
         rmSync(root, { recursive: true, force: true });
     }
 });
+
+test('a tile plays only the time shown; a filled slot plays from its own button, the picked tile staying and nothing following', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-span-'));
+    const lengths = [1, 2, 0.5];
+    const names = lengths.map((_, index) => `s_${index + 1}.wav`);
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lengths[index])));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const address = (file: string): string => `data:audio/wav;base64,${readFileSync(file).toString('base64')}`;
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: address });
+    const sound = page.locator('audio[data-tiles-sound]');
+    const source = (): Promise<string> => sound.evaluate(element => element.getAttribute('src') ?? '');
+    const end = (): Promise<void> => sound.evaluate(element => { element.dispatchEvent(new Event('ended')); });
+    const playingTiles = page.locator('.entry-tile.is-playing');
+    const pickedNow = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
+    const slots = page.locator('[data-tiles-slots]');
+    const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
+    const announced = (): Promise<string> => page.locator('#a11y-announce').evaluate(element => element.textContent ?? '');
+    try {
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        await expect(slots, 'no slot filled: no slot buttons').toBeHidden();
+
+        // The first recording in the base slot: its button shows above the tiles.
+        await tileOf(0).locator('[data-tile-caption]').click();
+        await page.keyboard.press('0');
+        await expect(slots).toBeVisible();
+        const base = slots.locator('[data-action="entry-tiles-slot"][data-slot="0"]');
+        await expect(base).toHaveText(new RegExp(`^▶ ${STR.entryBase} `));
+
+        // Another tile picked, the base slot's button plays the base: the picked tile stays, and nothing follows it.
+        await tileOf(1).locator('[data-tile-caption]').click();
+        const picked = await pickedNow();
+        await base.click();
+        await expect(playingTiles, 'Rule: a filled slot\'s button plays that slot\'s recording. Fix: tilePanel.ts onClick (entry-tiles-slot)').toHaveCount(1);
+        await expect(playingTiles).toHaveAttribute('data-key', new RegExp(`^${files[0].filePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+        expect(await source(), 'no time typed: the whole recording').toBe(address(files[0].filePath));
+        await expect(base).toHaveText(new RegExp('^■ '));
+        expect(await pickedNow(), 'Rule: playing a slot leaves the picked tile where it was. Fix: tilePanel.ts startSound(slot)').toBe(picked);
+        await end();
+        await expect(playingTiles, 'Rule: a slot played by its button is listened to alone. Fix: tilePanel.ts finished()').toHaveCount(0);
+        expect(await pickedNow()).toBe(picked);
+        await expect(base).toHaveText(new RegExp('^▶ '));
+
+        // A time range typed for all: ▶ plays only that time (the address says where to start and stop).
+        await page.locator('[data-tiles-ranges] [data-axis="x"]').click();
+        await page.locator('#entry-tiles-range-min').fill('1.2');
+        await page.locator('#entry-tiles-range-max').fill('1.8');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect(page.locator('#entry-tiles-range-popover')).toBeHidden();
+        await page.locator('[data-entry-tiles]').focus();
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(1);
+        expect(await source(), 'Rule: a tile plays only the time shown. Fix: tilePanel.ts begin() / shownSpan()').toBe(`${address(files[1].filePath)}#t=1.2,1.8`);
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
+
+        // A recording that ends before the time shown begins plays nothing, and says why.
+        await tileOf(0).locator('[data-tile-caption]').click();
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
+        await expect.poll(announced, { message: 'Rule: a tile with no sound in the time shown says so. Fix: tilePanel.ts startSound()' }).toContain(STR.tilesNothingShown.replace('{name}', '').trim());
+        expect(await source()).toBe('');
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});

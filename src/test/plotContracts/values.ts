@@ -34,6 +34,7 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/tilePanel.ts:endsStep': 'the step the tiles\' range buttons and colour key write their ends at, finer for a narrow range (R7); a precision, no value',
     'src/webview/runtime/tilePanel.ts:fields': 'the time fit\'s choice writes again into the range field the ends the tiles are now drawn over, exactly (exactFieldText, R9); no value of its own',
     'src/webview/runtime/tilePanel.ts:openRange': 'the tiles\' range field: its numbers are the drawn ends written exactly (exactFieldText, R9), as every Figure\'s range field writes them',
+    'src/webview/runtime/tilePanel.ts:writeSlots': 'the slots\' buttons above the tiles: the number written is the slot\'s (a data-slot attribute naming which button was pressed); no chart value',
     'src/webview/runtime/tilePanel.ts:writeColours': 'the tiles\' shared colour key: it writes again, once for all tiles, the two ends of the colour range the figure service confirmed for the drawn pictures (the Figure\'s inspect().lanes[].image.colour, whose contract is the Figure\'s); it computes no value of its own',
     'src/webview/runtime/trendPanel.ts:showLegend': 'the number of a channel in the trend\'s legend ("ch2") and its data-channel attribute, a label, not a value',
     'src/webview/runtime/browserCapture.ts:open': 'the recording\'s silent gain (0) that keeps its AudioWorklet pulled, an audio graph setting, not shown',
