@@ -56,8 +56,11 @@ export class TileHost {
         switch (message.op) {
             case 'plan': return backend.tileBuild('tile-plan', await this.planned(message));
             case 'start': {
-                this.buildId = undefined;
                 const run = (async () => {
+                    // A page made afresh (the panel hidden and shown) does not know the making it started: it is
+                    // given that making back while it runs, not a refusal that would lose its id.
+                    const running = this.buildId ? await backend.tileBuild('tile-status', { buildId: this.buildId }).catch(() => undefined) : undefined;
+                    if (running?.running && !running.stopped) return running;
                     const started = await backend.tileBuild('tile-start', await this.planned(message));
                     this.buildId = started.buildId;
                     return started;

@@ -17,7 +17,7 @@ const ANSWER = {
 };
 
 /** The extension's side of a tile over a stand-in backend: what it asks Python, in whose name. */
-function host(options: { calibrated?: string[]; stft?: boolean; folder?: string; storage?: string | Error; startGate?: () => Promise<void> | undefined } = {}) {
+function host(options: { calibrated?: string[]; stft?: boolean; folder?: string; storage?: string | Error; startGate?: () => Promise<void> | undefined; stopping?: () => boolean } = {}) {
     let builds = 0;
     const asked: Array<{ filePath: string; payload: Record<string, unknown> }> = [];
     const built: Array<{ command: string; payload: Record<string, unknown> }> = [];
@@ -34,7 +34,8 @@ function host(options: { calibrated?: string[]; stft?: boolean; folder?: string;
                     builds += 1;
                     await options.startGate?.();
                 }
-                return { buildId: `b${builds}`, total: 2, done: 0, failed: 0, running: command !== 'tile-stop', stopped: command === 'tile-stop', failure: '' };
+                const stopped = command === 'tile-stop' || (command === 'tile-status' && (options.stopping?.() ?? false));
+                return { buildId: `b${builds}`, total: 2, done: 0, failed: 0, running: command !== 'tile-stop', stopped, failure: '' };
             }) as never,
         },
         files: () => LISTED,
@@ -170,7 +171,7 @@ test('making the rest counts and makes only listed recordings, each with its cal
 
 test('a stop or a close that comes before Python answered the start stops the making that start began', async () => {
     const held: { gate?: Promise<void>; answer?: () => void } = {};
-    const h = host({ folder: FOLDER, storage: path.resolve('/storage/tiles'), startGate: () => held.gate });
+    const h = host({ folder: FOLDER, storage: path.resolve('/storage/tiles'), startGate: () => held.gate, stopping: () => true });
     const tiles = [{ file: LISTED[0], channel: 0 }];
     await h.tile.build({ type: 'tile-build', requestId: 's1', op: 'start', tiles, scale: 'log' });
     held.gate = new Promise<void>(resolve => { held.answer = resolve; });
@@ -182,6 +183,27 @@ test('a stop or a close that comes before Python answered the start stops the ma
     await Promise.all([second, stopped]);
     assert.deepEqual(h.built.filter(step => step.command === 'tile-stop').map(step => step.payload), [{ buildId: 'b2' }],
         'Rule: a stop stops the making started last, also when its start was still on its way. Fix: tileHost.ts build() awaits `starting` before stop/status/dispose');
+});
+
+test('a start while this panel\'s making runs gets that making back; a start refused keeps the id, so a close still stops it', async () => {
+    const h = host({ folder: FOLDER, storage: path.resolve('/storage/tiles') });
+    const tiles = [{ file: LISTED[0], channel: 0 }];
+    await h.tile.build({ type: 'tile-build', requestId: 's1', op: 'start', tiles, scale: 'log' });
+    const again = await h.tile.build({ type: 'tile-build', requestId: 's2', op: 'start', tiles, scale: 'log' }) as { buildId: string };
+    assert.equal(again.buildId, 'b1', 'Rule: a page made afresh is given its running making back. Fix: tileHost.ts build() start asks status of its own id first');
+    assert.deepEqual(h.built.map(step => step.command), ['tile-start', 'tile-status'], FIX);
+
+    // A making stopped but still finishing: a new start goes to Python, which refuses it here.
+    let first = true;
+    const refusing = host({
+        folder: FOLDER, storage: path.resolve('/storage/tiles'), stopping: () => true,
+        startGate: () => (first ? (first = false, undefined) : Promise.reject(new Error('The rest of the tiles are already being made'))),
+    });
+    await refusing.tile.build({ type: 'tile-build', requestId: 's1', op: 'start', tiles, scale: 'log' });
+    await assert.rejects(refusing.tile.build({ type: 'tile-build', requestId: 's2', op: 'start', tiles, scale: 'log' }), /already being made/u);
+    await refusing.tile.dispose();
+    assert.deepEqual(refusing.built.filter(step => step.command === 'tile-stop').map(step => step.payload), [{ buildId: 'b1' }],
+        'Rule: a refused start keeps the id of the making that runs. Fix: tileHost.ts build() sets buildId only from a start that began one');
 });
 
 test('without a folder or a place to keep pictures, the rest cannot be made, and says so', async () => {
