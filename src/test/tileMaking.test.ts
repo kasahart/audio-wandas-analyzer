@@ -36,14 +36,16 @@ function line(tiles = [{ filePath: '/f/a.wav', channel: 0 }, { filePath: '/f/b.w
     };
     const tick = (): void => { const due = [...timers.values()]; timers.clear(); for (const run of due) run(); };
     const click = (action: string): void => { box.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click(); };
-    return { making, posted, answer, tick, click, box, timers };
+    /** Opened with no making of this panel running: the host's status says none, then the tiles are counted. */
+    const opened = async (): Promise<void> => { making.open(); await answer({}); };
+    return { making, posted, answer, tick, click, box, timers, opened };
 }
 
 test('opened, the line counts the view\'s tiles; Make the rest starts, counts on, and the count is asked again at the end', async () => {
     const l = line();
-    l.making.open();
+    await l.opened();
     assert.equal(l.box.hidden, false, FIX);
-    assert.deepEqual(l.posted.map(message => [message.op, message.tiles, message.scale]), [['plan', [{ file: '/f/a.wav', channel: 0 }, { file: '/f/b.wav', channel: 1 }], 'log']], FIX);
+    assert.deepEqual(l.posted.slice(1).map(message => [message.op, message.tiles, message.scale]), [['plan', [{ file: '/f/a.wav', channel: 0 }, { file: '/f/b.wav', channel: 1 }], 'log']], FIX);
     await l.answer(plan());
     assert.deepEqual(l.making.inspect(), { shown: true, state: 'Pictures made: 2 of 5 · 3 to make', canMake: true, making: false }, FIX);
 
@@ -62,7 +64,7 @@ test('opened, the line counts the view\'s tiles; Make the rest starts, counts on
 
 test('Stop ends the making and says how far it got; closing the tiles stops it too', async () => {
     const l = line();
-    l.making.open();
+    await l.opened();
     await l.answer(plan());
     l.click('entry-tiles-make');
     await l.answer(status({ done: 1 }));
@@ -84,7 +86,7 @@ test('Stop ends the making and says how far it got; closing the tiles stops it t
 test('the count is asked again only when the tiles may be others, once for several redraws; other settings stop a making', async () => {
     const tiles = [{ filePath: '/f/a.wav', channel: 0 }];
     const l = line(tiles);
-    l.making.open();
+    await l.opened();
     await l.answer(plan());
     l.making.tilesChanged();
     assert.equal(l.timers.size, 0, `${FIX}: the same tiles are not counted again`);
@@ -104,8 +106,8 @@ test('the count is asked again only when the tiles may be others, once for sever
 
 test('a count that fails says why and offers nothing to make', async () => {
     const l = line();
-    l.making.open();
-    const asked = l.posted[0];
+    await l.opened();
+    const asked = l.posted[1];
     l.making.receive({ type: 'tile-build-result', requestId: asked.requestId, error: STR.tilesNoStore });
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.deepEqual(l.making.inspect(), { shown: true, state: STR.tilesNoStore, canMake: false, making: false }, FIX);
@@ -114,7 +116,7 @@ test('a count that fails says why and offers nothing to make', async () => {
 test('a change in the middle of the list is counted again; a Stop answered after the tiles closed follows nothing', async () => {
     const tiles = [{ filePath: '/f/a.wav', channel: 0 }, { filePath: '/f/b.wav', channel: 0 }, { filePath: '/f/c.wav', channel: 0 }];
     const l = line(tiles);
-    l.making.open();
+    await l.opened();
     await l.answer(plan());
     tiles[1] = { filePath: '/f/d.wav', channel: 0 };
     l.making.tilesChanged();
@@ -135,7 +137,7 @@ test('a change in the middle of the list is counted again; a Stop answered after
 
 test('a start refused keeps Make the rest to press again; a host that knows no making any more is counted afresh', async () => {
     const l = line();
-    l.making.open();
+    await l.opened();
     await l.answer(plan());
     l.click('entry-tiles-make');
     const asked = l.posted[l.posted.length - 1];
@@ -149,4 +151,15 @@ test('a start refused keeps Make the rest to press again; a host that knows no m
     await l.answer({});
     assert.equal(l.posted[l.posted.length - 1].op, 'plan', `${FIX}: a status with no making ends the following and counts again`);
     assert.equal(l.making.inspect().making, false, FIX);
+});
+
+test('opened while this panel\'s making still runs (the page made afresh), the line follows it: its count and Stop, and other settings stop it', async () => {
+    const l = line();
+    l.making.open();
+    assert.equal(l.posted[0].op, 'status', `${FIX}: open() asks first whether a making of this panel runs`);
+    await l.answer({ build: status({ done: 1 }) });
+    assert.deepEqual(l.making.inspect(), { shown: true, state: 'Making pictures 1 / 3', canMake: false, making: true }, FIX);
+    const before = l.posted.length;
+    l.making.settingsChanged();
+    assert.deepEqual(l.posted.slice(before).map(message => message.op), ['stop'], `${FIX}: the followed making is this page's to stop`);
 });

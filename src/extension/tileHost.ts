@@ -43,6 +43,8 @@ export class TileHost {
     private buildId: string | undefined;
     /** The `start` still on its way to Python: a `stop`, `status` or close that comes meanwhile waits for its id. */
     private starting: Promise<unknown> | undefined;
+    /** What that making was asked to make (tiles, settings, file): given back only to a start that asks the same. */
+    private startedWith: string | undefined;
 
     constructor(private readonly deps: TileHostDeps) {}
 
@@ -59,10 +61,17 @@ export class TileHost {
                 const run = (async () => {
                     // A page made afresh (the panel hidden and shown) does not know the making it started: it is
                     // given that making back while it runs, not a refusal that would lose its id.
+                    const asked = await this.planned(message);
+                    const key = JSON.stringify(asked);
                     const running = this.buildId ? await backend.tileBuild('tile-status', { buildId: this.buildId }).catch(() => undefined) : undefined;
-                    if (running?.running && !running.stopped) return running;
-                    const started = await backend.tileBuild('tile-start', await this.planned(message));
+                    if (running?.running && !running.stopped) {
+                        if (key === this.startedWith) return running;
+                        // Other tiles or settings: the old making's pictures are not these; it is stopped first.
+                        await backend.tileBuild('tile-stop', { buildId: running.buildId });
+                    }
+                    const started = await backend.tileBuild('tile-start', asked);
                     this.buildId = started.buildId;
+                    this.startedWith = key;
                     return started;
                 })();
                 this.starting = run.catch(() => undefined);

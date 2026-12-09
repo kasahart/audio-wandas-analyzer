@@ -192,6 +192,11 @@ test('a start while this panel\'s making runs gets that making back; a start ref
     const again = await h.tile.build({ type: 'tile-build', requestId: 's2', op: 'start', tiles, scale: 'log' }) as { buildId: string };
     assert.equal(again.buildId, 'b1', 'Rule: a page made afresh is given its running making back. Fix: tileHost.ts build() start asks status of its own id first');
     assert.deepEqual(h.built.map(step => step.command), ['tile-start', 'tile-status'], FIX);
+    const other = await h.tile.build({ type: 'tile-build', requestId: 's3', op: 'start', tiles, scale: 'linear' }) as { buildId: string };
+    assert.deepEqual(h.built.slice(2).map(step => [step.command, step.command === 'tile-start' ? step.payload.scale : step.payload]), [
+        ['tile-status', { buildId: 'b1' }], ['tile-stop', { buildId: 'b1' }], ['tile-start', 'linear'],
+    ], 'Rule: a running making is given back only to a start of the same tiles and settings; another is stopped first. Fix: tileHost.ts startedWith');
+    assert.equal(other.buildId, 'b2', FIX);
 
     // A making stopped but still finishing: a new start goes to Python, which refuses it here.
     let first = true;

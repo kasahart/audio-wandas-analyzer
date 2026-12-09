@@ -163,6 +163,18 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
         round += 1;
         void ask('stop').catch(() => undefined);
     };
+    /**
+     * Opened: a making of this panel that still runs (the page was made afresh while it ran) is followed again, so
+     * its count, Stop, and the stops on closing or other settings are this page's too; otherwise the tiles are counted.
+     */
+    const resume = (): void => {
+        const mine = ++round;
+        void ask('status').then(status => {
+            if (mine !== round || !open) return;
+            if (status.build?.running && !status.build.stopped) follow(status.build);
+            else count();
+        }, () => { if (mine === round && open) count(); });
+    };
     /** The host knows no making of this view's any more (the panel was opened again): count afresh. */
     const ended = (): void => {
         making = false;
@@ -198,7 +210,7 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
             todo = 0;
             say('');
             buttons();
-            count();
+            resume();
         },
         close() {
             if (!open) return;
