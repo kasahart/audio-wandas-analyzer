@@ -123,6 +123,7 @@ test('the tiles\' time range: one typed for all (a blank end at the screen\'s), 
     assert.deepEqual(tileAcross('own', [0.2, 0.4], 2), [0.2, 0.4], 'a typed range holds whatever the fit');
     assert.deepEqual(tileAcross('together', [0.5, null], 2), [0.5, 2], 'Rule: a blank end is the screen\'s own end (R4). Fix: tilePanel.ts filledEnds');
     assert.deepEqual(filledEnds([null, 2000], [0, 8000]), [0, 2000]);
+    assert.deepEqual(tileAcross('together', [1.5, null], 0.5), [0, 0.5], 'Rule: a typed range whose blank end no longer lies after the other is not drawn (no inverted range is asked). Fix: tilePanel.ts tileAcross');
     assert.deepEqual(filledEnds(null, [0, 8000]), [0, 8000]);
     assert.equal(inOrder([3, 2]), false);
     assert.equal(inOrder([3, null]), true);

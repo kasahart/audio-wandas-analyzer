@@ -93,6 +93,9 @@ const ALLOWED: Sites = {
     'webview/figure/axisNames.ts': { 'axis-name': ['levelAxisName', 'lineAxisNames.y', 'metricName', 'valueAxisName.name', 'valueAxisName.named', 'valueAxisName.uncal', 'withDeltaPair.axisDelta'] },
     // The CSV match's "{matched} of {total}" files (the folder's count).
     'webview/runtime/entryRuntime.ts': { 'file-count': ['createEntryScreen.paint', 'createEntryScreen.readCsvFile'] },
+    // The tiles' colour ranges typed by level: keyed by levelIdentityOf itself (the one definition), so a range typed
+    // for one level holds for every tile of it and none of another (R1).
+    'webview/runtime/tilePanel.ts': { 'identity': ['createTilePanel.levelOf'] },
     // The gate's "analyse the base group's n recordings": how many would be scanned, not a figure's n.
     'webview/runtime/trackStageMode.ts': { 'file-count': ['createTrackStageMode.paintNow.count'] },
     // figureModel.ts itself, looked at too: the rules it defines and wraps, and never a default reference

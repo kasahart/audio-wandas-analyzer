@@ -260,8 +260,8 @@ export function renderComparisonStyles(): string {
         .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
         .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
-        button.entry-tiles-key, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
-        button.entry-tiles-key:hover, button.entry-tiles-range:hover, button.entry-tiles-key:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--line); color: var(--text); }
+        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+        button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--line); color: var(--text); }
         .entry-tiles-ranges { display: inline-flex; gap: 4px; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
         .entry-tiles-key-end { font-variant-numeric: tabular-nums; }

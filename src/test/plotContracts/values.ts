@@ -30,9 +30,9 @@ export const VALUE_HELPERS: readonly string[] = [
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/tilePanel.ts:fill': 'the tiles\' time and frequency range buttons: they write again the ends of the ranges the Figure confirmed for the drawn pictures (inspect().lanes[].range, whose contract is the Figure\'s); no value of their own',
     'src/webview/runtime/tilePanel.ts:fitNote': 'the time fit\'s note in the range field: the longest recording\'s length as the table\'s header probe read it, said in words; no chart value',
-    'src/webview/runtime/tilePanel.ts:apply': 'the tiles\' range field\'s Apply: it compares the numbers typed with the drawn ends written exactly (exactFieldText, R9) to leave an untouched range as it is; it writes nothing shown',
+    'src/webview/runtime/tilePanel.ts:asShown': 'the tiles\' range field\'s Apply: whether an end is as the field showed it (the drawn end written exactly, exactFieldText, R9), to keep what it was; it writes nothing shown',
+    'src/webview/runtime/tilePanel.ts:endsStep': 'the step the tiles\' range buttons and colour key write their ends at, finer for a narrow range (R7); a precision, no value',
     'src/webview/runtime/tilePanel.ts:fields': 'the time fit\'s choice writes again into the range field the ends the tiles are now drawn over, exactly (exactFieldText, R9); no value of its own',
-    'src/webview/runtime/tilePanel.ts:writeRanges': 'the tiles\' time and frequency range buttons (through fill): the ends the Figure confirmed for the drawn pictures, written as finely as the range needs; no value of its own',
     'src/webview/runtime/tilePanel.ts:openRange': 'the tiles\' range field: its numbers are the drawn ends written exactly (exactFieldText, R9), as every Figure\'s range field writes them',
     'src/webview/runtime/tilePanel.ts:writeColours': 'the tiles\' shared colour key: it writes again, once for all tiles, the two ends of the colour range the figure service confirmed for the drawn pictures (the Figure\'s inspect().lanes[].image.colour, whose contract is the Figure\'s); it computes no value of its own',
     'src/webview/runtime/trendPanel.ts:showLegend': 'the number of a channel in the trend\'s legend ("ch2") and its data-channel attribute, a label, not a value',

@@ -111,7 +111,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
                 <label class="entry-tiles-groups" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
                 <label class="entry-tiles-groups entry-tiles-chain" data-tiles-chain hidden><input type="checkbox" data-action="entry-tiles-chain" checked><span>${escapeHtml(strings.tilesChain)}</span></label>
                 <span class="entry-tiles-ranges" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
-                <button type="button" class="entry-tiles-key" data-tiles-key data-action="entry-tiles-range" data-axis="colour" aria-label="${escapeHtml(strings.tilesColourKey)}"${hintAttr(strings.tilesRangeColour)} hidden></button>
+                <span class="entry-tiles-key" data-tiles-key role="group" aria-label="${escapeHtml(strings.tilesColourKey)}" hidden></span>
                 <span class="plot-readout entry-tiles-readout" data-plot-readout data-tiles-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span>
             </div>
             <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>

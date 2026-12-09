@@ -491,6 +491,11 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await expect(page.locator('#entry-tiles-range-choices-note')).toHaveText(STR.tilesFitTypedNote);
         await page.locator('#entry-tiles-range-choice-together').click();
         await expect.poll(acrossOf).toEqual([[0, 2], [0, 2], [0, 2]]);
+        // Applied as the choice wrote the fields, the range stays automatic (not typed).
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect(pop).toBeHidden();
+        await ranges.locator('[data-axis="x"]').click();
+        await expect(page.locator('#entry-tiles-range-choices-note'), 'Rule: Apply with the fields a choice wrote changes nothing (R9). Fix: tilePanel.ts openRange() shownText').toHaveText(STR.tilesFitTogetherNote.replace('{s}', '2'));
         await page.keyboard.press('Escape');
         await expect(pop).toBeHidden();
 
@@ -502,6 +507,14 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         const own = keys.filter({ hasText: uncalibrated });
         await expect(own).toHaveCount(1);
         const otherBefore = (await drawn())[1].lanes[0].image?.colour;
+        // Each level's range is a button of its own: the other level's is reached by the keys and opens its own field.
+        const other = keys.filter({ hasNotText: uncalibrated });
+        await other.focus();
+        await page.keyboard.press('Enter');
+        await expect(pop).toBeVisible();
+        await expect(pop, 'Rule: each level\'s colour range opens its own field. Fix: tilePanel.ts writeColours (a button a level)').not.toContainText(uncalibrated);
+        await page.keyboard.press('Escape');
+        await expect(other).toBeFocused();
         await own.click();
         await expect(pop).toBeVisible();
         await expect(page.locator('#entry-tiles-range-popover')).toContainText(uncalibrated);
@@ -512,6 +525,38 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await keys.filter({ hasText: uncalibrated }).click();
         await page.locator('#entry-tiles-range-auto').click();
         await expect.poll(async () => (await drawn()).map(seen => JSON.stringify(seen.lanes[0].image?.colour))).not.toContain('[-90,-30]');
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a frequency range typed on a low-rate tile\'s own axis, up to its top, holds at that top for every tile (not the screen\'s)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-rates-'));
+    const rates = [RATE, FAST];
+    const names = rates.map((_, index) => `q_${index + 1}.wav`);
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.1, 700, rates[index], 1, 1)));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: rates[index] } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    try {
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect.poll(async () => (await tilesSeen(page)).length === 2 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        const upOf = async (): Promise<unknown[]> => (await tilesSeen(page)).map(tile => tile.seen?.lanes[0].range.y);
+        await expect.poll(upOf).toEqual([[0, FAST / 2], [0, FAST / 2]]);
+        // The row's first tile is the 8 kHz one: its own picture ends at 4000 Hz.
+        const first = page.locator('.entry-tile').first().locator('canvas[data-figure]');
+        const box = (await first.boundingBox())!;
+        await first.dblclick({ position: { x: 20, y: box.height / 2 } });
+        await page.locator('[id$="-range-min"]:visible').fill('500');
+        await page.locator('[id$="-range-max"]:visible').fill(String(RATE / 2));
+        await page.locator('[id$="-range-apply"]:visible').click();
+        await expect.poll(upOf, { message: 'Rule: an end a tile\'s own axis holds at its picture\'s top is that top, for every tile (R4). Fix: tilePanel.ts viewed() ownEnds' }).toEqual([[500, RATE / 2], [500, RATE / 2]]);
     } finally {
         await tiles.stop();
         await stopFigures();
