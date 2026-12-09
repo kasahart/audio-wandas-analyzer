@@ -175,3 +175,17 @@ test('closed or given other settings while asking whether a making runs, the lin
         assert.equal(l.making.inspect().making, false, `${FIX}: the old making's status is not followed (${leave})`);
     }
 });
+
+test('tiles drawn while the line asks whether a making runs do not drop its answer: a running making is still followed', async () => {
+    const tiles = [{ filePath: '/f/a.wav', channel: 0 }];
+    const l = line(tiles);
+    l.making.open();
+    tiles.push({ filePath: '/f/b.wav', channel: 0 });
+    l.making.tilesChanged();
+    l.tick();
+    assert.deepEqual(l.posted.map(message => message.op), ['status'], `${FIX}: no count while the opening status is asked`);
+    await l.answer({ build: status({ done: 1 }) });
+    assert.equal(l.making.inspect().making, true, FIX);
+    l.making.close();
+    assert.equal(l.posted[l.posted.length - 1].op, 'stop', `${FIX}: the followed making is stopped on close`);
+});

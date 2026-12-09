@@ -106,7 +106,8 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
     };
     const count = (): void => {
         if (planTimer !== null) { deps.clearTimeout(planTimer); planTimer = null; }
-        if (!open || making) return;
+        // While the opening status is asked, the count waits for it (it counts the tiles of that moment then).
+        if (!open || making || resuming) return;
         const mine = ++round;
         counted = signature();
         void ask('plan').then(plan => {
