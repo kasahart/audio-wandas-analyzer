@@ -50,3 +50,14 @@ test('every toolbar control carries a footer hint', () => {
 test('the peak marks button is not in the toolbar: it is on the cursor spectrum\'s own bar (#990)', () => {
     assert.ok(!toolbarHtml(spec, strings).includes('data-action="peak-marks"'));
 });
+
+test('a toolbar button\'s spoken name contains the words it shows, in both languages (WCAG 2.5.3 Label in Name)', () => {
+    for (const locale of ['en', 'ja'] as const) {
+        const html = toolbarHtml(spec, getStrings(locale));
+        for (const [, label, text] of html.matchAll(/<button\b[^>]* aria-label="([^"]*)"[^>]*>([^<]*)<\/button>/g)) {
+            const shown = text.trim();
+            if (!/[\p{L}\p{N}]/u.test(shown)) continue; // a symbol such as ⚙ or −: its name says what it does instead
+            assert.ok(label.includes(shown), `Rule: a button's aria-label contains its visible text (${locale}: "${shown}" vs "${label}"). Fix: the aria* string in src/shared/i18n/strings.ts.`);
+        }
+    }
+});

@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Wording: the toolbar's time zoom says **Time: − + All** (時間: − + 全域) instead of Zoom: − + Reset, the same word as the spectrum's **All** (全域); a track's header says **Max** (最大値) for its peak level instead of Peak (ピーク), which the cursor spectrum's ▼ Peaks uses for another thing; the folder table's track checkbox no longer says "On a track" (トラックに表示中) on rows that are not (#990).
 - Compare: a step can be clicked again while a loop plays. The step bar was rebuilt on every frame of playback, so the press and the release landed on different elements and the click was lost (#960).
 - Updated to wandas 0.15.0 (#973).
 - README: the sample caption, the demo GIF and the two screenshots show the new samples (#959).
