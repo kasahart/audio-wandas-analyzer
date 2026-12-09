@@ -702,8 +702,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         renderOverlaySpectrum();
     }
     /**
-     * While harmonic lines are drawn, the spectrum's header says what they are (multiples of the clicked peak, at
-     * its frequency) and offers their ✕: nothing on the plot says so, and in vibration work "1X" reads as the
+     * While harmonic lines are drawn, the spectrum's header says what they are (multiples of where the user clicked:
+     * the peak beside the click, or the bin read) and offers their ✕: nothing on the plot says so, and in vibration work "1X" reads as the
      * running speed (#990). Hidden when none is drawn: no click yet, marks off, or their line not on show.
      */
     function writeHarmonicsHeader(lines: readonly CursorSpectrumLine[]): void {
