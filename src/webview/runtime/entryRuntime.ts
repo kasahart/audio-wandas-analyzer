@@ -115,7 +115,7 @@ export function neighbourOf(listed: readonly { key: string }[], at: number, gone
  * A table row as a tile of the tile view (tilePanel.ts): its recording and channel (from 0), its caption's words, the
  * slot it is in (-1: none), its memo and its group's name in the table's group column ('' without one). (Its tools are asked for apart, for the picked tile alone: tileTools.)
  */
-export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; group: string }
+export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; group: string; seconds?: number }
 
 export interface EntryScreenDeps {
     document: Document;
@@ -713,7 +713,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             seen.add(row.filePath);
             const number = valueOf(row, chosen.value);
             const group = grouping === null ? '' : datasetGroupOf(row, chosen.group);
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', group }];
+            // The recording's length as its header says it: the tiles' common time range runs to the longest.
+            const seconds = headers.info.get(row.filePath)?.durationS;
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
         });
         // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
         // order kept inside a group. The groups' names are shown as the distribution shows them.

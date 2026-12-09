@@ -5,7 +5,7 @@
  * tile of a row). Tiles share one colour range by naming each other's extents (the spec's `scaleWith`).
  */
 import type { FigureAnswers } from '../answers/figureRequests';
-import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureTypedAxis, type FigureView, type FigureWords } from '../figure/index';
 
 /** What a tile draws: its kept picture, whether it is calibrated, the extents its colour range is shared with, and the frequency range it is shown over. */
 export interface TilePicture {
@@ -17,7 +17,14 @@ export interface TilePicture {
      * The frequency range (Hz) every tile on screen is shown over: recordings of other sample rates end elsewhere, and
      * only a row's first tile has an axis, so all are drawn over the one range (R4). null: the picture's own.
      */
-    frequency: readonly [number, number] | null;
+    frequency: readonly [number | null, number | null] | null;
+    /**
+     * The time range (s) every tile is shown over: the screen's one (from each recording's start, the longest one's
+     * length, or a range typed for all); null: the tile's own whole length.
+     */
+    across?: readonly [number | null, number | null] | null;
+    /** A colour range typed for the tiles of this tile's level (its unit and reference); null: the shared automatic one. */
+    colour?: readonly [number | null, number | null] | null;
 }
 
 /** The spec of one tile: an image lane of the kept picture. */
@@ -29,9 +36,13 @@ export function tileSpec(picture: TilePicture): FigureSpec {
     };
 }
 
-/** The view of one tile: the screen's frequency range, and its own whole length across. */
+/** The view of one tile: the screen's frequency range, time range and colour range (each where the screen has one). */
 export function tileView(picture: TilePicture): FigureView | null {
-    return picture.frequency ? { lanes: [{ lane: 'tile', y: [picture.frequency[0], picture.frequency[1]] }] } : null;
+    const y = picture.frequency ? [picture.frequency[0], picture.frequency[1]] : [null, null];
+    const colour = picture.colour ? [picture.colour[0], picture.colour[1]] : null;
+    const across = picture.across ? [picture.across[0], picture.across[1]] : null;
+    if (!picture.frequency && !colour && !across) return null;
+    return { ...(across ? { x: across } : {}), lanes: [{ lane: 'tile', y, ...(colour ? { colour } : {}) }] };
 }
 
 export interface TileFigureDeps {
@@ -50,6 +61,11 @@ export interface TileFigureDeps {
     drawn?(kept: boolean): void;
     /** The service keeps the tile's picture no more (it let it go for room): the screen asks the host for it again. */
     lost?(): void;
+    /**
+     * A range was set on this tile (its frequency axis's range field, a drag, a double click that resets): the
+     * screen's ranges are for all tiles, so the screen takes it and draws every tile with it.
+     */
+    viewed?(view: FigureView, typed?: FigureTypedAxis): void;
 }
 
 export interface TileFigure {
@@ -72,13 +88,14 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
         leaveForgets: true,
     });
     let showing: string | null = null;
+    figure.on('view', (view, typed) => deps.viewed?.(view, typed));
     figure.on('picture', members => {
         // A picture the service let go (its store's room went to newer ones) is counted out with that reason.
         const gone = members?.shown.excluded.some(item => item.key === showing && (item.reason === 'evicted' || item.reason === 'version'));
         if (gone) deps.lost?.(); else deps.drawn?.(members !== null);
     });
     return {
-        // Across, the range is the whole picture's: a tile is not zoomed by itself (the screen's ranges are for all tiles).
+        // A tile is not zoomed by itself: its ranges are the screen's, for all tiles.
         show: picture => { showing = picture.key; figure.show(tileSpec(picture), tileView(picture)); },
         inspect: () => figure.inspect(),
         dispose: () => figure.dispose(),

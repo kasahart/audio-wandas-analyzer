@@ -46,6 +46,14 @@ export interface RangePopoverRequest {
     auto(): void;
     /** On a frequency axis: its place's scale choice, and what a new one does (the popover closes after it). */
     scale?: { choice: ScaleChoice; choose(next: ScaleChoice): void };
+    /**
+     * Another way the axis is drawn, chosen by a row of buttons (a time axis's fit of many recordings): the popover
+     * stays open, the chosen button shows pressed, and `note` (what is drawn now) is written under it. Every button
+     * can be pressed, the chosen one too (`choose` then says so in its note).
+     */
+    choices?: { title: string; options: ReadonlyArray<{ id: string; label: string }>; chosen: string; note: string; choose(id: string): { chosen: string; note: string; min?: string; max?: string } };
+    /** Told when the popover closes (Apply, Auto, ×, Esc or a press outside): the opener can take the focus back. */
+    closed?(): void;
 }
 
 export interface RangePopover {
@@ -187,13 +195,35 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
         scaleRow.appendChild(element);
         return element;
     });
-    pop.append(header, inputs, scaleRow, buttons, error);
+    // Another way the axis is drawn (a time axis's fit), shown only where the request has one; it keeps the popover open.
+    const choiceBox = doc.createElement('div');
+    choiceBox.id = id('choices');
+    choiceBox.style.cssText = 'display:none;flex-direction:column;gap:4px;margin-top:8px;';
+    const choiceRow = doc.createElement('div');
+    choiceRow.setAttribute('role', 'group');
+    choiceRow.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;';
+    const choiceNote = doc.createElement('div');
+    choiceNote.id = id('choices-note');
+    choiceNote.setAttribute('aria-live', 'polite');
+    choiceNote.style.cssText = 'font-size:11px;color:var(--muted);max-width:240px;';
+    choiceBox.append(choiceRow, choiceNote);
+    const showChoices = (chosen: string, note: string): void => {
+        for (const element of choiceRow.querySelectorAll<HTMLButtonElement>('button')) {
+            const on = element.dataset['choice'] === chosen;
+            element.classList.toggle('is-active', on);
+            element.setAttribute('aria-pressed', String(on));
+        }
+        choiceNote.textContent = note;
+    };
+    pop.append(header, inputs, scaleRow, choiceBox, buttons, error);
     doc.body.appendChild(pop);
 
     function close(): void {
+        const was = active;
         pop.style.display = 'none';
         error.textContent = '';
         active = null;
+        was?.closed?.();
     }
     function parse(input: HTMLInputElement): number | null | undefined {
         const text = input.value.trim();
@@ -221,9 +251,12 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     const removeKeys = keyWindow ? keyRouterFor(keyWindow).add({
         layer: 'popover',
         keydown(event) {
-            if (event.key !== 'Escape' || pop.style.display === 'none') return false;
-            close();
-            return true;
+            if (pop.style.display === 'none') return false;
+            if (event.key === 'Escape') { close(); return true; }
+            // A key on one of the popover's buttons (Space, Enter) is the button's own: it goes to no table, plot
+            // or playback behind. Its fields keep theirs (Enter applies, from their own listener).
+            const target = event.target as Element | null;
+            return !!target && pop.contains(target) && !target.closest('input, textarea, select');
         },
     }) : () => undefined;
     const pressOutside = (event: MouseEvent): void => {
@@ -243,6 +276,35 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             minLabel.style.order = request.horizontal ? '0' : '1';
             maxLabel.style.order = request.horizontal ? '1' : '0';
             scaleRow.style.display = request.scale ? 'flex' : 'none';
+            choiceBox.style.display = request.choices ? 'flex' : 'none';
+            choiceRow.replaceChildren();
+            choiceRow.removeAttribute('aria-label');
+            choiceNote.textContent = '';
+            if (request.choices) {
+                const choices = request.choices;
+                const caption = doc.createElement('span');
+                caption.style.cssText = 'font-size:11px;color:var(--muted);margin-right:2px;';
+                caption.textContent = choices.title;
+                choiceRow.setAttribute('aria-label', choices.title);
+                choiceRow.appendChild(caption);
+                for (const option of choices.options) {
+                    const element = doc.createElement('button');
+                    element.id = id('choice-' + option.id);
+                    element.className = 'tb-btn';
+                    element.dataset['choice'] = option.id;
+                    element.textContent = option.label;
+                    element.addEventListener('click', () => {
+                        const now = choices.choose(option.id);
+                        // The fields say the range the choice draws, so an Apply after it applies what is shown (R9).
+                        if (now.min !== undefined) minInput.value = now.min;
+                        if (now.max !== undefined) maxInput.value = now.max;
+                        error.textContent = '';
+                        showChoices(now.chosen, now.note);
+                    });
+                    choiceRow.appendChild(element);
+                }
+                showChoices(choices.chosen, choices.note);
+            }
             for (const element of scaleButtons) {
                 const on = request.scale?.choice === element.dataset['scale'];
                 element.classList.toggle('is-active', on);

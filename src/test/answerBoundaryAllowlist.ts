@@ -74,6 +74,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tilePanel.ts#waiting': notAnswer('tile pictures on their way by request id: the store key each answer is kept under, and its recording'),
     'src/webview/runtime/tilePanel.ts#sources': notAnswer('the address each recording is played from, as the host said it with a picture (no computed value; the same for every version of the recording)'),
     'src/webview/runtime/tilePanel.ts#listening': notAnswer('addresses asked for to play a tile, by request id: the tile'),
+    'src/webview/runtime/tilePanel.ts#colourTyped': notAnswer('a colour range the person typed for the tiles of one level, by level: numbers as typed, no host answer'),
     'src/webview/runtime/tilePanel.ts#shown': notAnswer('the tiles on screen: each one\'s element and Figure (a drawing, taken off when it scrolls away)'),
     'src/webview/runtime/comparisonRuntime.ts#trackNameDrawnFor': notAnswer('per header name element, the other file names it was drawn against: a key, not an answer; it goes with the element'),
     'src/webview/runtime/comparisonRuntime.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),

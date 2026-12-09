@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/tilePanel';
+import { filledEnds, inOrder, longestOf, TILE, TILE_SIZES, tileAcross, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileRow } from '../webview/runtime/tilePanel';
 import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
@@ -112,4 +112,23 @@ test('by group the tiles of a group lie together, also when two groups\' names c
     assert.deepEqual(of(['b', 'a', 'b', 'a']), ['a:1', 'a:3', 'b:0', 'b:2'], hint);
     assert.deepEqual(of(['1', '01', '1', '01']), ['1:0', '1:2', '01:1', '01:3'], hint);
     assert.deepEqual(of(['1500', '900', '', '900']), ['900:1', '900:3', '1500:0', ':2'], `${hint} (numbers by value, the blank last)`);
+});
+
+test('the tiles\' time range: one typed for all (a blank end at the screen\'s), else to the longest recording (together), else each its own', () => {
+    const row = (seconds?: number): TileRow => ({ key: String(seconds), filePath: 'f', channel: 0, name: 'f', value: '', slot: -1, memo: '', group: '', ...(seconds === undefined ? {} : { seconds }) });
+    assert.equal(longestOf([row(), row(1), row(2), row(Number.NaN), row(0.5)]), 2, 'Fix: tilePanel.ts longestOf (lengths not known are left out)');
+    assert.equal(longestOf([row()]), null);
+    assert.deepEqual(tileAcross('together', null, 2), [0, 2], 'Fix: tilePanel.ts tileAcross: fit together = 0 to the longest');
+    assert.equal(tileAcross('own', null, 2), null, 'each its own: no range for all');
+    assert.deepEqual(tileAcross('own', [0.2, 0.4], 2), [0.2, 0.4], 'a typed range holds whatever the fit');
+    assert.deepEqual(tileAcross('together', [0.5, null], 2), [0.5, 2], 'Rule: a blank end is the screen\'s own end (R4). Fix: tilePanel.ts filledEnds');
+    assert.deepEqual(filledEnds([null, 2000], [0, 8000]), [0, 2000]);
+    assert.deepEqual(tileAcross('together', [1.5, null], 0.5), [0, 0.5], 'Rule: a typed range whose blank end no longer lies after the other is not drawn (no inverted range is asked). Fix: tilePanel.ts tileAcross');
+    assert.deepEqual(filledEnds(null, [0, 8000]), [0, 8000]);
+    assert.equal(inOrder([3, 2]), false);
+    assert.equal(inOrder([3, null]), true);
+});
+
+test('a tile\'s view carries the screen\'s time and colour ranges', () => {
+    assert.deepEqual(tileView({ key: 'a', calibrated: false, scaleWith: [], frequency: null, across: [0, 2], colour: [-90, -30] }), { x: [0, 2], lanes: [{ lane: 'tile', y: [null, null], colour: [-90, -30] }] }, 'Fix: src/webview/screens/tileFigure.ts tileView');
 });
