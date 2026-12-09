@@ -134,6 +134,7 @@ def handle_tile_answers(service: AnalysisService, command: Command) -> Mapping[s
         stft_options=_stft_options(command),
         calibration_profile=_calibration_profile(command),
         source_version=_source_version(command),
+        store_path=str(command["storePath"]) if command.get("storePath") else None,
     )
 
 

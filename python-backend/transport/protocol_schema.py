@@ -353,6 +353,9 @@ DEFINITIONS: dict[str, Schema] = {
             "calibrationProfile": {"$ref": "#/$defs/CalibrationProfile"},
             # The version of the file the asking row was listed with: a file changed since is refused (stale-source).
             "sourceVersion": {"type": "string"},
+            # The folder's file of tile pictures (tile_store.py): a picture kept there is answered from it, and one
+            # made is kept there too. None: pictures are kept in memory only.
+            "storePath": {"type": "string"},
         },
     },
     "TileAnswersResult": {

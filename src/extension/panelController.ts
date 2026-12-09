@@ -580,6 +580,8 @@ export class PanelController implements vscode.Disposable {
                 files: () => session.directorySelection?.allFilePaths ?? [],
                 calibration: (filePath) => this.calibration.profile(filePath),
                 stftOptions: () => loadPersistedStftOptions(this.context),
+                folder: () => session.directorySelection?.rootPath,
+                storage: () => this.storageFolder('tiles'),
                 words: () => ({ notListed: this.strings().fileNotInSession }),
             }).handle(message),
             // The address a track's sound would have: the folder's recordings are among the panel's resource roots.
@@ -663,6 +665,15 @@ export class PanelController implements vscode.Disposable {
         return recording;
     }
 
+    /** A folder of the workspace's storage (`name`: what is kept there), made if it is not there; none without storage. */
+    private async storageFolder(name: string): Promise<string | undefined> {
+        const base = this.context.storageUri ?? this.context.globalStorageUri;
+        if (!base) return undefined;
+        const folder = path.join(base.fsPath, name);
+        await fs.mkdir(folder, { recursive: true });
+        return folder;
+    }
+
     private summaryOf(session: PanelSession<PanelHandle>): SummaryHost {
         let summary = this.summaries.get(session);
         if (summary) return summary;
@@ -670,13 +681,7 @@ export class PanelController implements vscode.Disposable {
             backend: this.backend,
             folder: () => session.directorySelection?.rootPath,
             files: () => session.directorySelection?.allFilePaths ?? [],
-            storage: async () => {
-                const base = this.context.storageUri ?? this.context.globalStorageUri;
-                if (!base) return undefined;
-                const folder = path.join(base.fsPath, 'summary');
-                await fs.mkdir(folder, { recursive: true });
-                return folder;
-            },
+            storage: () => this.storageFolder('summary'),
             calibration: (filePath) => this.calibration.profile(filePath),
             words: () => ({ noFolder: this.strings().summaryNoFolder, noStorage: this.strings().summaryNoStorage }),
         });

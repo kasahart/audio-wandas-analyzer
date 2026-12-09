@@ -500,6 +500,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "sourceVersion": {
                     "type": "string"
+                },
+                "storePath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -4293,6 +4296,7 @@ export interface TileAnswersPayload {
     stftOptions?: StftOptions;
     calibrationProfile?: CalibrationProfile;
     sourceVersion?: string;
+    storePath?: string;
 }
 
 export interface TileAnswersResult {

@@ -5,7 +5,7 @@ import { getStrings } from '../shared/i18n/strings';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import { isTileRequestMessage } from '../shared/protocol/tileMessages';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
-import { TileHost, type TileHostDeps } from '../extension/tileHost';
+import { TileHost, tileStoreName, type TileHostDeps } from '../extension/tileHost';
 
 const FIX = 'Fix: src/extension/tileHost.ts';
 const FOLDER = path.resolve('/data/fans');
@@ -17,7 +17,7 @@ const ANSWER = {
 };
 
 /** The extension's side of a tile over a stand-in backend: what it asks Python, in whose name. */
-function host(options: { calibrated?: string[]; stft?: boolean } = {}) {
+function host(options: { calibrated?: string[]; stft?: boolean; folder?: string; storage?: string | Error } = {}) {
     const asked: Array<{ filePath: string; payload: Record<string, unknown> }> = [];
     const deps: TileHostDeps = {
         backend: {
@@ -29,6 +29,11 @@ function host(options: { calibrated?: string[]; stft?: boolean } = {}) {
         files: () => LISTED,
         calibration: filePath => ((options.calibrated ?? []).includes(filePath) ? { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } as never : undefined),
         stftOptions: () => (options.stft ? { nFft: 2048, overlapPercent: 75, window: 'hann' } as never : undefined),
+        folder: () => options.folder,
+        storage: async () => {
+            if (options.storage instanceof Error) throw options.storage;
+            return options.storage;
+        },
         words: () => ({ notListed: 'Not a file this panel lists: {path}' }),
     };
     return { tile: new TileHost(deps), asked };
@@ -49,6 +54,19 @@ test('with no channel, calibration or settings named, none is invented', async (
     const h = host();
     await h.tile.handle(ask(LISTED[0]));
     assert.deepEqual(h.asked, [{ filePath: LISTED[0], payload: { scale: 'linear', stftOptions: undefined, calibrationProfile: undefined } }], FIX);
+});
+
+test('the listed folder\'s pictures are kept in a file of its own in the storage; none without a folder or storage', async () => {
+    const storage = path.resolve('/storage/tiles');
+    const kept = host({ folder: FOLDER, storage });
+    await kept.tile.handle(ask(LISTED[0]));
+    assert.equal(kept.asked[0].payload.storePath, path.join(storage, tileStoreName(FOLDER)), `${FIX}: storePath = storage + tileStoreName(folder)`);
+    assert.notEqual(tileStoreName(FOLDER), tileStoreName(path.resolve('/data/pumps')), `${FIX}: two folders never share a file`);
+    for (const options of [{ storage }, { folder: FOLDER }, { folder: FOLDER, storage: new Error('no room') }]) {
+        const memory = host(options);
+        await memory.tile.handle(ask(LISTED[0]));
+        assert.equal('storePath' in memory.asked[0].payload, false, `${FIX}: without a folder or a place to keep them, pictures are kept in memory only (and the tile is still asked)`);
+    }
 });
 
 test('a recording the panel does not list is refused before the backend is asked', async () => {

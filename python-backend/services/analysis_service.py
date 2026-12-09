@@ -30,6 +30,7 @@ from services.backend_errors import AnalysisSettingsError, InputError
 if TYPE_CHECKING:
     from frames.level_identity import LevelIdentity
     from services.tile_answers import TileAnswersResult
+    from services.tile_store import TileStore
     from services.tracks_answers import (
         CursorAnswersResult,
         PairAnswersResult,
@@ -743,13 +744,103 @@ class AnalysisService:
         stft_options: Mapping[str, object] | None = None,
         calibration_profile: object = None,
         source_version: object = None,
+        store_path: str | None = None,
     ) -> TileAnswersResult:
         """Keeps one channel's tile picture for the figure service and answers its key (tile_answers.py): what the
         entry's tile of a recording is drawn from, whether or not the recording is a track.
 
         The STFT is the one a Tracks row of the whole recording shows (``resolve_stft_params``: the settings given,
         or the automatic ones), of ``channel`` alone; it is thinned once to the tile's cells and not kept itself.
-        A picture the store holds already is not made again."""
+        A picture the store holds already is not made again.
+
+        With ``store_path`` (the folder's file of pictures, tile_store.py) a picture kept there for this version of
+        the recording and these settings is answered from it without the recording being read, and a picture made
+        is kept there too."""
+        from services.tile_store import TileStore, asked_of
+
+        store = TileStore.open(store_path)
+        try:
+            asked = asked_of(stft_options, calibration_profile)
+            if store is not None:
+                kept = self._stored_tile(store, file_path, asked, channel, scale, source_version)
+                if kept is not None:
+                    return kept
+            answers, cached = self._made_tile(
+                file_path, channel, scale, stft_options, calibration_profile, source_version
+            )
+            if store is not None:
+                self._keep_tile(store, answers, cached, asked, scale)
+            return answers
+        finally:
+            if store is not None:
+                store.close()
+
+    def _stored_tile(
+        self, store: TileStore, file_path: str | Path, asked: str, channel: int, scale: XScale, source_version: object
+    ) -> TileAnswersResult | None:
+        """A tile's answer from the folder's file of pictures, its picture kept again for the figure service; None
+        when the file holds none for this version and these settings, or the figure service cannot keep it."""
+        from services.answer_store import STORE
+        from services.tile_store import source_of
+        from services.tracks_answers import extent_kept, keep_track_image_extent
+
+        try:
+            path, source = source_of(file_path)
+        except OSError:
+            return None
+        found = store.load(path, source, asked, channel, scale)
+        if found is None:
+            return None
+        answer, picture = found
+        if source_version is not None and answer.get("sourceVersion") != source_version:
+            return None
+        key, extent_key = answer.get("image"), answer.get("imageExtent")
+        if isinstance(key, str):
+            if picture is None:
+                return None
+            if STORE.has(key):
+                # Read, so the store keeps it as one of the latest it was asked for.
+                STORE.get(key)
+            else:
+                STORE.put(key, picture)
+            if not STORE.has(key):
+                # Over the store's budget: made afresh, as a picture the store refuses always is.
+                return None
+            if isinstance(extent_key, str) and not extent_kept(extent_key):
+                keep_track_image_extent(extent_key, picture.extent, picture.identity)
+        answers = cast("TileAnswersResult", {**answer, "filePath": str(file_path)})
+        if isinstance(extent_key, str) and not extent_kept(extent_key):
+            del answers["imageExtent"]
+        return answers
+
+    def _keep_tile(
+        self, store: TileStore, answers: TileAnswersResult, cached: CachedAnalysis, asked: str, scale: XScale
+    ) -> None:
+        """Keeps a tile made in the folder's file of pictures (from ``cached``, the read of the recording it was made
+        from): with its picture and extent, or a recording too short for one. A tile the figure service could not
+        keep whole is not kept on disk either: it is made again when asked."""
+        from services.answer_store import STORE
+        from services.tracks_answers import ImageData
+
+        key = answers.get("image")
+        picture = STORE.get(key) if isinstance(key, str) else None
+        if key is not None and (not isinstance(picture, ImageData) or "imageExtent" not in answers):
+            return
+        if key is None and "noLevels" not in answers:
+            return
+        answer = {name: value for name, value in answers.items() if name != "filePath"}
+        store.keep(str(cached.path), cached.input_id, asked, answers["channelIndex"], scale, answer, picture)
+
+    def _made_tile(
+        self,
+        file_path: str | Path,
+        channel: int,
+        scale: XScale,
+        stft_options: Mapping[str, object] | None,
+        calibration_profile: object,
+        source_version: object,
+    ) -> tuple[TileAnswersResult, CachedAnalysis]:
+        """The tile made from the recording, and the read of the recording it was made from."""
         from services.analysis_engine import compute_spectrogram
         from services.analyzer import spectrogram_frame_centers
         from services.answer_store import STORE
@@ -782,7 +873,7 @@ class AnalysisService:
         if count < n_fft // 2:
             # SciPy's padded STFT needs at least half a window of samples (as a Tracks row's: ``get_spectrogram``).
             answers["noLevels"] = "too-short"
-            return answers
+            return answers, cached
         of = ("whole", n_fft, hop, window)
         key = tile_image_key(cached.input_id, resolved.signature, channel, of, scale)
         extent_key = tile_image_extent_key(cached.input_id, resolved.signature, channel, of)
@@ -801,7 +892,7 @@ class AnalysisService:
             answers["frequencyHighHz"] = float(picture.y_limits[1])
         if extent_kept(extent_key):
             answers["imageExtent"] = extent_key
-        return answers
+        return answers, cached
 
     def region_peak(self, sources: Sequence[Mapping[str, object]]) -> RegionPeakResult:
         """The largest |sample| of the channels named over each one's stretch (the file's 0..1, both ends in): one
