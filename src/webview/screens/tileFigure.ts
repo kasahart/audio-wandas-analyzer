@@ -45,6 +45,9 @@ export function tileView(picture: TilePicture): FigureView | null {
     return { ...(across ? { x: across } : {}), lanes: [{ lane: 'tile', y, ...(colour ? { colour } : {}) }] };
 }
 
+/** The room under a picture for its time axis, where it has one (CSS px). */
+const ACROSS_ROOM = 30;
+
 export interface TileFigureDeps {
     document: Document;
     /** The element the Figure is put in (the tile's own). */
@@ -57,6 +60,8 @@ export interface TileFigureDeps {
     readout?: HTMLElement;
     /** The picture's size (CSS px) and the room left of it for the frequency axis (0: none is drawn). */
     size: { width: number; height: number; axis: number };
+    /** With its own time axis under the picture (the larger view); a tile in the grid has none. */
+    across?: boolean;
     /** A picture was drawn (`kept`: of the tile's kept picture), or the Figure waits for one. */
     drawn?(kept: boolean): void;
     /** The service keeps the tile's picture no more (it let it go for room): the screen asks the host for it again. */
@@ -78,8 +83,8 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
     const { size } = deps;
     const figure: Figure = createFigure({
         document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label,
-        size: { width: size.axis + size.width, height: size.height },
-        margin: { left: size.axis, right: 0, top: 0, bottom: 0 }, acrossAxis: false, upAxis: size.axis > 0, colourBar: false, keys: false, imagePalette: 'viridis',
+        size: { width: size.axis + size.width, height: size.height + (deps.across ? ACROSS_ROOM : 0) },
+        margin: { left: size.axis, right: 0, top: 0, bottom: deps.across ? ACROSS_ROOM : 0 }, acrossAxis: deps.across === true, upAxis: size.axis > 0, colourBar: false, keys: false, imagePalette: 'viridis',
         ...(deps.readout ? { readout: deps.readout } : {}),
         // The tile's caption names the recording: nothing is written over the picture; the readout names it.
         laneLabel: () => '',

@@ -146,6 +146,8 @@ export interface EntryScreenDeps {
     tileGrouped?(): boolean;
     /** The tile above (-1) or under (+1) a tile as the tile view lays them; null where none is. */
     tileBeside?(key: string, step: -1 | 1): string | null;
+    /** Closes the tile view's larger view where it is open (Esc): whether it was. */
+    closeTileLarge?(): boolean;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
@@ -1450,6 +1452,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 // Esc closes the innermost thing: a popover, the step bar's form, the unmatched or excluded list;
                 // then the maximized table shrinks into the side panel, and the side panel hands the keys back.
                 if (closePopovers()) return true;
+                if (deps.closeTileLarge?.()) return true;
                 if (tracks.pending) { askTracks(null); return true; }
                 if (closeExportMenu()) return true;
                 if (chosen.mode !== 'all') { choose({ mode: 'all' }); return true; }

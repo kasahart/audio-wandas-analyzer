@@ -117,6 +117,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
             </div>
             <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>
             <div class="entry-tiles" data-entry-tiles role="listbox" aria-label="${escapeHtml(strings.tilesLabel)}" tabindex="0" hidden><div class="entry-tiles-inner" data-entry-tiles-inner></div><div class="entry-tiles-empty" data-entry-tiles-empty hidden>${escapeHtml(strings.tilesEmpty)}</div></div>
+            <div class="entry-tiles-large" data-tiles-large role="group" aria-label="${escapeHtml(strings.tilesLarge)}" hidden><div class="entry-tiles-large-head"><span class="entry-tiles-large-title">${escapeHtml(strings.tilesLarge)}</span><button type="button" class="entry-tiles-large-close" data-action="entry-tiles-large-close" aria-label="${escapeHtml(strings.tilesLargeClose)}"${hintAttr(strings.tilesLargeClose)}>×</button></div><div class="entry-tiles-large-figures" data-tiles-large-figures></div></div>
         </div>
         <aside class="entry-side">
             <div class="entry-dist-area" data-entry-dist-area>
