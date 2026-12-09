@@ -75,6 +75,10 @@ test('static page CSP allows the page and calibration clicks report unsupported 
     await expect(page.locator('[aria-live="polite"]', { hasText: unsupported })).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/staticFooter.ts).').toHaveCount(0);
+    // Tiles carries the VS Code tag, which is not read out: its name stays Tiles (#990).
+    const tiles = page.locator('[data-action="entry-view-tiles"]');
+    await expect.poll(() => tiles.evaluate(el => getComputedStyle(el, '::after').content), 'Rule: the browser build tags Tiles "VS Code". Fix: TAGGED_UNAVAILABLE_ACTIONS (runtime/staticFooter.ts).').toContain('VS Code');
+    await expect(tiles).toHaveAccessibleName((await tiles.innerText()).replace(/VS Code$/, '').trim());
     await calibration.focus();
     await expect(calibration).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator('span[role="status"]')).toHaveText(statusBefore!);
