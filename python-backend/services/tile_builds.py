@@ -93,6 +93,23 @@ def _todo(
 
 _WORKER: object = None
 
+#: How long a new making waits for a stopped one to finish the pictures it had begun [s].
+STOPPING_WAIT_S = 90.0
+
+
+def _kept(store_path: str, item: TileItem, scale: XScale, stft_options: Mapping[str, object] | None) -> bool:
+    store = TileStore.open(store_path)
+    if store is None:
+        return False
+    try:
+        path, source = source_of(item["filePath"])
+        asked = asked_of(stft_options, item.get("calibrationProfile"))
+        return store.has(path, source, asked, int(item["channel"]), scale)
+    except OSError:
+        return False
+    finally:
+        store.close()
+
 
 def _make_task(
     item: TileItem, scale: XScale, stft_options: Mapping[str, object] | None, store_path: str
@@ -114,7 +131,8 @@ def _make_task(
             calibration_profile=item.get("calibrationProfile"),
             store_path=store_path,
         )
-        return item, True
+        # Made is not enough: the screen's path only tries to keep a picture, so look that it is in the file now.
+        return item, _kept(store_path, item, scale, stft_options)
     except Exception:  # noqa: BLE001 - a recording that cannot be made into a tile is counted, not a failed making
         return item, False
     finally:
@@ -173,6 +191,9 @@ class TileBuilds:
         jobs: int | None = None,
     ) -> TileBuildStatus:
         with self._lock:
+            if self._build is not None and self._build.running and self._build.stop.is_set() and self._thread:
+                # A stopped making still finishes the pictures its processes had begun: the next one waits for it.
+                self._thread.join(STOPPING_WAIT_S)
             if self._build is not None and self._build.running:
                 raise InputError("The rest of the tiles are already being made")
             store = TileStore.open(store_path)
@@ -218,7 +239,8 @@ class TileBuilds:
                     pending: set[Future[tuple[TileItem, bool]]] = set()
                     queue = list(todo)
                     while queue or pending:
-                        while queue and len(pending) < used * 2 and not build.stop.is_set():
+                        # No more than the processes take at once: a stop then leaves no picture waiting its turn.
+                        while queue and len(pending) < used and not build.stop.is_set():
                             pending.add(pool.submit(_make_task, queue.pop(0), scale, stft_options, store_path))
                         if not pending:
                             break
@@ -229,6 +251,7 @@ class TileBuilds:
                             build.failed += 0 if ok else 1
                         if build.stop.is_set():
                             queue.clear()
+                            pending = {future for future in pending if not future.cancel()}
             if build.done:
                 store = TileStore.open(store_path)
                 if store is not None:

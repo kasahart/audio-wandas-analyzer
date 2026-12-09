@@ -110,3 +110,43 @@ test('a count that fails says why and offers nothing to make', async () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.deepEqual(l.making.inspect(), { shown: true, state: STR.tilesNoStore, canMake: false, making: false }, FIX);
 });
+
+test('a change in the middle of the list is counted again; a Stop answered after the tiles closed follows nothing', async () => {
+    const tiles = [{ filePath: '/f/a.wav', channel: 0 }, { filePath: '/f/b.wav', channel: 0 }, { filePath: '/f/c.wav', channel: 0 }];
+    const l = line(tiles);
+    l.making.open();
+    await l.answer(plan());
+    tiles[1] = { filePath: '/f/d.wav', channel: 0 };
+    l.making.tilesChanged();
+    assert.equal(l.timers.size, 1, `${FIX}: signature() names every tile, not only the length and both ends`);
+    l.tick();
+    await l.answer(plan());
+
+    l.click('entry-tiles-make');
+    await l.answer(status());
+    l.click('entry-tiles-make-stop');
+    l.making.close();
+    const after = l.posted.length;
+    await l.answer({ build: status({ done: 1, running: true }) });
+    assert.equal(l.timers.size, 0, `${FIX}: a stop's answer after the view closed starts no following`);
+    assert.equal(l.posted.length, after, FIX);
+    assert.equal(l.making.inspect().making, false, FIX);
+});
+
+test('a start refused keeps Make the rest to press again; a host that knows no making any more is counted afresh', async () => {
+    const l = line();
+    l.making.open();
+    await l.answer(plan());
+    l.click('entry-tiles-make');
+    const asked = l.posted[l.posted.length - 1];
+    l.making.receive({ type: 'tile-build-result', requestId: asked.requestId, error: 'The rest of the tiles are already being made' });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(l.making.inspect(), { shown: true, state: 'The rest of the tiles are already being made', canMake: true, making: false }, FIX);
+
+    l.click('entry-tiles-make');
+    await l.answer(status());
+    l.tick();
+    await l.answer({});
+    assert.equal(l.posted[l.posted.length - 1].op, 'plan', `${FIX}: a status with no making ends the following and counts again`);
+    assert.equal(l.making.inspect().making, false, FIX);
+});

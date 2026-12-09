@@ -89,19 +89,18 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
         make.hidden = making || todo === 0;
         stop.hidden = !making;
     };
-    const fail = (error: unknown): void => {
+    /** A count that failed offers nothing to make; a start that failed keeps what was counted, to be pressed again. */
+    const fail = (error: unknown, keepCount = false): void => {
         making = false;
-        todo = 0;
+        if (!keepCount) todo = 0;
         say(error instanceof Error ? error.message : String(error));
         buttons();
     };
 
     /** Which tiles are counted: asked again only when they may be others. */
     const signature = (): string => {
-        const tiles = deps.tiles();
-        const first = tiles[0];
-        const last = tiles[tiles.length - 1];
-        return `${deps.scale()}|${tiles.length}|${first?.filePath ?? ''}#${first?.channel ?? ''}|${last?.filePath ?? ''}#${last?.channel ?? ''}`;
+        // Every tile: a filter may change the middle of the list and keep its length and both ends.
+        return `${deps.scale()}|${deps.tiles().map(tile => `${tile.filePath}#${tile.channel}`).join('\n')}`;
     };
     const count = (): void => {
         if (planTimer !== null) { deps.clearTimeout(planTimer); planTimer = null; }
@@ -129,11 +128,17 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
             buttons();
             followTimer = deps.setTimeout(() => {
                 followTimer = null;
-                void ask('status').then(status => { if (mine === round && status.build) follow(status.build); }, error => { if (mine === round) fail(error); });
+                void ask('status').then(status => {
+                    if (mine !== round) return;
+                    if (status.build) follow(status.build);
+                    else ended();
+                }, error => { if (mine === round) fail(error); });
             }, FOLLOW_MS);
             return;
         }
         making = false;
+        todo = 0;
+        buttons();
         const said = build.failure ? build.failure
             : build.stopped ? fillTemplate(strings.tilesMakeStopped, { done: build.done, total: build.total })
                 : '';
@@ -153,8 +158,17 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
         if (followTimer !== null) { deps.clearTimeout(followTimer); followTimer = null; }
         if (!making) return;
         making = false;
+        todo = 0;
+        buttons();
         round += 1;
         void ask('stop').catch(() => undefined);
+    };
+    /** The host knows no making of this view's any more (the panel was opened again): count afresh. */
+    const ended = (): void => {
+        making = false;
+        todo = 0;
+        buttons();
+        count();
     };
 
     const onClick = (event: Event): void => {
@@ -163,9 +177,15 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
             making = true;
             const mine = ++round;
             buttons();
-            void ask('start').then(build => { if (mine === round) follow(build); }, error => { if (mine === round) fail(error); });
+            void ask('start').then(build => { if (mine === round) follow(build); }, error => { if (mine === round) fail(error, true); });
         } else if (action === 'entry-tiles-make-stop' && making) {
-            void ask('stop').then(stopped => { if (stopped.build) follow(stopped.build); }, fail);
+            if (followTimer !== null) { deps.clearTimeout(followTimer); followTimer = null; }
+            const mine = ++round;
+            void ask('stop').then(stopped => {
+                if (mine !== round || !open) return;
+                if (stopped.build) follow(stopped.build);
+                else ended();
+            }, error => { if (mine === round && open) fail(error); });
         }
     };
     box.addEventListener('click', onClick);

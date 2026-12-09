@@ -102,6 +102,21 @@ def test_one_making_at_a_time_and_a_stop_keeps_what_was_made(tmp_path: Path) -> 
         builds.status("not-this-one")
 
 
+def test_a_making_started_while_a_stopped_one_finishes_waits_for_it_and_a_stop_leaves_no_picture_queued(
+    tmp_path: Path,
+) -> None:
+    store, items = _folder(tmp_path, count=6)
+    builds = TileBuilds()
+    first = builds.start(store, items, "linear", None, jobs=1)
+    builds.stop(first["buildId"])
+    second = builds.start(store, items, "linear", None, jobs=1)  # the stopped one still drains: no refusal
+    assert second["buildId"] != first["buildId"]
+    builds.wait(180)
+    assert builds.status(second["buildId"])["running"] is False
+    assert _rows(store) == 6, "the second making made what the stopped one left"
+    assert second["total"] >= 6 - 2, "a stop right after the start left at most what one process had begun"
+
+
 def test_a_store_that_cannot_be_opened_is_said(tmp_path: Path) -> None:
     _store, items = _folder(tmp_path, count=1)
     with pytest.raises(InputError):
