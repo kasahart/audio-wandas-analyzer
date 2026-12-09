@@ -364,7 +364,9 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await end();
         await expect.poll(pickedNow, { message: 'the chain reaches the held recording first' }).toBe(order[3]);
         tiles.release();
-        await expect.poll(async () => fileOf(await pickedNow()), { message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play, also one found out late. Fix: tilePanel.ts heard() / cannot()' }).toBe(fileOf(order[4]));
+        // (The held answer is made by the one backend after the pictures asked before it, which the figure service
+        // draws meanwhile: under load that takes longer than a poll's default 5 s.)
+        await expect.poll(async () => fileOf(await pickedNow()), { timeout: 60_000, message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play, also one found out late. Fix: tilePanel.ts heard() / cannot()' }).toBe(fileOf(order[4]));
         await expect.poll(async () => fileOf(await playingTiles.getAttribute('data-key'))).toBe(fileOf(order[4]));
         expect(await page.locator('#a11y-announce').textContent() ?? '', 'passed over without a word').not.toContain(STR.tilesCannotPlay.replace('{name}', '').trim());
 
@@ -637,6 +639,14 @@ test('a tile plays only the time shown; a filled slot plays from its own button,
         await expect(playingTiles, 'Rule: a slot played by its button is listened to alone. Fix: tilePanel.ts finished()').toHaveCount(0);
         expect(await pickedNow()).toBe(picked);
         await expect(base).toHaveText(new RegExp('^▶ '));
+        // From the keys: Enter plays it, the button keeps the focus, and Enter again stops it.
+        await base.focus();
+        await page.keyboard.press('Enter');
+        await expect(base).toHaveText(new RegExp('^■ '));
+        await expect(base, 'Rule: a slot button pressed from the keys keeps the focus while what plays changes. Fix: tilePanel.ts writeSlots()').toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(playingTiles).toHaveCount(0);
+        await expect(base).toHaveText(new RegExp('^▶ '));
 
         // A time range typed for all: ▶ plays only that time (the address says where to start and stop).
         await page.locator('[data-tiles-ranges] [data-axis="x"]').click();
@@ -648,10 +658,42 @@ test('a tile plays only the time shown; a filled slot plays from its own button,
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(1);
         expect(await source(), 'Rule: a tile plays only the time shown. Fix: tilePanel.ts begin() / shownSpan()').toBe(`${address(files[1].filePath)}#t=1.2,1.8`);
+        // Another time typed while it plays: the sound of the old time stops.
+        await page.locator('[data-tiles-ranges] [data-axis="x"]').click();
+        await page.locator('#entry-tiles-range-min').fill('1.1');
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect(playingTiles, 'Rule: the time shown changed while playing stops the sound of the old time. Fix: tilePanel.ts draw() (spanSaid)').toHaveCount(0);
+        expect(await source()).toBe('');
+        await page.locator('[data-entry-tiles]').focus();
         await page.keyboard.press('Space');
+        expect(await source()).toBe(`${address(files[1].filePath)}#t=1.1,1.8`);
+        // (This page's sound never plays: where it pauses is said to it.)
+        const pauseAt = (seconds: number): Promise<void> => sound.evaluate((element, at) => {
+            Object.defineProperty(element, 'currentTime', { configurable: true, get: () => at });
+            element.dispatchEvent(new Event('pause'));
+            delete (element as { currentTime?: number }).currentTime;
+        }, seconds);
+        // Paused before the end of the time shown (the system's media keys): it stops.
+        await pauseAt(1.4);
+        await expect(playingTiles, 'Rule: a sound paused from outside stops (the tile no longer says it plays). Fix: tilePanel.ts audio() pause').toHaveCount(0);
+        // Paused at the end of the time shown: that is its end, and the next tile follows; the next one (0.5 s) has
+        // no sound in the time shown and is passed over without being picked; none follows it, so nothing plays and
+        // the pick stays.
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(1);
+        const playedFrom = await pickedNow();
+        await pauseAt(1.8);
         await expect(playingTiles).toHaveCount(0);
+        expect(await pickedNow(), 'Rule: 「続けて再生する」 passes over a tile with no sound in the time shown without picking it. Fix: tilePanel.ts playNext()').toBe(playedFrom);
+        expect(await announced()).not.toContain(STR.tilesNothingShown.replace('{name}', '').trim());
+
+        // The base slot (a 1 s recording) under that time: it says it has no sound there.
+        await base.click();
+        await expect(playingTiles).toHaveCount(0);
+        await expect.poll(announced).toContain(STR.tilesNothingShown.replace('{name}', '').trim());
 
         // A recording that ends before the time shown begins plays nothing, and says why.
+        await page.locator('#a11y-announce').evaluate(element => { element.textContent = ''; });
         await tileOf(0).locator('[data-tile-caption]').click();
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(0);

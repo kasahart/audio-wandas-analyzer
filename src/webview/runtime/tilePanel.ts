@@ -34,7 +34,7 @@ const ASKING = 4;
 /** How near the end of the time shown (s) a pause of the sound counts as its end there. */
 const SPAN_SLACK = 0.05;
 /** A time of a media fragment (s): the end of the range as it is drawn, not rounded. */
-const spanText = (seconds: number): string => String(Math.max(0, seconds));
+const spanText = (seconds: number): string => (seconds < 1e-6 ? '0' : String(seconds));
 /** How many tiles' answers (their pictures' keys, no value) are remembered: the pictures themselves are the backend's. */
 const REMEMBERED = 4096;
 
@@ -299,6 +299,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let alone = false;
     /** Where the sound stops (s): the end of the time shown; null: at the recording's end. */
     let spanEnd: number | null = null;
+    let spanStart: number | null = null;
+    /** The time the sound playing was started over (its span as shownSpan said it); null: none plays yet. */
+    let spanSaid: string | null = null;
     /** A tile's row, or a slot's row where it is not among the tiles. */
     const rowOf = (key: string): TileRow | undefined => tiles.find(row => row.key === key) ?? slotRows.find((row): row is TileRow => row?.key === key);
     /** The slots' buttons in the view row: each filled slot's role and recording, ▶ (■ while it plays). */
@@ -306,22 +309,32 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (!slotBox) return;
         const filled = slotRows.flatMap((row, slot) => (row ? [{ row, slot }] : []));
         slotBox.hidden = !open || !filled.length;
-        const said = filled.map(({ row, slot }) => `${slot}:${row.key}:${row.name}:${playingKey === row.key}`).join('|');
-        if (slotBox.dataset.said === said) return;
-        slotBox.dataset.said = said;
-        slotBox.replaceChildren(...filled.map(({ row, slot }) => {
-            const button = document.createElement('button');
-            const playing = playingKey === row.key;
+        // Made again only when the slots hold other recordings: a change of what plays is written on the same
+        // buttons, so the one pressed from the keys keeps the focus (and a second Enter stops it).
+        const held = JSON.stringify(filled.map(({ row, slot }) => [slot, row.key, row.name]));
+        if (slotBox.dataset.held !== held) {
+            slotBox.dataset.held = held;
+            const focused = slotBox.contains(document.activeElement) ? (document.activeElement as HTMLElement | null)?.dataset.slot : undefined;
+            slotBox.replaceChildren(...filled.map(({ slot }) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `entry-tiles-slot slot-${slot}`;
+                button.setAttribute('data-action', 'entry-tiles-slot');
+                button.dataset.slot = String(slot);
+                return button;
+            }));
+            if (focused !== undefined) slotBox.querySelector<HTMLElement>(`[data-slot="${focused}"]`)?.focus({ preventScroll: true });
+        }
+        for (const { row, slot } of filled) {
+            const button = slotBox.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+            if (!button) continue;
+            const playing = playingFile !== null && playingFile === row.filePath;
             const role = slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot));
-            button.type = 'button';
-            button.className = `entry-tiles-slot slot-${slot}`;
-            button.setAttribute('data-action', 'entry-tiles-slot');
-            button.dataset.slot = String(slot);
+            const text = `${playing ? '■' : '▶'} ${role} ${row.name}`;
+            if (button.textContent !== text) button.textContent = text;
             button.setAttribute('aria-pressed', String(playing));
             button.title = (playing ? strings.tilesSlotStop : strings.tilesSlotPlay).replace('{slot}', () => role).replace('{name}', () => row.name);
-            button.textContent = `${playing ? '■' : '▶'} ${role} ${row.name}`;
-            return button;
-        }));
+        }
     }
     /** The tiles on screen: each its element and, once its picture is kept, its Figure. */
     const shown = new Map<string, { row: TileRow; index: number; at: string; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
@@ -596,6 +609,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const up = frequency();
         const time = across();
         const sharedKey = JSON.stringify([shared, up, rangesKey()]);
+        // The time shown changed while a sound plays over the old one: it stops (▶ plays the new time).
+        if (spanSaid !== null && playingKey !== null) { const row = rowOf(playingKey); if (row && JSON.stringify(shownSpan(row)) !== spanSaid) stopSound(); }
         for (const tile of shown.values()) {
             const key = of(tile.row);
             const value = kept.value(key);
@@ -678,9 +693,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             part('entry-tile-name', row.name, row.name),
             ...(row.memo ? [part('entry-tile-memo', '✎', row.memo)] : []),
             part('entry-tile-value', row.value),
-            ...(row.key === playingKey ? [part('entry-tile-playing', strings.tilesPlaying)] : []),
+            ...(row.filePath === playingFile ? [part('entry-tile-playing', strings.tilesPlaying)] : []),
         );
-        tile.classList.toggle('is-playing', row.key === playingKey);
+        tile.classList.toggle('is-playing', row.filePath === playingFile);
         tile.classList.toggle('has-slot', row.slot >= 0);
         for (const slot of [0, 1, 2, 3]) tile.classList.toggle(`slot-${slot}`, row.slot === slot);
     };
@@ -785,7 +800,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // under another row (its first listed channel changed), it plays on, as that tile.
         // (A slot played by its button plays on while its row is still in that slot.)
         if (playingKey !== null && !tiles.some(row => row.key === playingKey) && !(alone && slotRows.some(row => row?.key === playingKey))) {
-            const now = tiles.find(row => row.filePath === playingFile);
+            // (A slot's sound goes on where the slot still holds its recording, by another row of it.)
+            const now = (alone ? slotRows.find((row): row is TileRow => row?.filePath === playingFile) : undefined) ?? tiles.find(row => row.filePath === playingFile);
             if (!now) stopSound();
             else {
                 if (awaiting === playingKey) awaiting = now.key;
@@ -819,7 +835,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const before = playingKey;
         playingKey = key;
         playingFile = key === null ? null : rowOf(key)?.filePath ?? null;
-        for (const tile of shown.values()) if (tile.row.key === before || tile.row.key === key) caption(tile.element, tile.row);
+        const beforeFile = before === null ? null : rowOf(before)?.filePath ?? null;
+        // A recording plays, not a row: the tile that stands for it and the slot that holds it (another channel's row
+        // of it, maybe) both say so.
+        for (const tile of shown.values()) if (tile.row.filePath === beforeFile || tile.row.filePath === playingFile) caption(tile.element, tile.row);
         writeSlots();
         deps.playingChanged();
     };
@@ -829,6 +848,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         chained = false;
         alone = false;
         spanEnd = null;
+        spanStart = null;
+        spanSaid = null;
         // Addresses asked for alone were for this sound: a reply to one after a stop starts nothing.
         listening.clear();
         if (sound && sound.getAttribute('src')) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
@@ -849,10 +870,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             // A slot played by its button is listened to alone: nothing follows it.
             if (chain && open && from !== null && !slot) playNext(from);
         };
-        made.addEventListener('ended', finished);
+        made.addEventListener('ended', () => { if (made.getAttribute('src') && playingKey !== null) finished(); });
         made.addEventListener('pause', () => {
-            if (!made.getAttribute('src') || playingKey === null || spanEnd === null) return;
-            if (made.currentTime >= spanEnd - SPAN_SLACK) finished();
+            if (!made.getAttribute('src') || playingKey === null) return;
+            // At the end of the time shown: its end. Paused anywhere else (the system's media keys, a device
+            // gone): it stops, and the tile no longer says it plays.
+            const slack = spanEnd !== null && spanStart !== null ? Math.min(SPAN_SLACK, (spanEnd - spanStart) / 2) : SPAN_SLACK;
+            // (At the recording's own end the pause comes just before 'ended': that is its end too.)
+            if (made.ended || (spanEnd !== null && made.currentTime >= spanEnd - slack)) finished();
+            else stopSound();
         });
         made.addEventListener('error', () => {
             // An element let go (no address) says nothing; a recording the page cannot decode is said.
@@ -883,13 +909,20 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * The time a tile's sound plays: the range typed for all tiles where one is drawn (its blank end the screen's
      * own), else the whole recording (null). 'none': the recording ends before that range begins.
      */
-    const shownSpan = (row: TileRow): readonly [number, number] | 'none' | null => {
+    const shownSpan = (row: TileRow): readonly [number, number | null] | 'none' | null => {
         const ends = typedDrawn('x');
-        const longestNow = longest();
-        const filled = ends ? filledEnds(ends, longestNow !== null ? [0, longestNow] : null) : null;
-        if (!filled || filled[0] === null || filled[1] === null) return null;
-        if (row.seconds !== undefined && Number.isFinite(row.seconds) && filled[0] >= row.seconds) return 'none';
-        return [filled[0], filled[1]];
+        if (!ends) return null;
+        // The recording's length: the table's, else its kept picture's.
+        const own = row.seconds ?? kept.value(of(row))?.durationSeconds;
+        const seconds = own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
+        // A blank end is the screen's (0, the longest recording); with no tile to say it, the recording's own.
+        const whole = longest() ?? seconds;
+        const start = ends[0] ?? 0;
+        const end = ends[1] ?? whole;
+        if (end !== null && end <= start) return null;
+        if (seconds !== null && start >= seconds) return 'none';
+        // An end at or past the recording's own end: it plays to its end (its own end is the sound's end).
+        return [start, end !== null && (seconds === null || end < seconds) ? end : null];
     };
     const nothingShown = (row: TileRow): string => strings.tilesNothingShown.replace('{name}', () => row.name);
 
@@ -943,11 +976,20 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const begin = (key: string, source: string): void => {
         const element = audio();
         const row = rowOf(key);
-        const shownNow = row ? shownSpan(row) : null;
-        const span = shownNow === 'none' ? null : shownNow;
+        const span = row ? shownSpan(row) : null;
+        // Its length came with its address (or the time shown changed meanwhile): none of it is in the time shown.
+        if (span === 'none') {
+            const passOver = chained && chain && open;
+            stopSound();
+            if (passOver) { playNext(key); return; }
+            if (row) deps.say(nothingShown(row));
+            return;
+        }
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
+        spanStart = span ? span[0] : null;
         spanEnd = span ? span[1] : null;
-        element.src = span ? `${source}#t=${spanText(span[0])},${spanText(span[1])}` : source;
+        spanSaid = JSON.stringify(span);
+        element.src = span ? `${source}#t=${spanText(span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source;
         element.play().catch((error: unknown) => {
             // Stopped before it started (another tile, Stop) is no failure.
             if ((error as { name?: string } | null)?.name === 'AbortError' || playingKey !== key) return;
@@ -959,7 +1001,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const playNext = (from: string): void => {
         const index = tiles.findIndex(row => row.key === from);
         if (index < 0) return;
-        const next = tiles.slice(index + 1).findIndex(row => sources.get(row.filePath) !== '');
+        // (Passed over without being picked: a recording the page cannot play, and one with no sound in the time shown.)
+        const next = tiles.slice(index + 1).findIndex(row => sources.get(row.filePath) !== '' && shownSpan(row) !== 'none');
         if (next < 0) return;
         const row = tiles[index + 1 + next];
         picked = row.key;
@@ -1003,7 +1046,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             // A slot's recording is played (or stopped) where the person is: the picked tile and the scroll stay.
             const row = slotRows[Number(target?.closest<HTMLElement>('[data-slot]')?.dataset.slot)];
             if (!row) return;
-            if (playingKey === row.key) stopSound();
+            if (playingFile !== null && playingFile === row.filePath) stopSound();
             else startSound(row.key, false, true);
             return;
         }
@@ -1065,9 +1108,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (asking === undefined) return;
             waiting.delete(message.requestId);
             const { key } = asking;
-            heard(asking.file, message);
             // An answer asked for before a refresh is kept under the old basis: no tile asks for it any more.
             if ('error' in message) kept.fail(key, message.error); else kept.ready(key, message.value);
+            // (Kept first: the recording's length in it says whether the time shown holds any of its sound.)
+            heard(asking.file, message);
             if (!open) return;
             askMore();
             draw();
@@ -1086,6 +1130,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         forget() {
             popover.close();
+            stopSound();
             typed.x = null;
             typed.y = null;
             colourTyped.clear();
