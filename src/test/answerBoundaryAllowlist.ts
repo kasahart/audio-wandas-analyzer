@@ -134,6 +134,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
 /** Host answers written into an object's field outside the store, each with why it is not an answer kept there. */
 export const NOT_ANSWER_WRITES: Record<string, Listed> = {
+    'src/webview/runtime/tilePanel.ts#typed.x': notAnswer('a time range the person typed (or dragged, or set on a tile) for all tiles: numbers as typed, no host answer'),
+    'src/webview/runtime/tilePanel.ts#typed.y': notAnswer('a frequency range the person typed for all tiles: numbers as typed, no host answer'),
+    'src/webview/runtime/tilePanel.ts#typed.colour': notAnswer('a colour range the person typed for all tiles: numbers as typed, no host answer'),
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.testSnapshot': notAnswer('the test bridge\'s last snapshot, read by the tests only'),
     'src/webview/runtime/entryRuntime.ts#recipeState.standard': notAnswer('the host\'s entry Recipe document, the chain the scans run (not an answer of one)'),
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),

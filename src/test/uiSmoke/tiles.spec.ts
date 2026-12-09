@@ -21,10 +21,11 @@ let backend: RealBackend | undefined;
 let backendError = '';
 const NAMES = Array.from({ length: COUNT }, (_, index) => `fan_${String(index + 1).padStart(3, '0')}.wav`);
 
-/** One second of a tone as a 16-bit WAV of `channels` channels (the same tone in each): `amplitude` of full scale at `hz`. */
-function wav(amplitude: number, hz: number, rate = RATE, channels = 1): Buffer {
-    const data = Buffer.alloc(rate * 2 * channels);
-    for (let index = 0; index < rate; index++) for (let channel = 0; channel < channels; channel++) data.writeInt16LE(Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * hz * index / rate)), (index * channels + channel) * 2);
+/** `seconds` (one by default) of a tone as a 16-bit WAV of `channels` channels (the same tone in each): `amplitude` of full scale at `hz`. */
+function wav(amplitude: number, hz: number, rate = RATE, channels = 1, seconds = 1): Buffer {
+    const frames = Math.round(rate * seconds);
+    const data = Buffer.alloc(frames * 2 * channels);
+    for (let index = 0; index < frames; index++) for (let channel = 0; channel < channels; channel++) data.writeInt16LE(Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * hz * index / rate)), (index * channels + channel) * 2);
     const head = Buffer.alloc(44);
     head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(channels, 22);
     head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2 * channels, 28); head.writeUInt16LE(2 * channels, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
@@ -306,9 +307,10 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
     const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
-    // The page plays the recording itself (as the panel's resource address would give it); `silent` it cannot play.
-    let silent = '';
-    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => (path.basename(file) === silent ? '' : `data:audio/wav;base64,${readFileSync(file).toString('base64')}`) });
+    // The page plays the recording itself (as the panel's resource address would give it); `silent` it cannot play,
+    // and its answer is held back until the test lets it go, so the chain reaches it before it is known.
+    const silent = NAMES[3];
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, held: file => path.basename(file) === silent, audio: file => (path.basename(file) === silent ? '' : `data:audio/wav;base64,${readFileSync(file).toString('base64')}`) });
     const chain = page.locator('[data-tiles-chain]');
     const playingTiles = page.locator('.entry-tile.is-playing');
     const sound = page.locator('audio[data-tiles-sound]');
@@ -350,27 +352,27 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect.poll(pickedNow, { message: 'Rule: when a tile\'s sound ends the next is picked and played. Fix: tilePanel.ts playNext()' }).toBe(order[1]);
         await expect(playingTiles).toHaveAttribute('data-key', order[1]);
         expect(await source()).not.toBe(firstSource);
-        // One the page cannot play, found out only when the chain reaches it (its tile was not on screen, so not
-        // asked for), is passed over without a word, and the one after it plays.
+        // One the page cannot play, found out only after the chain has reached it (its answer was held back), is
+        // passed over without a word, and the one after it plays.
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(0);
-        const seen = await page.locator('.entry-tile').evaluateAll(found => found.map(tile => (tile as HTMLElement).dataset.key ?? ''));
-        expect(seen.length, 'some tiles are below the screen').toBeLessThan(COUNT - 2);
-        silent = NAMES[seen.length];
-        const lastSeen = page.locator(`.entry-tile[data-key="${seen[seen.length - 1]}"]`);
-        await lastSeen.locator('[data-tile-caption]').click();
+        const fileOf = (key: string | null): string => path.basename((key ?? '').split('#')[0]);
+        expect(fileOf(order[3]), 'the held recording is the fourth tile').toBe(silent);
+        await page.locator(`.entry-tile[data-key="${order[2]}"] [data-tile-caption]`).click();
         await page.keyboard.press('Space');
-        await expect(playingTiles).toHaveAttribute('data-key', seen[seen.length - 1]);
+        await expect(playingTiles).toHaveAttribute('data-key', order[2]);
         await end();
-        await expect.poll(async () => path.basename(((await pickedNow()) ?? '').split('#')[0]), { message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play, also one found out late. Fix: tilePanel.ts heard() / cannot()' }).toBe(NAMES[seen.length + 1]);
-        await expect.poll(async () => path.basename(((await playingTiles.getAttribute('data-key')) ?? '').split('#')[0])).toBe(NAMES[seen.length + 1]);
+        await expect.poll(pickedNow, { message: 'the chain reaches the held recording first' }).toBe(order[3]);
+        tiles.release();
+        await expect.poll(async () => fileOf(await pickedNow()), { message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play, also one found out late. Fix: tilePanel.ts heard() / cannot()' }).toBe(fileOf(order[4]));
+        await expect.poll(async () => fileOf(await playingTiles.getAttribute('data-key'))).toBe(fileOf(order[4]));
         expect(await page.locator('#a11y-announce').textContent() ?? '', 'passed over without a word').not.toContain(STR.tilesCannotPlay.replace('{name}', '').trim());
 
         // Off: the sound ends and nothing follows.
         await chain.locator('input').uncheck();
         await end();
         await expect(playingTiles).toHaveCount(0);
-        expect(path.basename(((await pickedNow()) ?? '').split('#')[0])).toBe(NAMES[seen.length + 1]);
+        expect(fileOf(await pickedNow())).toBe(fileOf(order[4]));
         expect(await tracks()).toBe(tracksBefore);
 
         // Back to the table: nothing of the tiles plays.
@@ -398,5 +400,78 @@ test('in a narrow side panel the [Table | Tiles] switch keeps each word on one l
         await expect(button).toBeVisible();
         const { height, line } = await button.evaluate(element => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight) || parseFloat(getComputedStyle(element).fontSize) * 1.4 }));
         expect(height, `Rule: a switch's word is not broken letter by letter (${action}). Fix: comparisonDocument.ts .entry-view-switch > button { white-space: nowrap }`).toBeLessThan(line * 2);
+    }
+});
+
+test('the tiles\' time, frequency and colour ranges are set once for all; recordings of other lengths lie on one time scale or each on its own', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-ranges-'));
+    const lengths = [1, 2, 0.5];
+    const names = lengths.map((_, index) => `r_${index + 1}.wav`);
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lengths[index])));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    const ranges = page.locator('[data-tiles-ranges]');
+    const pop = page.locator('#entry-tiles-range-popover');
+    const drawn = async (): Promise<Seen[]> => (await tilesSeen(page)).map(tile => tile.seen as Seen);
+    const apply = async (min: string, max: string): Promise<void> => {
+        await page.locator('#entry-tiles-range-min').fill(min);
+        await page.locator('#entry-tiles-range-max').fill(max);
+        await page.locator('#entry-tiles-range-apply').click();
+        await expect(pop).toBeHidden();
+    };
+    try {
+        await expect(ranges).toBeHidden();
+        await page.locator('[data-action="entry-view-tiles"]').click();
+        await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        await expect(ranges).toBeVisible();
+
+        // Same for all (the default): every tile from 0 to the longest recording's end, whatever its own length.
+        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.x), { message: 'Rule: recordings of other lengths lie on one time scale, to the longest one\'s end. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 2], [0, 0.5]].map(() => [0, 2]));
+        await expect(ranges.locator('[data-axis="x"]')).toHaveText('Time 0–2 s');
+
+        // Each its own, from the time range's field: the choice stays open and says what is drawn.
+        await ranges.locator('[data-axis="x"]').click();
+        await expect(pop).toBeVisible();
+        await page.locator('#entry-tiles-range-choice-own').click();
+        await expect(pop).toBeVisible();
+        await expect(page.locator('#entry-tiles-range-choice-own')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#entry-tiles-range-choices-note')).toHaveText(STR.tilesFitOwnNote);
+        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.x)).toEqual([[0, 1], [0, 2], [0, 0.5]]);
+        // Pressed again it says that it is so already.
+        await page.locator('#entry-tiles-range-choice-own').click();
+        await expect(page.locator('#entry-tiles-range-choices-note')).toContainText(STR.tilesFitAlready.replace('{note}', '').trim());
+        // A range typed across holds for all tiles (and puts them on one scale again).
+        await apply('0.2', '0.4');
+        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.x), { message: 'Rule: a time range typed once holds for every tile. Fix: tilePanel.ts openRange()' }).toEqual([[0.2, 0.4], [0.2, 0.4], [0.2, 0.4]]);
+
+        // Frequency, from a row's own frequency axis (a double click left of the first tile's picture): for all tiles.
+        const first = page.locator('.entry-tile').first().locator('canvas[data-figure]');
+        const box = (await first.boundingBox())!;
+        await first.dblclick({ position: { x: 20, y: box.height / 2 } });
+        await page.locator('[id$="-range-min"]:visible').fill('500');
+        await page.locator('[id$="-range-max"]:visible').fill('2000');
+        await page.locator('[id$="-range-apply"]:visible').click();
+        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].range.y), { message: 'Rule: a frequency range set on one tile\'s axis holds for every tile. Fix: tileFigure.ts viewed → tilePanel.ts viewed()' }).toEqual([[500, 2000], [500, 2000], [500, 2000]]);
+        await expect(ranges.locator('[data-axis="y"]')).toHaveText('Frequency 500–2000 Hz');
+
+        // Colour, from the colour key: for all tiles, numbers as typed.
+        await page.locator('[data-tiles-key]').click();
+        await expect(pop).toBeVisible();
+        await apply('-90', '-30');
+        await expect.poll(async () => (await drawn()).map(seen => seen.lanes[0].image?.colour), { message: 'Rule: a colour range typed once holds for every tile. Fix: tilePanel.ts openRange()' }).toEqual([[-90, -30], [-90, -30], [-90, -30]]);
+
+        // Automatic again.
+        await page.locator('[data-tiles-key]').click();
+        await page.locator('#entry-tiles-range-auto').click();
+        await expect.poll(async () => (await drawn()).map(seen => JSON.stringify(seen.lanes[0].image?.colour))).not.toContain('[-90,-30]');
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
     }
 });

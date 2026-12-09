@@ -212,9 +212,9 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
  * Answers the page's `tile` messages (the folder table's tile view) as the VS Code version does: its own TileHost
  * (extension/tileHost.ts) over `backend`, for the files given, with the address to play each from where `audio`
  * gives one (the VS Code version's is the panel's resource address). `asked` lists the recordings it asked the
- * backend for, in order; `stop` ends it.
+ * backend for, in order; a `held` file's request is answered only after `release()`; `stop` ends it.
  */
-export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string }): { asked: string[]; stop(): Promise<void> } {
+export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string) => boolean }): { asked: string[]; release(): void; stop(): Promise<void> } {
     const asked: string[] = [];
     const host = new TileHost({
         backend: { requestTileAnswers: ((filePath: string, payload: Record<string, unknown>) => { asked.push(filePath); return backend.request({ cmd: 'tile-answers', filePath, ...Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)) }); }) as never },
@@ -222,13 +222,19 @@ export function bridgeTiles(page: Page, backend: RealBackend, of: { files: strin
     });
     let seen = 0;
     let stopped = false;
+    let released = false;
+    const holding: Posted[] = [];
     const poll = async (): Promise<void> => {
         while (!stopped && !page.isClosed()) {
             const posted = await page.evaluate(from => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages.slice(from), seen).catch(() => [] as Posted[]);
             seen += posted.length;
-            for (const message of posted) {
+            const due = released ? holding.splice(0) : [];
+            for (const message of [...due, ...posted]) {
                 if (message.type !== 'tile') continue;
                 const request = message as unknown as TileRequestMessage;
+                // A held file's request waits unanswered until release(): a test can then
+                // reach that tile first and have its answer arrive afterwards.
+                if (!released && of.held?.(request.file)) { holding.push(message); continue; }
                 const reply = await host.handle(request).then(value => ({ type: 'tile-result', requestId: request.requestId, value, ...(of.audio ? { audio: of.audio(request.file) } : {}) }), (error: unknown) => ({ type: 'tile-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error) }));
                 if (!stopped) await page.evaluate(data => window.postMessage(data, '*'), reply).catch(() => undefined);
             }
@@ -236,5 +242,5 @@ export function bridgeTiles(page: Page, backend: RealBackend, of: { files: strin
         }
     };
     const running = poll();
-    return { asked, stop: async () => { stopped = true; await running; } };
+    return { asked, release: () => { released = true; }, stop: async () => { stopped = true; await running; } };
 }

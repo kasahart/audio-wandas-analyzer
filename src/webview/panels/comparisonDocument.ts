@@ -259,7 +259,10 @@ export function renderComparisonStyles(): string {
         /* The tiles' readout keeps its room while the pointer is off the tiles: the row wraps once, not at each hover. */
         .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
-        .entry-tiles-key[hidden] { display: none; }
+        .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
+        button.entry-tiles-key, .entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+        button.entry-tiles-key:hover, .entry-tiles-range:hover, button.entry-tiles-key:focus-visible, .entry-tiles-range:focus-visible { border-color: var(--line); color: var(--text); }
+        .entry-tiles-ranges { display: inline-flex; gap: 4px; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
         .entry-tiles-key-end { font-variant-numeric: tabular-nums; }
         /* The tiles' palette (figure/imageLane.ts, viridis), low to high. */
