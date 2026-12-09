@@ -145,6 +145,14 @@ test('the ▼ peaks button is on the cursor spectrum\'s own bar; drawn harmonic 
     // The clicked peak is the first mark (500 Hz): the note names it.
     expect(harmonics(await guidesOf(page))[0]).toEqual(['harmonic:1', 500]);
     await expect(note).toContainText('500 Hz');
+    // In a narrow pane the words give way: the ✕ stays inside the header, reachable.
+    await page.setViewportSize({ width: 520, height: 900 });
+    await expect.poll(async () => {
+        const header = await page.locator('#spectrum-overlay-header').boundingBox();
+        const clear = await note.locator('[data-action="harmonics-clear"]').boundingBox();
+        return !!header && !!clear && clear.width > 0 && clear.x + clear.width <= header.x + header.width + 0.5;
+    }, 'Rule: the harmonic lines\' ✕ stays whole in a narrow pane. Fix: .spectrum-harmonics CSS (panels/comparisonDocument.ts).').toBe(true);
+    await page.setViewportSize({ width: 1200, height: 900 });
 
     await note.locator('[data-action="harmonics-clear"]').click();
     await answerSlices(page);
