@@ -19,12 +19,18 @@ const ANSWER = {
 /** The extension's side of a tile over a stand-in backend: what it asks Python, in whose name. */
 function host(options: { calibrated?: string[]; stft?: boolean; folder?: string; storage?: string | Error } = {}) {
     const asked: Array<{ filePath: string; payload: Record<string, unknown> }> = [];
+    const built: Array<{ command: string; payload: Record<string, unknown> }> = [];
     const deps: TileHostDeps = {
         backend: {
             requestTileAnswers: (async (filePath: string, payload: Record<string, unknown>) => {
                 asked.push({ filePath, payload });
                 return { ...ANSWER, filePath };
             }),
+            tileBuild: (async (command: string, payload: Record<string, unknown>) => {
+                built.push({ command, payload });
+                if (command === 'tile-plan') return { kept: 0, todo: 2, absent: 0, secondsPerTile: null, jobs: 2 };
+                return { buildId: 'b1', total: 2, done: 0, failed: 0, running: command !== 'tile-stop', stopped: command === 'tile-stop', failure: '' };
+            }) as never,
         },
         files: () => LISTED,
         calibration: filePath => ((options.calibrated ?? []).includes(filePath) ? { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } as never : undefined),
@@ -34,9 +40,9 @@ function host(options: { calibrated?: string[]; stft?: boolean; folder?: string;
             if (options.storage instanceof Error) throw options.storage;
             return options.storage;
         },
-        words: () => ({ notListed: 'Not a file this panel lists: {path}' }),
+        words: () => ({ notListed: 'Not a file this panel lists: {path}', noStore: 'Nowhere to keep tile pictures' }),
     };
-    return { tile: new TileHost(deps), asked };
+    return { tile: new TileHost(deps), asked, built };
 }
 const ask = (file: string, more: Record<string, unknown> = {}) => ({ type: 'tile', requestId: 'r', file, scale: 'linear', ...more }) as const;
 
@@ -136,4 +142,29 @@ test('a tile answered after the page that asked was replaced (another folder) is
     (replaced.controller as unknown as { ports: { scope: () => unknown } }).ports.scope = () => ({ isCurrent: () => current, canPublish: () => true });
     await replaced.controller.dispatch(ask(LISTED[0]));
     assert.deepEqual(replaced.published, [], 'Rule: a reply goes only to the page that asked. Fix: comparisonSessionController.ts tile() checks scope.isCurrent() before publishing');
+});
+
+test('making the rest counts and makes only listed recordings, each with its calibration, in the folder\'s file', async () => {
+    const storage = path.resolve('/storage/tiles');
+    const h = host({ folder: FOLDER, storage, calibrated: [LISTED[1]], stft: true });
+    const tiles = [{ file: LISTED[0], channel: 0 }, { file: LISTED[1], channel: 1 }, { file: path.resolve('/elsewhere/c.wav'), channel: 0 }];
+    await h.tile.build({ type: 'tile-build', requestId: 'p', op: 'plan', tiles, scale: 'log' });
+    const expected = {
+        storePath: path.join(storage, tileStoreName(FOLDER)), scale: 'log', stftOptions: { nFft: 2048, overlapPercent: 75, window: 'hann' },
+        tiles: [{ filePath: LISTED[0], channel: 0 }, { filePath: LISTED[1], channel: 1, calibrationProfile: { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } }],
+    };
+    assert.deepEqual(h.built, [{ command: 'tile-plan', payload: expected }], `${FIX}: a path the panel does not list is left out`);
+    assert.deepEqual(await h.tile.build({ type: 'tile-build', requestId: 's0', op: 'status' }), {}, `${FIX}: no making started here, no status`);
+    await h.tile.build({ type: 'tile-build', requestId: 's', op: 'start', tiles, scale: 'log' });
+    await h.tile.build({ type: 'tile-build', requestId: 't', op: 'status' });
+    await h.tile.dispose();
+    assert.deepEqual(h.built.slice(1).map(step => [step.command, step.payload]), [
+        ['tile-start', expected], ['tile-status', { buildId: 'b1' }], ['tile-stop', { buildId: 'b1' }],
+    ], `${FIX}: a making started here is followed by its id and stopped when the panel closes`);
+});
+
+test('without a folder or a place to keep pictures, the rest cannot be made, and says so', async () => {
+    const h = host({ storage: path.resolve('/storage/tiles') });
+    await assert.rejects(h.tile.build({ type: 'tile-build', requestId: 'p', op: 'plan', tiles: [{ file: LISTED[0], channel: 0 }], scale: 'linear' }), /Nowhere to keep tile pictures/u, FIX);
+    assert.deepEqual(h.built, [], FIX);
 });

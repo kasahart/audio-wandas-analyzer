@@ -3309,6 +3309,146 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "TilePlanPayload": {
+            "type": "object",
+            "required": [
+                "storePath",
+                "tiles"
+            ],
+            "properties": {
+                "storePath": {
+                    "type": "string"
+                },
+                "tiles": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "filePath",
+                            "channel"
+                        ],
+                        "properties": {
+                            "filePath": {
+                                "type": "string"
+                            },
+                            "channel": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "calibrationProfile": {
+                                "$ref": "#/$defs/CalibrationProfile"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "scale": {
+                    "type": "string",
+                    "enum": [
+                        "log",
+                        "linear"
+                    ]
+                },
+                "stftOptions": {
+                    "$ref": "#/$defs/StftOptions"
+                },
+                "jobs": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "TilePlanResult": {
+            "type": "object",
+            "required": [
+                "kept",
+                "todo",
+                "absent",
+                "secondsPerTile",
+                "jobs"
+            ],
+            "properties": {
+                "kept": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "todo": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "absent": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "secondsPerTile": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "jobs": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "TileBuildPayload": {
+            "type": "object",
+            "required": [
+                "buildId"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "TileBuildStatus": {
+            "type": "object",
+            "required": [
+                "buildId",
+                "total",
+                "done",
+                "failed",
+                "running",
+                "stopped",
+                "failure"
+            ],
+            "properties": {
+                "buildId": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "done": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "stopped": {
+                    "type": "boolean"
+                },
+                "failure": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
         "SummaryPlanPayload": {
             "type": "object",
             "required": [
@@ -4132,6 +4272,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "RecordLivePayload",
             "result": "RecordLiveResult"
         },
+        "tile-plan": {
+            "payload": "TilePlanPayload",
+            "result": "TilePlanResult"
+        },
+        "tile-start": {
+            "payload": "TilePlanPayload",
+            "result": "TileBuildStatus"
+        },
+        "tile-status": {
+            "payload": "TileBuildPayload",
+            "result": "TileBuildStatus"
+        },
+        "tile-stop": {
+            "payload": "TileBuildPayload",
+            "result": "TileBuildStatus"
+        },
         "summary-plan": {
             "payload": "SummaryPlanPayload",
             "result": "SummaryPlanResult"
@@ -4166,7 +4322,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -4929,6 +5085,40 @@ export interface RecordInputsResult {
     label: string;
 }[];
     defaultId?: string;
+}
+
+export interface TilePlanPayload {
+    storePath: string;
+    tiles: {
+    filePath: string;
+    channel: number;
+    calibrationProfile?: CalibrationProfile;
+}[];
+    scale?: "log" | "linear";
+    stftOptions?: StftOptions;
+    jobs?: number;
+}
+
+export interface TilePlanResult {
+    kept: number;
+    todo: number;
+    absent: number;
+    secondsPerTile: number | null;
+    jobs: number;
+}
+
+export interface TileBuildPayload {
+    buildId: string;
+}
+
+export interface TileBuildStatus {
+    buildId: string;
+    total: number;
+    done: number;
+    failed: number;
+    running: boolean;
+    stopped: boolean;
+    failure: string;
 }
 
 export interface SummaryPlanPayload {

@@ -15,6 +15,10 @@ import type {
     TrackAnswersResult,
     TileAnswersPayload,
     TileAnswersResult,
+    TileBuildPayload,
+    TileBuildStatus,
+    TilePlanPayload,
+    TilePlanResult,
     ExportWavLoopPayload,
     ExportWavLoopResult,
     FigureCountPayload,
@@ -131,6 +135,12 @@ export interface BackendCommandMap {
     'record-stop': { payload: RecordStopPayload; result: RecordStopResult };
     'record-cancel': { payload: RecordCancelPayload; result: RecordCancelResult };
     'record-live': { payload: RecordLivePayload; result: RecordLiveResult };
+    // The rest of a folder's tile pictures (python-backend/services/tile_builds.py): counted, then made on the
+    // backend's own thread while the host asks for the count so far.
+    'tile-plan': { payload: TilePlanPayload; result: TilePlanResult };
+    'tile-start': { payload: TilePlanPayload; result: TileBuildStatus };
+    'tile-status': { payload: TileBuildPayload; result: TileBuildStatus };
+    'tile-stop': { payload: TileBuildPayload; result: TileBuildStatus };
     // The summary table of whole-recording answers (python-backend/services/summary_builds.py): counted, then
     // computed on the backend's own thread while the host asks for the count so far.
     'summary-plan': { payload: SummaryPlanPayload; result: SummaryPlanResult };
@@ -166,6 +176,10 @@ export const BACKEND_COMMANDS = [
     'record-stop',
     'record-cancel',
     'record-live',
+    'tile-plan',
+    'tile-start',
+    'tile-status',
+    'tile-stop',
     'summary-plan',
     'summary-start',
     'summary-status',
@@ -178,6 +192,8 @@ export type BackendCommand = typeof BACKEND_COMMANDS[number];
 /** The recording steps (VS Code only: the browser version records in the page). */
 export type RecordCommand = Extract<BackendCommand, `record-${string}`>;
 export type SummaryCommand = Extract<BackendCommand, `summary-${string}`>;
+/** The steps of making the rest of a folder's tile pictures (VS Code only). */
+export type TileBuildCommand = 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop';
 export type BackendPayload<K extends BackendCommand> = BackendCommandMap[K]['payload'];
 export type BackendResult<K extends BackendCommand> = BackendCommandMap[K]['result'];
 export type BackendRequest<K extends BackendCommand> = { cmd: K; requestId: string } & BackendPayload<K>;
@@ -314,6 +330,10 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'record-stop': (value: unknown): value is RecordStopResult => schemaViolation('RecordStopResult', value) === null,
     'record-cancel': (value: unknown): value is RecordCancelResult => schemaViolation('RecordCancelResult', value) === null,
     'record-live': (value: unknown): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
+    'tile-plan': (value: unknown): value is TilePlanResult => schemaViolation('TilePlanResult', value) === null,
+    'tile-start': (value: unknown): value is TileBuildStatus => schemaViolation('TileBuildStatus', value) === null,
+    'tile-status': (value: unknown): value is TileBuildStatus => schemaViolation('TileBuildStatus', value) === null,
+    'tile-stop': (value: unknown): value is TileBuildStatus => schemaViolation('TileBuildStatus', value) === null,
     'summary-plan': (value: unknown): value is SummaryPlanResult => schemaViolation('SummaryPlanResult', value) === null,
     'summary-start': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,
     'summary-status': (value: unknown): value is SummaryStatusResult => schemaViolation('SummaryStatusResult', value) === null,

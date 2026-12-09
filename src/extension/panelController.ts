@@ -68,7 +68,8 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'calibrationSurvey'
     | 'record'
     | 'summary'
-    | 'requestTileAnswers'> {}
+    | 'requestTileAnswers'
+    | 'tileBuild'> {}
 
 export interface PanelAnalysis {
     analyzeFiles: AnalysisOrchestrator['analyzeFiles'];
@@ -221,6 +222,7 @@ export class PanelController implements vscode.Disposable {
     private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
     /** Each panel's summary table steps (summaryHost.ts): the update it started is asked after by its id. */
     private readonly summaries = new WeakMap<PanelSession<PanelHandle>, SummaryHost>();
+    private readonly tiles = new WeakMap<PanelSession<PanelHandle>, TileHost>();
     /** The backend records one take at a time, for one panel (recordingHost.ts). */
     private readonly recordingClaim = new RecordingClaim();
 
@@ -509,6 +511,8 @@ export class PanelController implements vscode.Disposable {
             void this.recordings.get(session)?.cancel().catch(() => undefined);
             // An update this panel started is stopped with it: nothing else knows its id, and the backend runs one at a time.
             void this.summaries.get(session)?.dispose().catch(() => undefined);
+            // So is a making of the rest of the tiles (the pictures made stay on disk).
+            void this.tiles.get(session)?.dispose().catch(() => undefined);
             this.disposeWatchers(session);
             session.dispose();
             this.sessions.delete(panel);
@@ -575,15 +579,8 @@ export class PanelController implements vscode.Disposable {
             panelReady: (message) => this.handlePanelReady(session, message),
             recording: (message) => this.recordingOf(session).handle(message),
             summary: (message) => this.summaryOf(session).handle(message),
-            tile: (message) => new TileHost({
-                backend: this.backend,
-                files: () => session.directorySelection?.allFilePaths ?? [],
-                calibration: (filePath) => this.calibration.profile(filePath),
-                stftOptions: () => loadPersistedStftOptions(this.context),
-                folder: () => session.directorySelection?.rootPath,
-                storage: () => this.storageFolder('tiles'),
-                words: () => ({ notListed: this.strings().fileNotInSession }),
-            }).handle(message),
+            tile: (message) => this.tilesOf(session).handle(message),
+            tileBuild: (message) => this.tilesOf(session).build(message),
             // The address a track's sound would have: the folder's recordings are among the panel's resource roots.
             tileAudio: (filePath) => (!session.isDisposed && session.directorySelection?.allFilePaths.includes(filePath) ? this.panelFactory.audioSource?.(session.panel, filePath) : undefined),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
@@ -672,6 +669,22 @@ export class PanelController implements vscode.Disposable {
         const folder = path.join(base.fsPath, name);
         await fs.mkdir(folder, { recursive: true });
         return folder;
+    }
+
+    private tilesOf(session: PanelSession<PanelHandle>): TileHost {
+        let tiles = this.tiles.get(session);
+        if (tiles) return tiles;
+        tiles = new TileHost({
+            backend: this.backend,
+            files: () => session.directorySelection?.allFilePaths ?? [],
+            calibration: (filePath) => this.calibration.profile(filePath),
+            stftOptions: () => loadPersistedStftOptions(this.context),
+            folder: () => session.directorySelection?.rootPath,
+            storage: () => this.storageFolder('tiles'),
+            words: () => ({ notListed: this.strings().fileNotInSession, noStore: this.strings().tilesNoStore }),
+        });
+        this.tiles.set(session, tiles);
+        return tiles;
     }
 
     private summaryOf(session: PanelSession<PanelHandle>): SummaryHost {

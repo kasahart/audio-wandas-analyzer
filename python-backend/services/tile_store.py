@@ -204,6 +204,33 @@ class TileStore:
             LOG.warning("a kept tile picture could not be read: %s", error)
             return None
 
+    def has(self, path: str, source: str, asked: str, channel: int, scale: XScale) -> bool:
+        """Whether a picture (or a recording's word that it has none) is kept for this version and these settings."""
+        try:
+            return (
+                self._db.execute(
+                    "SELECT 1 FROM tiles WHERE path = ? AND channel = ? AND scale = ? AND source = ? AND asked = ?",
+                    (path, channel, scale, source, asked),
+                ).fetchone()
+                is not None
+            )
+        except sqlite3.Error:
+            return False
+
+    def seconds_per_tile(self) -> float | None:
+        """Seconds of one process one picture took in the last making of the rest; None before one."""
+        try:
+            found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_tile'").fetchone()
+        except sqlite3.Error:
+            return None
+        return float(found[0]) if found is not None else None
+
+    def keep_seconds_per_tile(self, seconds: float) -> None:
+        try:
+            self._db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_tile', ?)", (repr(float(seconds)),))
+        except sqlite3.Error as error:
+            LOG.warning("the time a tile took could not be kept: %s", error)
+
     def keep(
         self,
         path: str,

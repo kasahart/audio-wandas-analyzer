@@ -102,6 +102,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'entry-tiles-range',
     'entry-tiles-slot',
     'entry-tiles-large-close',
+    'entry-tiles-make',
+    'entry-tiles-make-stop',
     'trend-update',
     'trend-stop',
     'reanalyze-changed',
@@ -472,9 +474,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'tiles',
-        label: 'Show the folder table\'s recordings as small spectrograms, in the table\'s order and under its filters (only the tiles on screen are drawn), and listen to them one after another without making them tracks (over the time shown; a filled slot by its own button); a tile double-clicked is seen larger with the base beside it; their time, frequency and colour ranges are set once for all tiles',
+        label: 'Show the folder table\'s recordings as small spectrograms, in the table\'s order and under its filters (only the tiles on screen are drawn), and listen to them one after another without making them tracks (over the time shown; a filled slot by its own button); a tile double-clicked is seen larger with the base beside it; their time, frequency and colour ranges are set once for all tiles; the pictures are kept on disk, and the rest of them are made by a button that says how many and about how long first, and can be stopped',
         entryPoints: ['selection-toolbar'],
-        triggers: ['entry-view-table', 'entry-view-tiles', 'entry-tiles-size', 'entry-tiles-groups', 'entry-tiles-chain', 'entry-tiles-range', 'entry-tiles-slot', 'entry-tiles-large-close', '← / →'],
+        triggers: ['entry-view-table', 'entry-view-tiles', 'entry-tiles-size', 'entry-tiles-groups', 'entry-tiles-chain', 'entry-tiles-range', 'entry-tiles-slot', 'entry-tiles-large-close', 'entry-tiles-make', 'entry-tiles-make-stop', '← / →'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

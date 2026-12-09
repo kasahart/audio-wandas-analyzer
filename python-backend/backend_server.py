@@ -207,6 +207,9 @@ _LIVE_LANE = frozenset({"<recording-live>"})
 # counting stats many files and the update itself runs on its own thread, so its progress and its stop never wait for
 # a track's analysis, however few workers the machine gives the analyses.
 _SUMMARY_LANE = frozenset({"<summary>"})
+# Making the rest of a folder's tile pictures (services/tile_builds.py) is such a step too: counting stats every tile's
+# file, the making runs on its own thread, and its progress and Stop must not wait behind the tiles being drawn.
+_TILE_BUILD_COMMANDS = frozenset({"tile-plan", "tile-start", "tile-status", "tile-stop"})
 
 
 def _lanes_of(command: Command) -> frozenset[str]:
@@ -215,7 +218,7 @@ def _lanes_of(command: Command) -> frozenset[str]:
         return _LIVE_LANE
     if str(command.get("cmd", "")).startswith("record-"):
         return _RECORDING_LANE
-    if str(command.get("cmd", "")).startswith("summary-"):
+    if str(command.get("cmd", "")).startswith("summary-") or command.get("cmd") in _TILE_BUILD_COMMANDS:
         return _SUMMARY_LANE
     paths: list[str] = []
     sources = [command, command.get("reference"), *(command.get("responses") or [])]

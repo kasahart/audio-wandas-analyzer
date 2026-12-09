@@ -277,6 +277,9 @@ export function renderComparisonStyles(): string {
         .entry-tiles-inner { position: relative; }
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
+        .entry-tiles-make { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 10px; font-size: 11px; color: var(--muted); }
+        .entry-tiles-make[hidden], .entry-tiles-make [hidden] { display: none; }
+        .entry-tiles-make-state { min-width: 0; overflow-wrap: anywhere; }
         .entry-tiles-large { flex: none; border-top: 1px solid var(--line); padding: 4px 10px 8px; max-height: 60%; overflow-y: auto; }
         .entry-tiles-large[hidden] { display: none; }
         .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }

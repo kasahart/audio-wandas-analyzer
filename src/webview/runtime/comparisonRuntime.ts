@@ -1478,7 +1478,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key),
             say: text => { announce(text); messaging.post({ type: 'show-info', message: text }); },
             soundStarts: () => { const trackId = playback.playingTrackId(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
-            playingChanged: () => followEntryPlaying() })
+            playingChanged: () => followEntryPlaying(),
+            timers: { setTimeout: (run, ms) => window.setTimeout(run, ms), clearTimeout: id => window.clearTimeout(id) } })
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();
@@ -1490,6 +1491,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tileSound = tilePanel;
         messaging.onMessage(message => {
             if (message.type === 'tile-result') tilePanel.receive(message);
+            else if (message.type === 'tile-build-result') tilePanel.receiveBuild(message);
             // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
             else if (message.type === 'entry-calibration-changed' || message.type === 'reanalyze-start') tilePanel.refresh();
             else if (message.type === 'directory-selection' && message.entry === true && message.filePaths.length > 0) tilePanel.forget();

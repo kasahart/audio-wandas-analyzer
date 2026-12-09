@@ -788,6 +788,16 @@ export interface UiStrings {
     tilesLargeBase: string;
     tilesLargeNoBase: string;
     tilesLargeIsBase: string;
+    tilesNoStore: string;
+    tilesMakeCurrent: string;
+    tilesMakeToMake: string;
+    tilesMake: string;
+    hintTilesMake: string;
+    tilesMakeStop: string;
+    tilesMaking: string;
+    tilesMakeStopped: string;
+    tilesMakeFailed: string;
+    tilesMakeAbsent: string;
     /** The tiles' time range, a button above them (`{low}`, `{high}`: seconds). */
     tilesRangeTime: string;
     tilesRangeTimeOwn: string;
@@ -1755,6 +1765,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesLargeBase: 'Base: {name}',
         tilesLargeNoBase: 'The base slot is empty: put a recording there (0) to see it beside.',
         tilesLargeIsBase: 'This recording is the base.',
+        tilesNoStore: 'Tile pictures cannot be kept here: no folder is open, or the workspace has nowhere to keep them.',
+        tilesMakeCurrent: 'Every tile\'s picture is made ({n})',
+        tilesMakeToMake: 'Pictures made: {kept} of {total} · {todo} to make',
+        tilesMake: 'Make the rest',
+        hintTilesMake: 'Makes the pictures of the tiles not made yet and keeps them, so scrolling to them shows them at once',
+        tilesMakeStop: 'Stop',
+        tilesMaking: 'Making pictures {done} / {total}',
+        tilesMakeStopped: 'Stopped at {done} / {total}. The pictures made are kept.',
+        tilesMakeFailed: '{n} could not be made',
+        tilesMakeAbsent: '{n} files not found',
         tilesRangeTime: 'Time {low}–{high} s',
         tilesRangeTimeOwn: 'Time: each its own',
         tilesRangeFrequency: 'Frequency {low}–{high} Hz',
@@ -2709,6 +2729,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesLargeBase: '基準: {name}',
         tilesLargeNoBase: '基準のスロットが空です。録音を入れる（0）と横に並びます。',
         tilesLargeIsBase: 'この録音が基準です。',
+        tilesNoStore: 'ここではタイルの絵を保存できません。フォルダーが開かれていないか、ワークスペースに保存先がありません。',
+        tilesMakeCurrent: 'すべてのタイルの絵があります（{n} 件）',
+        tilesMakeToMake: '絵があるタイル {total} 件中 {kept} 件 · 残り {todo} 件',
+        tilesMake: '残りを作る',
+        hintTilesMake: 'まだ絵のないタイルの絵を作って保存します。スクロールしたときにすぐ表示されます',
+        tilesMakeStop: '止める',
+        tilesMaking: '絵を作っています {done} / {total}',
+        tilesMakeStopped: '{done} / {total} で止めました。作った絵は保存されています。',
+        tilesMakeFailed: '{n} 件は作れませんでした',
+        tilesMakeAbsent: '{n} 件のファイルが見つかりません',
         tilesRangeTime: '時間 {low}–{high} s',
         tilesRangeTimeOwn: '時間 タイルごと',
         tilesRangeFrequency: '周波数 {low}–{high} Hz',

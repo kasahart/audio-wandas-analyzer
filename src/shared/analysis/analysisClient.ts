@@ -1,6 +1,6 @@
 import type { CalibrationProfile, StftOptions } from './analysisTypes';
 import type {
-    AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand, SummaryCommand,
+    AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand, SummaryCommand, TileBuildCommand,
     CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, RegionPeakResult, TrackAnswersResult,
     ExportWavLoopResult,
 } from '../protocol/backendProtocol';
@@ -97,6 +97,11 @@ export abstract class AnalysisClient {
 
     /** A step of a folder's summary table (python-backend/services/summary_builds.py, summary_trend.py). */
     summary<K extends SummaryCommand>(command: K, payload: BackendPayload<K>): Promise<BackendResult<K>> {
+        return this.request(command, payload);
+    }
+
+    /** A step of making the rest of a folder's tile pictures (python-backend/services/tile_builds.py). */
+    tileBuild<K extends TileBuildCommand>(command: K, payload: BackendPayload<K>): Promise<BackendResult<K>> {
         return this.request(command, payload);
     }
 

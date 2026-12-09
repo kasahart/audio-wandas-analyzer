@@ -1447,6 +1447,63 @@ DEFINITIONS: dict[str, Schema] = {
     },
     # The summary table (services/summary_builds.py). ``indexPath`` is the table's file, ``root`` the folder and
     # ``files`` the recordings below it (relative paths) the host wants rows of: a row for every channel of each.
+    # The rest of a folder's tile pictures (services/tile_builds.py): ``tiles`` are the tiles the person would have
+    # made (a recording as the host lists it, its channel and the calibration it is shown with), ``storePath`` the
+    # folder's file of pictures. ``tile-plan`` only counts; ``tile-start`` makes the ones not kept on a thread of the
+    # backend's own and returns at once.
+    "TilePlanPayload": {
+        "type": "object",
+        "required": ["storePath", "tiles"],
+        "properties": {
+            "storePath": {"type": "string"},
+            "tiles": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["filePath", "channel"],
+                    "properties": {
+                        "filePath": {"type": "string"},
+                        "channel": {"type": "integer", "minimum": 0},
+                        "calibrationProfile": {"$ref": "#/$defs/CalibrationProfile"},
+                    },
+                },
+            },
+            "scale": {"type": "string", "enum": ["log", "linear"]},
+            "stftOptions": {"$ref": "#/$defs/StftOptions"},
+            "jobs": {"type": "integer", "minimum": 1},
+        },
+    },
+    # How many of ``tiles`` have a picture kept for the recording as it is now and these settings, how many are to
+    # be made, and how many recordings are not on disk; ``secondsPerTile`` is the seconds of one process one picture
+    # took in the folder's last making (null before the first) and ``jobs`` the processes a making runs: n pictures
+    # take about n x secondsPerTile / min(jobs, n). Nothing is made.
+    "TilePlanResult": {
+        "type": "object",
+        "required": ["kept", "todo", "absent", "secondsPerTile", "jobs"],
+        "properties": {
+            "kept": {"type": "integer", "minimum": 0},
+            "todo": {"type": "integer", "minimum": 0},
+            "absent": {"type": "integer", "minimum": 0},
+            "secondsPerTile": {"anyOf": [_NUMBER, _NULL]},
+            "jobs": {"type": "integer", "minimum": 1},
+        },
+    },
+    "TileBuildPayload": {"type": "object", "required": ["buildId"], "properties": {"buildId": {"type": "string"}}},
+    # ``done`` of ``total`` pictures are made, ``failed`` of them could not be (an unreadable recording). ``running``
+    # false: the making has ended (all done, stopped, or ``failure`` says why it could not go on).
+    "TileBuildStatus": {
+        "type": "object",
+        "required": ["buildId", "total", "done", "failed", "running", "stopped", "failure"],
+        "properties": {
+            "buildId": {"type": "string"},
+            "total": {"type": "integer", "minimum": 0},
+            "done": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "running": {"type": "boolean"},
+            "stopped": {"type": "boolean"},
+            "failure": {"type": "string"},
+        },
+    },
     "SummaryPlanPayload": {
         "type": "object",
         "required": ["indexPath", "root", "files"],
@@ -1762,6 +1819,10 @@ COMMANDS: dict[str, dict[str, str]] = {
     "record-stop": {"payload": "RecordStopPayload", "result": "RecordStopResult"},
     "record-cancel": {"payload": "RecordCancelPayload", "result": "RecordCancelResult"},
     "record-live": {"payload": "RecordLivePayload", "result": "RecordLiveResult"},
+    "tile-plan": {"payload": "TilePlanPayload", "result": "TilePlanResult"},
+    "tile-start": {"payload": "TilePlanPayload", "result": "TileBuildStatus"},
+    "tile-status": {"payload": "TileBuildPayload", "result": "TileBuildStatus"},
+    "tile-stop": {"payload": "TileBuildPayload", "result": "TileBuildStatus"},
     "summary-plan": {"payload": "SummaryPlanPayload", "result": "SummaryPlanResult"},
     "summary-start": {"payload": "SummaryStartPayload", "result": "SummaryStatusResult"},
     "summary-status": {"payload": "SummaryStatusPayload", "result": "SummaryStatusResult"},
