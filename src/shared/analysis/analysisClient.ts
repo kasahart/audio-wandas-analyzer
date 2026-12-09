@@ -138,12 +138,13 @@ export abstract class AnalysisClient {
      */
     requestTileAnswers(
         filePath: string,
-        payload: { scale: 'log' | 'linear'; channel?: number; stftOptions?: StftOptions; calibrationProfile?: CalibrationProfile },
+        payload: { scale: 'log' | 'linear'; channel?: number; stftOptions?: StftOptions; calibrationProfile?: CalibrationProfile; storePath?: string },
     ): Promise<BackendResult<'tile-answers'>> {
         return this.request('tile-answers', {
             filePath,
             scale: payload.scale,
             ...(payload.channel !== undefined ? { channel: payload.channel } : {}),
+            ...(payload.storePath ? { storePath: payload.storePath } : {}),
             ...(payload.stftOptions ? { stftOptions: payload.stftOptions } : {}),
             ...(payload.calibrationProfile ? { calibrationProfile: payload.calibrationProfile } : {}),
         });
