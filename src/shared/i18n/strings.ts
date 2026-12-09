@@ -1005,6 +1005,9 @@ export interface UiStrings {
     samplesWriting: string;
     /** Said once the samples are open: where they are and what to try. */
     samplesWritten: string;
+    /** The guide that says what to record so the samples' features work on one's own recordings, and its address. */
+    ownDataGuide: string;
+    ownDataGuideUrl: string;
     debugPathNotConfigured: string;
     debugPathNotFound: string;
     analysisProgressTitle: string;
@@ -1936,6 +1939,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesPickFolder: 'Write the samples here',
         samplesWriting: 'Writing the samples…',
         samplesWritten: 'Samples in {path}. Pick fans/scores.csv with "Pick a CSV" for the fans\' scores; monitor/ is four months of one fan for Calibrate all (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa) and Trend.',
+        ownDataGuide: 'What to record to do the same with your own data',
+        ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md',
         debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
         debugPathNotFound: 'Debug audio path was not found: {path}. Update audioWandasAnalyzer.debugFilePath or add the file or directory.',
         analysisProgressTitle: 'Analyzing {files} with wandas',
@@ -2865,6 +2870,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesPickFolder: 'ここにサンプルを書く',
         samplesWriting: 'サンプルを書いています…',
         samplesWritten: 'サンプルを {path} に書きました。ファンの異常スコアは「CSV を選ぶ」で fans/scores.csv を選びます。monitor/ は 1 台のファンの 4 か月分の録音で、まとめて校正（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）と推移で使えます。',
+        ownDataGuide: '自分のデータで同じことをするための揃え方',
+        ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md',
         debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',
         debugPathNotFound: 'デバッグ用の音声パスが見つかりません: {path}。audioWandasAnalyzer.debugFilePath を直すか、ファイルまたはフォルダを追加してください。',
         analysisProgressTitle: 'wandas で {files} を解析しています',

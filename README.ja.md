@@ -6,9 +6,9 @@
 
 **[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：**サンプルで試す** を押すだけ。ファイルもインストールも要りません。音声は端末の外に出ません。長い録音や校正には [VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) を使います。
 
-![サンプルで試す → トラックでクリック・ズーム・移動・範囲選択・再生 → 役割を選ぶ → 比較解析で平均スペクトルの手順を押す → 囲んで拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
+![サンプルで試す（ファンと異常スコア） → トラックでクリック・ズーム・範囲を選んでループ・再生 → 役割を選ぶ → 比較解析で平均スペクトルの手順を押す → 囲んで拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
 
-*同梱サンプル：同じハムに、2.8 kHz の純音が乗ったものと、クリックが乗ったもの。*
+*同梱サンプル：ファン 12 台と異常スコアの CSV（4 台に不具合：うなり、アンバランス、カチカチ音、こすれ）、ギアボックスの回転上昇、加振器の入力と応答。VS Code 版の **サンプルを開く** では、校正器の音と 1 台のファンの 4 か月分（推移で見る）も加わります。自分の録音で同じことをするには、[揃え方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md) を見てください。*
 
 ## 使い方
 
@@ -18,9 +18,9 @@
 4. **手順で解析する**：手順バーは [wandas](https://github.com/kasahart/wandas) のメソッドチェーンです（例：*入力 → ハイパス 20 Hz → 平均スペクトル*）。**＋** で wandas の処理を好きな位置に足し、手順を押すとその段の結果を全録音で見られます。
 5. **持ち出す**：PNG・CSV・WAV・Markdown / Notebook のレポートを書き出し、手順は wandas だけで実行できる `.recipe.json` として保存できます。
 
-![トラック：録音ごとに波形とスペクトログラム、カーソル位置のスペクトル](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.ja.png)
+![トラック：録音ごとに波形とスペクトログラム（fan-04 の 2.8 kHz のうなり、fan-09 の 3.5 kHz のカチカチ音）](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.ja.png)
 
-![比較解析：3 本のサンプルの平均スペクトルを重ね描き](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.ja.png)
+![比較解析：正常なファンとスコアの高い 2 台の平均スペクトルを重ね、2〜4.5 kHz に拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.ja.png)
 
 ## ほかにも
 
@@ -50,7 +50,7 @@
 このボタンが出ないとき（信頼していないワークスペースや、`.venv` がすでにあるとき）や自分の環境を使うときは、次のパッケージを入れてから **Audio Analyzer: Python 環境を選択** で選びます。
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.14.0,<0.15.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
+pip install "wandas[psychoacoustic,effects]>=0.15.0,<0.16.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
 ```
 
 アクティビティバーの **Audio Analyzer** ビュー（ドロップも可）や、コマンド **Audio Analyzer: ファイル・フォルダを解析** からも開けます。

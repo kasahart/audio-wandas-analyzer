@@ -132,7 +132,10 @@ async function openSamples(controller: AudioTargetController): Promise<void> {
         return;
     }
     await openTarget(controller, vscode.Uri.file(folder));
-    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: folder }));
+    // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.
+    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: folder }), strings.ownDataGuide).then(answer => {
+        if (answer === strings.ownDataGuide) void vscode.env.openExternal(vscode.Uri.parse(strings.ownDataGuideUrl));
+    });
 }
 
 /** Why the host needs Python: an explicit command retries a failed environment check, a view does not. */

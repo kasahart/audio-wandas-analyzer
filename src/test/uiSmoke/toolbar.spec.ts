@@ -103,6 +103,11 @@ test('static page: the empty view offers the samples, which open as a folder wit
     const samples = page.locator('#empty-state [data-action="open-samples"]');
     await expect(samples).toHaveText(strings.btnTrySamples);
     await expect(samples).toBeVisible();
+    // Beside it, the guide to what to record so the same works on one's own recordings.
+    const guide = page.locator('#empty-state a.own-data-guide');
+    await expect(guide).toHaveText(strings.ownDataGuide);
+    await expect(guide).toHaveAttribute('href', strings.ownDataGuideUrl);
+    await expect(guide).toBeVisible();
     await samples.click();
     await expect(page.locator('.track-row')).toHaveCount(3);
     await expect(page.locator('.track-row').first()).toContainText('fan-01');
@@ -111,6 +116,7 @@ test('static page: the empty view offers the samples, which open as a folder wit
     await expect(page.locator('#entry-screen')).toContainText('scores.csv · 15/15');
     await expect(page.locator('#entry-screen')).toContainText('run-up.wav');
     await expect(samples).toBeHidden();
+    await expect(guide).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
 
