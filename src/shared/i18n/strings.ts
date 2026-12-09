@@ -783,6 +783,11 @@ export interface UiStrings {
     tilesSlots: string;
     tilesSlotPlay: string;
     tilesSlotStop: string;
+    tilesLarge: string;
+    tilesLargeClose: string;
+    tilesLargeBase: string;
+    tilesLargeNoBase: string;
+    tilesLargeIsBase: string;
     /** The tiles' time range, a button above them (`{low}`, `{high}`: seconds). */
     tilesRangeTime: string;
     tilesRangeTimeOwn: string;
@@ -1745,6 +1750,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesSlots: 'Play a slot',
         tilesSlotPlay: 'Play {slot} ({name}) over the time shown; the picked tile stays',
         tilesSlotStop: 'Stop {slot} ({name})',
+        tilesLarge: 'Larger view (double-click a tile; ← → pick another)',
+        tilesLargeClose: 'Close the larger view (Esc)',
+        tilesLargeBase: 'Base: {name}',
+        tilesLargeNoBase: 'The base slot is empty: put a recording there (0) to see it beside.',
+        tilesLargeIsBase: 'This recording is the base.',
         tilesRangeTime: 'Time {low}–{high} s',
         tilesRangeTimeOwn: 'Time: each its own',
         tilesRangeFrequency: 'Frequency {low}–{high} Hz',
@@ -2694,6 +2704,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesSlots: 'スロットを再生',
         tilesSlotPlay: '{slot}（{name}）を表示中の時間だけ再生します。選んだタイルはそのままです',
         tilesSlotStop: '{slot}（{name}）を止める',
+        tilesLarge: '大きく見る（タイルをダブルクリック、← → でほかのタイル）',
+        tilesLargeClose: '大きく見るを閉じる（Esc）',
+        tilesLargeBase: '基準: {name}',
+        tilesLargeNoBase: '基準のスロットが空です。録音を入れる（0）と横に並びます。',
+        tilesLargeIsBase: 'この録音が基準です。',
         tilesRangeTime: '時間 {low}–{high} s',
         tilesRangeTimeOwn: '時間 タイルごと',
         tilesRangeFrequency: '周波数 {low}–{high} Hz',

@@ -146,6 +146,8 @@ export interface EntryScreenDeps {
     tileGrouped?(): boolean;
     /** The tile above (-1) or under (+1) a tile as the tile view lays them; null where none is. */
     tileBeside?(key: string, step: -1 | 1): string | null;
+    /** Closes the tile view's larger view where it is open (Esc): whether it was. */
+    closeTileLarge?(): boolean;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
@@ -1452,6 +1454,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 if (closePopovers()) return true;
                 if (tracks.pending) { askTracks(null); return true; }
                 if (closeExportMenu()) return true;
+                if (deps.closeTileLarge?.()) return true;
                 if (chosen.mode !== 'all') { choose({ mode: 'all' }); return true; }
                 // The range picked on the distribution goes before the table shrinks.
                 if (maximized && valueRange()) { choose({ filters: chosen.filters.filter(filter => filter.column !== chosen.value) }); return true; }

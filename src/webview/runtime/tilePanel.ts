@@ -31,6 +31,16 @@ export type TileSizeName = keyof typeof TILE_SIZES;
 export interface TileSize { width: number; height: number }
 /** How many pictures are asked of the host at a time: the rest of the screen's wait their turn. */
 const ASKING = 4;
+/** The height of a picture in the larger view (CSS px), under its caption and over its time axis. */
+const LARGE_HEIGHT = 200;
+/** In a narrow panel the larger view's pictures lie one over the other, lower. */
+const LARGE_STACKED_HEIGHT = 130;
+/** The narrowest picture side by side, the room between the two, and the room right of a picture for its last time tick (CSS px). */
+const LARGE_MIN_WIDTH = 160;
+const LARGE_GAP = 16;
+/** The room under a picture of the larger view for its time axis (CSS px): as tileFigure.ts leaves it. */
+const LARGE_ACROSS = 30;
+const LARGE_RIGHT = 14;
 /** How near the end of the time shown (s) a pause of the sound counts as its end there. */
 const SPAN_SLACK = 0.05;
 /** A time of a media fragment (s): the end of the range as it is drawn, not rounded. */
@@ -222,7 +232,9 @@ export interface TilePanel {
     playing(): string | null;
     /** Stops a tile's sound (a track starts playing). */
     stopSound(): void;
-    inspect(): { open: boolean; playing: string | null; chain: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }> };
+    /** Closes the larger view where it is open (Esc): whether it was. */
+    closeLarge(): boolean;
+    inspect(): { open: boolean; playing: string | null; chain: boolean; count: number; columns: number; size: TileSizeName; heads: string[]; drawn: string[]; picked: string | null; asked: number; notes: Record<string, string>; figures: Record<string, FigureInspection>; colours: Array<{ name: string; low: string; high: string }>; large: Array<{ part: 'picked' | 'base'; key: string; figure: FigureInspection | null }> | null };
     dispose(): void;
 }
 
@@ -239,6 +251,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const inner = part('[data-entry-tiles-inner]');
     const empty = part('[data-entry-tiles-empty]');
     const readout = screen.querySelector<HTMLElement>('[data-tiles-readout]');
+    const largeBox = screen.querySelector<HTMLElement>('[data-tiles-large]');
+    const largeFigures = screen.querySelector<HTMLElement>('[data-tiles-large-figures]');
     const colourKey = screen.querySelector<HTMLElement>('[data-tiles-key]');
     const sizes = screen.querySelector<HTMLElement>('[data-tiles-sizes]');
     const groups = screen.querySelector<HTMLElement>('[data-tiles-groups]');
@@ -302,6 +316,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let spanStart: number | null = null;
     /** The time the sound playing was started over (its span as shownSpan said it); null: none plays yet. */
     let spanSaid: string | null = null;
+    /** The larger view (a double click on a tile's picture): the picked tile and the base beside it, over the tiles' ranges. */
+    let largeOpen = false;
+    let disposed = false;
+    /** `lost`: its picture was let go once (asked again); `gone`: let go again before it was drawn (no more asking). */
+    const largeParts = new Map<'picked' | 'base', { key: string; row: TileRow | null; element: HTMLElement; figure: TileFigure | null; drawing: string | null; width: number; lost: boolean; gone: boolean }>();
     /** A tile's row, or a slot's row where it is not among the tiles. */
     const rowOf = (key: string): TileRow | undefined => tiles.find(row => row.key === key) ?? slotRows.find((row): row is TileRow => row?.key === key);
     /** The slots' buttons in the view row: each filled slot's role and recording, ▶ (■ while it plays). */
@@ -395,6 +414,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         }
     };
 
+    /** Asks for one recording's picture where none is kept or on its way (the larger view's base, maybe not on screen). */
+    const askOne = (row: TileRow): void => {
+        const key = of(row);
+        if (!kept.ask(key)) return;
+        const requestId = `tile-${++asked}`;
+        waiting.set(requestId, { key, file: row.filePath });
+        deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
+    };
+
     const note = (element: HTMLElement, text: string): void => {
         const place = element.querySelector<HTMLElement>('[data-tile-note]');
         if (!place) return;
@@ -407,10 +435,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * each tile's colour range is shared with. The figure service shares a range only among levels that compare (one
      * unit, reference and level name, R1): a tile of another level keeps a range with those of its own.
      */
-    const extents = (): Array<{ key: string; calibrated: boolean }> => [...new Map([...shown.values()].flatMap(tile => {
-        const value = tile.picture === 'lost' ? undefined : kept.value(of(tile.row));
-        return value?.imageExtent ? [[value.imageExtent, { key: value.imageExtent, calibrated: value.calibrated }] as const] : [];
-    })).values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const extents = (): Array<{ key: string; calibrated: boolean }> => [...new Map([
+        ...[...shown.values()].map(tile => (tile.picture === 'lost' ? undefined : kept.value(of(tile.row)))),
+        // The larger view's pictures share the one colour range too (the base may be off screen, or not among the tiles).
+        ...(largeOpen ? largeRows().map(({ row }) => (row ? kept.value(of(row)) : undefined)) : []),
+    ].flatMap(value => (value?.imageExtent ? [[value.imageExtent, { key: value.imageExtent, calibrated: value.calibrated }] as const] : []))).values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     // (A tile whose picture could not be kept draws nothing: it has no part in the ranges, below.)
 
     /**
@@ -436,7 +465,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * say and their fields show.
      */
     const drawnRanges = (level: string | null = null): { x: [number, number]; y: [number, number]; colour: [number, number] | null; names: { x: string; y: string; colour: string }; level: string | null } | null => {
-        for (const tile of shown.values()) {
+        // The larger view's figures too: its base may be the only one of its level (off screen or filtered out).
+        const drawnFigures = [...shown.values(), ...(largeOpen ? largeParts.values() : [])];
+        for (const tile of drawnFigures) {
+            if (!tile.row) continue;
             const lane = tile.figure?.inspect().lanes[0];
             const its = tileLevel(tile.row);
             if (level !== null && its !== level) continue;
@@ -555,11 +587,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         writeRanges();
         const found = new Map<string, { name: string; low: string; high: string; level: string }>();
         if (open) {
-            for (const tile of shown.values()) {
-                const image = tile.figure?.inspect().lanes[0]?.image;
-                if (!image) continue;
+            // (The larger view's pictures too: its base may be of a level no tile on screen is in.)
+            const drawnNow = [...[...shown.values()].map(tile => ({ figure: tile.figure, row: tile.row })), ...[...largeParts.values()].map(held => ({ figure: held.figure, row: held.row }))];
+            for (const { figure, row } of drawnNow) {
+                const image = row ? figure?.inspect().lanes[0]?.image : undefined;
+                if (!image || !row) continue;
                 const step = endsStep(image.colour, 0.1);
-                const said = { name: image.colourName, low: stepText(image.colour[0], step), high: stepText(image.colour[1], step), level: tileLevel(tile.row) ?? '' };
+                const said = { name: image.colourName, low: stepText(image.colour[0], step), high: stepText(image.colour[1], step), level: tileLevel(row) ?? '' };
                 found.set(`${said.level}\n${said.name}\n${said.low}\n${said.high}`, said);
             }
         }
@@ -649,7 +683,127 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             tile.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: shared.filter(other => other.key !== value.imageExtent), frequency: up, across: time, colour: colourTyped.get(levelOf(value)) ?? null });
         }
         writeColours();
+        drawLarge(shared, up, time);
     };
+
+    /** The larger view's parts: the picked tile's recording and, beside it, the base slot's (unless it is the same). */
+    const largeRows = (): Array<{ part: 'picked' | 'base'; row: TileRow | null }> => {
+        const pickedRow = picked === null ? undefined : tiles.find(row => row.key === picked);
+        if (!pickedRow) return [];
+        const base = slotRows[0] ?? null;
+        return [{ part: 'picked', row: pickedRow }, { part: 'base', row: base && base.key !== pickedRow.key ? base : null }];
+    };
+    /**
+     * Draws the larger view: each part over the tiles' own ranges (time, frequency, colour), its colour range shared
+     * with the tiles on screen and with the other part; a part whose picture is not kept yet asks for it and says so.
+     */
+    function drawLarge(shared: ReadonlyArray<{ key: string; calibrated: boolean }>, up: TileEnds, time: TileEnds): void {
+        if (!largeBox || !largeFigures) return;
+        largeBox.hidden = !(open && largeOpen);
+        if (!open || !largeOpen) return;
+        const parts = largeRows();
+        if (!parts.length) { closeLarge(); return; }
+        const values = parts.map(({ row }) => (row ? kept.value(of(row)) : undefined));
+        // (The tiles' extents hold the larger view's own: one colour range for all.)
+        const extentsHere = shared;
+        const axis = TILE.axis;
+        // Side by side where both fit; one over the other in a narrow panel (each then as wide as the panel).
+        const room = largeFigures.clientWidth;
+        const stacked = room < 2 * (LARGE_MIN_WIDTH + axis + LARGE_RIGHT) + LARGE_GAP;
+        largeFigures.classList.toggle('is-stacked', stacked);
+        const width = Math.max(80, Math.floor(stacked ? room - axis - LARGE_RIGHT : (room - LARGE_GAP) / 2 - axis - LARGE_RIGHT));
+        const height = stacked ? LARGE_STACKED_HEIGHT : LARGE_HEIGHT;
+        const sharedKey = JSON.stringify([extentsHere, up, rangesKey()]);
+        parts.forEach(({ part, row }, index) => {
+            const key = row ? `${part}:${row.key}` : `${part}:none`;
+            let held = largeParts.get(part);
+            if (!held || held.key !== key) {
+                held?.figure?.dispose();
+                const element = document.createElement('div');
+                element.className = `entry-tiles-large-part${part === 'base' ? ' slot-0' : ''}`;
+                element.dataset.largePart = part;
+                const caption = document.createElement('div');
+                caption.className = 'entry-tiles-large-caption';
+                caption.textContent = row ? (part === 'base' ? strings.tilesLargeBase.replace('{name}', () => row.name) : row.name) : '';
+                const host = document.createElement('div');
+                host.dataset.largeFigure = '';
+                const said = document.createElement('div');
+                said.className = 'entry-tiles-large-note';
+                said.dataset.largeNote = '';
+                said.hidden = true;
+                element.append(caption, host, said);
+                const before = largeFigures.children[index];
+                if (held) held.element.replaceWith(element); else if (before) largeFigures.insertBefore(element, before); else largeFigures.append(element);
+                held = { key, row, element, figure: null, drawing: null, width: 0, lost: false, gone: false };
+                largeParts.set(part, held);
+            }
+            const here = held;
+            const sayHere = (text: string): void => {
+                const place = here.element.querySelector<HTMLElement>('[data-large-note]');
+                if (place) { place.textContent = text; place.hidden = !text; }
+            };
+            const value = values[index];
+            if (!row) {
+                held.figure?.dispose(); held.figure = null; held.drawing = null;
+                const pickedRow = parts[0].row;
+                sayHere(slotRows[0] && pickedRow && slotRows[0].key === pickedRow.key ? strings.tilesLargeIsBase : strings.tilesLargeNoBase);
+                return;
+            }
+            if (!value || !value.image || !value.imageExtent) {
+                held.figure?.dispose(); held.figure = null; held.drawing = null;
+                if (!value) askOne(row);
+                sayHere(!value ? (kept.state(of(row)) === 'failed' ? kept.reason(of(row)) ?? strings.tileNoPicture : strings.tileWaiting) : value.noLevels === 'too-short' ? strings.tileTooShort : strings.tileNoPicture);
+                return;
+            }
+            if (held.gone) { held.figure?.dispose(); held.figure = null; held.drawing = null; sayHere(strings.tileNoPicture); return; }
+            sayHere('');
+            const drawing = `${value.image}\n${sharedKey}\n${width}x${height}`;
+            if (held.figure && held.drawing === drawing) return;
+            const host = held.element.querySelector<HTMLElement>('[data-large-figure]');
+            if (!host) return;
+            // Made again only for another size: new ranges are drawn on the same Figure (as a tile's are).
+            if (held.figure && held.width !== width * 10000 + height) { held.figure.dispose(); held.figure = null; }
+            held.width = width * 10000 + height;
+            held.figure ??= createTileFigure({
+                document, host, answers: deps.figures, words, label: row.name, size: { width, height, axis }, across: true, ...(readout ? { readout } : {}),
+                // A range set on the larger view is the tiles' too (as on any tile).
+                viewed: (view, typedAxis) => { const now = kept.value(of(row)); viewed(view, now ? levelOf(now) : null, typedAxis, now); },
+                drawn: keptDrawn => { if (keptDrawn) here.lost = false; writeColours(); },
+                // The service let its picture go (its room went to newer ones): asked for again once, as a tile's is.
+                lost: () => {
+                    if (largeParts.get(part) !== here) return;
+                    here.figure?.dispose(); here.figure = null; here.drawing = null;
+                    if (here.lost) { here.gone = true; draw(); return; }
+                    here.lost = true;
+                    kept.forget(of(row));
+                    draw();
+                },
+            });
+            held.drawing = drawing;
+            held.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: extentsHere.filter(other => other.key !== value.imageExtent), frequency: up, across: time, colour: colourTyped.get(levelOf(value)) ?? null });
+        });
+    }
+    const openLarge = (): void => {
+        if (largeOpen || !open) return;
+        largeOpen = true;
+        draw();
+        // The tiles' room is lower now: the picked tile stays on screen.
+        following = picked === null ? null : tiles.findIndex(row => row.key === picked);
+        place();
+    };
+    function closeLarge(): boolean {
+        if (!largeOpen) return false;
+        largeOpen = false;
+        // The keys were in the larger view (its ×, a picture pressed): they go back to the tiles.
+        const hadFocus = !!largeBox?.contains(document.activeElement);
+        for (const held of largeParts.values()) { held.figure?.dispose(); held.element.remove(); }
+        largeParts.clear();
+        if (largeBox) largeBox.hidden = true;
+        if (hadFocus && open && !disposed) box.focus({ preventScroll: true });
+        // The tiles' colour range was shared with the larger view's pictures: it is the tiles' own again.
+        if (open && !disposed) draw();
+        return true;
+    }
 
     const element = (row: TileRow, index: number): HTMLElement => {
         const place = tilePlace(index, layout);
@@ -925,8 +1079,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // An end at or past the recording's own end: it plays to its end (its own end is the sound's end).
         return [start, end !== null && (seconds === null || end < seconds) ? end : null];
     };
-    /** The time shown as typed (with the screen's end where one is blank): a recording's length found out later changes nothing of it. */
-    const shownKey = (): string => { const ends = typedDrawn('x'); return JSON.stringify([ends, ends && ends.includes(null) ? longest() : null]); };
+    /** The time shown as typed: neither a recording's length found out later nor another tile's picture changes it. */
+    const shownKey = (): string => JSON.stringify(typedDrawn('x'));
     const nothingShown = (row: TileRow): string => strings.tilesNothingShown.replace('{name}', () => row.name);
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown: its address known, at once; else once the host has said it. */
@@ -1018,7 +1172,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const setOpen = (next: boolean): void => {
         if (open === next) return;
         open = next;
-        if (!open) { stopSound(); popover.close(); }
+        if (!open) { stopSound(); popover.close(); closeLarge(); }
         tableButton.setAttribute('aria-pressed', String(!open));
         tilesButton.setAttribute('aria-pressed', String(open));
         screen.classList.toggle('is-tiles', open);
@@ -1035,7 +1189,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (action === 'entry-view-table') { setOpen(false); return; }
         if (!open) return;
         // The trend view covers the tiles (and the ▶ that stops them): their sound stops.
-        if (action === 'entry-trend') { stopSound(); popover.close(); return; }
+        if (action === 'entry-trend') { stopSound(); popover.close(); closeLarge(); return; }
+        if (action === 'entry-tiles-large-close') { closeLarge(); box.focus({ preventScroll: true }); return; }
         // Another size, or rows by group: every tile lies elsewhere; the picked one stays on screen.
         const again = (): void => { clear(); read(); following = picked === null ? null : tiles.findIndex(row => row.key === picked); place(); };
         if (action === 'entry-tiles-size') {
@@ -1088,17 +1243,45 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const tile = key === undefined ? undefined : shown.get(key);
         if (!canvas || !tile) return;
         const axis = tilePlace(tile.index, layout).axis;
-        if (axis <= 0 || event.clientX - canvas.getBoundingClientRect().left > axis) return;
         event.preventDefault();
         event.stopPropagation();
+        // On the picture (not its frequency axis): the tile is picked and seen larger, beside the base. (The tile's
+        // own double click, a reset of its zoom, has nothing to reset: its ranges are the screen's.)
+        if (axis <= 0 || event.clientX - canvas.getBoundingClientRect().left > axis) {
+            const tileKey = tile.row.key;
+            if (picked !== tileKey) { picked = tileKey; mark(); deps.pick(tileKey); }
+            openLarge();
+            return;
+        }
         opener = canvas as HTMLElement;
         openRange('y', { clientX: event.clientX, clientY: event.clientY });
+    };
+    /**
+     * The larger view's axes open the tiles' range fields (its ranges are the screen's, for all tiles), not a Figure's
+     * own; a double click on its picture does nothing (no zoom of its own to reset).
+     */
+    const onLargeDouble = (event: MouseEvent): void => {
+        const canvas = (event.target as Element | null)?.closest?.('[data-tiles-large] canvas[data-figure]');
+        if (!canvas) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = canvas.getBoundingClientRect();
+        const at = { clientX: event.clientX, clientY: event.clientY };
+        opener = canvas as HTMLElement;
+        if (event.clientX - rect.left <= TILE.axis) openRange('y', at);
+        else if (rect.bottom - event.clientY <= LARGE_ACROSS) openRange('x', at);
+    };
+    /** A press in the larger view (not on its ×) leaves the keys with the tiles: ← → and Esc go on acting there. */
+    const onLargePress = (event: Event): void => {
+        if (!(event.target as Element | null)?.closest?.('button')) box.focus({ preventScroll: true });
     };
     const onScroll = (): void => place();
     screen.addEventListener('click', onClick);
     box.addEventListener('pointerdown', onPress, true);
     box.addEventListener('dblclick', onAxisDouble, true);
     box.addEventListener('scroll', onScroll);
+    largeBox?.addEventListener('dblclick', onLargeDouble, true);
+    largeBox?.addEventListener('pointerdown', onLargePress, true);
     const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => place()) : null;
     observer?.observe(box);
 
@@ -1134,6 +1317,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         forget() {
             popover.close();
             stopSound();
+            closeLarge();
             typed.x = null;
             typed.y = null;
             colourTyped.clear();
@@ -1150,6 +1334,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         playing: () => (playingKey === null ? null : rowOf(playingKey)?.filePath ?? null),
         stopSound,
+        closeLarge: () => closeLarge(),
         columns: () => (open ? layout.columns : null),
         // What was asked for, not whether a group column was there at the last reading: the table asks this while it
         // makes the rows of the next one, and knows itself whether it has a group column now.
@@ -1163,14 +1348,19 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             notes: Object.fromEntries([...shown].flatMap(([key, tile]) => { const text = tile.element.querySelector<HTMLElement>('[data-tile-note]:not([hidden])')?.textContent; return text ? [[key, text] as const] : []; })),
             figures: Object.fromEntries([...shown].flatMap(([key, tile]) => (tile.figure ? [[key, tile.figure.inspect()] as const] : []))),
             colours: colours.map(said => ({ ...said })),
+            large: largeOpen ? [...largeParts].map(([part, held]) => ({ part, key: held.key.slice(part.length + 1), figure: held.figure?.inspect() ?? null })) : null,
         }),
         dispose() {
             screen.removeEventListener('click', onClick);
             box.removeEventListener('pointerdown', onPress, true);
             box.removeEventListener('dblclick', onAxisDouble, true);
             box.removeEventListener('scroll', onScroll);
+            largeBox?.removeEventListener('dblclick', onLargeDouble, true);
+            largeBox?.removeEventListener('pointerdown', onLargePress, true);
             observer?.disconnect();
+            disposed = true;
             stopSound();
+            closeLarge();
             sound?.remove();
             popover.dispose();
             clear();

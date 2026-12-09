@@ -1362,9 +1362,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let tilesColumns: (() => number | null) | undefined;
     let tilesGrouped: (() => boolean) | undefined;
     let tilesBeside: ((key: string, step: -1 | 1) => string | null) | undefined;
+    let tilesCloseLarge: (() => boolean) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null, tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null }),
+        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.(), painted: () => tilesPainted?.(), tileColumns: () => tilesColumns?.() ?? null, tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null, closeTileLarge: () => tilesCloseLarge?.() ?? false }),
         document,
         figures,
         window,
@@ -1485,6 +1486,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tilesColumns = () => tilePanel.columns();
         tilesGrouped = () => tilePanel.grouped();
         tilesBeside = (key, step) => tilePanel.beside(key, step);
+        tilesCloseLarge = () => tilePanel.closeLarge();
         tileSound = tilePanel;
         messaging.onMessage(message => {
             if (message.type === 'tile-result') tilePanel.receive(message);
