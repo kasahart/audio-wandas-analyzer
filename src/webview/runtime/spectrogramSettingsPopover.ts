@@ -10,7 +10,7 @@ export type SpectrogramSettingsPopoverStrings = Pick<UiStrings,
     | 'specSettingsDisplayLegend' | 'specSettingsDbMin' | 'specSettingsDbMax' | 'specSettingsMaxFreqHz'
     | 'specSettingsReset' | 'stepApply' | 'specSettingsPlaceholderAuto' | 'specSettingsPlaceholderNyquist'
     | 'settingsApplyHint' | 'hintSpecAuto' | 'hintSpecNFft' | 'hintSpecOverlap' | 'hintSpecWindow' | 'hintSpecDisplay'
-    | 'hintSpecReset' | 'hintSpecApply' | 'specSettingsColorRange' | 'specSettingsWindowBoxcar'>;
+    | 'hintSpecReset' | 'hintSpecApply' | 'specSettingsColorRange' | 'specSettingsDisplayNote' | 'specSettingsWindowBoxcar'>;
 
 export interface SpectrogramSettingsPopoverOptions {
     strings: SpectrogramSettingsPopoverStrings;
@@ -58,6 +58,8 @@ export function spectrogramSettingsPopoverHtml(strings: SpectrogramSettingsPopov
         + number('spec-dbmin', strings.specSettingsPlaceholderAuto, strings.specSettingsDbMin) + '<span aria-hidden="true">–</span>'
         + number('spec-dbmax', strings.specSettingsPlaceholderAuto, strings.specSettingsDbMax) + '</span></div>'
         + row(strings.specSettingsMaxFreqHz, strings.hintSpecDisplay, number('spec-maxfreq', strings.specSettingsPlaceholderNyquist, strings.specSettingsMaxFreqHz, ' min="1"'))
+        // The level range is not only the spectrograms' colours: the cursor spectrum's height follows it too (#990).
+        + '<div class="spec-pop-note">' + escapeHtml(strings.specSettingsDisplayNote) + '</div>'
         + '</fieldset>'
         + '<div class="spec-pop-bar">'
         + '<button type="button" class="tb-btn" id="spec-reset"' + hintAttr(strings.hintSpecReset) + '>' + escapeHtml(strings.specSettingsReset) + '</button>'

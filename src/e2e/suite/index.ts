@@ -266,7 +266,6 @@ export async function run(): Promise<void> {
                 assert.equal(errored.length, 0, `Tracks should not have analysis errors: ${errored.map((t) => `${t.trackIndex}=${t.resultError}`).join(', ')}`);
                 assert.deepEqual(snapshot.renderedUi.toolbarActions, [
                     'content-waveform',
-                    'spectrogram-settings',
                     'content-stage',
                     'zoom-out',
                     'zoom-in',
@@ -274,6 +273,8 @@ export async function run(): Promise<void> {
                     'link-scales',
                     // One setting for every figure's frequency axis (log or linear, display rule R18).
                     'frequency-scale',
+                    // The frequency analysis settings, beside the figures' display settings (#990).
+                    'spectrogram-settings',
                     'zoom-to-selection',
                     'toggle-follow-cursor',
                     // Track and spectrum heights are set by dragging their edges; there is no spec-copy button.
