@@ -1389,7 +1389,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setShownMany: (filePaths, shown) => setFilesShown(filePaths, shown),
         play(filePath) {
             // In the tile view a row's ▶ (and Space) plays its tile, without making the recording a track.
-            if (tileSound?.isOpen()) { tileSound.play(filePath); return; }
+            if (tileSound?.isOpen()) {
+                // A track still playing from before the tiles opened shows ■ on its row: the press stops it.
+                const trackId = playback.playingTrackId();
+                if (tileSound.playing() === null && trackId !== null && playingPath() === filePath) { playback.stop(trackId, { keepCursor: true }); return; }
+                tileSound.play(filePath);
+                return;
+            }
             const record = trackRecordForPath(filePath);
             if (record && !record.runtime.hidden) { playback.toggle(record.id); return; }
             // Not a track yet (or hidden): shown as one, it plays once analysed.

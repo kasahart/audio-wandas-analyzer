@@ -225,8 +225,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * comes with its picture ('' where the page cannot play it); a tile played before its picture came asks for it.
      */
     const sources = new Map<string, string>();
-    /** Each address asked for to play a tile, by request id: the tile. */
+    /** Each address asked for alone to play a tile (its picture was answered without one), by request id: the recording. */
     const listening = new Map<string, string>();
+    /** The tile pressed to play whose address is on its way (with its picture where that is asked for); null: none. */
+    let awaiting: string | null = null;
+    /** The recording whose tile plays: the tile that stands for it may change (another channel's row first) while it plays on. */
+    let playingFile: string | null = null;
+    /** Whether the tile playing was picked by 「続けて再生する」: one it cannot play is passed over, not said. */
+    let chained = false;
     let sounded = 0;
     let sound: HTMLAudioElement | null = null;
     /** The tile playing, or about to (its address on its way); null: none. */
@@ -517,8 +523,16 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const read = (): void => {
         const now = deps.rows();
         tiles = now.tiles;
-        // The tile playing is no longer among the tiles (excluded, filtered out): its sound stops.
-        if (playingKey !== null && !tiles.some(row => row.key === playingKey)) stopSound();
+        // The recording playing is no longer among the tiles (excluded, filtered out): its sound stops. Still there
+        // under another row (its first listed channel changed), it plays on, as that tile.
+        if (playingKey !== null && !tiles.some(row => row.key === playingKey)) {
+            const now = tiles.find(row => row.filePath === playingFile);
+            if (!now) stopSound();
+            else {
+                if (awaiting === playingKey) awaiting = now.key;
+                playingKey = now.key;
+            }
+        }
         grouping = now.grouping;
         const moved = now.picked !== picked;
         picked = now.picked;
@@ -545,11 +559,16 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (key === playingKey) return;
         const before = playingKey;
         playingKey = key;
+        playingFile = key === null ? null : tiles.find(found => found.key === key)?.filePath ?? null;
         for (const tile of shown.values()) if (tile.row.key === before || tile.row.key === key) caption(tile.element, tile.row);
         deps.playingChanged();
     };
 
     function stopSound(): void {
+        awaiting = null;
+        chained = false;
+        // Addresses asked for alone were for this sound: a reply to one after a stop starts nothing.
+        listening.clear();
         if (sound && sound.getAttribute('src')) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
         setPlaying(null);
     }
@@ -568,9 +587,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         made.addEventListener('error', () => {
             // An element let go (no address) says nothing; a recording the page cannot decode is said.
             if (!made.getAttribute('src') || playingKey === null) return;
-            const row = tiles.find(found => found.key === playingKey);
-            stopSound();
-            if (row) deps.say(cannotPlay(row));
+            cannot(playingKey, null);
         });
         // In the page's body: the table's screen moves (docked, maximized), and a sound element moved stops playing.
         document.body.append(made);
@@ -578,9 +595,22 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         return made;
     };
     const cannotPlay = (row: TileRow): string => strings.tilesCannotPlay.replace('{name}', () => row.name);
+    /**
+     * Tile `key` cannot be played (`reason`: the host's, else the page cannot play its kind of file): its sound stops
+     * and that is said; reached by 「続けて再生する」, it is passed over and the next one plays.
+     */
+    const cannot = (key: string, reason: string | null, kind = true): void => {
+        const row = tiles.find(found => found.key === key);
+        const passOver = chained && chain && open;
+        stopSound();
+        // Its kind of file the page cannot play (not a refusal to start now): not tried again.
+        if (row && reason === null && kind) sources.set(row.filePath, '');
+        if (passOver) { playNext(key); return; }
+        if (row) deps.say(reason ?? cannotPlay(row));
+    };
 
     /** Plays a tile from its start: its address known, at once; else once the host has said it. */
-    const startSound = (key: string): void => {
+    const startSound = (key: string, byChain = false): void => {
         const row = tiles.find(found => found.key === key);
         if (!row) return;
         stopSound();
@@ -588,13 +618,35 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (source === '') { deps.say(cannotPlay(row)); return; }
         deps.soundStarts();
         setPlaying(key);
+        chained = byChain;
         if (source === undefined) {
-            const requestId = `tile-sound-${++sounded}`;
-            listening.set(requestId, key);
-            deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
+            awaiting = key;
+            // The address comes with the picture: asked for now if it is not on its way (the tile is drawn from it
+            // too); asked alone only where the picture is kept or failed without one.
+            const answer = of(row);
+            if (kept.ask(answer)) {
+                const requestId = `tile-${++asked}`;
+                waiting.set(requestId, { key: answer, file: row.filePath });
+                deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
+            } else if (![...waiting.values()].some(on => on.file === row.filePath)) {
+                const requestId = `tile-sound-${++sounded}`;
+                listening.set(requestId, row.filePath);
+                deps.post({ type: 'tile', requestId, file: row.filePath, channel: row.channel, scale: scale() });
+            }
             return;
         }
         begin(key, source);
+    };
+    /** A recording's address came (or why there is none): the tile pressed to play it plays, or says it cannot. */
+    const heard = (file: string, message: TileResultMessage): void => {
+        if (!('error' in message)) sources.set(file, message.audio ?? '');
+        const key = awaiting;
+        const row = key === null ? undefined : tiles.find(found => found.key === key);
+        if (key === null || !row || row.filePath !== file || playingKey !== key) return;
+        awaiting = null;
+        const source = 'error' in message ? '' : message.audio ?? '';
+        if (source) { begin(key, source); return; }
+        cannot(key, 'error' in message ? message.error : null);
     };
     const begin = (key: string, source: string): void => {
         const element = audio();
@@ -602,9 +654,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         element.play().catch((error: unknown) => {
             // Stopped before it started (another tile, Stop) is no failure.
             if ((error as { name?: string } | null)?.name === 'AbortError' || playingKey !== key) return;
-            const row = tiles.find(found => found.key === key);
-            stopSound();
-            if (row) deps.say(cannotPlay(row));
+            cannot(key, null, false);
         });
     };
 
@@ -619,7 +669,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         following = index + 1 + next;
         deps.pick(row.key);
         place();
-        startSound(row.key);
+        startSound(row.key, true);
     };
 
     const setOpen = (next: boolean): void => {
@@ -641,6 +691,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (action === 'entry-view-tiles') { setOpen(true); return; }
         if (action === 'entry-view-table') { setOpen(false); return; }
         if (!open) return;
+        // The trend view covers the tiles (and the ▶ that stops them): their sound stops.
+        if (action === 'entry-trend') { stopSound(); return; }
         // Another size, or rows by group: every tile lies elsewhere; the picked one stays on screen.
         const again = (): void => { clear(); read(); following = picked === null ? null : tiles.findIndex(row => row.key === picked); place(); };
         if (action === 'entry-tiles-size') {
@@ -673,25 +725,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
 
     return {
         receive(message) {
+            // (A host that cannot say where to play from: the page cannot play it.)
             const listened = listening.get(message.requestId);
-            if (listened !== undefined) {
-                listening.delete(message.requestId);
-                const row = tiles.find(found => found.key === listened);
-                if (!row) return;
-                // A host that cannot say where to play from: the page cannot play it.
-                if (!('error' in message)) sources.set(row.filePath, message.audio ?? '');
-                if (playingKey !== listened) return;
-                const source = 'error' in message ? '' : message.audio ?? '';
-                if (source) { begin(listened, source); return; }
-                stopSound();
-                deps.say('error' in message ? message.error : cannotPlay(row));
-                return;
-            }
+            if (listened !== undefined) { listening.delete(message.requestId); heard(listened, message); return; }
             const asking = waiting.get(message.requestId);
             if (asking === undefined) return;
             waiting.delete(message.requestId);
             const { key } = asking;
-            if (!('error' in message)) sources.set(asking.file, message.audio ?? '');
+            heard(asking.file, message);
             // An answer asked for before a refresh is kept under the old basis: no tile asks for it any more.
             if ('error' in message) kept.fail(key, message.error); else kept.ready(key, message.value);
             if (!open) return;

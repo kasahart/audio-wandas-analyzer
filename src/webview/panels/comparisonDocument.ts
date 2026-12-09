@@ -253,7 +253,9 @@ export function renderComparisonStyles(): string {
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
         .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
-        .entry-view-switch { display: inline-flex; }
+        /* A narrow side panel never breaks a switch's words letter by letter: the row wraps instead. */
+        .entry-view-switch { display: inline-flex; flex: none; }
+        .entry-view-switch > button { white-space: nowrap; }
         /* The tiles' readout keeps its room while the pointer is off the tiles: the row wraps once, not at each hover. */
         .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }

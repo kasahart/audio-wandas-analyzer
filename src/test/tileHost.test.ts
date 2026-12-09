@@ -107,3 +107,12 @@ test('a tile\'s answer carries the address its recording is played from, where t
     assert.equal('audio' in playing.published[1], false, 'a recording the panel does not list gets no address');
     assert.deepEqual(addressed, [LISTED[0]], 'Rule: the address is asked only for a recording the panel lists (after its picture was answered). Fix: comparisonSessionController.ts tile()');
 });
+
+test('a tile answered after the page that asked was replaced (another folder) is not sent: its request ids are the new page\'s', async () => {
+    const h = host();
+    let current = true;
+    const replaced = session(async message => { const value = await h.tile.handle(message); current = false; return value; }, () => 'address');
+    (replaced.controller as unknown as { ports: { scope: () => unknown } }).ports.scope = () => ({ isCurrent: () => current, canPublish: () => true });
+    await replaced.controller.dispatch(ask(LISTED[0]));
+    assert.deepEqual(replaced.published, [], 'Rule: a reply goes only to the page that asked. Fix: comparisonSessionController.ts tile() checks scope.isCurrent() before publishing');
+});

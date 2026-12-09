@@ -255,7 +255,7 @@ export class ComparisonSessionController {
                     return;
                 case 'recording': await this.recording(message); return;
                 case 'summary': await this.summary(message); return;
-                case 'tile': await this.tile(message); return;
+                case 'tile': await this.tile(message, scope); return;
             }
         } catch (error) {
             if (scope.isCurrent()) this.ports.showError(this.reasonOf(error));
@@ -299,7 +299,7 @@ export class ComparisonSessionController {
     }
 
     /** A tile always gets its reply, so the tile view never waits for nothing. */
-    private async tile(message: TileRequestMessage): Promise<void> {
+    private async tile(message: TileRequestMessage, scope: SessionScope): Promise<void> {
         const { requestId } = message;
         let reply: TileResultMessage;
         if (!this.ports.tile) {
@@ -308,12 +308,15 @@ export class ComparisonSessionController {
         } else {
             try {
                 const value = await this.ports.tile(message);
+                if (!scope.isCurrent()) return;
                 const audio = this.ports.tileAudio?.(message.file);
                 reply = { type: 'tile-result', requestId, value, ...(audio !== undefined ? { audio } : {}) };
             } catch (error) {
                 reply = { type: 'tile-result', requestId, error: this.reasonOf(error) };
             }
         }
+        // Answered after the page that asked was replaced (another folder opened): its request ids are the new page's.
+        if (!scope.isCurrent()) return;
         const pending = this.ports.publish(reply);
         if (thenable(pending)) await pending;
     }

@@ -523,8 +523,10 @@ export class PanelController implements vscode.Disposable {
             strings: this.strings(),
             scope: (message: PanelMessage): SessionScope => {
                 const revision = message.type === 'request-reanalyze' ? session.beginStateRequest() : undefined;
+                // A tile is of the folder it was asked in: another folder opened in the panel (a new page) gets no reply to it.
+                const folder = message.type === 'tile' ? session.directorySelection : undefined;
                 return {
-                    isCurrent: () => revision === undefined ? !session.isDisposed : session.isCurrent(revision),
+                    isCurrent: () => (revision === undefined ? !session.isDisposed : session.isCurrent(revision)) && (message.type !== 'tile' || session.directorySelection === folder),
                     canPublish: (filePath, analysisRevision) => this.canPostLazyResult(session, filePath, analysisRevision),
                 };
             },
@@ -581,7 +583,7 @@ export class PanelController implements vscode.Disposable {
                 words: () => ({ notListed: this.strings().fileNotInSession }),
             }).handle(message),
             // The address a track's sound would have: the folder's recordings are among the panel's resource roots.
-            tileAudio: (filePath) => this.panelFactory.audioSource?.(session.panel, filePath),
+            tileAudio: (filePath) => (!session.isDisposed && session.directorySelection?.allFilePaths.includes(filePath) ? this.panelFactory.audioSource?.(session.panel, filePath) : undefined),
             selectPythonEnvironment: async () => { await this.host.executeCommand('audioWandasAnalyzer.selectPythonEnvironment'); },
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {

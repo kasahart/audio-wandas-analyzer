@@ -306,8 +306,8 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
     const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
-    // The page plays the recording itself (as the panel's resource address would give it).
-    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
+    // The page plays the recording itself (as the panel's resource address would give it); the third it cannot play.
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => (path.basename(file) === NAMES[2] ? '' : `data:audio/wav;base64,${readFileSync(file).toString('base64')}`) });
     const chain = page.locator('[data-tiles-chain]');
     const playingTiles = page.locator('.entry-tile.is-playing');
     const sound = page.locator('audio[data-tiles-sound]');
@@ -349,12 +349,16 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect.poll(pickedNow, { message: 'Rule: when a tile\'s sound ends the next is picked and played. Fix: tilePanel.ts playNext()' }).toBe(order[1]);
         await expect(playingTiles).toHaveAttribute('data-key', order[1]);
         expect(await source()).not.toBe(firstSource);
+        // One the page cannot play is passed over.
+        await end();
+        await expect.poll(pickedNow, { message: 'Rule: 「続けて再生する」 passes over a recording the page cannot play. Fix: tilePanel.ts playNext() / cannot()' }).toBe(order[3]);
+        await expect(playingTiles).toHaveAttribute('data-key', order[3]);
 
         // Off: the sound ends and nothing follows.
         await chain.locator('input').uncheck();
         await end();
         await expect(playingTiles).toHaveCount(0);
-        expect(await pickedNow()).toBe(order[1]);
+        expect(await pickedNow()).toBe(order[3]);
         expect(await tracks()).toBe(tracksBefore);
 
         // Back to the table: nothing of the tiles plays.
@@ -366,5 +370,21 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
     } finally {
         await tiles.stop();
         await stopFigures();
+    }
+});
+
+test('in a narrow side panel the [Table | Tiles] switch keeps each word on one line (ja)', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const files: ScannedFile[] = NAMES.slice(0, 3).map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    // Docked in the side panel, made narrow.
+    await openEntry(page, files, { language: 'ja', docked: true });
+    await page.evaluate(() => { const dock = document.getElementById('entry-dock'); if (dock) { dock.style.width = '220px'; dock.style.flex = 'none'; } });
+    // The tile view's own controls stand in the same row then.
+    await page.locator('[data-action="entry-view-tiles"]').click();
+    for (const action of ['entry-view-table', 'entry-view-tiles']) {
+        const button = page.locator(`[data-action="${action}"]`);
+        await expect(button).toBeVisible();
+        const { height, line } = await button.evaluate(element => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight) || parseFloat(getComputedStyle(element).fontSize) * 1.4 }));
+        expect(height, `Rule: a switch's word is not broken letter by letter (${action}). Fix: comparisonDocument.ts .entry-view-switch > button { white-space: nowrap }`).toBeLessThan(line * 2);
     }
 });
