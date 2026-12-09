@@ -23,7 +23,7 @@
  * line's peak mark beside the place clicked (wandas found the peaks; the figure service marked them), or the place
  * itself. Nothing is computed of the spectrum here.
  *
- * The user may turn the peak marks off (the toolbar's ▼ button): each lane then says `"peaks": false` and no
+ * The user may turn the peak marks off (the ▼ button on the spectrum's own bar): each lane then says `"peaks": false` and no
  * harmonic lines are asked for (the screen takes no click as a start of them).
  */
 import type { FigureKey, FigureLane, FigureSpec } from '../figure/index';

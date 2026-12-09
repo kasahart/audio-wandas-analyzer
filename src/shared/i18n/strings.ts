@@ -664,6 +664,10 @@ export interface UiStrings {
     hintFrequencyScale: string;
     btnPeakMarks: string;
     hintPeakMarks: string;
+    /** What the cursor spectrum's harmonic lines are, while they are drawn: multiples of where the user clicked ({frequency}: the peak beside the click, or the bin read). */
+    harmonicsShown: string;
+    btnHarmonicsClear: string;
+    hintHarmonicsClear: string;
     /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
     rangeScaleTitle: string;
     rangeScaleShared: string;
@@ -1656,6 +1660,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintFrequencyScale: 'Frequency axis log or linear (every figure)',
         btnPeakMarks: '▼ Peaks',
         hintPeakMarks: 'Show or hide the cursor spectrum\'s peak marks (off: a click draws no harmonic lines)',
+        harmonicsShown: 'Harmonic lines: multiples of {frequency}, where you clicked',
+        btnHarmonicsClear: '✕ Remove',
+        hintHarmonicsClear: 'Remove the harmonic lines (or click their first line)',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
         rangeScaleLog: 'Log',
@@ -2620,6 +2627,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintFrequencyScale: '周波数軸を対数とリニアで切り替える（すべての図）',
         btnPeakMarks: '▼ ピーク',
         hintPeakMarks: 'カーソルスペクトルのピークの印を表示・非表示（非表示ではクリックしても高調波の線を出さない）',
+        harmonicsShown: '高調波の線：クリックした所 {frequency} の整数倍',
+        btnHarmonicsClear: '✕ 消す',
+        hintHarmonicsClear: '高調波の線を消す（1 本目の線をクリックしても消える）',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',
         rangeScaleLog: '対数',

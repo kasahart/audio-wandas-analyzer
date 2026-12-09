@@ -125,3 +125,40 @@ test('the ▼ peaks button turns the peak marks and their harmonic lines off, an
     await expect.poll(async () => (await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:')).length).toBe(2);
     expect(harmonics(await guidesOf(page))).toEqual([]);
 });
+
+test('the ▼ peaks button is on the cursor spectrum\'s own bar; drawn harmonic lines are named in its header, whose ✕ removes them (#990)', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setContent(buildUiSmokeHtml().replace('<script', TEST_ANSWERS_READS), { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => { await answerSlices(page); return (await page.locator(CURSOR_FIGURE).count()) > 0; }).toBe(true);
+    await drawnFigure(page);
+    await expect(page.locator('#spectrum-zoom-toolbar [data-action="peak-marks"]'), 'Rule: the peak marks button sits beside the figure it changes. Fix: resultsPaneHtml.ts (spectrum-zoom-toolbar).').toHaveCount(1);
+    await expect(page.locator('#toolbar [data-action="peak-marks"]')).toHaveCount(0);
+    const note = page.locator('#spectrum-harmonics');
+    await expect(note, 'no harmonic lines yet: no note').toBeHidden();
+
+    const marks = (await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:'));
+    const box = (await page.locator(CURSOR_FIGURE).boundingBox())!;
+    await page.mouse.click(box.x + marks[0].px + 4, box.y + marks[0].upPx! + 6);
+    await answerSlices(page);
+    await expect.poll(async () => harmonics(await guidesOf(page)).length).toBe(8);
+    await expect(note, 'Rule: drawn harmonic lines are named in the spectrum header. Fix: writeHarmonicsHeader (runtime/comparisonRuntime.ts).').toBeVisible();
+    // The clicked peak is the first mark (500 Hz): the note names it.
+    expect(harmonics(await guidesOf(page))[0]).toEqual(['harmonic:1', 500]);
+    await expect(note).toContainText('500 Hz');
+    // In a narrow pane the words give way: the ✕ stays inside the header, reachable.
+    await page.setViewportSize({ width: 520, height: 900 });
+    await expect.poll(async () => {
+        const header = await page.locator('#spectrum-overlay-header').boundingBox();
+        const clear = await note.locator('[data-action="harmonics-clear"]').boundingBox();
+        return !!header && !!clear && clear.width > 0 && clear.x + clear.width <= header.x + header.width + 0.5;
+    }, 'Rule: the harmonic lines\' ✕ stays whole in a narrow pane. Fix: .spectrum-harmonics CSS (panels/comparisonDocument.ts).').toBe(true);
+    await page.setViewportSize({ width: 1200, height: 900 });
+
+    await note.locator('[data-action="harmonics-clear"]').focus();
+    await page.keyboard.press('Enter');
+    await answerSlices(page);
+    await expect.poll(async () => harmonics(await guidesOf(page)).length, 'the ✕ removes the harmonic lines').toBe(0);
+    await expect(note).toBeHidden();
+    await expect(page.locator('#spectrum-zoom-toolbar [data-action="peak-marks"]'), 'keyboard focus moves to ▼ Peaks, not the page').toBeFocused();
+    expect((await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:')).length, 'the peak marks stay').toBe(2);
+});

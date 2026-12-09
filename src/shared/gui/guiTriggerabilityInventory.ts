@@ -70,6 +70,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'link-scales',
     'frequency-scale',
     'peak-marks',
+    'harmonics-clear',
     'spec-zoom-out',
     'spec-zoom-in',
     'spec-zoom-reset',
@@ -432,10 +433,17 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'peak-marks',
-        label: 'Show or hide the cursor spectrum\'s peak marks (off: no harmonic lines, a click starts none; kept)',
+        label: 'Show or hide the cursor spectrum\'s peak marks from the spectrum\'s own bar (off: no harmonic lines, a click starts none; kept)',
         entryPoints: ['results-toolbar'],
         triggers: ['peak-marks'],
         regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'harmonics-clear',
+        label: 'While harmonic lines are drawn, the cursor spectrum\'s header says they are multiples of the clicked peak (its frequency) and its ✕ removes them',
+        entryPoints: ['results-toolbar'],
+        triggers: ['harmonics-clear'],
+        regressionLayers: ['ui-smoke'],
     },
     {
         id: 'recipe-opener',

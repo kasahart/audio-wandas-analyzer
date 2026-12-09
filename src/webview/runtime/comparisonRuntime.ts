@@ -683,7 +683,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let cursorFigure: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
     /** The cursor spectrum's harmonic lines: the line clicked and the frequency they start from; none until a click. */
     let spectrumHarmonics: CursorHarmonics | null = null;
-    /** Whether the cursor spectrum marks its peaks (the toolbar's ▼ button; kept). Off: no harmonic lines either. */
+    /** Whether the cursor spectrum marks its peaks (the ▼ button on the spectrum's own bar; kept). Off: no harmonic lines either. */
     let peakMarks = persistedStore.snapshot.peakMarks ?? true;
     /**
      * A click on a point of the cursor spectrum: its harmonic lines start from the line's peak mark beside it (or
@@ -694,6 +694,28 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function harmonicGuideLabel(guide: { at: number; id?: string }): string | undefined {
         const multiple = harmonicOf(guide);
         return multiple === null ? undefined : multiple === 1 ? frequencyText(guide.at) : `${multiple}×`;
+    }
+    /** The harmonic lines go (the ✕ beside their header, as a click on their first line). */
+    function clearHarmonics(): void {
+        if (!spectrumHarmonics) return;
+        // ✕ hides itself with the note: hand keyboard focus to the ▼ Peaks button beside the figure, not the page.
+        const hadFocus = document.activeElement?.closest('#spectrum-harmonics') != null;
+        spectrumHarmonics = null;
+        renderOverlaySpectrum();
+        if (hadFocus) document.querySelector<HTMLElement>('#spectrum-zoom-toolbar [data-action="peak-marks"]')?.focus();
+    }
+    /**
+     * While harmonic lines are drawn, the spectrum's header says what they are (multiples of where the user clicked:
+     * the peak beside the click, or the bin read) and offers their ✕: nothing on the plot says so, and in vibration work "1X" reads as the
+     * running speed (#990). Hidden when none is drawn: no click yet, marks off, or their line not on show.
+     */
+    function writeHarmonicsHeader(lines: readonly CursorSpectrumLine[]): void {
+        const holder = document.getElementById('spectrum-harmonics');
+        if (!holder) return;
+        const shown = peakMarks && spectrumHarmonics !== null && lines.some(line => line.id === spectrumHarmonics?.line);
+        holder.hidden = !shown;
+        const text = holder.querySelector<HTMLElement>('.spectrum-harmonics-text');
+        if (shown && text && spectrumHarmonics) text.textContent = STR.harmonicsShown.replace('{frequency}', () => frequencyText(spectrumHarmonics?.at ?? 0));
     }
     function spectrumPointClicked(pick: FigurePick): (() => void) | void {
         if (!peakMarks) return;
@@ -1854,6 +1876,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             axisWidth: AXIS_W,
             spectrumBandsPerOctave,
             spectrumCollapsed: layout.spectrumCollapsed,
+            peakMarks,
         }, STR);
     }
     function buildAudioElements() {
@@ -1871,7 +1894,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             contentType,
             linkScales: scalesLinked,
             frequencyScale: figures.frequencyScale(),
-            peakMarks,
         }, STR);
     }
     function buildChannelLane(result: ComparisonTrackState, trackIndex: number, channelIndex: number) {
@@ -2301,6 +2323,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         attachToolbarActions(document.getElementById('toolbar'), toolbarHandlers);
         attachToolbarActions(document.getElementById('spectrum-zoom-toolbar'), toolbarHandlers);
         attachToolbarActions(document.getElementById('spectrum-section-header'), toolbarHandlers);
+        attachToolbarActions(document.getElementById('spectrum-overlay-header'), toolbarHandlers);
         document.getElementById('spectrum-section-header')?.addEventListener('click', function (e) {
             const target = eventTarget(e);
             if (layout.spectrumCollapsed && !(target && typeof target.closest === 'function' && target.closest('[data-action]'))) {
@@ -2843,6 +2866,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'link-scales': toggleLinkedScales,
             'frequency-scale': toggleFrequencyScale,
             'peak-marks': togglePeakMarks,
+            'harmonics-clear': clearHarmonics,
             'zoom-to-selection': zoomToSelection,
             'open-recipe': openRecipe,
             'save-recipe': saveRecipe,
@@ -3346,6 +3370,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             shownSpectrumCursor.keep();
             return;
         }
+        // With the picture asked for: the header says what its harmonic lines are (a kept picture keeps its own).
+        writeHarmonicsHeader(lines);
         screen.show(cursorSpectrum(lines, spectrumHarmonics, peakMarks), spectrumPaint, spectrumSettingsRange());
         if (screen.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time and the
