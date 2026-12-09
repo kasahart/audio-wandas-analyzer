@@ -49,29 +49,25 @@ def source_of(file_path: str | Path) -> tuple[str, str]:
     return str(path), json.dumps([str(path), *file_version(path.stat())])
 
 
-#: The code a tile's picture is made by (beside wandas): a picture made by another version of any of them is made
-#: again. Its thinning, its floor and level extent, the STFT settings it resolves, the levels' constants.
-_MAKERS = (
-    "services/tile_answers.py",
-    "services/tracks_answers.py",
-    "services/analyzer.py",
-    "services/analysis_engine.py",
-    "frames/stage_view.py",
-    "frames/analysis_spec.py",
-)
+#: Where the code a tile's picture is made by lives (beside wandas): every Python file below these folders of the
+#: backend. A picture made by another version of any of them is made again: listing only the files that make a
+#: picture would miss one a later change brings in (a calibration's factor, a level's identity, the STFT settings).
+_MAKERS = ("services", "frames")
 
 
 @functools.cache
 def maker() -> str:
-    """Which code made a picture: wandas' version and the bytes of the backend's files that make it. An update of
-    either makes every kept picture again (a row's ``asked`` carries it), so no picture of an older rule is shown."""
+    """Which code made a picture: wandas' version and the bytes of the backend's files a picture may be made by. An
+    update of either makes every kept picture again (a row's ``asked`` carries it), so no picture of an older rule
+    is shown."""
     import wandas as wd
 
     digest = hashlib.sha256(str(wd.__version__).encode())
     root = Path(__file__).resolve().parents[1]
-    for name in _MAKERS:
-        digest.update(name.encode())
-        digest.update((root / name).read_bytes())
+    for folder in _MAKERS:
+        for file in sorted((root / folder).rglob("*.py")):
+            digest.update(file.relative_to(root).as_posix().encode())
+            digest.update(file.read_bytes())
     return digest.hexdigest()
 
 
@@ -165,8 +161,13 @@ class TileStore:
             except sqlite3.DatabaseError as error:
                 if attempt == 1 and not isinstance(error, sqlite3.OperationalError) and Path(file).is_file():
                     LOG.warning("a damaged file of tile pictures is made afresh (%s): %s", file, error)
-                    for name in (str(file), f"{file}-wal", f"{file}-shm"):
-                        Path(name).unlink(missing_ok=True)
+                    try:
+                        for name in (str(file), f"{file}-wal", f"{file}-shm"):
+                            Path(name).unlink(missing_ok=True)
+                    except OSError as removing:
+                        # Not removable (a folder not writable, a file another process holds): memory only.
+                        LOG.warning("tile pictures are not kept on disk (%s): %s", file, removing)
+                        return None
                     continue
                 LOG.warning("tile pictures are not kept on disk (%s): %s", file, error)
                 return None

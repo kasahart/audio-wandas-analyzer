@@ -180,3 +180,26 @@ def test_several_openers_at_once_keep_every_picture(tmp_path: Path) -> None:
         thread.join(60)
     assert errors == []
     assert _rows(store) == len(sounds), "a first opener never empties a picture another one has just written"
+
+
+def test_the_maker_covers_every_backend_file_a_picture_may_be_made_by() -> None:
+    from services import tile_store
+
+    root = Path(tile_store.__file__).resolve().parents[1]
+    covered = {path for folder in tile_store._MAKERS for path in (root / folder).rglob("*.py")}
+    for needed in ("services/tile_answers.py", "services/calibration_profile.py", "frames/level_identity.py"):
+        assert root / needed in covered, f"Fix: tile_store._MAKERS must cover {needed} (it decides a picture's values)"
+
+
+def test_a_damaged_file_that_cannot_be_removed_keeps_pictures_in_memory_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sound, store = _sound(tmp_path / "a.wav"), tmp_path / "tiles.sqlite"
+    store.write_bytes(b"this is not a database at all, just some bytes" * 100)
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError("held by another process")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    answers = _fresh().tile_answers(sound, store_path=str(store))
+    assert isinstance(STORE.get(answers["image"]), ImageData)
