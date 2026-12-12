@@ -25,35 +25,33 @@ export interface BulkSurveyedFile {
  * python-backend/services/recording_time.py), else the file's modification time. A copy from a recorder or a sync
  * often gives every file one modification time, which would say nothing about the recordings (#944).
  *
- * `nameSeconds` is the name's time as the backend answers it: seconds since 1970 counted as if the name's digits were
- * UTC. It is written in UTC, so that it shows the name's digits whatever the zone (the trend view's date axis does the
- * same), and two names compare by it. `ms` is a real instant: the modification time, or for a name the same digits
- * in the local zone, used only to compare with a recording whose name says no time (a digit time that the local zone
- * skips, at a daylight saving change, moves by the hour there).
+ * Every time is held as wall-clock digits: seconds since 1970 counted as if the digits were UTC. The backend answers a
+ * name's time that way; a modification time is turned into the digits the local clock showed. One key, so the order
+ * is a total order whatever mix of names and file times (Claude review on #1008), and it is written in UTC, which
+ * shows the digits as they are, as the trend view's date axis does (a time the local zone skips at a daylight saving
+ * change keeps its digits).
  */
 export interface RecordingTime {
-    ms: number;
-    nameSeconds?: number;
+    wallSeconds: number;
 }
+
+const wallSecondsOf = (ms: number): number => {
+    const local = new Date(ms);
+    return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate(), local.getHours(), local.getMinutes(), local.getSeconds()) / 1000;
+};
 
 export function recordingTime(timeInName: number | undefined, mtimeMs: number): RecordingTime {
-    if (timeInName === undefined || !Number.isFinite(timeInName)) return { ms: mtimeMs };
-    const digits = new Date(timeInName * 1000);
-    const ms = new Date(
-        digits.getUTCFullYear(), digits.getUTCMonth(), digits.getUTCDate(),
-        digits.getUTCHours(), digits.getUTCMinutes(), digits.getUTCSeconds(),
-    ).getTime();
-    return { ms, nameSeconds: timeInName };
+    return { wallSeconds: timeInName !== undefined && Number.isFinite(timeInName) ? timeInName : wallSecondsOf(mtimeMs) };
 }
 
-/** Earlier first: two names by their digits, anything else by the instant. */
+/** Earlier first. */
 export function compareRecordingTimes(a: RecordingTime, b: RecordingTime): number {
-    return a.nameSeconds !== undefined && b.nameSeconds !== undefined ? a.nameSeconds - b.nameSeconds : a.ms - b.ms;
+    return a.wallSeconds - b.wallSeconds;
 }
 
-/** How a recording time is written: `date(ms, utc)` writes an instant, in UTC when asked (a name's digits). */
-export function recordingTimeText(time: RecordingTime, date: (ms: number, utc: boolean) => string): string {
-    return time.nameSeconds !== undefined ? date(time.nameSeconds * 1000, true) : date(time.ms, false);
+/** How a recording time is written: `utcDate(ms)` writes an instant in UTC (here, the wall-clock digits). */
+export function recordingTimeText(time: RecordingTime, utcDate: (ms: number) => string): string {
+    return utcDate(time.wallSeconds * 1000);
 }
 
 /** A recording the backend could not read (missing, not audio, non-finite samples): never written. */

@@ -40,13 +40,13 @@ export interface BulkCalibrationDeps {
     };
     /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its modification time. */
     stat?: (filePath: string) => Promise<{ version: string; mtimeMs: number }>;
-    /** How an instant is written for the person (their locale); `utc`: in UTC (a file name's digits). */
-    date?: (ms: number, utc: boolean) => string;
+    /** How an instant is written for the person (their locale), in UTC: recording times are wall-clock digits held as UTC. */
+    date?: (ms: number) => string;
 }
 
 const SURVEY_CONCURRENCY = 4;
 
-const defaultDate = (ms: number, utc: boolean): string => new Date(ms).toLocaleString(undefined, utc ? { timeZone: 'UTC' } : undefined);
+const defaultDate = (ms: number): string => new Date(ms).toLocaleString(undefined, { timeZone: 'UTC' });
 
 /** A replacement keeps none of size, modification and status-change time in ns, and inode all equal (a `cp -p` changes the status-change time and the inode). */
 async function fileVersion(filePath: string): Promise<{ version: string; mtimeMs: number }> {
@@ -113,7 +113,7 @@ async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, survey
     return { factor: Number(factor), unit: normalizedUnit, referenceValue: Number(reference) };
 }
 
-function planLines(strings: UiStrings, plan: BulkPlan, date: (ms: number, utc: boolean) => string): string[] {
+function planLines(strings: UiStrings, plan: BulkPlan, date: (ms: number) => string): string[] {
     const overwrites = plan.writes.filter(write => write.overwrites).length;
     return [
         ...(plan.span ? [fillTemplate(strings.bulkCalConfirmSpan, { from: recordingTimeText(plan.span.from, date), to: recordingTimeText(plan.span.to, date) })] : []),

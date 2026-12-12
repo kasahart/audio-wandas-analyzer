@@ -575,7 +575,7 @@ export class PanelController implements vscode.Disposable {
                         writeBulk: (entries) => writeBulk.call(this.calibration, entries),
                         undoBulk: (bulkId) => undoBulk.call(this.calibration, bulkId),
                     },
-                    date: (ms, utc) => new Date(ms).toLocaleString(this.host.language(), utc ? { timeZone: 'UTC' } : undefined),
+                    date: (ms) => new Date(ms).toLocaleString(this.host.language(), { timeZone: 'UTC' }),
                 });
             },
             panelReady: (message) => this.handlePanelReady(session, message),
