@@ -5,7 +5,7 @@ import { parseNodeTestDefinitions, type DiscoveredTestNode } from './testDiscove
 import { buildNodeTestNamePattern, parseTapTestResults } from './tapParser';
 
 const TEST_CONTROLLER_ID = 'audioWandasAnalyzer.workspaceTests';
-const TEST_CONTROLLER_LABEL = 'Audio Wandas Analyzer Tests';
+const TEST_CONTROLLER_LABEL = 'WaveGaze Audio Analyzer Tests';
 const DEBUG_PROFILE_LABEL = 'Debug Workspace Tests';
 const TEST_FILE_SUFFIX = '.test.ts';
 

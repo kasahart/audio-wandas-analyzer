@@ -1,4 +1,4 @@
-# Audio Wandas Analyzer Architecture
+# WaveGaze Audio Analyzer Architecture
 
 ## 概要
 

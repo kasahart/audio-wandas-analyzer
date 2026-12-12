@@ -104,7 +104,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
     const root = known || '<録音のフォルダ>';
     const wandas = scriptWandasRange();
     const install = `pip install -U "wandas[io]>=${wandas.from},<${wandas.before}"`;
-    return `レシピをまとめて実行する（Audio Wandas Analyzer で書き出し）
+    return `レシピをまとめて実行する（WaveGaze Audio Analyzer で書き出し）
 ==============================================================
 
 中身
@@ -123,7 +123,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
 
 ------------------------------------------------------------------
 
-Running the Recipe over many recordings (exported by Audio Wandas Analyzer)
+Running the Recipe over many recordings (exported by WaveGaze Audio Analyzer)
 
 Contents
 - ${recipes}: the wandas Recipe; a channel's starts with get_channel.

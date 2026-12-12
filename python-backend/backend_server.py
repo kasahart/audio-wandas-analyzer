@@ -1,4 +1,4 @@
-"""Persistent newline-delimited JSON backend for Audio Wandas Analyzer.
+"""Persistent newline-delimited JSON backend for WaveGaze Audio Analyzer.
 
 The backend never leaves its request or reply pipe as a standard handle of the process. Requests come through a
 private fd and fd 0 (with the Win32 standard input handle) is the null device: on Windows a thread loading a DLL

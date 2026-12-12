@@ -24,9 +24,9 @@ function hasAnalyzerPanel(): boolean {
 export function activate(context: vscode.ExtensionContext, calibration = new CalibrationStore(context)): void {
     let deactivated = false;
     if (context.extensionMode === vscode.ExtensionMode.Test) ComparisonPanel.enableTestHooks();
-    const perfChannel = vscode.window.createOutputChannel('Audio Wandas Analyzer (perf)');
+    const perfChannel = vscode.window.createOutputChannel('WaveGaze Audio Analyzer (perf)');
     const logPerf = (line: string): void => { perfChannel.appendLine(line); };
-    const logChannel = vscode.window.createOutputChannel('Audio Wandas Analyzer', { log: true });
+    const logChannel = vscode.window.createOutputChannel('WaveGaze Audio Analyzer', { log: true });
     const pythonEnvironment = new PythonEnvironment();
     const pythonStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
     pythonStatusBarItem.command = 'audioWandasAnalyzer.selectPythonEnvironment';
