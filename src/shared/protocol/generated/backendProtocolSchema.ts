@@ -3997,8 +3997,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "required": [
                 "frames",
                 "channels",
-                "peakDbfs",
-                "channelPeaksDbfs"
+                "peakDbfs"
             ],
             "properties": {
                 "frames": {
@@ -5271,7 +5270,7 @@ export interface RecordStatusResult {
     frames: number;
     channels: number;
     peakDbfs: number | null;
-    channelPeaksDbfs: (number | null)[];
+    channelPeaksDbfs?: (number | null)[];
 }
 
 export interface RecordStopPayload {

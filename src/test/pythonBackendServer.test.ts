@@ -236,6 +236,14 @@ test('parseBackendResult rejects malformed calibration analysis fields', () => {
     }
 });
 
+test('parseBackendResult takes a recording status with or without the per-channel peaks (#1025)', () => {
+    // The meter's per-channel bars are optional: a status that has only the loudest channel still keeps the clock
+    // and meter going (panelCapture falls back to one bar).
+    assert.doesNotThrow(() => parseBackendResult('record-status', { frames: 4800, channels: 2, peakDbfs: -6 }));
+    assert.doesNotThrow(() => parseBackendResult('record-status', { frames: 4800, channels: 8, peakDbfs: -6, channelPeaksDbfs: [-6, null, -12, -12, -12, -12, -12, -12] }));
+    assert.throws(() => parseBackendResult('record-status', { frames: 4800, channels: 9, peakDbfs: -6 }), BackendProtocolError);
+});
+
 test('parseBackendResult validates calibration identity on lazy results', () => {
     const kept = loadValidResponseFixtures().find(fixture => fixture.command === 'cursor-answers')!.response;
     assert.throws(() => parseBackendResult('cursor-answers', { ...kept, calibrationSignature: 1 }), BackendProtocolError);

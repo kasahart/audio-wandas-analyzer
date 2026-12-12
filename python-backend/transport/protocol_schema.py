@@ -1719,7 +1719,7 @@ DEFINITIONS: dict[str, Schema] = {
     # input gain on the bar's meter, not an analysis value; ``channelPeaksDbfs`` the same of each channel.
     "RecordStatusResult": {
         "type": "object",
-        "required": ["frames", "channels", "peakDbfs", "channelPeaksDbfs"],
+        "required": ["frames", "channels", "peakDbfs"],
         "properties": {
             "frames": {"type": "integer", "minimum": 0},
             "channels": {"type": "integer", "minimum": 1, "maximum": RECORDING_MAX_CHANNELS},

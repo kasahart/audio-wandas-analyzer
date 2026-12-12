@@ -171,7 +171,9 @@ function createBar(document: Document, strings: UiStrings) {
     liveToggle.setAttribute('data-action', 'recording-live-toggle');
     liveToggle.style.display = 'none';
     // The strip: a line of its own under the bar's controls, the newest seconds of the take (#874).
-    const live = element('div', 'flex-basis:100%;min-width:0;display:none;flex-direction:column;gap:4px', 'data-recording-live');
+    // Eight channels' rows are about 440 px: past half the window the strip scrolls, so the page keeps
+    // the rest (two channels' rows, about 280 px, fit a 600 px panel unscrolled).
+    const live = element('div', 'flex-basis:100%;min-width:0;display:none;flex-direction:column;gap:4px;max-height:50vh;overflow-y:auto', 'data-recording-live');
     bar.append(time, inputLabel, format, meter, stop, cancel, liveToggle, live);
     return { bar, time, input, format, meterTrack, peak, stop, cancel, liveToggle, live };
 }
@@ -198,8 +200,8 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     let peakHeld = -Infinity;
     let peakAt = 0;
     /**
-     * The page moves down by the bar's height while it is open, so the bar (and the strip under it, up to two
-     * channels' rows) never covers the toolbar or the table; the page's own padding comes back when it closes.
+     * The page moves down by the bar's height while it is open, so the bar (and the strip under it, at most half the
+     * window) never covers the toolbar or the table; the page's own padding comes back when it closes.
      */
     const pageStyle: CSSStyleDeclaration | undefined = document.body.style;
     const pagePadding = pageStyle?.paddingTop ?? '';
