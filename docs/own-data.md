@@ -30,7 +30,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 ## 3. Input and response (sample set: Vibration test)
 
 - **Record:** what you put in (a force or a signal) and the response to it, **at the same time, on one multichannel recorder**. Recordings from separate recorders, or started together by hand, are not aligned to the sample and cannot be used.
-- **Place:** keep the multichannel file as one file, or put the files exported from that recording (starting at the same time) in the same folder. The browser version opens up to two channels.
+- **Place:** keep the multichannel file as one file, or put the files exported from that recording (starting at the same time) in the same folder. The browser version opens up to eight channels.
 - **Open:** show the input and the response as tracks. A multichannel file shows its channels inside one track. Press ◎ (reference) on the input's channel: the transfer function (how much of the input gets through, per frequency) and the coherence (how much of the response the input explains; near 1 is reliable) to the other channels and tracks appear.
 
 ## 4. Levels in dB SPL and other units (sample: `calibrator-1kHz-94dB.wav` in Maintenance, VS Code)

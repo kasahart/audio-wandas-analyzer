@@ -84,7 +84,7 @@ const limitRows = {
         '| Limit | Browser version |',
         '| --- | --- |',
         '| Formats | WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AU, SND, CAF, W64, RF64, CSV |',
-        `| Per file | Up to ${mib(constants.MAX_INPUT_BYTES)} MiB; mono or stereo |`,
+        `| Per file | Up to ${mib(constants.MAX_INPUT_BYTES)} MiB and ${constants.MAX_CHANNELS} channels |`,
         `| Sample rate | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
         `| Comparison | Up to ${constants.MAX_SOURCES} tracks, ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB of input files and about ${stereoMinutes} minutes of 48 kHz stereo audio in total |`,
         `| WAV export | Uncalibrated PCM16 audio; up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
@@ -93,13 +93,12 @@ const limitRows = {
         '| 制限 | ブラウザー版 |',
         '| --- | --- |',
         '| 形式 | WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AU、SND、CAF、W64、RF64、CSV |',
-        `| 1 ファイル | ${mib(constants.MAX_INPUT_BYTES)} MiB まで、モノラルまたはステレオ |`,
+        `| 1 ファイル | ${mib(constants.MAX_INPUT_BYTES)} MiB・${constants.MAX_CHANNELS} チャンネルまで |`,
         `| サンプリング周波数 | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
         `| 比較 | 最大 ${constants.MAX_SOURCES} トラック、入力ファイルの合計 ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB・48 kHz ステレオで合計約 ${stereoMinutes} 分まで |`,
         `| WAV 出力 | 校正を適用しない PCM16 音声、合計 ${mib(constants.MAX_EXPORT_BYTES)} MiB まで |`,
     ],
 };
-if (constants.MAX_CHANNELS !== 2) problems.push('browser_service.py: README wording "mono or stereo" assumes MAX_CHANNELS = 2');
 // The browser page's About panel repeats the same limits in both languages.
 const strings = read('src/shared/i18n/strings.ts');
 const aboutLimits = {

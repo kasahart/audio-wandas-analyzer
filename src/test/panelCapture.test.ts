@@ -49,7 +49,7 @@ test('an open take reports what arrived until it is kept, and the saved file is 
     assert.equal(capture.rate, 48000);
     await p.tick();
     await p.tick();
-    assert.deepEqual(updates, [{ frames: 4800, channels: 2, peakDbfs: -Infinity }, { frames: 9600, channels: 2, peakDbfs: -Infinity }]);
+    assert.deepEqual(updates, [{ frames: 4800, channels: 2, peakDbfs: -Infinity, channelPeaksDbfs: [] }, { frames: 9600, channels: 2, peakDbfs: -Infinity, channelPeaksDbfs: [] }]);
     assert.equal(await capture.keep({ maxFrames: 100, name: 'rec.wav', limitReached: false }), 2);
     await p.tick();
     assert.equal(updates.length, 2, 'Fix: panelCapture.ts keep stops asking for the status');

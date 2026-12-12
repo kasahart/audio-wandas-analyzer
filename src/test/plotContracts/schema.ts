@@ -21,6 +21,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'RecordStartResult.channels': 'the open input\'s channels, shown on the recording bar as the take\'s format',
     'RecordStatusResult.frames': 'the frames recorded so far: the recording bar\'s clock, and when the take stops at its limit',
     'RecordStatusResult.channels': 'the channels recorded, for the recording bar\'s format and the longest take that fits',
+    'RecordStatusResult.channelPeaksDbfs': 'the recording bar\'s meter bar of each channel, a guide to set each input\'s gain while recording; analysis levels come from wandas',
     'RecordStatusResult.peakDbfs': 'the recording bar\'s input peak meter, a guide to set the gain while recording; analysis levels come from wandas',
     'TilePlanResult.kept': 'a count of tiles whose picture is kept on disk: the tile view\'s line of making the rest',
     'TilePlanResult.todo': 'a count of tiles to make: the tile view\'s line of making the rest',

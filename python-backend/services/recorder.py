@@ -36,7 +36,13 @@ from services import live_answers
 from services.backend_errors import InputError
 from services.recording_wav import write_float_wav
 
-_MAX_CHANNELS = 2
+# As many as the bar's meter and the strip lay out a row each for (a multichannel interface's first eight inputs).
+MAX_CHANNELS = 8
+
+
+def _dbfs(peak: float) -> float | None:
+    """A peak as dBFS for the meter; silence is None."""
+    return 20 * math.log10(peak) if peak > 0 else None
 
 
 def _import_sounddevice() -> ModuleType:
@@ -104,7 +110,8 @@ class _Take:
         self.blocks: queue.Queue[np.ndarray | None] = queue.Queue()
         self.lock = threading.Lock()
         self.frames = 0
-        self.peak = 0.0
+        # The largest |sample| of each channel since the last ask (status), for the bar's meter.
+        self.peaks = np.zeros(channels)
         # Blocks PortAudio dropped because they were not taken in time (input_overflow): gaps in the take.
         self.overflows = 0
         # Why the raw file could not be written (a full disk): the take stops taking samples and says so.
@@ -134,10 +141,10 @@ class _Take:
             if getattr(status, "input_overflow", False):
                 self.overflows += 1
         block = np.array(indata[:, : self.channels], dtype=np.float32, copy=True)
-        peak = float(np.max(np.abs(block))) if block.size else 0.0
+        peaks = np.max(np.abs(block), axis=0) if block.size else np.zeros(self.channels)
         with self.lock:
             self.frames += frames
-            self.peak = max(self.peak, peak)
+            self.peaks = np.maximum(self.peaks, peaks)
         self.blocks.put(block)
         self.window.append(block)
 
@@ -224,7 +231,7 @@ class Recorder:
                     raise InputError("no microphone input was found")
                 chosen = (index, sd.query_devices(index))
             index, device = chosen
-            channels = max(1, min(_MAX_CHANNELS, int(device["max_input_channels"])))
+            channels = max(1, min(MAX_CHANNELS, int(device["max_input_channels"])))
             rate = int(round(float(device["default_samplerate"])))
             holder: dict[str, _Take] = {}
             stream = sd.InputStream(
@@ -247,14 +254,15 @@ class Recorder:
     def status(self, take_id: str) -> dict[str, object]:
         take = self._current(take_id)
         with take.lock:
-            frames, peak, failure = take.frames, take.peak, take.failure
-            take.peak = 0.0
+            frames, peaks, failure = take.frames, take.peaks, take.failure
+            take.peaks = np.zeros(take.channels)
         if failure is not None:
             raise InputError(f"the recording could not be written to a temporary file: {failure}")
         return {
             "frames": frames,
             "channels": take.channels,
-            "peakDbfs": 20 * math.log10(peak) if peak > 0 else None,
+            "peakDbfs": _dbfs(float(np.max(peaks))),
+            "channelPeaksDbfs": [_dbfs(float(peak)) for peak in peaks],
         }
 
     def live(self, take_id: str) -> live_answers.LiveAnswers:

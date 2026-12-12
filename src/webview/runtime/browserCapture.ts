@@ -1,5 +1,6 @@
 import type { UiStrings } from '../../shared/i18n/strings';
-import { blockPeakDbfs, floatWavBytes } from './recordingWav';
+import { BROWSER_LIMITS } from '../../shared/protocol/generated/browserLimits';
+import { blockPeakDbfs, channelPeaksDbfs, floatWavBytes } from './recordingWav';
 import { RecordingRefused, type Capture, type LiveSnapshot, type RecordingBudget, type RecordingInput, type RecordingPort } from './recordingSession';
 
 /**
@@ -13,6 +14,8 @@ import { RecordingRefused, type Capture, type LiveSnapshot, type RecordingBudget
 
 /** Where the worklet is served beside the page (scripts/build-browser.js copies it). */
 export const RECORDER_WORKLET_URL = './recorder.worklet.js';
+/** The most channels a take keeps: as many as the browser version reads from a file (a multichannel interface's first eight). */
+const MAX_CHANNELS = BROWSER_LIMITS.maxChannels ?? 2;
 /**
  * How much of a take's newest sound is sent for the strip's picture (s): at least what a snapshot holds
  * (python-backend/services/live_answers.py LIVE_HELD_SECONDS; the Worker keeps the newest that much of it).
@@ -83,7 +86,7 @@ export function createBrowserCapture(deps: BrowserCaptureDeps): RecordingPort {
         const audio = (id?: string): MediaTrackConstraints => ({
             ...(id ? { deviceId: { exact: id } } : {}),
             echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-            channelCount: { ideal: 2 },
+            channelCount: { ideal: MAX_CHANNELS },
         });
         try {
             return await devices().getUserMedia({ audio: audio(deviceId) });
@@ -128,7 +131,7 @@ export function createBrowserCapture(deps: BrowserCaptureDeps): RecordingPort {
             let channels = 0;
             let node: AudioWorkletNode;
             const take = (block: Float32Array[]): void => {
-                if (!channels) channels = Math.min(2, block.length);
+                if (!channels) channels = Math.min(MAX_CHANNELS, block.length);
                 chunks.push(block);
                 frames += block[0].length;
             };
@@ -137,12 +140,12 @@ export function createBrowserCapture(deps: BrowserCaptureDeps): RecordingPort {
                 await context.audioWorklet.addModule(new URL(RECORDER_WORKLET_URL, document.baseURI).href);
                 await context.resume();
                 const Node = (window as unknown as { AudioWorkletNode: typeof AudioWorkletNode }).AudioWorkletNode;
-                node = new Node(context, 'awa-recorder');
+                node = new Node(context, 'awa-recorder', { processorOptions: { maxChannels: MAX_CHANNELS } });
                 node.port.onmessage = (event: MessageEvent<{ channels?: Float32Array[] }>) => {
                     const block = event.data.channels;
                     if (!block) return;
                     take(block);
-                    progress({ frames, channels, peakDbfs: blockPeakDbfs(block) });
+                    progress({ frames, channels, peakDbfs: blockPeakDbfs(block.slice(0, MAX_CHANNELS)), channelPeaksDbfs: channelPeaksDbfs(block.slice(0, MAX_CHANNELS)) });
                 };
                 // The worklet runs only while its output is pulled: through a silent gain, so nothing is heard.
                 const silent = context.createGain();

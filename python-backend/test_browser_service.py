@@ -262,7 +262,7 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
     assert first_violation(DEFINITIONS["BrowserLimits"], limits) is None
     assert limits == {
         "maxInputBytes": 80 * 1024 * 1024,
-        "maxChannels": 2,
+        "maxChannels": 8,
         "minSampleRateHz": 1000,
         "maxSampleRateHz": 96000,
         "maxSources": 8,
@@ -273,21 +273,42 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
         browser.create_service().engine.load("selected.wav", b"")
 
 
-@pytest.mark.parametrize("channels", [1, 2])
-def test_the_largest_pcm16_file_loads_and_shows_its_spectrogram_on_its_own(channels: int) -> None:
+@pytest.mark.parametrize(("channels", "sample_bytes"), [(1, 2), (2, 2), (8, 4)])
+def test_the_largest_file_loads_and_shows_its_spectrogram_on_its_own(channels: int, sample_bytes: int) -> None:
     import browser_service as browser
     from services.analyzer import resolve_stft_params
 
     # A 16-bit file decodes to float32 at twice its size; the published per-file limit must load and draw alone.
+    # Eight channels: the longest take the browser records (32-bit float, recordingWav.ts) loads and draws alone.
     engine = create_service().engine
     payload = browser.MAX_INPUT_BYTES
-    length = payload // 2 // channels
+    length = payload // sample_bytes // channels
     frame = length * channels * 4
     assert engine.estimated_bytes(payload * 2 + frame * 8) <= browser.MAX_ESTIMATED_BYTES
     n_fft, hop_length, _ = resolve_stft_params(length, None)
     # Once loaded, the payload counts as session input and the frame as retained detail.
     stft = browser.stft_working_bytes(length, channels, n_fft, hop_length)
     assert engine.estimated_bytes(0) + payload + frame * 2 + stft <= browser.MAX_ESTIMATED_BYTES
+
+
+def test_a_file_that_loads_but_cannot_draw_its_spectrogram_is_refused_as_too_large(monkeypatch) -> None:
+    import browser_service as browser
+
+    # #1025: a 16-bit file of eight channels at the size limit passes the decode estimate, but its default STFT does
+    # not fit; it is refused when it is opened, not drawn with "lower the overlap" the person never set.
+    engine = create_service().engine
+    channels, length = 8, browser.MAX_INPUT_BYTES // 2 // 8
+    monkeypatch.setattr(
+        browser.wd, "inspect", lambda payload, file_type: {"frames": length, "channels": channels, "samplerate": 48000}
+    )
+    payload = b"\0" * browser.MAX_INPUT_BYTES
+    with pytest.raises(ValueError, match="File is too large") as refused:
+        engine.load("eight.wav", payload)
+    assert not engine.is_loaded("/sources/eight.wav"), (
+        "Rule: a browser file whose default spectrogram is over the memory estimate is refused when it is opened "
+        "(see python-backend/browser_service.py BrowserEngine.load). Fix: keep the default-STFT check in load()."
+    )
+    assert "VS Code" in str(refused.value)
 
 
 def test_an_over_budget_file_alone_is_told_it_is_too_large(monkeypatch) -> None:

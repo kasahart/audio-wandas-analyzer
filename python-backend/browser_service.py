@@ -29,7 +29,8 @@ MIB = 1024 * 1024
 # About the largest 16-bit PCM file whose load and default STFT fit the estimate below on their own
 # (about 7 min of 48 kHz stereo).
 MAX_INPUT_BYTES = 80 * MIB
-MAX_CHANNELS = 2
+# As many channels as a recording takes (services/recorder.py): the budgets below bound memory by bytes, not channels.
+MAX_CHANNELS = 8
 MIN_SAMPLE_RATE_HZ = 1000
 MAX_SAMPLE_RATE_HZ = 96000
 MAX_TOTAL_INPUT_BYTES = 256 * MIB
@@ -127,6 +128,14 @@ class BrowserEngine(AnalysisEngine):
             raise MemoryBudgetError(f"Browser session exceeds {_mib(MAX_TOTAL_DECODED_BYTES)} decoded audio budget")
         if self.estimated_bytes(len(payload) * 2 + frame_bytes * 8) > MAX_ESTIMATED_BYTES:
             raise MemoryBudgetError(self._load_budget_message())
+        # A track opens on its spectrogram at the default STFT: a file that loads but cannot draw it would be told to
+        # "lower the overlap" it never set (#1025: a 16-bit file of four or more channels near the size limit, whose
+        # shorter length means a finer hop). Refused here instead, as a file too large for the browser.
+        if not passing:
+            n_fft, hop_length, _ = resolve_stft_params(length, None)
+            drawn = len(payload) + frame_bytes * 2 + stft_working_bytes(length, channels, n_fft, hop_length)
+            if self.estimated_bytes(drawn) > MAX_ESTIMATED_BYTES:
+                raise MemoryBudgetError(self._load_budget_message())
         if frame is None:
             frame = wd.read(payload, file_type=suffix, source_name=source_id, dtype=dtype).cache()
         source_peaks = finite_source_channel_peaks(frame)

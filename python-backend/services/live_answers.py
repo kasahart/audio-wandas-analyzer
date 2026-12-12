@@ -101,6 +101,11 @@ _OWNERS: dict[str, _Owner] = {}
 _OWNERS_LOCK = threading.Lock()
 
 
+# A take of more channels shows each channel's waveform only: a row of eight spectrograms would cover the page,
+# and its STFT would make the strip's pictures four times slower (recordingLiveFigure.ts lays the rows out alike).
+LIVE_SPECTROGRAM_CHANNELS = 2
+
+
 def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> LiveAnswers:
     """Keeps the answers of one snapshot of ``owner``'s window (``samples``: channels × frames, the first one
     ``start_frame`` frames into the take) and names them."""
@@ -129,7 +134,7 @@ def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> L
     centres: np.ndarray | None = None
     freqs: np.ndarray | None = None
     # SciPy's padded STFT needs at least half a window of samples: the first moments of a take show the waveform alone.
-    if count >= n_fft // 2:
+    if count >= n_fft // 2 and channels <= LIVE_SPECTROGRAM_CHANNELS:
         stft = compute_spectrogram(frame, n_fft, hop, window)
         levels = np.asarray(stft.dB)
         levels = levels[np.newaxis] if levels.ndim == 2 else levels
