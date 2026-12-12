@@ -3567,15 +3567,24 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             applyBtn.disabled = !!busy;
         }
     }
-    /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
     /** The one line on what a sample set just opened shows (null takes it off): until its ✕, another set or folder, or a reload. */
     function showSampleNote(text: string | null): void {
         const note = document.getElementById('sample-note');
         const line = note?.querySelector('.sample-note-text');
         if (!note || !line) return;
-        line.textContent = text ?? '';
-        note.hidden = text === null;
+        if (text === null) {
+            // Its ✕ pressed from the keyboard: the focus goes to the toolbar, not lost with the line.
+            if (note.contains(document.activeElement)) document.querySelector<HTMLElement>('#toolbar button')?.focus();
+            note.hidden = true;
+            line.textContent = '';
+            return;
+        }
+        // Shown first and filled on the next frame, so a screen reader announces the line as it changes.
+        note.hidden = false;
+        line.textContent = '';
+        requestAnimationFrame(() => { if (!note.hidden) line.textContent = text; });
     }
+    /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
     const sampleOpening = createSampleOpening({
         // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
         // tracks view: the comparison's view hides the cursor spectrum.
@@ -3617,6 +3626,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         compare: (basePath, comparedPath, operation) => entryScreen.compareOn(basePath, comparedPath, operation),
         events: document,
         now: () => Date.now(),
+        // What the note says was not all shown (the user's own input came first, a track failed…): it goes.
+        fellShort: () => showSampleNote(null),
     });
     pendingSampleOpening = sampleOpening;
     messaging.onMessage(function (msg) {

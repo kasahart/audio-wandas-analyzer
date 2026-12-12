@@ -14,6 +14,7 @@ function harness() {
     const listeners = new Map<string, (event: Event) => void>();
     let picture: 'drawn' | 'waiting' | 'none' = 'waiting';
     let tableReady = false;
+    let short = 0;
     let now = 0;
     /** Tracks still shown from before that the page no longer asks for (they leave when the host's answer comes). */
     const before: string[] = [];
@@ -33,11 +34,14 @@ function harness() {
             removeEventListener: (type: string) => { listeners.delete(type); },
         },
         now: () => now,
+        fellShort: () => { short += 1; },
     };
     return {
         opening: createSampleOpening(deps), calls, tracks, listeners, before,
         setPicture: (next: typeof picture) => { picture = next; },
         setTableReady: (next: boolean) => { tableReady = next; },
+        /** How many times it ended short of what it set out to show (the set's note then goes). */
+        short: () => short,
         later: (ms: number) => { now += ms; },
         press: (isTrusted: boolean) => listeners.get('pointerdown')?.({ isTrusted } as Event),
     };
@@ -60,6 +64,7 @@ test('the tracks are asked for at once; the view is set when their analyses are 
     assert.deepEqual(h.calls.at(-1), 'harmonics t1 500 drawn');
     assert.equal(h.opening.pending(), false);
     assert.equal(h.listeners.size, 0, 'done, it stops listening for the user\'s input');
+    assert.equal(h.short(), 0, 'done: the set\'s note holds');
     h.opening.progress();
     assert.equal(h.calls.length, 4, 'once: nothing is set again after it is done');
 });
@@ -71,6 +76,7 @@ test('the user\'s own press ends what is left of an opening; the page\'s own eve
     assert.equal(h.opening.pending(), true);
     h.press(true);
     assert.equal(h.opening.pending(), false);
+    assert.equal(h.short(), 1, 'ended short: the set\'s note, which says what it shows, goes');
     h.tracks.set('/s/run-up.wav', { id: 't1', channels: 1 });
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/run-up.wav'], 'after the user\'s press, the view stays theirs');
@@ -133,6 +139,8 @@ test('the reference is set on its track; no peak near the frequency draws no har
     none.setPicture('none');
     none.opening.progress();
     assert.equal(none.opening.pending(), false);
+    assert.equal(none.short(), 1, 'no harmonic lines drawn: the note that names them goes');
+    assert.equal(shaker.short(), 0, 'the shaker set is done once its reference is set');
 });
 
 test('the table is sorted and the comparison opened only once the table settled on the folder (its stored session would overwrite them)', () => {
@@ -146,6 +154,7 @@ test('the table is sorted and the comparison opened only once the table settled 
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'sort', 'compare /s/fan-01.wav /s/fan-09.wav wandas.audio.welch']);
     assert.equal(h.opening.pending(), false);
+    assert.equal(h.short(), 0);
     h.opening.progress();
     assert.equal(h.calls.length, 3, 'once');
 });
