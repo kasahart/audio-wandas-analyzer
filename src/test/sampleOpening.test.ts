@@ -13,6 +13,7 @@ function harness() {
     const tracks = new Map<string, { id: string; channels: number } | 'failed'>();
     const listeners = new Map<string, (event: Event) => void>();
     let picture: 'drawn' | 'waiting' | 'none' = 'waiting';
+    let tableReady = false;
     let now = 0;
     /** Tracks still shown from before (they leave when the host's answer comes). */
     const before: string[] = [];
@@ -24,6 +25,9 @@ function harness() {
         setReference: id => calls.push(`reference ${id}`),
         moveCursor: seconds => calls.push(`cursor ${seconds}`),
         harmonicsNear: (id, hz) => { if (picture !== 'waiting') calls.push(`harmonics ${id} ${hz} ${picture}`); return picture; },
+        tableReady: () => tableReady,
+        sortByValue: () => calls.push('sort'),
+        compare: (base, compared, operation) => calls.push(`compare ${base} ${compared} ${operation}`),
         events: {
             addEventListener: (type: string, listener: (event: Event) => void) => { listeners.set(type, listener); },
             removeEventListener: (type: string) => { listeners.delete(type); },
@@ -33,6 +37,7 @@ function harness() {
     return {
         opening: createSampleOpening(deps), calls, tracks, listeners, before,
         setPicture: (next: typeof picture) => { picture = next; },
+        setTableReady: (next: boolean) => { tableReady = next; },
         later: (ms: number) => { now += ms; },
         press: (isTrusted: boolean) => listeners.get('pointerdown')?.({ isTrusted } as Event),
     };
@@ -130,10 +135,39 @@ test('the reference is set on its track; no peak near the frequency draws no har
     assert.equal(none.opening.pending(), false);
 });
 
+test('the table is sorted and the comparison opened only once the table settled on the folder (its stored session would overwrite them)', () => {
+    const h = harness();
+    h.opening.begin({ type: 'sample-opening', tracks: ['/s/fan-01.wav'], sortByValue: 'descending', compare: { basePath: '/s/fan-01.wav', comparedPath: '/s/fan-09.wav', operation: 'wandas.audio.welch' } });
+    h.tracks.set('/s/fan-01.wav', { id: 'a', channels: 1 });
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/fan-01.wav'], 'nothing is set in the table before its session came back');
+    assert.equal(h.opening.pending(), true);
+    h.setTableReady(true);
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'sort', 'compare /s/fan-01.wav /s/fan-09.wav wandas.audio.welch']);
+    assert.equal(h.opening.pending(), false);
+    h.opening.progress();
+    assert.equal(h.calls.length, 3, 'once');
+});
+
+test('the inspection opens on the fan its scores flag most, against a sound fan (its CSV\'s first column of numbers is the score)', () => {
+    const set = sampleSet('inspect');
+    const csv = new TextDecoder().decode(set.files().find(file => file.path === 'scores.csv')!.bytes).trim().split('\n');
+    assert.equal(csv[0].split(',').slice(1).find(column => column !== 'line' && column !== 'built'), 'score');
+    const scores = csv.slice(1).map(line => line.split(',')).map(([file, score]) => ({ file, score: Number(score) }));
+    const top = scores.reduce((best, row) => (row.score > best.score ? row : best));
+    const compare = set.opening!.compare!;
+    assert.equal(compare.compared, top.file, 'Fix: compare the fan with the highest score in SAMPLE_SETS (samples/sampleSet.ts)');
+    assert.ok(scores.find(row => row.file === compare.base)!.score < 0.2, 'the base is a fan the scores call sound');
+});
+
 test('each set\'s opening names only its own recordings, and the message a host sends from it reads as one', () => {
     for (const set of SAMPLE_SETS) {
         const names = new Set(set.files().map(file => file.path));
         const opening = set.opening;
+        for (const file of opening?.compare ? [opening.compare.base, opening.compare.compared] : []) {
+            assert.ok(names.has(file), `${set.id}: ${file} is not one of its recordings. Fix: name a file of the set in SAMPLE_SETS (samples/sampleSet.ts)`);
+        }
         for (const file of [...set.firstTracks, ...(opening?.reference ? [opening.reference] : []), ...(opening?.harmonics ? [opening.harmonics.file] : [])]) {
             assert.ok(names.has(file), `${set.id}: ${file} is not one of its recordings. Fix: name a file of the set in SAMPLE_SETS (samples/sampleSet.ts)`);
             assert.ok(set.firstTracks.includes(file), `${set.id}: ${file} must be one of its first tracks to be set as it opens`);
@@ -147,4 +181,6 @@ test('each set\'s opening names only its own recordings, and the message a host 
     assert.ok(Math.abs(runUp.harmonics!.nearHz - 498.7) < 1, String(runUp.harmonics!.nearHz));
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [1] }), false);
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [], cursorSeconds: Number.NaN }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [], compare: { basePath: '/a' } }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [], sortByValue: 'ascending' }), false);
 });

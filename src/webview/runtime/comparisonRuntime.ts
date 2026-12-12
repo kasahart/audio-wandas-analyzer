@@ -3601,6 +3601,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             renderOverlaySpectrum();
             return 'drawn';
         },
+        tableReady: () => entryScreen.loaded(),
+        sortByValue: () => entryScreen.setSort('value', true),
+        compare: (basePath, comparedPath, operation) => entryScreen.compareOn(basePath, comparedPath, operation),
         events: document,
         now: () => Date.now(),
     });
