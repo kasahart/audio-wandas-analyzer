@@ -616,16 +616,19 @@ def _paired_upstream_step(
     calibrated = resolve_calibration_profile(
         described.get("calibration"), source, source_peaks=cached.source_peaks, source_content_id=cached.content_id
     ).apply(source)
+    # The base runs its own Recipe up to the step: its steps before it may differ (its row's channel selection).
     theirs_recipe = described["recipe"]
     theirs_full = RecipePlan.from_dict(dict(theirs_recipe)).to_dict()
-    theirs_ids = {node["id"] for node in theirs_full["nodes"]}
+    theirs_by_id = {node["id"]: node for node in theirs_full["nodes"]}
+    if paired_at not in theirs_by_id:
+        raise InputError(f"The base recording's Recipe has no step {paired_at!r}")
+    theirs_before = str(theirs_by_id[paired_at]["inputs"][0])  # type: ignore[index]
     theirs_input = theirs_full["inputs"][0]["name"]
-    if before not in by_id:
-        theirs = calibrated
-    elif before in theirs_ids:
-        theirs = upstream_plan(theirs_recipe, before).apply({theirs_input: calibrated}).cache()
-    else:
-        raise InputError(f"The base recording's Recipe has no step {before!r}")
+    theirs = (
+        calibrated
+        if theirs_before not in theirs_by_id
+        else upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}).cache()
+    )
     short_base = (
         _length_s(theirs)
         if isinstance(theirs, wd.ChannelFrame) and isinstance(own, wd.ChannelFrame) and theirs.n_samples < own.n_samples

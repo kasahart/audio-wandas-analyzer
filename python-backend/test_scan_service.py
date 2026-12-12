@@ -940,6 +940,25 @@ def test_a_cross_channel_step_before_the_slice_pairs_the_two_whole_recordings(tm
         reference={**reference, "filePath": alike, "recipe": _with_channel(coherence, 0)},
     )
     assert itself["ok"] is True and 0.35 < np.median(_kept(itself["stage"]).values) < 0.65
+    # Each side through its own steps before the pair: a one-channel recording (no channel selection) against the
+    # base's ch2, and the base's channel row against a recording without one.
+    unrelated = np.random.default_rng(8).standard_normal(2 * RATE) * 0.1
+    other_base = _write(tmp_path / "other-base.wav", [noise[0], unrelated])
+    mono = _write(tmp_path / "mono.wav", [noise[0] + noise[1]])
+    against = {"filePath": other_base, "step": "node-c"}
+    # The base's ch2 is unrelated to the recording (near 0), its ch1 is half of it (about 0.5): each its own.
+    against_ch2 = _scan(
+        service, mono, recipe=coherence, stage="node-c", reference={**against, "recipe": _with_channel(coherence, 1)}
+    )
+    assert against_ch2["ok"] is True and np.median(_kept(against_ch2["stage"]).values) < 0.1
+    against_ch1 = _scan(
+        service, mono, recipe=coherence, stage="node-c", reference={**against, "recipe": _with_channel(coherence, 0)}
+    )
+    assert against_ch1["ok"] is True and 0.35 < np.median(_kept(against_ch1["stage"]).values) < 0.65
+    # A recording's channel row against a base without one (a one-channel file): its own channel, not its first.
+    plain_base = {"filePath": mono, "step": "node-c", "recipe": coherence}
+    from_ch1 = _scan(service, other_base, recipe=_with_channel(coherence, 1), stage="node-c", reference=plain_base)
+    assert from_ch1["ok"] is True and np.median(_kept(from_ch1["stage"]).values) < 0.1
     # A base at another rate is the base's failure, not the step's.
     slow = _write(tmp_path / "slow.wav", [noise[0][:RATE]], rate=RATE // 2)
     refused = _scan(service, alike, recipe=coherence, stage="node-c", reference={**reference, "filePath": slow})
