@@ -27,7 +27,7 @@ export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaSpecZoomOut' | 'ariaSpecZoomIn' | 'ariaSpecZoomReset' | 'btnSpecZoomReset'
     | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
     | 'hintSpectrumFft' | 'hintSpectrumOctave1' | 'hintSpectrumOctave3' | 'btnPeakMarks' | 'hintPeakMarks' | 'btnHarmonicsClear' | 'hintHarmonicsClear'
-    | 'pairSectionTitle' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl'> & SampleSetStrings & PanelCollapseStrings;
+    | 'pairSectionTitle' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'sampleNoteLabel' | 'sampleNoteClose'> & SampleSetStrings & PanelCollapseStrings;
 
 function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPaneStrings): string {
     const state = (bands: SpectrumBandsSetting) => (bands === selected ? ' is-active" aria-pressed="true"' : '" aria-pressed="false"');
@@ -52,6 +52,9 @@ function samplesHtml(strings: ResultsPaneStrings): string {
 
 export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStrings): string {
     return '<div id="toolbar" role="toolbar" aria-label="' + escapeHtml(strings.ariaToolbar) + '">' + parts.toolbarHtml + '</div>'
+        // What a sample set just opened shows, in one line (filled by the page when the host says which set it opened).
+        + '<div id="sample-note" role="status" hidden><span class="sample-note-label">' + escapeHtml(strings.sampleNoteLabel) + '</span><span class="sample-note-text"></span>'
+        + '<button type="button" class="sample-note-close" data-action="sample-note-close" aria-label="' + escapeHtml(strings.sampleNoteClose) + '"' + hintAttr(strings.sampleNoteClose) + '>✕</button></div>'
         + '<div id="tracks-wrapper">'
         + '  <div id="ruler-row"><div id="ruler-spacer"></div><div id="ruler-axis-spacer" style="width:' + parts.axisWidth + 'px;flex:none"></div><canvas id="ruler-canvas"' + hintAttr(strings.hintWheelGestures) + '></canvas></div>'
         + '  <div id="stacked-wrap">' + parts.tracksHtml + '</div>'

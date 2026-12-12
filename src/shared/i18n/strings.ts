@@ -98,6 +98,13 @@ export interface UiStrings {
     sampleRunUpTag: string; sampleRunUpTitle: string; sampleRunUpText: string;
     sampleShakerTag: string; sampleShakerTitle: string; sampleShakerText: string;
     sampleMonitorTag: string; sampleMonitorTitle: string; sampleMonitorText: string;
+    /**
+     * What a sample set the user just opened shows, in one line above the tracks (samples/sampleSet.ts opening): what to
+     * look at and which control set it. The maintenance set (nothing set as it opens) gives the order of what to try.
+     */
+    sampleStartLook: string; sampleInspectLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
+    /** The one-line note's label, and its ✕ (it goes until another sample set or folder, or a reload). */
+    sampleNoteLabel: string; sampleNoteClose: string;
     /** The folder the samples are listed under. */
     sampleFolderName: string;
     selectionEmptyHint: string;
@@ -1091,6 +1098,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
         sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
         sampleMonitorTag: 'Maintenance', sampleMonitorTitle: 'Change over months', sampleMonitorText: 'Four months of one fan and a calibrator, for Calibrate all and Trend (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa).',
+        sampleStartLook: 'In the spectrum below, only fan-whine has a sharp peak at 2.8 kHz: that is its whine. ▶ on a track plays it.',
+        sampleInspectLook: 'Sorted by score, highest first: fan-09. Compare overlays it on fan-01, a normal fan; the extra peak near 3.5 kHz is the fault.',
+        sampleRunUpLook: 'Slanted lines on the track rise with the speed. In the spectrum below (at 4.6 s), the lines marked 2×, 3×… are multiples of the 500 Hz peak (▼); click another ▼ to move them.',
+        sampleShakerLook: 'input.wav is the reference (◎). Below, beside the spectrum, the transfer function and coherence show two resonances (strong peaks): 800 Hz and 2.6 kHz.',
+        sampleMonitorLook: 'Run Calibrate all (calibrator-1kHz-94dB.wav is the 94 dB reference), then Trend: high-pitched noise rises from mid-September and drops after the bearing is replaced on 26 October.',
+        sampleNoteLabel: 'In this sample', sampleNoteClose: 'Close',
         sampleFolderName: 'samples',
         emptyNoTracks: 'Click ☐ on a row of the table to show its file here as a track; click ☑ to remove it',
         selectionEmptyHint: 'Open a folder to list every file here',
@@ -2068,6 +2081,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleRunUpTag: '開発', sampleRunUpTitle: '回転と共振', sampleRunUpText: '止まった状態から加速する歯車箱。回転に比例する音と共振を見ます。',
         sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
         sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
+        sampleStartLook: '下のスペクトルで、2.8 kHz に鋭い山があるのは fan-whine だけです (これが異音)。トラックの ▶ で聴き比べられます。',
+        sampleInspectLook: 'スコアの高い順に並べました (先頭は fan-09)。比較解析で正常な fan-01 と重ねています。3.5 kHz 付近の余分な山が異常です。',
+        sampleRunUpLook: 'トラックの斜めの線は回転とともに上がる音です。下のスペクトル (4.6 秒) の 2×, 3×… の線は 500 Hz の山 (▼) の倍数です。別の ▼ をクリックすると、線がそちらに移ります。',
+        sampleShakerLook: 'input.wav を参照 (◎) にしました。下のスペクトルの横、伝達関数とコヒーレンスに、強く響く 2 つの山 (800 Hz・2.6 kHz) が出ます。',
+        sampleMonitorLook: 'まず「まとめて校正」(calibrator-1kHz-94dB.wav が 94 dB の基準) を実行し、次に「推移」を開きます。高い音が 9 月中旬から増え、10 月 26 日の軸受交換で戻ります。',
+        sampleNoteLabel: 'ポイント', sampleNoteClose: '閉じる',
         sampleFolderName: 'サンプル',
         emptyNoTracks: '表の行の ☐ をクリックすると、そのファイルをここにトラックとして表示します。☑ をクリックで消えます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',

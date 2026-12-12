@@ -688,7 +688,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav', lastModified: SAMPLE_FILE_TIME }) }));
         openFolderFiles(root, found, csv && { name: csv.path.split('/').pop() ?? csv.path, text: new TextDecoder().decode(csv.bytes) });
         const opening = sampleOpeningMessage(set, path => `/sources/${root}/${path}`);
-        if (opening) emit({ ...opening, tracks: opening.tracks.filter(path => folder.has(path)) });
+        emit({ ...opening, tracks: opening.tracks.filter(path => folder.has(path)) });
     }
     /**
      * Chromium's folder input asks to "upload" the files although they never leave the page, so the

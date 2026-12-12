@@ -318,7 +318,8 @@ test('Open the samples asks which set, writes only that set into the picked fold
         const folder = join(parent, 'audio-analyzer-samples', 'monitor');
         assert.deepEqual(harness.state.openedTargets, [folder]);
         assert.deepEqual(harness.state.openedCsvs, [undefined], 'a set without a CSV attaches none');
-        assert.deepEqual(harness.state.openedOpenings, [undefined], 'the monitor\'s set shows nothing as it opens: calibrating is the thing to try');
+        // The monitor's set sets nothing as it opens (calibrating is the thing to try): its note says the order to try.
+        assert.deepEqual(harness.state.openedOpenings.map(opening => opening && { set: opening.set, tracks: opening.tracks }), [{ set: 'monitor', tracks: [] }]);
         assert.ok(existsSync(join(folder, 'calibrator-1kHz-94dB.wav')));
         assert.ok(readdirSync(folder).length > 50);
         assert.deepEqual(readdirSync(join(parent, 'audio-analyzer-samples')), ['monitor'], 'only the chosen set is written');

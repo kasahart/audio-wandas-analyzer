@@ -149,7 +149,7 @@ async function openSamples(controller: AudioTargetController): Promise<void> {
     const sampleOpening = sampleOpeningMessage(set, file => path.join(opened, file));
     await openTarget(controller, vscode.Uri.file(opened), defaultTargetOpenHost, {
         ...(csv ? { folderCsv: { name: path.basename(csv.path), text: new TextDecoder().decode(csv.bytes) } } : {}),
-        ...(sampleOpening ? { sampleOpening } : {}),
+        sampleOpening,
     });
     const next = sampleSetText(set.id, strings).text;
     // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.

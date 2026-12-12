@@ -14,6 +14,7 @@ function harness() {
     const listeners = new Map<string, (event: Event) => void>();
     let picture: 'drawn' | 'waiting' | 'none' = 'waiting';
     let tableReady = false;
+    let short = 0;
     let now = 0;
     /** Tracks still shown from before that the page no longer asks for (they leave when the host's answer comes). */
     const before: string[] = [];
@@ -33,17 +34,20 @@ function harness() {
             removeEventListener: (type: string) => { listeners.delete(type); },
         },
         now: () => now,
+        fellShort: () => { short += 1; },
     };
     return {
         opening: createSampleOpening(deps), calls, tracks, listeners, before,
         setPicture: (next: typeof picture) => { picture = next; },
         setTableReady: (next: boolean) => { tableReady = next; },
+        /** How many times it ended short of what it set out to show (the set's note then goes). */
+        short: () => short,
         later: (ms: number) => { now += ms; },
         press: (isTrusted: boolean) => listeners.get('pointerdown')?.({ isTrusted } as Event),
     };
 }
 
-const RUN_UP: SampleOpeningMessage = { type: 'sample-opening', tracks: ['/s/run-up.wav'], spectrum: true, cursorSeconds: 4.6, harmonics: { filePath: '/s/run-up.wav', nearHz: 500 } };
+const RUN_UP: SampleOpeningMessage = { type: 'sample-opening', set: 'run-up', tracks: ['/s/run-up.wav'], spectrum: true, cursorSeconds: 4.6, harmonics: { filePath: '/s/run-up.wav', nearHz: 500 } };
 
 test('the tracks are asked for at once; the view is set when their analyses are in, the harmonic lines when the picture at the cursor is', () => {
     const h = harness();
@@ -60,6 +64,7 @@ test('the tracks are asked for at once; the view is set when their analyses are 
     assert.deepEqual(h.calls.at(-1), 'harmonics t1 500 drawn');
     assert.equal(h.opening.pending(), false);
     assert.equal(h.listeners.size, 0, 'done, it stops listening for the user\'s input');
+    assert.equal(h.short(), 0, 'done: the set\'s note holds');
     h.opening.progress();
     assert.equal(h.calls.length, 4, 'once: nothing is set again after it is done');
 });
@@ -71,6 +76,7 @@ test('the user\'s own press ends what is left of an opening; the page\'s own eve
     assert.equal(h.opening.pending(), true);
     h.press(true);
     assert.equal(h.opening.pending(), false);
+    assert.equal(h.short(), 1, 'ended short: the set\'s note, which says what it shows, goes');
     h.tracks.set('/s/run-up.wav', { id: 't1', channels: 1 });
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/run-up.wav'], 'after the user\'s press, the view stays theirs');
@@ -78,11 +84,12 @@ test('the user\'s own press ends what is left of an opening; the page\'s own eve
 
 test('a failed track, another folder, or a minute without getting there leaves the view as it is', () => {
     const failed = harness();
-    failed.opening.begin({ type: 'sample-opening', tracks: ['/s/input.wav', '/s/response.wav'], spectrum: true, reference: '/s/input.wav' });
+    failed.opening.begin({ type: 'sample-opening', set: 'shaker', tracks: ['/s/input.wav', '/s/response.wav'], spectrum: true, reference: '/s/input.wav' });
     failed.tracks.set('/s/input.wav', { id: 'a', channels: 1 });
     failed.tracks.set('/s/response.wav', 'failed');
     failed.opening.progress();
     assert.equal(failed.opening.pending(), false);
+    assert.equal(failed.short(), 1, 'a failed track: the note goes');
     assert.deepEqual(failed.calls, ['show /s/input.wav,/s/response.wav']);
 
     const other = harness();
@@ -100,7 +107,16 @@ test('a failed track, another folder, or a minute without getting there leaves t
     slow.setPicture('drawn');
     slow.opening.progress();
     assert.deepEqual(slow.calls, ['show /s/run-up.wav', 'spectrum', 'cursor 4.6'], 'a picture that took over a minute must not change the view long after');
+    assert.equal(slow.short(), 1, 'a minute without the picture: the note goes');
     assert.equal(slow.opening.pending(), false);
+});
+
+test('a newer set taking the place of an opening on its way does not take the newer set\'s note off', () => {
+    const h = harness();
+    h.opening.begin(RUN_UP);
+    h.opening.begin({ type: 'sample-opening', set: 'shaker', tracks: ['/s/input.wav'], spectrum: true, reference: '/s/input.wav' });
+    assert.equal(h.short(), 0);
+    assert.equal(h.opening.pending(), true);
 });
 
 test('waiting for the tracks is not cut short (Python may still be loading on a first visit), and the tracks shown before must have left', () => {
@@ -119,7 +135,7 @@ test('waiting for the tracks is not cut short (Python may still be loading on a 
 
 test('the reference is set on its track; no peak near the frequency draws no harmonic lines and ends the opening', () => {
     const shaker = harness();
-    shaker.opening.begin({ type: 'sample-opening', tracks: ['/s/input.wav', '/s/response.wav'], spectrum: true, reference: '/s/input.wav' });
+    shaker.opening.begin({ type: 'sample-opening', set: 'shaker', tracks: ['/s/input.wav', '/s/response.wav'], spectrum: true, reference: '/s/input.wav' });
     shaker.tracks.set('/s/input.wav', { id: 'a', channels: 1 });
     shaker.tracks.set('/s/response.wav', { id: 'b', channels: 1 });
     shaker.opening.progress();
@@ -133,11 +149,13 @@ test('the reference is set on its track; no peak near the frequency draws no har
     none.setPicture('none');
     none.opening.progress();
     assert.equal(none.opening.pending(), false);
+    assert.equal(none.short(), 1, 'no harmonic lines drawn: the note that names them goes');
+    assert.equal(shaker.short(), 0, 'the shaker set is done once its reference is set');
 });
 
 test('the table is sorted and the comparison opened only once the table settled on the folder (its stored session would overwrite them)', () => {
     const h = harness();
-    h.opening.begin({ type: 'sample-opening', tracks: ['/s/fan-01.wav'], sortByValue: 'descending', compare: { basePath: '/s/fan-01.wav', comparedPath: '/s/fan-09.wav', operation: 'wandas.audio.welch' } });
+    h.opening.begin({ type: 'sample-opening', set: 'inspect', tracks: ['/s/fan-01.wav'], sortByValue: 'descending', compare: { basePath: '/s/fan-01.wav', comparedPath: '/s/fan-09.wav', operation: 'wandas.audio.welch' } });
     h.tracks.set('/s/fan-01.wav', { id: 'a', channels: 1 });
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/fan-01.wav'], 'nothing is set in the table before its session came back');
@@ -146,6 +164,7 @@ test('the table is sorted and the comparison opened only once the table settled 
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'sort', 'compare /s/fan-01.wav /s/fan-09.wav wandas.audio.welch']);
     assert.equal(h.opening.pending(), false);
+    assert.equal(h.short(), 0);
     h.opening.progress();
     assert.equal(h.calls.length, 3, 'once');
 });
@@ -173,14 +192,15 @@ test('each set\'s opening names only its own recordings, and the message a host 
             assert.ok(set.firstTracks.includes(file), `${set.id}: ${file} must be one of its first tracks to be set as it opens`);
         }
         const message = sampleOpeningMessage(set, file => `/x/${file}`);
-        assert.equal(message === undefined, !set.firstTracks.length && !opening, set.id);
-        if (message) assert.ok(isSampleOpeningMessage(message), set.id);
+        assert.equal(message.set, set.id);
+        assert.ok(isSampleOpeningMessage(message), set.id);
     }
     // The run-up opens its harmonic lines on the gear's first order at the cursor (23 teeth at about 21.7 turns a second there).
     const runUp = sampleSet('run-up').opening!;
     assert.ok(Math.abs(runUp.harmonics!.nearHz - 498.7) < 1, String(runUp.harmonics!.nearHz));
-    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [1] }), false);
-    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [], cursorSeconds: Number.NaN }), false);
-    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [], compare: { basePath: '/a' } }), false);
-    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', tracks: [], sortByValue: 'ascending' }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [1] }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'other', tracks: [] }), false, 'a set the page has no words for');
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], cursorSeconds: Number.NaN }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], compare: { basePath: '/a' } }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], sortByValue: 'ascending' }), false);
 });

@@ -38,6 +38,11 @@ export interface SampleOpeningDeps {
     compare(basePath: string, comparedPath: string, operation: string): void;
     /** Where the user's own input is listened for. */
     events: Pick<Document, 'addEventListener' | 'removeEventListener'>;
+    /**
+     * The opening ended before showing all it set out to (the user's input, a failed track, no peak near, a minute,
+     * another folder): the set's note, which says what it shows, no longer holds.
+     */
+    fellShort?(): void;
     now(): number;
 }
 
@@ -75,11 +80,15 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
         const track = deps.track(filePath);
         return track && track !== 'failed' && track.channels > 0 ? track.id : undefined;
     }
-    function cancel(): void {
+    /** Ends the opening: `done` when it showed all it set out to, else the set's note no longer holds. */
+    function end(done: boolean): void {
         if (!opening) return;
         opening = null;
         listen(false);
+        if (!done) deps.fellShort?.();
     }
+    const cancel = (): void => end(false);
+    const finish = (): void => end(true);
     function progress(): void {
         if (!opening) return;
         const { message } = opening;
@@ -104,20 +113,24 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
                 if (message.sortByValue) deps.sortByValue();
                 if (message.compare) deps.compare(message.compare.basePath, message.compare.comparedPath, message.compare.operation);
             }
-            if (!message.harmonics) { cancel(); return; }
+            if (!message.harmonics) { finish(); return; }
             opening.step = 'harmonics';
         }
         const harmonics = message.harmonics;
         const trackId = harmonics ? idOf(harmonics.filePath) : undefined;
         if (!harmonics || trackId === undefined) { cancel(); return; }
-        if (deps.harmonicsNear(trackId, harmonics.nearHz) !== 'waiting') cancel();
+        const drawn = deps.harmonicsNear(trackId, harmonics.nearHz);
+        if (drawn === 'drawn') finish();
+        else if (drawn === 'none') cancel();
     }
     return {
         begin(message) {
-            cancel();
+            // A newer opening takes the place of one on its way: the page shows the newer set's note itself.
+            if (opening) { opening = null; listen(false); }
             opening = { message, step: 'tracks', since: deps.now() };
             listen(true);
-            deps.showFiles(message.tracks);
+            // A set with no first tracks (the maintenance set: calibrating comes first) leaves the tracks as they are.
+            if (message.tracks.length) deps.showFiles(message.tracks);
             progress();
         },
         progress,

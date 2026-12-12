@@ -1,4 +1,4 @@
-import type { SampleSet } from './sampleSet';
+import { SAMPLE_SET_IDS, type SampleSet, type SampleSetId } from './sampleSet';
 
 /**
  * What a host tells the page once the user opened a sample set from the samples' choice: the tracks to show and what
@@ -7,6 +7,8 @@ import type { SampleSet } from './sampleSet';
  */
 export interface SampleOpeningMessage {
     type: 'sample-opening';
+    /** The set opened: the page says in one line what it shows (sampleSetText look). */
+    set: SampleSetId;
     tracks: string[];
     spectrum?: true;
     cursorSeconds?: number;
@@ -16,12 +18,12 @@ export interface SampleOpeningMessage {
     compare?: { basePath: string; comparedPath: string; operation: string };
 }
 
-/** The message for `set`, its files' names turned into paths by `pathOf`; none for a set that shows nothing as it opens. */
-export function sampleOpeningMessage(set: SampleSet, pathOf: (file: string) => string): SampleOpeningMessage | undefined {
+/** The message for `set`, its files' names turned into paths by `pathOf` (every set has one: its note at least). */
+export function sampleOpeningMessage(set: SampleSet, pathOf: (file: string) => string): SampleOpeningMessage {
     const opening = set.opening;
-    if (!set.firstTracks.length && !opening) return undefined;
     return {
         type: 'sample-opening',
+        set: set.id,
         tracks: set.firstTracks.map(pathOf),
         ...(opening?.spectrum ? { spectrum: true as const } : {}),
         ...(opening?.cursorSeconds !== undefined ? { cursorSeconds: opening.cursorSeconds } : {}),
@@ -40,6 +42,7 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
     const compare = message.compare as Record<string, unknown> | undefined;
     const finite = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x);
     return message.type === 'sample-opening'
+        && (SAMPLE_SET_IDS as readonly unknown[]).includes(message.set)
         && Array.isArray(message.tracks) && message.tracks.every(track => typeof track === 'string')
         && (message.spectrum === undefined || message.spectrum === true)
         && (message.cursorSeconds === undefined || finite(message.cursorSeconds))
