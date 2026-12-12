@@ -481,12 +481,24 @@ def scan_cached(
         return _stage_result(described, shown, _length_s(picked), data_key)
     if stage not in known:
         raise InputError(f"The Recipe has no step {stage!r}")
+    # A step paired with the base slot's recording before the slice: the pair is made over both whole files there.
+    paired_upstream = reference is not None and reference[1]["step"] in plans["upstream"]
+    if paired_upstream and stage not in plans["upstream"]:
+        raise InputError("A step paired with the base recording before the time slice gives no time signal to slice")
     if stage in plans["upstream"]:
         # A step before the slice runs over the whole file; nothing after it is needed.
+        paired_here = paired_upstream and reference is not None and _on_path(recipe, stage, reference[1]["step"])
         try:
-            upstream = _upstream_step(recipe, stage, input_name, picked)
-            return _stage_result(described, upstream, _length_s(picked), data_key)
+            upstream = (
+                _paired_upstream_step(recipe, stage, input_name, picked, reference)
+                if paired_here and reference is not None
+                else _upstream_step(recipe, stage, input_name, picked)
+            )
+            return _stage_result(described, upstream, _length_s(picked), data_key, vs_base=paired_here)
         except Exception as error:  # noqa: BLE001 - a step that fails on this file is named, whatever it raised.
+            if paired_here and isinstance(error, InputError):
+                # The base's own failures (another rate, shorter than the pair needs) are not this recording's step.
+                raise
             raise StepFailure(stage, error) from error
     try:
         result = plans["region"].apply({input_name: picked})
@@ -559,6 +571,87 @@ def scan_cached(
         if isinstance(current, wd.ChannelFrame):
             timed = current
     raise InputError(f"The Recipe has no step {stage!r}")
+
+
+def _on_path(recipe: Mapping[str, object], stage: str, step: str) -> bool:
+    """Whether `step` is `stage` or one of the steps `stage` is computed from (along each node's first input)."""
+    by_id = {node["id"]: node for node in RecipePlan.from_dict(dict(recipe)).to_dict()["nodes"]}
+    node_id: object = stage
+    while node_id in by_id:
+        if node_id == step:
+            return True
+        node_id = by_id[node_id]["inputs"][0]  # type: ignore[index]
+    return False
+
+
+def _paired_upstream_step(
+    recipe: Mapping[str, object],
+    stage: str,
+    input_name: str,
+    picked: wd.ChannelFrame,
+    reference: tuple[CachedAnalysis, ScanReference],
+) -> Any:
+    """A step before the slice that is paired with the base slot's recording, over both whole files: each recording
+    through its own Recipe up to the paired step, the pair made there (the base first, as after the slice), the step
+    and its pair (the recording over the base), then the steps after it up to `stage`. Where the base is the shorter
+    recording and a step fails, the failure is the base's (an InputError), as after the slice."""
+    cached, described = reference
+    paired_at = described["step"]
+    full = RecipePlan.from_dict(dict(recipe)).to_dict()
+    by_id = {node["id"]: node for node in full["nodes"]}
+    path: list[Mapping[str, object]] = []
+    node_id: object = stage
+    while node_id in by_id:
+        path.insert(0, by_id[node_id])
+        node_id = by_id[node_id]["inputs"][0]  # type: ignore[index]
+    at = next(index for index, node in enumerate(path) if node["id"] == paired_at)
+    before = str(path[at]["inputs"][0])  # type: ignore[index]
+    own = picked if before not in by_id else upstream_plan(recipe, before).apply({input_name: picked}).cache()
+    source = cached.frame
+    if float(source.sampling_rate) != float(picked.sampling_rate):
+        raise InputError(
+            f"The base recording is at {source.sampling_rate:g} Hz and this one at {picked.sampling_rate:g} Hz:"
+            " they cannot be paired"
+        )
+    calibrated = resolve_calibration_profile(
+        described.get("calibration"), source, source_peaks=cached.source_peaks, source_content_id=cached.content_id
+    ).apply(source)
+    # The base runs its own Recipe up to the step: its steps before it may differ (its row's channel selection).
+    theirs_recipe = described["recipe"]
+    theirs_full = RecipePlan.from_dict(dict(theirs_recipe)).to_dict()
+    theirs_by_id = {node["id"]: node for node in theirs_full["nodes"]}
+    if paired_at not in theirs_by_id:
+        raise InputError(f"The base recording's Recipe has no step {paired_at!r}")
+    theirs_before = str(theirs_by_id[paired_at]["inputs"][0])  # type: ignore[index]
+    theirs_input = theirs_full["inputs"][0]["name"]
+    try:
+        theirs = (
+            calibrated
+            if theirs_before not in theirs_by_id
+            else upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}).cache()
+        )
+    except Exception as error:  # noqa: BLE001 - the base's own steps failed: the base's, not this recording's step.
+        raise InputError(f"The base recording fails before it is paired: {wandas_cause(error)}") from error
+    short_base = (
+        _length_s(theirs)
+        if isinstance(theirs, wd.ChannelFrame) and isinstance(own, wd.ChannelFrame) and theirs.n_samples < own.n_samples
+        else None
+    )
+    csd = str(path[at]["operation"]).endswith(".csd")
+
+    current: Any = _paired(theirs, own)
+    try:
+        for node in path[at:]:
+            current = apply_step(_single_node_plan(node, input_name), current)
+            if node["id"] == paired_at and not csd:
+                if not isinstance(current, PairwiseFrame):
+                    raise TypeError(f"{paired_at} gives a {type(current).__name__}, not a cross-channel Frame")
+                current = current.select_pair(1, 0).cache()
+    except Exception as error:  # noqa: BLE001 - as after the slice: a pair as short as the base is the base's failure.
+        if short_base is not None:
+            raise InputError(f"The base recording gives only {short_base:.2f} s of this recording: {error}") from error
+        raise
+    return current
 
 
 def _reference_status(reference: tuple[CachedAnalysis, ScanReference]) -> CalibrationStatus:

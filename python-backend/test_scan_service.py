@@ -903,6 +903,90 @@ def test_a_cross_channel_step_pairs_the_scanned_recording_with_the_reference_rec
     assert 0.35 < np.median(_kept(through).values) < 0.65
 
 
+def test_a_cross_channel_step_before_the_slice_pairs_the_two_whole_recordings(tmp_path: Path) -> None:
+    # The step bar's + right after Input puts the step before the region's slice: it runs over the whole files, so
+    # the pair is made there too, or the recording would be paired with nothing and draw nothing.
+    service = AnalysisService(AnalysisEngine())
+    noise = np.random.default_rng(7).standard_normal((2, 2 * RATE)) * 0.1
+    base = _write(tmp_path / "base.wav", [noise[0], noise[1]])
+    alike = _write(tmp_path / "alike.wav", [noise[1], noise[0] + noise[1]])
+    coherence = json.loads(json.dumps(ENTRY_RECIPE))
+    coherence["nodes"][0]["inputs"] = ["node-c"]
+    coherence["nodes"].insert(
+        0,
+        {
+            "id": "node-c",
+            "operation": "wandas.audio.coherence",
+            "version": 2,
+            "inputs": ["input-0"],
+            "params": {"$type": "map", "entries": []},
+        },
+    )
+    # Each side as its own channel row: the base's ch1, the recording's ch2 (the webview's withChannel).
+    reference = {"filePath": base, "step": "node-c", "recipe": _with_channel(coherence, 0)}
+    paired = _scan(service, alike, recipe=_with_channel(coherence, 1), stage="node-c", reference=reference)
+    assert paired["ok"] is True, paired
+    assert paired["stage"]["pair"] == {"output": 2, "input": 1, "base": True}
+    # wandas' own coherence of the base's ch1 and the recording's ch2, over the whole files (as written, in float32).
+    written = np.stack([noise[0], noise[0] + noise[1]]).astype(np.float32)
+    expected = np.asarray(wd.from_numpy(written, sampling_rate=RATE).coherence().select_pair(1, 0).data)
+    np.testing.assert_allclose(_kept(paired["stage"]).values.ravel(), expected.ravel(), rtol=1e-9, atol=1e-12)
+    # The same recording as its own base (its two channels in two slots) pairs its channels.
+    itself = _scan(
+        service,
+        alike,
+        recipe=_with_channel(coherence, 1),
+        stage="node-c",
+        reference={**reference, "filePath": alike, "recipe": _with_channel(coherence, 0)},
+    )
+    assert itself["ok"] is True and 0.35 < np.median(_kept(itself["stage"]).values) < 0.65
+    # Each side through its own steps before the pair: a one-channel recording (no channel selection) against the
+    # base's ch2, and the base's channel row against a recording without one.
+    unrelated = np.random.default_rng(8).standard_normal(2 * RATE) * 0.1
+    other_base = _write(tmp_path / "other-base.wav", [noise[0], unrelated])
+    mono = _write(tmp_path / "mono.wav", [noise[0] + noise[1]])
+    against = {"filePath": other_base, "step": "node-c"}
+    # The base's ch2 is unrelated to the recording (near 0), its ch1 is half of it (about 0.5): each its own.
+    against_ch2 = _scan(
+        service, mono, recipe=coherence, stage="node-c", reference={**against, "recipe": _with_channel(coherence, 1)}
+    )
+    assert against_ch2["ok"] is True and np.median(_kept(against_ch2["stage"]).values) < 0.1
+    against_ch1 = _scan(
+        service, mono, recipe=coherence, stage="node-c", reference={**against, "recipe": _with_channel(coherence, 0)}
+    )
+    assert against_ch1["ok"] is True and 0.35 < np.median(_kept(against_ch1["stage"]).values) < 0.65
+    # A recording's channel row against a base without one (a one-channel file): its own channel, not its first.
+    plain_base = {"filePath": mono, "step": "node-c", "recipe": coherence}
+    from_ch1 = _scan(service, other_base, recipe=_with_channel(coherence, 1), stage="node-c", reference=plain_base)
+    assert from_ch1["ok"] is True and np.median(_kept(from_ch1["stage"]).values) < 0.1
+    # A base too short for its own steps before the pair (the highpass's padding) is the base's failure, not the step's.
+    highpassed = json.loads(json.dumps(coherence))
+    highpassed["nodes"].insert(
+        0,
+        {
+            "id": "node-h",
+            "operation": "wandas.audio.highpass_filter",
+            "version": 2,
+            "inputs": ["input-0"],
+            "params": {"$type": "map", "entries": [["cutoff", 20.0]]},
+        },
+    )
+    highpassed["nodes"][1]["inputs"] = ["node-h"]
+    tiny = _write(tmp_path / "tiny.wav", [noise[0][:10]])
+    refused = _scan(
+        service,
+        alike,
+        recipe=highpassed,
+        stage="node-c",
+        reference={**reference, "filePath": tiny, "recipe": highpassed},
+    )
+    assert refused["ok"] is False and "failedStep" not in refused and "base recording" in refused["reason"], refused
+    # A base at another rate is the base's failure, not the step's.
+    slow = _write(tmp_path / "slow.wav", [noise[0][:RATE]], rate=RATE // 2)
+    refused = _scan(service, alike, recipe=coherence, stage="node-c", reference={**reference, "filePath": slow})
+    assert refused["ok"] is False and "failedStep" not in refused
+
+
 def test_overlapping_scans_leave_the_dask_scheduler_as_it_was() -> None:
     import threading
 
