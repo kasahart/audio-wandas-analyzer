@@ -26,7 +26,7 @@ function page() {
 const slots = ['base.wav', 'one.wav', null, null];
 const role = (path: string): number | undefined => { const at = slots.indexOf(path); return at >= 0 ? at : undefined; };
 const named = (path: string, slot: number | undefined) => ({ label: `${slot ?? '·'} · ${path}` });
-const track = (filePath: string): StageTrack => ({ filePath, color: '#888' });
+const track = (filePath: string): StageTrack => ({ key: filePath, filePath, color: '#888' });
 
 test('the mode\'s parts are found once; a part missing from its markup is an error, not a null', () => {
     const { dom_ } = page();

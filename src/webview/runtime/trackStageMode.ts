@@ -13,6 +13,7 @@
  * Each recording's scan (stageSource.ts) describes the step's result (stage_view.py `describe`: its Frame, kind,
  * axes, events, level identity) and names the key of its kept answer (`data`), with no drawn point.
  */
+import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { secondsSpanText } from '../shell/numberText';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { CompareScanMessage } from '../../shared/analysis/entryScan';
@@ -20,11 +21,11 @@ import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import type { StageView } from '../../shared/protocol/backendProtocol';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
 import type { ReportFigure } from './compareReport';
-import { brokenStep, recipeChain, recipeKey, recipeSteps, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
+import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
 import { eventsKey, excludedOf, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
-import { createStageSource, type StageSpec } from './stageSource';
+import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from './pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, enterStageState, holdStageSpec, initialStageState, liveRegion as liveRegionOf, openStageState, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { colorOf, emptyStageText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from './trackStagePainter';
@@ -240,7 +241,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** The part of the files compared: the region chip's, unless it is bypassed. */
     const liveRegion = (): EntryRegion | null => liveRegionOf(deps.recipe()?.recipe, state.regionSet);
     const basis = (filePath: string): string => deps.basis?.(filePath) ?? '';
-    const source = createStageSource('track-stage', message => deps.post(message), () => deps.rerender(), basis);
+    // The comparison's lines are row keys (#1027): its pictures are asked of their files, each line's channel being in
+    // its spec's Recipe (the head get_channel), so two lines of one file are two asks and never share a picture.
+    const source = linesOnFiles(createStageSource('track-stage', message => deps.post(message), () => deps.rerender(), basis));
     const stepBar = createStepBar({
         document, strings, mode: 'compare',
         onChange: recipe => deps.recipeChanged(recipe),
@@ -433,7 +436,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         deps.play(path, { start, end: start + marks.trigger.duration });
     });
     /** The compared file: the slot held or tapped, else the first slot among the tracks. */
-    const comparedPath = (tracks: readonly StageTrack[]): string | null => comparedPathOf(deps.slots(), tracks.map(track => track.filePath), state.held, state.compared);
+    const comparedPath = (tracks: readonly StageTrack[]): string | null => comparedPathOf(deps.slots(), tracks.map(track => track.key), state.held, state.compared);
     // The comparison's keys (COMPARE_KEYS): 1–3 tap = compare that slot, hold = compare it until released; B switches
     // the base between the slot-0 file and the group median; + / − / 0 zoom as on the lanes; D fixes the difference
     // as a row of the entry table; Esc goes back to the entry table.
@@ -490,8 +493,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return true;
         },
     });
-    function role(filePath: string): number | undefined {
-        const at = deps.slots().indexOf(filePath);
+    /** A line's slot: the slot that holds its row (#1027; a file of one channel's row is its path). */
+    function role(line: string): number | undefined {
+        const at = deps.slots().indexOf(line);
         return at >= 0 ? at : undefined;
     }
     function chosen(): string | null {
@@ -506,12 +510,14 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** The channel each file was last drawn as, and the trigger whose events are on show, whose events a click leaves out. */
     let channelOf = (_path: string): number | null => null;
     let shownTrigger: string | null = null;
+    /** The channel pair the step on show is of ("ch2 / ch1"), where the chain picks one of a recording's own; else null. */
+    let shownPair: string | null = null;
     /** A click on an event's line: that event of that recording left out of the steps after the trigger, or put back (↶ too). */
     // The events' trigger and channel are taken when the line is clicked; the edit is returned for the click to make,
     // and it returns how to take it back as if never made (a double click's second press, R13).
     function toggleEvent(event: { id: number; source: string; out: boolean }): (() => (() => void) | undefined) | undefined {
         if (!shownTrigger) return undefined;
-        const key = eventsKey(shownTrigger, event.source, channelOf(event.source));
+        const key = eventsKey(shownTrigger, fileOfKey(event.source), channelOf(event.source));
         return () => {
             const editor = deps.recipe()?.recipe;
             if (!editor) return undefined;
@@ -527,11 +533,14 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** The legend's markup as last written. */
     let legendWritten = '';
     function playable(path: string): Pick<LegendItem, 'path' | 'playing'> {
-        return deps.play ? { path, playing: deps.playing?.() === path } : {};
+        // A line plays its file (every channel of it).
+        return deps.play ? { path: fileOfKey(path), playing: deps.playing?.() === fileOfKey(path) } : {};
     }
     /** A file in the legend: its role, name and channel, its value on show, ✎ with its memo. */
     function named(path: string, slot: number | undefined): Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml'> {
-        const info = deps.rowInfo?.(path) ?? { label: baseName(path), value: '', memo: '' };
+        const row = deps.rowInfo?.(path) ?? { label: baseName(fileOfKey(path)), value: '', memo: '' };
+        // A step of one recording's channel pair is of that pair, not of the row's channel: "stereo.wav ch2 / ch1" (#1027).
+        const info = shownPair ? { ...row, label: `${row.label.replace(/ ch\d+$/, '')} ${shownPair}` } : row;
         const chipHtml = deps.roleChip?.(path);
         // With its role chip in front, the label is the file's name alone.
         return { label: chipHtml ? info.label : `${slot ?? '·'} · ${info.label}`, ...(info.value ? { value: info.value } : {}), ...(info.memo ? { memo: info.memo } : {}), ...(chipHtml ? { chipHtml } : {}) };
@@ -584,7 +593,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             say(cannot ? `${strings.stepCannotShow.replace('{why}', invalidReason(cannot, strings, steps))}${movable ? ` — ${strings.stepCannotShowFix}` : ''}` : strings.stageNeedBaseFile);
             return;
         }
-        const tracks = referencePath ? allTracks.filter(track => track.filePath !== referencePath) : allTracks;
+        const tracks = referencePath ? allTracks.filter(track => track.key !== referencePath) : allTracks;
         // The compared file (the slot tapped or held); its base: slot 0, or the others of its condition (0 switches).
         const comparePath = comparedPath(tracks);
         // A pair's step (a transfer function, a cross spectrum) is counted by its pictures' own identity, the pair's
@@ -603,7 +612,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             const own = plain(ch);
             const theirs = referencePath ? plain(channelFor(referencePath)).message.recipe : undefined;
             if (!referencePath || !slotStep || !theirs || !recipeChain(theirs).some(node => node.id === slotStep.id)) return own;
-            return { key: `${own.key}|vs|${referencePath}|${recipeKey(theirs)}`, message: { ...own.message, reference: { filePath: referencePath, step: slotStep.id, recipe: theirs } } };
+            return { key: `${own.key}|vs|${referencePath}|${recipeKey(theirs)}`, message: { ...own.message, reference: { filePath: fileOfKey(referencePath), step: slotStep.id, recipe: theirs } } };
         };
         // A step after a trigger that takes its events together runs without the ones left out of each recording's
         // (wandas.segments.drop after that trigger): the files are asked for by their channel and those events. The
@@ -612,7 +621,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const eventsShown = /Segments$/.test(steps[shownIndex]?.output ?? '');
         const viewTrigger = eventsShown ? triggersHere.at(-1)?.id : undefined;
         const dropping = triggersHere.filter(step => step.id !== viewTrigger).map(step => step.id);
-        const dropsOf = (path: string): EventDrop[] => dropping.map(trigger => ({ trigger, ids: excludedOf(recipe.recipe, eventsKey(trigger, path, channelFor(path))) }));
+        const dropsOf = (path: string): EventDrop[] => dropping.map(trigger => ({ trigger, ids: excludedOf(recipe.recipe, eventsKey(trigger, fileOfKey(path), channelFor(path))) }));
         const dropsKey = (drops: readonly EventDrop[]): string => drops.filter(drop => drop.ids.length).map(drop => `${drop.trigger}:${drop.ids.join(',')}`).join(';');
         const groupOf = (path: string): string => `${channelFor(path) ?? '*'}|${dropsKey(dropsOf(path))}`;
         const specFor = (path: string): StageSpec => {
@@ -620,13 +629,18 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             const drops = dropsOf(path);
             const reference = own.message.reference;
             // Paired with the base slot's recording later on: both Recipes have the drops (each its own events).
-            const theirs = reference ? dropsOf(reference.filePath) : [];
+            const theirs = reference && referencePath ? dropsOf(referencePath) : [];
             const run = own.message.recipe;
             if (!run || (!dropsKey(drops) && !dropsKey(theirs))) return own;
             const paired = reference ? { reference: { ...reference, recipe: withDroppedEvents(reference.recipe, theirs, true) } } : {};
             return { key: `${own.key}|drop|${dropsKey(drops)}|${dropsKey(theirs)}`, message: { ...own.message, recipe: withDroppedEvents(run, drops, !!reference), ...paired } };
         };
         shownTrigger = viewTrigger ?? null;
+        // A pair of the recording's own channels (select_pair, at or before the step on show): the legend names it.
+        const pairStep = steps.slice(0, shownIndex + 1).filter(step => step.operation === SELECT_PAIR && !step.bypassed && step.invalid === undefined).at(-1);
+        const pairChannel = (value: RecipeStep['params'][string] | undefined): string => (typeof value === 'number' ? String(value < 0 ? value : value + 1) : String(value ?? ''));
+        // Written without spaces ("ch2/ch1"): a readout's parts are set apart by " / ".
+        shownPair = pairStep ? `ch${pairChannel(pairStep.params['output'])}/ch${pairChannel(pairStep.params['input'])}` : null;
         // The spectrum overlay on the new path (its step a spectrum, overlaid, nothing held: as `onFigure` below decides
         // it once a picture is in): its base group is declared whole, every recording with its key, state and version,
         // and the figure service alone leaves one out, by the step's own answers, and counts it with why (計算ア,
@@ -637,7 +651,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // compared are declared too, not asked for (no picture of that channel can be had): every key of the group
         // carries the channel it is compared as and its file's channel count, and the service counts them no-channel.
         // Whether the step is one: by a picture of it already in (any recording's on screen), else by its Frame.
-        const early = tracks.map(track => source.view(specFor(track.filePath), track.filePath)).find((view): view is StageView => !!view);
+        const early = tracks.map(track => source.view(specFor(track.key), track.key)).find((view): view is StageView => !!view);
         const figureStage = state.overlaid && (early ? figureLines(early) : FIGURE_FRAMES.has((id === INPUT_STAGE ? INPUT_FRAME : steps.find(step => step.id === id)?.output) ?? ''));
         const relevel = pairStage || figureStage
             ? tableLeft.filter(item => item.reason === 'other-reference' || item.reason === 'other-axis' || (figureStage && item.reason === 'other-channels')).map(item => item.path)
@@ -650,7 +664,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const cost = deps.cost?.(allBase) ?? { seconds: 0, ms: allBase.length * 150 };
         const gated = (allBase.length > LARGE_BASE || cost.seconds > LARGE_BASE_S) && !(gateKey !== null && state.baseAllowed.has(gateKey));
         const allowed = gated ? [] : allBase;
-        const files = [...new Set([...tracks.map(track => track.filePath), ...allowed])];
+        const files = [...new Set([...tracks.map(track => track.key), ...allowed])];
         const byChannel = new Map<string, { spec: StageSpec; ch: number | null; paths: string[] }>();
         for (const path of files) {
             const group = byChannel.get(groupOf(path)) ?? { spec: specFor(path), ch: channelFor(path), paths: [] };
@@ -659,7 +673,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         }
         root.classList.toggle('is-step-held', !!held_);
         root.dataset.held = held_ && heldStep ? heldStep.id : '';
-        root.dataset.channels = files.map(path => `${baseName(path)}:${channelFor(path) ?? '*'}`).join(',');
+        root.dataset.channels = files.map(path => `${baseName(fileOfKey(path))}:${channelFor(path) ?? '*'}`).join(',');
         // The pictures share one request: asked for one after another, the tracks on screen before a base group's
         // recordings and the whole pictures before the zoom's detail, the region's metrics before the base group's
         // detail. No spec supersedes another on every repaint, which would leave both unfinished.
@@ -674,7 +688,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             if (lacking && !asking) asking = source.ensure(wanted, paths);
             return lacking;
         };
-        const onScreen = new Set(tracks.map(track => track.filePath));
+        const onScreen = new Set(tracks.map(track => track.key));
         const ownOf = (paths: readonly string[]): string[] => paths.filter(path => onScreen.has(path));
         const waiting = [...byChannel.values()].some(({ spec: wanted, paths }) => lacks(wanted, paths));
         for (const { spec: wanted, paths } of byChannel.values()) want(wanted, ownOf(paths));
@@ -697,14 +711,14 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Each level axis names the reference of the channels drawn, as their step's scan read them: a file
         // calibrated on one channel only reads that channel's calibration when it is the one drawn.
         for (const track of tracks) {
-            const scanned = source.result(specFor(track.filePath), track.filePath);
+            const scanned = source.result(specFor(track.key), track.key);
             if (scanned?.ok && scanned.input) track.input = scanned.input;
             // The picture's own values are what its axis is grouped and named by (a gain: its pair's unit ratio, R1).
-            track.input = pictureLevelOf(coarse(track.filePath), track.input);
+            track.input = pictureLevelOf(coarse(track.key), track.input);
         }
         // The tracks' first, else a base recording's (a group base whose only track is a compared recording that
         // failed for good: its base is still drawn, of the step's kind).
-        const picture = [...tracks.map(track => track.filePath), ...files].map(path => coarse(path)).find((view): view is StageView => !!view) ?? null;
+        const picture = [...tracks.map(track => track.key), ...files].map(path => coarse(path)).find((view): view is StageView => !!view) ?? null;
         // Before any picture is in, the step's Frame says whether it is an image: the comparison is shown at once,
         // computing, rather than the lanes until the first file is in.
         const frameShown = id === INPUT_STAGE ? INPUT_FRAME : steps.find(step => step.id === id)?.output;
@@ -735,7 +749,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // trigger, once some recording's events are in (the tracks stay under them, marked).
         // Overlaid, the base's recordings too: a group base whose only track is a compared recording that failed for
         // good still draws its events (its median). In lanes only the recordings on screen are drawn.
-        const shownEventPaths = [...new Set([...(comparePath ? [comparePath] : []), ...tracks.map(track => track.filePath)])];
+        const shownEventPaths = [...new Set([...(comparePath ? [comparePath] : []), ...tracks.map(track => track.key)])];
         const eventPaths = [...new Set([...shownEventPaths, ...allowed])];
         const eventsOnFigure = overlay && !!picture?.events && eventPaths.some(path => !!source.view(specFor(path), path)?.events?.length);
         // Not overlaid (「One lane per track」): the same lines, sounds and events, a lane a recording on
@@ -763,12 +777,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // backend, the heading's n and the legend's words are all of this one set; a recording still on its way is
         // pending in it, and no median is asked until none is. A level is the step's own scan's, never a guess.
         // A recording's levels are those of the version its picture is of: the picture's own scan, else its track.
-        const levelPaths = [...new Set([...allTracks.map(track => track.filePath), ...allowed, ...(comparePath ? [comparePath] : [])])];
+        const levelPaths = [...new Set([...allTracks.map(track => track.key), ...allowed, ...(comparePath ? [comparePath] : [])])];
         const levels = levelPaths.map((path): LevelInput | undefined => {
             const scanned = source.result(specFor(path), path);
             // A gain is re its pair's unit ratio, a cross spectrum against the base slot re the pair's reference (R1).
             // A pair's step: its identity is its picture's, unknown (pending) until the picture is in, never its channels'.
-            return pictureLevelOf(coarse(path), (scanned?.ok ? scanned.input : undefined) ?? allTracks.find(track => track.filePath === path)?.input, pairStage);
+            return pictureLevelOf(coarse(path), (scanned?.ok ? scanned.input : undefined) ?? allTracks.find(track => track.key === path)?.input, pairStage);
         });
         const levelOf = (path: string): LevelInput | undefined => { const at = levelPaths.indexOf(path); return at < 0 ? undefined : levels[at]; };
         paintStageControls(dom, strings, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? '') });
@@ -801,7 +815,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         paintBaseGate(dom, strings, { gated, count: allBase.length, ms: cost.ms });
         shownCompare = { path: comparePath, view: comparePath && !waiting ? coarse(comparePath) : undefined };
         // The events left out of each recording's, on the trigger's picture (and a step after it that keeps them).
-        const excluded = (path: string): readonly number[] => (viewTrigger ? excludedOf(recipe.recipe, eventsKey(viewTrigger, path, channelFor(path))) : []);
+        const excluded = (path: string): readonly number[] => (viewTrigger ? excludedOf(recipe.recipe, eventsKey(viewTrigger, fileOfKey(path), channelFor(path))) : []);
         channelOf = channelFor;
         const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, state.regionSet));
         query<HTMLElement>('[data-stage-headline]').textContent = stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region);
@@ -812,7 +826,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (onFigure) {
             sayNothing();
             // A recording too large to keep is on no line: the headline says how many (the base's heading counts its own).
-            const tooLarge = [...new Set([...(comparePath ? [comparePath] : []), ...tracks.map(track => track.filePath), ...allowed])].filter(path => !!source.result(specFor(path), path)?.stageDataTooLarge).length;
+            const tooLarge = [...new Set([...(comparePath ? [comparePath] : []), ...tracks.map(track => track.key), ...allowed])].filter(path => !!source.result(specFor(path), path)?.stageDataTooLarge).length;
             if (tooLarge) query<HTMLElement>('[data-stage-headline]').textContent = strings.stageFigureTooLarge.replace('{n}', String(tooLarge));
             root.dataset.tooLarge = String(tooLarge || '');
             const eventLines = eventsOnFigure || (apartOnFigure && !!picture?.events);
@@ -852,7 +866,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 return figureKey(data ?? `${answer.state}|${wanted.key}|${path}`, answer.state === 'ready' && !data ? 'failed' : answer.state, data ?? '0');
             };
             lanesScreen.show(tracks.map(track => {
-                const path = track.filePath, signal = signalSpec(path) ?? specFor(path);
+                const path = track.key, signal = signalSpec(path) ?? specFor(path);
                 return {
                     path, name: named(path, role(path)).label, colour: colorOf(role, path, track.color),
                     ...(allowed.includes(path) ? { role: 'base' } : path === comparePath ? { role: 'compare1' } : {}),
@@ -875,27 +889,27 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined }): void {
         const screen = overlayScreen;
         const { tracks, comparePath, allowed } = at;
-        const others = tracks.filter(track => track.filePath !== comparePath && !allowed.includes(track.filePath));
-        const slotted = others.filter(track => role(track.filePath) !== undefined).sort((a, b) => (role(a.filePath) ?? 0) - (role(b.filePath) ?? 0));
+        const others = tracks.filter(track => track.key !== comparePath && !allowed.includes(track.key));
+        const slotted = others.filter(track => role(track.key) !== undefined).sort((a, b) => (role(a.key) ?? 0) - (role(b.key) ?? 0));
         const compared = !!comparePath && !allowed.includes(comparePath);
         // Sounds have a Δ against one recording only (no median is taken of them).
         const withDiff = !at.images && !at.apart && !at.events && state.showDiff && compared && allowed.length > 0 && (!at.signals || allowed.length + at.unreadable.length === 1);
         root.dataset.figure = 'true';
         query<HTMLElement>('[data-stage-figure-head]').hidden = !withDiff;
-        const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.filePath === path);
+        const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
         screen.show({
-            others: others.filter(track => role(track.filePath) === undefined).map(track => track.filePath),
+            others: others.filter(track => role(track.key) === undefined).map(track => track.key),
             // Every recording of the base group (the table's left-out ones too: asked for above, or not askable), judged by the service.
             // Images are of the recordings on screen only (a lane each): of the base, those that are tracks.
             // (A lane a recording likewise: of the recordings on screen.)
-            base: at.images || at.apart ? allowed.filter(path => tracks.some(track => track.filePath === path)) : at.gated ? [] : [...allowed, ...at.unreadable],
-            compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.filePath)],
+            base: at.images || at.apart ? allowed.filter(path => tracks.some(track => track.key === path)) : at.gated ? [] : [...allowed, ...at.unreadable],
+            compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.key)],
             delta: withDiff,
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
             ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
             ...(at.signals ? { signals: true } : {}),
             ...(at.images ? { images: true } : {}),
-            ...(at.apart ? { apart: tracks.map(track => track.filePath) } : {}),
+            ...(at.apart ? { apart: tracks.map(track => track.key) } : {}),
             ...(at.events ? { events: at.events } : {}),
         }, {
             // A click on an event's line leaves it out of what follows the trigger, or puts it back (the Recipe's).
@@ -963,7 +977,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         report,
         exportFigure,
         active: () => state.on,
-        role,
+        // A file's role, for its track beside the comparison: the first slot that holds a row of it.
+        role: filePath => { const at = deps.slots().findIndex(key => !!key && fileOfKey(key) === filePath); return at >= 0 ? at : undefined; },
         importRegion(range) {
             state.pendingRegion = range;
             deps.rerender();
@@ -1004,8 +1019,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             const view = shownCompare.view;
             return {
                 open: state.on,
-                comparing: shownCompare.path,
-                base: deps.slots()[0] ?? null,
+                // Files, as the host has them: a line (a channel row's key, #1027) is of its file.
+                comparing: shownCompare.path ? fileOfKey(shownCompare.path) : null,
+                comparingLine: shownCompare.path,
+                base: deps.slots()[0] ? fileOfKey(deps.slots()[0] ?? '') : null,
+                baseLine: deps.slots()[0] ?? null,
                 headline: query<HTMLElement>('[data-stage-headline]').textContent ?? '',
                 stage: state.on ? chosen() : null,
                 frame: view?.frame ?? null,
@@ -1020,3 +1038,17 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     };
 }
 
+/** A stage source asked by lines (a channel row's key or a file's path), as the source of their files (#1027). */
+function linesOnFiles(files: StageSource): StageSource {
+    return {
+        ensure: (spec, lines) => files.ensure(spec, [...new Set(lines.map(fileOfKey))]),
+        view: (spec, line) => files.view(spec, fileOfKey(line)),
+        result: (spec, line) => files.result(spec, fileOfKey(line)),
+        failure: (spec, line) => files.failure(spec, fileOfKey(line)),
+        forget: (spec, line) => files.forget(spec, fileOfKey(line)),
+        forgetData: keys => files.forgetData(keys),
+        answer: (spec, line) => files.answer(spec, fileOfKey(line)),
+        previous: (spec, line) => files.previous(spec, fileOfKey(line)),
+        handle: message => files.handle(message),
+    };
+}

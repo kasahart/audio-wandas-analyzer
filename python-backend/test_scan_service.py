@@ -903,6 +903,49 @@ def test_a_cross_channel_step_pairs_the_scanned_recording_with_the_reference_rec
     assert 0.35 < np.median(_kept(through).values) < 0.65
 
 
+def test_a_recording_of_three_channels_pairs_any_two_of_them_either_way(tmp_path: Path) -> None:
+    # #1027: the pair chip's channel and reference channel pick any two of a recording's channels, in either order;
+    # each is wandas' own coherence of that pair.
+    service = AnalysisService(AnalysisEngine())
+    noise = np.random.default_rng(11).standard_normal((3, 2 * RATE)) * 0.1
+    channels = [noise[0], noise[0] + noise[1], noise[2]]
+    three = _write(tmp_path / "three.wav", channels)
+    written = np.stack(channels).astype(np.float32)
+    for output, input_ in [(2, 0), (0, 2), (1, 2)]:
+        recipe = json.loads(json.dumps(ENTRY_RECIPE))
+        recipe["nodes"][0]["inputs"] = ["node-p"]
+        recipe["nodes"][:0] = [
+            {
+                "id": "node-c",
+                "operation": "wandas.audio.coherence",
+                "version": 2,
+                "inputs": ["input-0"],
+                "params": {"$type": "map", "entries": []},
+            },
+            {
+                "id": "node-p",
+                "operation": "wandas.frame.select_pair",
+                "version": 1,
+                "inputs": ["node-c"],
+                "params": {"$type": "map", "entries": [["input", input_], ["output", output]]},
+            },
+        ]
+        scanned = _scan(service, three, recipe=recipe, stage="node-p")
+        assert scanned["ok"] is True, scanned
+        expected = np.asarray(wd.from_numpy(written, sampling_rate=RATE).coherence().select_pair(output, input_).data)
+        np.testing.assert_allclose(
+            _kept(scanned["stage"]).values.ravel(),
+            expected.ravel(),
+            rtol=1e-9,
+            atol=1e-12,
+            err_msg=(
+                f"Rule: a pair of a recording's own channels is wandas' coherence of that pair "
+                f"(ch{output + 1} / ch{input_ + 1}; see docs/plot-layers.md, wandas owns every number). "
+                "Fix: pass select_pair's output/input through unchanged."
+            ),
+        )
+
+
 def test_a_cross_channel_step_before_the_slice_pairs_the_two_whole_recordings(tmp_path: Path) -> None:
     # The step bar's + right after Input puts the step before the region's slice: it runs over the whole files, so
     # the pair is made there too, or the recording would be paired with nothing and draw nothing.

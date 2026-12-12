@@ -361,6 +361,8 @@ export interface UiStrings {
     dsRowSlot: string;
     dsSlotCompare: string;
     dsSlotOut: string;
+    /** The slot menu of a row of a file of several channels: its ch1 to the base, its ch2 to Compare 1 (#1027). */
+    dsSlotPair: string;
     dsRowMemo: string;
     dsRowExclude: string;
     dsRowExcludeShort: string;
@@ -1407,6 +1409,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsRowSlot: 'Put in a slot: 0 base, 1–3 compare (keys 0–3)',
         dsSlotCompare: 'Compare {n}',
         dsSlotOut: 'Take out of its slot',
+        dsSlotPair: 'ch1 as Base, ch2 as Compare 1',
         dsRowMemo: 'Memo (M)',
         dsRowExclude: 'Take out of the table (restore it from 「Excluded」)',
         dsRowExcludeShort: 'Exclude',
@@ -2390,6 +2393,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsRowSlot: 'スロットに入れる：0 基準・1–3 比較（キー 0–3）',
         dsSlotCompare: '比較 {n}',
         dsSlotOut: 'スロットから外す',
+        dsSlotPair: 'ch1 を基準、ch2 を比較1 に',
         dsRowMemo: 'メモ（M）',
         dsRowExclude: '集計から外す（「除外」から戻せます）',
         dsRowExcludeShort: '集計から外す',
