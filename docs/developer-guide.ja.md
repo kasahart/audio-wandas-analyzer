@@ -6,7 +6,7 @@
 
 ## 1. このプロジェクトは何か
 
-Audio Wandas Analyzer は VS Code 拡張機能です。
+WaveGaze Audio Analyzer は VS Code 拡張機能です。
 
 - **TypeScript の extension host** がコマンド登録、ファイル選択、VS Code 連携、Webview メッセージ処理を担当します。
 - **Python バックエンド** が `wandas` を使って重い音声解析を担当します。

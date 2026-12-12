@@ -1,7 +1,7 @@
 {
     "name": "audio-wandas-analyzer",
-    "displayName": "Audio Wandas Analyzer",
-    "description": "Analyze audio files in VS Code with a TypeScript extension UI and a Python backend powered by wandas.",
+    "displayName": "WaveGaze Audio Analyzer",
+    "description": "Compare recordings by ear and eye, find the odd ones among many, follow a machine over months, record and calibrate. Formerly Audio Wandas Analyzer; powered by wandas.",
     "version": "0.0.18",
     "publisher": "audio-wandas-analyzer",
     "repository": {
@@ -38,6 +38,8 @@
         "flac",
         "recipe",
         "wandas",
+        "anomaly-detection",
+        "monitoring",
         "python",
         "音声",
         "音響"

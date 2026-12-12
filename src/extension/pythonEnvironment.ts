@@ -440,7 +440,7 @@ export class PythonEnvironment implements vscode.Disposable {
     }
 
     private pythonSetupLog(): vscode.OutputChannel {
-        this.setupLog ??= vscode.window.createOutputChannel('Audio Wandas Analyzer (Python setup)');
+        this.setupLog ??= vscode.window.createOutputChannel('WaveGaze Audio Analyzer (Python setup)');
         return this.setupLog;
     }
 

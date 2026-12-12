@@ -5,7 +5,7 @@ description: Use when auditing screenshots or live UI for cognitive load, usabil
 
 # Skill: UX Cognitive Auditor (UX認知的負荷監査スキル)
 
-This skill defines the methodology, heuristics evaluation criteria, and checklist for assessing the extraneous cognitive load and UX of the Audio Wandas Analyzer VS Code Extension using screenshots captured from a live VS Code Electron environment.
+This skill defines the methodology, heuristics evaluation criteria, and checklist for assessing the extraneous cognitive load and UX of the WaveGaze Audio Analyzer VS Code Extension using screenshots captured from a live VS Code Electron environment.
 
 ## 1. Evaluation Methodology
 
