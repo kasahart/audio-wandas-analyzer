@@ -9,8 +9,7 @@ import { cloneProfile, identityCalibrationProfile, profileForChannels } from './
 
 /**
  * One recording as the backend read it for Calibrate all: `version` is the file on disk when it was read (size, times
- * to the nanosecond and inode, taken before and after the read), `timeMs` when it was recorded as the person reads
- * dates ({@link recordingTimeMs}).
+ * to the nanosecond and inode, taken before and after the read), `time` when it was recorded ({@link RecordingTime}).
  */
 export interface BulkSurveyedFile {
     filePath: string;
@@ -18,7 +17,7 @@ export interface BulkSurveyedFile {
     /** `embedded`: the file holds a calibration of the channel (a .wdf), which Calibrate all leaves as it is. */
     channels: ReadonlyArray<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }>;
     version: string;
-    timeMs: number;
+    time: RecordingTime;
 }
 
 /**
@@ -26,16 +25,35 @@ export interface BulkSurveyedFile {
  * python-backend/services/recording_time.py), else the file's modification time. A copy from a recorder or a sync
  * often gives every file one modification time, which would say nothing about the recordings (#944).
  *
- * `timeInName` is seconds since 1970 counted as if the name's digits were UTC; it is turned into the same digits in
- * the local time zone, so that it is written as the name says and compares with modification times.
+ * `nameSeconds` is the name's time as the backend answers it: seconds since 1970 counted as if the name's digits were
+ * UTC. It is written in UTC, so that it shows the name's digits whatever the zone (the trend view's date axis does the
+ * same), and two names compare by it. `ms` is a real instant: the modification time, or for a name the same digits
+ * in the local zone, used only to compare with a recording whose name says no time (a digit time that the local zone
+ * skips, at a daylight saving change, moves by the hour there).
  */
-export function recordingTimeMs(timeInName: number | undefined, mtimeMs: number): number {
-    if (timeInName === undefined || !Number.isFinite(timeInName)) return mtimeMs;
+export interface RecordingTime {
+    ms: number;
+    nameSeconds?: number;
+}
+
+export function recordingTime(timeInName: number | undefined, mtimeMs: number): RecordingTime {
+    if (timeInName === undefined || !Number.isFinite(timeInName)) return { ms: mtimeMs };
     const digits = new Date(timeInName * 1000);
-    return new Date(
+    const ms = new Date(
         digits.getUTCFullYear(), digits.getUTCMonth(), digits.getUTCDate(),
         digits.getUTCHours(), digits.getUTCMinutes(), digits.getUTCSeconds(),
     ).getTime();
+    return { ms, nameSeconds: timeInName };
+}
+
+/** Earlier first: two names by their digits, anything else by the instant. */
+export function compareRecordingTimes(a: RecordingTime, b: RecordingTime): number {
+    return a.nameSeconds !== undefined && b.nameSeconds !== undefined ? a.nameSeconds - b.nameSeconds : a.ms - b.ms;
+}
+
+/** How a recording time is written: `date(ms, utc)` writes an instant, in UTC when asked (a name's digits). */
+export function recordingTimeText(time: RecordingTime, date: (ms: number, utc: boolean) => string): string {
+    return time.nameSeconds !== undefined ? date(time.nameSeconds * 1000, true) : date(time.ms, false);
 }
 
 /** A recording the backend could not read (missing, not audio, non-finite samples): never written. */
@@ -95,21 +113,21 @@ export function channelChoices(surveys: readonly BulkSurvey[]): Array<BulkChanne
 const hasChannel = (file: BulkSurveyedFile, channel: BulkChannel): boolean => file.channels[channel.channelIndex]?.label === channel.label;
 
 /**
- * The values to start from: those of the most recently recorded recording of the list ({@link recordingTimeMs}) whose
+ * The values to start from: those of the most recently recorded recording of the list ({@link RecordingTime}) whose
  * channel is calibrated (applying to it as it is now), and which recording that is. None when no recording of the
  * list has one.
  */
 export function latestCalibrated(
     surveys: readonly BulkSurvey[], profileOf: (filePath: string) => CalibrationProfile | undefined, channel: BulkChannel,
-): { values: BulkValues; filePath: string; timeMs: number } | undefined {
-    let latest: { values: BulkValues; filePath: string; timeMs: number } | undefined;
+): { values: BulkValues; filePath: string; time: RecordingTime } | undefined {
+    let latest: { values: BulkValues; filePath: string; time: RecordingTime } | undefined;
     for (const file of surveys.filter(isSurveyed)) {
         if (!hasChannel(file, channel)) continue;
         const stored = profileOf(file.filePath);
         if (channelState(stored, file, channel.channelIndex) !== 'calibrated') continue;
         const entry = currentProfile(stored, file).channels[channel.channelIndex];
-        if (latest && latest.timeMs >= file.timeMs) continue;
-        latest = { values: { factor: entry.factor, unit: entry.unit, referenceValue: entry.referenceValue }, filePath: file.filePath, timeMs: file.timeMs };
+        if (latest && compareRecordingTimes(latest.time, file.time) >= 0) continue;
+        latest = { values: { factor: entry.factor, unit: entry.unit, referenceValue: entry.referenceValue }, filePath: file.filePath, time: file.time };
     }
     return latest;
 }
@@ -122,8 +140,8 @@ export interface BulkWrite {
     /** Its channel was calibrated (and applied) before: the write overwrites it. */
     overwrites: boolean;
     version: string;
-    /** When it was recorded ({@link recordingTimeMs}). */
-    timeMs: number;
+    /** When it was recorded. */
+    time: RecordingTime;
     /** The content the survey read, which the written channel is confirmed for. */
     contentId: string;
 }
@@ -137,8 +155,8 @@ export interface BulkPlan {
     /** The factor is outside the range the channel's peak allows (the backend's own rule). */
     outOfRange: string[];
     unreadable: BulkUnreadableFile[];
-    /** The written recordings' oldest and newest recording times (ms, {@link recordingTimeMs}), for the confirmation. */
-    span?: { fromMs: number; toMs: number };
+    /** The written recordings' earliest and latest recording times ({@link compareRecordingTimes}), for the confirmation. */
+    span?: { from: RecordingTime; to: RecordingTime };
 }
 
 /** The profile a recording is written with: its other channels as they are, the chosen one calibrated for its content. */
@@ -186,7 +204,7 @@ function verdictOf(
     if (!(values.factor >= factorMin && values.factor <= factorMax)) return { kind: 'range', filePath: survey.filePath };
     return {
         kind: 'write',
-        write: { filePath: survey.filePath, expected: stored, next: bulkProfile(stored, survey, channel, values), overwrites: calibrated, version: survey.version, timeMs: survey.timeMs, contentId: survey.contentId },
+        write: { filePath: survey.filePath, expected: stored, next: bulkProfile(stored, survey, channel, values), overwrites: calibrated, version: survey.version, time: survey.time, contentId: survey.contentId },
     };
 }
 
@@ -201,14 +219,14 @@ export function planBulkCalibration(
     const pathsOf = (kind: 'kept' | 'without' | 'range'): string[] =>
         verdicts.flatMap(verdict => (verdict.kind === kind ? [verdict.filePath] : []));
     const writes = verdicts.flatMap(verdict => (verdict.kind === 'write' ? [verdict.write] : []));
-    const times = writes.map(write => write.timeMs);
+    const times = writes.map(write => write.time).sort(compareRecordingTimes);
     return {
         writes,
         keptCalibrated: pathsOf('kept'),
         withoutChannel: pathsOf('without'),
         outOfRange: pathsOf('range'),
         unreadable: verdicts.flatMap(verdict => (verdict.kind === 'unreadable' ? [verdict.file] : [])),
-        ...(times.length ? { span: { fromMs: Math.min(...times), toMs: Math.max(...times) } } : {}),
+        ...(times.length ? { span: { from: times[0], to: times[times.length - 1] } } : {}),
     };
 }
 

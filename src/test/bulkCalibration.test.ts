@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, recordingTimeMs, type BulkSurvey } from '../shared/analysis/bulkCalibration';
+import { calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, compareRecordingTimes, recordingTime, recordingTimeText, type BulkSurvey } from '../shared/analysis/bulkCalibration';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
 import type { BulkCalibrationUi } from '../extension/bulkCalibration';
@@ -10,7 +10,7 @@ import type { BulkCalibrationUi } from '../extension/bulkCalibration';
 
 const channel = (label: string, peak = 0.5) => ({ label, peak, factorMin: 1e-30, factorMax: 1e34 / peak });
 const surveyed = (name: string, mtimeMs: number, labels = ['ch0', 'ch1'], contentId = `sha256:${name}`): BulkSurvey => ({
-    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), version: `v-${name}`, timeMs: mtimeMs,
+    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), version: `v-${name}`, time: { ms: mtimeMs },
 });
 const calibrated = (factor: number, contentId?: string, labels = ['ch0', 'ch1']): CalibrationProfile => ({
     schemaVersion: 1,
@@ -33,7 +33,7 @@ test('by default only recordings whose channel is not calibrated (or calibrated 
     assert.deepEqual(plan.keptCalibrated.map(file => path.basename(file)), ['b.wav']);
     assert.deepEqual(plan.withoutChannel.map(file => path.basename(file)), ['other.wav']);
     assert.equal(plan.unreadable.length, 1);
-    assert.deepEqual(plan.span, { fromMs: 1, toMs: 4 });
+    assert.deepEqual(plan.span, { from: { ms: 1 }, to: { ms: 4 } });
     const written = plan.writes[0].next.channels;
     assert.equal(written[0].sourceContentId, 'sha256:a', 'Rule: each written channel names its file\'s content (#896). Fix: bulkProfile');
     assert.equal(written[1].status, 'uncalibrated', 'Rule: the other channels are left as they are. Fix: bulkProfile');
@@ -199,13 +199,31 @@ test('Calibrate all asks the channel, the scope and the values, confirms with th
     assert.equal(store.profile(files[1])?.channels[0].factor, 25, 'Fix: the undo leaves the recording it did not write');
 });
 
-test('a recording\'s time is the one its name says, in the name\'s digits, else its modification time (#944)', () => {
+test('a recording\'s time is the one its name says, written with the name\'s digits, else its modification time (#944)', () => {
     // 2026-09-01 08:00:00 as the backend answers a name's time: seconds counted as if the digits were UTC.
     const nameSeconds = Date.UTC(2026, 8, 1, 8, 0, 0) / 1000;
-    const local = new Date(recordingTimeMs(nameSeconds, 5));
+    const time = recordingTime(nameSeconds, 5);
+    const local = new Date(time.ms);
     assert.deepEqual([local.getFullYear(), local.getMonth(), local.getDate(), local.getHours(), local.getMinutes()], [2026, 8, 1, 8, 0],
-        'Rule: a name\'s time is written with the digits of the name, whatever the time zone. Fix: recordingTimeMs builds a local date from the UTC parts');
-    assert.equal(recordingTimeMs(undefined, 5), 5, 'Rule: a name without a time falls back to the file time. Fix: recordingTimeMs');
+        'Rule: a name\'s time compares with file times as the same digits in the local zone. Fix: recordingTime builds a local date from the UTC parts');
+    assert.equal(recordingTimeText(time, (ms, utc) => (utc ? new Date(ms).toISOString() : 'local')), '2026-09-01T08:00:00.000Z',
+        'Rule: a name\'s time is written in UTC, the digits of the name. Fix: recordingTimeText');
+    assert.deepEqual(recordingTime(undefined, 5), { ms: 5 }, 'Rule: a name without a time falls back to the file time. Fix: recordingTime');
+});
+
+test('names on the hour a daylight saving change skips keep their digits and their order (Claude review on #1008)', () => {
+    const saved = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+        const at = (h: number, m: number) => recordingTime(Date.UTC(2026, 2, 8, h, m) / 1000, 0);
+        const skipped = at(2, 30); // 02:30 does not exist in New York on 2026-03-08
+        const after = at(3, 15);
+        assert.ok(compareRecordingTimes(skipped, after) < 0, 'Rule: two names compare by their digits. Fix: compareRecordingTimes uses nameSeconds');
+        assert.equal(recordingTimeText(skipped, (ms, utc) => new Date(ms).toLocaleTimeString('en-US', utc ? { timeZone: 'UTC' } : undefined)), '2:30:00 AM',
+            'Rule: a name\'s time is written as the name says, even on a skipped hour. Fix: recordingTimeText writes nameSeconds in UTC');
+    } finally {
+        if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved;
+    }
 });
 
 test('Calibrate all shows the span and picks the starting values by the times in the names, not the copy time all files share (#944)', async () => {
@@ -221,7 +239,7 @@ test('Calibrate all shows the span and picks the starting values by the times in
         return Date.UTC(Number(d.slice(0, 4)), Number(d.slice(4, 6)) - 1, Number(d.slice(6, 8)), Number(t.slice(0, 2)), Number(t.slice(2, 4))) / 1000;
     };
     const { ui, confirms, inputs } = fakeUi({ pick: [{ channelIndex: 0, label: 'ch0' }, false], input: ['25', 'Pa', '0.00002'], confirm: false, undo: false });
-    const day = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+    const day = (ms: number, utc: boolean) => { const d = new Date(ms); return utc ? `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}` : `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
     await calibrateAll(files, {
         strings, ui, store,
         survey: async filePath => {
@@ -231,9 +249,9 @@ test('Calibrate all shows the span and picks the starting values by the times in
         stat: async filePath => ({ version: `v-${path.basename(filePath)}`, mtimeMs: 7 }),
         date: day,
     });
-    assert.match(inputs[0], /L1_20260901_080000\.wav \(2026-9-1\)/, 'Rule: the starting values name the recording\'s date from its name. Fix: surveyAll uses recordingTimeMs');
+    assert.match(inputs[0], /L1_20260901_080000\.wav \(2026-9-1\)/, 'Rule: the starting values name the recording\'s date from its name. Fix: surveyAll uses recordingTime');
     assert.match(confirms[0].detail, /Recordings from 2026-9-15 to 2026-10-3\./,
-        'Rule: the span is of the times the names say, not of the files\' modification times (#944). Fix: planBulkCalibration span over timeMs');
+        'Rule: the span is of the times the names say, not of the files\' modification times (#944). Fix: planBulkCalibration span over each recording\'s time');
 });
 
 test('the factor prompt says the .wdf files carry their own calibration rather than that none is calibrated (#944)', async () => {
