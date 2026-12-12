@@ -89,6 +89,7 @@ test('a failed track, another folder, or a minute without getting there leaves t
     failed.tracks.set('/s/response.wav', 'failed');
     failed.opening.progress();
     assert.equal(failed.opening.pending(), false);
+    assert.equal(failed.short(), 1, 'a failed track: the note goes');
     assert.deepEqual(failed.calls, ['show /s/input.wav,/s/response.wav']);
 
     const other = harness();
@@ -106,7 +107,16 @@ test('a failed track, another folder, or a minute without getting there leaves t
     slow.setPicture('drawn');
     slow.opening.progress();
     assert.deepEqual(slow.calls, ['show /s/run-up.wav', 'spectrum', 'cursor 4.6'], 'a picture that took over a minute must not change the view long after');
+    assert.equal(slow.short(), 1, 'a minute without the picture: the note goes');
     assert.equal(slow.opening.pending(), false);
+});
+
+test('a newer set taking the place of an opening on its way does not take the newer set\'s note off', () => {
+    const h = harness();
+    h.opening.begin(RUN_UP);
+    h.opening.begin({ type: 'sample-opening', set: 'shaker', tracks: ['/s/input.wav'], spectrum: true, reference: '/s/input.wav' });
+    assert.equal(h.short(), 0);
+    assert.equal(h.opening.pending(), true);
 });
 
 test('waiting for the tracks is not cut short (Python may still be loading on a first visit), and the tracks shown before must have left', () => {
