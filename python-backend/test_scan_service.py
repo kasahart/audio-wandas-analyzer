@@ -959,6 +959,28 @@ def test_a_cross_channel_step_before_the_slice_pairs_the_two_whole_recordings(tm
     plain_base = {"filePath": mono, "step": "node-c", "recipe": coherence}
     from_ch1 = _scan(service, other_base, recipe=_with_channel(coherence, 1), stage="node-c", reference=plain_base)
     assert from_ch1["ok"] is True and np.median(_kept(from_ch1["stage"]).values) < 0.1
+    # A base too short for its own steps before the pair (the highpass's padding) is the base's failure, not the step's.
+    highpassed = json.loads(json.dumps(coherence))
+    highpassed["nodes"].insert(
+        0,
+        {
+            "id": "node-h",
+            "operation": "wandas.audio.highpass_filter",
+            "version": 2,
+            "inputs": ["input-0"],
+            "params": {"$type": "map", "entries": [["cutoff", 20.0]]},
+        },
+    )
+    highpassed["nodes"][1]["inputs"] = ["node-h"]
+    tiny = _write(tmp_path / "tiny.wav", [noise[0][:10]])
+    refused = _scan(
+        service,
+        alike,
+        recipe=highpassed,
+        stage="node-c",
+        reference={**reference, "filePath": tiny, "recipe": highpassed},
+    )
+    assert refused["ok"] is False and "failedStep" not in refused and "base recording" in refused["reason"], refused
     # A base at another rate is the base's failure, not the step's.
     slow = _write(tmp_path / "slow.wav", [noise[0][:RATE]], rate=RATE // 2)
     refused = _scan(service, alike, recipe=coherence, stage="node-c", reference={**reference, "filePath": slow})

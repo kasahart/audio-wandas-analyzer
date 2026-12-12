@@ -624,11 +624,14 @@ def _paired_upstream_step(
         raise InputError(f"The base recording's Recipe has no step {paired_at!r}")
     theirs_before = str(theirs_by_id[paired_at]["inputs"][0])  # type: ignore[index]
     theirs_input = theirs_full["inputs"][0]["name"]
-    theirs = (
-        calibrated
-        if theirs_before not in theirs_by_id
-        else upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}).cache()
-    )
+    try:
+        theirs = (
+            calibrated
+            if theirs_before not in theirs_by_id
+            else upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}).cache()
+        )
+    except Exception as error:  # noqa: BLE001 - the base's own steps failed: the base's, not this recording's step.
+        raise InputError(f"The base recording fails before it is paired: {wandas_cause(error)}") from error
     short_base = (
         _length_s(theirs)
         if isinstance(theirs, wd.ChannelFrame) and isinstance(own, wd.ChannelFrame) and theirs.n_samples < own.n_samples
