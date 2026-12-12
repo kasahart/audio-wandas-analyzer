@@ -1733,7 +1733,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const compared = comparedKeys(slots);
             if (!compared.length) return;
             // The compared rows and their base: as a filter on the file column, which a chip shows and × takes off.
-            const wanted = new Set(compared.map(fileOfKey).flatMap(file => [file, ...this.basePaths(file).map(fileOfKey)]));
+            const wanted = new Set(compared.flatMap(key => [fileOfKey(key), ...this.basePaths(key).map(fileOfKey)]));
             choose({ filters: [{ column: 'name', kind: 'values', values: [...new Set(rows.filter(row => wanted.has(row.filePath)).map(row => row.name))] }], mode: 'all', tracksOnly: false }, true);
         },
         recipes(channels) {

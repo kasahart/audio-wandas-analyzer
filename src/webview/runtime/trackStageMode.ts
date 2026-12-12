@@ -14,6 +14,7 @@
  * axes, events, level identity) and names the key of its kept answer (`data`), with no drawn point.
  */
 import { fileOfKey } from '../../shared/dataset/datasetTable';
+import { roleSlot } from './entrySlots';
 import { secondsSpanText } from '../shell/numberText';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { CompareScanMessage } from '../../shared/analysis/entryScan';
@@ -985,8 +986,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         report,
         exportFigure,
         active: () => state.on,
-        // A file's role, for its track beside the comparison: the first slot that holds a row of it.
-        role: filePath => { const at = deps.slots().findIndex(key => !!key && fileOfKey(key) === filePath); return at >= 0 ? at : undefined; },
+        // A file's role, for its track beside the comparison: as its role chip reads it (compare slots before the base).
+        role: filePath => roleSlot(deps.slots(), filePath),
         importRegion(range) {
             state.pendingRegion = range;
             deps.rerender();
