@@ -419,6 +419,11 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
     await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
     await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
     await expect(page.locator('[data-entry-slotmenu]')).toHaveCount(0);
+    // Pressed again (ch1 already the base, ch2 already Compare 1) the pair stays: it sets the slots, never toggles them.
+    await first.locator('[data-action="entry-row-slotmenu"]').click();
+    await page.locator('[data-action="entry-row-slot-pair"]').click();
+    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
+    await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
     expect(STR.dsSlotPair).toBeTruthy();
 });
 

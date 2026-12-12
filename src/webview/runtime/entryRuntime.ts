@@ -1343,7 +1343,13 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const path = fileOfKey(key);
             const of = (ch: number): string | undefined => rows.find(row => row.filePath === path && row.ch === ch)?.key;
             const [first, second] = [of(1), of(2)];
-            if (first && second) setSlots(withSlot(withSlot(slots, 0, first), 1, second), true);
+            if (!first || !second) return;
+            // Set, never toggled (withSlot takes a row out of the slot it is already in): pressed again, or with ch1
+            // already the base, the pair stays. Each row leaves any other slot it was in.
+            const next = slots.map(item => (item === first || item === second ? null : item));
+            next[0] = first;
+            next[1] = second;
+            setSlots(next, true);
         }),
         'entry-row-memo': withKey(openMemo),
         'entry-memo-close': closeMemo,
