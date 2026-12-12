@@ -29,7 +29,7 @@
 - **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (anomaly scores, conditions…) to narrow down the candidates. Nothing is analysed until you pick the recordings to compare.
 - **Reference track:** transfer function and coherence from one track to the others.
 - **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
-- **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** enters one calibration for every recording the table shows.
+- **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
 - **Tiles:** **Table | Tiles** shows the listed recordings as small spectrograms on one colour range, to spot the odd one by eye and listen to it.
 - **Trend** (VS Code): a folder of recordings named by date and time, such as one machine recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
