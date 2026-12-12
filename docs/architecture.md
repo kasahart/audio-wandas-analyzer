@@ -1,4 +1,4 @@
-# WaveGaze Audio Analyzer Architecture
+# Namiro Architecture
 
 ## 概要
 

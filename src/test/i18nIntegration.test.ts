@@ -80,9 +80,9 @@ test('i18n: env.language="en-US" は HTML lang="en" を出力する', () => {
     assert.match(html, /<html lang="en">/);
 });
 
-test('i18n: タイトルはどのロケールでもアプリ名 "WaveGaze Audio Analyzer"', () => {
+test('i18n: タイトルはどのロケールでもアプリ名 "Namiro"', () => {
     for (const lang of ['ja', 'en-US']) {
-        assert.match(renderHtmlWith(lang), /<title>WaveGaze Audio Analyzer<\/title>/);
+        assert.match(renderHtmlWith(lang), /<title>Namiro<\/title>/);
     }
 });
 
