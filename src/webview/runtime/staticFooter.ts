@@ -100,10 +100,12 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     const appVersion = document.getElementById('app-version');
     if (appVersion) appVersion.before(bar, pythonIndicator);
     else (document.getElementById('app-footer') ?? document.body).append(bar, pythonIndicator);
-    // The toolbar text alone was easy to miss, so the boot also shows a card, just below the empty view's prompt so both stay readable; it ignores pointer events because commands already wait for the boot.
+    // The toolbar text alone was easy to miss, so the boot also shows a card. It sits near the foot of the window, above
+    // the footer: the empty view's prompt and sample-set buttons are centred and grow with the window's width, so a card
+    // placed from the centre covered one of them. It ignores pointer events because commands already wait for the boot.
     const pythonLoading = document.createElement('div');
     pythonLoading.setAttribute('data-python-loading', '');
-    pythonLoading.style.cssText = 'position:fixed;top:min(calc(50% + 110px), calc(100% - 64px));left:50%;transform:translate(-50%,-50%);z-index:70;pointer-events:none;'
+    pythonLoading.style.cssText = 'position:fixed;bottom:40px;left:50%;transform:translateX(-50%);z-index:70;pointer-events:none;'
         + 'display:flex;align-items:center;gap:12px;padding:16px 24px;background:var(--panel);color:var(--text);border:1px solid var(--line);'
         + 'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.35);font-family:var(--font-ui);font-size:14px';
     const pythonSpinner = document.createElement('span');

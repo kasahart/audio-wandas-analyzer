@@ -1527,7 +1527,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
 
     if (state.entry && allSelectableFilePaths.length) {
-        entryScreen.open(allSelectableFilePaths, state.rootPath);
+        entryScreen.open(allSelectableFilePaths, state.rootPath, false, state.folderCsv);
     }
     /** The fewest channels of the tracks compared (a hidden track is not). */
     const comparedChannels = (): number | undefined => trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error)

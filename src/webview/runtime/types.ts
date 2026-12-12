@@ -27,6 +27,8 @@ export interface DirectorySelectionState {
     spectrogramSettings: SpectrogramSettings;
     /** Opens the entry table on `allFilePaths` before the lane view. */
     entry?: boolean;
+    /** A CSV the folder brings (a sample set's scores): attached to this folder only, never kept as the user's CSV. */
+    folderCsv?: { name: string; text: string };
 }
 
 export interface PythonEnvironmentState {

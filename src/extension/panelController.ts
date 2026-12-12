@@ -82,6 +82,15 @@ export interface PanelHandle extends PanelPort {
     onDidChangeViewState?(listener: (event: { webviewPanel: { visible: boolean } }) => unknown): DisposableLike;
 }
 
+/** A CSV a folder brings with it (a sample set's scores): attached to that folder only, never kept as the user's CSV. */
+export type FolderCsv = { name: string; text: string };
+
+/** How a target opens: every file as a track at once, or a folder with the CSV it brings. */
+export interface AnalyzeTargetOptions {
+    autoSelectAllDirectoryFiles?: boolean;
+    folderCsv?: FolderCsv;
+}
+
 export interface PanelFactory {
     /** The results the panel currently displays; directory updates and `showResults` record them here too. */
     getResults(panel: PanelHandle): AnalysisResultWithError[];
@@ -104,6 +113,7 @@ export interface PanelFactory {
         environment: PythonEnvironmentState,
         existingPanel: PanelHandle | undefined,
         settings: SpectrogramSettings,
+        folderCsv?: FolderCsv,
     ): PanelHandle;
     /** The address the panel's page plays a recording from, as a track's sound has it ('' where it cannot play this kind of file). */
     audioSource?(panel: PanelHandle, filePath: string): string;
@@ -146,6 +156,7 @@ const defaultPanelFactory: PanelFactory = {
         environment,
         existingPanel,
         settings,
+        folderCsv,
     ) => ComparisonPanel.showDirectorySelection(
         extensionUri,
         rootPath,
@@ -155,6 +166,7 @@ const defaultPanelFactory: PanelFactory = {
         environment,
         existingPanel as vscode.WebviewPanel | undefined,
         settings,
+        folderCsv,
     ),
 };
 
@@ -321,7 +333,7 @@ export class PanelController implements vscode.Disposable {
     async analyzeTarget(
         targetUri: vscode.Uri,
         existingPanel?: PanelHandle,
-        options: { autoSelectAllDirectoryFiles?: boolean } = {},
+        options: AnalyzeTargetOptions = {},
     ): Promise<void> {
         const existingSession = existingPanel ? this.sessions.get(existingPanel) : undefined;
         const revision = existingSession?.beginStateRequest();
@@ -361,6 +373,7 @@ export class PanelController implements vscode.Disposable {
                 this.pythonEnvironment.getCurrentPythonEnvironmentState(),
                 existingPanel,
                 loadSpectrogramSettings(this.context),
+                options.folderCsv,
             );
             const session = this.ensureSession(panel);
             session.setDirectorySelection({

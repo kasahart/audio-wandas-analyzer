@@ -30,13 +30,16 @@ test('the footer row holds the hidden inputs, status and About before the versio
     assert.equal(document.querySelector('[role="status"]')?.textContent, '3 tracks');
 });
 
-test('the Python state shows on the dot and, while it boots, in a centred card', () => {
+test('the Python state shows on the dot and, while it boots, in a card at the foot of the window', () => {
     const { document, footer } = page();
     const state = document.querySelector('[data-python-state]')!;
     const card = document.querySelector<HTMLElement>('[data-python-loading]')!;
     footer.showPythonState('starting');
     assert.equal(state.textContent, strings.browserPythonStarting);
     assert.equal(card.style.display, 'flex');
+    // Placed from the foot, not the centre: centred, it covered one of the empty view's sample-set buttons (#1014).
+    assert.equal(card.style.bottom, '40px');
+    assert.equal(card.style.top, '');
     footer.showPythonState('starting', true);
     assert.equal(card.style.display, 'none', 'a quiet restart keeps to the dot');
     footer.showPythonState('ready');

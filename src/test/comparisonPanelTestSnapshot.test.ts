@@ -106,3 +106,13 @@ test('a snapshot from the page a panel replaced is not read as the new page', ()
     panel.receive(snapshotMessage(folderPage, 0));
     assert.equal(ComparisonPanel.getTestSnapshot()?.renderedUi?.trackRowCount, 0);
 });
+
+test('a folder opened with the CSV it brings carries that CSV in its page state, and a plain folder carries none (#1014)', () => {
+    const extensionUri = uri('/ext');
+    const panel = fakePanel();
+    const csv = { name: 'scores.csv', text: 'filename,score\nfan-01.wav,0.12\n' };
+    ComparisonPanel.showDirectorySelection(extensionUri as never, '/samples', ['/samples/fan-01.wav'], [], [], undefined as never, panel as never, undefined, csv);
+    assert.match(panel.webview.html, /"folderCsv":\{"name":"scores\.csv","text":"filename,score\\nfan-01\.wav,0\.12\\n"\}/);
+    ComparisonPanel.showDirectorySelection(extensionUri as never, '/audio', ['/audio/a.wav'], [], [], undefined as never, panel as never);
+    assert.doesNotMatch(panel.webview.html, /"folderCsv":/);
+});

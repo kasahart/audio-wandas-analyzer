@@ -44,6 +44,7 @@ function loadActivation(options: {
         openTabs: [] as unknown[],
         analyzedFiles: [] as string[][],
         openedTargets: [] as string[],
+        openedCsvs: [] as Array<{ name: string; text: string } | undefined>,
         informations: [] as string[],
         externals: [] as string[],
         panelAnalysis: undefined as PanelAnalysisStub | undefined,
@@ -160,7 +161,7 @@ function loadActivation(options: {
             return {
                 PanelController: class {
                     constructor(_context: unknown, _backend: unknown, analysis: PanelAnalysisStub) { state.panelAnalysis = analysis; }
-                    async analyzeTarget(uri: { fsPath: string }): Promise<void> { state.openedTargets.push(uri.fsPath); }
+                    async analyzeTarget(uri: { fsPath: string }, _panel?: unknown, options?: { folderCsv?: { name: string; text: string } }): Promise<void> { state.openedTargets.push(uri.fsPath); state.openedCsvs.push(options?.folderCsv); }
                     dispose(): void {}
                 },
             };
@@ -314,6 +315,7 @@ test('Open the samples asks which set, writes only that set into the picked fold
         await settle();
         const folder = join(parent, 'audio-analyzer-samples', 'monitor');
         assert.deepEqual(harness.state.openedTargets, [folder]);
+        assert.deepEqual(harness.state.openedCsvs, [undefined], 'a set without a CSV attaches none');
         assert.ok(existsSync(join(folder, 'calibrator-1kHz-94dB.wav')));
         assert.ok(readdirSync(folder).length > 50);
         assert.deepEqual(readdirSync(join(parent, 'audio-analyzer-samples')), ['monitor'], 'only the chosen set is written');
@@ -327,7 +329,7 @@ test('Open the samples asks which set, writes only that set into the picked fold
     }
 });
 
-test('Open the samples with the inspection set says to pick its scores CSV; dismissing the question writes nothing', async () => {
+test('Open the samples with the inspection set opens it with its scores CSV attached; dismissing the question writes nothing', async () => {
     const parent = mkdtempSync(join(tmpdir(), 'awa-open-samples-'));
     try {
         const none = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent });
@@ -344,7 +346,11 @@ test('Open the samples with the inspection set says to pick its scores CSV; dism
             await harness.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
             await settle();
             assert.ok(existsSync(join(parent, 'audio-analyzer-samples', 'inspect', 'scores.csv')));
-            assert.match(harness.state.informations[0], /Pick scores\.csv with "Pick a CSV"/);
+            // As in the browser, the set's CSV comes attached (as that folder's own), so the table has the scores at once (#1014).
+            const csv = harness.state.openedCsvs[0];
+            assert.equal(csv?.name, 'scores.csv');
+            assert.match(csv?.text ?? '', /^filename,score,line,built\n/);
+            assert.doesNotMatch(harness.state.informations[0], /Pick a CSV/);
         } finally { harness.restore(); }
     } finally {
         rmSync(parent, { recursive: true, force: true });
