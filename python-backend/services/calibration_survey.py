@@ -2,8 +2,10 @@
 
 One file at a time, read whole and not kept: the content id a calibration is entered for, every channel's label,
 and per channel the factors it may take (``safe_factor_range`` of the channel's peak as read) and whether the file
-holds a calibration of it already (a .wdf: ``embedded``, which Calibrate all leaves as it is). The extension decides
-which recordings get the calibration and writes it; the numbers come from here, by the same rules a track uses.
+holds a calibration of it already (a .wdf: ``embedded``, which Calibrate all leaves as it is), and the time the
+file's name says it was recorded (``timeInName``, by the trend view's rule in ``recording_time``; left out when the
+name says none). The extension decides which recordings get the calibration and writes it; the numbers come from
+here, by the same rules a track uses.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import soundfile as sf
 from services.analysis_engine import file_content_id, read_source
 from services.backend_errors import UnreadableFileError
 from services.calibration_profile import finite_source_channel_peaks, has_embedded_calibration, safe_factor_range
+from services.recording_time import time_in_name
 
 
 def survey_calibration_source(file_path: str) -> dict[str, object]:
@@ -43,7 +46,11 @@ def survey_calibration_source(file_path: str) -> dict[str, object]:
                 "embedded": has_embedded_calibration(frame, index),
             }
         )
-    return {"contentId": content_id, "channels": channels}
+    answer: dict[str, object] = {"contentId": content_id, "channels": channels}
+    recorded = time_in_name(path.name)
+    if recorded is not None:
+        answer["timeInName"] = recorded
+    return answer
 
 
 __all__ = ["survey_calibration_source"]

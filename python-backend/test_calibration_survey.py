@@ -60,6 +60,21 @@ def test_survey_names_the_content_and_each_channels_peak_and_factor_range(tmp_pa
     assert (channels[0]["factorMin"], channels[0]["factorMax"]) == safe_factor_range(channels[0]["peak"])
     # Silence takes any factor of the safe scalar range.
     assert (channels[1]["factorMin"], channels[1]["factorMax"]) == (1e-150, 1e150)
+    assert "timeInName" not in result, (
+        "Rule: a name that says no recording time gives none (#944). Fix: calibration_survey leaves timeInName out"
+    )
+
+
+def test_survey_gives_the_time_the_name_says_by_the_trend_views_rule(tmp_path: Path) -> None:
+    from services.recording_time import time_in_name
+
+    path = _write(tmp_path / "L1_20260901_080000.wav", np.zeros((800, 1)))
+    result = survey_calibration_source(str(path))
+    assert first_violation(DEFINITIONS["CalibrationSurveyResult"], result) is None
+    assert result["timeInName"] == time_in_name(path.name), (
+        "Rule: Calibrate all reads a recording's time from its name as the trend view does, not from the file's "
+        "times, which a copy rewrites (#944). Fix: calibration_survey answers recording_time.time_in_name"
+    )
 
 
 def test_the_range_is_the_one_a_track_is_checked_by(tmp_path: Path) -> None:

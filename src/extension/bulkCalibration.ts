@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import {
-    calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed,
+    calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed, recordingTime, recordingTimeText,
     type BulkChannel, type BulkPlan, type BulkSurvey, type BulkValues,
 } from '../shared/analysis/bulkCalibration';
 import { validateCalibrationValueInput } from '../shared/analysis/calibrationModel';
@@ -30,20 +30,23 @@ export interface BulkCalibrationUi {
 export interface BulkCalibrationDeps {
     strings: UiStrings;
     ui: BulkCalibrationUi;
-    survey: (filePath: string) => Promise<{ contentId: string; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }> }>;
+    /** `timeInName`: the time the file's name says it was recorded, when it says one (shared/analysis/bulkCalibration.ts `recordingTime`). */
+    survey: (filePath: string) => Promise<{ contentId: string; timeInName?: number; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }> }>;
     store: {
         profile(filePath: string): CalibrationProfile | undefined;
         analysisRevision(filePath: string): number;
         writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome>;
         undoBulk(bulkId: number): Promise<CalibrationBulkOutcome>;
     };
-    /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its time for dates. */
+    /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its modification time. */
     stat?: (filePath: string) => Promise<{ version: string; mtimeMs: number }>;
-    /** How a file time is written for the person (their locale). */
+    /** How an instant is written for the person (their locale), in UTC: recording times are wall-clock digits held as UTC. */
     date?: (ms: number) => string;
 }
 
 const SURVEY_CONCURRENCY = 4;
+
+const defaultDate = (ms: number): string => new Date(ms).toLocaleString(undefined, { timeZone: 'UTC' });
 
 /** A replacement keeps none of size, modification and status-change time in ns, and inode all equal (a `cp -p` changes the status-change time and the inode). */
 async function fileVersion(filePath: string): Promise<{ version: string; mtimeMs: number }> {
@@ -65,7 +68,7 @@ async function surveyAll(filePaths: readonly string[], deps: BulkCalibrationDeps
                 const after = await stat(filePath);
                 // Written to while it was read: its content id may be of neither version.
                 if (after.version !== before.version) throw new Error(deps.strings.bulkCalChangedWhileRead);
-                surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, version: before.version, mtimeMs: before.mtimeMs };
+                surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, version: before.version, time: recordingTime(read.timeInName, before.mtimeMs) };
             } catch (error) {
                 surveys[index] = { filePath, error: userErrorText(error, deps.strings) };
             }
@@ -82,12 +85,16 @@ function channelName(strings: UiStrings, channel: BulkChannel): string {
 
 async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, surveys: readonly BulkSurvey[]): Promise<BulkValues | undefined> {
     const { strings, ui } = deps;
-    const date = deps.date ?? ((ms: number) => new Date(ms).toLocaleString());
+    const date = deps.date ?? defaultDate;
     const latest = latestCalibrated(surveys, filePath => deps.store.profile(filePath), channel);
     const title = fillTemplate(strings.bulkCalTitle, { channel: channelName(strings, channel) });
     const from = latest
-        ? fillTemplate(strings.bulkCalPrefillFrom, { file: path.basename(latest.filePath), date: date(latest.mtimeMs) })
-        : strings.bulkCalPrefillNone;
+        ? fillTemplate(strings.bulkCalPrefillFrom, { file: path.basename(latest.filePath), date: recordingTimeText(latest.time, date) })
+        // A .wdf that holds its own calibration of the channel is not a starting value (Calibrate all leaves it as it
+        // is), but the list is not uncalibrated either: say so (#944).
+        : surveys.some(file => isSurveyed(file) && file.channels[channel.channelIndex]?.label === channel.label && file.channels[channel.channelIndex]?.embedded)
+            ? strings.bulkCalPrefillNoneEmbedded
+            : strings.bulkCalPrefillNone;
     const factor = await ui.input({ title, prompt: `${strings.bulkCalFactorPrompt} ${from}`, value: latest ? String(latest.values.factor) : '1', validate: validateCalibrationValueInput });
     if (factor === undefined) return undefined;
     const unit = await ui.input({
@@ -109,7 +116,7 @@ async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, survey
 function planLines(strings: UiStrings, plan: BulkPlan, date: (ms: number) => string): string[] {
     const overwrites = plan.writes.filter(write => write.overwrites).length;
     return [
-        ...(plan.span ? [fillTemplate(strings.bulkCalConfirmSpan, { from: date(plan.span.fromMs), to: date(plan.span.toMs) })] : []),
+        ...(plan.span ? [fillTemplate(strings.bulkCalConfirmSpan, { from: recordingTimeText(plan.span.from, date), to: recordingTimeText(plan.span.to, date) })] : []),
         ...(overwrites ? [fillTemplate(strings.bulkCalConfirmOverwrite, { n: overwrites })] : []),
         ...(plan.keptCalibrated.length ? [fillTemplate(strings.bulkCalKept, { n: plan.keptCalibrated.length })] : []),
         ...(plan.withoutChannel.length ? [fillTemplate(strings.bulkCalWithoutChannel, { n: plan.withoutChannel.length })] : []),
@@ -124,7 +131,7 @@ function planLines(strings: UiStrings, plan: BulkPlan, date: (ms: number) => str
  */
 export async function calibrateAll(filePaths: readonly string[], deps: BulkCalibrationDeps): Promise<void> {
     const { strings, ui } = deps;
-    const date = deps.date ?? ((ms: number) => new Date(ms).toLocaleString());
+    const date = deps.date ?? defaultDate;
     const files = [...new Set(filePaths)];
     if (files.length === 0) { await ui.info(strings.bulkCalNoFiles); return; }
 

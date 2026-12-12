@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Calibrate all: the confirmation's span of recordings and the recording whose values are offered first go by the time each file's name says (as the trend view reads it), and by the file's modification time only where the name says none. A folder copied in one go gave every file the same time, so the span said nothing. Where only `.wdf` files carry their own calibration of the channel, the factor prompt says so instead of "no recording is calibrated" (#944).
 - The display name is now **WaveGaze Audio Analyzer** (formerly Audio Wandas Analyzer), in the Marketplace, the page title, the Output channels, the Settings section, messages and exports, with a description that says what the tool is for. The extension ID, the setting keys and the repository stay the same, so updates and settings carry on (#1003).
 - New icon: two halves, the base (blue) and a compared recording (yellow), split by a sound wave, in place of the level-meter bars; the activity bar icon is the same shape in one colour. The colour icon's source is `media/Marketplace-icon.svg` (#1001).
 - Wording: the toolbar's time zoom says **Time: − + All** (時間: − + 全域) instead of Zoom: − + Reset, the same word as the spectrum's **All** (全域); a track's header says **Max** (最大値) for its peak level instead of Peak (ピーク), which the cursor spectrum's ▼ Peaks uses for another thing; the folder table's track checkbox no longer says "On a track" (トラックに表示中) on rows that are not (#990).
