@@ -1,6 +1,6 @@
-# WaveGaze Audio Analyzer
+# Namiro
 
-*旧名 Audio Wandas Analyzer。拡張機能はそのままで、用途が伝わる名前に変えました (読み: ウェーブゲイズ)。*
+*Namiro (ナミロ、「波の色」)。旧名 Audio Wandas Analyzer。拡張機能はそのままで、名前だけ変えました。*
 
 [English](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md) | **日本語**
 
@@ -73,7 +73,7 @@ pip install "wandas[psychoacoustic,effects]>=0.15.0,<0.16.0" "numpy>=2.0.2" "sci
 ### トラブルシューティング
 
 - **Python インタープリターを起動できない / 見つからない:** メッセージに試したインタープリターと失敗の理由が並びます。パッケージを入れた環境を選ぶか、`audioWandasAnalyzer.pythonCommand` を設定してください。
-- **解析に失敗する:** **Output: WaveGaze Audio Analyzer** で Python 側のエラーを確認してください。
+- **解析に失敗する:** **Output: Namiro** で Python 側のエラーを確認してください。
 - **ファイルが読み込めない:** 上の形式か確認してください。M4A は非対応です。
 - **大きなファイルが重い:** 波形は表示範囲だけを取得します。スペクトログラムは FFT 長やオーバーラップを小さくしてください。
 

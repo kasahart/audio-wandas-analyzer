@@ -1,6 +1,6 @@
 """Run the bundle's wandas Recipe over every recording in targets.csv, outside the Analyzer.
 
-Written by WaveGaze Audio Analyzer with 「レシピをまとめて書き出す」. Uses only the wandas public API:
+Written by Namiro with 「レシピをまとめて書き出す」. Uses only the wandas public API:
 ``wandas.read`` reads each recording (``wandas.load`` a .wdf one), ``RecipePlan.load`` the Recipe (a channel's
 Recipe starts with ``get_channel``), ``RecipePlan.apply`` runs it, and the output Frame is saved with ``save``
 (WDF; read it back with ``wandas.load``). One recording that fails does not stop the rest: ``results_index.csv``

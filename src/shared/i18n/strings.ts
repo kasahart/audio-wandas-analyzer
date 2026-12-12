@@ -1083,7 +1083,7 @@ export interface UiStrings {
 
 const STRINGS: Record<SupportedLocale, UiStrings> = {
     en: {
-        panelTitle: 'WaveGaze Audio Analyzer',
+        panelTitle: 'Namiro',
         emptyAllExcluded: 'All tracks are excluded',
         samplesChoose: 'Try with samples: pick what you want to do',
         sampleStartHere: 'Start here',
@@ -2004,7 +2004,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         analysisPythonNotReady: 'The Python environment is not ready for analysis. Install the packages or select another environment from the Python item in the status bar.',
         pyTooltipBackendStopped: 'The Python backend stopped: {message}. It restarts on the next request.',
         pyStatusImporting: 'Python: importing modules',
-        pyPickPlaceholder: 'Select the Python environment for WaveGaze Audio Analyzer',
+        pyPickPlaceholder: 'Select the Python environment for Namiro',
         pyPickFromPythonExtension: 'Selected in the Python extension',
         pyPickFromVirtualEnv: 'Active virtual environment (VIRTUAL_ENV)',
         pyPickWorkspaceVenv: 'Virtual environment in this workspace',
@@ -2020,7 +2020,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyCandidateFailed: 'did not run: {detail}',
         pyPipUnavailable: 'pip is not available in {command}. Select another environment or create a .venv.',
         pyCheckFailed: 'Could not check the Python packages in {command}. See the log for details.',
-        pyMissingPackages: 'WaveGaze Audio Analyzer needs compatible Python packages in {command}: {packages}',
+        pyMissingPackages: 'Namiro needs compatible Python packages in {command}: {packages}',
         pyExternallyManaged: '{command} is managed by the operating system (PEP 668), so packages cannot be installed into it. Create a .venv or select another environment.',
         pyBtnInstall: 'Install',
         pyBtnCreateVenv: 'Create .venv and Install',
@@ -2060,7 +2060,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationChannelFallback: 'Channel {n}',
     },
     ja: {
-        panelTitle: 'WaveGaze Audio Analyzer',
+        panelTitle: 'Namiro',
         emptyAllExcluded: 'すべてのトラックが除外されています',
         samplesChoose: 'サンプルで試す：やりたいことを選んでください',
         sampleStartHere: '最初はここから',
@@ -2981,7 +2981,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         analysisPythonNotReady: 'Python 環境の準備ができていないため解析できません。ステータスバーの Python からパッケージをインストールするか、別の環境を選択してください。',
         pyTooltipBackendStopped: 'Python バックエンドが停止しました: {message}。次の要求で再起動します。',
         pyStatusImporting: 'Python: モジュール読み込み中',
-        pyPickPlaceholder: 'WaveGaze Audio Analyzer で使う Python 環境を選択',
+        pyPickPlaceholder: 'Namiro で使う Python 環境を選択',
         pyPickFromPythonExtension: 'Python 拡張機能で選択中',
         pyPickFromVirtualEnv: '有効な仮想環境 (VIRTUAL_ENV)',
         pyPickWorkspaceVenv: 'このワークスペースの仮想環境',
@@ -2997,7 +2997,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyCandidateFailed: '起動できません: {detail}',
         pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか .venv を作成してください。',
         pyCheckFailed: '{command} の Python パッケージを確認できませんでした。詳細はログを参照してください。',
-        pyMissingPackages: 'WaveGaze Audio Analyzer には {command} に互換性のある Python パッケージが必要です: {packages}',
+        pyMissingPackages: 'Namiro には {command} に互換性のある Python パッケージが必要です: {packages}',
         pyExternallyManaged: '{command} は OS が管理している環境 (PEP 668) のため、パッケージをインストールできません。.venv を作成するか別の環境を選択してください。',
         pyBtnInstall: 'インストール',
         pyBtnCreateVenv: '.venv を作成してインストール',

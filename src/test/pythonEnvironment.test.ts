@@ -465,7 +465,7 @@ test('selectPythonEnvironment lists only environments that exist, plus create an
                 },
                 { label: '$(folder) Browse...', action: 'browse' },
             ],
-            options: { placeHolder: 'Select the Python environment for WaveGaze Audio Analyzer' },
+            options: { placeHolder: 'Select the Python environment for Namiro' },
         }]);
     } finally {
         restore();
@@ -827,7 +827,7 @@ test('install prompt still reports pip-specific failure when pip is unavailable'
         await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never);
         assert.equal(item.tooltip, 'pip is not available in this environment. Click to select another environment.');
         assert.deepEqual(warningMessages, [
-            'WaveGaze Audio Analyzer needs compatible Python packages in python3: wandas[psychoacoustic,effects]>=0.15.0,<0.16.0',
+            'Namiro needs compatible Python packages in python3: wandas[psychoacoustic,effects]>=0.15.0,<0.16.0',
             'pip is not available in python3. Select another environment or create a .venv.',
         ]);
     } finally {

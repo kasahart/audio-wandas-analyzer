@@ -1,6 +1,6 @@
-# WaveGaze Audio Analyzer
+# Namiro
 
-*Formerly Audio Wandas Analyzer: the same extension under a name that says what it is for.*
+*Namiro (na-MI-ro, Japanese for "the colour of waves"). Formerly Audio Wandas Analyzer: the same extension under a new name.*
 
 **English** | [日本語](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.ja.md)
 
@@ -75,7 +75,7 @@ Folder listing skips hidden folders (such as `.git` or `.venv`), `node_modules` 
 ### Troubleshooting
 
 - **No Python interpreter could be run / was not found:** the message lists each interpreter tried and why it failed. Select the environment where the packages are installed, or set `audioWandasAnalyzer.pythonCommand`.
-- **Analysis failed:** open **Output: WaveGaze Audio Analyzer** and check the Python error.
+- **Analysis failed:** open **Output: Namiro** and check the Python error.
 - **A file does not load:** check that its format is in the list above. M4A is not supported.
 - **Large files feel slow:** the waveform is fetched only for the visible range; for spectrograms, try a smaller FFT size or a lower overlap.
 
