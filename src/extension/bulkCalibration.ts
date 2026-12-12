@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import {
-    calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed,
+    calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed, recordingTimeMs,
     type BulkChannel, type BulkPlan, type BulkSurvey, type BulkValues,
 } from '../shared/analysis/bulkCalibration';
 import { validateCalibrationValueInput } from '../shared/analysis/calibrationModel';
@@ -30,14 +30,15 @@ export interface BulkCalibrationUi {
 export interface BulkCalibrationDeps {
     strings: UiStrings;
     ui: BulkCalibrationUi;
-    survey: (filePath: string) => Promise<{ contentId: string; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }> }>;
+    /** `timeInName`: the time the file's name says it was recorded, when it says one ({@link recordingTimeMs}). */
+    survey: (filePath: string) => Promise<{ contentId: string; timeInName?: number; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }> }>;
     store: {
         profile(filePath: string): CalibrationProfile | undefined;
         analysisRevision(filePath: string): number;
         writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome>;
         undoBulk(bulkId: number): Promise<CalibrationBulkOutcome>;
     };
-    /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its time for dates. */
+    /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its modification time. */
     stat?: (filePath: string) => Promise<{ version: string; mtimeMs: number }>;
     /** How a file time is written for the person (their locale). */
     date?: (ms: number) => string;
@@ -65,7 +66,7 @@ async function surveyAll(filePaths: readonly string[], deps: BulkCalibrationDeps
                 const after = await stat(filePath);
                 // Written to while it was read: its content id may be of neither version.
                 if (after.version !== before.version) throw new Error(deps.strings.bulkCalChangedWhileRead);
-                surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, version: before.version, mtimeMs: before.mtimeMs };
+                surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, version: before.version, timeMs: recordingTimeMs(read.timeInName, before.mtimeMs) };
             } catch (error) {
                 surveys[index] = { filePath, error: userErrorText(error, deps.strings) };
             }
@@ -86,8 +87,12 @@ async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, survey
     const latest = latestCalibrated(surveys, filePath => deps.store.profile(filePath), channel);
     const title = fillTemplate(strings.bulkCalTitle, { channel: channelName(strings, channel) });
     const from = latest
-        ? fillTemplate(strings.bulkCalPrefillFrom, { file: path.basename(latest.filePath), date: date(latest.mtimeMs) })
-        : strings.bulkCalPrefillNone;
+        ? fillTemplate(strings.bulkCalPrefillFrom, { file: path.basename(latest.filePath), date: date(latest.timeMs) })
+        // A .wdf that holds its own calibration of the channel is not a starting value (Calibrate all leaves it as it
+        // is), but the list is not uncalibrated either: say so (#944).
+        : surveys.some(file => isSurveyed(file) && file.channels[channel.channelIndex]?.label === channel.label && file.channels[channel.channelIndex]?.embedded)
+            ? strings.bulkCalPrefillNoneEmbedded
+            : strings.bulkCalPrefillNone;
     const factor = await ui.input({ title, prompt: `${strings.bulkCalFactorPrompt} ${from}`, value: latest ? String(latest.values.factor) : '1', validate: validateCalibrationValueInput });
     if (factor === undefined) return undefined;
     const unit = await ui.input({

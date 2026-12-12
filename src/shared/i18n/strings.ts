@@ -875,6 +875,7 @@ export interface UiStrings {
     bulkCalFactorPrompt: string;
     bulkCalPrefillFrom: string;
     bulkCalPrefillNone: string;
+    bulkCalPrefillNoneEmbedded: string;
     bulkCalConfirm: string;
     bulkCalConfirmValues: string;
     bulkCalConfirmSpan: string;
@@ -1862,6 +1863,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         bulkCalFactorPrompt: 'Physical value of 1 in the file\'s units; checked against each recording\'s peak.',
         bulkCalPrefillFrom: 'Starting values from {file} ({date}).',
         bulkCalPrefillNone: 'No recording of the list is calibrated on this channel.',
+        bulkCalPrefillNoneEmbedded: 'Only .wdf files of the list carry a calibration of this channel, in the file; they are left as they are.',
         bulkCalConfirm: 'Calibrate {n} recordings?',
         bulkCalConfirmValues: '{channel}: factor {factor}, unit {unit}, reference {reference}',
         bulkCalConfirmSpan: 'Recordings from {from} to {to}.',
@@ -2839,6 +2841,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         bulkCalFactorPrompt: 'ファイルの値 1 が表す物理量の値。録音ごとにピークで確かめます。',
         bulkCalPrefillFrom: '初めの値は {file} ({date}) の校正です。',
         bulkCalPrefillNone: '一覧に、このチャンネルが校正済みの録音はありません。',
+        bulkCalPrefillNoneEmbedded: 'このチャンネルの校正を持つのは、ファイルの中に校正がある .wdf だけです。それらはそのままです。',
         bulkCalConfirm: '{n} 本の録音を校正しますか？',
         bulkCalConfirmValues: '{channel}: 係数 {factor}、単位 {unit}、基準値 {reference}',
         bulkCalConfirmSpan: '対象の録音: {from} 〜 {to}',

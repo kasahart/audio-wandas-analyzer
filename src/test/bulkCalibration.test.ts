@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, type BulkSurvey } from '../shared/analysis/bulkCalibration';
+import { calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, recordingTimeMs, type BulkSurvey } from '../shared/analysis/bulkCalibration';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
 import type { BulkCalibrationUi } from '../extension/bulkCalibration';
@@ -10,7 +10,7 @@ import type { BulkCalibrationUi } from '../extension/bulkCalibration';
 
 const channel = (label: string, peak = 0.5) => ({ label, peak, factorMin: 1e-30, factorMax: 1e34 / peak });
 const surveyed = (name: string, mtimeMs: number, labels = ['ch0', 'ch1'], contentId = `sha256:${name}`): BulkSurvey => ({
-    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), version: `v-${name}`, mtimeMs,
+    filePath: path.resolve(`/tmp/bulk/${name}.wav`), contentId, channels: labels.map(label => channel(label)), version: `v-${name}`, timeMs: mtimeMs,
 });
 const calibrated = (factor: number, contentId?: string, labels = ['ch0', 'ch1']): CalibrationProfile => ({
     schemaVersion: 1,
@@ -197,6 +197,57 @@ test('Calibrate all asks the channel, the scope and the values, confirms with th
     assert.deepEqual(told, ['Calibrated 2 recordings (Channel 1: ch0).', 'Put back the calibration of 2 recordings.']);
     assert.equal(store.profile(files[0]), undefined);
     assert.equal(store.profile(files[1])?.channels[0].factor, 25, 'Fix: the undo leaves the recording it did not write');
+});
+
+test('a recording\'s time is the one its name says, in the name\'s digits, else its modification time (#944)', () => {
+    // 2026-09-01 08:00:00 as the backend answers a name's time: seconds counted as if the digits were UTC.
+    const nameSeconds = Date.UTC(2026, 8, 1, 8, 0, 0) / 1000;
+    const local = new Date(recordingTimeMs(nameSeconds, 5));
+    assert.deepEqual([local.getFullYear(), local.getMonth(), local.getDate(), local.getHours(), local.getMinutes()], [2026, 8, 1, 8, 0],
+        'Rule: a name\'s time is written with the digits of the name, whatever the time zone. Fix: recordingTimeMs builds a local date from the UTC parts');
+    assert.equal(recordingTimeMs(undefined, 5), 5, 'Rule: a name without a time falls back to the file time. Fix: recordingTimeMs');
+});
+
+test('Calibrate all shows the span and picks the starting values by the times in the names, not the copy time all files share (#944)', async () => {
+    const { calibrateAll } = await import('../extension/bulkCalibration');
+    const { store } = memoryStore();
+    const strings = getStrings('en');
+    const names = ['L1_20260901_080000', 'L1_20261003_200000', 'L1_20260915_080000'];
+    const files = names.map(name => path.resolve(`/tmp/bulk/${name}.wav`));
+    // The oldest by name is calibrated; the files were all copied at the same moment.
+    await store.writeBulk([{ filePath: files[0], expected: undefined, next: calibrated(25, `sha256:${names[0]}`) }]);
+    const seconds = (name: string) => {
+        const [, d, t] = name.split('_');
+        return Date.UTC(Number(d.slice(0, 4)), Number(d.slice(4, 6)) - 1, Number(d.slice(6, 8)), Number(t.slice(0, 2)), Number(t.slice(2, 4))) / 1000;
+    };
+    const { ui, confirms, inputs } = fakeUi({ pick: [{ channelIndex: 0, label: 'ch0' }, false], input: ['25', 'Pa', '0.00002'], confirm: false, undo: false });
+    const day = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+    await calibrateAll(files, {
+        strings, ui, store,
+        survey: async filePath => {
+            const name = path.basename(filePath, '.wav');
+            return { contentId: `sha256:${name}`, timeInName: seconds(name), channels: [channel('ch0'), channel('ch1')] };
+        },
+        stat: async filePath => ({ version: `v-${path.basename(filePath)}`, mtimeMs: 7 }),
+        date: day,
+    });
+    assert.match(inputs[0], /L1_20260901_080000\.wav \(2026-9-1\)/, 'Rule: the starting values name the recording\'s date from its name. Fix: surveyAll uses recordingTimeMs');
+    assert.match(confirms[0].detail, /Recordings from 2026-9-15 to 2026-10-3\./,
+        'Rule: the span is of the times the names say, not of the files\' modification times (#944). Fix: planBulkCalibration span over timeMs');
+});
+
+test('the factor prompt says the .wdf files carry their own calibration rather than that none is calibrated (#944)', async () => {
+    const { calibrateAll } = await import('../extension/bulkCalibration');
+    const { store } = memoryStore();
+    const files = ['plain', 'bundle'].map(name => path.resolve(`/tmp/bulk/${name}.wav`));
+    const { ui, inputs } = fakeUi({ pick: [{ channelIndex: 0, label: 'ch0' }], input: [], confirm: false, undo: false });
+    await calibrateAll(files, {
+        strings: getStrings('en'), ui, store,
+        survey: async filePath => ({ contentId: `sha256:${filePath}`, channels: [{ ...channel('ch0'), embedded: filePath.includes('bundle') }, channel('ch1')] }),
+        stat: async filePath => ({ version: `v-${filePath}`, mtimeMs: 1 }),
+    });
+    assert.match(inputs[0], /Only \.wdf files of the list carry a calibration of this channel/,
+        'Rule: the prompt does not say "none calibrated" when a .wdf holds a calibration of the channel. Fix: askValues uses bulkCalPrefillNoneEmbedded');
 });
 
 test('writing one channel keeps another channel\'s calibration of the same position and name, even when a third changed (Codex review on #908)', () => {

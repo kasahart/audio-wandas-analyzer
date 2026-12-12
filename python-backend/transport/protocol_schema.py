@@ -1398,7 +1398,9 @@ DEFINITIONS: dict[str, Schema] = {
     },
     # What a calibration entered for many recordings at once is checked against (services/calibration_survey.py):
     # the file's content id (what the calibration is entered for), and per channel its label, its peak as read and
-    # the factors it may take by the rule a track's calibration is checked by.
+    # the factors it may take by the rule a track's calibration is checked by; ``timeInName`` is the time the file's
+    # name says it was recorded (services/recording_time.py: seconds since 1970 counted as if the name's digits were
+    # UTC), left out when the name says none.
     "CalibrationSurveyPayload": {
         "type": "object",
         "required": ["filePath"],
@@ -1409,6 +1411,7 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["contentId", "channels"],
         "properties": {
             "contentId": {"type": "string"},
+            "timeInName": _NUMBER,
             "channels": {
                 "type": "array",
                 "items": {

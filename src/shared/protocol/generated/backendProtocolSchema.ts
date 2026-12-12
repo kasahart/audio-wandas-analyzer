@@ -3232,6 +3232,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "contentId": {
                     "type": "string"
                 },
+                "timeInName": {
+                    "type": "number"
+                },
                 "channels": {
                     "type": "array",
                     "items": {
@@ -5065,6 +5068,7 @@ export interface CalibrationSurveyPayload {
 
 export interface CalibrationSurveyResult {
     contentId: string;
+    timeInName?: number;
     channels: {
     label: string;
     peak: number;
