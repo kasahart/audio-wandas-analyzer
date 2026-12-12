@@ -198,6 +198,19 @@ test('static page: a sample set opens on what it shows: the cursor spectrum open
     await expect(collapse, 'the opening is applied once; the user\'s fold stays').toHaveAttribute('aria-expanded', 'false');
 });
 
+test('static page: a sample set opened from the comparison\'s view goes back to the tracks, where its cursor spectrum shows (#1015)', async ({ page }) => {
+    await openStaticPage(page);
+    await page.locator('#empty-state [data-sample-set="start"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await page.locator('[data-action="content-stage"]').click();
+    await expect(page.locator('.track-stage')).toBeVisible();
+    const menu = page.locator('#sample-sets-menu');
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="run-up"]').click();
+    await expect(page.locator('#spectrum-section'), 'the comparison\'s view hides the cursor spectrum: the opening leaves it for the tracks. Fix: comparisonRuntime.ts createSampleOpening showFiles').toBeVisible();
+    await expect(page.locator('#spectrum-section-header [data-action="toggle-spectrum-panel"]')).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {
     await openStaticPage(page);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);

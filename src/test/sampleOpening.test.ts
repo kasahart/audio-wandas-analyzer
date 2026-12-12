@@ -14,9 +14,12 @@ function harness() {
     const listeners = new Map<string, (event: Event) => void>();
     let picture: 'drawn' | 'waiting' | 'none' = 'waiting';
     let now = 0;
+    /** Tracks still shown from before (they leave when the host's answer comes). */
+    const before: string[] = [];
     const deps: SampleOpeningDeps = {
         showFiles: paths => calls.push(`show ${paths.join(',')}`),
         track: path => tracks.get(path),
+        shownFiles: () => [...before, ...tracks.keys()],
         openSpectrum: () => calls.push('spectrum'),
         setReference: id => calls.push(`reference ${id}`),
         moveCursor: seconds => calls.push(`cursor ${seconds}`),
@@ -28,7 +31,7 @@ function harness() {
         now: () => now,
     };
     return {
-        opening: createSampleOpening(deps), calls, tracks, listeners,
+        opening: createSampleOpening(deps), calls, tracks, listeners, before,
         setPicture: (next: typeof picture) => { picture = next; },
         later: (ms: number) => { now += ms; },
         press: (isTrusted: boolean) => listeners.get('pointerdown')?.({ isTrusted } as Event),
@@ -86,10 +89,27 @@ test('a failed track, another folder, or a minute without getting there leaves t
 
     const slow = harness();
     slow.opening.begin(RUN_UP);
-    slow.later(SAMPLE_OPENING_GIVE_UP_MS + 1);
     slow.tracks.set('/s/run-up.wav', { id: 't1', channels: 1 });
     slow.opening.progress();
-    assert.deepEqual(slow.calls, ['show /s/run-up.wav'], 'a set that took over a minute must not change the view long after');
+    slow.later(SAMPLE_OPENING_GIVE_UP_MS + 1);
+    slow.setPicture('drawn');
+    slow.opening.progress();
+    assert.deepEqual(slow.calls, ['show /s/run-up.wav', 'spectrum', 'cursor 4.6'], 'a picture that took over a minute must not change the view long after');
+    assert.equal(slow.opening.pending(), false);
+});
+
+test('waiting for the tracks is not cut short (Python may still be loading on a first visit), and the tracks shown before must have left', () => {
+    const h = harness();
+    h.before.push('/s/longer.wav');
+    h.opening.begin(RUN_UP);
+    h.later(3 * SAMPLE_OPENING_GIVE_UP_MS);
+    h.tracks.set('/s/run-up.wav', { id: 't1', channels: 1 });
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/run-up.wav'], 'the cursor waits until the longer recording shown before has left: its time is measured on the tracks shown');
+    h.before.length = 0;
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/run-up.wav', 'spectrum', 'cursor 4.6']);
+    assert.equal(h.opening.pending(), true);
 });
 
 test('the reference is set on its track; no peak near the frequency draws no harmonic lines and ends the opening', () => {

@@ -12,6 +12,8 @@ export interface SampleOpeningDeps {
     showFiles(filePaths: readonly string[]): void;
     /** The track of a file once its analysis is in: its id and channels; 'failed' where it failed; undefined while it is coming. */
     track(filePath: string): { id: string; channels: number } | 'failed' | undefined;
+    /** The files shown as tracks now (the tracks shown before leave only when the host's answer comes). */
+    shownFiles(): readonly string[];
     /** Opens the cursor spectrum (as its ▴). */
     openSpectrum(): void;
     /** Makes the track's first channel the transfer function's reference (as its ◎ does when it is not one). */
@@ -28,7 +30,11 @@ export interface SampleOpeningDeps {
     now(): number;
 }
 
-/** How long an opening may take to get there before it gives up (ms): the analyses of a set's tracks take seconds. */
+/**
+ * How long an opening may wait, once its tracks are in, for what it still needs (the cursor spectrum's picture) before
+ * it gives up (ms). Waiting for the tracks themselves is not counted: on a first visit to the browser version Python
+ * is still being fetched, which can take longer; a user's own input or another folder ends that wait.
+ */
 export const SAMPLE_OPENING_GIVE_UP_MS = 60_000;
 
 export interface SampleOpening {
@@ -65,13 +71,17 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
     }
     function progress(): void {
         if (!opening) return;
-        if (deps.now() - opening.since > SAMPLE_OPENING_GIVE_UP_MS) { cancel(); return; }
         const { message } = opening;
+        if (opening.step !== 'tracks' && deps.now() - opening.since > SAMPLE_OPENING_GIVE_UP_MS) { cancel(); return; }
         if (opening.step === 'tracks') {
             const tracks = message.tracks.map(path => deps.track(path));
             // A track that failed leaves the view as it is: what the set shows needs them all.
             if (tracks.includes('failed')) { cancel(); return; }
             if (tracks.some(track => track === undefined)) return;
+            // The tracks shown before must have left too: the cursor's time is measured on the tracks shown.
+            const shown = deps.shownFiles();
+            if (shown.length !== message.tracks.length || !message.tracks.every(path => shown.includes(path))) return;
+            opening.since = deps.now();
             if (message.spectrum) deps.openSpectrum();
             const reference = message.reference !== undefined ? idOf(message.reference) : undefined;
             if (reference !== undefined) deps.setReference(reference);
