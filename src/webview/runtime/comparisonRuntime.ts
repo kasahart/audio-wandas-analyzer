@@ -98,6 +98,7 @@ import { createTrendPanel } from './trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
+import { createSampleOpening, type SampleOpening } from './sampleOpening';
 import type { ComparisonBootstrap, ComparisonTrackState, CursorAnswers, LazyRequestState, LoopRegion, PersistedWebviewState, TestAction, TrackFileView, TrackId, TrackRuntimeState } from './types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
@@ -681,6 +682,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
     let cursorFigure: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
+    /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
+    let pendingSampleOpening: SampleOpening | null = null;
     /** The cursor spectrum's harmonic lines: the line clicked and the frequency they start from; none until a click. */
     let spectrumHarmonics: CursorHarmonics | null = null;
     /** Whether the cursor spectrum marks its peaks (the ▼ button on the spectrum's own bar; kept). Off: no harmonic lines either. */
@@ -754,7 +757,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     // The pair figure shares the frequency axis (R8) and marks the frequency read here (R7).
                     ranged: x => { pairPanel.across(x); emitSpectrumZoom(); },
                     read: hz => pairPanel.follow(hz),
-                    drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); },
+                    drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); pendingSampleOpening?.progress(); },
                     letGo: forgetCursorAnswers,
                     picked: spectrumPointClicked,
                     guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
@@ -3561,11 +3564,58 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             applyBtn.disabled = !!busy;
         }
     }
+    /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
+    const sampleOpening = createSampleOpening({
+        // The set's tracks take the place of those shown before (another set's), as the host's own opening did.
+        showFiles: filePaths => { selectTracks(filePaths, true); entryScreen.tracksChanged(); },
+        track: filePath => {
+            const record = trackRecordForPath(filePath);
+            if (!record) return undefined;
+            return record.result.error ? 'failed' : { id: record.id, channels: record.result.channelCount };
+        },
+        openSpectrum: () => { if (layout.spectrumCollapsed) setSpectrumCollapsed(false); },
+        setReference: trackId => {
+            const now = pairPanel.reference;
+            if (now?.trackId !== trackId || now.channelIndex !== 0) pairPanel.setReference({ trackId: trackId as TrackId, channelIndex: 0 });
+        },
+        moveCursor: seconds => {
+            const span = trackStore.globalSpan();
+            if (!(span.spanSec > 0)) return;
+            moveCursor(Math.min(1, Math.max(0, (seconds - span.startSec) / span.spanSec)));
+            scheduleSpectrumRefresh('immediate');
+        },
+        harmonicsNear: (trackId, nearHz) => {
+            const lineId = cursorLineId(trackId, 0);
+            // The picture at the cursor set, not one before it (a kept one, or one still on its way).
+            if (spectrumToShow || !shownSpectrumCursor.isDrawnAt(viewState.cursor)) return 'waiting';
+            const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.lines.some(line => line.id === lineId));
+            if (!lane) return 'waiting';
+            if (!peakMarks) return 'none';
+            const marks = lane.guides.filter(guide => guide.line === lineId && guide.upPx !== undefined && markShown(guide.upPx, lane.frame));
+            const nearest = marks.reduce<typeof marks[number] | undefined>((best, mark) => (!best || Math.abs(mark.at - nearHz) < Math.abs(best.at - nearHz) ? mark : best), undefined);
+            // Only a peak beside the frequency the recording was made with: another peak would draw the wrong story.
+            if (!nearest || Math.abs(nearest.at - nearHz) > 0.1 * nearHz) return 'none';
+            spectrumHarmonics = { line: lineId, at: nearest.at };
+            renderOverlaySpectrum();
+            return 'drawn';
+        },
+        events: document,
+        now: () => Date.now(),
+    });
+    pendingSampleOpening = sampleOpening;
     messaging.onMessage(function (msg) {
         if (!msg) {
             return;
         }
+        if (msg.type === 'sample-opening') {
+            sampleOpening.begin(msg);
+            return;
+        }
+        // Whatever else came (an analysis, a picture's answers) may be what an opening waits for.
+        queueMicrotask(() => sampleOpening.progress());
         if (msg.type === 'directory-selection') {
+            // Another folder (or the list cleared): an opening still on its way was for the one before.
+            sampleOpening.cancel();
             showDirectorySelection(msg.rootPath, msg.filePaths, msg.rootLabel, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);

@@ -161,8 +161,16 @@ function fanFiles(): SampleFile[] {
 }
 
 /** A gearbox (23 teeth) speeding up from 6 to 40 turns a second; its mesh orders pass a resonance at 1.25 kHz. */
+const RUN_UP_SECONDS = 8;
+/** The gearbox's speed at `t` s into the run-up (turns per second): from 6 to 40, faster and faster. */
+const runUpTurnHz = (t: number): number => 6 + 34 * (t / RUN_UP_SECONDS) ** 1.4;
+/** Teeth on the gear: its mesh frequency, the first order, is this many times its speed. */
+const RUN_UP_TEETH = 23;
+/** Where the run-up set opens its cursor (s): the mesh orders are clear of each other and of the resonance there. */
+const RUN_UP_LOOK_SECONDS = 4.6;
+
 function runUp(): SampleFile {
-    const seconds = 8;
+    const seconds = RUN_UP_SECONDS;
     const length = SAMPLE_RATE_HZ * seconds;
     const out = new Float64Array(length);
     const ring = resonance(whiteNoise(length, 7), 1250, 12);
@@ -171,12 +179,12 @@ function runUp(): SampleFile {
     let phase = 0;
     for (let n = 0; n < length; n++) {
         const t = n / SAMPLE_RATE_HZ;
-        const turnHz = 6 + 34 * (t / seconds) ** 1.4;
-        phase += 2 * Math.PI * 23 * turnHz / SAMPLE_RATE_HZ;
+        const turnHz = runUpTurnHz(t);
+        phase += 2 * Math.PI * RUN_UP_TEETH * turnHz / SAMPLE_RATE_HZ;
         let mesh = 0;
-        for (let k = 1; k <= 5; k++) mesh += lift(23 * turnHz * k) * Math.sin(k * phase) / k;
+        for (let k = 1; k <= 5; k++) mesh += lift(RUN_UP_TEETH * turnHz * k) * Math.sin(k * phase) / k;
         const rising = 0.3 + 0.7 * t / seconds;
-        out[n] = rising * (0.08 * mesh + 0.04 * Math.sin(phase / 23)) + 0.25 * ring[n] * rising;
+        out[n] = rising * (0.08 * mesh + 0.04 * Math.sin(phase / RUN_UP_TEETH)) + 0.25 * ring[n] * rising;
     }
     const air = lowPass(whiteNoise(length, 8), 2000);
     return { path: 'run-up.wav', bytes: wavBytes(add(out, air.map(value => 0.01 * value))) };
@@ -258,23 +266,49 @@ function monitor(): SampleFile[] {
 export const SAMPLE_SET_IDS = ['start', 'inspect', 'run-up', 'shaker', 'monitor'] as const;
 export type SampleSetId = typeof SAMPLE_SET_IDS[number];
 
+/**
+ * What a set shows the moment the user opens it from the samples' choice, besides its first tracks: what its
+ * recordings were made to show, set with the controls a user would press. It is applied once, then and only then:
+ * never when a folder is opened again, reloaded or restored, so it never overwrites what the user changed.
+ * (Its frequencies are where the recordings were made; the peaks themselves come from the backend.)
+ */
+export interface SampleOpening {
+    /** Opens the cursor spectrum under the tracks. */
+    spectrum?: true;
+    /** Puts the cursor here (s from the recordings' start). */
+    cursorSeconds?: number;
+    /** Harmonic lines from the peak the backend marked nearest this frequency (Hz) on this recording's first channel. */
+    harmonics?: { file: string; nearHz: number };
+    /** Makes this recording's first channel the reference (◎) of the transfer function and coherence. */
+    reference?: string;
+}
+
 /** What a set holds and how it opens. */
 export interface SampleSet {
     id: SampleSetId;
     /** Whether the browser version offers it: the monitor's set needs calibration and the trend view (VS Code). */
     browser: boolean;
-    /** The recordings that start as tracks when the set opens in the browser. */
+    /** The recordings that start as tracks when the set opens. */
     firstTracks: readonly string[];
+    /** What it shows as it opens; none: just its first tracks. */
+    opening?: SampleOpening;
     /** Its files, built when asked (in the order a folder lists them). */
     files(): SampleFile[];
 }
 
 export const SAMPLE_SETS: readonly SampleSet[] = [
-    { id: 'start', browser: true, firstTracks: ['fan-normal.wav', 'fan-whine.wav'], files: () => [{ path: 'fan-normal.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
+    // The cursor spectrum shows the whine's line on one fan only (it is there for the whole recording).
+    { id: 'start', browser: true, firstTracks: ['fan-normal.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-normal.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
     // The first view already compares a sound fan with two faulty ones.
     { id: 'inspect', browser: true, firstTracks: ['fan-01.wav', 'fan-04.wav', 'fan-09.wav'], files: fanFiles },
-    { id: 'run-up', browser: true, firstTracks: ['run-up.wav'], files: () => [runUp()] },
-    { id: 'shaker', browser: true, firstTracks: ['input.wav', 'response.wav'], files: shaker },
+    // The harmonic lines from the first mesh order fall on the orders above it: one gear makes them all.
+    {
+        id: 'run-up', browser: true, firstTracks: ['run-up.wav'],
+        opening: { spectrum: true, cursorSeconds: RUN_UP_LOOK_SECONDS, harmonics: { file: 'run-up.wav', nearHz: RUN_UP_TEETH * runUpTurnHz(RUN_UP_LOOK_SECONDS) } },
+        files: () => [runUp()],
+    },
+    // With the input as reference, the transfer function and coherence show the structure's two resonances.
+    { id: 'shaker', browser: true, firstTracks: ['input.wav', 'response.wav'], opening: { spectrum: true, reference: 'input.wav' }, files: shaker },
     { id: 'monitor', browser: false, firstTracks: [], files: () => [calibrator(), ...monitor()] },
 ];
 

@@ -51,6 +51,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/staticDialogs.ts': { sites: ['button:click', 'document:pointerdown'], why: 'a press outside a dialog of the browser build closes it; its buttons' },
     'runtime/staticFooter.ts': { sites: ['window:click', 'window:mouseover', 'window:focusin', 'window:pointerdown', 'window:pointerdown'], why: 'the browser build\'s footer and its about popover; a control the browser build does not have says so, and any press elsewhere takes that note away' },
     'runtime/staticHost.ts': { sites: ['target:dragover', 'target:dragleave', 'target:drop'], why: 'files dropped on the browser build\'s page' },
+    'runtime/sampleOpening.ts': { sites: ['*:pointerdown', '*:wheel'], why: 'a sample set\'s opening (#1015) only notes that the user pressed, scrolled or typed, anywhere, to stop setting the view; it acts on nothing and takes no event from a plot' },
     'runtime/recordingSession.ts': { sites: ['*:click'], why: 'the recording bar\'s Stop and Cancel buttons' },
     'runtime/stepBar.ts': { sites: ['element:click', 'element:keydown', 'document:pointerdown'], why: 'the step bar\'s chips, menu and forms' },
     'runtime/stepGestures.ts': { sites: ['element:pointerdown', 'element:dragstart', 'element:dragover', 'element:dragleave', 'element:drop', 'element:dragend', '*:pointerup', '*:pointercancel'], why: 'a step chip held to show the chain without it, or dragged to reorder the chain' },

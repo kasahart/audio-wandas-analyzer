@@ -24,6 +24,7 @@ import type { ScanReference } from '../../shared/analysis/entryScan';
 import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../shared/samples/sampleSet';
+import { sampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
 import { createBrowserCapture } from './browserCapture';
 import { clockText, WAV_HEADER_BYTES } from './recordingWav';
 import {
@@ -673,7 +674,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         snapshot();
         announce(strings.browserFolderOpened.replace('{count}', String(files.length)));
     }
-    /** Sample set `set`, listed as a folder named after it with its CSV attached, and its first recordings checked as tracks. */
+    /**
+     * Sample set `set`, listed as a folder named after it with its CSV attached; then the page shows its first
+     * recordings as tracks and what the set shows as it opens (sampleOpening.ts), this once.
+     */
     function openSampleFolder(set: SampleSet): void {
         if (loading) return;
         const root = `${strings.sampleFolderName}-${set.id}`;
@@ -683,7 +687,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const found = files.filter(sample => sample !== csv)
             .map(sample => ({ path: `${root}/${sample.path}`, file: new File([sample.bytes as BlobPart], sample.path.split('/').pop() ?? sample.path, { type: 'audio/wav', lastModified: SAMPLE_FILE_TIME }) }));
         openFolderFiles(root, found, csv && { name: csv.path.split('/').pop() ?? csv.path, text: new TextDecoder().decode(csv.bytes) });
-        void ports.selection?.({ type: 'analyze-selected-files', requestId: 'samples', filePaths: set.firstTracks.map(path => `/sources/${root}/${path}`).filter(path => folder.has(path)) });
+        const opening = sampleOpeningMessage(set, path => `/sources/${root}/${path}`);
+        if (opening) emit({ ...opening, tracks: opening.tracks.filter(path => folder.has(path)) });
     }
     /**
      * Chromium's folder input asks to "upload" the files although they never leave the page, so the

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
+import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 
 type Listener<T = unknown> = (event: T) => void;
 
@@ -45,6 +46,7 @@ function loadActivation(options: {
         analyzedFiles: [] as string[][],
         openedTargets: [] as string[],
         openedCsvs: [] as Array<{ name: string; text: string } | undefined>,
+        openedOpenings: [] as Array<SampleOpeningMessage | undefined>,
         informations: [] as string[],
         externals: [] as string[],
         panelAnalysis: undefined as PanelAnalysisStub | undefined,
@@ -161,7 +163,7 @@ function loadActivation(options: {
             return {
                 PanelController: class {
                     constructor(_context: unknown, _backend: unknown, analysis: PanelAnalysisStub) { state.panelAnalysis = analysis; }
-                    async analyzeTarget(uri: { fsPath: string }, _panel?: unknown, options?: { folderCsv?: { name: string; text: string } }): Promise<void> { state.openedTargets.push(uri.fsPath); state.openedCsvs.push(options?.folderCsv); }
+                    async analyzeTarget(uri: { fsPath: string }, _panel?: unknown, options?: { folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage }): Promise<void> { state.openedTargets.push(uri.fsPath); state.openedCsvs.push(options?.folderCsv); state.openedOpenings.push(options?.sampleOpening); }
                     dispose(): void {}
                 },
             };
@@ -316,6 +318,7 @@ test('Open the samples asks which set, writes only that set into the picked fold
         const folder = join(parent, 'audio-analyzer-samples', 'monitor');
         assert.deepEqual(harness.state.openedTargets, [folder]);
         assert.deepEqual(harness.state.openedCsvs, [undefined], 'a set without a CSV attaches none');
+        assert.deepEqual(harness.state.openedOpenings, [undefined], 'the monitor\'s set shows nothing as it opens: calibrating is the thing to try');
         assert.ok(existsSync(join(folder, 'calibrator-1kHz-94dB.wav')));
         assert.ok(readdirSync(folder).length > 50);
         assert.deepEqual(readdirSync(join(parent, 'audio-analyzer-samples')), ['monitor'], 'only the chosen set is written');
@@ -353,6 +356,25 @@ test('Open the samples with the inspection set opens it with its scores CSV atta
             assert.doesNotMatch(harness.state.informations[0], /Pick a CSV/);
         } finally { harness.restore(); }
     } finally {
+        rmSync(parent, { recursive: true, force: true });
+    }
+});
+
+test('Open the samples hands the folder what the set shows as it opens, with its recordings\' paths there (#1015)', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'awa-open-samples-'));
+    const harness = loadActivation({ capturePanelAnalysis: true, pickedFolder: parent, pickedSampleSet: 'run-up' });
+    try {
+        harness.activate();
+        await harness.state.commandHandlers.get('audioWandasAnalyzer.openSamples')?.();
+        await settle();
+        const folder = join(parent, 'audio-analyzer-samples', 'run-up');
+        const opening = harness.state.openedOpenings[0];
+        assert.equal(opening?.type, 'sample-opening');
+        assert.deepEqual(opening?.tracks, [join(folder, 'run-up.wav')], 'VS Code shows the set\'s first tracks too, as the browser does');
+        assert.equal(opening?.spectrum, true);
+        assert.equal(opening?.harmonics?.filePath, join(folder, 'run-up.wav'));
+    } finally {
+        harness.restore();
         rmSync(parent, { recursive: true, force: true });
     }
 });

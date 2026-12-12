@@ -173,6 +173,31 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     await expect(page.locator('#entry-dock tr[data-file-path*="(2)"]')).toHaveCount(0);
 });
 
+test('static page: a sample set opens on what it shows: the cursor spectrum open, the cursor where it shows, the input as reference; once (#1015)', async ({ page }) => {
+    await openStaticPage(page);
+    const collapse = page.locator('#spectrum-section-header [data-action="toggle-spectrum-panel"]');
+    const cursorAt = (): Promise<number> => page.locator('#tracks-wrapper').evaluate(el => Number((el as HTMLElement).dataset.cursorAt));
+    const fix = 'Fix: SAMPLE_SETS opening (samples/sampleSet.ts) is applied by runtime/sampleOpening.ts with the controls\' own setters (comparisonRuntime.ts createSampleOpening)';
+    await expect(collapse, 'the cursor spectrum starts folded on an empty page').toHaveAttribute('aria-expanded', 'false');
+    await page.locator('#empty-state [data-sample-set="run-up"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await expect(collapse, `run-up: the cursor spectrum opens. ${fix}`).toHaveAttribute('aria-expanded', 'true');
+    // (The page's stand-in recordings are shorter than the run-up: the cursor stops at their end, past 0.)
+    await expect.poll(cursorAt, { message: `run-up: the cursor goes where the gear's orders are clear (4.6 s, or the stand-in's end). ${fix}` }).toBeGreaterThan(0);
+
+    // Shaker: the input becomes the reference, so the transfer function and coherence are beside the spectrum.
+    const menu = page.locator('#sample-sets-menu');
+    await menu.locator('summary').click();
+    await menu.locator('[data-sample-set="shaker"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect(page.locator('#spectrum-section'), `shaker: input.wav is the reference (◎). ${fix}`).toHaveClass(/has-pair/);
+    await expect(page.locator('.track-row').first().locator('[data-action="set-pair-reference"][aria-pressed="true"]')).toHaveCount(1);
+
+    // What the user changes stays theirs: folding the spectrum is not undone by the opening, which is over.
+    await collapse.click();
+    await expect(collapse, 'the opening is applied once; the user\'s fold stays').toHaveAttribute('aria-expanded', 'false');
+});
+
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {
     await openStaticPage(page);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);

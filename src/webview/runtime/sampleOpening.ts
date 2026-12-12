@@ -1,0 +1,99 @@
+import type { SampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
+
+/**
+ * A sample set the user just opened shows what it was made to show (samples/sampleSet.ts SampleOpening): its tracks,
+ * the cursor spectrum, the cursor where it shows, harmonic lines, a reference. The page does it with the same setters
+ * the controls use, step by step as each thing it needs arrives (the tracks' analyses, the cursor spectrum's picture),
+ * and only once: a newer opening of a folder, or the user's own press, key or wheel, ends what is left of it, and so
+ * does a minute without getting there (a set that could not open must not change the view long after).
+ */
+export interface SampleOpeningDeps {
+    /** Shows these files as the tracks, in place of those shown before (each analysed if it is not yet). */
+    showFiles(filePaths: readonly string[]): void;
+    /** The track of a file once its analysis is in: its id and channels; 'failed' where it failed; undefined while it is coming. */
+    track(filePath: string): { id: string; channels: number } | 'failed' | undefined;
+    /** Opens the cursor spectrum (as its ▴). */
+    openSpectrum(): void;
+    /** Makes the track's first channel the transfer function's reference (as its ◎ does when it is not one). */
+    setReference(trackId: string): void;
+    /** Moves the cursor to this time (s from the tracks' start), as a click on a lane does. */
+    moveCursor(seconds: number): void;
+    /**
+     * Draws harmonic lines from the peak mark nearest `nearHz` on the track's first channel in the cursor spectrum's
+     * picture: 'drawn', 'waiting' while that picture has not come, 'none' where no mark is near.
+     */
+    harmonicsNear(trackId: string, nearHz: number): 'drawn' | 'waiting' | 'none';
+    /** Where the user's own input is listened for. */
+    events: Pick<Document, 'addEventListener' | 'removeEventListener'>;
+    now(): number;
+}
+
+/** How long an opening may take to get there before it gives up (ms): the analyses of a set's tracks take seconds. */
+export const SAMPLE_OPENING_GIVE_UP_MS = 60_000;
+
+export interface SampleOpening {
+    /** Starts showing what `message` asks for, ending an opening still on its way. */
+    begin(message: SampleOpeningMessage): void;
+    /** Does what can be done now that something arrived (an analysis, a picture). */
+    progress(): void;
+    /** Ends what is left of the opening (another folder, the user's own input). */
+    cancel(): void;
+    /** Whether an opening is on its way (for tests). */
+    pending(): boolean;
+}
+
+export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
+    let opening: { message: SampleOpeningMessage; step: 'tracks' | 'harmonics'; since: number } | null = null;
+    // Only a person's own press, key or wheel ends it: the page's own events (isTrusted false) do not.
+    const userInput = (event: Event): void => { if (event.isTrusted) cancel(); };
+    const INPUTS = ['pointerdown', 'keydown', 'wheel'] as const;
+    function listen(on: boolean): void {
+        for (const type of INPUTS) {
+            if (on) deps.events.addEventListener(type, userInput, true);
+            else deps.events.removeEventListener(type, userInput, true);
+        }
+    }
+    /** The track a file is shown as, once its analysis is in and it has a channel. */
+    function idOf(filePath: string): string | undefined {
+        const track = deps.track(filePath);
+        return track && track !== 'failed' && track.channels > 0 ? track.id : undefined;
+    }
+    function cancel(): void {
+        if (!opening) return;
+        opening = null;
+        listen(false);
+    }
+    function progress(): void {
+        if (!opening) return;
+        if (deps.now() - opening.since > SAMPLE_OPENING_GIVE_UP_MS) { cancel(); return; }
+        const { message } = opening;
+        if (opening.step === 'tracks') {
+            const tracks = message.tracks.map(path => deps.track(path));
+            // A track that failed leaves the view as it is: what the set shows needs them all.
+            if (tracks.includes('failed')) { cancel(); return; }
+            if (tracks.some(track => track === undefined)) return;
+            if (message.spectrum) deps.openSpectrum();
+            const reference = message.reference !== undefined ? idOf(message.reference) : undefined;
+            if (reference !== undefined) deps.setReference(reference);
+            if (message.cursorSeconds !== undefined) deps.moveCursor(message.cursorSeconds);
+            if (!message.harmonics) { cancel(); return; }
+            opening.step = 'harmonics';
+        }
+        const harmonics = message.harmonics;
+        const trackId = harmonics ? idOf(harmonics.filePath) : undefined;
+        if (!harmonics || trackId === undefined) { cancel(); return; }
+        if (deps.harmonicsNear(trackId, harmonics.nearHz) !== 'waiting') cancel();
+    }
+    return {
+        begin(message) {
+            cancel();
+            opening = { message, step: 'tracks', since: deps.now() };
+            listen(true);
+            deps.showFiles(message.tracks);
+            progress();
+        },
+        progress,
+        cancel,
+        pending: () => opening !== null,
+    };
+}

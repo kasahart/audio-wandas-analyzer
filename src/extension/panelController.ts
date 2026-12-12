@@ -17,6 +17,7 @@ import {
     sanitizeSelectedAudioFilePaths,
 } from '../shared/utils/directorySelection';
 import { ComparisonPanel } from '../webview/panels/ComparisonPanel';
+import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import { fileCountLabel, fillTemplate, getStrings, type UiStrings } from '../shared/i18n/strings';
 import type { AnalysisHost, AnalysisOrchestrator } from './analysisOrchestrator';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
@@ -85,10 +86,12 @@ export interface PanelHandle extends PanelPort {
 /** A CSV a folder brings with it (a sample set's scores): attached to that folder only, never kept as the user's CSV. */
 export type FolderCsv = { name: string; text: string };
 
-/** How a target opens: every file as a track at once, or a folder with the CSV it brings. */
+/** How a target opens: every file as a track at once, or a folder with the CSV it brings and, for a sample set, what it shows as it opens. */
 export interface AnalyzeTargetOptions {
     autoSelectAllDirectoryFiles?: boolean;
     folderCsv?: FolderCsv;
+    /** Sent to the folder's page once that page says it is ready, and never again (sampleOpening.ts). */
+    sampleOpening?: SampleOpeningMessage;
 }
 
 export interface PanelFactory {
@@ -225,6 +228,11 @@ let panelsOpened = 0;
 export class PanelController implements vscode.Disposable {
     private readonly figurePrefix = `panel${++panelsOpened}:`;
     private readonly sessions = new Map<PanelHandle, PanelSession<PanelHandle>>();
+    /**
+     * A sample set's opening for the page a panel was just given, until that page says it is ready: posted then, once
+     * (a message posted before its listeners exist would be lost; a page reloaded later gets none).
+     */
+    private readonly pendingSampleOpenings = new Map<PanelSession<PanelHandle>, SampleOpeningMessage>();
     private readonly calibrationRefreshQueues = new WeakMap<PanelSession<PanelHandle>, Promise<void>>();
     private readonly calibrationChangeDisposable: vscode.Disposable;
     private readonly calibrationAppliedDisposable: vscode.Disposable;
@@ -376,6 +384,8 @@ export class PanelController implements vscode.Disposable {
                 options.folderCsv,
             );
             const session = this.ensureSession(panel);
+            if (options.sampleOpening) this.pendingSampleOpenings.set(session, options.sampleOpening);
+            else this.pendingSampleOpenings.delete(session);
             session.setDirectorySelection({
                 rootPath: targetUri.fsPath,
                 tree,
@@ -527,6 +537,7 @@ export class PanelController implements vscode.Disposable {
             // So is a making of the rest of the tiles (the pictures made stay on disk).
             void this.tiles.get(session)?.dispose().catch(() => undefined);
             this.disposeWatchers(session);
+            this.pendingSampleOpenings.delete(session);
             session.dispose();
             this.sessions.delete(panel);
         });
@@ -928,6 +939,11 @@ export class PanelController implements vscode.Disposable {
         session: PanelSession<PanelHandle>,
         message: ComparisonPanelReadyMessage,
     ): Promise<void> {
+        const opening = this.pendingSampleOpenings.get(session);
+        if (opening) {
+            this.pendingSampleOpenings.delete(session);
+            await session.postMessage(opening);
+        }
         if (session.directorySelection) {
             await this.panelFactory.updateDirectoryResults(
                 this.panelFactory.getResults(session.panel), session.panel, session.directorySelection.selectedFilePaths,

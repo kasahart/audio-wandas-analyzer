@@ -81,6 +81,11 @@ export class ShownSpectrumCursor {
         return this.held && this.drawnAt !== null ? this.drawnAt : cursorNorm;
     }
 
+    /** Whether the picture on show was drawn at `cursorNorm` and is not a kept one waiting for its successor. */
+    isDrawnAt(cursorNorm: number): boolean {
+        return this.drawnAt === cursorNorm && !this.held;
+    }
+
     /** Whether the picture on show is a kept one (its window caption is then the kept bands too). */
     kept(): boolean {
         return this.held;

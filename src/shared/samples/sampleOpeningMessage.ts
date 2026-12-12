@@ -1,0 +1,43 @@
+import type { SampleSet } from './sampleSet';
+
+/**
+ * What a host tells the page once the user opened a sample set from the samples' choice: the tracks to show and what
+ * the set shows as it opens (sampleSet.ts SampleOpening), with every recording named by its path on that host.
+ * Sent once for that opening; never for a folder opened again, reloaded or restored.
+ */
+export interface SampleOpeningMessage {
+    type: 'sample-opening';
+    tracks: string[];
+    spectrum?: true;
+    cursorSeconds?: number;
+    harmonics?: { filePath: string; nearHz: number };
+    reference?: string;
+}
+
+/** The message for `set`, its files' names turned into paths by `pathOf`; none for a set that shows nothing as it opens. */
+export function sampleOpeningMessage(set: SampleSet, pathOf: (file: string) => string): SampleOpeningMessage | undefined {
+    const opening = set.opening;
+    if (!set.firstTracks.length && !opening) return undefined;
+    return {
+        type: 'sample-opening',
+        tracks: set.firstTracks.map(pathOf),
+        ...(opening?.spectrum ? { spectrum: true as const } : {}),
+        ...(opening?.cursorSeconds !== undefined ? { cursorSeconds: opening.cursorSeconds } : {}),
+        ...(opening?.harmonics ? { harmonics: { filePath: pathOf(opening.harmonics.file), nearHz: opening.harmonics.nearHz } } : {}),
+        ...(opening?.reference ? { reference: pathOf(opening.reference) } : {}),
+    };
+}
+
+/** Whether `value` is a well-formed SampleOpeningMessage (as a page checks what its host sends). */
+export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMessage {
+    if (!value || typeof value !== 'object') return false;
+    const message = value as Record<string, unknown>;
+    const harmonics = message.harmonics as Record<string, unknown> | undefined;
+    const finite = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x);
+    return message.type === 'sample-opening'
+        && Array.isArray(message.tracks) && message.tracks.every(track => typeof track === 'string')
+        && (message.spectrum === undefined || message.spectrum === true)
+        && (message.cursorSeconds === undefined || finite(message.cursorSeconds))
+        && (harmonics === undefined || (typeof harmonics === 'object' && harmonics !== null && typeof harmonics.filePath === 'string' && finite(harmonics.nearHz)))
+        && (message.reference === undefined || typeof message.reference === 'string');
+}

@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
 import { SAMPLE_SETS } from '../shared/samples/sampleSet';
 import { sampleSetText } from '../shared/samples/sampleSetText';
+import { sampleOpeningMessage, type SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import { isDesktopSourceFile } from '../shared/utils/audioTarget';
 import { writeSampleFolder } from './sampleFolder';
 import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
@@ -11,7 +12,7 @@ export interface AudioTargetController {
     analyzeTarget(
         uri: vscode.Uri,
         existingPanel?: vscode.WebviewPanel,
-        options?: { autoSelectAllDirectoryFiles?: boolean; folderCsv?: { name: string; text: string } },
+        options?: { autoSelectAllDirectoryFiles?: boolean; folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage },
     ): Promise<void>;
     analyzeFiles(filePaths: string[], existingPanel?: vscode.WebviewPanel): Promise<void>;
 }
@@ -40,10 +41,10 @@ export async function openTarget(
     controller: AudioTargetController,
     uri: vscode.Uri,
     host: TargetOpenHost = defaultTargetOpenHost,
-    folderCsv?: { name: string; text: string },
+    options?: { folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage },
 ): Promise<void> {
     try {
-        await controller.analyzeTarget(uri, undefined, folderCsv ? { folderCsv } : undefined);
+        await controller.analyzeTarget(uri, undefined, options);
     } catch (error) {
         reportOpenFailure(host, uri.fsPath || uri.toString(), error);
     }
@@ -144,7 +145,12 @@ async function openSamples(controller: AudioTargetController): Promise<void> {
     const opened = path.join(folder, set.id);
     // A set's CSV (the inspection scores) comes attached, as in the browser: the folder's own, not the user's kept CSV.
     const csv = files.find(file => file.path.endsWith('.csv'));
-    await openTarget(controller, vscode.Uri.file(opened), defaultTargetOpenHost, csv && { name: path.basename(csv.path), text: new TextDecoder().decode(csv.bytes) });
+    // Its first recordings become tracks and it shows what it was made to show, this once (sampleOpening.ts).
+    const sampleOpening = sampleOpeningMessage(set, file => path.join(opened, file));
+    await openTarget(controller, vscode.Uri.file(opened), defaultTargetOpenHost, {
+        ...(csv ? { folderCsv: { name: path.basename(csv.path), text: new TextDecoder().decode(csv.bytes) } } : {}),
+        ...(sampleOpening ? { sampleOpening } : {}),
+    });
     const next = sampleSetText(set.id, strings).text;
     // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.
     void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: opened, next }), strings.ownDataGuide).then(answer => {
