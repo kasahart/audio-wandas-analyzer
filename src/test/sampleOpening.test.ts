@@ -15,12 +15,12 @@ function harness() {
     let picture: 'drawn' | 'waiting' | 'none' = 'waiting';
     let tableReady = false;
     let now = 0;
-    /** Tracks still shown from before (they leave when the host's answer comes). */
+    /** Tracks still shown from before that the page no longer asks for (they leave when the host's answer comes). */
     const before: string[] = [];
     const deps: SampleOpeningDeps = {
         showFiles: paths => calls.push(`show ${paths.join(',')}`),
         track: path => tracks.get(path),
-        shownFiles: () => [...before, ...tracks.keys()],
+        oldTracksShown: () => before.length > 0,
         openSpectrum: () => calls.push('spectrum'),
         setReference: id => calls.push(`reference ${id}`),
         moveCursor: seconds => calls.push(`cursor ${seconds}`),

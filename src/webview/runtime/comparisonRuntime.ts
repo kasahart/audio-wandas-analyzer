@@ -3569,7 +3569,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
         // tracks view: the comparison's view hides the cursor spectrum.
         showFiles: filePaths => { if (contentType === 'stage') setContentType('waveform'); selectTracks(filePaths, true); entryScreen.tracksChanged(); },
-        shownFiles: () => trackStore.activeIds().map(id => trackStore.require(id).result.filePath),
+        oldTracksShown: () => trackStore.activeIds().some(id => !selection.has(trackStore.require(id).result.filePath)),
         track: filePath => {
             const record = trackRecordForPath(filePath);
             if (!record) return undefined;

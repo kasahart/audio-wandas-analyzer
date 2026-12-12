@@ -13,8 +13,12 @@ export interface SampleOpeningDeps {
     showFiles(filePaths: readonly string[]): void;
     /** The track of a file once its analysis is in: its id and channels; 'failed' where it failed; undefined while it is coming. */
     track(filePath: string): { id: string; channels: number } | 'failed' | undefined;
-    /** The files shown as tracks now (the tracks shown before leave only when the host's answer comes). */
-    shownFiles(): readonly string[];
+    /**
+     * Whether a track the page no longer asks for is still shown: the tracks shown before the set leave only when the
+     * host's answer comes. (A track the page asks for besides the set's, such as a slot the folder's session brings
+     * back, is not one of them.)
+     */
+    oldTracksShown(): boolean;
     /** Opens the cursor spectrum (as its ▴). */
     openSpectrum(): void;
     /** Makes the track's first channel the transfer function's reference (as its ◎ does when it is not one). */
@@ -86,8 +90,7 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
             if (tracks.includes('failed')) { cancel(); return; }
             if (tracks.some(track => track === undefined)) return;
             // The tracks shown before must have left too: the cursor's time is measured on the tracks shown.
-            const shown = deps.shownFiles();
-            if (shown.length !== message.tracks.length || !message.tracks.every(path => shown.includes(path))) return;
+            if (deps.oldTracksShown()) return;
             opening.since = deps.now();
             if (message.spectrum) deps.openSpectrum();
             const reference = message.reference !== undefined ? idOf(message.reference) : undefined;
