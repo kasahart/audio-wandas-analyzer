@@ -31,9 +31,12 @@ from services.tracks_answers import ImageData, LineData, answer_key, level_exten
 #: The bands the image is of: 1/N-octave, N of ``DEFAULT_DEFINITION["bands"]``.
 IMAGE_BANDS = 3
 
-#: Two recordings are neighbours (their columns meet, no blank between) up to this much over the usual interval:
-#: the room a sum of float seconds needs, far under a second in a decade.
-_NEIGHBOUR = 1.0 + 1e-9
+#: Two recordings are neighbours (their columns meet, no blank between, the line joins them) up to this many times
+#: the usual interval. A recorder's start, and so the time in the name, varies by seconds, so about half the
+#: intervals of a regular series are a little over their median: with no room every other segment of a daily line
+#: was broken (#1010). Half an interval more keeps a regular series whole and still breaks at one missed recording
+#: (2×) and at a weekend in a weekday series (3×). Where the line and the image are drawn, never a value.
+GAP_FACTOR = 1.5
 
 
 #: How many recordings' names and times the reply shows, so that the reader can check how the names were read.
@@ -107,11 +110,11 @@ def usual_interval(times: np.ndarray) -> float | None:
 
 def recording_columns(times: np.ndarray, width: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Where each recording's column is across the time axis (``times`` ascending, epoch s; ``width`` the usual
-    interval): ``width`` wide around its time; two recordings no further apart than ``width`` meet halfway; between
-    two further apart lies a column of no recording. Recordings at one time (names that say only the day) share
-    that time's column in equal parts, in their order, so each has a column to be seen and read in. Returns every
-    column's place (a blank one's: the middle of its stretch), the columns' edges (one more, ascending), and which
-    columns are recordings (in the order of ``times``)."""
+    interval): ``width`` wide around its time; two recordings no further apart than ``GAP_FACTOR`` × ``width``
+    meet halfway; between two further apart lies a column of no recording. Recordings at one time (names that say
+    only the day) share that time's column in equal parts, in their order, so each has a column to be seen and
+    read in. Returns every column's place (a blank one's: the middle of its stretch), the columns' edges (one more,
+    ascending), and which columns are recordings (in the order of ``times``)."""
     moments, counts = np.unique(np.asarray(times, dtype=np.float64), return_counts=True)
     half = width / 2
     places: list[float] = []
@@ -120,7 +123,7 @@ def recording_columns(times: np.ndarray, width: float) -> tuple[np.ndarray, np.n
     left = float(moments[0]) - half
     for at, (moment, count) in enumerate(zip(moments.tolist(), counts.tolist(), strict=True)):
         after = float(moments[at + 1]) if at + 1 < moments.size else None
-        gap = after is not None and after - moment > width * _NEIGHBOUR
+        gap = after is not None and after - moment > width * GAP_FACTOR
         right = moment + half if after is None or gap else (moment + after) / 2
         edges.extend(np.linspace(left, right, count + 1)[:-1].tolist())
         places.extend([moment] * count)
@@ -137,13 +140,14 @@ def recording_columns(times: np.ndarray, width: float) -> tuple[np.ndarray, np.n
 
 def line_with_gaps(times: np.ndarray, values: np.ndarray, width: float | None) -> tuple[np.ndarray, np.ndarray]:
     """A line's points with a point of no value (NaN) in the middle of every stretch with no recording: between two
-    recordings further apart than the usual interval ``width``, the stretch where ``recording_columns`` lays a blank
-    column. The figure draws a line broken at a point of no value, so the line is not drawn where the image below
-    it is not painted. ``times`` ascending; with no usual interval (None) nothing is added. No value is changed."""
+    recordings further apart than ``GAP_FACTOR`` × the usual interval ``width``, the stretch where
+    ``recording_columns`` lays a blank column. The figure draws a line broken at a point of no value, so the line
+    is not drawn where the image below it is not painted. ``times`` ascending; with no usual interval (None)
+    nothing is added. No value is changed."""
     xs, ys = np.asarray(times, dtype=np.float64), np.asarray(values, dtype=np.float64)
     if width is None or xs.size < 2:
         return xs, ys
-    after = np.flatnonzero(np.diff(xs) > width * _NEIGHBOUR)
+    after = np.flatnonzero(np.diff(xs) > width * GAP_FACTOR)
     if not after.size:
         return xs, ys
     middles = (xs[after] + xs[after + 1]) / 2

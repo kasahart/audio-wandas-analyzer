@@ -383,6 +383,27 @@ def test_a_line_has_a_point_of_no_value_in_every_stretch_where_the_image_has_a_b
     assert line_with_gaps(np.array([5.0, 5.0]), values[:2], None)[0].tolist() == [5.0, 5.0]
 
 
+def test_a_daily_series_whose_start_varies_by_seconds_is_one_line_and_a_missed_day_still_breaks_it() -> None:
+    """Rule: a stretch is a gap only past GAP_FACTOR (1.5) times the usual interval, so the seconds a recorder's start
+    varies by never break the line or lay a blank column, and one missed daily recording (2x) still does (#1010).
+    Fix: services/summary_trend.py GAP_FACTOR, used by line_with_gaps and recording_columns alike."""
+    day = 86400.0
+    jitter = np.array([0, 4, -3, 5, -5, 2, -1, 3, -4, 1], dtype=np.float64)
+    times = np.arange(jitter.size) * day + jitter
+    values = np.linspace(-20.0, -29.0, jitter.size)
+    width = usual_interval(times)
+    assert width is not None
+    xs, ys = line_with_gaps(times, values, width)
+    assert not np.isnan(ys).any(), "a few seconds over the usual interval broke the line"
+    assert recording_columns(times, width)[2].all(), "a few seconds over the usual interval laid a blank column"
+    missed = np.delete(times, 5)  # the sixth day is not recorded
+    width = usual_interval(missed)
+    assert width is not None
+    xs, ys = line_with_gaps(missed, np.delete(values, 5), width)
+    assert int(np.isnan(ys).sum()) == 1 and missed[4] < xs[np.isnan(ys)][0] < missed[5]
+    assert int((~recording_columns(missed, width)[2]).sum()) == 1
+
+
 def test_the_level_line_is_not_drawn_across_the_days_with_no_recording_and_a_step_passes_them(tmp_path: Path) -> None:
     # Daily, with the 4th to the 7th missing.
     days = (1, 2, 3, 8, 9, 10)

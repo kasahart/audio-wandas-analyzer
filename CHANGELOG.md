@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Trend view: the line is broken, and the band heatmap left blank, only where two recordings are more than 1.5 times the usual interval apart. A recorder's start varies by seconds, so a daily series had every other segment of its line missing; one missed day or a weekend still breaks it (#1010).
 - Calibrate all: the confirmation's span of recordings and the recording whose values are offered first go by the time each file's name says (as the trend view reads it), and by the file's modification time only where the name says none. A folder copied in one go gave every file the same time, so the span said nothing. Where only `.wdf` files carry their own calibration of the channel, the factor prompt says so instead of "no recording is calibrated" (#944).
 - The display name is now **WaveGaze Audio Analyzer** (formerly Audio Wandas Analyzer), in the Marketplace, the page title, the Output channels, the Settings section, messages and exports, with a description that says what the tool is for. The extension ID, the setting keys and the repository stay the same, so updates and settings carry on (#1003).
 - New icon: two halves, the base (blue) and a compared recording (yellow), split by a sound wave, in place of the level-meter bars; the activity bar icon is the same shape in one colour. The colour icon's source is `media/Marketplace-icon.svg` (#1001).
