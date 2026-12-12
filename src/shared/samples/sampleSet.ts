@@ -281,6 +281,10 @@ export interface SampleOpening {
     harmonics?: { file: string; nearHz: number };
     /** Makes this recording's first channel the reference (◎) of the transfer function and coherence. */
     reference?: string;
+    /** Sorts the table by the value it shows (the set's CSV's first column of numbers), highest first. */
+    sortByValue?: 'descending';
+    /** Opens the comparison on the chain's step of this operation, with `base` in slot 0 (base) and `compared` in slot 1. */
+    compare?: { base: string; compared: string; operation: string };
 }
 
 /** What a set holds and how it opens. */
@@ -300,7 +304,14 @@ export const SAMPLE_SETS: readonly SampleSet[] = [
     // The cursor spectrum shows the whine's line on one fan only (it is there for the whole recording).
     { id: 'start', browser: true, firstTracks: ['fan-normal.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-normal.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
     // The first view already compares a sound fan with two faulty ones.
-    { id: 'inspect', browser: true, firstTracks: ['fan-01.wav', 'fan-04.wav', 'fan-09.wav'], files: fanFiles },
+    // Sorted by score, the fan the inspection flagged most (fan-09, ticks) heads the table; its averaged spectrum
+    // against fan-01 shows what the score heard. There is no group of only sound fans (both lines have a faulty
+    // one), so the base is a sound fan itself, not a group's median.
+    {
+        id: 'inspect', browser: true, firstTracks: ['fan-01.wav', 'fan-04.wav', 'fan-09.wav'],
+        opening: { sortByValue: 'descending', compare: { base: 'fan-01.wav', compared: 'fan-09.wav', operation: 'wandas.audio.welch' } },
+        files: fanFiles,
+    },
     // The harmonic lines from the first mesh order fall on the orders above it: one gear makes them all.
     {
         id: 'run-up', browser: true, firstTracks: ['run-up.wav'],

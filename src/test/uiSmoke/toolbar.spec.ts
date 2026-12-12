@@ -1,5 +1,5 @@
 import { expect, settled, test, type Page } from './canvasAudit';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStaticPage, tinyWav } from './staticPage';
@@ -209,6 +209,25 @@ test('static page: a sample set opened from the comparison\'s view goes back to 
     await menu.locator('[data-sample-set="run-up"]').click();
     await expect(page.locator('#spectrum-section'), 'the comparison\'s view hides the cursor spectrum: the opening leaves it for the tracks. Fix: comparisonRuntime.ts createSampleOpening showFiles').toBeVisible();
     await expect(page.locator('#spectrum-section-header [data-action="toggle-spectrum-panel"]')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('static page: the inspection set opens sorted by score, its top fan compared with a sound one on the averaged spectrum (#1015)', async ({ page }) => {
+    await openStaticPage(page);
+    // The chain the Pages build ships (the stand-in serves an empty one): the averaged spectrum is its last step.
+    await page.route('http://awa.test/recipes/**', route => route.fulfill({ contentType: 'application/json', body: readFileSync(join(process.cwd(), 'python-backend/recipes/entry-scan.recipe.json'), 'utf8') }));
+    const fix = 'Fix: SAMPLE_SETS inspect opening (samples/sampleSet.ts) is applied by runtime/sampleOpening.ts after the table\'s session came back (entryRuntime.ts loaded / setSort / compareOn)';
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/12');
+    const rows = page.locator('#entry-dock tr.entry-row[data-file-path]');
+    await expect.poll(() => rows.first().getAttribute('data-file-path'), { message: `the table is sorted by score, highest (fan-09) first. ${fix}` }).toMatch(/fan-09\.wav$/);
+    await expect(page.locator('.track-stage'), `the comparison opens. ${fix}`).toBeVisible();
+    const bar = page.locator('.track-stage-bar');
+    await expect(bar.locator('.step-chip.is-current'), `it opens on one step of the chain. ${fix}`).toHaveCount(1);
+    await expect(bar.locator('.step-chip.is-current [data-step-hold="node-2"]'), `it opens on the averaged spectrum (welch), not the input. ${fix}`).toHaveCount(1);
+    // fan-01 is the base (slot 0) and fan-09 compare 1, nothing else compared.
+    const slotOf = (name: string) => page.locator(`#entry-dock tr.entry-row[data-file-path$="${name}"] [data-action="entry-row-slotmenu"]`);
+    await expect(slotOf('fan-01.wav')).toHaveText('0');
+    await expect(slotOf('fan-09.wav')).toHaveText('1');
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {

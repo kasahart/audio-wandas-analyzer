@@ -23,7 +23,7 @@ import { HostRequests } from './hostRequests';
 import { LARGE_BASE } from './trackStageMode';
 import { runnableRecipe, stepLimits } from './stepBar';
 import type { ReportRow } from './compareReport';
-import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
+import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../shared/analysis/entryMetadata';
 import { CSVColumnCountError, csvColumnCountMessage } from '../../shared/dataset/csvDiagnostics';
@@ -263,6 +263,15 @@ export interface EntryScreen {
     showCompared(): void;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
     recipes(channels?: number): { recipe: RecipeDocument; runRecipe?: RecipeDocument; failed?: Readonly<Record<string, string>> } | null;
+    /** Whether the table has settled on the folder last opened: its stored session came back (what is set before is overwritten by it). */
+    loaded(): boolean;
+    /** Sorts the table by a column (as its ▾ → ascending / descending). */
+    setSort(column: DatasetScreenView['sort']['column'], descending: boolean): void;
+    /**
+     * Puts `basePath` in slot 0 and `comparedPath` in slot 1, the other slots emptied, and opens the comparison on the
+     * chain's first step of `operation` (where the chain has none, on the step it opens on by itself).
+     */
+    compareOn(basePath: string, comparedPath: string, operation: string): void;
     /** What the table currently shows, for tests. */
     snapshot(): {
         open: boolean; docked: boolean; cols: number; rows: number; visible: number; slots: (string | null)[]; focused: string | null;
@@ -1630,6 +1639,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return true;
         },
         compareData: () => compareData(),
+        loaded: () => session.loaded,
+        setSort: (column, descending) => filterPop.setSort(column, descending),
+        compareOn(basePath, comparedPath, operation) {
+            const keyOf = (path: string): string => rows.find(row => row.filePath === path)?.key ?? path;
+            setSlots([keyOf(basePath), keyOf(comparedPath), null, null], false);
+            const recipe = recipeState.edited ?? recipeState.standard;
+            openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
+        },
         slots: () => slotFiles(),
         grouped: () => chosen.group !== 'none',
         trackRole(filePath) {

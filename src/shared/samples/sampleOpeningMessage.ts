@@ -12,6 +12,8 @@ export interface SampleOpeningMessage {
     cursorSeconds?: number;
     harmonics?: { filePath: string; nearHz: number };
     reference?: string;
+    sortByValue?: 'descending';
+    compare?: { basePath: string; comparedPath: string; operation: string };
 }
 
 /** The message for `set`, its files' names turned into paths by `pathOf`; none for a set that shows nothing as it opens. */
@@ -25,6 +27,8 @@ export function sampleOpeningMessage(set: SampleSet, pathOf: (file: string) => s
         ...(opening?.cursorSeconds !== undefined ? { cursorSeconds: opening.cursorSeconds } : {}),
         ...(opening?.harmonics ? { harmonics: { filePath: pathOf(opening.harmonics.file), nearHz: opening.harmonics.nearHz } } : {}),
         ...(opening?.reference ? { reference: pathOf(opening.reference) } : {}),
+        ...(opening?.sortByValue ? { sortByValue: opening.sortByValue } : {}),
+        ...(opening?.compare ? { compare: { basePath: pathOf(opening.compare.base), comparedPath: pathOf(opening.compare.compared), operation: opening.compare.operation } } : {}),
     };
 }
 
@@ -33,11 +37,15 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
     if (!value || typeof value !== 'object') return false;
     const message = value as Record<string, unknown>;
     const harmonics = message.harmonics as Record<string, unknown> | undefined;
+    const compare = message.compare as Record<string, unknown> | undefined;
     const finite = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x);
     return message.type === 'sample-opening'
         && Array.isArray(message.tracks) && message.tracks.every(track => typeof track === 'string')
         && (message.spectrum === undefined || message.spectrum === true)
         && (message.cursorSeconds === undefined || finite(message.cursorSeconds))
         && (harmonics === undefined || (typeof harmonics === 'object' && harmonics !== null && typeof harmonics.filePath === 'string' && finite(harmonics.nearHz)))
-        && (message.reference === undefined || typeof message.reference === 'string');
+        && (message.reference === undefined || typeof message.reference === 'string')
+        && (message.sortByValue === undefined || message.sortByValue === 'descending')
+        && (compare === undefined || (typeof compare === 'object' && compare !== null
+            && typeof compare.basePath === 'string' && typeof compare.comparedPath === 'string' && typeof compare.operation === 'string'));
 }

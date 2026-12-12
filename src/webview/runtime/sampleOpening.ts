@@ -2,18 +2,23 @@ import type { SampleOpeningMessage } from '../../shared/samples/sampleOpeningMes
 
 /**
  * A sample set the user just opened shows what it was made to show (samples/sampleSet.ts SampleOpening): its tracks,
- * the cursor spectrum, the cursor where it shows, harmonic lines, a reference. The page does it with the same setters
- * the controls use, step by step as each thing it needs arrives (the tracks' analyses, the cursor spectrum's picture),
- * and only once: a newer opening of a folder, or the user's own press, key or wheel, ends what is left of it, and so
- * does a minute without getting there (a set that could not open must not change the view long after).
+ * the cursor spectrum, the cursor where it shows, harmonic lines, a reference, the table's order and a comparison. The
+ * page does it with the same setters the controls use, step by step as each thing it needs arrives (the tracks'
+ * analyses, the table's stored session, the cursor spectrum's picture), and only once: a newer opening of a folder,
+ * or the user's own press, key or wheel, ends what is left of it, and so does a minute without getting there once its
+ * tracks are in (a set that could not open must not change the view long after).
  */
 export interface SampleOpeningDeps {
     /** Shows these files as the tracks, in place of those shown before (each analysed if it is not yet). */
     showFiles(filePaths: readonly string[]): void;
     /** The track of a file once its analysis is in: its id and channels; 'failed' where it failed; undefined while it is coming. */
     track(filePath: string): { id: string; channels: number } | 'failed' | undefined;
-    /** The files shown as tracks now (the tracks shown before leave only when the host's answer comes). */
-    shownFiles(): readonly string[];
+    /**
+     * Whether a track the page no longer asks for is still shown: the tracks shown before the set leave only when the
+     * host's answer comes. (A track the page asks for besides the set's, such as a slot the folder's session brings
+     * back, is not one of them.)
+     */
+    oldTracksShown(): boolean;
     /** Opens the cursor spectrum (as its ▴). */
     openSpectrum(): void;
     /** Makes the track's first channel the transfer function's reference (as its ◎ does when it is not one). */
@@ -25,6 +30,12 @@ export interface SampleOpeningDeps {
      * picture: 'drawn', 'waiting' while that picture has not come, 'none' where no mark is near.
      */
     harmonicsNear(trackId: string, nearHz: number): 'drawn' | 'waiting' | 'none';
+    /** Whether the table has settled on the folder just opened (its stored session came back): what is set before that is overwritten. */
+    tableReady(): boolean;
+    /** Sorts the table by the value it shows, highest first (as the value column's ▾ → descending). */
+    sortByValue(): void;
+    /** Puts `basePath` in slot 0 and `comparedPath` in slot 1 alone, and opens the comparison on the chain's step of `operation` (its first step where the chain has none). */
+    compare(basePath: string, comparedPath: string, operation: string): void;
     /** Where the user's own input is listened for. */
     events: Pick<Document, 'addEventListener' | 'removeEventListener'>;
     now(): number;
@@ -49,7 +60,7 @@ export interface SampleOpening {
 }
 
 export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
-    let opening: { message: SampleOpeningMessage; step: 'tracks' | 'harmonics'; since: number } | null = null;
+    let opening: { message: SampleOpeningMessage; step: 'tracks' | 'table' | 'harmonics'; since: number } | null = null;
     // Only a person's own press, key or wheel ends it: the page's own events (isTrusted false) do not.
     const userInput = (event: Event): void => { if (event.isTrusted) cancel(); };
     const INPUTS = ['pointerdown', 'keydown', 'wheel'] as const;
@@ -79,13 +90,20 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
             if (tracks.includes('failed')) { cancel(); return; }
             if (tracks.some(track => track === undefined)) return;
             // The tracks shown before must have left too: the cursor's time is measured on the tracks shown.
-            const shown = deps.shownFiles();
-            if (shown.length !== message.tracks.length || !message.tracks.every(path => shown.includes(path))) return;
+            if (deps.oldTracksShown()) return;
             opening.since = deps.now();
             if (message.spectrum) deps.openSpectrum();
             const reference = message.reference !== undefined ? idOf(message.reference) : undefined;
             if (reference !== undefined) deps.setReference(reference);
             if (message.cursorSeconds !== undefined) deps.moveCursor(message.cursorSeconds);
+            opening.step = 'table';
+        }
+        if (opening.step === 'table') {
+            if (message.sortByValue || message.compare) {
+                if (!deps.tableReady()) return;
+                if (message.sortByValue) deps.sortByValue();
+                if (message.compare) deps.compare(message.compare.basePath, message.compare.comparedPath, message.compare.operation);
+            }
             if (!message.harmonics) { cancel(); return; }
             opening.step = 'harmonics';
         }
