@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Samples open on what they were made to show, once, as you open them from the samples (browser and VS Code): **Getting started** with the cursor spectrum open in the middle of the recordings (the whine's peak on one fan only), **Development** with the cursor in the run-up and harmonic lines on the gear's first order, **Vibration test** with the input as reference, so the transfer function and coherence show the two resonances. VS Code now starts the set's first recordings as tracks too. What you change afterwards stays: reopening or reloading the folder does not set it again, and your own press or key stops what is left of it (#1015).
 - VS Code: **Open the Samples** → Inspection opens with `scores.csv` attached, as the browser version does, so the table has the scores without **Pick a CSV**. It is that folder's own CSV: it does not replace the CSV you picked last and is not attached to other folders (#1014).
 - Browser version: the "Python: starting…" card sits at the foot of the window. Placed from the centre, it covered one of the sample-set buttons on the empty screen (#1014).
 

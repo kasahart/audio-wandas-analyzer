@@ -1,3 +1,4 @@
+import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as path from 'node:path';
@@ -37,6 +38,7 @@ test('directory selection uses live result updates with resource URIs, cache reu
 
     const messages: AnalysisUpdateMessage[] = [];
     const listings: Array<{ rootPath: string; filePaths: string[] }> = [];
+    const openings: unknown[] = [];
     let picked: Array<{ fsPath: string }> | undefined;
     let receive: ((message: unknown) => unknown) | undefined;
     let htmlWrites = 0;
@@ -48,6 +50,7 @@ test('directory selection uses live result updates with resource URIs, cache reu
         postMessage: async (message: unknown) => {
             if ((message as { type: string }).type === 'analysis-update') messages.push(message as AnalysisUpdateMessage);
             if ((message as { type: string }).type === 'directory-selection') listings.push(message as { rootPath: string; filePaths: string[] });
+            if ((message as { type: string }).type === 'sample-opening') openings.push(message);
             return true;
         },
     };
@@ -174,5 +177,23 @@ test('directory selection uses live result updates with resource URIs, cache reu
         assert.deepEqual(messages.at(-1)!.results.map(result => result.filePath), ['/elsewhere/x.wav']);
         assert.deepEqual(writes, [], 'selection updates must not add persistent settings');
         assert.deepEqual(errors, []);
+
+        // A sample set's opening waits for the folder's page to say it is ready (a message posted before its
+        // listeners exist is lost), is posted then, once, and a page that says it is ready again gets none (#1015).
+        const opening: SampleOpeningMessage = { type: 'sample-opening', tracks: ['/retention/a.wav'], spectrum: true };
+        await controller.analyzeTarget(uri('/retention') as vscode.Uri, undefined, { sampleOpening: opening });
+        assert.deepEqual(openings, [], 'nothing is posted before the page is ready');
+        receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
+        await tick();
+        assert.deepEqual(openings, [opening]);
+        receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
+        await tick();
+        assert.deepEqual(openings, [opening], 'a page reloaded later is not set again');
+        // A folder opened without one forgets one not yet posted.
+        await controller.analyzeTarget(uri('/retention') as vscode.Uri, undefined, { sampleOpening: opening });
+        await controller.analyzeTarget(uri('/retention') as vscode.Uri);
+        receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
+        await tick();
+        assert.deepEqual(openings, [opening]);
     } finally { controller.dispose(); }
 });

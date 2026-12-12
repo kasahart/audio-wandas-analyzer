@@ -9,6 +9,7 @@ import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol
 import type { RecordingResultMessage } from '../../shared/protocol/recordingMessages';
 import type { SummaryResultMessage } from '../../shared/protocol/summaryMessages';
 import type { TileBuildResultMessage, TileResultMessage } from '../../shared/protocol/tileMessages';
+import { isSampleOpeningMessage, type SampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
 import type { RuntimeWindow, WebviewHostApi } from './types';
 
 export type HostOutboundMessage = PanelMessage
@@ -85,6 +86,8 @@ export type HostInboundMessage =
      * with `csv` as its attribute CSV when the folder brings one (the samples' scores).
      */
     | { type: 'directory-selection'; rootPath: string; rootLabel?: string; filePaths: string[]; entry?: boolean; csv?: { name: string; text: string } }
+    /** A sample set the user just opened: its tracks and what it shows as it opens (runtime/sampleOpening.ts). */
+    | SampleOpeningMessage
     | EntryPublication
     | EntryProbePublication
     | ComparePublication
@@ -207,6 +210,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
                 && value.filePaths.every(path => typeof path === 'string')
                 && (value.entry === undefined || typeof value.entry === 'boolean')
                 && (value.csv === undefined || isNamedText(value.csv));
+        case 'sample-opening':
+            return isSampleOpeningMessage(value);
         case 'entry-conditions':
             return hasString(value, 'requestId') && (value.table === null || isEntryConditionTable(value.table))
                 && (value.session === undefined || (!!value.session && typeof value.session === 'object' && !Array.isArray(value.session)))

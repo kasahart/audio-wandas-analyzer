@@ -101,6 +101,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/folderStore.ts#cache': notAnswer('the folder\'s saved settings (workspace storage), the user\'s choices'),
     'src/extension/folderStore.ts#writing': notAnswer('writes of the saved settings on their way, one per folder'),
     'src/extension/panelController.ts#sessions': notAnswer('the panels open and their sessions'),
+    'src/extension/panelController.ts#pendingSampleOpenings': notAnswer('per session, a sample set\'s opening not yet posted because the panel\'s page has not said it is ready (#1015); posted once, then dropped'),
     'src/extension/panelController.ts#calibrationRefreshQueues': notAnswer('per session, the calibration refresh on its way and the next one'),
     'src/extension/panelController.ts#watchers': notAnswer('per session, the folder watchers that say a file changed on disk'),
     'src/extension/panelController.ts#cachedResultsByFilePath': unmigrated('host side: the backend\'s analyses of the files selected (the track cache, handles the backend keeps): each one kept under its calibration revision and analysedUnder (the STFT asked and the file\'s size, ns mtime, ns ctime and inode); one of another is analysed again (hasCachedResult), and a watcher\'s change forgets it (forgetCached)'),
