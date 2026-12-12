@@ -3568,21 +3568,29 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
     }
     /** The one line on what a sample set just opened shows (null takes it off): until its ✕, another set or folder, or a reload. */
+    let sampleNoteToken = 0;
     function showSampleNote(text: string | null): void {
         const note = document.getElementById('sample-note');
         const line = note?.querySelector('.sample-note-text');
         if (!note || !line) return;
         if (text === null) {
             // Its ✕ pressed from the keyboard: the focus goes to the toolbar, not lost with the line.
-            if (note.contains(document.activeElement)) document.querySelector<HTMLElement>('#toolbar button')?.focus();
+            if (note.contains(document.activeElement)) {
+                const button = Array.from(document.querySelectorAll<HTMLButtonElement>('#toolbar button:not(:disabled)')).find(item => item.offsetParent !== null);
+                button?.focus();
+            }
+            sampleNoteToken += 1;
             note.hidden = true;
             line.textContent = '';
             return;
         }
         // Shown first and filled on the next frame, so a screen reader announces the line as it changes.
+        // Two frames: the first lets the line be in the page (no longer hidden), the second gives it its words; a newer
+        // call in between wins.
+        const token = ++sampleNoteToken;
         note.hidden = false;
         line.textContent = '';
-        requestAnimationFrame(() => { if (!note.hidden) line.textContent = text; });
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (token === sampleNoteToken && !note.hidden) line.textContent = text; }));
     }
     /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
     const sampleOpening = createSampleOpening({
