@@ -11,7 +11,7 @@ export interface AudioTargetController {
     analyzeTarget(
         uri: vscode.Uri,
         existingPanel?: vscode.WebviewPanel,
-        options?: { autoSelectAllDirectoryFiles?: boolean },
+        options?: { autoSelectAllDirectoryFiles?: boolean; folderCsv?: { name: string; text: string } },
     ): Promise<void>;
     analyzeFiles(filePaths: string[], existingPanel?: vscode.WebviewPanel): Promise<void>;
 }
@@ -40,9 +40,10 @@ export async function openTarget(
     controller: AudioTargetController,
     uri: vscode.Uri,
     host: TargetOpenHost = defaultTargetOpenHost,
+    folderCsv?: { name: string; text: string },
 ): Promise<void> {
     try {
-        await controller.analyzeTarget(uri);
+        await controller.analyzeTarget(uri, undefined, folderCsv ? { folderCsv } : undefined);
     } catch (error) {
         reportOpenFailure(host, uri.fsPath || uri.toString(), error);
     }
@@ -141,9 +142,10 @@ async function openSamples(controller: AudioTargetController): Promise<void> {
         return;
     }
     const opened = path.join(folder, set.id);
-    await openTarget(controller, vscode.Uri.file(opened));
-    // Here a set's CSV is picked by hand (the browser attaches it): the notice says so.
-    const next = sampleSetText(set.id, strings).text + (files.some(file => file.path.endsWith('.csv')) ? ` ${strings.samplesPickScores}` : '');
+    // A set's CSV (the inspection scores) comes attached, as in the browser: the folder's own, not the user's kept CSV.
+    const csv = files.find(file => file.path.endsWith('.csv'));
+    await openTarget(controller, vscode.Uri.file(opened), defaultTargetOpenHost, csv && { name: path.basename(csv.path), text: new TextDecoder().decode(csv.bytes) });
+    const next = sampleSetText(set.id, strings).text;
     // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.
     void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: opened, next }), strings.ownDataGuide).then(answer => {
         if (answer === strings.ownDataGuide) void vscode.env.openExternal(vscode.Uri.parse(strings.ownDataGuideUrl));

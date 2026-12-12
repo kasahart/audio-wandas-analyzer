@@ -4,6 +4,9 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- VS Code: **Open the Samples** → Inspection opens with `scores.csv` attached, as the browser version does, so the table has the scores without **Pick a CSV**. It is that folder's own CSV: it does not replace the CSV you picked last and is not attached to other folders (#1014).
+- Browser version: the "Python: starting…" card sits at the foot of the window. Placed from the centre, it covered one of the sample-set buttons on the empty screen (#1014).
+
 ## 0.1.0
 
 - Trend view: the line is broken, and the band heatmap left blank, only where two recordings are more than 1.5 times the usual interval apart. A recorder's start varies by seconds, so a daily series had every other segment of its line missing; one missed day or a weekend still breaks it (#1010).

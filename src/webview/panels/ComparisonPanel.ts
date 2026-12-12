@@ -265,6 +265,7 @@ export class ComparisonPanel {
         pythonEnvironmentState: DirectorySelectionState['pythonEnvironmentState'],
         existingPanel?: vscode.WebviewPanel,
         spectrogramSettings: SpectrogramSettings = DEFAULT_SPECTROGRAM_SETTINGS,
+        folderCsv?: DirectorySelectionState['folderCsv'],
     ): vscode.WebviewPanel {
         const title = `Audio Analyzer: ${path.basename(rootPath) || rootPath}`;
         const panel = existingPanel ?? vscode.window.createWebviewPanel(
@@ -309,6 +310,7 @@ export class ComparisonPanel {
             pythonEnvironmentState,
             spectrogramSettings,
             entry: true,
+            ...(folderCsv ? { folderCsv } : {}),
         };
         const documentId = `document-${++ComparisonPanel.documentsRendered}`;
         const html = renderComparisonHtml(panel.webview, state, extensionUri, ComparisonPanel.testHooks, documentId);

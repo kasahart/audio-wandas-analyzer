@@ -17,6 +17,8 @@ export interface RuntimeState {
     selectedFilePaths: string[];
     pythonEnvironmentState: PythonEnvironmentState;
     entry: boolean;
+    /** A CSV the folder brings (a sample set's scores), for the entry table: not the user's kept CSV (`entryCsv`). */
+    folderCsv?: { name: string; text: string };
 }
 
 export function normalizeRuntimeState(state: ComparisonState): RuntimeState {
@@ -29,6 +31,7 @@ export function normalizeRuntimeState(state: ComparisonState): RuntimeState {
         allFilePaths: selection?.allFilePaths ?? [],
         selectedFilePaths: selection?.selectedFilePaths ?? [],
         entry: selection?.entry === true,
+        ...(selection?.folderCsv ? { folderCsv: selection.folderCsv } : {}),
         pythonEnvironmentState: selection?.pythonEnvironmentState ?? {
             pythonCommand: 'python3',
             status: 'normal',

@@ -1068,8 +1068,6 @@ export interface UiStrings {
     samplesMenu: string;
     /** Said once the samples are open: where they are ({path}) and what to try ({next}). */
     samplesWritten: string;
-    /** Added for the inspection set in VS Code, where its CSV is picked by hand. */
-    samplesPickScores: string;
     /** The guide that says what to record so the samples' features work on one's own recordings, and its address. */
     ownDataGuide: string;
     ownDataGuideUrl: string;
@@ -2050,7 +2048,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesPickSet: 'Which samples? Pick what you want to do',
         samplesMenu: 'Samples',
         samplesWritten: 'Samples in {path}. {next}',
-        samplesPickScores: 'Pick scores.csv with "Pick a CSV" to see the scores.',
         ownDataGuide: 'What to record to do the same with your own data',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md',
         debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
@@ -3028,7 +3025,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesPickSet: 'どのサンプルにしますか。やりたいことを選んでください',
         samplesMenu: 'サンプル',
         samplesWritten: 'サンプルを {path} に書きました。{next}',
-        samplesPickScores: '「CSV を選ぶ」で scores.csv を選ぶと、スコアが表に出ます。',
         ownDataGuide: '自分のデータで同じことをするための揃え方',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md',
         debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',

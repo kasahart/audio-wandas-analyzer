@@ -207,7 +207,7 @@ test('the audio Worker starts with the page and serves the first WAV', async () 
     assert.ok(app.workers[0].commands.some(command => command.cmd === 'load'));
 });
 
-test('the Python indicator and the centred boot card follow the Worker boot, a kept Worker on clear, a failed boot and a reset', async () => {
+test('the Python indicator and the boot card follow the Worker boot, a kept Worker on clear, a failed boot and a reset', async () => {
     const app = harness();
     const indicator = app.elements.find(element => 'data-python-state' in element.attributes)!;
     const loading = app.elements.find(element => 'data-python-loading' in element.attributes)!;
