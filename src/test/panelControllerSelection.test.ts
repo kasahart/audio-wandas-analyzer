@@ -180,7 +180,7 @@ test('directory selection uses live result updates with resource URIs, cache reu
 
         // A sample set's opening waits for the folder's page to say it is ready (a message posted before its
         // listeners exist is lost), is posted then, once, and a page that says it is ready again gets none (#1015).
-        const opening: SampleOpeningMessage = { type: 'sample-opening', tracks: ['/retention/a.wav'], spectrum: true };
+        const opening: SampleOpeningMessage = { type: 'sample-opening', set: 'start', tracks: ['/retention/a.wav'], spectrum: true };
         await controller.analyzeTarget(uri('/retention') as vscode.Uri, undefined, { sampleOpening: opening });
         assert.deepEqual(openings, [], 'nothing is posted before the page is ready');
         receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });

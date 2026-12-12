@@ -98,6 +98,13 @@ export interface UiStrings {
     sampleRunUpTag: string; sampleRunUpTitle: string; sampleRunUpText: string;
     sampleShakerTag: string; sampleShakerTitle: string; sampleShakerText: string;
     sampleMonitorTag: string; sampleMonitorTitle: string; sampleMonitorText: string;
+    /**
+     * What a sample set the user just opened shows, in one line above the tracks (samples/sampleSet.ts opening): what to
+     * look at and which control set it. The maintenance set (nothing set as it opens) gives the order of what to try.
+     */
+    sampleStartLook: string; sampleInspectLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
+    /** The one-line note's label, and its ✕ (it goes until another sample set or folder, or a reload). */
+    sampleNoteLabel: string; sampleNoteClose: string;
     /** The folder the samples are listed under. */
     sampleFolderName: string;
     selectionEmptyHint: string;
@@ -1091,6 +1098,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
         sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
         sampleMonitorTag: 'Maintenance', sampleMonitorTitle: 'Change over months', sampleMonitorText: 'Four months of one fan and a calibrator, for Calibrate all and Trend (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa).',
+        sampleStartLook: 'The cursor spectrum below shows a line at 2.8 kHz on fan-whine only. ▶ on a track plays it.',
+        sampleInspectLook: 'Sorted by score: fan-09 is first. Compare overlays its averaged spectrum on fan-01 (base); the peak near 3.5 kHz is what the score picked up.',
+        sampleRunUpLook: 'The cursor is at 4.6 s. The slanted lines in the spectrogram rise with the speed; the vertical lines in the spectrum below are whole multiples (2×, 3×…) of the 500 Hz peak. Click another ▼ peak to draw them from it.',
+        sampleShakerLook: 'input.wav is the reference (◎): beside the spectrum, the transfer function and coherence show two resonances, 800 Hz and 2.6 kHz.',
+        sampleMonitorLook: 'Try in order: Calibrate all (calibrator-1kHz-94dB.wav is 94 dB), then Trend. The high bands rise from mid-September until the bearing is replaced on 26 October.',
+        sampleNoteLabel: 'What to look at', sampleNoteClose: 'Close',
         sampleFolderName: 'samples',
         emptyNoTracks: 'Click ☐ on a row of the table to show its file here as a track; click ☑ to remove it',
         selectionEmptyHint: 'Open a folder to list every file here',
@@ -2068,6 +2081,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleRunUpTag: '開発', sampleRunUpTitle: '回転と共振', sampleRunUpText: '止まった状態から加速する歯車箱。回転に比例する音と共振を見ます。',
         sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
         sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
+        sampleStartLook: '下のカーソルスペクトルで、2.8 kHz の線は fan-whine にだけあります。トラックの ▶ で聴けます。',
+        sampleInspectLook: 'スコアの高い順に並べました。先頭は fan-09 です。比較解析で、その平均スペクトルを基準の fan-01 に重ねています。3.5 kHz 付近の山が、スコアが拾った音です。',
+        sampleRunUpLook: 'カーソルは 4.6 秒です。スペクトログラムの斜めの線は回転とともに上がる音で、下のスペクトルの縦線は 500 Hz のピークの整数倍 (2×, 3×…) です。別のピーク ▼ をクリックすると、そこから引き直します。',
+        sampleShakerLook: 'input.wav を参照 (◎) にしました。スペクトルの隣の伝達関数とコヒーレンスに、800 Hz と 2.6 kHz の共振が出ます。',
+        sampleMonitorLook: '順に試します。まとめて校正 (calibrator-1kHz-94dB.wav が 94 dB)、次に推移。高い帯域が 9 月中旬から上がり、10 月 26 日の軸受交換で戻ります。',
+        sampleNoteLabel: '見どころ', sampleNoteClose: '閉じる',
         sampleFolderName: 'サンプル',
         emptyNoTracks: '表の行の ☐ をクリックすると、そのファイルをここにトラックとして表示します。☑ をクリックで消えます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',

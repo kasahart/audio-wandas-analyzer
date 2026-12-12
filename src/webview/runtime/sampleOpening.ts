@@ -117,7 +117,8 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
             cancel();
             opening = { message, step: 'tracks', since: deps.now() };
             listen(true);
-            deps.showFiles(message.tracks);
+            // A set with no first tracks (the maintenance set: calibrating comes first) leaves the tracks as they are.
+            if (message.tracks.length) deps.showFiles(message.tracks);
             progress();
         },
         progress,

@@ -156,6 +156,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'help-open',
     'help-close',
     'open-samples',
+    'sample-note-close',
     'step-expand',
     'step-settings',
     'step-apply',
@@ -437,6 +438,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         entryPoints: ['results-toolbar'],
         triggers: ['peak-marks'],
         regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'sample-note-close',
+        label: 'A sample set just opened from the samples says in one line above the tracks what it shows and which control set it; its ✕ takes the line off (another set or folder, or a reload, does too)',
+        entryPoints: ['results-toolbar'],
+        triggers: ['sample-note-close'],
+        regressionLayers: ['ui-smoke'],
     },
     {
         id: 'harmonics-clear',

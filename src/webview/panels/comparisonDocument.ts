@@ -1007,6 +1007,13 @@ export function renderComparisonStyles(): string {
         /* Once something is listed, the empty view no longer offers them. */
         #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
+        /* A sample set just opened says in one line what it shows (sampleSetText look), until its ✕ or another set or folder. */
+        #sample-note { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.45; }
+        #sample-note[hidden] { display: none; }
+        #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent); }
+        #sample-note .sample-note-text { flex: 1; min-width: 0; }
+        #sample-note .sample-note-close { flex: none; padding: 0 4px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+        #sample-note .sample-note-close:hover, #sample-note .sample-note-close:focus-visible { color: var(--text); }
         #audio-host { display: none; }
 
         /* ── Directory selection ── */

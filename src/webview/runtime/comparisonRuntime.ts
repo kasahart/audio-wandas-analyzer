@@ -99,6 +99,7 @@ import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './sampleOpening';
+import { sampleSetText } from '../../shared/samples/sampleSetText';
 import type { ComparisonBootstrap, ComparisonTrackState, CursorAnswers, LazyRequestState, LoopRegion, PersistedWebviewState, TestAction, TrackFileView, TrackId, TrackRuntimeState } from './types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
@@ -2333,6 +2334,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         attachToolbarActions(document.getElementById('spectrum-zoom-toolbar'), toolbarHandlers);
         attachToolbarActions(document.getElementById('spectrum-section-header'), toolbarHandlers);
         attachToolbarActions(document.getElementById('spectrum-overlay-header'), toolbarHandlers);
+        attachToolbarActions(document.getElementById('sample-note'), toolbarHandlers);
         document.getElementById('spectrum-section-header')?.addEventListener('click', function (e) {
             const target = eventTarget(e);
             if (layout.spectrumCollapsed && !(target && typeof target.closest === 'function' && target.closest('[data-action]'))) {
@@ -2887,6 +2889,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'frequency-scale': toggleFrequencyScale,
             'peak-marks': togglePeakMarks,
             'harmonics-clear': clearHarmonics,
+            'sample-note-close': () => showSampleNote(null),
             'zoom-to-selection': zoomToSelection,
             'open-recipe': openRecipe,
             'save-recipe': saveRecipe,
@@ -3565,6 +3568,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
     }
     /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
+    /** The one line on what a sample set just opened shows (null takes it off): until its ✕, another set or folder, or a reload. */
+    function showSampleNote(text: string | null): void {
+        const note = document.getElementById('sample-note');
+        const line = note?.querySelector('.sample-note-text');
+        if (!note || !line) return;
+        line.textContent = text ?? '';
+        note.hidden = text === null;
+    }
     const sampleOpening = createSampleOpening({
         // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
         // tracks view: the comparison's view hides the cursor spectrum.
@@ -3613,14 +3624,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         if (msg.type === 'sample-opening') {
+            showSampleNote(sampleSetText(msg.set, STR).look);
             sampleOpening.begin(msg);
             return;
         }
         // Whatever else came (an analysis, a picture's answers) may be what an opening waits for.
         queueMicrotask(() => sampleOpening.progress());
         if (msg.type === 'directory-selection') {
-            // Another folder (or the list cleared): an opening still on its way was for the one before.
+            // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
             sampleOpening.cancel();
+            showSampleNote(null);
             showDirectorySelection(msg.rootPath, msg.filePaths, msg.rootLabel, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);
