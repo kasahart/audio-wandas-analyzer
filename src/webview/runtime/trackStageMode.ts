@@ -539,7 +539,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     /** A heading's channel word ("ch1", "· ch2") as the pair on show, where the step is of a recording's own pair. */
     function pairWords(text: string): string {
-        return shownPair ? text.replace(/(^|[ ·])ch\d+(?=$|[ ·])/u, `$1${shownPair}`) : text;
+        // The row's channel word is the last one: a file's own name may hold "ch3" too ("mic ch3 take.wav ch1").
+        return shownPair ? text.replace(/^(.*(?:^|[ ·]))ch\d+(?![\p{L}\p{N}_./])/su, `$1${shownPair}`) : text;
     }
     /** A file in the legend: its role, name and channel, its value on show, ✎ with its memo. */
     function named(path: string, slot: number | undefined): Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml'> {
