@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Compare: a cross-channel step (coherence, transfer function, cross-correlation, CSD) measured against the **Base recording** draws its line when it sits right after **Input**, before the region's slice. It was paired with nothing there and drew nothing (#1023).
 - Samples open on what they were made to show, once, as you open them from the samples (browser and VS Code): **Getting started** with the cursor spectrum open in the middle of the recordings (the whine's peak on one fan only), **Development** with the cursor in the run-up and harmonic lines on the gear's first order, **Vibration test** with the input as reference, so the transfer function and coherence show the two resonances. VS Code now starts the set's first recordings as tracks too. What you change afterwards stays: reopening or reloading the folder does not set it again, and your own press or key stops what is left of it (#1015).
 - The **Inspection** sample opens with the table sorted by score (fan-09, the highest, first) and the comparison on the averaged spectrum, fan-09 against the sound fan-01 as base, so the ticks the score flagged show at about 3.5 kHz. Opened once, like the other sets (#1015).
 - A sample set just opened from the samples says in one line above the tracks what to look at and which control set it (**Maintenance**: the order to try, Calibrate all then Trend). Its ✕ takes it off, and so do another set or folder and a reload (#1016).
