@@ -1666,7 +1666,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const data = entryScreen.compareData();
             // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
             // row read here, none when the figure's exports come (the slots or the chain may be others by then).
-            const slots = [...data.slots];
+            // The slots as their rows (#1027): two channels of one file are two compared rows, as they are two lines.
+            const slots = [...entryScreen.slotKeys()];
             // (Words of the table, a few: the recording's name, memo, channel and base.)
             const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: entryScreen.reportRow(path, shown.groupBase, shown.compared) }));
             const words = {
