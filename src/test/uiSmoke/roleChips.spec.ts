@@ -107,7 +107,8 @@ test('opened with no role, the comparison starts with the first two tracks as ba
         }
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
     }, { request, files: scanned! });
-    const legendChip = (filePath: string) => page.locator(`[data-stage-legend] details.role-chip[data-file-path="${filePath}"]`);
+    // A legend chip names its line: a slotted channel row's key (#1027), else the file's path.
+    const legendChip = (filePath: string) => page.locator(`[data-stage-legend] details.role-chip[data-file-path="${filePath}"], [data-stage-legend] details.role-chip[data-file-path^="${filePath}#ch"]`).first();
     const setRole = async (filePath: string, slot: number | ''): Promise<void> => {
         await legendChip(filePath).locator('summary').click();
         await legendChip(filePath).locator(`[data-action="track-role-set"][data-slot="${slot}"]`).click();

@@ -407,6 +407,115 @@ test('a ch-2 slot is drawn as channel 2: its scans select it first, its base\'s 
     expect((baseRequest.recipe as unknown as { nodes: Array<{ params: { entries: Array<[string, unknown]> } }> }).nodes[0].params.entries).toEqual([['channel_idx', 1]]);
 });
 
+test('under B, a recording of the group that is also slot 0\'s channel row is one recording of the base, not a line besides (#1027)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const [base] = await openComparison(page, 'en', scanned, true);
+    const root = page.locator('.track-stage');
+    await expect(root).toHaveAttribute('data-base', 'file');
+    await page.keyboard.press('b');
+    await expect(root).toHaveAttribute('data-base', 'group');
+    await page.locator('[data-action="stage-base-scan"]').click();
+    await expect.poll(async () => ((await root.getAttribute('data-channels')) ?? '').split(',').length).toBeGreaterThan(30);
+    // The base slot's file is listed once among the recordings asked for (as its line), never as its line and its path.
+    const name = base.split('/').pop()!;
+    await expect.poll(async () => ((await root.getAttribute('data-channels')) ?? '').split(',').filter(item => item.startsWith(`${name}:`)).length).toBe(1);
+});
+
+test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in one press (#1027)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const STR = getStrings('en');
+    await openEntry(page, scanned!, {});
+    const first = page.locator('[data-entry-rows] tr.entry-row').first();
+    const filePath = (await first.getAttribute('data-file-path'))!;
+    await first.locator('[data-action="entry-row-slotmenu"]').click();
+    await page.locator('[data-action="entry-row-slot-pair"]').click();
+    const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
+    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
+    await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await expect(page.locator('[data-entry-slotmenu]')).toHaveCount(0);
+    // Pressed again (ch1 already the base, ch2 already Compare 1) the pair stays: it sets the slots, never toggles them.
+    await first.locator('[data-action="entry-row-slotmenu"]').click();
+    await page.locator('[data-action="entry-row-slot-pair"]').click();
+    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
+    await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    expect(STR.dsSlotPair).toBeTruthy();
+});
+
+test('two channels of one file in Base and Compare 1 are two lines, each scanned as its own channel (#1027)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    await openEntry(page, scanned!, { recipe });
+    await page.locator('[data-entry-table]').focus();
+    // The first recording's ch 1 to the base, its ch 2 to Compare 1.
+    const first = (await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'))!;
+    expect(first).toMatch(/#ch1$/);
+    const filePath = first.replace(/#ch1$/, '');
+    const name = filePath.split('/').pop()!;
+    await page.keyboard.press('0');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
+    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(path => ({
+        filePath: path, fileName: path.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 2, sampleCount: 32000,
+        channels: [0, 1].map(index => ({ label: `ch${index + 1}`, peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } })),
+    })) } })), [filePath]);
+    // One file, two asks (one after the other): each line's Recipe picks its own channel at its head, and a host
+    // answers each with that channel's picture (ch 2 −10 dB under ch 1).
+    type Scan = Awaited<ReturnType<typeof stageScans>>[number];
+    const channelOf = (request: Scan): number | undefined => {
+        const node = (request.recipe as unknown as { nodes: Array<{ operation: string; params: { entries: Array<[string, number]> } }> }).nodes[0];
+        return node.operation === 'wandas.frame.get_channel' ? node.params.entries[0][1] : undefined;
+    };
+    const answered = new Set<string>();
+    const asked = new Set<number>();
+    await expect.poll(async () => {
+        const requests = (await stageScans(page)).filter(request => request.filePaths.includes(filePath) && !answered.has(request.requestId));
+        for (const request of requests) {
+            const ch = channelOf(request);
+            if (ch !== undefined) asked.add(ch);
+            answered.add(request.requestId);
+            await page.evaluate(({ request, files, filePath, ch }) => {
+                const file = files.find(item => item.filePath === filePath)!;
+                window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ...file.result, stage: { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50].map(value => value - 10 * (ch ?? 0)) } } }, '*');
+                window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
+            }, { request, files: scanned!, filePath, ch });
+        }
+        return [...asked].sort().join(',');
+    }, { timeout: 15_000 }).toBe('0,1');
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-channels', `${name}:1,${name}:2`);
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-layout', 'overlay');
+    const legend = page.locator('[data-stage-legend] .compare-legend-item');
+    // The base is the ch-1 row (not the file's group), Compare 1 the ch-2 row: two lines, each named by its channel.
+    await expect(legend.first()).toContainText(`${name} ch1`);
+    await expect(legend.nth(1)).toContainText(`Compare 1 ▾${name} ch2`);
+    // Coherence against the base recording (⚙): the ch-2 row over the base's ch-1 row, both of the one file.
+    const STR = getStrings('en');
+    const bar = page.locator('.track-stage-bar');
+    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await bar.locator('[data-action="step-add"]').click();
+    await bar.locator('[data-step-menu-filter]').fill('coherence');
+    await bar.locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
+    const coherence = bar.locator('.step-chip', { hasText: 'coherence' }).first();
+    const id = (await coherence.getAttribute('data-step-id'))!;
+    await coherence.locator('[data-action="step-settings"]').click();
+    await bar.locator('[data-action="step-reference"][data-mode="slot"]').click();
+    await expect.poll(async () => (await stageScans(page)).at(-1)!.reference?.step).toBe(id);
+    const paired = (await stageScans(page)).at(-1)!;
+    expect(paired.filePaths).toEqual([filePath]);
+    expect(paired.reference!.filePath).toBe(filePath);
+    expect(channelOf(paired)).toBe(1);
+    expect(channelOf({ ...paired, recipe: paired.reference!.recipe })).toBe(0);
+    // The legend's chip on the ch-2 line moves that row: "none" takes ch 2 out of Compare 1 and leaves ch 1 the base.
+    const chip = legend.nth(0).locator('details.role-chip');
+    await expect(chip).toHaveAttribute('data-file-path', `${filePath}#ch2`);
+    await chip.locator('summary').click();
+    await chip.locator('[data-action="track-role-set"][data-slot=""]').click();
+    const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
+    await expect(row(2).locator('.entry-badge')).toHaveCount(0);
+    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
+});
+
 test('the comparison\'s step bar grows the chain with ＋, offers only what takes the Frame there, and the plot answers the lanes\' gestures', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');

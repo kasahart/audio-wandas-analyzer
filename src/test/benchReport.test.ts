@@ -137,3 +137,19 @@ test('the module that writes a report makes no number: it reaches no answer, no 
     assert.deepEqual(imported.filter(name => /answer|figure|stage|scan|pane|levels|canvas/i.test(name) && name !== 'entryScan'), []);
     assert.doesNotMatch(source, /leqDb|thirdOct|spectrumDb|toDataURL|getContext|Math\.|parseFloat|Number\(/);
 });
+
+test('two channels of one file in two compared slots are two rows of the report, each its own channel (#1027)', () => {
+    const base = { kind: 'group' as const, group: { column: '', name: '' }, channel: null, filters: [], files: [] };
+    const rows: Record<string, ReportRow> = {
+        '/d/stereo.wav#ch1': { label: 'stereo.wav ch1', value: '', memo: '', channel: 1, cells: [], base },
+        '/d/stereo.wav#ch2': { label: 'stereo.wav ch2', value: '', memo: '', channel: 2, cells: [], base },
+    };
+    const input = reportInput({ slots: [null, '/d/stereo.wav#ch1', '/d/stereo.wav#ch2', null], columns: [], selection: undefined, row: key => rows[key] });
+    const comparisons = (reportDefinitions(input) as { comparisons: Array<{ slot: number; file: string; channel: number | null }> }).comparisons;
+    assert.deepEqual(comparisons.map(item => [item.slot, item.file, item.channel]), [[1, 'stereo.wav ch1', 1], [2, 'stereo.wav ch2', 2]],
+        'Rule: the report has a row per slotted row, as the comparison has a line per row (#1027). Fix: build the report from entryScreen.slotKeys().');
+    const lines = reportCsv(input, strings).split('\r\n').filter(Boolean);
+    assert.equal(lines.length, 3);
+    assert.match(lines[1], /^stereo\.wav ch1,/);
+    assert.match(lines[2], /^stereo\.wav ch2,/);
+});

@@ -204,6 +204,11 @@ export interface EntryScreen {
     compareData(): CompareData;
     /** The slots 0–3: the base file (or null for the group median) and the files to compare. */
     slots(): (string | null)[];
+    /**
+     * The slots 0–3 as the row keys they hold: the comparison's lines (#1027), so two channels of one file in two slots
+     * are two lines. A file of one channel has its path as its key.
+     */
+    slotKeys(): (string | null)[];
     /** Whether the rows are grouped: with slot 0 empty, the base is then the compared file's group median. */
     grouped(): boolean;
     /** A track's role: the slot its file is in (1–3 first, then 0) and that row's channel (null: the channels together). */
@@ -220,9 +225,9 @@ export interface EntryScreen {
     baseHeading(comparePath: string, group: boolean, set: FigureSet | null, each?: boolean): string;
     /** The base group's recordings the table knows cannot be drawn with it: fewer channels than the one compared, or a file that could not be read. */
     baseLeft(comparePath: string, group: boolean): Array<{ path: string; reason: ExclusionReason }>;
-    /** How many channels a file of the table has (its rows' count); undefined for a file the table does not list. */
-    channelCount(path: string): number | undefined;
-    /** The channel `path` is drawn with when `comparePath` is compared (null: its channels together). */
+    /** How many channels a line's file has (its rows' count); undefined for a file the table does not list. */
+    channelCount(line: string): number | undefined;
+    /** The channel a line (a channel row's key or a file's path) is drawn with when `comparePath` is compared (null: its channels together). */
     stageChannel(path: string, comparePath: string | null, group?: boolean): number | null;
     /** A compared recording as the report writes it: its name, value on show, memo, channel, base and condition cells. */
     /**
@@ -866,8 +871,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         groupLabel, rowName: key => rowName(key), fileName: path => rows.find(row => row.filePath === path)?.name ?? baseName(path),
     });
     /** A compared file as the comparison names it: its name and channel, the value on show, its memo. */
-    function rowInfo(path: string): { label: string; value: string; memo: string } {
-        const row = entryBase.slotRowOf(path) ?? rows.find(item => item.filePath === path);
+    /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
+    function rowInfo(line: string): { label: string; value: string; memo: string } {
+        const path = fileOfKey(line);
+        const row = (line !== path ? rowOf(line) : undefined) ?? entryBase.slotRowOf(path) ?? rows.find(item => item.filePath === path);
         if (!row) return { label: baseName(path), value: '', memo: '' };
         const number = valueOf(row, chosen.value);
         return { label: rowName(row.key), value: number === null ? '' : `${valueLabel(chosen.value)} ${formatValue(number)}`, memo: memo.get(row.key) ?? '' };
@@ -1252,7 +1259,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pop.className = 'entry-pop';
         pop.setAttribute('data-entry-pop', '');
         if (filterPop.draft()) pop.innerHTML = filterPop.html();
-        else if (popovers.slotMenu) pop.innerHTML = slotMenuHtml(popovers.slotMenu, slots, text);
+        else if (popovers.slotMenu) pop.innerHTML = slotMenuHtml(popovers.slotMenu, slots, text, rowOf(popovers.slotMenu)?.channels ?? 1);
         else if (popovers.memoKey) pop.innerHTML = memoPopHtml(rowName(popovers.memoKey), memo.get(popovers.memoKey) ?? '', text);
         else if (popovers.batch) pop.innerHTML = batchPopHtml(batchCount(batchRows('filtered')), batchCount(batchRows('all')), popovers.batch, text);
         screen.append(pop);
@@ -1329,6 +1336,21 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-tracks-only': () => choose({ tracksOnly: !chosen.tracksOnly }, true),
         'entry-row-slotmenu': withKey(key => { filterPop.close(); popovers.memoKey = null; popovers.slotMenu = popovers.slotMenu === key ? null : key; focusOn(key); redraw.after(renderPopovers); }),
         'entry-row-slot': withKey((key, target) => { popovers.slotMenu = null; renderPopovers(); setSlot(Number(target.getAttribute('data-slot')), key); }),
+        // A file's two channels side by side (#1027): its ch1 is the base, its ch2 Compare 1, each a line of its own.
+        'entry-row-slot-pair': withKey(key => {
+            popovers.slotMenu = null;
+            renderPopovers();
+            const path = fileOfKey(key);
+            const of = (ch: number): string | undefined => rows.find(row => row.filePath === path && row.ch === ch)?.key;
+            const [first, second] = [of(1), of(2)];
+            if (!first || !second) return;
+            // Set, never toggled (withSlot takes a row out of the slot it is already in): pressed again, or with ch1
+            // already the base, the pair stays. Each row leaves any other slot it was in.
+            const next = slots.map(item => (item === first || item === second ? null : item));
+            next[0] = first;
+            next[1] = second;
+            setSlots(next, true);
+        }),
         'entry-row-memo': withKey(openMemo),
         'entry-memo-close': closeMemo,
         // Under a tile the button is the tile's, as Delete is: the recording goes (every row of it) and the tile
@@ -1648,41 +1670,46 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
         },
         slots: () => slotFiles(),
+        slotKeys: () => [...slots],
         grouped: () => chosen.group !== 'none',
         trackRole(filePath) {
             const slot = roleSlot(slots, filePath);
             return slot === undefined ? undefined : { slot, ch: channelOfRow(rowOf(slots[slot])) };
         },
-        setTrackRole(filePath, slot) {
-            // The row trackRole shows (compare slots first), so a chip moves the channel it names.
-            const own = roleKey(slots, filePath);
+        setTrackRole(line, slot) {
+            // A comparison line's chip names its row (#1027: a channel row's key), so it moves that row; a track's
+            // chip names its file, and moves the row trackRole shows (compare slots first).
+            const filePath = fileOfKey(line);
+            const own = slots.includes(line) ? line : roleKey(slots, filePath);
             if (slot === null) {
                 if (!own) return;
-                setSlots(withoutFile(slots, filePath));
+                setSlots(own === line && line !== filePath ? withSlot(slots, -1, line) : withoutFile(slots, filePath));
                 return;
             }
-            const key = own ?? rows.find(row => row.filePath === filePath)?.key ?? filePath;
+            const key = own ?? rows.find(row => row.key === line || row.filePath === filePath)?.key ?? filePath;
             if (slots[slot] === key) return;
             // The file the slot held before keeps its track: only the roles change.
             setSlot(slot, key, false);
         },
         // A member whose file could not be read is not asked for at a step (no picture of it can be had): baseLeft says it failed.
-        basePaths: (comparePath, byGroup = false) => entryBase.resolve(comparePath, byGroup).members.filter(readable),
-        channelCount: path => { const own = rows.filter(row => row.filePath === path); return own.length ? Math.max(...own.map(row => row.channels ?? 1)) : undefined; },
+        basePaths: (comparePath, byGroup = false) => entryBase.resolve(comparePath, byGroup).members.filter(line => readable(fileOfKey(line))),
+        channelCount: line => { const path = fileOfKey(line); const own = rows.filter(row => row.filePath === path); return own.length ? Math.max(...own.map(row => row.channels ?? 1)) : undefined; },
         baseLeft: (comparePath, byGroup) => {
             const base = entryBase.resolve(comparePath, byGroup);
-            return [...base.fewer.map(path => ({ path, reason: 'no-channel' as const })), ...base.members.filter(path => !readable(path)).map(path => ({ path, reason: 'failed' as const }))];
+            return [...base.fewer.map(path => ({ path, reason: 'no-channel' as const })), ...base.members.filter(line => !readable(fileOfKey(line))).map(path => ({ path, reason: 'failed' as const }))];
         },
         baseHeading: (comparePath, byGroup, set, each = false) => {
             const base = entryBase.resolve(comparePath, byGroup);
             return set ? base.heading(set, each ? strings.entryBaseCount : undefined) : base.name;
         },
         stageChannel: (path, comparePath, byGroup = false) => entryBase.stageChannel(path, comparePath, byGroup),
-        reportRow: (path, byGroup = false, against = null) => {
-            const row = entryBase.slotRowOf(path) ?? rows.find(item => item.filePath === path);
+        reportRow: (line, byGroup = false, against = null) => {
+            // A slot's row key is that row (#1027); a file's path, its slot's row else its first.
+            const path = fileOfKey(line);
+            const row = (line !== path ? rowOf(line) : undefined) ?? entryBase.slotRowOf(path) ?? rows.find(item => item.filePath === path);
             const columns = attached.csv?.attributes ?? [];
             return {
-                ...rowInfo(path), channel: entryBase.stageChannel(path, against ?? path, byGroup), base: entryBase.resolve(against ?? path, byGroup).definition,
+                ...rowInfo(line), channel: entryBase.stageChannel(line, against ?? line, byGroup), base: entryBase.resolve(against ?? line, byGroup).definition,
                 cells: row ? [...columns.map(column => row.attributes?.[column] ?? ''), ...row.folders] : [],
             };
         },
@@ -1706,7 +1733,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const compared = comparedKeys(slots);
             if (!compared.length) return;
             // The compared rows and their base: as a filter on the file column, which a chip shows and × takes off.
-            const wanted = new Set(compared.map(fileOfKey).flatMap(file => [file, ...this.basePaths(file)]));
+            const wanted = new Set(compared.flatMap(key => [fileOfKey(key), ...this.basePaths(key).map(fileOfKey)]));
             choose({ filters: [{ column: 'name', kind: 'values', values: [...new Set(rows.filter(row => wanted.has(row.filePath)).map(row => row.name))] }], mode: 'all', tracksOnly: false }, true);
         },
         recipes(channels) {

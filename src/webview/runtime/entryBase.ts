@@ -77,10 +77,13 @@ export interface EntryBaseDeps {
 export interface EntryBase {
     /** The slotted row of a file the comparison shows (slots 1–3 first, then 0). */
     slotRowOf(filePath: string): DatasetRow | undefined;
-    /** What `comparePath` is measured against; `byGroup`: a group's recordings even with slot 0 filled. */
-    resolve(comparePath: string, byGroup?: boolean): EntryBaseOf;
-    /** The channel a file is drawn and measured with in the comparison of `comparePath`. */
-    stageChannel(path: string, comparePath: string | null, byGroup?: boolean): number | null;
+    /**
+     * What a compared line is measured against; `byGroup`: a group's recordings even with slot 0 filled. A line is a
+     * channel row's key or a file's path (#1027); a file base's member is slot 0's line, a group's are file paths.
+     */
+    resolve(compared: string, byGroup?: boolean): EntryBaseOf;
+    /** The channel a line is drawn and measured with in the comparison of the line `compared`. */
+    stageChannel(line: string, compared: string | null, byGroup?: boolean): number | null;
     /** The base select's text: slot 0's row, else the group that is the base. */
     text(): string;
     /** The group that is the base: the one chosen, else slot 1's (slot 0 empty, a grouping chosen). */
@@ -90,14 +93,18 @@ export interface EntryBase {
 export function createEntryBase(deps: EntryBaseDeps): EntryBase {
     const { strings } = deps;
     const slotRowOf = (filePath: string): DatasetRow | undefined => deps.rowOf(roleKey(deps.slots(), filePath) ?? null);
-    /** The row a recording is compared as: its slot's, else the table's first of that file (a focused, unslotted one). */
-    const compareRowOf = (filePath: string): DatasetRow | undefined => slotRowOf(filePath) ?? deps.rows().find(row => row.filePath === filePath);
+    /**
+     * The row a line of the comparison is (#1027): a channel row's key is that row, so two channels of one file are two
+     * lines; a file's path is its slot's row, else the table's first of that file (a focused, unslotted one).
+     */
+    const compareRowOf = (line: string): DatasetRow | undefined => (line !== fileOfKey(line) ? deps.rowOf(line) : undefined) ?? slotRowOf(fileOfKey(line)) ?? deps.rows().find(row => row.filePath === line);
     /** The recording the comparison is of: slot 1, else the first of slots 2–3 compared (the anchor of a group base). */
     const anchorSlot = (): string | null => deps.slots().slice(1).find((key): key is string => !!key) ?? null;
-    function resolve(comparePath: string, byGroup = false): EntryBaseOf {
+    function resolve(compared: string, byGroup = false): EntryBaseOf {
         const slots = deps.slots();
+        const comparePath = fileOfKey(compared);
         const group = deps.group();
-        const compareRow = compareRowOf(comparePath);
+        const compareRow = compareRowOf(compared);
         const channel = channelOfRow(compareRow);
         const narrowedBy = deps.narrowedBy();
         const within = narrowedBy.length ? strings.dsBaseNarrowed.replace('{filters}', narrowedBy.join('・')) : '';
@@ -106,16 +113,17 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
             const ch = channelOfRow(deps.rowOf(single));
             const path = fileOfKey(single);
             const name = `${strings.entryBase} · ${deps.rowName(single)}`;
+            // The base slot's line is its row (its key): a channel row of the compared file is a line of its own.
             return {
-                members: [path], fewer: [], name, heading: of => name + setExclusionText(of, strings), channel: ch,
+                members: [single], fewer: [], name, heading: of => name + setExclusionText(of, strings), channel: ch,
                 definition: { kind: 'file', file: deps.rowName(single), channel: ch, filters: narrowedBy, files: [deps.fileName(path)] },
             };
         }
         const name = group === 'none' ? '' : deps.baseGroup() ?? (compareRow ? groupOf(compareRow, group) : '');
         // The group's rows of the pool (every row when not grouped), of the channel compared, without the compared
         // recording and the other compared slots (1–3).
-        const compared = new Set(comparedKeys(slots).map(fileOfKey));
-        const members = baseGroupMembers(deps.pool().filter(row => row.filePath === comparePath || !compared.has(row.filePath)), comparePath, group, name, channel);
+        const comparedFiles = new Set(comparedKeys(slots).map(fileOfKey));
+        const members = baseGroupMembers(deps.pool().filter(row => row.filePath === comparePath || !comparedFiles.has(row.filePath)), comparePath, group, name, channel);
         const where = group === 'none' ? strings.dsDistAll : `${deps.groupLabel(group)} ${name || '—'}`;
         const tail = `${channel ? ` · ${strings.dsCh}${channel}` : ''}${within}`;
         return {
@@ -137,13 +145,14 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
     return {
         slotRowOf,
         resolve,
-        stageChannel(path: string, comparePath: string | null, byGroup = false): number | null {
-            if (comparePath && path !== comparePath) {
-                const base = resolve(comparePath, byGroup);
-                if (base.members.includes(path)) return base.channel;
+        stageChannel(line: string, compared: string | null, byGroup = false): number | null {
+            if (compared && line !== compared) {
+                const base = resolve(compared, byGroup);
+                if (base.members.includes(line)) return base.channel;
             }
-            // A recording without a role is drawn as the row its legend names (the table's first of that file).
-            return channelOfRow(slotRowOf(path) ?? deps.rows().find(row => row.filePath === path));
+            // A channel row is its own channel; a recording without a role is drawn as the row its legend names (the
+            // table's first of that file).
+            return channelOfRow(compareRowOf(line));
         },
         text(): string {
             const slots = deps.slots();

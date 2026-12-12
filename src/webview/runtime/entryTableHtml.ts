@@ -345,11 +345,13 @@ export function checkListHtml(values: ReadonlyArray<[string, number]>, checked: 
         + (hit.length ? '' : `<div class="entry-ck-more">${escapeHtml(strings.dsFilterNone)}</div>`);
 }
 
-export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings): string {
+/** A row's slot menu; a row of a file of several channels (`channels`) also puts its ch1 and ch2 side by side (#1027). */
+export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1): string {
     const at = slots.indexOf(key);
     return `<div class="entry-slotmenu" role="menu" aria-label="${escapeHtml(strings.dsRowSlot)}" data-entry-slotmenu>`
         + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot)))}<kbd>${slot}</kbd></button>`).join('')
         + (at >= 0 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot" data-slot="-1" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotOut)}</button>` : '')
+        + (channels > 1 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot-pair" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotPair)}</button>` : '')
         + '</div>';
 }
 

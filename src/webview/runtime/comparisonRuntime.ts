@@ -1545,19 +1545,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         figures,
         // The steps the comparison runs are bounded by the tracks it compares, not every file of the table.
         recipe: () => entryScreen.recipes(comparedChannels()),
-        slots: () => entryScreen.slots(),
+        // The comparison's lines are the slots' rows (#1027): two channels of one file in two slots are two lines.
+        slots: () => entryScreen.slotKeys(),
         basePaths: (comparePath, group) => entryScreen.basePaths(comparePath, group),
         baseHeading: (comparePath, group, set, each) => entryScreen.baseHeading(comparePath, group, set, each),
         baseLeft: (comparePath, group) => entryScreen.baseLeft(comparePath, group),
         channelCount: path => entryScreen.channelCount(path),
         stageChannel: (path, comparePath, group) => entryScreen.stageChannel(path, comparePath, group),
         rowInfo: path => entryScreen.rowInfo(path),
-        roleChip(path) {
-            // The legend's label names the channel already: the chip says the role alone (a named chip has no colour of its own).
-            const role = trackRole(path);
-            return roleChipHtml(path, role && { slot: role.slot, ch: null }, '', STR, true);
+        roleChip(line) {
+            // The legend's label names the channel already: the chip says the role alone (a named chip has no colour of
+            // its own). A line's role is its row's slot (#1027); a file's path, its file's.
+            const slot = entryScreen.slotKeys().indexOf(line);
+            const role = slot >= 0 ? { slot } : trackRole(line);
+            // The chip names the line (its row key), so its menu moves that row and not its file's first.
+            return roleChipHtml(line, role && { slot: role.slot, ch: null }, '', STR, true);
         },
-        cost: paths => entryScreen.cost(paths),
+        cost: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]),
         showCompared: () => entryScreen.showCompared(),
         batch: () => entryScreen.openBatch(),
         showLanes(visible) {
@@ -1567,6 +1571,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         recipeChanged: recipe => entryScreen.setRecipe(recipe),
         tracks() {
             const tracks: StageTrack[] = [];
+            // A file is a line for each slot that holds a row of it (#1027), else one line of its own (its path).
+            const slotted = entryScreen.slotKeys().filter((key): key is string => !!key);
             trackStore.displayOrder.forEach(function (trackId) {
                 const record = trackStore.require(trackId);
                 const result = record.result;
@@ -1575,9 +1581,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 // The file's unit and reference as the track was analysed (the channel the step reads), so the level axis
                 // names its reference (C1), never a bare dB for channels calibrated apart.
                 const channels = channelsForResult(result);
-                const read = entryScreen.stageChannel(result.filePath, result.filePath);
-                const input = trackLevelInput(read && channels[read - 1] ? [channels[read - 1]] : channels, undefined, read);
-                tracks.push({ filePath: result.filePath, color: trackColor(i), input });
+                const filePath = result.filePath;
+                const lines = [...new Set(slotted.filter(key => fileOfKey(key) === filePath))];
+                for (const key of lines.length ? lines : [filePath]) {
+                    const read = entryScreen.stageChannel(key, key);
+                    const input = trackLevelInput(read && channels[read - 1] ? [channels[read - 1]] : channels, undefined, read);
+                    tracks.push({ key, filePath, color: trackColor(i), input });
+                }
             });
             return tracks;
         },
@@ -1626,12 +1636,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // selection as they were, the compared recording's lane in sight).
         back() {
             if (stageEntrance === 'table') { entryScreen.show(entryScreen.slots()); return; }
-            const path = stageMode?.snapshot().comparing;
+            const line = stageMode?.snapshot().comparing;
+            const path = line ? fileOfKey(line) : null;
             setContentType('waveform');
             const record = path ? trackRecordForPath(path) : null;
             if (record) requestAnimationFrame(function () { document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' }); });
         },
-        play(path, region) {
+        play(line, region) {
+            // A line plays its file (every channel of it).
+            const path = fileOfKey(line);
             const record = trackRecordForPath(path);
             if (!record || record.runtime.hidden) return;
             // Playback keeps to the comparison's region (the whole file without one): the tracks' selection
@@ -1654,7 +1667,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const data = entryScreen.compareData();
             // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
             // row read here, none when the figure's exports come (the slots or the chain may be others by then).
-            const slots = [...data.slots];
+            // The slots as their rows (#1027): two channels of one file are two compared rows, as they are two lines.
+            const slots = [...entryScreen.slotKeys()];
             // (Words of the table, a few: the recording's name, memo, channel and base.)
             const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: entryScreen.reportRow(path, shown.groupBase, shown.compared) }));
             const words = {

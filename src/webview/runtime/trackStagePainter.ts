@@ -13,6 +13,12 @@ import type { StageView } from '../../shared/protocol/backendProtocol';
 
 /** A recording on screen as the comparison has it: its own colour and what its levels are in. */
 export interface StageTrack {
+    /**
+     * The line (#1027): the row key of the slot it is drawn for (`file#ch2`), so two channels of one file are two
+     * lines; a file of one channel, or one in no slot, its path. Every role, colour, name and picture is the line's.
+     */
+    key: string;
+    /** Its recording's file, which the host reads. */
     filePath: string;
     color: string;
     input?: LevelInput;
@@ -106,7 +112,7 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
         ...(comparePath && !referencePath ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''),
             ...(base.group ? { trailingHtml: `<button type="button" class="tb-link stage-base-more" data-action="stage-base-info" aria-label="${escapeHtml(base.aggregate ?? strings.stageBaseAggregate)}">▾</button>` } : {}) }] : []),
         ...(comparePath ? [{ color: roleColor(comparePath, ROLE_COLORS[1]), ...frame.named(comparePath, frame.role(comparePath)), active: true, held: base.held, ...base.playable(comparePath) }] : []),
-        ...others.map(track => ({ color: roleColor(track.filePath, track.color), ...frame.named(track.filePath, frame.role(track.filePath)), ...base.playable(track.filePath) })),
+        ...others.map(track => ({ color: roleColor(track.key, track.color), ...frame.named(track.key, frame.role(track.key)), ...base.playable(track.key) })),
     ];
 }
 

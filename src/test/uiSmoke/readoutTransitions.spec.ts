@@ -149,11 +149,17 @@ async function openComparison(page: Page, files: ScannedFile[], more = 0): Promi
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
     const rpm = (filePath: string): string => /_(\d+rpm)_/.exec(filePath)?.[1] ?? '';
     const other = drawn.findIndex(filePath => rpm(filePath) !== rpm(drawn[0]));
-    const paths = [drawn[0], drawn[other], ...drawn.slice(other + 1, other + 1 + more)];
+    // The more recordings are other files' first rows: a recording's second channel in a slot is a line of its own (#1027).
+    const firsts = drawn.map((filePath, at) => (drawn.indexOf(filePath) === at ? at : -1)).filter(at => at > other).slice(0, more);
+    const paths = [drawn[0], drawn[other], ...firsts.map(at => drawn[at])];
     await page.keyboard.press('0');
     for (let step = 0; step < other; step++) await page.keyboard.press('ArrowDown');
     await page.keyboard.press('1');
-    for (let slot = 2; slot < 2 + more; slot++) { await page.keyboard.press('ArrowDown'); await page.keyboard.press(String(slot)); }
+    let row = other;
+    for (const [index, at] of firsts.entries()) {
+        for (; row < at; row++) await page.keyboard.press('ArrowDown');
+        await page.keyboard.press(String(2 + index));
+    }
     await page.keyboard.press('Enter');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({

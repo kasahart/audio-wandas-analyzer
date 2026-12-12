@@ -11,6 +11,7 @@ import { recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../shared/r
 import { withBaseInput, withChannel } from '../../shared/recipe/channelSelection';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
 import { baseName } from '../../shared/analysis/entryMetadata';
+import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { csvFile } from '../../shared/utils/csv';
 import { regionCells, type BaseDefinition } from './entryBase';
 
@@ -46,7 +47,7 @@ export interface ReportRow {
 }
 
 export interface ReportInput {
-    /** The slots' recordings: 0 the base (or null for a group), 1–3 the compared. */
+    /** The slots' rows (a channel row's key, a file of one channel its path, #1027): 0 the base (or null for a group), 1–3 the compared. */
     slots: readonly (string | null)[];
     region: EntryRegion | null;
     recipe: RecipeDocument | null;
@@ -104,7 +105,7 @@ export function reportCsv(input: ReportInput, strings: ReportStrings): string {
     const lines = compared(input).map(({ path }) => {
         const row = input.row(path);
         return [
-            row.label || baseName(path), ...input.columns.map((_, index) => row.cells[index] ?? ''), ...regionCells(input.region),
+            row.label || baseName(fileOfKey(path)), ...input.columns.map((_, index) => row.cells[index] ?? ''), ...regionCells(input.region),
             row.base.files.join(';'), row.channel ? String(row.channel) : '', ...(input.selection ? [row.value] : []), row.memo, baseDefinitionText(row.base, strings),
         ];
     });
