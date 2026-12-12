@@ -43,6 +43,17 @@ test('Marketplace icon stays within the Marketplace upload limit', () => {
     assert.ok(fs.statSync(path.join(repoRoot, manifest.icon)).size <= 1024 * 1024);
 });
 
+test('activity bar icon takes the theme colour', () => {
+    // VS Code paints the activity bar icon in the theme's colour; a fixed colour in it would not follow the theme.
+    const svg = readText('media/icon.svg');
+    assert.doesNotMatch(
+        svg,
+        /#[0-9a-f]{3,8}\b|rgb\(/iu,
+        'Rule: the activity bar icon uses only currentColor (see package.json viewsContainers). Fix: replace fixed colours in media/icon.svg with currentColor.',
+    );
+    assert.match(svg, /currentColor/u);
+});
+
 test('package.json and verify.mjs include the GUI triggerability audit', () => {
     const manifest = readJson<{ scripts?: Record<string, string> }>('package.json');
     const verifyScript = readText('scripts/verify.mjs');

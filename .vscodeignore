@@ -29,6 +29,7 @@ playwright-report/**
 media/debug.wav
 media/readme-*.png
 media/readme-*.gif
+media/Marketplace-icon.svg
 docs/**
 node_modules/**
 plot_helper/**
