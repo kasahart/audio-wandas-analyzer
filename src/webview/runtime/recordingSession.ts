@@ -45,11 +45,12 @@ export interface RecordingInput {
     label: string;
 }
 
-/** What has arrived so far: every update gives the total frames, the channels kept (1 or 2) and the newest block's peak. */
+/** What has arrived so far: every update gives the total frames, the channels kept (1 to 8) and the newest block's peak, of all and of each channel. */
 export interface CaptureProgress {
     frames: number;
     channels: number;
     peakDbfs: number;
+    channelPeaksDbfs?: readonly number[];
 }
 
 /** An input opened by a port. */
@@ -151,9 +152,8 @@ function createBar(document: Document, strings: UiStrings) {
     inputLabel.append(strings.recordingInput, input);
     const format = element('span', 'color:var(--muted)', 'data-recording-format');
     const meter = element('span', 'display:flex;align-items:center;gap:6px;white-space:nowrap');
-    const meterTrack = element('span', 'display:inline-block;width:140px;height:8px;background:#333;border-radius:2px;overflow:hidden');
-    const meterFill = element('span', 'display:block;height:100%;width:0;background:linear-gradient(90deg,#3fb950 70%,#d29922 85%,#e5534b)');
-    meterTrack.append(meterFill);
+    // One bar per channel, stacked in the meter's place: a silent input of a multichannel take shows as one.
+    const meterTrack = element('span', 'display:inline-flex;flex-direction:column;gap:1px;width:140px', 'data-recording-meter');
     const peak = element('span', 'font-family:var(--font-mono, monospace);min-width:7ch', 'data-recording-peak');
     meter.append(strings.recordingLevel, meterTrack, peak);
     const button = (text: string): HTMLButtonElement => {
@@ -173,7 +173,7 @@ function createBar(document: Document, strings: UiStrings) {
     // The strip: a line of its own under the bar's controls, the newest seconds of the take (#874).
     const live = element('div', 'flex-basis:100%;min-width:0;display:none;flex-direction:column;gap:4px', 'data-recording-live');
     bar.append(time, inputLabel, format, meter, stop, cancel, liveToggle, live);
-    return { bar, time, input, format, meterFill, peak, stop, cancel, liveToggle, live };
+    return { bar, time, input, format, meterTrack, peak, stop, cancel, liveToggle, live };
 }
 
 interface Take {
@@ -246,12 +246,34 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
         }
     }
 
-    function showLevel(db: number): void {
+    /** Each channel's bar: its held peak and when it was held. */
+    let held: Array<{ db: number; at: number; fill: HTMLElement }> = [];
+    /** The bars for `count` channels (one at first), each as tall as eight pixels allow, three at the least. */
+    function meterBars(count: number): void {
+        if (held.length === count) return;
+        const height = Math.max(3, Math.floor(8 / count));
+        held = Array.from({ length: count }, (_, index) => {
+            const track = document.createElement('span');
+            track.style.cssText = `display:block;height:${height}px;background:#333;border-radius:1px;overflow:hidden`;
+            track.setAttribute('data-recording-meter-channel', String(index + 1));
+            const fill = document.createElement('span');
+            fill.style.cssText = 'display:block;height:100%;width:0;background:linear-gradient(90deg,#3fb950 70%,#d29922 85%,#e5534b)';
+            track.append(fill);
+            return { db: -Infinity, at: 0, fill, track };
+        }).map(({ track, ...bar }) => { parts.meterTrack.append(track); return bar; });
+    }
+    function showLevel(db: number, channels: readonly number[] = []): void {
         const now = window.performance?.now?.() ?? Date.now();
         if (db >= peakHeld || now - peakAt > PEAK_HOLD_MS) { peakHeld = db; peakAt = now; }
-        // The meter spans −60 to 0 dBFS; the number is the held peak.
-        const fraction = Number.isFinite(peakHeld) ? Math.max(0, Math.min(1, (peakHeld + 60) / 60)) : 0;
-        parts.meterFill.style.width = `${(fraction * 100).toFixed(1)}%`;
+        if (channels.length && channels.length !== held.length) { parts.meterTrack.replaceChildren(); held = []; }
+        meterBars(Math.max(1, channels.length));
+        // The meter spans −60 to 0 dBFS; the number is the held peak of all channels.
+        const width = (value: number): string => `${((Number.isFinite(value) ? Math.max(0, Math.min(1, (value + 60) / 60)) : 0) * 100).toFixed(1)}%`;
+        held.forEach((bar, index) => {
+            const value = channels.length ? channels[index] ?? -Infinity : db;
+            if (value >= bar.db || now - bar.at > PEAK_HOLD_MS) { bar.db = value; bar.at = now; }
+            bar.fill.style.width = width(bar.db);
+        });
         parts.peak.textContent = Number.isFinite(peakHeld) ? `${peakHeld.toFixed(1)} dBFS` : '−∞ dBFS';
     }
 
@@ -327,6 +349,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
         take = undefined;
         liveView?.clear();
         peakHeld = -Infinity;
+        parts.meterTrack.replaceChildren(); held = [];
         showTime(); showLevel(-Infinity);
         parts.format.textContent = '';
         // Asked before the input opens: a budget that fails or refuses leaves nothing open.
@@ -342,7 +365,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
             opened.frames = update.frames;
             opened.channels = update.channels;
             if (first) showFormat(opened);
-            showLevel(update.peakDbfs);
+            showLevel(update.peakDbfs, update.channelPeaksDbfs);
             showTime();
             if (opened.frames >= limitOf(opened)) void stop(true);
         });

@@ -22,7 +22,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
                 switch (command) {
                     case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
                     case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
-                    case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6 };
+                    case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6, channelPeaksDbfs: [-6, -12] };
                     case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
                     case 'record-cancel': return { cancelled: true };
                     case 'record-live': return { fromSeconds: 0, toSeconds: 0.1, windowSeconds: 10, channels: [{ signal: 'k' }] };

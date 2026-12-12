@@ -1,11 +1,13 @@
-// The Web version's microphone capture (src/webview/runtime/staticRecorder.ts): copies each input block, at most
-// two channels (the browser version's file limit), and sends them to the page in batches. It runs on the audio
-// thread, so a busy page never loses samples: the batches wait in the port until the page reads them.
+// The Web version's microphone capture (src/webview/runtime/browserCapture.ts): copies each input block, at most
+// `processorOptions.maxChannels` channels (the browser version's file limit), and sends them to the page in
+// batches. It runs on the audio thread, so a busy page never loses samples: the batches wait in the port until the
+// page reads them.
 const BATCH_FRAMES = 4096;
 
 class RecorderProcessor extends AudioWorkletProcessor {
-    constructor() {
+    constructor(options) {
         super();
+        this.maxChannels = options?.processorOptions?.maxChannels ?? 2;
         this.parts = [];
         this.frames = 0;
         this.stopped = false;
@@ -36,7 +38,7 @@ class RecorderProcessor extends AudioWorkletProcessor {
         const input = inputs[0];
         // No input yet (the device is still opening): nothing to keep, and the clock does not run.
         if (input && input.length) {
-            this.parts.push(input.slice(0, 2).map(channel => channel.slice()));
+            this.parts.push(input.slice(0, this.maxChannels).map(channel => channel.slice()));
             this.frames += input[0].length;
             if (this.frames >= BATCH_FRAMES) this.flush();
         }

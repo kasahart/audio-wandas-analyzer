@@ -26,6 +26,11 @@ import { createTrackRowFigure, TRACK_ROW_TIME_AXIS_PX, type TrackRowFigureScreen
 /** The strip's lanes are shorter than a Tracks row's: it sits over the page while a take runs. */
 const WAVE_PX = 48;
 const SPECTROGRAM_PX = 72;
+/**
+ * The most channels whose rows show a spectrogram under the waveform (python-backend/services/live_answers.py
+ * LIVE_SPECTROGRAM_CHANNELS): a take of more shows each channel's waveform only, so eight rows fit under the bar.
+ */
+export const LIVE_SPECTROGRAM_CHANNELS = 2;
 const LANE_GAP_PX = 4;
 /** The colour of a recording in progress: the bar's. */
 const LIVE_COLOUR = '#e5534b';
@@ -92,7 +97,8 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
         if (had) return had;
         const box = deps.document.createElement('div');
         const timeAxis = channel === count - 1;
-        box.style.cssText = `position:relative;width:100%;height:${WAVE_PX + SPECTROGRAM_PX + LANE_GAP_PX + (timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0)}px`;
+        const image = count <= LIVE_SPECTROGRAM_CHANNELS;
+        box.style.cssText = `position:relative;width:100%;height:${WAVE_PX + (image ? SPECTROGRAM_PX + LANE_GAP_PX : 0) + (timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0)}px`;
         box.setAttribute('data-recording-live-row', String(channel));
         deps.host.append(box);
         const row: (typeof rows)[number] = {
@@ -101,7 +107,7 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
                 document: deps.document, host: box, answers: deps.answers, words: deps.words,
                 label: deps.label(channel + 1),
                 margin: { left: deps.axisWidth, right: 0 }, laneGap: LANE_GAP_PX, timeAxis,
-                laneHeights: () => ({ [TRACK_WAVE_LANE]: WAVE_PX, [TRACK_SPECTROGRAM_LANE]: SPECTROGRAM_PX }),
+                laneHeights: (): Readonly<Record<string, number>> => (image ? { [TRACK_WAVE_LANE]: WAVE_PX, [TRACK_SPECTROGRAM_LANE]: SPECTROGRAM_PX } : { [TRACK_WAVE_LANE]: WAVE_PX }),
                 colour: () => LIVE_COLOUR, name: () => deps.name(channel + 1),
                 ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
                 // The strip follows the take: a gesture's range lasts until the next picture.
@@ -155,7 +161,7 @@ export function createRecordingLiveFigure(deps: RecordingLiveFigureDeps): Record
             const waits = snapshot.channels.map((channel, index) => {
                 const row = rowFor(index, snapshot.channels.length);
                 // A recording is uncalibrated: its axes say so, as a row of the saved file's would (R4).
-                const spec = trackRow({ ...channel, calibrated: false }, { waveform: true, spectrogram: true });
+                const spec = trackRow({ ...channel, calibrated: false }, { waveform: true, spectrogram: snapshot.channels.length <= LIVE_SPECTROGRAM_CHANNELS });
                 row.drawn?.();
                 if (!spec) { row.shown = undefined; row.screen.show(null, null); return Promise.resolve(); }
                 // The same keys again (no sound arrived since): the picture is already the one on screen.

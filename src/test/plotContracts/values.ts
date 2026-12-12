@@ -39,6 +39,8 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/trendPanel.ts:showLegend': 'the number of a channel in the trend\'s legend ("ch2") and its data-channel attribute, a label, not a value',
     'src/webview/runtime/browserCapture.ts:open': 'the recording\'s silent gain (0) that keeps its AudioWorklet pulled, an audio graph setting, not shown',
     'src/webview/runtime/recordingSession.ts:listInputs': 'the number of an input the browser gives no name ("Input 2"), a label, not a value',
+    'src/webview/runtime/recordingSession.ts:meterBars': 'the height in pixels of each channel\'s bar of the recording meter, a CSS size',
+    'src/webview/runtime/recordingSession.ts:width': 'the width of a recording meter bar (its channel\'s peak dBFS from −60 to 0), a guide to set the gain; analysis levels come from wandas',
     'src/webview/runtime/recordingSession.ts:showLevel': 'the recording bar\'s input peak meter (dBFS of the samples arriving), a guide to set the gain while recording; analysis levels come from wandas',
     'src/webview/runtime/comparisonRuntime.ts:zoomedAmplitude': 'the amplitude window a row\'s Figure is asked to show (the range typed, or the linked peak\'s): a view sent with the row\'s spec, which the Figure writes; not written here',
     'src/webview/runtime/comparisonRuntime.ts:harmonicGuideLabel': 'the label of a harmonic guide line of the cursor spectrum: the place the user put the lines at (a peak mark\'s frequency or the bin clicked, as the figure service drew the line there) and each line\'s multiple, as an axis tick names its place; no value of a line',

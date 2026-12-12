@@ -29,7 +29,8 @@ MIB = 1024 * 1024
 # About the largest 16-bit PCM file whose load and default STFT fit the estimate below on their own
 # (about 7 min of 48 kHz stereo).
 MAX_INPUT_BYTES = 80 * MIB
-MAX_CHANNELS = 2
+# As many channels as a recording takes (services/recorder.py): the budgets below bound memory by bytes, not channels.
+MAX_CHANNELS = 8
 MIN_SAMPLE_RATE_HZ = 1000
 MAX_SAMPLE_RATE_HZ = 96000
 MAX_TOTAL_INPUT_BYTES = 256 * MIB

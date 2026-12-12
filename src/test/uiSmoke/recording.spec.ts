@@ -247,3 +247,45 @@ test.describe('at a device pixel ratio of 1.25 (a scaled desktop, as VS Code on 
         await page.locator('[data-action="recording-cancel"]').click();
     });
 });
+
+test('VS Code panel: an eight-input take shows a meter bar per channel (a silent one empty) and one waveform row per channel', async ({ page }) => {
+    await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+    // A stand-in extension for an eight-input interface whose fourth input is silent.
+    await page.evaluate(() => {
+        const w = window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> };
+        let seen = 0;
+        let frames = 0;
+        const peaks = [-6, -10, -14, null, -18, -22, -26, -30];
+        window.setInterval(() => {
+            const posted = w.__uiSmokePostedMessages;
+            for (; seen < posted.length; seen++) {
+                const message = posted[seen];
+                if (message['type'] !== 'recording') continue;
+                const op = String(message['op']);
+                frames += 4800;
+                const value = op === 'budget' ? { maxBytes: 0xFFFFFFFF }
+                    : op === 'inputs' ? { inputs: [{ id: 'ALSA/Interface', label: 'Interface (ALSA)' }] }
+                        : op === 'open' ? { rate: 48000, channels: 8, inputId: 'ALSA/Interface' }
+                            : op === 'status' ? { frames, channels: 8, peakDbfs: -6, channelPeaksDbfs: peaks }
+                                : op === 'live' ? { fromSeconds: 0, toSeconds: frames / 48000, windowSeconds: 10, channels: peaks.map((_, index) => ({ signal: `live-signal-${index}` })) }
+                                    : op === 'keep' ? { seconds: 1.5, path: '/preview/rec.wav' } : {};
+                window.postMessage({ type: 'recording-result', requestId: message['requestId'], value }, '*');
+            }
+        }, 20);
+    });
+    const METER_FIX = 'Fix: see src/webview/runtime/recordingSession.ts (showLevel, meterBars) and python-backend/services/recorder.py (status channelPeaksDbfs)';
+    await page.locator('[data-action="record-audio"]').click();
+    await expect(page.locator('[data-recording-format]')).toHaveText(en.recordingRaw.replace('{rate}', '48000').replace('{channels}', '8'));
+    const bars = page.locator('[data-recording-meter-channel]');
+    await expect(bars, `the meter has a bar per channel. ${METER_FIX}`).toHaveCount(8);
+    await expect.poll(async () => bars.evaluateAll(items => items.map(item => (item.firstElementChild as HTMLElement).style.width)), { message: `each bar shows its own channel's peak; the silent fourth input is empty. ${METER_FIX}` })
+        .toEqual(['90%', '83.3%', '76.7%', '0%', '70%', '63.3%', '56.7%', '50%']);
+    await expect(page.locator('[data-recording-peak]'), 'the number is the loudest channel').toHaveText('-6.0 dBFS');
+    // The strip: eight waveform rows, no spectrogram (live_answers.LIVE_SPECTROGRAM_CHANNELS), so they fit under the bar.
+    const LIVE_FIX = 'Fix: see src/webview/screens/recordingLiveFigure.ts (LIVE_SPECTROGRAM_CHANNELS)';
+    await expect(page.locator('[data-recording-live-row]'), `one row per channel. ${LIVE_FIX}`).toHaveCount(8);
+    const heights = await page.locator('[data-recording-live-row]').evaluateAll(rows => rows.map(row => (row as HTMLElement).offsetHeight));
+    expect(heights.slice(0, 7).every(height => height === 48), `rows above the last are a waveform lane each (48 px): ${heights.join(', ')}. ${LIVE_FIX}`).toBe(true);
+    await page.locator('[data-action="recording-cancel"]').click();
+    await expect(page.locator('[data-recording-bar]')).toBeHidden();
+});

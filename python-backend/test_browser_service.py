@@ -262,7 +262,7 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
     assert first_violation(DEFINITIONS["BrowserLimits"], limits) is None
     assert limits == {
         "maxInputBytes": 80 * 1024 * 1024,
-        "maxChannels": 2,
+        "maxChannels": 8,
         "minSampleRateHz": 1000,
         "maxSampleRateHz": 96000,
         "maxSources": 8,
@@ -273,15 +273,17 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
         browser.create_service().engine.load("selected.wav", b"")
 
 
-@pytest.mark.parametrize("channels", [1, 2])
-def test_the_largest_pcm16_file_loads_and_shows_its_spectrogram_on_its_own(channels: int) -> None:
+@pytest.mark.parametrize(("channels", "sample_bytes"), [(1, 2), (2, 2), (8, 4)])
+def test_the_largest_file_loads_and_shows_its_spectrogram_on_its_own(channels: int, sample_bytes: int) -> None:
     import browser_service as browser
     from services.analyzer import resolve_stft_params
 
     # A 16-bit file decodes to float32 at twice its size; the published per-file limit must load and draw alone.
+    # Eight channels: the longest take the browser records (32-bit float, recordingWav.ts) loads and draws alone; a
+    # 16-bit file of eight channels at the limit is over the memory estimate and is told it is too large.
     engine = create_service().engine
     payload = browser.MAX_INPUT_BYTES
-    length = payload // 2 // channels
+    length = payload // sample_bytes // channels
     frame = length * channels * 4
     assert engine.estimated_bytes(payload * 2 + frame * 8) <= browser.MAX_ESTIMATED_BYTES
     n_fft, hop_length, _ = resolve_stft_params(length, None)

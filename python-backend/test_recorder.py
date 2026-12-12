@@ -101,13 +101,45 @@ def test_inputs_lists_only_devices_with_input_channels_and_names_the_default() -
     }
 
 
+def test_each_channel_has_its_own_peak_for_the_meter_up_to_eight_channels() -> None:
+    from services.recorder import MAX_CHANNELS
+    from transport.protocol_schema import RECORDING_MAX_CHANNELS
+
+    assert MAX_CHANNELS == RECORDING_MAX_CHANNELS, (
+        "Rule: the recorder and the protocol allow the same channel count (see transport/protocol_schema.py)."
+        " Fix: change services/recorder.py MAX_CHANNELS and RECORDING_MAX_CHANNELS together."
+    )
+    listed = [{"name": "Wide", "hostapi": 0, "max_input_channels": 12, "default_samplerate": float(RATE)}]
+    module, streams = _sounddevice(listed, default=0)
+    recorder = Recorder(lambda: module)
+    opened = recorder.start(None)
+    # A device with more inputs than that gives its first eight.
+    assert opened["channels"] == MAX_CHANNELS
+    block = np.zeros((RATE // 10, 12), dtype=np.float32)
+    block[:, 2] = 0.5
+    block[:, 7] = -0.25
+    block[:, 9] = 1.0  # past the eighth input: not taken
+    streams[-1].callback(block, block.shape[0], None, None)
+    status = recorder.status(str(opened["takeId"]))
+    peaks = status["channelPeaksDbfs"]
+    assert (
+        len(peaks) == 8
+        and peaks[2] == pytest.approx(20 * np.log10(0.5))
+        and peaks[7] == pytest.approx(20 * np.log10(0.25))
+    )
+    assert all(peak is None for index, peak in enumerate(peaks) if index not in (2, 7)), "a silent input says so"
+    assert status["peakDbfs"] == pytest.approx(20 * np.log10(0.5))
+    recorder.cancel(str(opened["takeId"]))
+
+
 def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_path: Path) -> None:
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
     first = recorder.start("ALSA/Interface")
+    # An eight-input interface is taken whole (MAX_CHANNELS).
     assert {key: first[key] for key in ("rate", "channels", "inputId")} == {
         "rate": 96000,
-        "channels": 2,
+        "channels": 8,
         "inputId": "ALSA/Interface",
     }
     recorder.cancel(str(first["takeId"]))
@@ -123,6 +155,7 @@ def test_a_take_is_kept_at_the_device_rate_as_float_wav_cut_at_max_frames(tmp_pa
     status = recorder.status(take)
     assert status["frames"] == RATE and status["channels"] == 2
     assert status["peakDbfs"] == pytest.approx(20 * np.log10(0.5))
+    assert status["channelPeaksDbfs"] == [pytest.approx(20 * np.log10(0.5))] * 2
     assert recorder.status(take)["peakDbfs"] is None, "the peak is the one since the last ask"
     stream.feed(1.0, -0.25)
     target = tmp_path / "rec.wav"
@@ -387,3 +420,19 @@ def test_the_strip_s_picture_is_of_the_take_s_newest_seconds_and_goes_with_the_t
     )
     with pytest.raises(InputError):
         recorder.live(take)
+
+
+def test_a_take_of_more_than_two_channels_shows_each_channels_waveform_only() -> None:
+    from services.live_answers import LIVE_SPECTROGRAM_CHANNELS, keep_live, let_go
+
+    samples = np.random.default_rng(3).standard_normal((8, RATE)).astype(np.float32) * 0.1
+    live = keep_live("eight", 0, samples, RATE)
+    assert len(live["channels"]) == 8, "Rule: one strip row per channel. Fix: live_answers.keep_live"
+    assert all("signal" in channel and "image" not in channel for channel in live["channels"]), (
+        f"Rule: above {LIVE_SPECTROGRAM_CHANNELS} channels the strip shows waveforms only (recordingLiveFigure.ts)."
+        " Fix: live_answers.keep_live computes no spectrogram then"
+    )
+    two = keep_live("two", 0, samples[:2], RATE)
+    assert all("image" in channel for channel in two["channels"])
+    let_go("eight")
+    let_go("two")

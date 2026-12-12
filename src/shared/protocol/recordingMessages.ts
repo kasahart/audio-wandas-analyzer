@@ -24,7 +24,7 @@ export interface RecordingValues {
     budget: { maxBytes: number; maxSampleRateHz?: number; refused?: string };
     inputs: { inputs: Array<{ id: string; label: string }> };
     open: { rate: number; channels: number; inputId: string };
-    status: { frames: number; channels: number; peakDbfs: number | null };
+    status: { frames: number; channels: number; peakDbfs: number | null; channelPeaksDbfs?: Array<number | null> };
     /** The take's newest seconds as kept answers (their keys), for the strip under the bar (#874). */
     live: RecordLiveResult;
     /** seconds 0: nothing arrived, so no file was written. */

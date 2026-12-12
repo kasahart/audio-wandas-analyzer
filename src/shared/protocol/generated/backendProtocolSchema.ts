@@ -3969,7 +3969,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "channels": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2
+                    "maximum": 8
                 },
                 "inputId": {
                     "type": "string"
@@ -3997,7 +3997,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "required": [
                 "frames",
                 "channels",
-                "peakDbfs"
+                "peakDbfs",
+                "channelPeaksDbfs"
             ],
             "properties": {
                 "frames": {
@@ -4007,7 +4008,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "channels": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2
+                    "maximum": 8
                 },
                 "peakDbfs": {
                     "anyOf": [
@@ -4018,6 +4019,20 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                             "type": "null"
                         }
                     ]
+                },
+                "channelPeaksDbfs": {
+                    "type": "array",
+                    "items": {
+                        "anyOf": [
+                            {
+                                "type": "number",
+                                "x-whole": true
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
                 }
             },
             "additionalProperties": false
@@ -5256,6 +5271,7 @@ export interface RecordStatusResult {
     frames: number;
     channels: number;
     peakDbfs: number | null;
+    channelPeaksDbfs: (number | null)[];
 }
 
 export interface RecordStopPayload {

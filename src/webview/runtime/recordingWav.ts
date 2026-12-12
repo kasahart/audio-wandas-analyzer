@@ -61,7 +61,14 @@ export function clockText(seconds: number): string {
  * whether the input is too quiet or clipping while they record. Analysis levels come from wandas, never from here.
  */
 export function blockPeakDbfs(channels: readonly Float32Array[]): number {
-    let peak = 0;
-    for (const channel of channels) for (const value of channel) { const size = Math.abs(value); if (size > peak) peak = size; }
-    return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+    return Math.max(-Infinity, ...channelPeaksDbfs(channels));
+}
+
+/** The same of each channel, for the meter's bar per channel (a silent input shows as one). */
+export function channelPeaksDbfs(channels: readonly Float32Array[]): number[] {
+    return channels.map(channel => {
+        let peak = 0;
+        for (const value of channel) { const size = Math.abs(value); if (size > peak) peak = size; }
+        return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+    });
 }

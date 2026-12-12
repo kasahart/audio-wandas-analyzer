@@ -47,6 +47,8 @@ SUPPORTED_KEYWORDS = frozenset(
 # ``anyOf`` is limited to the nullable form ``{"anyOf": [schema, {"type": "null"}]}`` with no siblings, so
 # both validators can report the inner path of a non-null value instead of choosing between branches.
 _NULL: Schema = {"type": "null"}
+# The most channels a recording takes (services/recorder.py MAX_CHANNELS; test_recorder checks they agree).
+RECORDING_MAX_CHANNELS = 8
 # enum/const values are limited to JSON scalars so both validators can compare them without deep equality.
 _SCALAR_TYPES = (str, int, float, bool, type(None))
 _TYPES = frozenset({"object", "array", "string", "number", "integer", "boolean", "null"})
@@ -1706,7 +1708,7 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["rate", "channels", "inputId", "takeId"],
         "properties": {
             "rate": {"type": "integer", "minimum": 1},
-            "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+            "channels": {"type": "integer", "minimum": 1, "maximum": RECORDING_MAX_CHANNELS},
             "inputId": {"type": "string"},
             # Named by every later step, so a step meant for an earlier take never reaches this one.
             "takeId": {"type": "string"},
@@ -1714,14 +1716,15 @@ DEFINITIONS: dict[str, Schema] = {
     },
     "RecordStatusPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
     # What arrived so far; ``peakDbfs`` is the largest sample since the last ask (null: silence), a guide for the
-    # input gain on the bar's meter, not an analysis value.
+    # input gain on the bar's meter, not an analysis value; ``channelPeaksDbfs`` the same of each channel.
     "RecordStatusResult": {
         "type": "object",
-        "required": ["frames", "channels", "peakDbfs"],
+        "required": ["frames", "channels", "peakDbfs", "channelPeaksDbfs"],
         "properties": {
             "frames": {"type": "integer", "minimum": 0},
-            "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+            "channels": {"type": "integer", "minimum": 1, "maximum": RECORDING_MAX_CHANNELS},
             "peakDbfs": {"anyOf": [{"type": "number"}, _NULL]},
+            "channelPeaksDbfs": _WHOLE_GAPPED,
         },
     },
     # Ends the take and writes at most ``maxFrames`` frames of it to ``path``, which must not exist yet

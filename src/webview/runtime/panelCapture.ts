@@ -58,7 +58,7 @@ export function createPanelCapture(deps: PanelCaptureDeps): PanelCapture {
                 timer = window.setTimeout(() => {
                     void ask('status').then(status => {
                         if (!polling) return;
-                        progress({ frames: status.frames, channels: status.channels, peakDbfs: status.peakDbfs ?? -Infinity });
+                        progress({ frames: status.frames, channels: status.channels, peakDbfs: status.peakDbfs ?? -Infinity, channelPeaksDbfs: (status.channelPeaksDbfs ?? []).map(peak => peak ?? -Infinity) });
                         poll();
                     }, () => undefined);
                 }, STATUS_MS);
