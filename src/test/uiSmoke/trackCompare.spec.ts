@@ -407,6 +407,20 @@ test('a ch-2 slot is drawn as channel 2: its scans select it first, its base\'s 
     expect((baseRequest.recipe as unknown as { nodes: Array<{ params: { entries: Array<[string, unknown]> } }> }).nodes[0].params.entries).toEqual([['channel_idx', 1]]);
 });
 
+test('under B, a recording of the group that is also slot 0\'s channel row is one recording of the base, not a line besides (#1027)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const [base] = await openComparison(page, 'en', scanned, true);
+    const root = page.locator('.track-stage');
+    await expect(root).toHaveAttribute('data-base', 'file');
+    await page.keyboard.press('b');
+    await expect(root).toHaveAttribute('data-base', 'group');
+    await page.locator('[data-action="stage-base-scan"]').click();
+    await expect.poll(async () => ((await root.getAttribute('data-channels')) ?? '').split(',').length).toBeGreaterThan(30);
+    // The base slot's file is listed once among the recordings asked for (as its line), never as its line and its path.
+    const name = base.split('/').pop()!;
+    await expect.poll(async () => ((await root.getAttribute('data-channels')) ?? '').split(',').filter(item => item.startsWith(`${name}:`)).length).toBe(1);
+});
+
 test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in one press (#1027)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
@@ -492,6 +506,14 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     expect(paired.reference!.filePath).toBe(filePath);
     expect(channelOf(paired)).toBe(1);
     expect(channelOf({ ...paired, recipe: paired.reference!.recipe })).toBe(0);
+    // The legend's chip on the ch-2 line moves that row: "none" takes ch 2 out of Compare 1 and leaves ch 1 the base.
+    const chip = legend.nth(0).locator('details.role-chip');
+    await expect(chip).toHaveAttribute('data-file-path', `${filePath}#ch2`);
+    await chip.locator('summary').click();
+    await chip.locator('[data-action="track-role-set"][data-slot=""]').click();
+    const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
+    await expect(row(2).locator('.entry-badge')).toHaveCount(0);
+    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
 });
 
 test('the comparison\'s step bar grows the chain with ＋, offers only what takes the Frame there, and the plot answers the lanes\' gestures', async ({ page }) => {

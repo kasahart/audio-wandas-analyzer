@@ -536,6 +536,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A line plays its file (every channel of it).
         return deps.play ? { path: fileOfKey(path), playing: deps.playing?.() === fileOfKey(path) } : {};
     }
+    /** A heading's channel word ("ch1", "· ch2") as the pair on show, where the step is of a recording's own pair. */
+    function pairWords(text: string): string {
+        return shownPair ? text.replace(/(^|[ ·])ch\d+(?=$|[ ·])/u, `$1${shownPair}`) : text;
+    }
     /** A file in the legend: its role, name and channel, its value on show, ✎ with its memo. */
     function named(path: string, slot: number | undefined): Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml'> {
         const row = deps.rowInfo?.(path) ?? { label: baseName(fileOfKey(path)), value: '', memo: '' };
@@ -657,7 +661,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             ? tableLeft.filter(item => item.reason === 'other-reference' || item.reason === 'other-axis' || (figureStage && item.reason === 'other-channels')).map(item => item.path)
             : [];
         const unreadable = figureStage ? tableLeft.filter(item => item.reason === 'failed' || item.reason === 'no-channel').map(item => item.path) : [];
-        const allBase = comparePath && !referencePath ? [...new Set([...deps.basePaths(comparePath, state.groupBase), ...relevel])] : [];
+        // A group's member is a file path; where that file is on screen as a line of the same channel (slot 0's row
+        // under B), the member is that line, so it is one recording, drawn once, in the base (#1027).
+        const memberLine = (path: string): string => tracks.find(track => track.key !== path && track.key !== comparePath && track.filePath === path && channelFor(track.key) === channelFor(path))?.key ?? path;
+        const allBase = comparePath && !referencePath ? [...new Set([...deps.basePaths(comparePath, state.groupBase), ...relevel].map(memberLine))] : [];
         // A base group of more than LARGE_BASE recordings is not scanned until 「基準の群 n 本を解析する」.
         const gateKey = comparePath ? `${comparePath}|${state.groupBase}|${allBase.length}|${allBase[0] ?? ''}|${allBase.at(-1) ?? ''}` : null;
         state.gateKey = gateKey;
@@ -951,7 +958,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // The base's heading: its n and who it left out why, as the figure service counted them; the table's while a
             // picture is on its way.
             // Sounds of a base group are drawn each as it is: its heading counts its files, and names no median.
-            baseName: counts => (comparePath ? deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, at.signals && at.count > 1) : ''),
+            // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
+            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, at.signals && at.count > 1)) : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
                 if (line === 'base') return { colour: ROLE_COLORS[0], width: 2 };

@@ -1558,7 +1558,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // its own). A line's role is its row's slot (#1027); a file's path, its file's.
             const slot = entryScreen.slotKeys().indexOf(line);
             const role = slot >= 0 ? { slot } : trackRole(line);
-            return roleChipHtml(fileOfKey(line), role && { slot: role.slot, ch: null }, '', STR, true);
+            // The chip names the line (its row key), so its menu moves that row and not its file's first.
+            return roleChipHtml(line, role && { slot: role.slot, ch: null }, '', STR, true);
         },
         cost: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]),
         showCompared: () => entryScreen.showCompared(),

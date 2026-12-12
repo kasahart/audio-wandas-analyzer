@@ -1676,15 +1676,17 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const slot = roleSlot(slots, filePath);
             return slot === undefined ? undefined : { slot, ch: channelOfRow(rowOf(slots[slot])) };
         },
-        setTrackRole(filePath, slot) {
-            // The row trackRole shows (compare slots first), so a chip moves the channel it names.
-            const own = roleKey(slots, filePath);
+        setTrackRole(line, slot) {
+            // A comparison line's chip names its row (#1027: a channel row's key), so it moves that row; a track's
+            // chip names its file, and moves the row trackRole shows (compare slots first).
+            const filePath = fileOfKey(line);
+            const own = slots.includes(line) ? line : roleKey(slots, filePath);
             if (slot === null) {
                 if (!own) return;
-                setSlots(withoutFile(slots, filePath));
+                setSlots(own === line && line !== filePath ? withSlot(slots, -1, line) : withoutFile(slots, filePath));
                 return;
             }
-            const key = own ?? rows.find(row => row.filePath === filePath)?.key ?? filePath;
+            const key = own ?? rows.find(row => row.key === line || row.filePath === filePath)?.key ?? filePath;
             if (slots[slot] === key) return;
             // The file the slot held before keeps its track: only the roles change.
             setSlot(slot, key, false);
