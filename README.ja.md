@@ -8,7 +8,7 @@
 
 **[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプルのセットを選ぶだけ（最初は **はじめて**）。ファイルもインストールも要りません。音声は端末の外に出ません。長い録音や校正には [VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) を使います。
 
-![サンプルのセット「検査」を選ぶ（ファン 12 台と異常スコア） → トラックでクリック・ズーム・範囲を選んでループ・再生 → 役割を選ぶ → 比較解析で平均スペクトルの手順を押す → 囲んで拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
+![サンプルのセット「検査」を選ぶ（ファン 12 台と異常スコア） → スコアの高い順に並び、いちばん高い fan-09 を正常な fan-01 と平均スペクトルで重ねた画面と、見どころの 1 行が出る → 3.5 kHz 付近の山を囲んで拡大 → 「トラック」で各ファンの波形とスペクトログラム（fan-09 のカチカチ音）を見る](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
 
 *同梱サンプルは、やりたいこと別のセットです：はじめて（ふつうのファンとうなるファン）、検査（ファン 12 台と異常スコアの CSV。4 台に不具合：うなり、アンバランス、カチカチ音、こすれ）、開発（ギアボックスの回転上昇）、振動試験（加振器の入力と応答）、VS Code 版の **サンプルを開く** だけの保全（校正器の音と 1 台のファンの 4 か月分、推移で見る）。自分の録音で同じことをするには、[揃え方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md) を見てください。*
 
