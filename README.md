@@ -1,45 +1,45 @@
 # WaveGaze Audio Analyzer
 
-*Formerly Audio Wandas Analyzer: the same extension under a name that says what it is for.*
-
 **English** | [日本語](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.ja.md)
 
-**Find what sounds different, then see why.** Line up recordings, listen and look on one timeline, and overlay their spectra and other analyses on the same axes.
+**Find what sounds different, then see why.** A free browser app and VS Code extension for engineers who compare sound and vibration recordings in inspection, development and maintenance. Listen and look on one timeline, and overlay spectra and other analyses to see when and at which frequencies recordings differ.
 
 **[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Getting started** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
-![The Inspection sample's twelve fans as spectrogram tiles on one colour scale, where fan-09's ticks and fan-04's whine stand out; Compare then overlays fan-09 (highest score) on the normal fan-01, and a box drag zooms in on the extra bump near 3.5 kHz](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
+![The Inspection sample's twelve fans as spectrogram tiles on one color scale, where fan-09's ticks and fan-04's whine stand out; Compare then overlays fan-09 (top score in the CSV) on the normal fan-01, and a box drag zooms in on the extra bump near 3.5 kHz](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
-*The bundled samples come in sets by what you want to do: getting started (a normal fan and a whining one), inspection (twelve fans with a CSV of anomaly scores; four have a fault: a whine, an imbalance, ticks, a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
+*The demo uses the bundled synthetic samples; the anomaly scores come from a CSV, as they would from your own inspection system. The samples come in sets by what you want to do: getting started (a normal fan and a whining one), inspection (twelve fans with a CSV of anomaly scores; four have a fault: a whine, an imbalance, ticks, a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
 ## How it works
 
 1. **Open** files or a whole folder. Every file is listed in a table; tick ☐ to show it as a track.
-2. **Listen and look.** Each track shows its waveform over its spectrogram on one timeline, with the spectrum at the cursor beside it. Play, loop and nudge tracks to line them up.
-3. **Compare.** Pick a base and up to three recordings to compare (keys `0`–`3`). Their results are drawn over each other, one colour per role: blue for the base; yellow, purple and magenta for the others.
+2. **Listen and look.** Each track shows its waveform over its spectrogram on one timeline, with the spectrum at the cursor below. Play, loop and nudge tracks to line them up.
+3. **Compare.** Pick a base and up to three recordings to compare (keys `0`–`3`). Their results are drawn over each other, one color per role: blue for the base; yellow, purple and magenta for the others.
 4. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation anywhere in it; click a step to see its result for every recording.
 5. **Take it with you.** Export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
-**Tracks:** listen and look on one timeline.
+**Tracks:** look at any moment's spectrum and check a peak's harmonics.
 
 ![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking a time shows that moment's spectrum below; clicking the 500 Hz peak draws lines at 1× to 10× that line up with the orders](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
 
-**Step bar:** add an operation; every recording is recomputed.
+**Step bar:** run the same analysis on every recording and compare each step's result.
 
 ![Step bar: Input → HPF 20 Hz → Average spectrum; + inserts A-weighting, whose step shows the weighted waveforms of every recording, and the average spectrum after it is recomputed](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
 ## Also in the box
 
-- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (anomaly scores, conditions…) to narrow down the candidates. Nothing is analysed until you pick the recordings to compare.
+- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (anomaly scores, conditions…) to narrow down the candidates. Nothing is analyzed until you pick the recordings to compare.
 - **Reference track:** transfer function and coherence from one track to the others.
 - **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
 - **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
-- **Tiles:** **Table | Tiles** shows the listed recordings as small spectrograms on one colour range, to spot the odd one by eye and listen to it.
+- **Tiles:** **Table | Tiles** shows the listed recordings as small spectrograms on one color range, to spot the odd one by eye and listen to it.
 - **Trend** (VS Code): a folder of recordings named by date and time, such as one machine recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
 - **Bundled recipes**, including loudness and roughness.
 - **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
 - English and Japanese, following your VS Code or browser language. Press **? Help** for the keys.
+
+**[▶ Try the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: choose **Getting started** to compare a normal fan with a whining one.
 
 ## Browser or VS Code
 
@@ -48,6 +48,7 @@
 | Setup | None: open the page | Python 3.11+ |
 | Files | Short files (see [Browser limits](#browser-limits)) | Large and long files |
 | Calibration | Not available | Available |
+| Trend over months | Not available | Available |
 | Recipes | Bundled and your own `.recipe.json`; steps that need Python packages the browser lacks do not run | Anything your Python environment can run |
 
 ## Get started in VS Code
@@ -103,6 +104,8 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 Use a desktop browser for the full set of mouse controls. Exported notebooks refer to the audio by file name, so place copies of the audio beside the notebook.
 
 ## Links
+
+*WaveGaze Audio Analyzer was formerly published as Audio Wandas Analyzer: the same extension under a name that says what it is for.*
 
 - [Issues and feature requests](https://github.com/kasahart/audio-wandas-analyzer/issues)
 - [wandas](https://github.com/kasahart/wandas), the signal-analysis library behind every step
