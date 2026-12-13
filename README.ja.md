@@ -8,7 +8,7 @@
 
 **[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプルのセットを選ぶだけ（最初は **はじめて**）。ファイルもインストールも要りません。音声は端末の外に出ません。長い録音や校正には [VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) を使います。
 
-![サンプルのセット「検査」を選ぶ（ファン 12 台と異常スコア） → スコアの高い順に並び、いちばん高い fan-09 と正常な fan-01 を平均スペクトルで重ねた比較画面に、何を見るかを書いた「ポイント」の 1 行が出る → 3.5 kHz 付近の山を囲んで拡大 → 「トラック」に切り替えてチェックした 3 台 (fan-01・fan-04・fan-09) の波形とスペクトログラム（fan-09 の周期的なカチカチ音）を見る](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.ja.gif)
+![サンプル「検査」の 12 台をスペクトログラムのタイルで同じ色の範囲に並べ、fan-09 のカチカチと fan-04 のうなりが目立つ → 比較解析でスコアが一番高い fan-09 を正常な fan-01 と重ね、3.5 kHz 付近の余分な山を囲んで拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.ja.gif)
 
 *同梱サンプルは、やりたいこと別のセットです：はじめて（ふつうのファンとうなるファン）、検査（ファン 12 台と異常スコアの CSV。4 台に不具合：うなり、アンバランス、カチカチ音、こすれ）、開発（ギアボックスの回転上昇）、振動試験（加振器の入力と応答）、VS Code 版の **サンプルを開く** だけの保全（校正器の音と 1 台のファンの 4 か月分、推移で見る）。自分の録音で同じことをするには、[揃え方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md) を見てください。*
 
@@ -20,9 +20,9 @@
 4. **手順で解析する**：手順バーは [wandas](https://github.com/kasahart/wandas) のメソッドチェーンです（例：*入力 → ハイパス 20 Hz → 平均スペクトル*）。**＋** で wandas の処理を好きな位置に足し、手順を押すとその段の結果を全録音で見られます。
 5. **持ち出す**：PNG・CSV・WAV・Markdown / Notebook のレポートを書き出し、手順は wandas だけで実行できる `.recipe.json` として保存できます。
 
-![トラック：録音ごとに波形とスペクトログラム（fan-04 の 2.8 kHz のうなり、fan-09 の 3.5 kHz のカチカチ音）](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.ja.png)
+![トラック: 2 台のファンを波形とスペクトログラムで 1 本の時間軸に並べ、再生するとカーソルが進み下のスペクトルもついてくる → 2.8 kHz のピークを押すと倍音の線が引かれる](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.ja.gif)
 
-![比較解析：正常なファンとスコアの高い 2 台の平均スペクトルを重ね、2〜4.5 kHz に拡大](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.ja.png)
+![手順バー: 入力 → ハイパス 20 Hz → 平均スペクトル。＋ で A 特性を差し込むと、その段で全部の録音の重み付け後の波形が見え、平均スペクトルも計算し直される](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.ja.gif)
 
 ## ほかにも
 

@@ -8,7 +8,7 @@
 
 **[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Getting started** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
-![Pick the Inspection sample set (12 fans and their anomaly scores); it opens sorted by score, with fan-09 (highest) compared against the normal fan-01 on the averaged spectrum and a one-line note on what to look at; drag a box to zoom in on the bump near 3.5 kHz; switch to Tracks to see the waveforms and spectrograms of the three fans checked (fan-01, fan-04, fan-09), with fan-09's periodic ticking visible](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-demo.gif)
+![The Inspection sample's twelve fans as spectrogram tiles on one colour scale, where fan-09's ticks and fan-04's whine stand out; Compare then overlays fan-09 (highest score) on the normal fan-01, and a box drag zooms in on the extra bump near 3.5 kHz](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
 *The bundled samples come in sets by what you want to do: getting started (a normal fan and a whining one), inspection (twelve fans with a CSV of anomaly scores; four have a fault: a whine, an imbalance, ticks, a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
@@ -20,9 +20,9 @@
 4. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation anywhere in it; click a step to see its result for every recording.
 5. **Take it with you.** Export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
-![Tracks view: waveform over spectrogram for each recording; fan-04's 2.8 kHz whine and fan-09's 3.5 kHz ticks show in the spectrograms](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer_stft.png)
+![Tracks: two fans as waveform over spectrogram on one timeline; playing one moves the cursor and the spectrum below follows it; clicking the 2.8 kHz peak draws its harmonic lines](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
 
-![Compare view: the average spectra of a normal fan and the two highest-scoring fans overlaid, zoomed to 2–4.5 kHz](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-audio-wandas-analyzer.png)
+![Step bar: Input → HPF 20 Hz → Average spectrum; ＋ inserts A-weighting, whose step shows the weighted waveforms of every recording, and the average spectrum is recomputed with it](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
 ## Also in the box
 
