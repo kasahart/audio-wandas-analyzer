@@ -20,9 +20,13 @@
 4. **手順で解析する**：手順バーは [wandas](https://github.com/kasahart/wandas) のメソッドチェーンです（例：*入力 → ハイパス 20 Hz → 平均スペクトル*）。**＋** で wandas の処理を好きな位置に足し、手順を押すとその段の結果を全録音で見られます。
 5. **持ち出す**：PNG・CSV・WAV・Markdown / Notebook のレポートを書き出し、手順は wandas だけで実行できる `.recipe.json` として保存できます。
 
-![トラック: 2 台のファンを波形とスペクトログラムで 1 本の時間軸に並べ、再生するとカーソルが進み下のスペクトルもついてくる → 2.8 kHz のピークを押すと倍音の線が引かれる](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.ja.gif)
+**トラック**：1 本の時間軸で聴いて見る。
 
-![手順バー: 入力 → ハイパス 20 Hz → 平均スペクトル。＋ で A 特性を差し込むと、その段で全部の録音の重み付け後の波形が見え、平均スペクトルも計算し直される](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.ja.gif)
+![トラック: 歯車の回転上昇を波形とスペクトログラムで表示し、回転とともに次数の線が上がる → 時刻をクリックすると下にその瞬間のスペクトル → 500 Hz のピークを押すと 1×〜10× の線が引かれ、次数の山とそろう](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.ja.gif)
+
+**手順バー**：処理を足すと、全部の録音が計算し直される。
+
+![手順バー: 入力 → ハイパス 20 Hz → 平均スペクトル。＋ で A 特性を差し込むと、その段で全部の録音の重み付け後の波形が見え、後ろの平均スペクトルも計算し直される](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.ja.gif)
 
 ## ほかにも
 

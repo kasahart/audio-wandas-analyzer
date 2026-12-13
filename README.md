@@ -20,9 +20,13 @@
 4. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation anywhere in it; click a step to see its result for every recording.
 5. **Take it with you.** Export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
-![Tracks: two fans as waveform over spectrogram on one timeline; playing one moves the cursor and the spectrum below follows it; clicking the 2.8 kHz peak draws its harmonic lines](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
+**Tracks:** listen and look on one timeline.
 
-![Step bar: Input → HPF 20 Hz → Average spectrum; ＋ inserts A-weighting, whose step shows the weighted waveforms of every recording, and the average spectrum is recomputed with it](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
+![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking a time shows that moment's spectrum below; clicking the 500 Hz peak draws lines at 1× to 10× that line up with the orders](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
+
+**Step bar:** add an operation; every recording is recomputed.
+
+![Step bar: Input → HPF 20 Hz → Average spectrum; + inserts A-weighting, whose step shows the weighted waveforms of every recording, and the average spectrum after it is recomputed](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
 ## Also in the box
 
