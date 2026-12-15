@@ -192,18 +192,18 @@ export function countedSet(paths: readonly string[], excluded: ReadonlyArray<{ p
 /** How many of a set's answers were left out for `reason`. */
 export const excludedFor = (set: FigureSet, ...reasons: ExclusionReason[]): number => set.excluded.filter(item => reasons.includes(item.reason)).length;
 
-export type SetStrings = Pick<UiStrings, 'entryBaseMedian' | 'dsBaseFailed' | 'dsBaseTooLarge' | 'dsBaseEmpty' | 'dsBaseOtherChannels' | 'dsBaseMissing' | 'dsBasePending' | 'dsBaseStale' | 'dsBaseOtherUnits' | 'dsBaseOtherBins' | 'dsBaseNoIdentity'> & Partial<Pick<UiStrings, 'dsBaseFewer'>>;
+export type SetStrings = Pick<UiStrings, 'entryBaseMedian' | 'dsBaseFailed' | 'dsBaseTooLarge' | 'dsBaseEmpty' | 'dsBaseOtherChannels' | 'dsBaseMissing' | 'dsBasePending' | 'dsBaseStale' | 'dsBaseOtherUnits' | 'dsBaseOtherBins' | 'dsBaseNoIdentity'> & Partial<Pick<UiStrings, 'dsBaseFewer' | 'entryBaseMedianWaiting'>>;
 
 /**
  * " · 1 failed left out · 1 still computing · …": what a set left out, with why, as every heading and file says it.
  * `channel`: the channel a group's members are compared as, named where members without it were left out.
  */
-export function setExclusionText(set: FigureSet, strings: Omit<SetStrings, 'entryBaseMedian'>, channel?: number | null): string {
+export function setExclusionText(set: FigureSet, strings: Omit<SetStrings, 'entryBaseMedian'>, channel?: number | null, withPending = true): string {
     const fewer = excludedFor(set, 'no-channel');
     const without = fewer && strings.dsBaseFewer ? strings.dsBaseFewer.replace('{n}', String(fewer)).replace('{ch}', String(channel ?? '')) : '';
     const say = (template: string, n: number): string => (n ? template.replace('{n}', String(n)) : '');
     // An empty answer (nothing to show, e.g. a trigger that found no event) is said apart from a failed one.
-    return say(strings.dsBaseFailed, excludedFor(set, 'failed')) + say(strings.dsBaseTooLarge, excludedFor(set, 'too-large')) + say(strings.dsBaseEmpty, excludedFor(set, 'empty')) + say(strings.dsBaseMissing, excludedFor(set, 'missing')) + say(strings.dsBasePending, excludedFor(set, 'pending'))
+    return say(strings.dsBaseFailed, excludedFor(set, 'failed')) + say(strings.dsBaseTooLarge, excludedFor(set, 'too-large')) + say(strings.dsBaseEmpty, excludedFor(set, 'empty')) + say(strings.dsBaseMissing, excludedFor(set, 'missing')) + (withPending ? say(strings.dsBasePending, excludedFor(set, 'pending')) : '')
         + say(strings.dsBaseStale, excludedFor(set, 'stale')) + say(strings.dsBaseOtherUnits, excludedFor(set, 'other-reference')) + say(strings.dsBaseOtherChannels, excludedFor(set, 'other-channels')) + say(strings.dsBaseOtherBins, excludedFor(set, 'other-axis'))
         + say(strings.dsBaseNoIdentity, excludedFor(set, 'no-identity')) + without;
 }
@@ -213,5 +213,11 @@ export function setExclusionText(set: FigureSet, strings: Omit<SetStrings, 'entr
  * chip and definition writes it. It takes only a FigureSet: a heading cannot say another count than the set drawn.
  */
 export function setCountText(set: FigureSet, strings: SetStrings, count = strings.entryBaseMedian, channel?: number | null): string {
+    // A median waits for the whole group (members.py: none is drawn of part of it): while some are computed, the
+    // heading says how many are in and that the median comes then, never "median of 2" over a picture with no median.
+    const pending = excludedFor(set, 'pending');
+    if (pending && count === strings.entryBaseMedian && strings.entryBaseMedianWaiting) {
+        return strings.entryBaseMedianWaiting.replace('{done}', String(set.n)).replace('{total}', String(set.n + pending)) + setExclusionText(set, strings, channel, false);
+    }
     return count.replace('{count}', String(set.n)) + setExclusionText(set, strings, channel);
 }

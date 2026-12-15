@@ -277,8 +277,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Where the Figure draws nothing (files on their way, a step that cannot run, a trigger with no event): the reason, in words.
         + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
         // The spectrum overlay and its Δ lane, one Figure (screens/compareOverlay.ts), in place of the two canvases.
-        + `<div class="track-stage-figure-head" data-stage-figure-head hidden><span class="compare-value" data-stage-figure-headline></span></div>`
-        + `<div class="track-stage-figure" data-stage-figure hidden></div>`
+        // The Δ lane's headline, inside the Figure's box: placed over the Δ lane (compareOverlay.ts, on 'placed').
+        + `<div class="track-stage-figure" data-stage-figure hidden><div class="track-stage-figure-head" data-stage-figure-head hidden><span class="compare-value" data-stage-figure-headline></span></div></div>`
         // Under a trigger's events, each recording as the trigger takes it: a Figure of its own (screens/triggerLanes.ts),
         // its readout row just above it (R7, R13) and each event's controls over it.
         + `<div class="track-stage-lanes-row" data-stage-lanes-figure-head hidden><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
@@ -959,9 +959,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             name: path => named(path, role(path)).label,
             // The base's heading: its n and who it left out why, as the figure service counted them; the table's while a
             // picture is on its way.
-            // Sounds of a base group are drawn each as it is: its heading counts its files, and names no median.
+            // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
+            // files, and names no median.
             // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
-            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, at.signals && at.count > 1)) : ''),
+            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1)) : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
                 if (line === 'base') return { colour: ROLE_COLORS[0], width: 2 };
@@ -974,6 +975,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 const items = overlayLegendItems({ comparePath, referencePath: at.referencePath, role, named: namedOnFigure, strings }, others, {
                     title: comparePath ? baseTitle : '',
                     group: !!comparePath && (state.groupBase || !deps.slots()[0]),
+                    // Its role chip says "Base": the heading's own "Base · " is not said twice.
+                    ...(allowed.length === 1 && role(allowed[0]) === 0 ? { recording: allowed[0], recordingTitle: baseTitle.startsWith(`${strings.entryBase} · `) ? baseTitle.slice(`${strings.entryBase} · `.length) : baseTitle } : {}),
                     aggregate: at.aggregate, gated: at.gated, count: at.count, held: state.held !== null, playable: at.playable,
                 });
                 legendWritten = writeStageLegend(query<HTMLElement>('[data-stage-legend]'), legendHtml(items, strings), legendWritten, document);

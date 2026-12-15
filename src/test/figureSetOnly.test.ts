@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { setCountText, setExclusionText } from '../webview/runtime/figureModel';
+import { countedSet, setCountText, setExclusionText } from '../webview/runtime/figureModel';
 
 const STR = getStrings('en');
 const root = path.resolve(__dirname, '..', '..', 'src');
@@ -124,4 +124,18 @@ test('figureModel never makes an answer identity with an empty version or recipe
     assert.ok(!made.test(source), 'an AnswerIdentity with an empty version or recipe is built in figureModel.ts');
     // The check fails on the identity sweep 4 took out.
     assert.ok(made.test(`${source}\nconst id = { path, fileVersion: '', calibrationSignature: '', recipeKey: '' };\n`));
+});
+
+test('a group\'s median still waiting for some of its recordings is not counted as a median of the rest (members.py draws none until all are in)', () => {
+    for (const language of ['en', 'ja'] as const) {
+        const strings = getStrings(language);
+        const waiting = countedSet(['a', 'b'], [{ path: 'c', reason: 'pending' }, { path: 'd', reason: 'pending' }, { path: 'e', reason: 'failed' }]);
+        const text = setCountText(waiting, strings);
+        const median = strings.entryBaseMedian.replace('{count}', '2');
+        assert.ok(!text.includes(median), `Rule: a heading counts the picture on show (R4): no median is drawn while recordings are computed. Fix: src/webview/runtime/figureModel.ts setCountText (${language}: ${text})`);
+        assert.ok(text.startsWith(strings.entryBaseMedianWaiting.replace('{done}', '2').replace('{total}', '4')), text);
+        assert.ok(text.includes(strings.dsBaseFailed.replace('{n}', '1')), 'the failed one is still said');
+        assert.ok(!text.includes(strings.dsBasePending.replace('{n}', '2')), 'the computed count is said once');
+        assert.equal(setCountText(countedSet(['a', 'b'], []), strings), median);
+    }
 });

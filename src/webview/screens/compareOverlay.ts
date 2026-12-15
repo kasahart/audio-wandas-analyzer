@@ -257,6 +257,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         return paint.style(path, line.id === OVERLAY_LINE.compare(1) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');
     };
 
+    /** How far above the Δ lane's frame its headline's box starts (its 18 px, in the Figure's 22 px between lanes). */
+    const HEADLINE_ABOVE_LANE = 20;
     const make = (): Figure => {
         const made = createFigure({
             document: deps.document, host: deps.host, readout: deps.readout, headlineHost: deps.headlineHost, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
@@ -284,6 +286,18 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         });
         made.on('picture', members => { counted = members; written(); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
         made.on('reset', () => deps.wholeZoom?.());
+        // The Δ's headline (largest Δ) stands over the Δ lane it is of, in the room the Figure leaves above it (R7),
+        // not over the overlay: put where the lane is drawn, out of the layout so the overlay does not move with it.
+        made.on('placed', lanes => {
+            const head = deps.headlineHost.parentElement;
+            if (!head) return;
+            const delta = lanes.find(lane => lane.id === DELTA_LANE);
+            head.dataset.placed = delta ? 'true' : 'false';
+            if (!delta) return;
+            head.style.top = `${Math.max(0, delta.frame.top - HEADLINE_ABOVE_LANE)}px`;
+            head.style.left = `${delta.frame.left}px`;
+            head.style.width = `${delta.frame.width}px`;
+        });
         // A click on an event's line leaves it out or puts it back; the pointer on one says so.
         // (On the line itself: a click in the empty part of the plot leaves nothing out.)
         made.on('pick', read => { const event = read.near ? eventOfLine.get(read.line) : undefined; return event ? paint?.eventPicked?.(event.path, event.id, event.out) : undefined; });

@@ -4,6 +4,9 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Compare: while a base group is still computed, its heading says how many are in and that the median comes once all are ("2 of 9 computed · the median once all are"), not "median of 2" over a figure with no median yet (#1035).
+- Compare: the "largest Δ" headline stands over the Δ lane it is of, not over the spectrum overlay, and turning Δ on no longer moves the overlay down (#1035).
+- Compare: a base of one recording has its role chip (**Base ▾**) and ▶ in the legend, as the compared and the other recordings do (#1035).
 - Folder table: the distribution draws the Base and Compare lines in their role colours (blue, yellow, …), as the slot badges and the comparison legend do; they were grey and orange (#1033).
 - Colour bars write the values of both ends, inside the bar's span, so the brightest and darkest colours say their level and no label is cut at a short lane's foot (#1033).
 - Trend view: the 1/3-octave heatmap's colour bar says "uncalibrated" for uncalibrated recordings, as the level lanes above it do (#1033).
