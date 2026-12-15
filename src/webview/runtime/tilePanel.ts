@@ -879,7 +879,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const tail = document.createElement('span');
         tail.className = 'entry-tile-name-tail';
         tail.textContent = characters.slice(cut).join('');
-        made.append(head, tail);
+        // The halves are separate boxes, which a screen reader would read with a pause inside the name: it reads the
+        // whole name instead (as the folder table's name does).
+        head.setAttribute('aria-hidden', 'true');
+        tail.setAttribute('aria-hidden', 'true');
+        const full = document.createElement('span');
+        full.className = 'entry-nm-full';
+        full.textContent = name;
+        made.append(head, tail, full);
         return made;
     };
     /** Writes a tile's caption: the slot it is in (the table's badge), its name, that it has a memo, and its value. */
