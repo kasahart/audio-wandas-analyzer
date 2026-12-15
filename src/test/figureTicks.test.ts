@@ -87,9 +87,11 @@ test('a moment of a date axis reads as the digits of the recording\'s name, what
 });
 
 test('a colour bar says both its ends, whatever its height, and no label of it touches another (#601)', () => {
-    for (const [range, height] of [[{ min: -100, max: -16 }, 150], [{ min: -60, max: 0 }, 40], [{ min: -90.5, max: -12.5 }, 300], [{ min: 20, max: 95 }, 24]] as const) {
+    for (const [range, height] of [[{ min: -100, max: -16 }, 150], [{ min: -60, max: 0 }, 40], [{ min: -90.5, max: -12.5 }, 300], [{ min: 20, max: 95 }, 24], [{ min: -87.25, max: -20.125 }, 150], [{ min: -0.5, max: 0.5 }, 40], [{ min: 0.0012, max: 0.0049 }, 150]] as const) {
         const ticks = colourBarTicks(range, height);
         assert.deepEqual([ticks[0].value, ticks.at(-1)!.value], [range.max, range.min], `Rule: a colour bar writes the values of its darkest and brightest colours (#601). Fix: src/webview/figure/ticks.ts colourBarTicks (${height} px)`);
+        // Written as painted: read back (the true minus as a hyphen), each end is the number the colours end at.
+        assert.deepEqual([ticks[0], ticks.at(-1)!].map(tick => Number(tick.text.replace('−', '-'))), [range.max, range.min], 'Rule: a colour bar\'s ends are written as painted, never rounded (display-rules.md). Fix: colourBarTicks writes them with exactFieldText');
         assert.equal(ticksFit(ticks, height), true, `no two labels touch on a ${height} px bar`);
         assert.ok(ticks.every((tick, index) => index === 0 || tick.fraction < ticks[index - 1].fraction), 'top down');
     }
