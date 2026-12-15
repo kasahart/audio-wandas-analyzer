@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tiles: while their pictures are on their way, a tile says … instead of standing black (it read as silence), and the range buttons and the colour key keep their place from the start, with … until there are numbers, so the tiles under them no longer jump down when the first pictures come (#1039).
 - Compare: while a base group is still computed, its heading says how many are in and that the median comes once all are ("2 of 9 computed · the median once all are"), not "median of 2" over a figure with no median yet (#1035).
 - Compare: the "largest Δ" headline stands over the Δ lane it is of, not over the spectrum overlay, and turning Δ on no longer moves the overlay down (#1035).
 - Compare: a base of one recording has its role chip (**Base ▾**) and ▶ in the legend, as the compared and the other recordings do (#1035).

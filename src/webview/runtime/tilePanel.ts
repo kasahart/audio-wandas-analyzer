@@ -503,8 +503,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const writeRanges = (): void => {
         if (!rangeBox) return;
         const ranges = open ? drawnRanges() : null;
-        rangeBox.hidden = !ranges;
-        if (!ranges) return;
+        // Open, the ranges keep their place while the first pictures are on their way ("…"), so the tiles under them
+        // do not move down when they come.
+        rangeBox.hidden = !open;
+        for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) button.disabled = !ranges;
+        if (!ranges) {
+            for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) if (button.textContent !== strings.tileWaiting) button.textContent = strings.tileWaiting;
+            return;
+        }
         const fill = (text: string, ends: [number, number]): string => text.replace(/\{(low|high)\}/g, (_, end: string) => stepText(end === 'low' ? ends[0] : ends[1], endsStep(ends, 0.01)));
         for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) {
             // Each over its own length, no time is the screen's: the button says so (not the first tile's length).
@@ -619,7 +625,25 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             }
         }
         const next = [...found.values()];
-        if (JSON.stringify(next) === JSON.stringify(colours)) return;
+        if (colourKey) {
+            // Open with no picture drawn yet: the key keeps its place, its bar with "…", as the ranges do.
+            const waiting = open && !next.length;
+            if (waiting && !colourKey.querySelector('[data-tiles-key-waiting]')) {
+                const item = document.createElement('span');
+                item.className = 'entry-tiles-key-item';
+                item.dataset.tilesKeyWaiting = '';
+                const bar = document.createElement('span');
+                bar.className = 'entry-tiles-key-bar';
+                const end = document.createElement('span');
+                end.className = 'entry-tiles-key-end';
+                end.textContent = strings.tileWaiting;
+                item.append(bar, end);
+                colourKey.replaceChildren(item);
+            }
+            colourKey.hidden = !open;
+            if (waiting) { colours = next; return; }
+        }
+        if (JSON.stringify(next) === JSON.stringify(colours) && !colourKey?.querySelector('[data-tiles-key-waiting]')) return;
         colours = next;
         if (!colourKey) return;
         colourKey.replaceChildren(...colours.map(said => {
@@ -636,7 +660,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             item.append(part('entry-tiles-key-end', said.low), part('entry-tiles-key-bar', ''), part('entry-tiles-key-end', said.high), part('entry-tiles-key-name', said.name));
             return item;
         }));
-        colourKey.hidden = colours.length === 0;
+        colourKey.hidden = !open;
     };
 
     /**
@@ -684,7 +708,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 continue;
             }
             if (tile.lost && !tile.figure && tile.picture === 'lost') { note(tile.element, strings.tileNoPicture); continue; }
-            note(tile.element, '');
+            // A tile's first picture on its way: its frame and "…" stay until it is drawn (black alone read as silence).
+            note(tile.element, tile.figure ? '' : strings.tileWaiting);
             const drawing = `${value.image}\n${sharedKey}`;
             if (tile.figure && tile.picture === drawing) continue;
             const host = tile.element.querySelector<HTMLElement>('[data-tile-figure]');
@@ -695,7 +720,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 document, host, answers: deps.figures, words, label: tile.row.name, size: { ...layout.size, axis: place.axis }, ...(readout ? { readout } : {}),
                 // Drawn from its kept picture: a picture let go later is asked for again (the one retry is for a
                 // picture that is let go again before it was ever drawn).
-                drawn: keptDrawn => { if (keptDrawn) { const now = shown.get(tileKey); if (now) now.lost = false; } writeColours(); },
+                drawn: keptDrawn => { const now = shown.get(tileKey); if (now && keptDrawn) { note(now.element, ''); now.lost = false; } writeColours(); },
                 lost: () => lostPicture(tileKey),
                 viewed: (view, typedAxis) => { const now = shown.get(tileKey); viewed(view, now ? tileLevel(now.row) : null, typedAxis, now ? kept.value(of(now.row)) : undefined); },
             });
