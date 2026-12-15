@@ -13,6 +13,7 @@ import { titledHintAttr as hintAttr } from './hintFooter';
 import { withMinus } from '../shell/numberText';
 import { summarizeAudioCandidates } from '../../shared/dataset/asdData';
 import { graphemes } from '../../shared/utils/graphemes';
+import { sharedEnd, tailLength } from './nameTail';
 import { groupOf, infoNumber, middleEllipsis, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
@@ -248,18 +249,27 @@ export function formatValue(number: number | null): string {
     return number === null ? '—' : withMinus(String(+number.toPrecision(6)));
 }
 
-/** How many of a name's last characters stay in sight however narrow its column: the run number and the extension. */
-const NAME_TAIL = 10;
+/** How many characters every name of the rows ends with (nameTail.ts), kept for the rows' list as it is (it is long). */
+let sharedLast: { rows: readonly DatasetRow[]; shared: number } | null = null;
+const sharedEndOf = (rows: readonly DatasetRow[]): number => {
+    if (sharedLast?.rows !== rows) sharedLast = { rows, shared: sharedEnd(new Set(rows.map(row => row.name))) };
+    return sharedLast.shared;
+};
 
-/** A file's name cut in its middle when the column is narrow (the head takes the ellipsis); the full path is its tooltip. */
-export function nameHtml(name: string, title: string): string {
+/**
+ * A file's name cut in its middle when the column is narrow (the head takes the ellipsis); the full path is its
+ * tooltip. Its tail, always in sight, is where the names listed differ (`shared`: how many characters they all end
+ * with, nameTail.ts), so recordings named by their date stay told apart (#943); at least the run number and extension.
+ */
+export function nameHtml(name: string, title: string, shared = 0): string {
     const short = middleEllipsis(name, 48);
     const attrs = `title="${escapeHtml(title)}"`;
     // Counted in characters as seen (graphemes): the halves are separate boxes, so a cut inside an emoji or between a
     // base and its combining mark (a macOS name in NFD: カ + ゙) would never join again (#845).
     const characters = graphemes(short);
-    if (characters.length <= NAME_TAIL + 4) return `<span class="entry-nm" ${attrs}>${escapeHtml(short)}</span>`;
-    const cut = characters.length - NAME_TAIL;
+    const tail = tailLength(characters, shared);
+    if (characters.length <= tail + 4) return `<span class="entry-nm" ${attrs}>${escapeHtml(short)}</span>`;
+    const cut = characters.length - tail;
     // The two halves are separate boxes, which a screen reader would read with a space between: it reads the whole name instead.
     return `<span class="entry-nm is-split" ${attrs}><span class="entry-nm-head" aria-hidden="true">${escapeHtml(characters.slice(0, cut).join(''))}</span><span class="entry-nm-tail" aria-hidden="true">${escapeHtml(characters.slice(cut).join(''))}</span><span class="entry-nm-full">${escapeHtml(name)}</span></span>`;
 }
@@ -282,6 +292,7 @@ export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' 
 export function datasetRowsHtml(view: DatasetScreenView, first: number, last: number, rowHeight: number, strings: EntryStrings): string {
     const spacer = (rows: number): string => (rows > 0 ? `<tr class="entry-spacer-row" aria-hidden="true" style="height:${rows * rowHeight}px"></tr>` : '');
     const lines = tableLines(view);
+    const shared = sharedEndOf(view.rows);
     const rows = lines.slice(first, last).map(line => {
         const row = line;
         const classes = ['entry-row'];
@@ -295,7 +306,7 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
             // ☑ on a track, ☐ not (not ●, a step's output): a click, T, or Enter / Space on it shows or takes off its track.
             // The focused row's is the one Tab reaches.
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${shown ? '☑' : '☐'}</td>`)
-            + `<td class="entry-name"><span class="entry-ncell">${nameHtml(row.name, `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            + `<td class="entry-name"><span class="entry-ncell">${nameHtml(row.name, `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');

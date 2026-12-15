@@ -3,6 +3,7 @@ import test from 'node:test';
 import { middleEllipsis } from '../shared/dataset/datasetTable';
 import { graphemes } from '../shared/utils/graphemes';
 import { nameHtml } from '../webview/runtime/entryTableHtml';
+import { sharedEnd, tailLength } from '../webview/runtime/nameTail';
 import { fittedText } from '../webview/runtime/exportDownloads';
 import { fitted } from '../webview/figure/pngLegend';
 
@@ -69,4 +70,16 @@ test('the PNG export\'s row labels and legend names are cut between characters a
             }
         }
     }
+});
+
+test('the folder table and the tiles keep in sight where the names listed differ: recordings named by date keep their date (#943)', () => {
+    const names = ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', 'fan_3000rpm_20260914_080000.wav'];
+    const shared = sharedEnd(names);
+    assert.equal(shared, '_080000.wav'.length);
+    const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', shared))?.[1]);
+    assert.deepEqual(tails, ['20260901_080000.wav', '20260902_080000.wav', '20260914_080000.wav'], 'Rule: names listed together stay told apart (#943). Fix: src/webview/runtime/nameTail.ts tailLength, from the word of the last difference');
+    // Run numbers, or a name alone: the run number and the extension, as before (#841).
+    assert.equal(tailLength(graphemes('L1_900rpm_run001.wav'), sharedEnd(['L1_900rpm_run001.wav', 'L1_900rpm_run002.wav'])), 'run001.wav'.length);
+    assert.equal(sharedEnd(['same.wav', 'same.wav']), 0);
+    assert.equal(tailLength(graphemes('a_very_long_recording_name.wav'), 0), 10);
 });

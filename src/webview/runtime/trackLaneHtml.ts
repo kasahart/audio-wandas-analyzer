@@ -131,6 +131,20 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         if (to - from > PART_REACH) mark(Math.max(from, at - PART_BEFORE), Math.min(to, at + PART_AFTER));
         else mark(Math.max(from, Math.min(at, to - (to === length ? TRACK_NAME_TAIL : PART_INNER))), to);
         if (withSeparator) mark(at + 1, at + 2);
+        // Where the two differ last, after the first difference's word (a speed and a date: fan_1500rpm_20260901
+        // against fan_3000rpm_20260914): that word's part too, or the date would give way and the two read alike.
+        let back = 0;
+        while (back < length && back < other.length && characters[length - 1 - back] === other[other.length - 1 - back]) back++;
+        let last = length - 1 - back;
+        while (last > to && NAME_SEPARATOR.test(characters[last])) last--;
+        if (last > to) {
+            let lastTo = last + 1;
+            while (lastTo < length && !NAME_SEPARATOR.test(characters[lastTo])) lastTo++;
+            let lastFrom = last;
+            while (lastFrom > 0 && !NAME_SEPARATOR.test(characters[lastFrom - 1])) lastFrom--;
+            if (lastTo - lastFrom > PART_REACH) mark(Math.max(lastFrom, last - PART_BEFORE), Math.min(lastTo, last + PART_AFTER));
+            else mark(Math.max(lastFrom, Math.min(last, lastTo - (lastTo === length ? TRACK_NAME_TAIL : PART_INNER))), lastTo);
+        }
     }
     if (!compared) mark(length - TRACK_NAME_TAIL, length);
     const parts: NamePart[] = [];

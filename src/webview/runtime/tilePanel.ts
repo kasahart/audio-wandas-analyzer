@@ -20,6 +20,8 @@ import type { FigureTypedAxis, FigureView } from '../figure/index';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 import { levelIdentityOf } from './figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
+import { graphemes } from '../../shared/utils/graphemes';
+import { sharedEnd, tailLength } from './nameTail';
 
 /**
  * A tile of the usual (medium) size: its picture, its caption's line and the line of its tools under it (CSS px), the
@@ -856,6 +858,30 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         return tile;
     };
 
+    /** How many characters the tiles' names all end with (nameTail.ts), kept for the tiles' list as it is. */
+    let sharedOf: { tiles: readonly TileRow[]; shared: number } | null = null;
+    /**
+     * A tile's name as the folder table writes it (#943): its head gives way to an ellipsis, its tail stays in sight
+     * from where the tiles' names differ (a date), not the end every one of them has (_080000.wav).
+     */
+    const nameParts = (name: string): HTMLElement => {
+        if (sharedOf?.tiles !== tiles) sharedOf = { tiles, shared: sharedEnd(new Set(tiles.map(tile => tile.name))) };
+        const made = document.createElement('span');
+        made.className = 'entry-tile-name';
+        made.title = name;
+        const characters = graphemes(name);
+        const cut = characters.length - tailLength(characters, sharedOf.shared);
+        if (cut <= 4) { made.textContent = name; return made; }
+        made.classList.add('is-split');
+        const head = document.createElement('span');
+        head.className = 'entry-tile-name-head';
+        head.textContent = characters.slice(0, cut).join('');
+        const tail = document.createElement('span');
+        tail.className = 'entry-tile-name-tail';
+        tail.textContent = characters.slice(cut).join('');
+        made.append(head, tail);
+        return made;
+    };
     /** Writes a tile's caption: the slot it is in (the table's badge), its name, that it has a memo, and its value. */
     const caption = (tile: HTMLElement, row: TileRow): void => {
         const line = tile.querySelector<HTMLElement>('[data-tile-caption]');
@@ -863,7 +889,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const part = (className: string, text: string, title = ''): HTMLElement => { const made = document.createElement('span'); made.className = className; made.textContent = text; if (title) made.title = title; return made; };
         line.replaceChildren(
             ...(row.slot >= 0 ? [part(`entry-badge entry-slot-${row.slot}`, String(row.slot))] : []),
-            part('entry-tile-name', row.name, row.name),
+            nameParts(row.name),
             ...(row.memo ? [part('entry-tile-memo', '✎', row.memo)] : []),
             part('entry-tile-value', row.value),
             ...(row.filePath === playingFile ? [part('entry-tile-playing', strings.tilesPlaying)] : []),

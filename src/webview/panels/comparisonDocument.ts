@@ -308,6 +308,9 @@ export function renderComparisonStyles(): string {
         .entry-tile-note[hidden] { display: none; }
         .entry-tile-caption { display: flex; gap: 6px; height: 20px; line-height: 20px; font-size: 11px; white-space: nowrap; border-bottom: 2px solid transparent; }
         .entry-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .entry-tile-name.is-split { display: flex; }
+        .entry-tile-name-head { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+        .entry-tile-name-tail { flex: none; }
         .entry-tile-value { color: var(--muted); }
         .entry-tile-memo { color: var(--muted); cursor: help; }
         .entry-tile-playing { color: var(--text); font-weight: 600; flex: none; }
