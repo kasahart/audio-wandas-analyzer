@@ -16,7 +16,7 @@ const RATE = 48000;
  * smoke (uiSmoke/recording.spec.ts).
  */
 async function recording(budget: () => Promise<RecordingBudget> = async () => ({ maxBytes: 80 * 1024 * 1024, maxSampleRateHz: 96000 })) {
-    const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
+    const dom = new JSDOM('<!doctype html><body><button data-action="record-audio">● Record</button></body>', { url: 'https://localhost/' });
     const opened: Array<{ progress: (update: CaptureProgress) => void; frames: number; discarded: boolean; finish?: () => void }> = [];
     const kept: Array<{ name: string; maxFrames: number; limitReached: boolean; seconds: number }> = [];
     let rate = RATE;
@@ -63,6 +63,8 @@ async function recording(budget: () => Promise<RecordingBudget> = async () => ({
             select.value = id; select.dispatchEvent(new dom.window.Event('change'));
         },
         text: (selector: string) => dom.window.document.querySelector(selector)!.textContent,
+        recordButton: () => dom.window.document.querySelector<HTMLButtonElement>('[data-action="record-audio"]')!,
+        focused: () => dom.window.document.activeElement,
     };
 }
 
@@ -222,4 +224,20 @@ test('an attempt cancelled while its input was opening fails quietly: the newer 
     assert.equal(session.active, true, 'Fix: recordingSession.ts begin ignores a failure of an attempt that is no longer the current generation');
     assert.deepEqual(discarded, [], 'the newer take is not discarded');
     assert.deepEqual(said, [strings.recordingCancelled]);
+});
+
+test('while a take is open the ● Record button is pressed, and pressed again it leads to Stop', async () => {
+    const r = await recording();
+    await r.start();
+    const button = r.recordButton();
+    const rule = 'Rule: a button says the state it has started (it looked ready to start another take). Fix: src/webview/runtime/recordingSession.ts markRecordButton';
+    assert.equal(button.getAttribute('aria-pressed'), 'true', rule);
+    assert.ok(button.classList.contains('is-recording'), rule);
+    r.session.start();
+    assert.equal(r.focused()?.getAttribute('data-action'), 'recording-stop', 'pressed again, the focus goes to Stop');
+    assert.equal(r.opened.length, 1, 'no second take is opened');
+    r.click('recording-stop');
+    await r.finish();
+    assert.equal(button.getAttribute('aria-pressed'), 'false');
+    assert.ok(!button.classList.contains('is-recording'));
 });

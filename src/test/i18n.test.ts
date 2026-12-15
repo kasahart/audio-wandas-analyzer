@@ -83,3 +83,14 @@ test('the folder-opened message names the button a row really has to show its fi
         assert.ok(!text.includes('＋'), `${locale}: ${text}`);
     }
 });
+
+test('the harmonic lines\' heading names their base without calling it a peak: with no peak beside the click it is the clicked frequency', () => {
+    // harmonicsAfterClick (charts/cursorSpectrum.ts) starts at the peak beside the click, else at the click itself.
+    const fix = 'Rule: words say what the picture is. Fix: src/shared/i18n/strings.ts harmonicsShown';
+    for (const locale of ['en', 'ja'] as const) {
+        const strings = getStrings(locale);
+        assert.ok(!/peak|ピーク/iu.test(strings.harmonicsShown), `${locale}: ${fix}`);
+        // The hint and the help say both cases.
+        for (const said of [strings.hintSpectrumPlot, strings.helpRowHarmonics]) assert.match(said, locale === 'en' ? /where there is none/u : /なければクリックした所/u, `${locale}: ${fix}`);
+    }
+});

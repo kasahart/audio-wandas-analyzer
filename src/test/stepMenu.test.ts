@@ -43,6 +43,16 @@ test('the filter narrows the list by name or what an operation does', () => {
     assert.equal(stepMenuListHtml({ ...menu, filter: 'no such operation' }, context()), '');
 });
 
+test('the menu names an operation as its chip will, with the wandas name beside it, and finds it by either', () => {
+    const ja = getStrings('ja');
+    const root = parse(stepMenuListHtml(stepMenuAt(entry, { recipe: entry }, null), context({ strings: ja })));
+    const item = root.querySelector('[data-op="wandas.audio.highpass_filter"]');
+    assert.equal(item?.querySelector('.step-menu-name')?.textContent, ja.stepHighpass);
+    assert.equal(item?.querySelector('.step-menu-id')?.textContent, 'highpass_filter');
+    const typed = { ...stepMenuAt(entry, { recipe: entry }, null), filter: ja.stepLowpass };
+    assert.deepEqual(ops(parse(stepMenuListHtml(typed, context({ strings: ja }))), '.step-menu-item'), ['wandas.audio.lowpass_filter']);
+});
+
 test('on the comparison the region is set from the menu: here at the input, at an earlier place, or greyed once there is one', () => {
     const [, slice, welch] = recipeSteps(entry, 16000);
     const atInput = parse(stepMenuListHtml(stepMenuAt(entry, { recipe: entry }, null), context({ regionSettable: true })));

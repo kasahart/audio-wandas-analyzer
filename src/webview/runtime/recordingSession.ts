@@ -301,8 +301,17 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
         parts.stop.disabled = value; parts.cancel.disabled = value; parts.input.disabled = value || parts.input.options.length < 2;
     }
 
+    /** The ● Record button says a take is open (pressed, in the recording colour): pressed again it goes to Stop. */
+    function markRecordButton(): void {
+        for (const button of document.querySelectorAll<HTMLElement>('[data-action="record-audio"]')) {
+            button.setAttribute('aria-pressed', String(open));
+            button.classList.toggle('is-recording', open);
+        }
+    }
+
     function hideBar(): void {
         open = false;
+        markRecordButton();
         parts.bar.style.display = 'none';
         liveView?.clear();
         showLiveToggle();
@@ -439,10 +448,12 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     return {
         get active() { return open; },
         start(): void {
-            if (open) return;
+            // A take is open: its bar's Stop is what the button leads to (it was a click that did nothing).
+            if (open) { parts.stop.focus(); return; }
             const reason = port.unavailable();
             if (reason) { announce(reason); return; }
             open = true;
+            markRecordButton();
             parts.bar.style.display = 'flex';
             fitPage();
             parts.stop.focus();

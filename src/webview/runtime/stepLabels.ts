@@ -85,6 +85,21 @@ export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick
     }
 }
 
+/**
+ * The short name the chip gives an operation (by its wandas name, the id's last part), for the add menu to show it by the same name (its wandas name beside it);
+ * undefined for one the chip names by its wandas name.
+ */
+export function stepShortName(name: string, strings: StepBarStrings): string | undefined {
+    switch (name) {
+        case 'highpass_filter': return strings.stepHighpass;
+        case 'lowpass_filter': return strings.stepLowpass;
+        case 'bandpass_filter': return strings.stepBandpass;
+        case 'welch': return strings.stepAverage;
+        case 'trigger': return strings.stepTrigger;
+        default: return undefined;
+    }
+}
+
 /** A step's chip label, as the bar names it (the comparison's headline names bypassed steps by it too). */
 export function stepChipLabel(step: RecipeStep, strings: StepBarStrings, regionRange?: RegionRange | null): string {
     return stepLabel(step, strings, { regionRange }, false);

@@ -150,7 +150,8 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
 
     // The table narrowed by one row (the first day's second channel taken out): that channel's line loses the point, the other keeps it.
     const out = page.locator('[data-entry-rows] tr.entry-row[data-key*="m_20260301"]');
-    const pointsOf = async (): Promise<number[]> => (await seen(page)).lanes[0].lines.map(line => line.points.filter(Boolean).length);
+    // Polled while the trend is drawn again: a read between two pictures has no lane yet, and is asked again.
+    const pointsOf = async (): Promise<number[]> => (await seen(page)).lanes[0]?.lines.map(line => line.points.filter(Boolean).length) ?? [];
     await expect(out, 'the table lists a row a channel').toHaveCount(2);
     await out.nth(1).hover();
     await out.nth(1).locator('[data-action="entry-row-exclude"]').click();

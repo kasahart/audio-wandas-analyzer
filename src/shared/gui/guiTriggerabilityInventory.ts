@@ -583,7 +583,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'cursor-spectrum-harmonics',
-        label: 'Draw harmonic lines (1× to 10×) on the cursor spectrum from the peak beside a click on a line, and take them away with a click on their first line',
+        label: 'Draw harmonic lines (1× to 10×) on the cursor spectrum from the peak beside a click on a line (or the click itself where there is none), and take them away with a click on their first line',
         entryPoints: ['canvas-gesture'],
         triggers: ['Click (on a line of the cursor spectrum)'],
         regressionLayers: ['node:test', 'ui-smoke'],
