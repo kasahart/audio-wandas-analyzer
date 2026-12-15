@@ -456,10 +456,10 @@ def assemble(
     out_lanes: list[dict[str, Any]] = []
     for lane in lanes:
         if isinstance(lane, ImagePlan):
-            out_lanes.append(_image_lane(lane, found.calibration, width, heights[lane.id], ahead))
+            out_lanes.append(_image_lane(lane, found.calibration_of(lane.id), width, heights[lane.id], ahead))
             continue
         if isinstance(lane, BandPlan):
-            out_lanes.append(_band_lane(lane, found.calibration, width, ahead))
+            out_lanes.append(_band_lane(lane, found.calibration_of(lane.id), width, ahead))
             continue
         if isinstance(lane, BinsPlan):
             out_lanes.append(_bins_lane(lane))

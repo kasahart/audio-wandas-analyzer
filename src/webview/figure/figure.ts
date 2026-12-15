@@ -48,7 +48,7 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
+import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
@@ -430,7 +430,7 @@ export interface FigureInspection {
          */
         image?: {
             line: string; key: string; rows: number; columns: number; colour: [number, number]; colourName: string;
-            colourTicks: Array<{ value: number; text: string; px: number }>;
+            colourTicks: Array<{ value: number; text: string; px: number; fraction: number }>;
             edges: { left: number; right: number; top: number; bottom: number };
             /** The image kept under it (FigureOptions.imageUnder): the px its outer column edges fall at; absent with none. */
             under?: { left: number; right: number };
@@ -546,7 +546,6 @@ export function tickNameAt(px: number, frame: Box, above: Box | undefined, below
     const lowest = (below ? (frame.top + frame.height + below.top) / 2 : canvasHeight) - TICK_NAME_HALF;
     return Math.max(highest, Math.min(lowest, px));
 }
-const ROLE_COLOURS: Record<string, string> = { base: '#9aa0a6', compare1: '#e8710a', compare2: '#1a73e8', compare3: '#188038' };
 const OTHER_COLOUR = '#7f7f7f';
 /** How wide and high the arrowhead over a peak's mark is (目安の線 at a point). */
 const PEAK_MARK_PX = 6;
@@ -966,14 +965,14 @@ export function createFigure(options: FigureOptions): Figure {
     const nameOf = (line: FigureLineName, lane: PictureLane | undefined): string => `${options.lineLabel ? options.lineLabel(line) : line.id}${calibrationWord(line.id, lane)}`;
     const styleOf = (line: DrawnLine, read: boolean): FigureLineStyle => {
         const own = options.lineStyle?.({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) });
-        const style = own ?? { colour: ROLE_COLOURS[line.role ?? ''] ?? OTHER_COLOUR, width: 1.25 };
+        const style = own ?? { colour: OTHER_COLOUR, width: 1.25 };
         // The line read is drawn wider, to tell it from the others of its lane. (A lane's one line is not: there is none
         // to tell it from, and a time signal drawn wider looks like another signal, its short peaks taller.)
         return read ? { ...style, width: Math.max(2, style.width + 0.6) } : style;
     };
     /** A role line's colour on a bins lane: its role's, as the screen's legend shows it. */
     const markColour = (mark: { id: string; role?: string; key: string }): string =>
-        options.lineStyle?.(mark)?.colour ?? ROLE_COLOURS[mark.role ?? ''] ?? BINS_COLOURS.bar;
+        options.lineStyle?.(mark)?.colour ?? BINS_COLOURS.bar;
     /** Why a declared Δ line is not drawn, as the service counted it (計算ア): '' while it may still come. */
     const noDeltaReason = (picture: Picture): string => {
         const declared = spec?.lanes.flatMap(lane => lane.lines.filter(line => 'delta' in line.of).map(line => ({ id: line.id, band: lane.kind === 'band' }))) ?? [];
@@ -1028,6 +1027,8 @@ export function createFigure(options: FigureOptions): Figure {
      * line the row and its value. The count is the read's; the ends and the selected share are the picture's.
      */
     /** A bins lane's heading: whose it is and its n, the picture's count (nothing is counted here). */
+    /** A lane's bins with each mark's colour as painted (read by tests and the readout alike). */
+    const colouredMarks = (placed: PlacedBins): PlacedBins => ({ ...placed, marks: placed.marks.map(mark => ({ ...mark, colour: markColour(mark) })) });
     const binsTag = (lane: PictureLane, bins: PictureBins): string => `${options.laneLabel?.(lane.id) ?? lane.id} · ${bins.n} ${words.dsUnitRecording}`;
     const binsReadout = (lane: PictureLane, bins: PictureBins, mark: NonNullable<ReturnType<typeof markNow>>): string => {
         const text = (value: number): string => tableValueText(value, bins.step);
@@ -1091,7 +1092,7 @@ export function createFigure(options: FigureOptions): Figure {
                         : valueAxisTicks({ min: lane.range.y[0], max: lane.range.y[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: lane.y.yOf(tick.value) })),
                     ...(imageOf(lane) ? { image: imageOf(lane) } : {}),
                     ...(options.acrossGrid ? { grid: gridOf(lane.frame) } : {}),
-                    ...(lane.lane.bins ? { bins: placeBins(lane.lane.bins, lane.frame, lane.x, lane.y), tag: binsTag(lane.lane, lane.lane.bins) } : {}),
+                    ...(lane.lane.bins ? { bins: colouredMarks(placeBins(lane.lane.bins, lane.frame, lane.x, lane.y)), tag: binsTag(lane.lane, lane.lane.bins) } : {}),
                     order: order.map(line => line.id),
                     guides: lane.lane.guides.map(guide => ({ ...guide, px: guide.axis === 'x' ? xPx(lane, guide.at) : lane.y.yOf(guide.at), ...(guide.up !== undefined ? { upPx: lane.y.yOf(guide.up) } : {}) })),
                     ...(lane.lane.spans ? { spans: lane.lane.spans.map(span => ({ ...span, left: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.start))), right: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.end))) })) } : {}),
@@ -1124,7 +1125,7 @@ export function createFigure(options: FigureOptions): Figure {
             ...(under ? { under: { left: xPx(lane, under.columnEdges[0]), right: xPx(lane, under.columnEdges[under.columnEdges.length - 1]) } } : {}),
             ground: groundOf(lane.frame, lane.x, wholeOf(lane, 'x'), lane.lane.axis.x),
             line: image.line, key: image.key, rows: image.cells.length, columns: image.cells[0]?.length ?? 0, colour: [colour[0], colour[1]], colourName: levelName(lane.lane),
-            colourTicks: valueAxisTicks({ min: colour[0], max: colour[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: bar.yOf(tick.value) })),
+            colourTicks: colourBarTicks({ min: colour[0], max: colour[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: bar.yOf(tick.value), fraction: tick.fraction })),
             edges: {
                 left: xPx(lane, image.columnEdges[0]), right: xPx(lane, image.columnEdges[image.columnEdges.length - 1]),
                 bottom: lane.y.yOf(image.rowEdges[0]), top: lane.y.yOf(image.rowEdges[image.rowEdges.length - 1]),
@@ -1436,8 +1437,12 @@ export function createFigure(options: FigureOptions): Figure {
                     const bar = colourBarBox(frame);
                     ctx.fillStyle = '#888';
                     ctx.textAlign = 'left';
+                    // The ends' labels inside the bar's span (the top one hangs, the bottom one stands), the others centred (#601).
+                    for (const tick of lane.image.colourTicks) {
+                        ctx.textBaseline = tick.fraction >= 1 ? 'top' : tick.fraction <= 0 ? 'bottom' : 'middle';
+                        ctx.fillText(tick.text, bar.left + bar.width + 4, tick.px);
+                    }
                     ctx.textBaseline = 'middle';
-                    for (const tick of lane.image.colourTicks) ctx.fillText(tick.text, bar.left + bar.width + 4, tick.px);
                     ctx.save();
                     ctx.translate(bar.left + bar.width + COLOUR_BAR.labels + COLOUR_BAR.name / 2, frame.top + frame.height / 2);
                     ctx.rotate(-Math.PI / 2);
@@ -1449,7 +1454,7 @@ export function createFigure(options: FigureOptions): Figure {
                 const title = options.laneLabel?.(lane.id);
                 if (title) {
                     const own = viewed.lane.image;
-                    paintLaneTitle(ctx, frame, title, options.lineStyle?.({ id: own.line, ...(own.role !== undefined ? { role: own.role } : {}), key: own.key })?.colour ?? ROLE_COLOURS[own.role ?? ''] ?? OTHER_COLOUR);
+                    paintLaneTitle(ctx, frame, title, options.lineStyle?.({ id: own.line, ...(own.role !== undefined ? { role: own.role } : {}), key: own.key })?.colour ?? OTHER_COLOUR);
                 }
             }
             ctx.strokeStyle = '#555';

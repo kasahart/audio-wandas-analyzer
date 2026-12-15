@@ -26,6 +26,7 @@ import type { ReportRow } from './compareReport';
 import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../shared/analysis/entryMetadata';
+import { roleColorOf } from '../../shared/gui/roleColors';
 import { CSVColumnCountError, csvColumnCountMessage } from '../../shared/dataset/csvDiagnostics';
 import { keyRouterFor } from '../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
@@ -354,7 +355,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     let distToSlot = false;
     const distFigure = deps.figures ? createDistributionFigure({
         document, host: distHost, ...(distReadout ? { readout: distReadout } : {}), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) },
-        pickRange: range => pickValueRange(range), pickRow: pickDistributionRow,
+        pickRange: range => pickValueRange(range), pickRow: pickDistributionRow, roleColour: roleColorOf,
         drawn: () => {
             if (!distToSlot || !screen.classList.contains('is-dist-strip')) return;
             distToSlot = false;

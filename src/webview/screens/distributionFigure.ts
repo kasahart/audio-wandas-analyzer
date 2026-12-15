@@ -34,6 +34,8 @@ export interface DistributionFigureDeps {
     readout?: HTMLElement;
     answers: FigureAnswers;
     words: FigureWords;
+    /** A role's colour ('base', 'compare1'…), as every screen paints it (R5): a slot's line is drawn in it. */
+    roleColour(role: string | undefined): string | undefined;
     /** A bar or an empty place clicked, or an Alt+drag: the range of the value picked (`closed`: up to the top of the axis, which it takes). */
     pickRange(range: { low: number; high: number; closed?: boolean }): (() => void) | void;
     /** A row's dot, tick or role line clicked. */
@@ -87,6 +89,8 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
                     laneLabel: id => shown?.input.groupLabel(id.slice(BINS_LANE_ID.length)) ?? id.slice(BINS_LANE_ID.length),
                     lineLabel: line => (line.key !== undefined ? shown?.input.rowName(line.key) ?? line.key : line.id),
                     columnName: () => shown?.input.columnName ?? '',
+                    // A slot's line in its role's colour, as its badge and the comparison's legend (R5): the Figure has none of its own.
+                    lineStyle: line => ({ colour: deps.roleColour(line.role) ?? '#7f7f7f', width: 1.25 }),
                 });
                 figure.on('view', next => { view = next; if (shown) figure?.show(shown.spec, view, selectionOf(shown.input)); });
                 figure.on('range', range => deps.pickRange({ low: range.x[0], high: range.x[1], ...(range.closed ? { closed: true } : {}) }));

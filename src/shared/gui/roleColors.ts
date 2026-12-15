@@ -5,6 +5,11 @@ export const LIGHT_ROLE_COLORS: Readonly<Record<number, string>> = { 0: '#3b82f6
 export const LIGHT_DIFF_COLOR = '#2f8f3e';
 export const ROLE_COLORS: Readonly<Record<number, string>> = { ...DARK_ROLE_COLORS };
 export const DIFF_COLOR = '#3fb950';
+/** A role's colour by the name a figure's line carries ('base', 'compare1'…'compare3'), as painted now; none for another. */
+export const roleColorOf = (role: string | undefined): string | undefined => {
+    const slot = role === 'base' ? 0 : /^compare([1-3])$/u.exec(role ?? '')?.[1];
+    return slot === undefined ? undefined : ROLE_COLORS[Number(slot)];
+};
 export const FLAG_COLOR = '#e8833a';
 /** A recording without a role: a colour of its own (teal, brown, olive, sand), none of them a role's, the difference's or the failure's. */
 const DARK_OWN_COLORS: readonly string[] = ['#2bb3a3', '#b08968', '#8a9a5b', '#c8b79c'];

@@ -21,7 +21,7 @@ export interface PlacedBins {
     dots: Array<{ key: string; px: number; py: number; picked: boolean }>;
     ticks: Array<{ key: string; px: number }>;
     /** Each row holding a role: a line the lane's height at its value. */
-    marks: Array<{ id: string; role?: string; key: string; px: number }>;
+    marks: Array<{ id: string; role?: string; key: string; px: number; colour?: string }>;
     /** The group's rows with no number, as the picture counts them (not drawn). */
     blank: number;
     /** The group's rows with a number, and those a selected range takes (absent: none selected), as the picture counts them. */

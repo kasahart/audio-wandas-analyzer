@@ -3,7 +3,7 @@
  * place. Ticks are placed from the confirmed range and the plot's size; they never decide a range.
  */
 import { niceTicks } from '../../shared/utils/ticks';
-import { stepText, withMinus } from '../shell/numberText';
+import { exactFieldText, stepText, withMinus } from '../shell/numberText';
 
 /** A tick: its text and its place up (or along) the axis, 0 at the frame's low edge and 1 at its high edge. */
 export type AxisTick = Readonly<{ text: string; fraction: number }>;
@@ -199,4 +199,21 @@ export function dateAxisTicks(low: number, high: number): DateTick[] {
 /** A tick's text as the axis writes it after a tick of the day `before` (none: the first written): with its day where the day is new. */
 export function dateTickName(tick: { text: string; day?: string }, before: string | undefined): string {
     return tick.day !== undefined && tick.day !== before ? `${tick.day} ${tick.text}` : tick.text;
+}
+
+/**
+ * A colour bar's ticks (#601): its two ends always, so the darkest and brightest colours say their values, and the
+ * round values between them whose labels touch neither end's. The top end's label hangs below the bar's top and the
+ * bottom one's stands on its foot (tickLabelSpan), so neither is cut by the canvas's edge.
+ */
+export function colourBarTicks(range: TickRange, height: number): ValueTick[] {
+    const inside = valueAxisTicks(range, height).filter(tick => tick.fraction > 0 && tick.fraction < 1);
+    // The ends are the colour scale itself: written as the numbers painted, read back to the same number (−87.25,
+    // not −87), never rounded to the round values' decimals (display-rules.md, the colour bar's ends).
+    const ends: ValueTick[] = [{ value: range.max, text: withMinus(exactFieldText(range.max)), fraction: 1 }, { value: range.min, text: withMinus(exactFieldText(range.min)), fraction: 0 }];
+    const kept: ValueTick[] = [...ends];
+    // A round value close to an end would read as one crowded pair with it: it keeps a label's height from the ends.
+    const clear = (tick: ValueTick): boolean => { const span = tickLabelSpan(tick.fraction, height); return span.top >= TICK_LABEL_PX * 2 && span.bottom <= height - TICK_LABEL_PX * 2; };
+    for (const tick of inside) if (clear(tick) && ticksFit([...kept, tick], height)) kept.push(tick);
+    return kept.sort((one, other) => other.fraction - one.fraction);
 }
