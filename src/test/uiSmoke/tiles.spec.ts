@@ -78,11 +78,17 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await expect(page.locator('.entry-table-wrap')).toBeHidden();
         await expect(box).toBeVisible();
 
+        // The ranges and the colour key stand from the start, so the tiles under them stay where they are when the
+        // first pictures come (#1039).
+        await expect(page.locator('[data-tiles-ranges]')).toBeVisible();
+        await expect(page.locator('[data-tiles-key]')).toBeVisible();
+        const topBefore = (await page.locator('.entry-tile').first().boundingBox())?.y;
         // Only the tiles on screen are there, in the table's order, each drawn by the figure service.
         const onScreen = await page.locator('.entry-tile').count();
         expect(onScreen, 'tiles on screen, not all 60').toBeGreaterThan(4);
         expect(onScreen).toBeLessThan(COUNT);
         await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && tile.seen.lanes.length === 1 && !tile.note), { timeout: 120_000, message: 'every tile on screen drew its picture' }).toBe(true);
+        expect((await page.locator('.entry-tile').first().boundingBox())?.y, 'Rule: the tiles do not jump when their pictures come (#1039). Fix: tilePanel.ts writeRanges / writeColours keep their place while open').toBe(topBefore);
         const first = await tilesSeen(page);
         expect(first.map(tile => path.basename(tile.key.split('#')[0] ?? tile.key)).slice(0, 3).join(' '), 'the table\'s order (by name)').toContain('fan_001');
         expect(new Set(tiles.asked).size, 'Rule: only the tiles on screen are made unasked. Fix: tilePanel.ts askMore()').toBe(onScreen);
