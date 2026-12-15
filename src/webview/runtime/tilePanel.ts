@@ -500,12 +500,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** The step two ends are written at: `coarsest`, or finer for a narrow range, so its two ends stay two (R7). */
     const endsStep = (ends: readonly [number, number], coarsest: number): number => Math.min(coarsest, 10 ** Math.floor(Math.log10(Math.max(Math.abs(ends[1] - ends[0]), 1e-9) / 100)));
     /** Writes the time and frequency ranges every tile is drawn over, as buttons that open their range fields. */
+    /** A tile on screen still waits for its picture (it says "…"): none does once each is drawn or says why it is not. */
+    const awaited = (): boolean => [...shown.values()].some(tile => tile.element.querySelector('[data-tile-note]')?.textContent === strings.tileWaiting);
+
     const writeRanges = (): void => {
         if (!rangeBox) return;
         const ranges = open ? drawnRanges() : null;
         // Open, the ranges keep their place while the first pictures are on their way ("…"), so the tiles under them
-        // do not move down when they come.
-        rangeBox.hidden = !open;
+        // do not move down when they come; with none to come (no row, none with a picture) there are none to say.
+        rangeBox.hidden = !open || (!ranges && !awaited());
         for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) button.disabled = !ranges;
         if (!ranges) {
             for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) if (button.textContent !== strings.tileWaiting) button.textContent = strings.tileWaiting;
@@ -627,7 +630,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const next = [...found.values()];
         if (colourKey) {
             // Open with no picture drawn yet: the key keeps its place, its bar with "…", as the ranges do.
-            const waiting = open && !next.length;
+            const waiting = open && !next.length && awaited();
             if (waiting && !colourKey.querySelector('[data-tiles-key-waiting]')) {
                 const item = document.createElement('span');
                 item.className = 'entry-tiles-key-item';
@@ -640,7 +643,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 item.append(bar, end);
                 colourKey.replaceChildren(item);
             }
-            colourKey.hidden = !open;
+            colourKey.hidden = !open || (!waiting && !next.length);
             if (waiting) { colours = next; return; }
         }
         if (JSON.stringify(next) === JSON.stringify(colours) && !colourKey?.querySelector('[data-tiles-key-waiting]')) return;
@@ -660,7 +663,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             item.append(part('entry-tiles-key-end', said.low), part('entry-tiles-key-bar', ''), part('entry-tiles-key-end', said.high), part('entry-tiles-key-name', said.name));
             return item;
         }));
-        colourKey.hidden = !open;
+        colourKey.hidden = !open || !colours.length;
     };
 
     /**

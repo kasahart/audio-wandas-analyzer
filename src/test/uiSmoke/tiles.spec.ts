@@ -922,6 +922,11 @@ test('another list (a Clear, another folder) lets go of the tiles\' pictures and
     try {
         await page.locator('[data-action="entry-view-tiles"]').click();
         await expect.poll(posted, { message: 'four on their way at a time' }).toBe(4);
+        // The pictures on their way: the ranges and the key keep their place, saying "…" (#1039).
+        const waitingRanges = page.locator('[data-tiles-ranges] [data-axis]');
+        await expect(waitingRanges).toHaveText([STR.tileWaiting, STR.tileWaiting]);
+        await expect(waitingRanges.first()).toBeDisabled();
+        await expect(page.locator('[data-tiles-key] [data-tiles-key-waiting]')).toBeVisible();
         // The list cleared, then what the pictures are made from changes: the tiles ask again, not behind the four.
         await page.evaluate(() => window.postMessage({ type: 'directory-selection', rootPath: '/sources', rootLabel: '', filePaths: [] }, '*'));
         await page.evaluate(() => window.postMessage({ type: 'reanalyze-start', count: 0 }, '*'));
