@@ -83,6 +83,10 @@ test('the legend names the base (a group with how its curve is made), the compar
     // A base that is one recording (slot 0, not a group) is that recording's item: its role chip and ▶, as every other one (#538, #454).
     const single = overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named, strings }, [], { ...base, group: false, recording: 'base.wav' });
     assert.deepEqual(single.map(item => [item.label, item.color, item.path]), [['0 · base.wav', ROLE_COLORS[0], 'base.wav'], ['1 · one.wav', ROLE_COLORS[1], 'one.wav']], 'Rule: every recording of the legend can be played and given a role (#538, #454). Fix: src/webview/runtime/trackStagePainter.ts overlayLegendItems, base.recording');
+    // As the screen passes it: the heading less its "Base · ", so what it left out and why stays, and "Base" is said once.
+    const titled = overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named, strings }, [], { ...base, group: false, recording: 'base.wav', recordingTitle: 'base.wav · 1 too large to keep' });
+    assert.equal(titled[0].label, 'base.wav · 1 too large to keep');
+    assert.equal(titled[0].path, 'base.wav');
     // Nothing compared: the recordings on screen alone.
     assert.deepEqual(overlayLegendItems({ comparePath: null, referencePath: null, role, named, strings }, [track('two.wav')], base).map(item => item.label), ['· · two.wav']);
 });

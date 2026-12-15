@@ -959,9 +959,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             name: path => named(path, role(path)).label,
             // The base's heading: its n and who it left out why, as the figure service counted them; the table's while a
             // picture is on its way.
-            // Sounds of a base group are drawn each as it is: its heading counts its files, and names no median.
+            // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
+            // files, and names no median.
             // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
-            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, at.signals && at.count > 1)) : ''),
+            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1)) : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
                 if (line === 'base') return { colour: ROLE_COLORS[0], width: 2 };
