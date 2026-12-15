@@ -51,7 +51,7 @@ function picture(draw: FigureDrawPayload, id: string, picked?: number[]): Figure
 }
 const NAMES: Record<string, string> = { r2: 'two.wav', r3: 'three.wav' };
 function shown(page: FigurePage, selection: readonly [number, number] | null = null, picked?: number[]) {
-    const figure = page.figure(undefined, { ...SIZE, columnName: () => 'temp [°C]', lineLabel: line => (line.key !== undefined ? NAMES[line.key] ?? line.key : line.id) });
+    const figure = page.figure(undefined, { ...SIZE, columnName: () => 'temp [°C]', lineStyle: line => ({ colour: line.role === 'compare1' ? '#d4b20f' : '#3b82f6', width: 1.25 }), lineLabel: line => (line.key !== undefined ? NAMES[line.key] ?? line.key : line.id) });
     figure.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: SIZE.size.width, height: SIZE.size.height, right: SIZE.size.width, bottom: SIZE.size.height, x: 0, y: 0, toJSON: () => ({}) });
     figure.show(SPEC, null, selection);
     const [draw] = page.draws();
@@ -178,7 +178,8 @@ test('a role\'s line reads the row and its value, in its role\'s colour, and a c
     const { picks } = signals(figure);
     hover(page, figure, 'A', 60, 3.9, { line: 'A:compare1', role: 'compare1', point: { index: 1, x: 60, value: 4, key: 'r3' } });
     assert.equal(figure.inspect().readout, 'three.wav / 60.0');
-    assert.equal(figure.readout.style.color, 'rgb(232, 113, 10)');
+    // In the colour the screen gives the role (the Figure has no role colours of its own: R5 is the screens').
+    assert.equal(figure.readout.style.color, 'rgb(212, 178, 15)');
     click(page, figure, 'A', 60, 3.9);
     assert.deepEqual(picks.map(read => [read.line, read.role, read.point.key]), [['A:compare1', 'compare1', 'r3']]);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dateAxisTicks, dateText, dateTickName, TICK_LABEL_PX, valueAxisTicks } from '../webview/figure/ticks';
+import { colourBarTicks, dateAxisTicks, dateText, dateTickName, TICK_LABEL_PX, ticksFit, valueAxisTicks } from '../webview/figure/ticks';
 
 /**
  * docs/display-rules.md R4: a value axis writes no two tick labels over each other, however short the plot is; a
@@ -84,4 +84,14 @@ test('a moment of a date axis reads as the digits of the recording\'s name, what
     assert.equal(dateText(at('2026-12-06T09:30:05')), '2026-12-06 09:30:05');
     assert.equal(dateText(0), '1970-01-01 00:00:00');
     assert.equal(dateText(Number.NaN), '');
+});
+
+test('a colour bar says both its ends, whatever its height, and no label of it touches another (#601)', () => {
+    for (const [range, height] of [[{ min: -100, max: -16 }, 150], [{ min: -60, max: 0 }, 40], [{ min: -90.5, max: -12.5 }, 300], [{ min: 20, max: 95 }, 24]] as const) {
+        const ticks = colourBarTicks(range, height);
+        assert.deepEqual([ticks[0].value, ticks.at(-1)!.value], [range.max, range.min], `Rule: a colour bar writes the values of its darkest and brightest colours (#601). Fix: src/webview/figure/ticks.ts colourBarTicks (${height} px)`);
+        assert.equal(ticksFit(ticks, height), true, `no two labels touch on a ${height} px bar`);
+        assert.ok(ticks.every((tick, index) => index === 0 || tick.fraction < ticks[index - 1].fraction), 'top down');
+    }
+    assert.deepEqual(colourBarTicks({ min: -100, max: -20 }, 150).map(tick => tick.text), ['−20', '−40', '−60', '−80', '−100']);
 });

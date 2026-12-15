@@ -200,3 +200,19 @@ export function dateAxisTicks(low: number, high: number): DateTick[] {
 export function dateTickName(tick: { text: string; day?: string }, before: string | undefined): string {
     return tick.day !== undefined && tick.day !== before ? `${tick.day} ${tick.text}` : tick.text;
 }
+
+/**
+ * A colour bar's ticks (#601): its two ends always, so the darkest and brightest colours say their values, and the
+ * round values between them whose labels touch neither end's. The top end's label hangs below the bar's top and the
+ * bottom one's stands on its foot (tickLabelSpan), so neither is cut by the canvas's edge.
+ */
+export function colourBarTicks(range: TickRange, height: number): ValueTick[] {
+    const inside = valueAxisTicks(range, height).filter(tick => tick.fraction > 0 && tick.fraction < 1);
+    const text = valueTickTexts(inside.length > 1 ? inside.map(tick => tick.value) : [range.min, range.max]);
+    const ends: ValueTick[] = [{ value: range.max, text: text(range.max), fraction: 1 }, { value: range.min, text: text(range.min), fraction: 0 }];
+    const kept: ValueTick[] = [...ends];
+    // A round value close to an end would read as one crowded pair with it: it keeps a label's height from the ends.
+    const clear = (tick: ValueTick): boolean => { const span = tickLabelSpan(tick.fraction, height); return span.top >= TICK_LABEL_PX * 2 && span.bottom <= height - TICK_LABEL_PX * 2; };
+    for (const tick of inside) if (clear(tick) && ticksFit([...kept, tick], height)) kept.push(tick);
+    return kept.sort((one, other) => other.fraction - one.fraction);
+}

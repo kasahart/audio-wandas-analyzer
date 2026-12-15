@@ -112,6 +112,8 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         expect(lane.range!.x, 'the image is over the same stretch as the levels: its columns stand under their dots').toEqual(levels[0].range!.x);
         // Nothing is painted where there is no recording: the lane has no ground colour of its own (#940).
         const ground = (lane as unknown as { image: { ground: [number, number] } }).image.ground;
+        // Its colours are levels of the same uncalibrated recordings: the colour bar says so as the levels' axes do (R4).
+        expect((lane as unknown as { image: { colourName: string } }).image.colourName, 'Rule: an uncalibrated level says so on its axis (R4, docs/display-rules.md). Fix: python-backend/figures/picture.py takes a lane on its own axis by found.calibration_of(lane.id)').toBe(STR.axisLevelUncal.replace('{label}', 'dBFS'));
         expect(ground[1] - ground[0], 'Fix: src/webview/figure/figure.ts groundOf — an image over recordings paints no ground').toBe(0);
     }
     // A cell is read as the recording and the band it is of: the time in the name, the band's centre, its level.

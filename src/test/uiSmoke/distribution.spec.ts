@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
+import { ROLE_COLORS } from '../../shared/gui/roleColors';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 
@@ -21,7 +22,7 @@ const snapshot = (page: Page): Promise<Snapshot> => page.evaluate(() => {
 const dist = async (page: Page): Promise<Dist> => (await snapshot(page)).dist!;
 /** A table column's distribution: the Figure in the distribution's box, as it inspects itself. */
 const DIST_FIGURE = '[data-entry-dist-figure] canvas[data-figure]';
-type FigureLanes = Array<{ id: string; tag?: string; axisNames: { x: string; y: string }; bins?: { n: number; marks: Array<{ role?: string; key: string }> } }>;
+type FigureLanes = Array<{ id: string; tag?: string; axisNames: { x: string; y: string }; bins?: { n: number; marks: Array<{ role?: string; key: string; colour?: string }> } }>;
 const figureLanes = async (page: Page): Promise<FigureLanes> => ((await page.locator(DIST_FIGURE).count())
     ? page.locator(DIST_FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: FigureLanes } }).__figureInspect().lanes) : []);
 const figureMarks = async (page: Page): Promise<string[]> => (await figureLanes(page)).flatMap(lane => (lane.bins?.marks ?? []).map(mark => mark.role ?? ''));
@@ -45,6 +46,9 @@ test('a CSV value counts recordings once; slot 1 keeps its line when another val
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('1');
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
+    // The slot's line is in the slot's colour, as its badge and the comparison's legend (R5): not a colour of the Figure's own.
+    const markColours = (await figureLanes(page)).flatMap(lane => (lane.bins?.marks ?? []).map(mark => mark.colour));
+    expect(markColours, 'Rule: a role has one colour on every screen (R5, docs/display-rules.md). Fix: src/webview/figure/figure.ts roleColour reads shared/gui/roleColors.ts').toEqual([ROLE_COLORS[1]]);
     await page.locator('[data-action="entry-value"]').selectOption('csv:load_pct');
     await expect.poll(async () => (await figureLanes(page))[0]?.axisNames.x, { timeout: 15_000 }).toContain('load_pct');
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
