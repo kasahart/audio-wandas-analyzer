@@ -66,6 +66,8 @@ export interface TileFigureDeps {
     across?: boolean;
     /** A picture was drawn (`kept`: of the tile's kept picture), or the Figure waits for one. */
     drawn?(kept: boolean): void;
+    /** The figure service gave no picture (failed, too large, busy): no picture is on its way any more. */
+    failed?(): void;
     /** The service keeps the tile's picture no more (it let it go for room): the screen asks the host for it again. */
     lost?(): void;
     /**
@@ -99,7 +101,9 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
     figure.on('picture', members => {
         // A picture the service let go (its store's room went to newer ones) is counted out with that reason.
         const gone = members?.shown.excluded.some(item => item.key === showing && (item.reason === 'evicted' || item.reason === 'version'));
-        if (gone) deps.lost?.(); else deps.drawn?.(members !== null);
+        if (gone) deps.lost?.();
+        else if (members === null && figure.inspect().failure) deps.failed?.();
+        else deps.drawn?.(members !== null);
     });
     return {
         // A tile is not zoomed by itself: its ranges are the screen's, for all tiles.
