@@ -266,8 +266,14 @@ export function renderComparisonStyles(): string {
         .entry-view-switch > button { white-space: nowrap; }
         /* The tiles' readout keeps its room while the pointer is off the tiles: the row wraps once, not at each hover. */
         .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
-        /* The key starts a line of its own (the readout beside it): beside the ranges it went to the next line only once their numbers came, and the tiles under it moved down (#1039). */
-        .entry-tiles-key { display: inline-flex; flex-wrap: wrap; flex: 1 1 auto; min-width: 50%; gap: 2px 14px; font-size: 11px; color: var(--muted); }
+        /* The key starts a line of its own (the break before it), the readout beside it, and the
+           range buttons hold room for their numbers: before, the key went to the next line only once the numbers came, and
+           the tiles under it moved down (#1039). */
+        .entry-tiles-break { flex-basis: 100%; height: 0; }
+        .entry-view-row:not(:has(> [data-tiles-key]:not([hidden]))) > .entry-tiles-break { display: none; }
+        button.entry-tiles-range[data-axis="x"] { min-width: 8em; }
+        button.entry-tiles-range[data-axis="y"] { min-width: 12em; }
+        .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
         .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
         button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
         button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--line); color: var(--text); }
