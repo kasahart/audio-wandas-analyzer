@@ -194,6 +194,13 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     expect(both.lanes[1].axisNames.y).toBe('Δ = Compare 1 − Base [dB]');
     // The Δ headline: where the difference is largest, the narrow tone, in the readout's form.
     await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ \(Compare 1 − Base\) 1\.5\d* kHz \+\d+\.\d dB$/u);
+    // It stands over the Δ lane it is of, between the overlay's frame and the Δ's (R7): not over the overlay.
+    const frames = (await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { top: number; height: number } }> } }).__figureInspect().lanes.map(lane => lane.frame)));
+    const canvasBox = (await page.locator(FIGURE).boundingBox())!;
+    const headBox = (await page.locator('[data-stage-figure-head]').boundingBox())!;
+    const rule = 'Rule: the largest Δ is said at the Δ lane (R7, docs/display-rules.md). Fix: src/webview/screens/compareOverlay.ts places [data-stage-figure-head] on the Figure\'s placed lanes';
+    expect(headBox.y, rule).toBeGreaterThanOrEqual(canvasBox.y + frames[0].top + frames[0].height - 1);
+    expect(headBox.y + headBox.height, rule).toBeLessThanOrEqual(canvasBox.y + frames[1].top + 1);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 

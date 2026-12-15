@@ -277,8 +277,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Where the Figure draws nothing (files on their way, a step that cannot run, a trigger with no event): the reason, in words.
         + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
         // The spectrum overlay and its Δ lane, one Figure (screens/compareOverlay.ts), in place of the two canvases.
-        + `<div class="track-stage-figure-head" data-stage-figure-head hidden><span class="compare-value" data-stage-figure-headline></span></div>`
-        + `<div class="track-stage-figure" data-stage-figure hidden></div>`
+        // The Δ lane's headline, inside the Figure's box: placed over the Δ lane (compareOverlay.ts, on 'placed').
+        + `<div class="track-stage-figure" data-stage-figure hidden><div class="track-stage-figure-head" data-stage-figure-head hidden><span class="compare-value" data-stage-figure-headline></span></div></div>`
         // Under a trigger's events, each recording as the trigger takes it: a Figure of its own (screens/triggerLanes.ts),
         // its readout row just above it (R7, R13) and each event's controls over it.
         + `<div class="track-stage-lanes-row" data-stage-lanes-figure-head hidden><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
@@ -974,6 +974,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 const items = overlayLegendItems({ comparePath, referencePath: at.referencePath, role, named: namedOnFigure, strings }, others, {
                     title: comparePath ? baseTitle : '',
                     group: !!comparePath && (state.groupBase || !deps.slots()[0]),
+                    // Its role chip says "Base": the heading's own "Base · " is not said twice.
+                    ...(allowed.length === 1 && role(allowed[0]) === 0 ? { recording: allowed[0], recordingTitle: baseTitle.startsWith(`${strings.entryBase} · `) ? baseTitle.slice(`${strings.entryBase} · `.length) : baseTitle } : {}),
                     aggregate: at.aggregate, gated: at.gated, count: at.count, held: state.held !== null, playable: at.playable,
                 });
                 legendWritten = writeStageLegend(query<HTMLElement>('[data-stage-legend]'), legendHtml(items, strings), legendWritten, document);

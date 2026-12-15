@@ -209,6 +209,8 @@ export interface UiStrings {
     stepNeedPow2: string;
     compareReport: string;
     entryBaseMedian: string;
+    /** A group's median while some of its recordings are still computed: none is drawn until all are (members.py). */
+    entryBaseMedianWaiting: string;
     entryBaseCount: string;
     stageBaseAggregate: string;
     stageBaseEach: string;
@@ -1267,6 +1269,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedPow2: 'A power of two from 64 to {max}',
         compareReport: 'Export (comparison folder)',
         entryBaseMedian: 'median of {count}',
+        entryBaseMedianWaiting: '{done} of {total} computed · the median once all are',
         entryBaseCount: '{count} files',
         stageBaseAggregate: 'Aggregate: the median at each point',
         stageBaseEach: 'Not aggregated: each recording\'s waveform as is',
@@ -2251,6 +2254,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedPow2: '64〜{max} の 2 の冪にしてください',
         compareReport: '書き出し（比較フォルダ）',
         entryBaseMedian: '{count} 件の中央値',
+        entryBaseMedianWaiting: '計算済み {done}/{total} 本 · 中央値はそろってから',
         entryBaseCount: '{count} 件',
         stageBaseAggregate: '集約：点ごとの中央値',
         stageBaseEach: '集約なし：各ファイルの波形をそのまま描画',

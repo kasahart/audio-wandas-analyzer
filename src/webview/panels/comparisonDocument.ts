@@ -556,7 +556,8 @@ export function renderComparisonStyles(): string {
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
         /* A fixed height: its text comes and goes with each picture, and the Figure under it must not move (it is drawn at its box's size). */
-        .track-stage-figure-head { display: flex; align-items: center; padding: 0 2px; height: 18px; flex: 0 0 auto; overflow: hidden; }
+        .track-stage-figure-head { position: absolute; z-index: 1; pointer-events: none; display: flex; align-items: center; padding: 0 2px; height: 18px; overflow: hidden; box-sizing: border-box; }
+        .track-stage-figure-head:not([data-placed="true"]) { visibility: hidden; }
         .track-stage-figure-head > [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
         .track-stage-diff { display: flex; flex-direction: column; flex: 0 0 35%; min-height: 0; border-top: 1px solid var(--line); }

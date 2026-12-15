@@ -98,6 +98,10 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
     title: string;
     /** A base group (not a slot-0 file): its ▾ says how its curve is made. */
     group: boolean;
+    /** The base slot's recording, when the base is that one recording (not a group): its legend item is a recording's, with its role chip and ▶ (#538, #454). */
+    recording?: string;
+    /** That recording's words after its role (the base's heading less "Base · ": its name and who was left out why). */
+    recordingTitle?: string;
     /** What the ▾ says (the median, or each waveform as is); the median without it. */
     aggregate?: string;
     gated: boolean;
@@ -109,7 +113,8 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
     const roleColor = (path: string, fallback: string): string => colorOf(frame.role, path, fallback);
     return [
         // A base group not analysed is not drawn, as its entry says. (Measured against the base slot's recording, the base has no line.)
-        ...(comparePath && !referencePath ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''),
+        ...(comparePath && !referencePath && !base.group && base.recording ? [{ color: ROLE_COLORS[0], ...frame.named(base.recording, 0), ...(base.recordingTitle ? { label: base.recordingTitle } : {}), ...base.playable(base.recording) }] : []),
+        ...(comparePath && !referencePath && !(!base.group && base.recording) ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''),
             ...(base.group ? { trailingHtml: `<button type="button" class="tb-link stage-base-more" data-action="stage-base-info" aria-label="${escapeHtml(base.aggregate ?? strings.stageBaseAggregate)}">▾</button>` } : {}) }] : []),
         ...(comparePath ? [{ color: roleColor(comparePath, ROLE_COLORS[1]), ...frame.named(comparePath, frame.role(comparePath)), active: true, held: base.held, ...base.playable(comparePath) }] : []),
         ...others.map(track => ({ color: roleColor(track.key, track.color), ...frame.named(track.key, frame.role(track.key)), ...base.playable(track.key) })),
