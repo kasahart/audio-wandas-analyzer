@@ -169,6 +169,8 @@ test('a header keeps every part of its name that tells it from the other tracks 
         ['Front…0901…', 'Front…0902…', 'Rear…0901…', 'Rear…0902…']);
     assert.deepEqual(drawn(['L1_200901_080000_run001.wav', 'L1_200901_080000_run002.wav', 'L1_200902_080000_run001.wav', 'L1_200902_080000_run002.wav']),
         ['…0901…run001', '…0901…run002', '…0902…run001', '…0902…run002']);
+    // Two tracks that differ twice, the speed and the day: both parts stay, not only where they first differ (#943).
+    assert.deepEqual(drawn(['fan_1500rpm_20260901_080000.wav', 'fan_3000rpm_20260914_080000.wav']), ['…1500rpm…0901…', '…3000rpm…0914…']);
     // A name with no separator near the difference keeps a few characters around it, never the whole name.
     assert.deepEqual(drawn(['MicFrontLeft200901080000.wav', 'MicFrontLeft200902080000.wav']), ['…901080…', '…902080…']);
     // Counted in graphemes: a kept part (two characters before the difference in a long word) that starts at a base
