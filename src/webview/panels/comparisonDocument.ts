@@ -154,6 +154,8 @@ export function renderComparisonStyles(): string {
             border-color: transparent;
         }
         .tb-btn.is-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
+        .tb-btn.is-recording { background: var(--vscode-errorForeground, #f14c4c); color: #fff; border-color: transparent; }
         .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .tb-sep { width: 1px; height: 16px; background: var(--line); margin: 0 2px; }
         .tb-menu { position: relative; display: inline-flex; }
@@ -184,8 +186,11 @@ export function renderComparisonStyles(): string {
         .plot-readout[hidden] { visibility: hidden; }
         .plot-readout-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .plot-readout-values { flex-shrink: 0; white-space: pre; }
-        #playback-display { font-size: 11px; font-family: var(--font-mono); color: #64a0ff; min-width: 70px; display: none; }
-        #loop-time-display { font-size: 0.85em; font-family: var(--font-mono); color: #64a0ff; margin-left: 6px; cursor: pointer; }
+        /* Room for "▶ 0:00.00", 🔁 and "0:00.00 – 0:00.00" kept while none shows (#656); a longer clock (past 10 min) widens it. */
+        .tb-play-status { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 32ch; font-size: 11px; font-family: var(--font-mono); color: #64a0ff; white-space: nowrap; }
+        #playback-display { display: none; }
+        #loop-badge { color: #64a0ff; }
+        #loop-time-display { cursor: pointer; }
 
         #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         .entry-screen {
@@ -207,12 +212,15 @@ export function renderComparisonStyles(): string {
         /* The table's own 書き出し while it covers the window; beside the tracks the toolbar's menu has the same. */
         .entry-screen:not(.is-max) .entry-export { display: none; }
         .entry-export { position: relative; }
-        .entry-export > summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
+        /* The same box as the bar's buttons beside it (it stood lower and smaller). */
+        .entry-export > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 28px; font-size: 12px; border: 1px solid var(--chip-line); border-radius: 6px; padding: 0 10px; }
         .entry-export > summary::-webkit-details-marker { display: none; }
         .entry-export-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
         .entry-export-pop button { text-align: left; white-space: nowrap; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */
-        .entry-screen:not(.is-max) .entry-bar { padding-right: 40px; }
+        /* ⤢ keeps its place beside it on the first line, however the other buttons wrap (it fell alone to a line of its own). */
+        .entry-screen:not(.is-max) .entry-bar { position: relative; padding-right: 76px; }
+        .entry-screen:not(.is-max) .entry-bar > .entry-size { position: absolute; top: 6px; right: 40px; }
         /* A row's own track controls: ＋ shows the file as a track, 👁 and × once it is one. */
         .entry-screen .entry-row-play { font-size: 13px; }
         /* ▶ appears only on the row under the mouse (or in hand), and then plainly, in the text colour. */
@@ -291,7 +299,8 @@ export function renderComparisonStyles(): string {
         .entry-tiles-large-figures.is-stacked { flex-direction: column; gap: 8px; }
         .entry-tiles-large-part { flex: 1 1 0; min-width: 0; }
         .entry-tiles-large-caption { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 2px 56px; }
-        .entry-tiles-large-part.slot-0 .entry-tiles-large-caption { color: var(--entry-base); }
+        /* The base's name in the text colour (the base blue on the dark ground read poorly), its role a blue mark before it. */
+        .entry-tiles-large-part.slot-0 .entry-tiles-large-caption::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--entry-base); vertical-align: 0; }
         .entry-tiles-large-note { color: var(--muted); font-size: 11px; padding: 24px 0 24px 56px; }
         .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden], .entry-tiles-chain[hidden], .entry-tiles-slots[hidden] { display: none; }
         .entry-tiles-slots { display: inline-flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
@@ -353,6 +362,9 @@ export function renderComparisonStyles(): string {
            one line, and 計算 / its progress is one line kept even when empty (a tag gives way before its button does). */
         .entry-screen.is-dist-strip .entry-pick select { width: 12em; max-width: none; }
         .entry-screen.is-dist-strip .entry-pick select[data-action="entry-group"] { width: 7em; }
+        /* The base's choice on a line of its own, as wide as the strip: "比較 1 と同じ群の中央値" was cut at 12em. */
+        .entry-screen.is-dist-strip .entry-pick[data-entry-base-pick]:not([hidden]) { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; }
+        .entry-screen.is-dist-strip .entry-pick[data-entry-base-pick] select { flex: 1 1 auto; width: auto; min-width: 0; }
         .entry-screen.is-dist-strip .entry-dist-n { flex: 1 0 100%; min-width: 0; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-screen.is-dist-strip .entry-compute { flex: 1 0 100%; min-width: 0; height: 28px; flex-wrap: nowrap; overflow: hidden; }
         .entry-screen.is-dist-strip .entry-compute > .awa-tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -611,7 +623,8 @@ export function renderComparisonStyles(): string {
         .entry-screen button, .entry-screen select, .track-stage-bar button {
             min-height: 28px; box-sizing: border-box; font-size: 12px; border-color: var(--chip-line); border-radius: 6px; padding: 0 10px;
         }
-        .entry-screen button:hover:not(:disabled), .track-stage-bar button:hover:not(:disabled) { background: var(--chip-hover-bg); border-color: var(--chip-hover-line); }
+        /* A pressed toggle keeps its pressed look under the pointer (推移, 表 | タイル…): greyed on hover it read as off. */
+        .entry-screen button:hover:not(:disabled):not([aria-pressed="true"]), .track-stage-bar button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--chip-hover-bg); border-color: var(--chip-hover-line); }
         .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: none; box-shadow: var(--ring); }
         .entry-screen button:disabled, .track-stage-bar button:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
         /* The next step of a screen is white, not blue: blue is the base's colour. */
@@ -619,7 +632,8 @@ export function renderComparisonStyles(): string {
         .entry-screen .entry-primary:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--text) 70%, #ffffff); border-color: transparent; }
         .entry-screen .entry-primary[aria-disabled="true"] { background: var(--chip-hover-bg); border-color: transparent; color: var(--dim); cursor: not-allowed; }
         .entry-screen .entry-primary:disabled { background: var(--chip-hover-bg); border-color: transparent; color: var(--dim); opacity: 1; }
-        .entry-screen .entry-primary kbd { opacity: 0.7; }
+        /* The key in a frame of its own, so "Open Compare Enter" reads as a button and its key (as the notes' keys and the menus'). */
+        .entry-screen .entry-primary kbd { opacity: 0.85; margin-left: 4px; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; line-height: 14px; }
         /* The filters are one segmented control; on is the white inverse. */
         .entry-screen button.entry-filter[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--chip-line); }
         /* Information one cannot press. */
@@ -666,6 +680,7 @@ export function renderComparisonStyles(): string {
         .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 8px; border: 0; background: transparent; }
         .track-stage-bar .step-preset-item[aria-checked="true"] .step-preset-name::after { content: " ✓"; }
         .step-preset-graph { font-size: 11px; color: var(--muted); white-space: nowrap; }
+        .step-menu-id { font: 11px var(--font-mono); color: var(--muted); }
         .step-menu-tag { margin-left: auto; font-size: 11px; color: var(--muted); border: 1px solid var(--chip-line); border-radius: 4px; padding: 0 4px; }
         .step-form-title { font: 11px var(--font-mono); color: var(--muted); }
         .step-form-why { max-width: 280px; color: var(--entry-flag); }
@@ -673,7 +688,8 @@ export function renderComparisonStyles(): string {
         .step-form-bar { display: flex; gap: 6px; justify-content: flex-end; }
         /* ── The step bar as the 手順バー prototype: "Steps", the input, round chips joined by →, a dot per Frame kind ── */
         .step-bar { --step-accent: var(--text); --step-err: #ef6b6b; --kind-channel: var(--muted); --kind-spectrogram: var(--muted); --kind-spectrum: var(--muted); --kind-other: var(--muted); }
-        .step-bar .step-row { gap: 4px; align-items: center; }
+        /* Rows apart by more than a chip's bypass and × stand above it (13 px), so a wrapped row's buttons never cover the row above. */
+        .step-bar .step-row { gap: 16px 4px; align-items: center; }
         .step-label { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; margin-right: 6px; }
         .step-arrow { color: var(--muted); font-size: 11px; padding: 0 1px; user-select: none; }
         .step-input, .step-bar .step-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 15px; border: 1px solid var(--chip-line); background: var(--chip-bg); color: var(--text); font-size: 12px; white-space: nowrap; overflow: visible; transition: opacity 0.12s, background 0.12s, border-color 0.12s; }
@@ -736,6 +752,8 @@ export function renderComparisonStyles(): string {
         .step-menu { width: 520px; max-width: calc(100vw - 24px); max-height: 440px; }
         .step-menu-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
         .step-menu-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        /* The list scrolls: a fade at its bottom edge says there is more, and is empty space once scrolled to the end (no item ends half cut). */
+        .step-menu-list::after { content: ""; grid-column: 1 / -1; position: sticky; bottom: 0; height: 18px; margin-top: -12px; background: linear-gradient(transparent, var(--panel)); pointer-events: none; }
         .step-menu-group-name { color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
         .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { flex-direction: column; align-items: stretch; gap: 1px; padding: 5px 8px; border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); }
         .entry-screen .step-menu-item:hover, .step-menu-item:focus-visible, .track-stage-bar .step-menu-item:hover { border-color: var(--step-accent, var(--text)); }

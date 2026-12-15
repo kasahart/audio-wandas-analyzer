@@ -10,7 +10,7 @@ import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { titledHintAttr as hintAttr } from './hintFooter';
 import { earlierPlaces, frameAfter, stepLimits, type StepBarState, type StepBarStrings } from './stepBarModel';
-import { hzLabel, stepLabel } from './stepLabels';
+import { hzLabel, stepLabel, stepShortName } from './stepLabels';
 
 /** An open ＋ menu: after which step (null: before the first), the Frame there, and the typed filter. */
 export interface StepMenuState { after: string | null; frame: string; filter: string }
@@ -66,13 +66,18 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
     const places = earlierPlaces(recipe, state, menu.after);
     const here: AddableOperation[] = [], earlier: Array<{ entry: AddableOperation; after: string | null; next?: RecipeStep }> = [], off: AddableOperation[] = [];
     for (const entry of at(menu.frame)) {
-        if (!matches(entry.name, entry.operation.id)) continue;
+        if (!matches(entry.name, entry.operation.id, stepShortName(entry.name, strings))) continue;
         if (!entry.off) { here.push(entry); continue; }
         const place = entry.off === 'frame' ? places.find(item => !at(item.frame, item).find(other => other.operation.id === entry.operation.id)?.off) : undefined;
         const there = place ? at(place.frame, place).find(other => other.operation.id === entry.operation.id) : undefined;
         if (place && there) earlier.push({ entry: there, after: place.after, next: place.next });
         else off.push(entry);
     }
+    // The chip's short name first (so the menu and the added chip say the same), the wandas name beside it.
+    const nameHtml = (entry: AddableOperation): string => {
+        const short = stepShortName(entry.name, strings);
+        return short ? `<span class="step-menu-name">${escapeHtml(short)}</span><span class="step-menu-id">${escapeHtml(entry.name)}</span>` : `<span class="step-menu-name">${escapeHtml(entry.name)}</span>`;
+    };
     const item = (entry: AddableOperation, after?: { after: string | null; next?: RecipeStep }): string => {
         const output = entry.operation.output === '*' ? menu.frame : entry.operation.output;
         const why = entry.off === 'frame' ? strings.stepOffFrame.replace('{frame}', menu.frame)
@@ -85,7 +90,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
         const hint = after ? strings.stepGoesBefore.replace('{step}', after.next ? stepLabel(after.next, strings, state, expanded) : '') : entry.off ? why : operationHint(entry.operation.id, locale);
         const place = after ? ` data-after="${escapeHtml(after.after ?? '')}"` : '';
         return `<button type="button" class="step-menu-item${entry.off ? ' is-off' : ''}${after ? ' is-earlier' : ''}" data-action="step-add-op" data-op="${escapeHtml(entry.operation.id)}"${place}${entry.off ? ` aria-disabled="true" ${hintAttr(why)}` : ` ${hintAttr(entry.operation.id)}`}>`
-            + `<span class="step-menu-line"><span class="step-dot" data-kind="${escapeHtml(output)}" aria-hidden="true"></span><span class="step-menu-name">${escapeHtml(entry.name)}</span>${tag}</span>`
+            + `<span class="step-menu-line"><span class="step-dot" data-kind="${escapeHtml(output)}" aria-hidden="true"></span>${nameHtml(entry)}${tag}</span>`
             + `<small class="step-menu-hint">${hint ? escapeHtml(hint) : ''}</small></button>`;
     };
     // The region (comparison only): one per chain, set from here while the whole file is compared.

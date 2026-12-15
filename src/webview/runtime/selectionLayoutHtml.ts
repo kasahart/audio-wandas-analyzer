@@ -52,7 +52,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + '  <div id="selection-toolbar">'
         + '    <button class="tb-btn" data-action="open-file"' + hintAttr(strings.hintOpenFile) + '>' + escapeHtml(strings.btnOpenFile) + '</button>'
         + '    <button class="tb-btn" data-action="open-folder"' + hintAttr(folder.hint) + '>' + escapeHtml(folder.text) + '</button>'
-        + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(parts.record === 'saves' ? strings.hintRecordSaved : strings.hintRecord) + '>' + escapeHtml(strings.btnRecord) + '</button>' : '')
+        + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(parts.record === 'saves' ? strings.hintRecordSaved : strings.hintRecord) + ' aria-pressed="false">' + escapeHtml(strings.btnRecord) + '</button>' : '')
         + (parts.samples ? sampleSetsMenuHtml(strings) : '')
         + pythonButton
         + '  </div>'

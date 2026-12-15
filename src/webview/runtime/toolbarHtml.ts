@@ -52,9 +52,14 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '<div class="tb-sep tb-track-only"></div>'
         + '<span class="tb-label tb-track-only" aria-hidden="true">' + escapeHtml(strings.toolbarCursorLabel) + '</span>'
         + '<span id="cursor-display" class="tb-track-only" aria-label="' + escapeHtml(strings.toolbarCursorLabel) + '"' + hintAttr(strings.cursorDisplayHint) + '>—</span>'
+        // The playing position and the loop, in a room kept whether they show or not (#656): playback starting or a
+        // loop set never wraps the toolbar and moves the plots under it. The loop while playing is its 🔁 alone (its
+        // words are its name), so the room is the same in every language.
+        + '<span class="tb-play-status">'
         + '<span id="playback-display"' + hintAttr(strings.playbackDisplayTitle) + '></span>'
-        + '<span id="loop-badge" style="display:none; color:#64a0ff; font-size:0.85em; margin-left:8px;">' + escapeHtml(strings.loopBadge) + '</span>'
+        + '<span id="loop-badge" role="img" aria-label="' + escapeHtml(strings.loopBadge) + '"' + hintAttr(strings.loopBadge) + ' style="display:none;">🔁</span>'
         + '<span id="loop-time-display"' + hintAttr(strings.loopTimeDisplayTitle) + ' style="display:none;"></span>'
+        + '</span>'
         // The readout of a hover on the track lanes (plotHover.ts, R7): never over a plot, and its room is kept while
         // it is empty, so a hover never wraps the toolbar. Compare's plots have their own row's.
         + '<span id="plot-readout" class="plot-readout tb-track-only" hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span>';
