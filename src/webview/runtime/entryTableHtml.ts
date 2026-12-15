@@ -13,7 +13,7 @@ import { titledHintAttr as hintAttr } from './hintFooter';
 import { withMinus } from '../shell/numberText';
 import { summarizeAudioCandidates } from '../../shared/dataset/asdData';
 import { graphemes } from '../../shared/utils/graphemes';
-import { sharedEnd, tailLength } from './nameTail';
+import { HEAD_LEAST, sharedEnd, tailLength } from './nameTail';
 import { groupOf, infoNumber, middleEllipsis, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
@@ -268,7 +268,7 @@ export function nameHtml(name: string, title: string, shared = 0): string {
     // base and its combining mark (a macOS name in NFD: カ + ゙) would never join again (#845).
     const characters = graphemes(short);
     const tail = tailLength(characters, shared);
-    if (characters.length <= tail + 4) return `<span class="entry-nm" ${attrs}>${escapeHtml(short)}</span>`;
+    if (characters.length <= tail + HEAD_LEAST) return `<span class="entry-nm" ${attrs}>${escapeHtml(short)}</span>`;
     const cut = characters.length - tail;
     // The two halves are separate boxes, which a screen reader would read with a space between: it reads the whole name instead.
     return `<span class="entry-nm is-split" ${attrs}><span class="entry-nm-head" aria-hidden="true">${escapeHtml(characters.slice(0, cut).join(''))}</span><span class="entry-nm-tail" aria-hidden="true">${escapeHtml(characters.slice(cut).join(''))}</span><span class="entry-nm-full">${escapeHtml(name)}</span></span>`;

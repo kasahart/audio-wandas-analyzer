@@ -21,7 +21,7 @@ import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 import { levelIdentityOf } from './figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
 import { graphemes } from '../../shared/utils/graphemes';
-import { sharedEnd, tailLength } from './nameTail';
+import { HEAD_LEAST, sharedEnd, tailLength } from './nameTail';
 
 /**
  * A tile of the usual (medium) size: its picture, its caption's line and the line of its tools under it (CSS px), the
@@ -860,18 +860,24 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
 
     /** How many characters the tiles' names all end with (nameTail.ts), kept for the tiles' list as it is. */
     let sharedOf: { tiles: readonly TileRow[]; shared: number } | null = null;
+    const sharedNow = (): number => {
+        if (sharedOf?.tiles !== tiles) sharedOf = { tiles, shared: sharedEnd(new Set(tiles.map(tile => tile.name))) };
+        return sharedOf.shared;
+    };
+    /** The shared end the captions on screen were written with: another list (a filter) can change it under them. */
+    let captionedShared = 0;
     /**
      * A tile's name as the folder table writes it (#943): its head gives way to an ellipsis, its tail stays in sight
      * from where the tiles' names differ (a date), not the end every one of them has (_080000.wav).
      */
     const nameParts = (name: string): HTMLElement => {
-        if (sharedOf?.tiles !== tiles) sharedOf = { tiles, shared: sharedEnd(new Set(tiles.map(tile => tile.name))) };
+        const shared = sharedNow();
         const made = document.createElement('span');
         made.className = 'entry-tile-name';
         made.title = name;
         const characters = graphemes(name);
-        const cut = characters.length - tailLength(characters, sharedOf.shared);
-        if (cut <= 4) { made.textContent = name; return made; }
+        const cut = characters.length - tailLength(characters, shared);
+        if (cut <= HEAD_LEAST) { made.textContent = name; return made; }
         made.classList.add('is-split');
         const head = document.createElement('span');
         head.className = 'entry-tile-name-head';
@@ -955,12 +961,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // Scrolled to the picked row only now: the room to scroll in is as high as the rows there are now.
         if (following !== null) { const index = following; following = null; follow(index); }
         const { first, last } = tileWindow(box.scrollTop, box.clientHeight, tiles.length, layout);
+        // Names listed together that now end alike otherwise (a filter took one off): the kept tiles' captions follow.
+        const renamed = sharedNow() !== captionedShared;
+        captionedShared = sharedNow();
         const wanted = new Map(tiles.slice(first, last).map((row, offset) => [row.key, { row, index: first + offset }] as const));
         for (const [key, tile] of [...shown]) {
             const now = wanted.get(key);
             // Still there, at its place and of its recording: it stays, with its picture; its words follow the table's.
             if (now && at(now.index) === tile.at && now.row.filePath === tile.row.filePath && now.row.channel === tile.row.channel) {
-                if (JSON.stringify(now.row) !== JSON.stringify(tile.row)) caption(tile.element, now.row);
+                if (renamed || JSON.stringify(now.row) !== JSON.stringify(tile.row)) caption(tile.element, now.row);
                 tile.row = now.row;
                 tile.index = now.index;
                 continue;

@@ -80,6 +80,12 @@ test('the folder table and the tiles keep in sight where the names listed differ
     assert.deepEqual(tails, ['20260901_080000.wav', '20260902_080000.wav', '20260914_080000.wav'], 'Rule: names listed together stay told apart (#943). Fix: src/webview/runtime/nameTail.ts tailLength, from the word of the last difference');
     // Run numbers, or a name alone: the run number and the extension, as before (#841).
     assert.equal(tailLength(graphemes('L1_900rpm_run001.wav'), sharedEnd(['L1_900rpm_run001.wav', 'L1_900rpm_run002.wav'])), 'run001.wav'.length);
+    // The word of the last difference too long: from that character, else the fixed tail, whose head shows the difference.
+    const speeds = ['fan_1500rpm_20260901_080000.wav', 'fan_3000rpm_20260901_080000.wav'];
+    assert.equal(tailLength(graphemes(speeds[0]), sharedEnd(speeds)), 10, 'Rule: a tail that would hide the difference in its head gives way to the fixed one. Fix: src/webview/runtime/nameTail.ts tailLength');
+    // A name with no separator is still cut in the middle, the run number in sight.
+    const runs = ['microphonefront001.wav', 'microphonefront002.wav'];
+    assert.equal(tailLength(graphemes(runs[0]), sharedEnd(runs)), 10, 'Rule: a tail leaves a head to cut. Fix: src/webview/runtime/nameTail.ts tailLength');
     assert.equal(sharedEnd(['same.wav', 'same.wav']), 0);
     assert.equal(tailLength(graphemes('a_very_long_recording_name.wav'), 0), 10);
 });
