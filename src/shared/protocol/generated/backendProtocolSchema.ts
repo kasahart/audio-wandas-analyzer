@@ -3806,6 +3806,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "silent",
                 "sourceChanged",
                 "invalid",
+                "bandsDiffer",
                 "examples"
             ],
             "properties": {
@@ -3919,6 +3920,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "minimum": 0
                 },
                 "invalid": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "bandsDiffer": {
                     "type": "integer",
                     "minimum": 0
                 },
@@ -5245,6 +5250,7 @@ export interface SummaryTrendResult {
     silent: number;
     sourceChanged: number;
     invalid: number;
+    bandsDiffer: number;
     examples: {
     path: string;
     time: string;

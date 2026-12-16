@@ -120,6 +120,26 @@ test('the arrow keys step a column (← →) or a row (↑ ↓) from the cell re
     assert.deepEqual((right.message.payload as FigureReadPayload).step, { lane: 'image', line: 'sound', key: 'rec', version: 'sound@v1', index: 250, steps: 1, row: 33, rows: 0 });
 });
 
+test('after a redraw, the cell the arrow keys marked is read again by its name with its column (which of the columns at one place it is: a trend\'s recordings made at one time)', () => {
+    const page = figurePage();
+    const { figure } = shown(page);
+    page.mouse(figure.canvas, 'mousemove', FRAME.left + 300, yPx(1000), { buttons: 0 });
+    const [read] = page.reads();
+    read.answer(cell(read.message.payload as FigureReadPayload, 250, 32, 1, 1000, -12.5));
+    page.key('ArrowRight');
+    const [right] = page.reads();
+    right.answer(cell(right.message.payload as FigureReadPayload, 251, 32, 1.004, 1000, -13));
+    figure.resize(SIZE.size.width - 40, SIZE.size.height);
+    const redraw = page.draws().at(-1);
+    assert.ok(redraw, 'the resize draws again');
+    redraw.answer(picture(redraw.message.payload as FigureDrawPayload, 'p2'));
+    const [again] = page.reads();
+    const asked = again.message.payload as FigureReadPayload;
+    assert.deepEqual(asked.name, { lane: 'image', line: 'sound', key: 'rec', x: 1.004, y: 1000, column: 251 }, 'Fix: src/webview/figure/figure.ts readAgain sends point.index as column for an image cell');
+    assert.equal(asked.pointer, undefined);
+    figure.dispose();
+});
+
 test('↑ pressed again while its read is on its way is kept: the next step moves the rows not yet asked, with the columns', () => {
     const page = figurePage();
     const { figure } = shown(page);
