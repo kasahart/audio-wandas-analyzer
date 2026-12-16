@@ -205,11 +205,15 @@ def on_frequency_axis(answer: AnyAnswer | None, scale: Literal["log", "linear"] 
     """``answer`` as a figure drawing its frequency axes on ``scale`` (the user's display setting) holds it: a line
     over frequency, or an image whose rows are over frequency, takes that scale and that scale's lower end (20 Hz
     log, 0 Hz linear). Its values are untouched. 1/N-octave bands stay on their log axis (their bars are a band's
-    width on it), and an axis other than a frequency keeps its own. None: every answer as it is."""
+    width on it), and so do the rows of an image over recordings (``x_kind`` "date": the long-term trend's 1/3-octave
+    bands, each row a band as wide as the next on a log axis, services/summary_trend.py); an axis other than a
+    frequency keeps its own. None: every answer as it is."""
     if scale is None or answer is None:
         return answer
     if isinstance(answer, Answer) and answer.x_kind == "frequency" and answer.x_scale != scale:
         return replace(answer, x_scale=scale, x_limits=(_floor(scale, answer.x_limits[1]), answer.x_limits[1]))
+    if isinstance(answer, ImageAnswer) and answer.x_kind == "date":
+        return answer
     if isinstance(answer, ImageAnswer) and answer.y_kind == "frequency" and answer.y_scale != scale:
         return replace(answer, y_scale=scale, y_limits=(_floor(scale, answer.y_limits[1]), answer.y_limits[1]))
     return answer

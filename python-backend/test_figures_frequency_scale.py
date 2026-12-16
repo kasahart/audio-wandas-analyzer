@@ -8,6 +8,7 @@ a frequency keeps its own.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -142,6 +143,23 @@ def test_octave_bands_and_other_axes_are_not_changed_by_the_setting() -> None:
     assert on_frequency_axis(bands, "linear") is bands
     assert on_frequency_axis(quefrency, "log") is quefrency
     assert on_frequency_axis(None, "log") is None
+
+
+def test_the_long_term_trend_s_band_rows_stay_on_their_log_axis() -> None:
+    # The trend's heatmap (an image over recordings, services/summary_trend.py) has one row per 1/3-octave band:
+    # on a linear axis its low bands would be squeezed into a few pixels at the bottom (R18).
+    centres = 1000.0 * 2.0 ** (np.arange(-10, 11) / 3)
+    half_band = 10 ** (0.15 / 3)
+    trend = replace(
+        _image("t", "log"),
+        ys=centres,
+        values=np.full((centres.size, 10), -60.0),
+        y_limits=(float(centres[0] / half_band), float(centres[-1] * half_band)),
+        x_kind="date",
+    )
+    assert on_frequency_axis(trend, "linear") is trend
+    picture = _draw({"t": trend}, _spec("image", ["t"], "linear"))
+    assert picture["lanes"][0]["axis"]["yScale"] == "log"
 
 
 def test_the_setting_changes_the_axis_only_never_the_values() -> None:

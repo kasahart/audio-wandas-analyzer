@@ -487,9 +487,11 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 図の場所ごとに、自分の目盛りを持てます（issue #882）。周波数の軸をダブルクリックして開く範囲の設定に「目盛り: 共通 / 対数 / リニア」があり、「共通」はツールバーの設定に従い、「対数」「リニア」はその場所の図をその目盛りに固定します。場所は、トラックの行（全部の行で 1 つ。並べた行どうしは同じ目盛りで見比べるため）、画面下のカーソル位置のスペクトルと伝達関数の図（R8 で周波数の軸を共有するので 1 つ）、比較台の 3 つです。自分の目盛りを持つ場所は、ツールバーを押しても動きません。選んだ目盛りはビューの状態として保存します（`frequencyScaleOwn`）。
 - 場所の目盛りも表示だけのものです。webview は図の要求の spec に、その場所の目盛り（なければ共通の設定）を `frequencyScale` として入れるだけで、図のサービスは変わりません（`src/webview/answers/figureRequests.ts` の `figure(place)`）。
 - 1/N オクターブの帯はいつも対数の軸です（棒は帯の幅で描くため）。ケフレンシーや時間など、周波数でない軸は設定に関わりません。
+- 推移の画面の 1/3 オクターブの熱図（録音ごとの列、`x_kind` が date の絵。`python-backend/services/summary_trend.py`）も、設定にかかわらずいつも対数の縦軸です。行の 1 本 1 本が 1/3 オクターブの帯で、対数の軸でだけ同じ高さに並びます。リニアにすると低い帯が下の数ピクセルにつぶれ、高い帯だけが広がります（`answers.py` の `on_frequency_axis`）。
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrum_is_drawn_on_the_setting_whatever_scale_it_was_kept_with
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_spectrogram_s_rows_are_drawn_on_the_setting
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_octave_bands_and_other_axes_are_not_changed_by_the_setting
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_the_long_term_trend_s_band_rows_stay_on_their_log_axis
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_range_from_0_hz_drawn_on_a_log_axis_starts_at_the_axis_s_own_low_end
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_low_rate_recording_s_log_axis_spans_two_decades_under_its_nyquist_frequency
 - テスト: `src/test/figureRequests.test.ts` › the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)
