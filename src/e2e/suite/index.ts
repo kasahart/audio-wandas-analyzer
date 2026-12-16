@@ -270,13 +270,14 @@ export async function run(): Promise<void> {
                     'zoom-out',
                     'zoom-in',
                     'zoom-reset',
+                    // The other zoom tools (⋯) beside the zoom they belong to (#1046).
+                    'zoom-to-selection',
+                    'toggle-follow-cursor',
                     'link-scales',
                     // One setting for every figure's frequency axis (log or linear, display rule R18).
                     'frequency-scale',
                     // The frequency analysis settings, beside the figures' display settings (#990).
                     'spectrogram-settings',
-                    'zoom-to-selection',
-                    'toggle-follow-cursor',
                     // Track and spectrum heights are set by dragging their edges; there is no spec-copy button.
                     'export-png',
                     'export-csv',
