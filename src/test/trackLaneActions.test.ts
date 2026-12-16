@@ -46,7 +46,7 @@ test('click ignores unknown tracks and inherited action names', () => {
 });
 
 
-test('a used … item and a press elsewhere close the track\'s … menu; a ±10 ms nudge keeps it open', () => {
+test('a used offset item and a press elsewhere close the track\'s time offset menu; a ±10 ms nudge keeps it open', () => {
     const dom = new JSDOM(`<body><div id="wrap"><details id="menu" class="track-more" open><summary>…</summary>
         <button id="up" data-action="offset-up" data-track-id="t1"></button>
         <button id="reset" data-action="offset-reset" data-track-id="t1"></button></details></div><div id="outside"></div></body>`);

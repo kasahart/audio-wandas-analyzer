@@ -461,7 +461,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 時間信号の段（トラックの波形、比較台の波形と Δ、トリガーのイベントの段）の自動の縦の範囲は、録音の全サンプルのうち一番大きい振幅から決めます（± その値に少し余白を足し、切りのよい端へ広げる。R9）。画面に見えている部分のサンプルからは決めません。横にスクロールしたり時間を拡大したりしても、縦の範囲は変わりません。変えるのは、縦の範囲を指定したとき（範囲の入力欄、縦も囲む箱の拡大）だけで、指定しなかった端は全体の値のままです。
 
 - 見えている部分から決めると、静かな所へスクロールしただけで縦が何十倍にも伸び、小さな音が大きく見えます。波形の大きさを見比べられなくなります。前の実装も、録音全体のピーク（`absolutePeak`）で決めていました（`waveformLayer.ts` の `waveformRange`、`figureModel.ts` の `laneAmplitudeRange`）。
-- 決めるのは図のサービスの 1 か所です（`python-backend/figures/ranges.py` の `whole_band`）。全体の範囲は答えごとに 1 回だけ作って覚え（`figures/service.py` の `_whole_bands`）、スクロールのたびには全サンプルを見直しません。`band_range` は、指定された端だけをそのまま使い、残りの端はこの全体の範囲から取ります。トリガーのレベルの線は全体の範囲に入ります。スケール連動のときは、連動するすべての録音の全サンプルで決めます（`shared_amplitude`）。
+- 決めるのは図のサービスの 1 か所です（`python-backend/figures/ranges.py` の `whole_band`）。全体の範囲は答えごとに 1 回だけ作って覚え（`figures/service.py` の `_whole_bands`）、スクロールのたびには全サンプルを見直しません。`band_range` は、指定された端だけをそのまま使い、残りの端はこの全体の範囲から取ります。トリガーのレベルの線は全体の範囲に入ります。「軸をそろえる」（旧スケール連動）のときは、連動するすべての録音の全サンプルで決めます（`shared_amplitude`）。
 - スペクトルなどの線の段の縦の範囲も、画面の横の範囲ではなく軸の全体の値で決めます（`ranges.py` の `confirmed_range`）。Tracks の行のスペクトログラムの色の範囲は、録音全体のレベルで決めます。
 - テスト: `python-backend/test_tracks_scroll_range.py` › test_scrolling_or_zooming_the_time_keeps_the_rows_range_up
 - テスト: `python-backend/test_tracks_scroll_range.py` › test_a_range_specified_up_is_still_the_requests_while_scrolled

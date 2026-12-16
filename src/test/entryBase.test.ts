@@ -3,6 +3,7 @@ import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { datasetRows, fileOfKey, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
 import { channelOfRow, createEntryBase, regionCells, type EntryBase } from '../webview/runtime/entryBase';
+import { countedSet } from '../webview/runtime/figureModel';
 
 const strings = getStrings('en');
 
@@ -41,6 +42,8 @@ test('a base is the slot-0 recording, else the compared recording\'s group witho
     assert.deepEqual(of.definition, { kind: 'group', group: { column: 'line', name: 'L2' }, channel: null, filters: [], files: ['run6.wav'] });
     assert.equal(group.base.groupName(), 'L2');
     assert.equal(group.base.text(), 'Base group line L2');
+    // The heading says why the median is of fewer than the line's recordings: its own compared ones are not in it.
+    assert.equal(of.heading(countedSet(['/d/run6.wav'], [])), 'Base group line L2 · median of 1 · 2 compared left out');
     // What a base holds is which recordings and words: every field is a string, a path list or a channel number.
     assert.deepEqual(Object.keys(of).sort(), ['channel', 'definition', 'fewer', 'heading', 'members', 'name']);
 });

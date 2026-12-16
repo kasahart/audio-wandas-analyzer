@@ -2185,6 +2185,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return band;
     }
     function drawAnalysisWindowOnCanvas(ctx: CanvasRenderingContext2D, W: number, H: number, trackIndex: number, channelIndex: number) {
+        // The band marks the window of the cursor spectrum below: with that panel folded there is no spectrum it is of.
+        if (layout.spectrumCollapsed) {
+            shownWindowBands.clear();
+            return;
+        }
         if (playback.isRunning()) {
             // The bands from before playback are not shown again when it stops.
             shownWindowBands.clear();
@@ -2802,6 +2807,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     syncPanelToggle(button, 'spectrum', next, STR);
                 }
                 syncSpectrumHeaderHint();
+                // The waveforms' analysis window band folds and comes back with the panel: the rows' layers of
+                // lines that follow the cursor are drawn again.
+                rowsScreen.marks();
                 if (!next) {
                     scheduleSpectrumRefresh('immediate');
                 }

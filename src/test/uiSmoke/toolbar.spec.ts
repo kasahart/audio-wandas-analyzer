@@ -807,7 +807,7 @@ test('after a box zoom the cursor readout is the time under the pointer in the z
     await expect(readout).toHaveText(released ?? '');
 });
 
-test('the track\'s … menu stays open through repeated ±10 ms nudges', async ({ page }) => {
+test('the track\'s time offset menu stays open through repeated ±10 ms nudges', async ({ page }) => {
     await loadUi(page);
     const menu = page.locator('#track-row-0 details.track-more');
     await menu.locator('summary').click();
