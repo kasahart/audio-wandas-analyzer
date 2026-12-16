@@ -62,7 +62,7 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   `backend_server.py` は native 起動・heartbeat・NDJSON、`browser_service.py` は
   virtual source と Web 上限を担当する。Web 配布物には native transport を含めない。
 
-- Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。書き出しメニューの「レシピを開く…」は Webview 内で
+- Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、
   基準と応答の channel を `concat_frame` で組にする 2 入力は、その cross-channel step を基準スロットに参照させる）。
   開いた手順は手順バーで組んだ手順と同じく `scan` で各録音に適用し、比較台に描く。結果専用のパネルや backend command は持たない。

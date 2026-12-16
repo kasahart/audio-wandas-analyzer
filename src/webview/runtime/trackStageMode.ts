@@ -435,7 +435,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 const choices = deps.baseChoices?.() ?? null;
                 const select = query<HTMLSelectElement>('[data-stage-base-choice]');
                 query<HTMLElement>('[data-stage-base-choice-row]').hidden = !choices;
-                if (choices) { select.innerHTML = choices.html; select.value = choices.value; }
+                if (choices) {
+                    select.innerHTML = choices.html;
+                    select.value = choices.value;
+                    // B compares against the group over the table's base recording: no choice is shown as the one in
+                    // use then, so choosing that recording (or any) is a change that ends the override (#1050).
+                    if (state.groupBase && choices.value === 'row') select.selectedIndex = -1;
+                }
             }
         }
         else if (action === 'stage-base-list') { query<HTMLElement>('[data-stage-base-info]').hidden = true; deps.showCompared(); }
@@ -445,7 +451,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const select = (event.target as HTMLElement).closest?.<HTMLSelectElement>('[data-stage-base-choice]') ?? null;
         if (!select) return;
         query<HTMLElement>('[data-stage-base-info]').hidden = true;
+        // A base chosen here is the one compared against: B's group override ends with it.
+        state.groupBase = false;
         deps.chooseBase?.(select.value);
+        deps.rerender();
     });
     // A lane's event mark: ▶ plays that event of the recording (its length from its pre-trigger), × leaves it out, ↺ puts it back.
     document.addEventListener('click', event => {

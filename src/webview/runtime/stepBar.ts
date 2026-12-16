@@ -414,7 +414,7 @@ export function createStepBar(deps: {
         if (formKey === 'close' || menuKey === 'close' || (presetOpen && event.key === 'Escape')) { event.stopPropagation(); close(); }
         // In the recipe menu ↑ ↓ Home End move between the presets (Enter and Space choose, as on any button).
         else if (presetOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-            const items = Array.from(element.querySelectorAll<HTMLElement>('[data-step-preset-menu] [data-preset]'));
+            const items = Array.from(element.querySelectorAll<HTMLElement>('[data-step-preset-menu] [data-preset], [data-step-preset-menu] [data-action="step-open-recipe"]'));
             const at = items.indexOf(document.activeElement as HTMLElement);
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
                 : (at + (event.key === 'ArrowDown' ? 1 : items.length - 1 + (at < 0 ? 1 : 0))) % items.length;
