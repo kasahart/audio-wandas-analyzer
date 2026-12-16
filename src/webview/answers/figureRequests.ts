@@ -90,8 +90,12 @@ export interface FigureRequests {
     resetRetries(): void;
     /** Told when reads are held (a long computation began, spec 4) and when they may be sent again: read once at the pointer then. */
     onReadsHeld(listener: (held: boolean) => void): () => void;
-    /** Told when the scale this Figure draws its frequency axes on changed: the Figure draws again (its next draw carries the new one). */
-    onFrequencyScale(listener: () => void): () => void;
+    /**
+     * Told when the scale this Figure draws its frequency axes on changed: the Figure draws again (its next draw carries
+     * the new one). Told with `false` when only its place's choice changed and the scale drawn did not (an own Linear
+     * while the shared setting is linear): its axis names say the choice, so it paints them again without a new draw (#1049).
+     */
+    onFrequencyScale(listener: (scaleChanged?: boolean) => void): () => void;
     /** Its place's frequency scale choice (#882); null for a Figure of no place, which always draws on the shared setting. */
     frequencyScaleChoice(): FrequencyScaleChoice | null;
     /** A new choice for its place: every Figure of the place draws again. No-op for a Figure of no place. */
@@ -159,7 +163,7 @@ export function createFigureAnswers(
     /** The places with a scale of their own (#882). */
     const own = new Map<string, FrequencyScale>(Object.entries(initialOwn).filter(([, value]) => value === 'log' || value === 'linear'));
     /** Each Figure's listener, with its place. */
-    const scaleListeners = new Map<() => void, string | undefined>();
+    const scaleListeners = new Map<(scaleChanged?: boolean) => void, string | undefined>();
     const ownListeners = new Set<() => void>();
     /** The scale a Figure of `place` draws its frequency axes on. */
     const scaleOf = (place: string | undefined): FrequencyScale => (place !== undefined ? own.get(place) : undefined) ?? scale;
@@ -232,7 +236,7 @@ export function createFigureAnswers(
             let disposed = false;
             let noPictures = 0;
             const ownHolders = new Set<(held: boolean) => void>();
-            const ownScaleListeners = new Set<() => void>();
+            const ownScaleListeners = new Set<(scaleChanged?: boolean) => void>();
             const release = (): void => { channel.post({ type: 'figure-request', requestId: `${prefix}-r${++ids}`, command: 'figure-release', payload: { figureId } }); };
 
             const isRead = (kind: RequestKind): boolean => kind === 'read' || kind === 'clickRead';
@@ -390,8 +394,8 @@ export function createFigureAnswers(
                     const before = scaleOf(place);
                     if (choice === 'shared') { if (!own.delete(place)) return; } else { if (own.get(place) === choice) return; own.set(place, choice); }
                     for (const listener of [...ownListeners]) listener();
-                    if (scaleOf(place) === before) return;
-                    for (const [listener, at] of [...scaleListeners]) if (at === place) listener();
+                    const changed = scaleOf(place) !== before;
+                    for (const [listener, at] of [...scaleListeners]) if (at === place) listener(changed);
                 },
                 dispose() {
                     if (disposed) return;

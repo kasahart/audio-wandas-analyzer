@@ -2081,9 +2081,9 @@ export function createFigure(options: FigureOptions): Figure {
                 setView(axis === 'x' ? { x: made, lanes: view.lanes ?? [] } : { x: view.x ?? [null, null], lanes: withEnds(lane.id, axis, made) }, { lane: lane.id, axis });
             },
             // A frequency axis (a spectrum's across, a spectrogram's rows up) of a Figure with a place: its scale, shared
-            // or its place's own (#882). The choice is answers/'s; the Figure draws again when the scale changes, and paints its
-            // axis name at once (an own scale that matches the shared one changes only the name, #1049).
-            ...(choice !== null && frequencyAxis(lane.lane, axis) ? { scale: { choice, choose: (next: FrequencyScaleChoice) => { openField = null; requests.setFrequencyScaleChoice(next); paint(); } } } : {}),
+            // or its place's own (#882). The choice is answers/'s; every Figure of the place draws again when the scale changes,
+            // or paints its axis names again when only the choice did (#1049).
+            ...(choice !== null && frequencyAxis(lane.lane, axis) ? { scale: { choice, choose: (next: FrequencyScaleChoice) => { openField = null; requests.setFrequencyScaleChoice(next); } } } : {}),
         });
         openField = { lane: lane.id, axis, at: { clientX: event.clientX, clientY: event.clientY }, shown: { min: fieldElement('min')?.value ?? '', max: fieldElement('max')?.value ?? '' } };
     };
@@ -2213,7 +2213,8 @@ export function createFigure(options: FigureOptions): Figure {
     doc.addEventListener('mousedown', onSecondPress, true);
     doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
     // The page's frequency axis setting changed: the same spec on the new axis (answers/ puts the setting in it).
-    const stopScale = requests.onFrequencyScale(() => redraw(false));
+    // Only its place's choice changed (the same scale): the axis names say it, painted again without a new draw (#1049).
+    const stopScale = requests.onFrequencyScale(changed => (changed === false ? paint() : redraw(false)));
     const stopHold = requests.onReadsHeld(nowHeld => {
         // Spec 4: a read on its way when the computations began, or answered while they run, is dropped by answers/
         // (its reply never comes): its place is not "asked already". Once they are over, the pointer's place is read
