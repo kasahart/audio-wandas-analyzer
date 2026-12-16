@@ -4,6 +4,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- A frequency axis drawn on its figure's own scale (chosen in its range popover) says so in its name, "Frequency (log, this plot) [Hz]", fitted to a short lane as any axis name, so it no longer reads as the toolbar's shared **Hz linear** / **Hz log**; exported tables keep the plain name (#1049).
+
 - Tracks: the pale analysis window mark on the waveforms folds with the cursor spectrum panel (it marks the window of that spectrum) and comes back with it; the track header's time offset menu reads **Time offset ▾** instead of a bare … (#1047).
 
 - Words that say which figure a control changes (#1046): the table's role button and its messages say **role** as the track header and the legend do (no more "slot"); **Link scales** is **Link axes** (Japanese 軸をそろえる), and its hint says it is the tracks' axes, not the cursor spectrum's; the cursor spectrum's band buttons read **1/1 oct** and **1/3 oct**; **Show Δ** reads **Show Δ (compare − base)**; a base group's heading says how many of the group are compared and so not in its median ("median of 5 · 1 compared left out"); **⋯** sits beside the time zoom, its hint says what it holds, and its ⇔ reads **⇔ Selection**.

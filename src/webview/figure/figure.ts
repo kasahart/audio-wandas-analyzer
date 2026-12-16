@@ -49,7 +49,7 @@ import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
 import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
-import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
+import { axisName, axisNameParts, fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
 /**
@@ -85,6 +85,12 @@ function frequencyAxis(lane: PictureLane, axis: 'x' | 'y' | 'colour'): boolean {
  */
 export interface FigureWords extends LineAxisWords {
     axisFrequency: string;
+    /**
+     * Said after a frequency axis's name when its Figure's place has a scale of its own (#882), so the axis does not
+     * read as the toolbar's shared Hz log / Hz linear (#1049). Without them nothing is said.
+     */
+    axisOwnScaleLog?: string;
+    axisOwnScaleLinear?: string;
     /** An image lane's and a band lane's axis across (a spectrogram's and a time signal's time). */
     axisTime: string;
     /** A band lane of a trigger's events: the time from their trigger. */
@@ -1007,7 +1013,18 @@ export function createFigure(options: FigureOptions): Figure {
     const levelName = (lane: PictureLane): string => (lane.kind === 'image' && lane.axis.quantity !== 'level' ? colourAxisName(words, lane.axis) : levelAxisName(words, lane.axis.referenceLabel, lane.axis.calibration));
     /** An image lane of signed values (a cepstrogram's coefficients) is coloured about zero. */
     const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && lane.axis.of === 'cepstrum' ? 'signed' : options.imagePalette ?? 'grey');
+    /** A lane's axis names, a frequency axis on its place's own scale saying so (#1049). */
     const axisNames = (lane: PictureLane): { x: string; y: string } => {
+        const names = sharedAxisNames(lane);
+        const choice = requests.frequencyScaleChoice();
+        const own = choice === 'log' ? words.axisOwnScaleLog : choice === 'linear' ? words.axisOwnScaleLinear : undefined;
+        if (!own) return names;
+        // Said in the quantity, before its unit ("Frequency (log, this plot) [Hz]"): the name stays "{quantity} [{unit}]",
+        // so fitting it to a short lane (fitAxisTitle, R4) shrinks or shortens it as any other.
+        const owned = (name: string): string => ((parts => (parts ? axisName(parts.quantity + own, parts.unit) : name + own))(axisNameParts(name)));
+        return { x: frequencyAxis(lane, 'x') ? owned(names.x) : names.x, y: frequencyAxis(lane, 'y') ? owned(names.y) : names.y };
+    };
+    const sharedAxisNames = (lane: PictureLane): { x: string; y: string } => {
         if (lane.kind === 'image') return { x: lane.axis.x === 'date' ? words.axisDate : words.axisTime, y: rowsAxisName(words, lane.axis.y) };
         // A time signal: its values in their unit (none where the recording has none), said uncalibrated where the
         // picture's calibration word says so (R4).
@@ -1155,8 +1172,9 @@ export function createFigure(options: FigureOptions): Figure {
             name: nameOf({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) }, lane),
             ...(line.key !== undefined ? { key: line.key } : {}),
         }] as const))),
-        axes: new Map(picture.lanes.map(lane => [lane.id, axisNames(lane).y] as const)),
-        across: new Map(picture.lanes.map(lane => [lane.id, axisNames(lane).x] as const)),
+        // An export's columns are named by what they hold, not by the screen's scale (#1049).
+        axes: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).y] as const)),
+        across: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).x] as const)),
     });
     /** The export's table: per line its places and its answers, two columns each, named as they were when asked. */
     const tableOf = (reply: FigureExportResult | null, asked: string, names: ExportNames): FigureTable => {
@@ -2063,7 +2081,8 @@ export function createFigure(options: FigureOptions): Figure {
                 setView(axis === 'x' ? { x: made, lanes: view.lanes ?? [] } : { x: view.x ?? [null, null], lanes: withEnds(lane.id, axis, made) }, { lane: lane.id, axis });
             },
             // A frequency axis (a spectrum's across, a spectrogram's rows up) of a Figure with a place: its scale, shared
-            // or its place's own (#882). The choice is answers/'s; the Figure draws again when it changes.
+            // or its place's own (#882). The choice is answers/'s; every Figure of the place draws again when the scale changes,
+            // or paints its axis names again when only the choice did (#1049).
             ...(choice !== null && frequencyAxis(lane.lane, axis) ? { scale: { choice, choose: (next: FrequencyScaleChoice) => { openField = null; requests.setFrequencyScaleChoice(next); } } } : {}),
         });
         openField = { lane: lane.id, axis, at: { clientX: event.clientX, clientY: event.clientY }, shown: { min: fieldElement('min')?.value ?? '', max: fieldElement('max')?.value ?? '' } };
@@ -2194,7 +2213,8 @@ export function createFigure(options: FigureOptions): Figure {
     doc.addEventListener('mousedown', onSecondPress, true);
     doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
     // The page's frequency axis setting changed: the same spec on the new axis (answers/ puts the setting in it).
-    const stopScale = requests.onFrequencyScale(() => redraw(false));
+    // Only its place's choice changed (the same scale): the axis names say it, painted again without a new draw (#1049).
+    const stopScale = requests.onFrequencyScale(changed => (changed === false ? paint() : redraw(false)));
     const stopHold = requests.onReadsHeld(nowHeld => {
         // Spec 4: a read on its way when the computations began, or answered while they run, is dropped by answers/
         // (its reply never comes): its place is not "asked already". Once they are over, the pointer's place is read

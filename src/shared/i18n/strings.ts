@@ -586,6 +586,9 @@ export interface UiStrings {
     stepOctave: string;
     stepFrameHint: string;
     axisFrequency: string;
+    /** After a frequency axis's name when its figure has a scale of its own (figure.ts FigureWords, #1049). */
+    axisOwnScaleLog: string;
+    axisOwnScaleLinear: string;
     /** The level axis while uncalibrated; `{label}` is wandas' level reference ("dBFS", "dB re 1 input unit"). */
     axisLevelUncal: string;
     /** The level axis once calibrated; `{label}` is wandas' level reference ("dB SPL re 20 µPa"). */
@@ -1612,6 +1615,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepOctave: '1/3 oct',
         stepFrameHint: 'wandas {op}',
         axisFrequency: 'Frequency [Hz]',
+        axisOwnScaleLog: ' (log, this plot)',
+        axisOwnScaleLinear: ' (linear, this plot)',
         axisLevelUncal: 'Level, uncalibrated [{label}]',
         axisLevelCal: 'Level [{label}]',
         axisDelta: 'Δ = {pair} [dB]',
@@ -2599,6 +2604,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepOctave: '1/3 oct',
         stepFrameHint: 'wandas {op}',
         axisFrequency: '周波数 [Hz]',
+        axisOwnScaleLog: '（対数・この図）',
+        axisOwnScaleLinear: '（リニア・この図）',
         axisLevelUncal: 'レベル 未校正 [{label}]',
         axisLevelCal: 'レベル [{label}]',
         axisDelta: 'Δ = {pair} [dB]',
