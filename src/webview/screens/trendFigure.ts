@@ -164,6 +164,23 @@ export interface TrendLineMark { colour: string; dash: readonly number[] }
 /** How high a Figure of `lanes` lanes `lane` high is. */
 export const trendHeight = (lanes: number, lane: number): number => AROUND + lanes * lane + Math.max(0, lanes - 1) * BETWEEN;
 
+/**
+ * A zoom kept as the same images change what they show (levels ↔ differences from usual): each lane's own range goes
+ * to the lane in the same place (its id is the key it draws); the frequency range stays, the colour range is left
+ * behind where the lane now shows another quantity (dBFS → Δ dB). A lane no longer drawn takes nothing (the figure
+ * service refuses a range of a lane its spec does not hold).
+ */
+export function movedView(view: FigureView, before: FigureSpec, after: FigureSpec): FigureView {
+    if (!view.lanes) return view;
+    const to = new Map(before.lanes.map((lane, at) => [lane.id, after.lanes[at]?.id]));
+    const lanes = view.lanes.flatMap(item => {
+        const lane = to.get(item.lane);
+        if (lane === undefined) return [];
+        return [lane === item.lane ? item : { lane, y: item.y }];
+    });
+    return { ...view, lanes };
+}
+
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
     let figure: Figure | null = null;
     let view: FigureView | null = null;
@@ -207,6 +224,7 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
             // their differences (or back) are the same recordings in the same columns: the zoom stays.
             const places = JSON.stringify([...lanes.map(item => item.id), ...pictures.map(image => image.of)]);
             if (shown && shown.places !== places) view = null;
+            else if (shown && view) view = movedView(view, shown.spec, spec);
             shown = { spec, places, names: new Map([...lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const)), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), marks: new Map<string, { channel: number }>([...lanes.flatMap(item => item.lines.map(line => [line.key, line] as const)), ...pictures.map(image => [image.key, image] as const)]), lanes: new Map([...lanes.map(item => [item.id, deps.laneName(item)] as const), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), width, height };
             figure.show(spec, view);
         },

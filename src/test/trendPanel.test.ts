@@ -8,7 +8,7 @@ import { createTrendPanel, estimateText, farCells, planText, trendNotes, usualTe
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
-import { trendImages, trendLanes, trendSpec, type TrendImage } from '../webview/screens/trendFigure';
+import { movedView, trendImages, trendLanes, trendSpec, type TrendImage } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
 const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
@@ -330,4 +330,18 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     await p.answer({ plan, trend: { ...NO_TREND, rows: 2, lines: [line('A', false, 'a1')], images: [{ ...image, spread: { usualOf: 2, farthest: [] } }] } });
     assert.equal(bands.hidden, true);
     p.trend.dispose();
+});
+
+test('the band switch keeps a zoom the figure service can draw: a band lane\'s frequency range moves to the lane in its place, its colour range of another quantity is left behind (#954)', () => {
+    const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: false, count: 6, spread: { key: 'spread-1', usualOf: 6, farthest: [] } };
+    const lanes = trendLanes([line('A', false, 'a1')]);
+    const before = trendSpec(lanes, trendImages([image])), after = trendSpec(lanes, trendImages([image], 'spread'));
+    const view = { x: [1, 2], lanes: [{ lane: lanes[0].id, y: [-40, -20], colour: [0, 1] }, { lane: 'bands-1', y: [100, 2000], colour: [-60, -20] }, { lane: 'gone', y: [0, 1] }] };
+    const moved = movedView(view, before, after);
+    // Every lane named is one of the new spec's: the figure service refuses any other ("no such lane").
+    assert.deepEqual(moved.lanes?.map(item => item.lane), [lanes[0].id, 'spread-1'], 'Fix: src/webview/screens/trendFigure.ts movedView');
+    assert.deepEqual(moved.lanes?.[1], { lane: 'spread-1', y: [100, 2000] }, 'the frequency range stays; the dBFS colour range is not a Δ\'s');
+    assert.deepEqual(moved.lanes?.[0], view.lanes[0], 'a level lane is untouched');
+    assert.deepEqual(moved.x, [1, 2], 'the time zoom stays');
+    assert.ok(moved.lanes?.every(item => after.lanes.some(lane => lane.id === item.lane)));
 });
