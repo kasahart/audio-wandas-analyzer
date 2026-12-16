@@ -124,11 +124,16 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
         // recording and the other compared slots (1–3).
         const comparedFiles = new Set(comparedKeys(slots).map(fileOfKey));
         const members = baseGroupMembers(deps.pool().filter(row => row.filePath === comparePath || !comparedFiles.has(row.filePath)), comparePath, group, name, channel);
+        // The group's own compared recordings are not in its median: the heading says how many, so "median of 5" of a
+        // group of 6 is not read as one lost.
+        comparedFiles.add(comparePath);
+        const comparedInGroup = new Set(deps.pool().filter(row => comparedFiles.has(row.filePath) && (group === 'none' || groupOf(row, group) === name)).map(row => row.filePath)).size;
         const where = group === 'none' ? strings.dsDistAll : `${deps.groupLabel(group)} ${name || '—'}`;
+        const comparedOut = comparedInGroup ? strings.dsBaseCompared.replace('{n}', String(comparedInGroup)) : '';
         const tail = `${channel ? ` · ${strings.dsCh}${channel}` : ''}${within}`;
         return {
             members: members.paths, fewer: members.fewerPaths, name: `${strings.entryBaseGroup} ${where}${tail}`, channel,
-            heading: (of, count) => `${strings.entryBaseGroup} ${where} · ${setCountText(of, strings, count, channel)}${tail}`,
+            heading: (of, count) => `${strings.entryBaseGroup} ${where} · ${setCountText(of, strings, count, channel)}${comparedOut}${tail}`,
             definition: { kind: 'group', group: { column: group === 'none' ? '' : deps.groupLabel(group), name }, channel, filters: narrowedBy, files: members.paths.map(path => deps.fileName(path)) },
         };
     }

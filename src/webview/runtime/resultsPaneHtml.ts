@@ -32,8 +32,8 @@ export type ResultsPaneStrings = Pick<UiStrings,
 function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPaneStrings): string {
     const state = (bands: SpectrumBandsSetting) => (bands === selected ? ' is-active" aria-pressed="true"' : '" aria-pressed="false"');
     return '<button class="tb-btn' + state(0) + ' data-action="spectrum-fft"' + hintAttr(strings.hintSpectrumFft) + '>FFT</button>'
-        + '<button class="tb-btn' + state(1) + ' data-action="spectrum-octave-1"' + hintAttr(strings.hintSpectrumOctave1) + '>1/1</button>'
-        + '<button class="tb-btn' + state(3) + ' data-action="spectrum-octave-3"' + hintAttr(strings.hintSpectrumOctave3) + '>1/3</button>';
+        + '<button class="tb-btn' + state(1) + ' data-action="spectrum-octave-1"' + hintAttr(strings.hintSpectrumOctave1) + '>1/1 oct</button>'
+        + '<button class="tb-btn' + state(3) + ' data-action="spectrum-octave-3"' + hintAttr(strings.hintSpectrumOctave3) + '>1/3 oct</button>';
 }
 
 /** The sample sets the browser offers, as a choice: the one to start with comes first and is marked. */
