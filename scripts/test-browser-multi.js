@@ -91,7 +91,7 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         await page.locator('[data-action="content-waveform"]').click();
         // One track plays at a time, so a track has no mute of its own.
         assert.equal(await page.locator('[data-action="toggle-mute"]').count(),0);
-        // The offset is in the lane's … menu.
+        // The offset is in the lane's time offset menu.
         await page.locator('.track-row .track-more > summary').first().click();
         await page.locator('[data-action="offset-up"]').first().click();
         assert.match(await page.locator('#offset-val-0').innerText(),/0\.010/);

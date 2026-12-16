@@ -70,6 +70,8 @@ test('track row renders header, controls and the given lanes', () => {
     assert.match(html, /<div class="track-meta">2 ch &nbsp;48 kHz<span class="calibration-badge"[^>]*>[^<]*<\/span><\/div>/u);
     assert.ok(html.indexOf('class="calibration-badge') > html.indexOf('class="track-meta"'));
     assert.ok(html.includes('id="offset-val-2"'));
+    // The offset menu is named in words, not a bare …, so the header says what it moves (#1047).
+    assert.match(html, /<summary class="track-btn"[^>]*>Time offset ▾<\/summary>/u);
     assert.ok(html.includes('<div class="track-channel-lanes"><i>lanes</i></div>'));
     assert.ok(html.includes('aria-label="Track height"'));
     assert.ok(html.includes('data-action="toggle-playback"') && html.includes('data-action="stop-playback"'));
