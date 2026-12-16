@@ -150,6 +150,7 @@ test('no absolute level falls back to a bare "dB" unit anywhere in src (a defaul
     // Where a bare dB is a ratio, not an absolute level: the one line, said here with why (never a whole file).
     const RATIOS: Record<string, string> = {
         "webview/runtime/figureModel.ts: const GAIN_DB = 'dB';": 'a plain gain: one unit over itself, a ratio (R7)',
+        "webview/runtime/trendPanel.ts: const DISTANCE_DB = 'dB';": 'a trend recording\'s distance from usual: the RMS of level differences (dB − dB), a ratio (#954)',
     };
     // A bare 'dB' anywhere (a default, an argument, a value), a reference defaulted to dBFS, or a level in "dB(A)".
     // (A prefix test, `unit.startsWith('dB')`, asks whether a unit is a level; it gives none.)

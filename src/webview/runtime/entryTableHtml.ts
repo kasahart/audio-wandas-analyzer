@@ -102,7 +102,12 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <div class="entry-trend-notes" data-trend-notes></div>
         <div class="entry-trend-empty" data-trend-empty hidden></div>
         <div class="entry-trend-readout"><span class="entry-trend-legend" data-trend-legend></span><span data-plot-readout></span></div>
+        <div class="entry-trend-bands" data-trend-bands hidden>
+            <span class="entry-view-switch" role="group" aria-label="${escapeHtml(strings.trendBandsSwitch)}"><button type="button" data-action="trend-bands-level" aria-pressed="true">${escapeHtml(strings.trendBandsLevel)}</button><button type="button" data-action="trend-bands-spread" aria-pressed="false"${hintAttr(strings.hintTrendBandsSpread)}>${escapeHtml(strings.trendBandsSpread)}</button></span>
+            <span class="entry-trend-usual" data-trend-usual hidden></span>
+        </div>
         <div class="entry-trend-figure" data-trend-figure hidden></div>
+        <div class="entry-trend-far" data-trend-far hidden></div>
     </div>
     <div class="entry-body">
         <div class="entry-main">

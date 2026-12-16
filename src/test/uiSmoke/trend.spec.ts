@@ -127,6 +127,27 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(readout).toContainText('dBFS');
     if (process.env.AWA_TREND_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SHOT });
     await page.mouse.move(0, 0);
+
+    // The band pictures as each recording's difference from the usual (#954): the usual said in words, the lanes
+    // coloured about 0 dB, the five timed recordings listed farthest first; and back to the levels.
+    await page.locator('[data-action="trend-bands-spread"]').click();
+    const usual = page.locator('[data-trend-usual]');
+    await expect(usual, 'Rule: the screen says what the usual is (#954). Fix: src/webview/runtime/trendPanel.ts usualText').toHaveText(STR.trendUsual.replace('{n}', '5'));
+    await expect.poll(async () => (await seen(page)).lanes.slice(2).map(lane => (lane as unknown as { image?: { palette: string } }).image?.palette), { timeout: 30_000, message: 'Fix: src/webview/figure/figure.ts paletteOf — a Δ image is coloured about zero' }).toEqual(['signed', 'signed']);
+    for (const lane of (await seen(page)).lanes.slice(2)) {
+        const image = (lane as unknown as { image: { colour: [number, number]; colourName: string } }).image;
+        expect(image.colour[0], 'the colours are symmetric about 0 dB').toBe(-image.colour[1]);
+        expect(image.colourName, 'Fix: src/webview/figure/figure.ts levelName — a Δ colour bar names what is subtracted').toBe(STR.axisDelta.replace('{pair}', STR.trendSpreadPair));
+    }
+    const rows = page.locator('[data-trend-far] tr[data-trend-far-row]');
+    // Two channels: a list each, of the five timed recordings.
+    await expect(rows).toHaveCount(10);
+    const distances = (await page.locator('[data-trend-far] section').first().locator('td.num').allTextContents()).map(text => Number.parseFloat(text));
+    expect(distances, 'farthest first').toEqual([...distances].sort((a, b) => b - a));
+    if (process.env.AWA_TREND_SPREAD_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SPREAD_SHOT });
+    await page.locator('[data-action="trend-bands-level"]').click();
+    await expect(usual).toBeHidden();
+    await expect(rows).toHaveCount(0);
     const colours = levels.map(lane => lane.lines.map(line => line.colour));
     expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineMark — a channel keeps its colour in every lane').toEqual(colours[1]);
     expect(new Set(colours[0]).size).toBe(2);

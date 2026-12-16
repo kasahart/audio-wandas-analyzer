@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Trend view: the 1/3-octave pictures switch between **Level** and **Difference from usual**. Under the latter each recording's bands are coloured by how far they are from the usual (red louder, blue quieter), the screen says what the usual is (for each band, the median of the recordings shown that have the band) and lists the recordings farthest from it, farthest first, with the band farthest away (distance = root mean square over the bands of the difference) (#954).
 - Trend view: when one recording's 1/3-octave bands differ from the others' (a table built by another definition), the level lines are still drawn and only that channel's band heatmap is left out, said in the notes ("4 whose 1/3-octave bands differ: band picture not drawn"); the whole trend used to fail (#955).
 - Trend view: the 1/3-octave heatmap always draws its bands on a log frequency axis, whatever **Hz log / Hz linear** says, so every band row has the same height; on the linear axis the bands under about 1 kHz were squeezed into a few pixels (#1043).
 - Tiles: while their pictures are on their way, a tile says … instead of standing black (it read as silence), and the range buttons and the colour key keep their place from the start, with … until there are numbers, so the tiles under them no longer jump down when the first pictures come: the colour key starts a line of its own, and the line under it keeps its height before its count (#1039).

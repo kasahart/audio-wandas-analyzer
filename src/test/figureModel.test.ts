@@ -16,6 +16,7 @@ import { ROWS } from './plotContracts';
  */
 const NOT_FIGURE_ROWS: Readonly<Record<string, string>> = {
     'entry-table.count': 'the table head\'s counts of files in the folder and the filters, not a figure\'s n',
+    'trend-far.count': 'how many recordings the trend\'s usual is the median of, said beside the band pictures and over the list of the farthest (trendPanel.ts), not a figure\'s n',
     'time-ruler.axis': 'the name of the time axis the rows share, written by the ruler at its right end (timeRuler.ts, fitted as the Figure fits a name), not a level axis of a figure',
 };
 

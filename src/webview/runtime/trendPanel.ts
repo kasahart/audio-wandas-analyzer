@@ -13,7 +13,8 @@ import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultM
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
-import { createTrendFigure, trendLanes, type TrendImage, type TrendLine } from '../screens/trendFigure';
+import { createTrendFigure, hasSpread, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../screens/trendFigure';
+import { frequencyText, levelText, signedText } from '../shell/numberText';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;
@@ -47,7 +48,7 @@ export interface TrendPanel {
     /** The folder table is narrowed to other files: an open view reads the trend of those (no recording is read). */
     narrowedChanged(): void;
     isOpen(): boolean;
-    inspect(): { state: string; notes: string; empty: string; updating: boolean; figure: FigureInspection | null };
+    inspect(): { state: string; notes: string; empty: string; updating: boolean; bands: TrendBands; usual: string; far: string[][]; figure: FigureInspection | null };
     dispose(): void;
 }
 
@@ -83,6 +84,23 @@ export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent
     return [left, ...examples].filter(Boolean).join('\n');
 }
 
+/** A distance from usual is of level differences (a recording's dB − the usual's dB): a ratio, no reference to name. */
+const DISTANCE_DB = 'dB';
+
+/**
+ * A recording far from the usual as its row of the list writes it (#954): its name, its time, its distance (dB, to a
+ * tenth) and its band farthest away with that band's difference. The numbers are the backend's (summary_trend._spread).
+ */
+export function farCells(far: TrendFar): [string, string, string, string] {
+    return [far.path, far.time, levelText(far.distance, DISTANCE_DB), `${frequencyText(far.band)} ${signedText(far.difference)}`];
+}
+
+/** What the usual is, in the words the screen writes it beside the band pictures (Taro: the user must see what usual is). */
+export function usualText(strings: Pick<UiStrings, 'trendUsual'>, images: readonly TrendImage[]): string {
+    const counts = [...new Set(images.flatMap(image => (image.spread?.key !== undefined ? [image.spread.usualOf] : [])))];
+    return counts.length ? fillTemplate(strings.trendUsual, { n: counts.join(' / ') }) : '';
+}
+
 export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const { document, window, screen, strings } = deps;
     const part = <T extends HTMLElement>(selector: string): T => {
@@ -100,6 +118,56 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const stop = part<HTMLButtonElement>('[data-action="trend-stop"]');
     const readout = box.querySelector<HTMLElement>('[data-plot-readout]');
     const legend = part('[data-trend-legend]');
+    const bandsRow = part('[data-trend-bands]');
+    const usual = part('[data-trend-usual]');
+    const farBox = part('[data-trend-far]');
+    const levelButton = part<HTMLButtonElement>('[data-action="trend-bands-level"]');
+    const spreadButton = part<HTMLButtonElement>('[data-action="trend-bands-spread"]');
+    /** What the band pictures show, and the trend last read (drawn again as the other when the switch is pressed). */
+    let bands: TrendBands = 'level';
+    let last: { lines: readonly TrendLine[]; images: readonly TrendImage[] } | null = null;
+    /** The switch, the usual's definition and the list of the farthest, as `images` and the switch say. */
+    const showSpread = (images: readonly TrendImage[]): void => {
+        const can = hasSpread(images);
+        bandsRow.hidden = !can;
+        const spread = can && bands === 'spread';
+        levelButton.setAttribute('aria-pressed', String(!spread));
+        spreadButton.setAttribute('aria-pressed', String(spread));
+        usual.hidden = !spread;
+        usual.textContent = spread ? usualText(strings, images) : '';
+        farBox.hidden = !spread;
+        farBox.replaceChildren(...(spread ? images : []).flatMap(image => (image.spread?.key !== undefined ? [farTable(image, image.spread, images.length > 1)] : [])));
+    };
+    /** One image's list: its farthest recordings, farthest first. */
+    const farTable = (image: TrendImage, spread: NonNullable<TrendImage['spread']>, named: boolean): HTMLElement => {
+        const section = document.createElement('section');
+        section.dataset.channel = String(image.channel);
+        const title = document.createElement('h4');
+        const how = document.createElement('small');
+        how.textContent = fillTemplate(strings.trendFarHow, { shown: spread.farthest.length, n: spread.usualOf });
+        const name = strings.trendBandsName.replace('{n}', String(image.bands)).replace('{channel}', String(image.channel + 1));
+        title.append(named ? `${strings.trendFarTitle} · ${name}` : strings.trendFarTitle, how);
+        const table = document.createElement('table');
+        const head = document.createElement('tr');
+        for (const words of [strings.trendFarRecording, strings.trendFarTime, strings.trendFarDistance, strings.trendFarBand]) {
+            const cell = document.createElement('th');
+            cell.textContent = words;
+            head.append(cell);
+        }
+        table.append(head, ...spread.farthest.map(far => {
+            const row = document.createElement('tr');
+            row.dataset.trendFarRow = '';
+            farCells(far).forEach((text, at) => {
+                const cell = document.createElement('td');
+                if (at === 2) cell.className = 'num';
+                cell.textContent = text;
+                row.append(cell);
+            });
+            return row;
+        }));
+        section.append(title, table);
+        return section;
+    };
     /** The channels drawn, each named in its colour; nothing where one channel is all there is to tell apart. */
     let legendOf: readonly TrendLine[] = [];
     const showLegend = (lines: readonly TrendLine[]): void => {
@@ -122,12 +190,15 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     };
 
     const figure = createTrendFigure({
-        document, host, ...(readout ? { readout } : {}), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.trendLabel,
+        document, host, ...(readout ? { readout } : {}), answers: deps.figures, words: { ...strings, deltaPair: strings.trendSpreadPair, range: rangePopoverStrings(strings) }, label: strings.trendLabel,
         lineName: line => `L${line.weighting}eq ch${line.channel + 1}`,
         // A channel has its own colour and line in every lane (R5: a recording without a role has its own; here a line is a channel).
         lineMark: line => trendChannelStyle(line.channel),
         laneName: lane => `L${lane.weighting}eq`,
-        imageName: image => strings.trendBandsName.replace('{n}', String(image.bands)).replace('{channel}', String(image.channel + 1)),
+        imageName: (image, shows) => {
+            const name = strings.trendBandsName.replace('{n}', String(image.bands)).replace('{channel}', String(image.channel + 1));
+            return shows === 'spread' ? fillTemplate(strings.trendSpreadName, { name }) : name;
+        },
     });
 
     const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
@@ -156,7 +227,9 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     };
     const width = (): number => Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH);
     const draw = (lines: readonly TrendLine[], images: readonly TrendImage[]): void => {
-        figure.show(lines, images, width(), LANE_PX);
+        last = { lines, images };
+        showSpread(images);
+        figure.show(lines, images, width(), LANE_PX, bands);
         // The Figure's place was hidden until now: the width was the box's, its padding included. Shown, it has its own.
         figure.widen(width());
     };
@@ -256,6 +329,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const onClick = (event: Event): void => {
         const action = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]')?.getAttribute('data-action');
         if (action === 'entry-trend') setOpen(!open);
+        else if ((action === 'trend-bands-level' || action === 'trend-bands-spread') && open) {
+            bands = action === 'trend-bands-spread' ? 'spread' : 'level';
+            if (last) draw(last.lines, last.images);
+        }
         else if (action === 'trend-update' && !updating && !update.disabled) {
             updating = true;
             starting = true;
@@ -283,6 +360,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 reading++;
                 again = null;
                 figure.hide();
+                last = null;
+                showSpread([]);
                 showLegend([]);
                 notes.textContent = '';
                 empty.hidden = true;
@@ -299,7 +378,11 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             figure.repaint();
         },
         isOpen: () => open,
-        inspect: () => ({ state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, figure: figure.inspect() }),
+        inspect: () => ({
+            state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, bands, usual: usual.hidden ? '' : usual.textContent ?? '',
+            far: farBox.hidden ? [] : [...farBox.querySelectorAll('tr[data-trend-far-row]')].map(row => [...row.children].map(cell => cell.textContent ?? '')),
+            figure: figure.inspect(),
+        }),
         dispose() {
             screen.removeEventListener('click', onClick);
             observer?.disconnect();

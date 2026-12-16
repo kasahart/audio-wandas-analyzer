@@ -4,7 +4,7 @@ import { getStrings } from '../shared/i18n/strings';
 import type { SummaryTrendResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
 import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
-import { createTrendPanel, estimateText, planText, trendNotes } from '../webview/runtime/trendPanel';
+import { createTrendPanel, estimateText, farCells, planText, trendNotes, usualText } from '../webview/runtime/trendPanel';
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
@@ -291,4 +291,40 @@ test('another folder opened during a reading, then its table\'s narrowing change
     assert.equal(r.state(), '3 recordings to read (3 new, 0 changed)');
     q.trend.dispose();
     r.trend.dispose();
+});
+
+test('the band pictures switch to each recording\'s difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)', async () => {
+    const far = (path: string, distance: number, band: number, difference: number) => ({ path, time: `${path.slice(2, 10)} 06:00:00`, distance, band, difference });
+    const spread = { key: 'spread-1', usualOf: 6, farthest: [far('m_20260306.wav', 12.04, 1250, 12.3), far('m_20260301.wav', 0.41, 31.5, -0.62)] };
+    const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: false, count: 6, spread };
+    // What a row writes: the backend's numbers, to a tenth of a dB, the band in Hz or kHz.
+    assert.deepEqual(farCells(spread.farthest[0]), ['m_20260306.wav', '20260306 06:00:00', '12.0 dB', '1.25 kHz +12.3 dB'], `${FIX}: farCells`);
+    assert.deepEqual(farCells(spread.farthest[1]).slice(2), ['0.4 dB', '31.5 Hz −0.6 dB']);
+    // Rule (Taro, #954): the screen says what the usual is.
+    assert.equal(usualText(STR, [image]), 'Usual = for each band, the median of the 6 recordings shown (of those that have the band). Red: louder than usual; blue: quieter.');
+    assert.equal(usualText(STR, [{ ...image, spread: { usualOf: 2, farthest: [] } }]), '', 'no differences kept, no usual to say');
+    // As lanes: the same place, the key of the differences under "spread"; an image with none keeps its levels.
+    const plain: TrendImage = { ...image, key: 'bands-2', channel: 1 };
+    delete plain.spread;
+    assert.deepEqual(trendImages([image, plain], 'spread').map(item => [item.key, item.shows]), [['spread-1', 'spread'], ['bands-2', 'level']], 'Fix: src/webview/screens/trendFigure.ts trendImages');
+
+    const p = panel();
+    const bands = p.screen.querySelector<HTMLElement>('[data-trend-bands]')!;
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [image] } });
+    assert.equal(bands.hidden, false, `${FIX}: the switch is shown where a difference is kept`);
+    assert.deepEqual([p.trend.inspect().bands, p.trend.inspect().usual, p.trend.inspect().far], ['level', '', []], 'levels first, nothing listed');
+    p.click('trend-bands-spread');
+    const shown = p.trend.inspect();
+    assert.equal(shown.bands, 'spread');
+    assert.match(shown.usual, /median of the 6 recordings/u);
+    assert.deepEqual(shown.far.map(row => row[0]), ['m_20260306.wav', 'm_20260301.wav']);
+    assert.equal(p.screen.querySelector('[data-action="trend-bands-spread"]')!.getAttribute('aria-pressed'), 'true');
+    p.click('trend-bands-level');
+    assert.deepEqual([p.trend.inspect().bands, p.trend.inspect().far], ['level', []]);
+    // A trend of no kept difference (two recordings) has no switch.
+    p.trend.refresh();
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 2, lines: [line('A', false, 'a1')], images: [{ ...image, spread: { usualOf: 2, farthest: [] } }] } });
+    assert.equal(bands.hidden, true);
+    p.trend.dispose();
 });
