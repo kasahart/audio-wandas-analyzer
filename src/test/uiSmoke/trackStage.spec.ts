@@ -310,7 +310,7 @@ test('a step that cannot run on these recordings says why: ＋ greys a 48 kHz-on
     if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'message.png') });
 });
 
-test('a two-input recipe file opened from the Export menu becomes the step bar\'s chain, its cross-channel step paired with the base', async ({ page }) => {
+test('a two-input recipe file opened from the step bar\'s recipe menu becomes the step bar\'s chain, its cross-channel step paired with the base', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const read = (name: string) => readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', name), 'utf8');
     await openEntry(page, scanned!, { recipe: JSON.parse(read('entry-scan.recipe.json')) });
