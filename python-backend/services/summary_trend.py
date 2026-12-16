@@ -22,7 +22,6 @@ from typing import NotRequired, TypedDict
 import numpy as np
 
 from services.answer_store import STORE
-from services.backend_errors import InputError
 from services.recording_time import time_in_name
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
 from services.summary_rows import listed_rows, resolved_calibration
@@ -92,6 +91,9 @@ class Trend(TypedDict):
     #: Recordings whose stored calibration is for other content, or cannot be applied: drawn as read (uncalibrated).
     sourceChanged: int
     invalid: int
+    #: Recordings of a channel whose recordings hold different 1/3-octave bands: its band image is left out (its
+    #: lines are drawn).
+    bandsDiffer: int
     examples: list[TrendExample]
 
 
@@ -199,6 +201,7 @@ def trend(
         "silent": 0,
         "sourceChanged": 0,
         "invalid": 0,
+        "bandsDiffer": 0,
         "examples": [],
     }
     if not Path(index_path).is_file():
@@ -217,6 +220,9 @@ def trend(
     banded: dict[tuple[int, str, float, str, bool], tuple[list[list[float]], list[float]]] = {}
     answer["rows"] = len(stored)
     counted: dict[str, set[str]] = {name: set() for name in ("failed", "untimed", "silent", "sourceChanged", "invalid")}
+    unbanded: set[tuple[int, str, float, str, bool]] = set()
+    # Per the same, its recordings: a recording of several channels left out is counted once.
+    paths: dict[tuple[int, str, float, str, bool], set[str]] = {}
     answered = {row["path"] for row in stored if row["summary"] is not None and row["status"] == "ok"}
     for row in stored:
         summary = row["summary"]
@@ -245,16 +251,18 @@ def trend(
         for name in weightings:
             by_weighting[name].append(made["leq"][name])
         columns, centres = banded.setdefault(identity, ([], []))
+        paths.setdefault(identity, set()).add(row["path"])
         band = next((item for item in made["bands"] if item["n"] == IMAGE_BANDS), None)
         freqs = band["freqs"] if band is not None else []
         if freqs != centres[: len(freqs)] and centres != freqs[: len(centres)]:
-            raise InputError(
-                f"The summary rows of {row['path']!r} hold other 1/{IMAGE_BANDS}-octave bands than the table's"
-            )
-        if len(freqs) > len(centres):
+            # Rare (a table built by another definition's rows): the lines are still drawn, only the image is left
+            # out, and its recordings are counted.
+            unbanded.add(identity)
+        elif len(freqs) > len(centres):
             centres[:] = freqs
         columns.append(band["db"] if band is not None else [])
 
+    answer["bandsDiffer"] = len(set().union(*(paths[identity] for identity in unbanded)))
     for (channel, unit, ref, label, calibrated), (times, by_weighting, signature) in sorted(groups.items()):
         order = np.argsort(np.asarray(times, dtype=np.float64), kind="stable")
         xs = np.asarray(times, dtype=np.float64)[order]
@@ -277,7 +285,8 @@ def trend(
             signature,
             ordered,
         )
-        image = _band_image(xs, ordered, centres, (unit, ref, label))
+        identity = (channel, unit, ref, label, calibrated)
+        image = None if identity in unbanded else _band_image(xs, ordered, centres, (unit, ref, label))
         if image is not None:
             STORE.put(image_key, image)
         shown: TrendImage = {

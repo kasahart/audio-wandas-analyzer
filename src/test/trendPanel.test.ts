@@ -27,11 +27,12 @@ test('before an update the view says how many recordings it would read, and for 
 
 test('what the trend leaves out is said with its count, and how the first names\' times were read', () => {
     const trend: SummaryTrendResult = {
-        lines: [line('A', false, 'k1'), line('A', true)], images: [], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0,
+        lines: [line('A', false, 'k1'), line('A', true)], images: [], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0, bandsDiffer: 0,
         examples: [{ path: 'a_20260301.wav', time: '2026-03-01 00:00:00' }],
     };
     assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 with a silent channel · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00');
     assert.equal(trendNotes(STR, { ...trend, lines: [], failed: 0, untimed: 0, silent: 0, examples: [] }, 0), '', 'nothing left out: nothing said');
+    assert.equal(trendNotes(STR, { ...trend, lines: [], failed: 0, untimed: 0, silent: 0, bandsDiffer: 4, examples: [] }, 0), '4 whose 1/3-octave bands differ: band picture not drawn', 'a band picture left out is said');
 });
 
 test('a lane is one weighting of one level identity: calibrated and uncalibrated recordings never share an axis, and a line of one recording has no lane', () => {
@@ -85,7 +86,7 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
     const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
     return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
 }
-const NO_TREND = { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, examples: [] };
+const NO_TREND = { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, failure: '' };
 
 test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {

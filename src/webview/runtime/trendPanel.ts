@@ -74,7 +74,7 @@ export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent
     const single = trend.lines.filter(line => line.key === undefined).length;
     const counts: Array<[string, number]> = [
         [strings.trendNoteUntimed, trend.untimed], [strings.trendNoteSilent, trend.silent], [strings.trendNoteFailed, trend.failed], [strings.trendNoteSourceChanged, trend.sourceChanged],
-        [strings.trendNoteInvalid, trend.invalid], [strings.trendNoteSingle, single], [strings.trendNoteAbsent, absent],
+        [strings.trendNoteInvalid, trend.invalid], [strings.trendNoteBandsDiffer, trend.bandsDiffer], [strings.trendNoteSingle, single], [strings.trendNoteAbsent, absent],
     ];
     // First, and at 0 too: what is drawn is not the whole folder.
     const only = narrowed === null ? [] : [fillTemplate(strings.trendNoteNarrowed, { n: narrowed })];
