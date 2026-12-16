@@ -85,6 +85,12 @@ function frequencyAxis(lane: PictureLane, axis: 'x' | 'y' | 'colour'): boolean {
  */
 export interface FigureWords extends LineAxisWords {
     axisFrequency: string;
+    /**
+     * Said after a frequency axis's name when its Figure's place has a scale of its own (#882), so the axis does not
+     * read as the toolbar's shared Hz log / Hz linear (#1049). Without them nothing is said.
+     */
+    axisOwnScaleLog?: string;
+    axisOwnScaleLinear?: string;
     /** An image lane's and a band lane's axis across (a spectrogram's and a time signal's time). */
     axisTime: string;
     /** A band lane of a trigger's events: the time from their trigger. */
@@ -1007,7 +1013,15 @@ export function createFigure(options: FigureOptions): Figure {
     const levelName = (lane: PictureLane): string => (lane.kind === 'image' && lane.axis.quantity !== 'level' ? colourAxisName(words, lane.axis) : levelAxisName(words, lane.axis.referenceLabel, lane.axis.calibration));
     /** An image lane of signed values (a cepstrogram's coefficients) is coloured about zero. */
     const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && lane.axis.of === 'cepstrum' ? 'signed' : options.imagePalette ?? 'grey');
+    /** A lane's axis names, a frequency axis on its place's own scale saying so (#1049). */
     const axisNames = (lane: PictureLane): { x: string; y: string } => {
+        const names = sharedAxisNames(lane);
+        const choice = requests.frequencyScaleChoice();
+        const own = choice === 'log' ? words.axisOwnScaleLog : choice === 'linear' ? words.axisOwnScaleLinear : undefined;
+        if (!own) return names;
+        return { x: frequencyAxis(lane, 'x') ? names.x + own : names.x, y: frequencyAxis(lane, 'y') ? names.y + own : names.y };
+    };
+    const sharedAxisNames = (lane: PictureLane): { x: string; y: string } => {
         if (lane.kind === 'image') return { x: lane.axis.x === 'date' ? words.axisDate : words.axisTime, y: rowsAxisName(words, lane.axis.y) };
         // A time signal: its values in their unit (none where the recording has none), said uncalibrated where the
         // picture's calibration word says so (R4).
@@ -1155,8 +1169,9 @@ export function createFigure(options: FigureOptions): Figure {
             name: nameOf({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) }, lane),
             ...(line.key !== undefined ? { key: line.key } : {}),
         }] as const))),
-        axes: new Map(picture.lanes.map(lane => [lane.id, axisNames(lane).y] as const)),
-        across: new Map(picture.lanes.map(lane => [lane.id, axisNames(lane).x] as const)),
+        // An export's columns are named by what they hold, not by the screen's scale (#1049).
+        axes: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).y] as const)),
+        across: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).x] as const)),
     });
     /** The export's table: per line its places and its answers, two columns each, named as they were when asked. */
     const tableOf = (reply: FigureExportResult | null, asked: string, names: ExportNames): FigureTable => {
