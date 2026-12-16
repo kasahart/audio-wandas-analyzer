@@ -122,32 +122,37 @@ def test_a_recording_of_other_bands_leaves_out_only_the_image_and_is_counted(tmp
     import json
     import sqlite3
 
+    # Two channels a recording: a recording left out of both channels' images is counted once.
     names = [f"m_202603{day:02d}_060000.wav" for day in range(1, 5)]
+    tone = np.random.default_rng(1).uniform(-1.0, 1.0, size=8000)
     for name in names:
-        _write(tmp_path / name)
+        sf.write(tmp_path / name, np.stack([0.5 * tone, 0.1 * tone], axis=1), 8000, subtype="PCM_16")
     index_path = _table(tmp_path, *names)
-    # A row of another definition's bands (the table normally never holds one): every 1/3-octave centre moved.
+    # Rows of another definition's bands (the table normally never holds one): every 1/3-octave centre moved.
     db = sqlite3.connect(index_path)
-    (stored,) = db.execute("SELECT summary FROM rows WHERE path = ?", (names[2],)).fetchone()
-    summary = json.loads(stored)
-    for band in summary["bands"]:
-        if band["n"] == 3:
-            band["freqs"] = [freq * 1.01 for freq in band["freqs"]]
-    db.execute("UPDATE rows SET summary = ? WHERE path = ?", (json.dumps(summary), names[2]))
+    for channel, stored in db.execute("SELECT channel, summary FROM rows WHERE path = ?", (names[2],)).fetchall():
+        summary = json.loads(stored)
+        for band in summary["bands"]:
+            if band["n"] == 3:
+                band["freqs"] = [freq * 1.01 for freq in band["freqs"]]
+        db.execute(
+            "UPDATE rows SET summary = ? WHERE path = ? AND channel = ?", (json.dumps(summary), names[2], channel)
+        )
     db.commit()
     db.close()
 
     made = trend(index_path, {})
 
-    # The lines are drawn from every recording; the channel's image is left out and its recordings are counted.
-    assert [line["count"] for line in made["lines"]] == [4, 4]
+    # The lines are drawn from every recording; each channel's image is left out and its recordings are counted.
+    assert [(line["channel"], line["count"]) for line in made["lines"]] == [(0, 4), (0, 4), (1, 4), (1, 4)]
     assert all("key" in line for line in made["lines"])
-    assert [("key" in image, image["count"]) for image in made["images"]] == [(False, 4)]
+    assert [("key" in image, image["count"]) for image in made["images"]] == [(False, 4), (False, 4)]
     assert made["bandsDiffer"] == 4
     assert first_violation(DEFINITIONS["SummaryTrendResult"], made) is None
-    # Without the odd row the image is drawn and nothing is counted.
+    # Without the odd recording the images are drawn and nothing is counted.
     others = trend(index_path, {}, files=[*names[:2], names[3]])
-    assert (others["bandsDiffer"], [("key" in image, image["count"]) for image in others["images"]]) == (0, [(True, 3)])
+    assert others["bandsDiffer"] == 0
+    assert [("key" in image, image["count"]) for image in others["images"]] == [(True, 3), (True, 3)]
 
 
 def test_before_the_first_update_there_is_no_line_and_no_table_is_made(tmp_path: Path) -> None:

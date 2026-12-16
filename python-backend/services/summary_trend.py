@@ -221,6 +221,8 @@ def trend(
     answer["rows"] = len(stored)
     counted: dict[str, set[str]] = {name: set() for name in ("failed", "untimed", "silent", "sourceChanged", "invalid")}
     unbanded: set[tuple[int, str, float, str, bool]] = set()
+    # Per the same, its recordings: a recording of several channels left out is counted once.
+    paths: dict[tuple[int, str, float, str, bool], set[str]] = {}
     answered = {row["path"] for row in stored if row["summary"] is not None and row["status"] == "ok"}
     for row in stored:
         summary = row["summary"]
@@ -249,6 +251,7 @@ def trend(
         for name in weightings:
             by_weighting[name].append(made["leq"][name])
         columns, centres = banded.setdefault(identity, ([], []))
+        paths.setdefault(identity, set()).add(row["path"])
         band = next((item for item in made["bands"] if item["n"] == IMAGE_BANDS), None)
         freqs = band["freqs"] if band is not None else []
         if freqs != centres[: len(freqs)] and centres != freqs[: len(centres)]:
@@ -259,6 +262,7 @@ def trend(
             centres[:] = freqs
         columns.append(band["db"] if band is not None else [])
 
+    answer["bandsDiffer"] = len(set().union(*(paths[identity] for identity in unbanded)))
     for (channel, unit, ref, label, calibrated), (times, by_weighting, signature) in sorted(groups.items()):
         order = np.argsort(np.asarray(times, dtype=np.float64), kind="stable")
         xs = np.asarray(times, dtype=np.float64)[order]
@@ -283,8 +287,6 @@ def trend(
         )
         identity = (channel, unit, ref, label, calibrated)
         image = None if identity in unbanded else _band_image(xs, ordered, centres, (unit, ref, label))
-        if identity in unbanded:
-            answer["bandsDiffer"] += int(xs.size)
         if image is not None:
             STORE.put(image_key, image)
         shown: TrendImage = {
