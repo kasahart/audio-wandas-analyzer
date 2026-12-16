@@ -515,6 +515,31 @@ def test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_
         ask("figure-release", figureId="summary-trend-spread")
 
 
+def test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands(tmp_path: Path) -> None:
+    """Rule: a band's usual is the median of the recordings that have that band (docs/display-rules.md: 推移の
+    「ふだんとの差」), so an 8 kHz recording among 32 kHz ones does not leave every recording without a difference
+    above 4 kHz. Fix: services/summary_trend.py _spread (combine_ops.median_of_present)."""
+    rng = np.random.default_rng(3)
+    names = [f"m_202603{day:02d}_060000.wav" for day in range(1, 8)]
+    for at, name in enumerate(names):
+        rate = 8000 if at == 0 else 32000
+        # Half the amplitude over a quarter of the bandwidth: the same level per band as the 32 kHz recordings.
+        signal = (0.0625 if rate == 8000 else 0.125) * rng.uniform(-1.0, 1.0, size=rate)
+        if at == 5:  # the 6th day has a 12 kHz tone above the 8 kHz recording's Nyquist frequency
+            signal = signal + 0.5 * np.sin(2 * np.pi * 12000 * np.arange(rate) / rate)
+        sf.write(tmp_path / name, signal[:, None], rate, subtype="PCM_16")
+
+    (image,) = trend(_table(tmp_path, *names), {})["images"]
+    kept = StoreAnswers().answer(image["key"])
+    differences = StoreAnswers().answer(image["spread"]["key"])
+    assert kept is not None and differences is not None
+    high = int(np.argmin(np.abs(kept.ys - 12500.0)))
+    assert np.isnan(kept.values[high, 0]), "the 8 kHz recording has no 12.5 kHz band"
+    assert np.isfinite(differences.values[high, 1:]).all(), "the others lost their 12.5 kHz difference"
+    far = image["spread"]["farthest"]
+    assert far[0]["path"] == names[5] and far[0]["band"] == pytest.approx(float(kept.ys[high]))
+
+
 def test_a_spread_needs_three_recordings_and_reads_as_the_schema_says(tmp_path: Path) -> None:
     names = [f"m_202603{day:02d}_060000.wav" for day in (1, 2)]
     for name in names:

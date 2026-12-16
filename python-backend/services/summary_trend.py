@@ -23,7 +23,7 @@ from typing import NotRequired, TypedDict
 import numpy as np
 
 from services.answer_store import STORE
-from services.combine_ops import delta_rms, level_delta, median
+from services.combine_ops import delta_rms, level_delta, median_of_present
 from services.recording_time import time_in_name
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
 from services.summary_rows import listed_rows, resolved_calibration
@@ -230,7 +230,8 @@ def _spread(image: ImageData, times: np.ndarray, paths: list[str], image_key: st
     recorded = np.flatnonzero(recording_columns(times, width)[2]).tolist()
     # The recordings' band levels, one row each (a band a recording lacks, above its Nyquist frequency, is NaN).
     rows = [image.values[:, column] for column in recorded]
-    usual = median(rows)
+    # The usual of a band: the median of the recordings that have it (at least SPREAD_MIN of them).
+    usual = median_of_present(rows, SPREAD_MIN)
     differences = np.full_like(image.values, np.nan)
     farthest: list[TrendFar] = []
     for at, (column, row) in enumerate(zip(recorded, rows, strict=True)):

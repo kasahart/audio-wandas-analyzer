@@ -10,6 +10,8 @@ The rules are 第 1 節「答えを作る順序」 of the design:
   the mean of the two middle values; one recording is its own values (no median is taken);
 - the quartiles are linear (position = (count − 1) × p), none for fewer than three recordings, none where any lacks;
 - a level Δ is the difference of the dB values, compare − base (never a Frame subtraction, which is of amplitudes);
+- a trend's usual is the median per point over the recordings that have a value there, none where fewer than three
+  have one (``median_of_present``): a recording that lacks a band does not take that band's usual from the others;
 - how far one recording is from another over many points (a trend's recording from the usual) is the root mean
   square of their level Δ over the points that have one (``delta_rms``);
 - a Δ of plain values (an RMS over time, a coherence, a cepstrum, a correlation) is compare − base of the values;
@@ -55,6 +57,21 @@ def median(rows: Sequence[np.ndarray]) -> np.ndarray:
         warnings.simplefilter("ignore", RuntimeWarning)
         out = np.median(stacked, axis=0)
     out[np.isnan(stacked).any(axis=0)] = np.nan
+    return out
+
+
+def median_of_present(rows: Sequence[np.ndarray], least: int) -> np.ndarray:
+    """The recordings' point-by-point median over the recordings that have a value there, float64: NaN where fewer
+    than ``least`` have one. A trend's usual (#954): a recording of a lower sample rate lacks the bands above its
+    Nyquist frequency and must not take the usual of those bands from every other recording."""
+    if not rows:
+        raise ValueError("a median of no recordings")
+    stacked = np.stack([np.asarray(row, dtype=np.float64) for row in rows])
+    present = np.isfinite(stacked)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        out = np.nanmedian(np.where(present, stacked, np.nan), axis=0)
+    out[present.sum(axis=0) < least] = np.nan
     return out
 
 

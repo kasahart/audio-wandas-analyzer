@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from services.combine_ops import delta_rms, difference, level_delta, median
+from services.combine_ops import delta_rms, difference, level_delta, median, median_of_present
 
 STEP = 2.0**-24
 
@@ -35,3 +35,10 @@ def test_delta_rms_is_the_root_mean_square_over_the_points_that_have_a_delta() -
     assert delta_rms(np.array([3.0, -4.0, np.nan])) == pytest.approx(np.sqrt((9 + 16) / 2))
     assert delta_rms(np.array([12.0, 12.0, 12.0])) == 12.0
     assert np.isnan(delta_rms(np.array([np.nan, np.nan])))
+
+
+def test_median_of_present_takes_each_point_of_the_recordings_that_have_it() -> None:
+    nan = np.nan
+    rows = [np.array([1.0, nan, 5.0]), np.array([2.0, 4.0, nan]), np.array([3.0, 6.0, nan]), np.array([9.0, 8.0, 7.0])]
+    out = median_of_present(rows, 3)
+    assert out[0] == 2.5 and out[1] == 6.0 and np.isnan(out[2])  # the last point: two recordings, fewer than three
