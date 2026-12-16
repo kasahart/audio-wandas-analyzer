@@ -626,7 +626,7 @@ class FigureService:
         together only recordings on one axis against one reference: one against another is left out, with why).
         A lane on a value axis of its own (the spec's ``axis``: a trend's lane a channel) is matched apart, so it
         may be of another unit and reference: it shows the same part, and shares its colour range with the images
-        of its own unit and reference only.
+        of its own quantity, unit and reference only.
         A lane whose scale is shared with other figures' images (``scaleWith``) takes their whole extents into its
         colour range too: those of its own quantity, unit and reference that keep one."""
         shown: dict[str, tuple[LaneSpec, ImageAnswer]] = {}
@@ -709,9 +709,14 @@ class FigureService:
                     image_colour(
                         a.quantity,
                         # (A lane on an axis of its own may be of another unit and reference than its neighbours:
-                        # a colour range is shared only by the images of one.)
+                        # a colour range is shared only by the images of one, and of one quantity: a trend's
+                        # differences from usual beside another channel's levels share none with them.)
                         [
-                            *(extents[other] for other, (_, b) in shown.items() if b.identity == a.identity),
+                            *(
+                                extents[other]
+                                for other, (_, b) in shown.items()
+                                if (b.quantity, b.identity) == (a.quantity, a.identity)
+                            ),
                             *linked[lane_id],
                         ],
                         colours[lane_id] if specified else nothing,

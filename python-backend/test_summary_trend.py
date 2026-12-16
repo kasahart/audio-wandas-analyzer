@@ -511,6 +511,29 @@ def test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_
         assert (lane["axis"]["quantity"], lane["axis"]["x"], "of" in lane["axis"]) == ("delta", "date", False)
         low, high = lane["range"]["colour"]
         assert low == -high and high >= 12
+
+        # Rule: a colour range is shared only by images of one quantity (docs/display-rules.md R9). Beside another
+        # channel's levels (a channel of too few recordings for a usual), the differences change none of its colours.
+        # Fix: python-backend/figures/service.py _image_plans pools extents by quantity and identity.
+        level = image["key"]
+        alone = {"id": "levels", "kind": "image", "axis": "own", "lines": [{"id": level, "of": {"key": level}}]}
+        keys = [{"key": level, "state": "usable", "version": level}, {"key": key, "state": "usable", "version": key}]
+        ranges = []
+        for requested, shown in enumerate(([alone], [alone, *lanes]), 2):
+            drawn = ask(
+                "figure-draw",
+                figureId="summary-trend-spread",
+                generation=requested,
+                requestNumber=requested,
+                spec={"lanes": shown, "keys": keys},
+                width=900,
+                height=400,
+                view=None,
+                selection=None,
+            )
+            assert drawn["status"] == "picture", drawn
+            ranges.append(drawn["lanes"][0]["range"]["colour"])
+        assert ranges[0] == ranges[1]
     finally:
         ask("figure-release", figureId="summary-trend-spread")
 
