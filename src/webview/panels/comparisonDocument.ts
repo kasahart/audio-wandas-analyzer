@@ -266,12 +266,21 @@ export function renderComparisonStyles(): string {
         .entry-view-switch > button { white-space: nowrap; }
         /* The tiles' readout keeps its room while the pointer is off the tiles: the row wraps once, not at each hover. */
         .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
+        /* The key starts a line of its own (the break before it), the readout beside it, and the
+           range buttons hold room for their numbers: before, the key went to the next line only once the numbers came, and
+           the tiles under it moved down (#1039). */
+        .entry-tiles-break { flex-basis: 100%; height: 0; }
+        .entry-view-row:not(:has(> [data-tiles-key]:not([hidden]))) > .entry-tiles-break { display: none; }
+        button.entry-tiles-range[data-axis="x"] { min-width: 8em; }
+        button.entry-tiles-range[data-axis="y"] { min-width: 12em; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
         .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
         button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
         button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--line); color: var(--text); }
         .entry-tiles-ranges { display: inline-flex; gap: 4px; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+        /* Waiting, as tall as the key's buttons that take its place. */
+        .entry-tiles-key-item[data-tiles-key-waiting] { min-height: 28px; padding: 0 5px; }
         .entry-tiles-key-end { font-variant-numeric: tabular-nums; }
         /* The tiles' palette (figure/imageLane.ts, viridis), low to high. */
         .entry-tiles-key-bar { width: 72px; height: 8px; border-radius: 2px; background: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725); }
@@ -288,6 +297,8 @@ export function renderComparisonStyles(): string {
         .entry-tiles-make { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 10px; font-size: 11px; color: var(--muted); }
         .entry-tiles-make[hidden], .entry-tiles-make [hidden] { display: none; }
         .entry-tiles-make-state { min-width: 0; overflow-wrap: anywhere; }
+        /* Before the count is known the line keeps its height ("…"), so the tiles do not move down when it comes (#1039). */
+        .entry-tiles-make-state:empty::before { content: "…"; }
         .entry-tiles-large { flex: none; border-top: 1px solid var(--line); padding: 4px 10px 8px; max-height: 60%; overflow-y: auto; }
         .entry-tiles-large[hidden] { display: none; }
         .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }

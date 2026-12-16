@@ -377,7 +377,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         }
     }
     /** The tiles on screen: each its element and, once its picture is kept, its Figure. */
-    const shown = new Map<string, { row: TileRow; index: number; at: string; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean }>();
+    const shown = new Map<string, { row: TileRow; index: number; at: string; element: HTMLElement; figure: TileFigure | null; picture: string | null; lost: boolean; painted: boolean; failed: boolean }>();
     /** The colour ranges written above the tiles: one for each level the tiles on screen are in. */
     let colours: Array<{ name: string; low: string; high: string; level: string }> = [];
     /** How recordings of other lengths lie in time, and the ranges typed for all tiles (time, frequency, colour). */
@@ -500,11 +500,20 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** The step two ends are written at: `coarsest`, or finer for a narrow range, so its two ends stay two (R7). */
     const endsStep = (ends: readonly [number, number], coarsest: number): number => Math.min(coarsest, 10 ** Math.floor(Math.log10(Math.max(Math.abs(ends[1] - ends[0]), 1e-9) / 100)));
     /** Writes the time and frequency ranges every tile is drawn over, as buttons that open their range fields. */
+    /** A tile on screen still waits for its picture (it says "…"): none does once each is drawn or says why it is not. */
+    const awaited = (): boolean => [...shown.values()].some(tile => tile.element.querySelector('[data-tile-note]')?.textContent === strings.tileWaiting);
+
     const writeRanges = (): void => {
         if (!rangeBox) return;
         const ranges = open ? drawnRanges() : null;
-        rangeBox.hidden = !ranges;
-        if (!ranges) return;
+        // Open, the ranges keep their place while the first pictures are on their way ("…"), so the tiles under them
+        // do not move down when they come; with none to come (no row, none with a picture) there are none to say.
+        rangeBox.hidden = !open || (!ranges && !awaited());
+        for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) button.disabled = !ranges;
+        if (!ranges) {
+            for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) if (button.textContent !== strings.tileWaiting) button.textContent = strings.tileWaiting;
+            return;
+        }
         const fill = (text: string, ends: [number, number]): string => text.replace(/\{(low|high)\}/g, (_, end: string) => stepText(end === 'low' ? ends[0] : ends[1], endsStep(ends, 0.01)));
         for (const button of rangeBox.querySelectorAll<HTMLButtonElement>('[data-axis]')) {
             // Each over its own length, no time is the screen's: the button says so (not the first tile's length).
@@ -619,7 +628,25 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             }
         }
         const next = [...found.values()];
-        if (JSON.stringify(next) === JSON.stringify(colours)) return;
+        if (colourKey) {
+            // Open with no picture drawn yet: the key keeps its place, its bar with "…", as the ranges do.
+            const waiting = open && !next.length && awaited();
+            if (waiting && !colourKey.querySelector('[data-tiles-key-waiting]')) {
+                const item = document.createElement('span');
+                item.className = 'entry-tiles-key-item';
+                item.dataset.tilesKeyWaiting = '';
+                const bar = document.createElement('span');
+                bar.className = 'entry-tiles-key-bar';
+                const end = document.createElement('span');
+                end.className = 'entry-tiles-key-end';
+                end.textContent = strings.tileWaiting;
+                item.append(bar, end);
+                colourKey.replaceChildren(item);
+            }
+            colourKey.hidden = !open || (!waiting && !next.length);
+            if (waiting) { colours = next; return; }
+        }
+        if (JSON.stringify(next) === JSON.stringify(colours) && !colourKey?.querySelector('[data-tiles-key-waiting]')) return;
         colours = next;
         if (!colourKey) return;
         colourKey.replaceChildren(...colours.map(said => {
@@ -636,7 +663,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             item.append(part('entry-tiles-key-end', said.low), part('entry-tiles-key-bar', ''), part('entry-tiles-key-end', said.high), part('entry-tiles-key-name', said.name));
             return item;
         }));
-        colourKey.hidden = colours.length === 0;
+        colourKey.hidden = !open || !colours.length;
     };
 
     /**
@@ -649,6 +676,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (!tile) return;
         tile.figure?.dispose();
         tile.figure = null;
+        tile.painted = false;
+        tile.failed = false;
         // Let go a second time (the store has no room for it): the tile says so, and is not asked for in a circle.
         if (tile.lost) { tile.picture = 'lost'; draw(); return; }
         tile.lost = true;
@@ -673,6 +702,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 tile.figure?.dispose();
                 tile.figure = null;
                 tile.picture = null;
+                tile.painted = false;
+                tile.failed = false;
                 note(tile.element, kept.state(key) === 'failed' ? kept.reason(key) ?? strings.tileNoPicture : strings.tileWaiting);
                 continue;
             }
@@ -680,11 +711,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 tile.figure?.dispose();
                 tile.figure = null;
                 tile.picture = null;
+                tile.painted = false;
+                tile.failed = false;
                 note(tile.element, value.noLevels === 'too-short' ? strings.tileTooShort : strings.tileNoPicture);
                 continue;
             }
             if (tile.lost && !tile.figure && tile.picture === 'lost') { note(tile.element, strings.tileNoPicture); continue; }
-            note(tile.element, '');
+            // A tile's first picture on its way: its frame and "…" stay until it is drawn (black alone read as silence),
+            // through every pass of this loop before that (its figure is made at once, its bitmap comes later).
+            note(tile.element, tile.failed ? strings.tileNoPicture : tile.painted ? '' : strings.tileWaiting);
             const drawing = `${value.image}\n${sharedKey}`;
             if (tile.figure && tile.picture === drawing) continue;
             const host = tile.element.querySelector<HTMLElement>('[data-tile-figure]');
@@ -695,7 +730,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 document, host, answers: deps.figures, words, label: tile.row.name, size: { ...layout.size, axis: place.axis }, ...(readout ? { readout } : {}),
                 // Drawn from its kept picture: a picture let go later is asked for again (the one retry is for a
                 // picture that is let go again before it was ever drawn).
-                drawn: keptDrawn => { if (keptDrawn) { const now = shown.get(tileKey); if (now) now.lost = false; } writeColours(); },
+                drawn: keptDrawn => { const now = shown.get(tileKey); if (now && keptDrawn) { note(now.element, ''); now.painted = true; now.failed = false; now.lost = false; } writeColours(); },
+                // No picture comes (failed, too large, busy): the tile says so, and nothing waits for it.
+                failed: () => { const now = shown.get(tileKey); if (now) { now.failed = true; note(now.element, strings.tileNoPicture); } writeColours(); },
                 lost: () => lostPicture(tileKey),
                 viewed: (view, typedAxis) => { const now = shown.get(tileKey); viewed(view, now ? tileLevel(now.row) : null, typedAxis, now ? kept.value(of(now.row)) : undefined); },
             });
@@ -985,7 +1022,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (shown.has(key)) continue;
             const made = element(row, index);
             inner.append(made);
-            shown.set(key, { row, index, at: at(index), element: made, figure: null, picture: null, lost: false });
+            shown.set(key, { row, index, at: at(index), element: made, figure: null, picture: null, lost: false, painted: false, failed: false });
         }
         // The headings of the groups on screen: a group's name and how many tiles it has.
         for (const old of inner.querySelectorAll('.entry-tile-head')) old.remove();
