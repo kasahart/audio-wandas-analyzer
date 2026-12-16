@@ -249,8 +249,9 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         // Shown only once the file changed on disk after it was analysed (the runtime unhides it): its one way on.
         + '    <button class="track-btn" data-action="reanalyze-changed" data-track-id="' + trackId + '"' + hintAttr(strings.reanalyzeChangedHint) + ' hidden>' + escapeHtml(strings.reanalyzeChanged) + '</button>'
         + (spec.referenceButtonHtml ? '    ' + spec.referenceButtonHtml : '')
-        // The time offset: its steps live in the track's … menu; the value shows only while the track is shifted.
-        + '    <details class="track-more"><summary class="track-btn"' + hintAttr(strings.trackMoreHint) + ' aria-label="' + escapeHtml(strings.trackMoreHint) + '">…</summary><div class="track-more-menu">'
+        // The time offset: its steps live in the track's menu, named in words (a bare … said nothing of time); the
+        // value shows only while the track is shifted.
+        + '    <details class="track-more"><summary class="track-btn"' + hintAttr(strings.trackMoreHint) + ' aria-label="' + escapeHtml(strings.trackMoreHint) + '">' + escapeHtml(strings.trackMoreHint) + ' ▾</summary><div class="track-more-menu">'
         + '      <button class="track-btn" data-action="offset-up" data-track-id="' + trackId + '"' + hintAttr(strings.hintOffsetUp) + ' aria-label="' + escapeHtml(strings.ariaOffsetUp) + '">▲ ' + escapeHtml(strings.offsetStepUp) + '</button>'
         + '      <button class="track-btn" data-action="offset-down" data-track-id="' + trackId + '"' + hintAttr(strings.hintOffsetDown) + ' aria-label="' + escapeHtml(strings.ariaOffsetDown) + '">▼ ' + escapeHtml(strings.offsetStepDown) + '</button>'
         + '      <button class="track-btn" data-action="offset-edit" data-track-id="' + trackId + '"' + hintAttr(strings.offsetEdit) + '>' + escapeHtml(strings.offsetEdit) + '</button>'

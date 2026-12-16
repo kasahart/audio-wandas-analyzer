@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './canvasAudit';
+import { expect, settled, test, type Page } from './canvasAudit';
 import { buildExtensionHostPathManyTracksHtml, buildExtensionHostPathUiSmokeHtml, buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 
@@ -40,6 +40,28 @@ test('analysis window band follows the cursor on the waveform only and the heade
         const middle = columns.length / 2;
         return lit.length > 0 && Math.min(...lit) < middle && Math.max(...lit) > middle && lit.every((x) => Math.abs(x - middle) < columns.length / 4);
     }).toBe(true);
+});
+
+test('the analysis window band folds with the cursor spectrum panel and comes back with it', async ({ page }) => {
+    // The band is the window of the spectrum below: with that panel folded it marks nothing (#1047).
+    await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#spectrum-cursor-time')).toHaveText(/(window|解析窓) hann/);
+    await drawnRow(page, 0, 0, true);
+    await expect.poll(async () => (await bandColumns(page, ROW_WAVE)).filter((count) => count > 0).length > 3).toBe(true);
+    const toggle = page.locator('#spectrum-section-header [data-action="toggle-spectrum-panel"]');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // The cursor's line (a column or two) may share the band's colour; the band spans many columns.
+    const bandWide = async (): Promise<boolean> => (await bandColumns(page, ROW_WAVE)).filter((count) => count > 0).length > 3;
+    await expect.poll(bandWide).toBe(false);
+    // A cursor moved while folded draws no band either.
+    const at = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.5);
+    await page.mouse.click(at.x, at.y);
+    await settled(page);
+    expect(await bandWide()).toBe(false);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(bandWide).toBe(true);
 });
 
 test('the spectrogram lane does not repeat the analysis window band', async ({ page }) => {
