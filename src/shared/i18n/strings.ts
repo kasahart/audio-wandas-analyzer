@@ -867,6 +867,7 @@ export interface UiStrings {
     trendNoteFailed: string;
     trendNoteSourceChanged: string;
     trendNoteInvalid: string;
+    trendNoteBandsDiffer: string;
     trendNoteSingle: string;
     trendNoteAbsent: string;
     trendExample: string;
@@ -1861,6 +1862,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteFailed: '{n} failed',
         trendNoteSourceChanged: '{n} with a calibration of other content',
         trendNoteInvalid: '{n} with a calibration that cannot be applied',
+        trendNoteBandsDiffer: '{n} whose 1/3-octave bands differ: band picture not drawn',
         trendNoteSingle: '{n} lines of one recording not drawn',
         trendNoteAbsent: '{n} files not found',
         trendExample: 'Time read from the name: {name} → {time}',
@@ -2846,6 +2848,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteFailed: '失敗 {n} 件',
         trendNoteSourceChanged: '校正が別の音のもの {n} 件',
         trendNoteInvalid: '校正を使えない {n} 件',
+        trendNoteBandsDiffer: '1/3 オクターブの帯がそろわない {n} 件 (帯の図は描いていません)',
         trendNoteSingle: '録音 1 件だけの線 {n} 本は描いていません',
         trendNoteAbsent: '見つからないファイル {n} 件',
         trendExample: '名前から読んだ時刻: {name} → {time}',

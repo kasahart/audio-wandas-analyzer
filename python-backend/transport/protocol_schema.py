@@ -1645,10 +1645,23 @@ DEFINITIONS: dict[str, Schema] = {
     # recording at the time its file name says; ``key`` is absent when the line could not be kept. Counted and not
     # on a line: ``failed`` rows, recordings whose name says no time (``untimed``) and ``silent`` ones.
     # ``sourceChanged`` and ``invalid`` count recordings drawn as read because their stored calibration is for other
-    # content or cannot be applied. ``examples`` shows how the first names were read. The request is summary-rows'.
+    # content or cannot be applied. ``bandsDiffer`` counts the recordings of channels whose band image is left out
+    # because their recordings hold different 1/3-octave bands (their lines are drawn). ``examples`` shows how the
+    # first names were read. The request is summary-rows'.
     "SummaryTrendResult": {
         "type": "object",
-        "required": ["lines", "images", "rows", "failed", "untimed", "silent", "sourceChanged", "invalid", "examples"],
+        "required": [
+            "lines",
+            "images",
+            "rows",
+            "failed",
+            "untimed",
+            "silent",
+            "sourceChanged",
+            "invalid",
+            "bandsDiffer",
+            "examples",
+        ],
         "properties": {
             # A channel's recordings' 1/``bands``-octave band levels over time, kept as an image for a figure: a
             # column a recording. ``key`` is absent where there is none to draw (see services/summary_trend.py).
@@ -1692,6 +1705,7 @@ DEFINITIONS: dict[str, Schema] = {
             "silent": {"type": "integer", "minimum": 0},
             "sourceChanged": {"type": "integer", "minimum": 0},
             "invalid": {"type": "integer", "minimum": 0},
+            "bandsDiffer": {"type": "integer", "minimum": 0},
             "examples": {
                 "type": "array",
                 "items": {

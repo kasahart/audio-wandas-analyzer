@@ -118,6 +118,38 @@ def test_failed_untimed_and_silent_recordings_are_counted_not_drawn(tmp_path: Pa
     assert [line["count"] for line in made["lines"]] == [2, 2]
 
 
+def test_a_recording_of_other_bands_leaves_out_only_the_image_and_is_counted(tmp_path: Path) -> None:
+    import json
+    import sqlite3
+
+    names = [f"m_202603{day:02d}_060000.wav" for day in range(1, 5)]
+    for name in names:
+        _write(tmp_path / name)
+    index_path = _table(tmp_path, *names)
+    # A row of another definition's bands (the table normally never holds one): every 1/3-octave centre moved.
+    db = sqlite3.connect(index_path)
+    (stored,) = db.execute("SELECT summary FROM rows WHERE path = ?", (names[2],)).fetchone()
+    summary = json.loads(stored)
+    for band in summary["bands"]:
+        if band["n"] == 3:
+            band["freqs"] = [freq * 1.01 for freq in band["freqs"]]
+    db.execute("UPDATE rows SET summary = ? WHERE path = ?", (json.dumps(summary), names[2]))
+    db.commit()
+    db.close()
+
+    made = trend(index_path, {})
+
+    # The lines are drawn from every recording; the channel's image is left out and its recordings are counted.
+    assert [line["count"] for line in made["lines"]] == [4, 4]
+    assert all("key" in line for line in made["lines"])
+    assert [("key" in image, image["count"]) for image in made["images"]] == [(False, 4)]
+    assert made["bandsDiffer"] == 4
+    assert first_violation(DEFINITIONS["SummaryTrendResult"], made) is None
+    # Without the odd row the image is drawn and nothing is counted.
+    others = trend(index_path, {}, files=[*names[:2], names[3]])
+    assert (others["bandsDiffer"], [("key" in image, image["count"]) for image in others["images"]]) == (0, [(True, 3)])
+
+
 def test_before_the_first_update_there_is_no_line_and_no_table_is_made(tmp_path: Path) -> None:
     made = trend(tmp_path / "summary.sqlite", {})
 
@@ -363,6 +395,53 @@ def test_the_band_levels_are_kept_as_an_image_a_column_a_recording_and_nothing_i
         assert got["point"]["value"] == rows[names[2]]["bands"][which][4]
     finally:
         ask("figure-release", figureId="summary-trend-bands")
+
+
+def test_a_cell_read_again_by_its_column_after_the_recordings_changed_names_no_recording(tmp_path: Path) -> None:
+    # Two recordings at one time share a place: the column in a cell's name says which. When the folder's
+    # recordings change, the image's key changes with them, so an old name (key and column) reads nothing rather
+    # than another recording's column.
+    names = ["a_20260301_060000.wav", "b_20260301_060000.wav", "a_20260302_060000.wav", "a_20260303_060000.wav"]
+    for at, name in enumerate(names):
+        _write(tmp_path / name, 0.05 * (at + 1))
+
+    def ask(command: str, **payload: Any) -> dict[str, Any]:
+        return dict(dispatch(validate_request({"cmd": command, "requestId": "r", **payload}), None))  # type: ignore[arg-type]
+
+    before = ask("summary-trend", indexPath=_table(tmp_path, *names[1:]))["images"][0]["key"]
+    index_path = _table(tmp_path, *names)
+    (image,) = ask("summary-trend", indexPath=index_path)["images"]
+    key = image["key"]
+    assert key != before, "another set of recordings is another image"
+    kept = StoreAnswers().answer(key)
+    assert kept is not None
+    spec = {
+        "lanes": [{"id": "bands", "kind": "image", "lines": [{"id": "bands", "of": {"key": key}}]}],
+        "keys": [{"key": key, "state": "usable", "version": key}],
+    }
+    try:
+        picture = ask(
+            "figure-draw",
+            figureId="summary-trend-tied",
+            generation=1,
+            requestNumber=1,
+            spec=spec,
+            width=900,
+            height=200,
+            view=None,
+            selection=None,
+        )
+        assert picture["status"] == "picture", picture
+        x, y = float(kept.xs[1]), float(kept.ys[4])
+        read = {"figureId": "summary-trend-tied", "pictureId": picture["pictureId"]}
+        name = {"lane": "bands", "line": "bands", "x": x, "y": y}
+        for requested, column in enumerate((0, 1), 2):
+            got = ask("figure-read", **read, requestNumber=requested, name={**name, "key": key, "column": column})
+            assert (got["status"], got["point"]["index"]) == ("point", column), got
+        stale = ask("figure-read", **read, requestNumber=4, name={**name, "key": before, "column": 1})
+        assert stale["status"] == "no-point", stale
+    finally:
+        ask("figure-release", figureId="summary-trend-tied")
 
 
 def test_a_line_has_a_point_of_no_value_in_every_stretch_where_the_image_has_a_blank_column() -> None:
