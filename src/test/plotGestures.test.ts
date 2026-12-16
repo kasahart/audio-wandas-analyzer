@@ -59,7 +59,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
         sites: ['container:click', 'toolbar:click', 'toolbar.ownerDocument:pointerdown', 'surface:pointerdown', 'doc:pointerdown', 'win:pointerdown', 'doc:pointermove', 'win:pointermove', 'doc:pointerup', 'win:pointerup', 'win:pointercancel'],
         why: 'the toolbar\'s buttons and menus, and the height edges dragged',
     },
-    'runtime/trackLaneActions.ts': { sites: ['wrapper:click', 'wrapper.ownerDocument:pointerdown'], why: 'a lane\'s buttons and … menu; a press outside the menu closes it' },
+    'runtime/trackLaneActions.ts': { sites: ['wrapper:click', 'wrapper.ownerDocument:pointerdown'], why: 'a lane\'s buttons and time offset menu; a press outside the menu closes it' },
     'runtime/trackReorderDrag.ts': { sites: ['wrap:dragstart', 'wrap:dragover', 'wrap:drop', 'wrap:dragend'], why: 'a lane\'s header dragged to reorder the tracks' },
     'runtime/trackStageMode.ts': { sites: ['root:click', 'document:click'], why: 'the comparison\'s buttons (layout, Δ, play, the base group\'s scan and info) and a lane\'s event marks (▶, ×, ↺)' },
 };

@@ -77,7 +77,7 @@ test('directory file remove/re-add keeps surviving offset, cursor and document',
     await expect(page.locator('.track-row')).toHaveCount(2);
     const tree = page.locator('#selection-toolbar');
     await tree.evaluate(node => node.setAttribute('data-retention-sentinel', 'same-document'));
-    // The offset's steps are in the track's … menu.
+    // The offset's steps are in the track's time offset menu.
     await page.locator('.track-row[data-track-id="track-1"] details.track-more summary').click();
     await page.locator('[data-action="offset-up"][data-track-id="track-1"]').click();
     await page.locator(rowFigure(0)).scrollIntoViewIfNeeded();

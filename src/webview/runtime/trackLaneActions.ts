@@ -42,12 +42,12 @@ export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLane
         const ctx = laneContext(e, resolver);
         if (ctx && Object.hasOwn(handlers, ctx.action)) {
             handlers[ctx.action as TrackLaneAction](ctx);
-            // An item used closes the track's … menu; the ±10 ms nudges keep it open for the next nudge.
+            // An item used closes the track's time offset menu; the ±10 ms nudges keep it open for the next nudge.
             const menu = ctx.target.closest ? ctx.target.closest<HTMLDetailsElement>('details.track-more') : null;
             if (menu && ctx.action !== 'offset-up' && ctx.action !== 'offset-down') menu.open = false;
         }
     });
-    // A press anywhere else closes an open … menu, as the toolbar's menus do.
+    // A press anywhere else closes an open time offset menu, as the toolbar's menus do.
     wrapper.ownerDocument.addEventListener('pointerdown', function (e) {
         const target = eventTarget(e);
         wrapper.querySelectorAll<HTMLDetailsElement>('details.track-more[open]').forEach(function (menu) {
