@@ -192,6 +192,47 @@ test('the spectrum overlay\'s CSV and PNG are refused while its data changed sin
     await expect.poll(saved).toContain(`spectrum-overlay_${now}.png`);
 });
 
+test('the base group\'s ▾ in the legend offers the table\'s base choices, and a choice there is the table\'s (#1050)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openComparison(page);
+    const info = page.locator('[data-action="stage-base-info"]');
+    // Not grouped: the table offers no base choice, and neither does the ▾.
+    await info.click();
+    await expect(page.locator('[data-stage-base-choice-row]')).toBeHidden();
+    await info.click();
+    await pickCsv(page, 'motor.csv', entry100Metadata());
+    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await info.click();
+    const choice = page.locator('[data-stage-base-choice]');
+    await expect(choice).toBeVisible();
+    const values = (select: string): Promise<string[]> => page.locator(`${select} option`).evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
+    expect(await values('[data-stage-base-choice]')).toEqual(await values('[data-action="entry-base"]'));
+    await expect(choice).toHaveValue(await page.locator('[data-action="entry-base"]').inputValue());
+    await choice.selectOption('group:1500');
+    await expect(page.locator('[data-stage-base-info]')).toBeHidden();
+    await expect(page.locator('[data-action="entry-base"]')).toHaveValue('group:1500');
+    await expect(page.locator('[data-stage-legend] .compare-legend-item').first()).toContainText('1500');
+});
+
+test('under B the legend\'s base ▾ shows no choice as in use, and choosing the base recording there ends B (#1050)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openComparison(page, 'en', scanned, true);
+    const root = page.locator('.track-stage');
+    await pickCsv(page, 'motor.csv', entry100Metadata());
+    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await expect(page.locator('[data-action="entry-base"]')).toHaveValue('row');
+    await page.locator('[data-action="entry-group"]').blur();
+    await page.keyboard.press('b');
+    await expect(root).toHaveAttribute('data-base', 'group');
+    await page.locator('[data-action="stage-base-info"]').click();
+    const choice = page.locator('[data-stage-base-choice]');
+    await expect(choice).toBeVisible();
+    expect(await choice.evaluate(select => (select as HTMLSelectElement).selectedIndex)).toBe(-1);
+    await choice.selectOption('row');
+    await expect(root).toHaveAttribute('data-base', 'file');
+    await expect(page.locator('[data-action="entry-base"]')).toHaveValue('row');
+});
+
 test('Enter on the entry table compares the slotted files in the track view: overlaid, no difference named over the plots, roles by colour', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first, second] = await openComparison(page);

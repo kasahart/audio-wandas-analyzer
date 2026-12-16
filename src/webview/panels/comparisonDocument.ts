@@ -555,6 +555,9 @@ export function renderComparisonStyles(): string {
         .stage-base-more { border: none; background: none; color: var(--muted); padding: 0 2px; cursor: pointer; }
         .track-stage-base-info { position: absolute; z-index: 5; left: 8px; top: 28px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel, var(--bg)); font-size: 12px; line-height: 1.7; }
         .track-stage-base-info[hidden] { display: none; }
+        .track-stage-base-choice { display: block; margin-top: 4px; }
+        .track-stage-base-choice[hidden] { display: none; }
+        .track-stage-base-choice select { max-width: 22em; }
         .track-stage-base-info .tb-link { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; }
         /* Overlaid, the steps view fills the height the lanes leave (the cursor spectrum is folded): both axes in sight. */
         .track-stage[data-layout="overlay"] { flex: 1 1 auto; min-height: 0; }
@@ -688,6 +691,7 @@ export function renderComparisonStyles(): string {
         .step-preset { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding: 1px 6px 1px 8px; border: 1px solid var(--chip-line); border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
         .step-preset:hover, .step-preset[aria-expanded="true"] { background: var(--chip-hover-bg); }
         .step-preset-menu { width: 280px; max-height: none; gap: 2px; }
+        .step-preset-menu .step-menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
         .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 8px; border: 0; background: transparent; }
         .track-stage-bar .step-preset-item[aria-checked="true"] .step-preset-name::after { content: " ✓"; }
         .step-preset-graph { font-size: 11px; color: var(--muted); white-space: nowrap; }

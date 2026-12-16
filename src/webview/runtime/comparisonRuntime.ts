@@ -1563,6 +1563,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         cost: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]),
         showCompared: () => entryScreen.showCompared(),
+        baseChoices: () => entryScreen.baseChoices(),
+        chooseBase: value => entryScreen.chooseBase(value),
+        openRecipe: () => openRecipe(),
         batch: () => entryScreen.openBatch(),
         showLanes(visible) {
             const stacked = document.getElementById('stacked-wrap');
@@ -2913,7 +2916,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'harmonics-clear': clearHarmonics,
             'sample-note-close': () => showSampleNote(null),
             'zoom-to-selection': zoomToSelection,
-            'open-recipe': openRecipe,
             'save-recipe': saveRecipe,
             'export-png': exportPng,
             'export-csv': exportCsv,

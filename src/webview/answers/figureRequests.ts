@@ -98,7 +98,10 @@ export interface FigureRequests {
     onFrequencyScale(listener: (scaleChanged?: boolean) => void): () => void;
     /** Its place's frequency scale choice (#882); null for a Figure of no place, which always draws on the shared setting. */
     frequencyScaleChoice(): FrequencyScaleChoice | null;
-    /** A new choice for its place: every Figure of the place draws again. No-op for a Figure of no place. */
+    /**
+     * A new choice for its place: every Figure of the place draws again when the scale it draws changes, and paints its
+     * axis names again when only the choice did (#1049). No-op for a Figure of no place.
+     */
     setFrequencyScaleChoice(choice: FrequencyScaleChoice): void;
     /** Releases the Figure's holdings; no reply is used after it. */
     dispose(): void;
