@@ -87,7 +87,8 @@ class TrendSpread(TypedDict):
     #: The kept image of the differences for a figure (a column a recording, as the levels' image). Absent where the
     #: store could not keep it.
     key: NotRequired[str]
-    #: Recordings the usual is the median of.
+    #: Recordings the usual is taken of: each band's usual is the median of those of them that have the band (a
+    #: recording of a lower sample rate lacks the bands above its Nyquist frequency).
     usualOf: int
     #: The recordings farthest from usual, farthest first (at most ``FARTHEST``).
     farthest: list[TrendFar]
