@@ -12,7 +12,7 @@ const LOCALES = ['en', 'ja'] as const;
  * Strings named like an axis that are not a whole axis name: the quantity a producer below puts its unit after
  * (metricAxisName, amplitudeAxisTitle), and the words for an unknown unit. Every other axis string names its unit.
  */
-const FRAGMENTS = new Set<keyof UiStrings>(['axisLoudness', 'axisSharpness', 'axisRoughness', 'axisSpecificRoughness', 'axisLevelOf', 'axisRms', 'axisRmsTimeWeighted', 'axisPower', 'axisRaised', 'axisQuantityUnknown', 'axisUncalibrated', 'axisUnitUnknown']);
+const FRAGMENTS = new Set<keyof UiStrings>(['axisLoudness', 'axisSharpness', 'axisRoughness', 'axisSpecificRoughness', 'axisLevelOf', 'axisRms', 'axisRmsTimeWeighted', 'axisPower', 'axisRaised', 'axisQuantityUnknown', 'axisUncalibrated', 'axisUnitUnknown', 'axisOwnScaleLog', 'axisOwnScaleLinear']);
 /** Axis names whose key does not say so: the pair view's plots and the values the distribution's value axis takes. */
 const NAMED_ELSEWHERE: Array<keyof UiStrings> = ['pairPhaseLabel', 'pairCoherenceLabel', 'dsLeq', 'dsPeak', 'dsCrest', 'dsBand'];
 
@@ -71,6 +71,14 @@ test('a name too long for its axis keeps its quantity and its unit: smaller, on 
     assert.deepEqual(tiny.lines, ['A…', '[FS]']);
     assert.ok(tiny.scale < 0.8 && tiny.scale > 0);
     assert.deepEqual(shortQuantities('Coherence γ² · ch2 / ch1').slice(0, 1), ['Coherence γ² · ch2 / ch…'], 'a channel is no symbol');
+    // A frequency axis on its figure's own scale says so inside its quantity, so it is fitted as any other (#1049).
+    for (const locale of LOCALES) {
+        const words = getStrings(locale);
+        const owned = words.axisFrequency.replace(' [', `${words.axisOwnScaleLog} [`);
+        assert.ok(axisNameParts(owned), `${locale}: "${owned}" is still "{quantity} [{unit}]"`);
+        const short = fitAxisTitle(owned, 60, measure, { lines: 2 });
+        assert.ok(short.lines.every(line => measure(line) * short.scale <= 60), `${locale}: "${owned}" fits a short lane`);
+    }
     // A name without a unit (none should reach a plot) is drawn as given.
     assert.deepEqual(fitAxisTitle('', 10, measure), { lines: [], scale: 1 });
 });

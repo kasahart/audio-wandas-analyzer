@@ -238,9 +238,9 @@ test('a place may have a frequency scale of its own: its Figures draw on it, the
     const { answers, requests } = host(true);
     const compare = answers.figure('compare'), png = answers.figure('compare'), rows = answers.figure('track-rows'), placeless = answers.figure();
     const told: string[] = [];
-    compare.onFrequencyScale(() => told.push('compare'));
-    png.onFrequencyScale(() => told.push('png'));
-    rows.onFrequencyScale(() => told.push('rows'));
+    compare.onFrequencyScale(changed => told.push(changed === false ? 'compare: names' : 'compare'));
+    png.onFrequencyScale(changed => told.push(changed === false ? 'png: names' : 'png'));
+    rows.onFrequencyScale(changed => told.push(changed === false ? 'rows: names' : 'rows'));
     let kept = 0;
     answers.onOwnFrequencyScales(() => { kept += 1; });
     assert.equal(compare.frequencyScaleChoice(), 'shared');
@@ -257,8 +257,9 @@ test('a place may have a frequency scale of its own: its Figures draw on it, the
     assert.deepEqual(told, ['rows'], 'the shared setting moves the places that follow it only');
     told.length = 0;
     compare.setFrequencyScaleChoice('shared');
-    assert.deepEqual(told, [], 'back to Shared on the scale it already draws on: nothing to draw again');
+    assert.deepEqual(told, ['compare: names', 'png: names'], 'back to Shared on the scale it already draws on: nothing to draw again, only its axis names to paint (#1049)');
     assert.deepEqual(answers.ownFrequencyScales(), {});
+    told.length = 0;
     answers.setFrequencyScale('linear');
     assert.deepEqual(told, ['compare', 'png', 'rows'], 'once Shared, the place follows the setting again');
     // A choice kept from the last session comes back with the page.
