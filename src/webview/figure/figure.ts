@@ -49,7 +49,7 @@ import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
 import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
-import { fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
+import { axisName, axisNameParts, fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
 /**
@@ -1019,7 +1019,10 @@ export function createFigure(options: FigureOptions): Figure {
         const choice = requests.frequencyScaleChoice();
         const own = choice === 'log' ? words.axisOwnScaleLog : choice === 'linear' ? words.axisOwnScaleLinear : undefined;
         if (!own) return names;
-        return { x: frequencyAxis(lane, 'x') ? names.x + own : names.x, y: frequencyAxis(lane, 'y') ? names.y + own : names.y };
+        // Said in the quantity, before its unit ("Frequency (log, this plot) [Hz]"): the name stays "{quantity} [{unit}]",
+        // so fitting it to a short lane (fitAxisTitle, R4) shrinks or shortens it as any other.
+        const owned = (name: string): string => ((parts => (parts ? axisName(parts.quantity + own, parts.unit) : name + own))(axisNameParts(name)));
+        return { x: frequencyAxis(lane, 'x') ? owned(names.x) : names.x, y: frequencyAxis(lane, 'y') ? owned(names.y) : names.y };
     };
     const sharedAxisNames = (lane: PictureLane): { x: string; y: string } => {
         if (lane.kind === 'image') return { x: lane.axis.x === 'date' ? words.axisDate : words.axisTime, y: rowsAxisName(words, lane.axis.y) };
@@ -2078,8 +2081,9 @@ export function createFigure(options: FigureOptions): Figure {
                 setView(axis === 'x' ? { x: made, lanes: view.lanes ?? [] } : { x: view.x ?? [null, null], lanes: withEnds(lane.id, axis, made) }, { lane: lane.id, axis });
             },
             // A frequency axis (a spectrum's across, a spectrogram's rows up) of a Figure with a place: its scale, shared
-            // or its place's own (#882). The choice is answers/'s; the Figure draws again when it changes.
-            ...(choice !== null && frequencyAxis(lane.lane, axis) ? { scale: { choice, choose: (next: FrequencyScaleChoice) => { openField = null; requests.setFrequencyScaleChoice(next); } } } : {}),
+            // or its place's own (#882). The choice is answers/'s; the Figure draws again when the scale changes, and paints its
+            // axis name at once (an own scale that matches the shared one changes only the name, #1049).
+            ...(choice !== null && frequencyAxis(lane.lane, axis) ? { scale: { choice, choose: (next: FrequencyScaleChoice) => { openField = null; requests.setFrequencyScaleChoice(next); paint(); } } } : {}),
         });
         openField = { lane: lane.id, axis, at: { clientX: event.clientX, clientY: event.clientY }, shown: { min: fieldElement('min')?.value ?? '', max: fieldElement('max')?.value ?? '' } };
     };

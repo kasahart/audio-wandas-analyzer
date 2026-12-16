@@ -71,6 +71,14 @@ test('a name too long for its axis keeps its quantity and its unit: smaller, on 
     assert.deepEqual(tiny.lines, ['A…', '[FS]']);
     assert.ok(tiny.scale < 0.8 && tiny.scale > 0);
     assert.deepEqual(shortQuantities('Coherence γ² · ch2 / ch1').slice(0, 1), ['Coherence γ² · ch2 / ch…'], 'a channel is no symbol');
+    // A frequency axis on its figure's own scale says so inside its quantity, so it is fitted as any other (#1049).
+    for (const locale of LOCALES) {
+        const words = getStrings(locale);
+        const owned = words.axisFrequency.replace(' [', `${words.axisOwnScaleLog} [`);
+        assert.ok(axisNameParts(owned), `${locale}: "${owned}" is still "{quantity} [{unit}]"`);
+        const short = fitAxisTitle(owned, 60, measure, { lines: 2 });
+        assert.ok(short.lines.every(line => measure(line) * short.scale <= 60), `${locale}: "${owned}" fits a short lane`);
+    }
     // A name without a unit (none should reach a plot) is drawn as given.
     assert.deepEqual(fitAxisTitle('', 10, measure), { lines: [], scale: 1 });
 });

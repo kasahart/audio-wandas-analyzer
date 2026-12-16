@@ -484,7 +484,7 @@ test('the rows\' frequency axis may have a scale of its own, chosen where its ra
     await expect.poll(rowLog, { timeout: 30_000, message: 'the rows draw on their own log axis' }).toBe(true);
     await expect(button, 'the shared setting is not changed').toHaveAttribute('data-frequency-scale', 'linear');
     // The axis says it is on a scale of its own, so it is not read as the toolbar's Hz linear (#1049).
-    expect((await seenFigure(page, ROW)).lanes[1].axisNames.y).toBe(words.axisFrequency + words.axisOwnScaleLog);
+    expect((await seenFigure(page, ROW)).lanes[1].axisNames.y).toBe(words.axisFrequency.replace(' [', `${words.axisOwnScaleLog} [`));
     // Opened again, the popover says the rows' own choice.
     const axis = await pointOnRowAxis(page, 'frequency');
     await page.mouse.dblclick(axis.x, axis.y);
@@ -504,6 +504,12 @@ test('the rows\' frequency axis may have a scale of its own, chosen where its ra
     await choose(words.rangeScaleShared);
     await expect.poll(rowLog, { timeout: 30_000 }).toBe(false);
     expect((await seenFigure(page, ROW)).lanes[1].axisNames.y, 'a shared axis is named as it was').toBe(words.axisFrequency);
+    // Its own Linear while the toolbar is linear: the scale stays, the name says it is the rows' own at once, and Shared
+    // takes the word away again (#1049).
+    await choose(words.rangeScaleLinear);
+    expect((await seenFigure(page, ROW)).lanes[1].axisNames.y).toBe(words.axisFrequency.replace(' [', `${words.axisOwnScaleLinear} [`));
+    await choose(words.rangeScaleShared);
+    expect((await seenFigure(page, ROW)).lanes[1].axisNames.y).toBe(words.axisFrequency);
     await button.click();
     await expect.poll(rowLog, { timeout: 30_000 }).toBe(true);
     await settled(page);
