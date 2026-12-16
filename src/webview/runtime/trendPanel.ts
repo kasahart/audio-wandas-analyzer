@@ -97,8 +97,11 @@ export function farCells(far: TrendFar): [string, string, string, string] {
 
 /** What the usual is, in the words the screen writes it beside the band pictures (Taro: the user must see what usual is). */
 export function usualText(strings: Pick<UiStrings, 'trendUsual'>, images: readonly TrendImage[]): string {
-    const counts = [...new Set(images.flatMap(image => (image.spread?.key !== undefined ? [image.spread.usualOf] : [])))];
-    return counts.length ? fillTemplate(strings.trendUsual, { n: counts.join(' / ') }) : '';
+    const kept = images.flatMap(image => (image.spread?.key !== undefined ? [{ channel: image.channel, n: image.spread.usualOf }] : []));
+    if (!kept.length) return '';
+    // Channels of other counts (a channel some recordings lack) each say theirs.
+    const one = new Set(kept.map(item => item.n)).size === 1;
+    return fillTemplate(strings.trendUsual, { n: one ? String(kept[0].n) : kept.map(item => `ch${item.channel + 1}: ${item.n}`).join(' / ') });
 }
 
 export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {

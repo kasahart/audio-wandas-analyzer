@@ -54,7 +54,7 @@ export interface TrendImage {
 export type TrendBands = 'level' | 'spread';
 
 /** An image as a lane draws it: the key drawn (its levels' or its differences'), and which. */
-export type TrendShown = TrendImage & { key: string; shows: TrendBands };
+export type TrendShown = TrendImage & { key: string; shows: TrendBands; of: string };
 
 /**
  * The images drawn, in the order they came: each is a lane of its own (its id: its key). Under `spread`, an image
@@ -63,8 +63,9 @@ export type TrendShown = TrendImage & { key: string; shows: TrendBands };
  */
 export const trendImages = (images: readonly TrendImage[], bands: TrendBands = 'level'): TrendShown[] => images.flatMap((image): TrendShown[] => {
     const spread = bands === 'spread' ? image.spread?.key : undefined;
-    if (spread !== undefined) return [{ ...image, key: spread, shows: 'spread' }];
-    return image.key === undefined ? [] : [{ ...image, key: image.key, shows: 'level' }];
+    // `of`: the image whichever it shows (its levels' key): the place of its lane.
+    if (spread !== undefined) return [{ ...image, key: spread, shows: 'spread', of: image.key ?? spread }];
+    return image.key === undefined ? [] : [{ ...image, key: image.key, shows: 'level', of: image.key }];
 });
 
 /** Whether any image of a trend can be shown as its differences from the usual. */
@@ -166,7 +167,7 @@ export const trendHeight = (lanes: number, lane: number): number => AROUND + lan
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
     let figure: Figure | null = null;
     let view: FigureView | null = null;
-    let shown: { spec: FigureSpec; names: Map<string, string>; marks: Map<string, { channel: number }>; lanes: Map<string, string>; width: number; height: number } | null = null;
+    let shown: { spec: FigureSpec; places: string; names: Map<string, string>; marks: Map<string, { channel: number }>; lanes: Map<string, string>; width: number; height: number } | null = null;
     const leave = (): void => {
         figure?.dispose();
         figure = null;
@@ -202,9 +203,11 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                 figure.on('view', next => { view = next; if (shown) figure?.show(shown.spec, view); });
             } else figure.resize(width, height);
             const spec = trendSpec(lanes, pictures);
-            // Other lines (another folder's, or after an update): the zoom was of the old ones.
-            if (shown && JSON.stringify(shown.spec.lanes.map(item => item.id)) !== JSON.stringify(spec.lanes.map(item => item.id))) view = null;
-            shown = { spec, names: new Map([...lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const)), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), marks: new Map<string, { channel: number }>([...lanes.flatMap(item => item.lines.map(line => [line.key, line] as const)), ...pictures.map(image => [image.key, image] as const)]), lanes: new Map([...lanes.map(item => [item.id, deps.laneName(item)] as const), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), width, height };
+            // Other lines (another folder's, or after an update): the zoom was of the old ones. The same images shown as
+            // their differences (or back) are the same recordings in the same columns: the zoom stays.
+            const places = JSON.stringify([...lanes.map(item => item.id), ...pictures.map(image => image.of)]);
+            if (shown && shown.places !== places) view = null;
+            shown = { spec, places, names: new Map([...lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const)), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), marks: new Map<string, { channel: number }>([...lanes.flatMap(item => item.lines.map(line => [line.key, line] as const)), ...pictures.map(image => [image.key, image] as const)]), lanes: new Map([...lanes.map(item => [item.id, deps.laneName(item)] as const), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), width, height };
             figure.show(spec, view);
         },
         repaint() {

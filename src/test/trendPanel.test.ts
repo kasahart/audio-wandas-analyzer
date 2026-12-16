@@ -303,6 +303,9 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     // Rule (Taro, #954): the screen says what the usual is.
     assert.equal(usualText(STR, [image]), 'Usual = for each band, the median of the 6 recordings shown (of those that have the band). Red: louder than usual; blue: quieter.');
     assert.equal(usualText(STR, [{ ...image, spread: { usualOf: 2, farthest: [] } }]), '', 'no differences kept, no usual to say');
+    assert.match(usualText(STR, [image, { ...image, channel: 1, spread: { ...spread, usualOf: 4 } }]), /median of the ch1: 6 \/ ch2: 4 recordings/u, `${FIX}: usualText names the channel of each count where they differ`);
+    // The switch keeps the zoom: the same images, as their differences, are in the same places.
+    assert.deepEqual(trendImages([image], 'spread').map(item => item.of), trendImages([image]).map(item => item.of), 'Fix: src/webview/screens/trendFigure.ts trendImages `of`');
     // As lanes: the same place, the key of the differences under "spread"; an image with none keeps its levels.
     const plain: TrendImage = { ...image, key: 'bands-2', channel: 1 };
     delete plain.spread;
