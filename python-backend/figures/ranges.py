@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from figures.answers import SIGNED
 from figures.levels import SILENT_DB
 from figures.thinning import cells_on_screen
 
@@ -287,7 +288,7 @@ def image_extent(
     if not part.size or not bool(keep.any()):
         return None
     low, high = float(part.min(where=keep, initial=np.inf)), float(part.max(where=keep, initial=-np.inf))
-    robust = float(np.quantile(np.abs(part[keep]), 0.99, method="lower")) if quantity == "cepstrum" else None
+    robust = float(np.quantile(np.abs(part[keep]), 0.99, method="lower")) if quantity in SIGNED else None
     return ImageExtent(low, high, robust)
 
 
@@ -296,14 +297,14 @@ def image_colour(quantity: str, extents: Sequence[ImageExtent | None], specified
     their lanes compare at a glance:
 
     - a level in dB: its top the highest value rounded up, at most 100 dB (``colour_range``);
-    - signed coefficients (a cepstrogram): symmetric about 0, to the largest 99th percentile of their magnitudes,
-      rounded up to a round end;
+    - signed values (a cepstrogram's coefficients, a level Δ): symmetric about 0, to the largest 99th percentile of
+      their magnitudes, rounded up to a round end;
     - any other value (a roughness): its extent padded by a twentieth, to round ends.
     """
     found = [extent for extent in extents if extent is not None]
     if quantity in DB_QUANTITIES:
         auto = colour_range(min(e.low for e in found), max(e.high for e in found)) if found else (-DB_SPAN, 0.0)
-    elif quantity == "cepstrum":
+    elif quantity in SIGNED:
         edge = max((e.robust or 0.0 for e in found), default=0.0) or 1.0
         top = nice_range(-edge, edge)[1]
         auto = (-top, top)

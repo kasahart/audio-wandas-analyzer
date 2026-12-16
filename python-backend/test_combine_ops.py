@@ -7,8 +7,9 @@ The figure service's medians and differences are made of these (transport/figure
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
-from services.combine_ops import difference, level_delta, median
+from services.combine_ops import delta_rms, difference, level_delta, median
 
 STEP = 2.0**-24
 
@@ -28,3 +29,9 @@ def test_a_difference_from_that_median_is_not_zero() -> None:
     for delta in (difference, level_delta):
         found = delta(high, middle)
         assert found.dtype == np.float64 and found.tolist() == [STEP / 2] * 8, delta.__name__
+
+
+def test_delta_rms_is_the_root_mean_square_over_the_points_that_have_a_delta() -> None:
+    assert delta_rms(np.array([3.0, -4.0, np.nan])) == pytest.approx(np.sqrt((9 + 16) / 2))
+    assert delta_rms(np.array([12.0, 12.0, 12.0])) == 12.0
+    assert np.isnan(delta_rms(np.array([np.nan, np.nan])))

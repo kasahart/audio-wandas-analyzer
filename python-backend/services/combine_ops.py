@@ -10,6 +10,8 @@ The rules are 第 1 節「答えを作る順序」 of the design:
   the mean of the two middle values; one recording is its own values (no median is taken);
 - the quartiles are linear (position = (count − 1) × p), none for fewer than three recordings, none where any lacks;
 - a level Δ is the difference of the dB values, compare − base (never a Frame subtraction, which is of amplitudes);
+- how far one recording is from another over many points (a trend's recording from the usual) is the root mean
+  square of their level Δ over the points that have one (``delta_rms``);
 - a Δ of plain values (an RMS over time, a coherence, a cepstrum, a correlation) is compare − base of the values;
 - over time, recordings of other lengths are combined over the part every one of them has, from their first point
   (``common_length``); on any other axis they are combined only on the same points (the 2 層目 sees to that);
@@ -59,6 +61,14 @@ def median(rows: Sequence[np.ndarray]) -> np.ndarray:
 def level_delta(compare: np.ndarray, base: np.ndarray) -> np.ndarray:
     """The level Δ in dB, compare − base, point by point (NaN where either has none), float64. Not floored."""
     return np.asarray(compare, dtype=np.float64) - np.asarray(base, dtype=np.float64)
+
+
+def delta_rms(delta: np.ndarray) -> float:
+    """The root mean square of a level Δ (dB) over the points that have one (NaN where none has), float64: how far a
+    recording is from another, or from the usual of several, over all its bands at once (#954)."""
+    values = np.asarray(delta, dtype=np.float64)
+    keep = np.isfinite(values)
+    return float(np.sqrt(np.mean(np.square(values[keep])))) if keep.any() else float("nan")
 
 
 def difference(compare: np.ndarray, base: np.ndarray) -> np.ndarray:

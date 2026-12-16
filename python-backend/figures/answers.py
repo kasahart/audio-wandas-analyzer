@@ -69,6 +69,11 @@ class Answer:
     peaks: tuple[int, ...] = ()
 
 
+#: The image quantities of signed values, pooled by the cell of largest magnitude and coloured about 0: a
+#: cepstrogram's coefficients, and a level Δ in dB (a trend's difference from usual, #954).
+SIGNED = ("cepstrum", "delta")
+
+
 @dataclass(frozen=True)
 class ImageAnswer:
     """One recording's answer as an image: its cells, rows over ``ys``, columns over ``xs`` (s into the file),
@@ -130,8 +135,8 @@ class ImageAnswer:
     @property
     def pooling(self) -> str:
         """How cells are pooled to be drawn (thinning.drawn_image): a level by its loudest cell, a signed
-        coefficient by the one of largest magnitude (its sign kept), any other value by its highest."""
-        return "level" if self.quantity in ("level", "gain") else "signed" if self.quantity == "cepstrum" else "value"
+        coefficient or a level Δ by the one of largest magnitude (its sign kept), any other value by its highest."""
+        return "level" if self.quantity in ("level", "gain") else "signed" if self.quantity in SIGNED else "value"
 
 
 @dataclass(frozen=True)
