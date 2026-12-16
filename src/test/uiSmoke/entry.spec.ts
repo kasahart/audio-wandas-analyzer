@@ -841,7 +841,9 @@ test('the recipe button starts the chain from a preset: its last step is asked f
     await button.click();
     const menu = bar.locator('[data-step-preset-menu]');
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.step-preset-name')).toHaveText([STR.presetSpectrumName, STR.presetOctaveName, STR.presetSpectrogramName, STR.presetLevelName, STR.presetLoudnessName, STR.presetRoughnessName]);
+    await expect(menu.locator('[data-preset] .step-preset-name')).toHaveText([STR.presetSpectrumName, STR.presetOctaveName, STR.presetSpectrogramName, STR.presetLevelName, STR.presetLoudnessName, STR.presetRoughnessName]);
+    // The recipe file opener ends the same menu (#1050).
+    await expect(menu.locator('[data-action="step-open-recipe"] .step-preset-name')).toHaveText(STR.btnOpenRecipe);
     // The menu sits inside the window.
     const box = (await menu.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

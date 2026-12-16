@@ -75,6 +75,8 @@ export function createStepBar(deps: {
     onInputSelect?(): void;
     /** Comparison only: the bar's name is the recipe button, whose menu replaces the chain with a preset. */
     presets?: boolean;
+    /** Comparison only: the recipe menu's last item, a wandas .recipe.json of the user's own put in the bar (#1050). */
+    openRecipe?(): void;
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
     notify?(text: string): void;
 }): StepBar {
@@ -165,7 +167,7 @@ export function createStepBar(deps: {
     function render(): void {
         const steps = state.recipe ? recipeSteps(state.recipe, limits()) : [];
         const form = open ? steps.find(step => step.id === open) : undefined;
-        const html = chipsHtml() + (form ? formHtml(form) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks()) : '');
+        const html = chipsHtml() + (form ? formHtml(form) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks(), !!deps.openRecipe) : '');
         // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
         // it then would replace a step between its press and its release, and the click would be lost (#960).
         if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
@@ -400,6 +402,7 @@ export function createStepBar(deps: {
         else if (action === 'step-undo') undo();
         else if (action === 'step-preset-open') togglePresets();
         else if (action === 'step-preset') choosePreset(named('data-preset'));
+        else if (action === 'step-open-recipe') { presetOpen = false; render(); deps.openRecipe?.(); }
         else if (action === 'step-redo') redo();
         else if (target.hasAttribute('data-step-region')) deps.onRegion?.();
     });
@@ -527,7 +530,7 @@ function presetLacks(preset: RecipePreset, lacks: ReadonlySet<string>): string[]
 }
 
 /** The recipe button's menu: one line per preset, its name and the picture it gives; the chain's own is checked, one this runtime cannot run greyed with why. */
-export function presetMenuHtml(recipe: RecipeDocument | null, strings: StepBarStrings, lacks: ReadonlySet<string> = new Set()): string {
+export function presetMenuHtml(recipe: RecipeDocument | null, strings: StepBarStrings, lacks: ReadonlySet<string> = new Set(), withOpen = false): string {
     const current = presetOf(recipe)?.id;
     const items = RECIPE_PRESETS.map(preset => {
         const keys = PRESET_TEXT[preset.id];
@@ -536,5 +539,7 @@ export function presetMenuHtml(recipe: RecipeDocument | null, strings: StepBarSt
         return `<button type="button" class="step-menu-item step-preset-item${missing.length ? ' is-off' : ''}" role="menuitemradio" aria-checked="${preset.id === current}"${missing.length ? ' aria-disabled="true"' : ''} data-action="step-preset" data-preset="${escapeHtml(preset.id)}" ${hintAttr(graph)}>`
             + `<span class="step-preset-name">${escapeHtml(presetName(preset.id, strings))}</span><span class="step-preset-graph">${escapeHtml(graph)}</span></button>`;
     }).join('');
-    return `<div class="step-menu step-preset-menu" data-step-preset-menu role="menu" aria-label="${escapeHtml(strings.stepPresetMenu)}">${items}</div>`;
+    // A recipe file of one's own opens from the same menu as the presets, beside the chain it replaces (#1050).
+    const open = withOpen ? `<div class="step-menu-sep" role="separator"></div><button type="button" class="step-menu-item step-preset-item" role="menuitem" data-action="step-open-recipe" ${hintAttr(strings.hintOpenRecipe)}><span class="step-preset-name">${escapeHtml(strings.btnOpenRecipe)}</span><span class="step-preset-graph">.recipe.json</span></button>` : '';
+    return `<div class="step-menu step-preset-menu" data-step-preset-menu role="menu" aria-label="${escapeHtml(strings.stepPresetMenu)}">${items}${open}</div>`;
 }

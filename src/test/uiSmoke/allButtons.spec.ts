@@ -151,10 +151,11 @@ test('results-toolbar buttons either change UI state or emit a VS Code side effe
 
     await expect(toolbar.locator('[data-action="zoom-to-selection"]')).toBeDisabled();
 
-    // Two menus: the other zoom tools (⋯) and Export, which also saves or opens a Recipe.
+    // Two menus: the other zoom tools (⋯) and Export, which also saves the cursor spectrum's analysis as a Recipe
+    // (a Recipe file is opened from the step bar's recipe menu, #1050).
     await expect(page.locator('#toolbar details.tb-menu')).toHaveCount(2);
     await openToolbarMenu(page, 'tb-export-menu');
-    await domClick(page, '#toolbar [data-action="open-recipe"]');
+    await expect(page.locator('#toolbar [data-action="open-recipe"]')).toHaveCount(0);
     await domClick(page, '#toolbar [data-action="save-recipe"]');
     await domClick(page, '#toolbar [data-action="export-png"]');
     await domClick(page, '#toolbar [data-action="export-csv"]');

@@ -122,6 +122,11 @@ export interface TrackStageDeps {
     roleChip?(path: string): string;
     /** Lists the compared files and their base on the entry table (its "Compared" filter). */
     showCompared(): void;
+    /** The table's base choices (its base select's options and the one chosen), offered under the base group's ▾ beside the lines it changes; null while the rows are not grouped. */
+    baseChoices?(): { html: string; value: string } | null;
+    chooseBase?(value: string): void;
+    /** Opens a wandas .recipe.json of the user's into the step bar (its recipe menu's last item). */
+    openRecipe?(): void;
     /** Whether the track view is the screen in front (the entry table not over it). */
     inFront(): boolean;
     /** Esc: back to where the comparison was opened from (the tracks, or the entry table). */
@@ -258,6 +263,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         onRegionSet: next => { state.regionSet = next; Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
         onInputSelect: () => { state.stage = INPUT_STAGE; Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
         presets: true,
+        ...(deps.openRecipe ? { openRecipe: () => deps.openRecipe?.() } : {}),
     });
     stepBar.element.classList.add('track-stage-bar');
     const root = document.createElement('div');
@@ -273,6 +279,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         + `<div class="track-stage-panel" data-stage-panel>`
         + `<div class="compare-pane-head compare-legend" data-stage-legend></div>`
         + `<div class="track-stage-base-info" data-stage-base-info hidden><div data-stage-base-aggregate>${escapeHtml(strings.stageBaseAggregate)}</div>`
+        // The base chosen here, by the line it changes (the table's base select, the same choices): #1050.
+        + `<label class="track-stage-base-choice" data-stage-base-choice-row hidden>${escapeHtml(strings.entryBase)} <select data-stage-base-choice aria-label="${escapeHtml(strings.entryBase)}"></select></label>`
         + `<button type="button" class="tb-link" data-action="stage-base-list">${escapeHtml(strings.stageBaseList)}</button></div>`
         // Where the Figure draws nothing (files on their way, a step that cannot run, a trigger with no event): the reason, in words.
         + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
@@ -420,9 +428,24 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
         else if (action === 'stage-base-scan') { if (state.gateKey) state.baseAllowed.add(state.gateKey); deps.rerender(); }
         // The base group's ▾ says how its curve is made; "list" shows its files on the table.
-        else if (action === 'stage-base-info') { const info = query<HTMLElement>('[data-stage-base-info]'); info.hidden = !info.hidden; }
+        else if (action === 'stage-base-info') {
+            const info = query<HTMLElement>('[data-stage-base-info]');
+            info.hidden = !info.hidden;
+            if (!info.hidden) {
+                const choices = deps.baseChoices?.() ?? null;
+                const select = query<HTMLSelectElement>('[data-stage-base-choice]');
+                query<HTMLElement>('[data-stage-base-choice-row]').hidden = !choices;
+                if (choices) { select.innerHTML = choices.html; select.value = choices.value; }
+            }
+        }
         else if (action === 'stage-base-list') { query<HTMLElement>('[data-stage-base-info]').hidden = true; deps.showCompared(); }
 
+    });
+    root.addEventListener('change', event => {
+        const select = (event.target as HTMLElement).closest?.<HTMLSelectElement>('[data-stage-base-choice]') ?? null;
+        if (!select) return;
+        query<HTMLElement>('[data-stage-base-info]').hidden = true;
+        deps.chooseBase?.(select.value);
     });
     // A lane's event mark: ▶ plays that event of the recording (its length from its pre-trigger), × leaves it out, ↺ puts it back.
     document.addEventListener('click', event => {

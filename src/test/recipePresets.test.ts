@@ -108,6 +108,11 @@ test('every preset runs in the Web version: none of its steps needs a package th
         for (const node of recipeNodes(item.recipe)) assert.deepEqual(catalogOperation(node.operation)?.needs ?? [], [], `${item.id}: ${node.operation}`);
     }
     assert.doesNotMatch(presetMenuHtml(entry, getStrings('en'), new Set(['librosa', 'mosqito'])), /is-off/);
+    // The menu's last item opens a recipe file of one's own when the bar offers it (#1050), after the presets.
+    const withOpen = presetMenuHtml(entry, getStrings('en'), new Set(), true);
+    assert.match(withOpen, /data-action="step-open-recipe"[^>]*><span class="step-preset-name">Open recipe…<\/span>/);
+    assert.ok(withOpen.lastIndexOf('data-action="step-preset"') < withOpen.indexOf('data-action="step-open-recipe"'));
+    assert.doesNotMatch(presetMenuHtml(entry, getStrings('en')), /step-open-recipe/);
 });
 
 test('↶ after a preset shows the step that was on screen before it, and ↷ the preset\'s last step again', () => {
