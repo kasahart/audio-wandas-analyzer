@@ -268,6 +268,24 @@ def _guides_shown(plans: list[AnyPlan]) -> list[AnyPlan]:
     return shown
 
 
+def whole_extent(other: ImageAnswer) -> ImageExtent | None:
+    """An image's extent of its whole recording: the one it keeps (a Tracks row's, its whole-file STFT); else of every
+    cell it has. What another figure's lane shares its automatic scale with (``scaleWith``)."""
+    if other.extent is not None:
+        return ImageExtent(*other.extent)
+    return image_extent(
+        other.xs,
+        other.ys,
+        other.values,
+        other.x_limits,
+        other.y_limits,
+        quantity=other.quantity,
+        log=other.y_log,
+        positive=other.y_positive,
+        x_edges=other.x_edges,
+    )
+
+
 def _recording_lanes_together(plans: list[AnyPlan], spec: FigureSpec, ups: Mapping[str, Ends]) -> list[AnyPlan]:
     """The lanes that show recordings' own answers, a lane a recording (the recordings as a trigger takes them; the
     comparison's lines or sounds shown a lane a recording), are looked at together (計算イ), as an image's lanes
@@ -560,11 +578,36 @@ class FigureService:
                     limits = (min(float(plan.xs[0]) for plan in lines), max(float(plan.xs[-1]) for plan in lines))
                 log = target.x_scale == "log"
                 nothing = Ends(None, None)
+                # The whole recordings' level extents the lane's scale is shared with (``scaleWith``: the cursor
+                # spectrum names each recording's whole-file STFT extent): those of its own level and identity.
+                extents = [
+                    whole_extent(other)
+                    for other in (scaling.get(key) for key in lane.scale_with)
+                    if isinstance(other, ImageAnswer)
+                    and (other.quantity, other.identity) == (target.quantity, target.identity)
+                ]
+                shared = [(extent.low, extent.high) for extent in extents if extent is not None]
                 confirmed = confirmed_range(
-                    answered, target.quantity, delta, limits, across, ups[lane.id], log=log, positive=positive
+                    answered,
+                    target.quantity,
+                    delta,
+                    limits,
+                    across,
+                    ups[lane.id],
+                    log=log,
+                    positive=positive,
+                    shared=shared,
                 )
                 whole = confirmed_range(
-                    answered, target.quantity, delta, limits, nothing, nothing, log=log, positive=positive
+                    answered,
+                    target.quantity,
+                    delta,
+                    limits,
+                    nothing,
+                    nothing,
+                    log=log,
+                    positive=positive,
+                    shared=shared,
                 )
                 for plan in lines if delta else ():
                     peak = delta_peak(plan.id, plan.xs, plan.values, confirmed.x, positive)
@@ -656,22 +699,6 @@ class FigureService:
             return min(low for low, _ in same), max(high for _, high in same)
 
         nothing = Ends(None, None)
-
-        def whole_extent(other: ImageAnswer) -> ImageExtent | None:
-            # The extent it keeps of its whole recording (a Tracks row's); else of every cell it has.
-            if other.extent is not None:
-                return ImageExtent(*other.extent)
-            return image_extent(
-                other.xs,
-                other.ys,
-                other.values,
-                other.x_limits,
-                other.y_limits,
-                quantity=other.quantity,
-                log=other.y_log,
-                positive=other.y_positive,
-                x_edges=other.x_edges,
-            )
 
         linked = {
             lane_id: [

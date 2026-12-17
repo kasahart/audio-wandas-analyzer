@@ -6,6 +6,8 @@ through the backend's own command.
 - Recordings of different sample rates on one lane: the axis across reaches the highest Nyquist frequency.
 - 1/N-octave bands: the axis across reaches the outer edges of the first and last band, so every bar is whole.
 - A spectrum on a linear axis is drawn from 0 Hz, so its 0 Hz bin counts in the automatic range up.
+- The cursor spectrum's level axis is of the whole recording's STFT (its row's extent), not of the window at the
+  cursor: it stays still as the cursor moves (#1060).
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import pytest
 
 from frames.level_identity import level_identity
 from services.answer_store import STORE
-from services.tracks_answers import LineData, keep_pair_lines
+from services.tracks_answers import LineData, keep_pair_lines, keep_track_image_extent
 from transport.command_dispatch import dispatch, validate_request
 
 FS = level_identity("FS", 1.0, "dBFS")
@@ -30,10 +32,11 @@ def _ask(command: str, **payload: Any) -> dict[str, Any]:
 _drawn = iter(range(1_000_000))
 
 
-def _draw(name: str, lanes: list[dict[str, Any]]) -> dict[str, Any]:
+def _draw(name: str, lanes: list[dict[str, Any]], view: dict[str, Any] | None = None) -> dict[str, Any]:
     # A figure id is drawn once: a released figure's id is not taken again.
     figure = f"{name}-{next(_drawn)}"
     keys = [line["of"]["key"] for lane in lanes for line in lane["lines"]]
+    keys += [key for lane in lanes for key in lane.get("scaleWith", []) if key not in keys]
     try:
         picture = _ask(
             "figure-draw",
@@ -43,7 +46,7 @@ def _draw(name: str, lanes: list[dict[str, Any]]) -> dict[str, Any]:
             spec={"lanes": lanes, "keys": [{"key": key, "state": "usable", "version": key} for key in keys]},
             width=900,
             height=240,
-            view=None,
+            view=view,
             selection=None,
         )
     finally:
@@ -117,3 +120,43 @@ def test_a_linear_spectrum_counts_its_0_hz_bin_in_the_range_up_and_a_log_one_doe
     # On a log axis 0 Hz is not on the axis: it is neither drawn nor counted.
     log = _draw("tracks-ranges-dc", [_lane("spectrum", [_spectrum("tracks-ranges-dc-log", 8000.0, values, "log")])])
     assert log["lanes"][0]["range"]["y"][1] < -10.0
+
+
+def test_the_cursor_spectrums_level_axis_is_of_the_whole_recording_and_stays_still_as_the_cursor_moves() -> None:
+    # Two windows of one recording: a quiet one and a loud one. The whole file's STFT reaches from -95 to -12 dBFS.
+    extent = "tracks-ranges-whole-extent"
+    assert keep_track_image_extent(extent, (-95.0, -12.0), FS)
+    quiet = np.full(129, -90.0)
+    quiet[20] = -60.0
+    loud = np.full(129, -70.0)
+    loud[40] = -15.0
+    axes = []
+    for name, values in (("quiet", quiet), ("loud", loud)):
+        key = _spectrum(f"tracks-ranges-cursor-{name}", 8000.0, values, "linear")
+        alone = _draw("tracks-ranges-cursor", [_lane("spectrum", [key])])["lanes"][0]["range"]["y"]
+        shared = _draw("tracks-ranges-cursor", [_lane("spectrum", [key], scaleWith=[extent])])["lanes"][0]["range"]["y"]
+        # Of the window alone the axis is that window's; with the whole recording's extent it reaches it.
+        assert shared[0] <= -95.0 and shared[1] >= -12.0, shared
+        assert alone != shared
+        axes.append(shared)
+    # The same axis at both places: the cursor moved, the axis did not.
+    assert axes[0] == axes[1]
+
+
+def test_the_cursor_spectrums_level_axis_leaves_out_another_references_extent_and_a_typed_range_still_wins() -> None:
+    other = "tracks-ranges-other-extent"
+    assert keep_track_image_extent(other, (-200.0, 40.0), level_identity("Pa", 2e-5, "dB SPL"))
+    values = np.full(129, -60.0)
+    values[10] = -30.0
+    key = _spectrum("tracks-ranges-cursor-other", 8000.0, values, "linear")
+    alone = _draw("tracks-ranges-cursor", [_lane("spectrum", [key])])["lanes"][0]["range"]["y"]
+    shared = _draw("tracks-ranges-cursor", [_lane("spectrum", [key], scaleWith=[other])])["lanes"][0]["range"]["y"]
+    assert shared == alone
+    extent = "tracks-ranges-typed-extent"
+    assert keep_track_image_extent(extent, (-95.0, -12.0), FS)
+    typed = _draw(
+        "tracks-ranges-cursor",
+        [_lane("spectrum", [key], scaleWith=[extent])],
+        view={"lanes": [{"lane": "spectrum", "y": [-50.0, -20.0]}]},
+    )["lanes"][0]["range"]["y"]
+    assert typed == [-50.0, -20.0]

@@ -467,6 +467,10 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 見えている部分から決めると、静かな所へスクロールしただけで縦が何十倍にも伸び、小さな音が大きく見えます。波形の大きさを見比べられなくなります。前の実装も、録音全体のピーク（`absolutePeak`）で決めていました（`waveformLayer.ts` の `waveformRange`、`figureModel.ts` の `laneAmplitudeRange`）。
 - 決めるのは図のサービスの 1 か所です（`python-backend/figures/ranges.py` の `whole_band`）。全体の範囲は答えごとに 1 回だけ作って覚え（`figures/service.py` の `_whole_bands`）、スクロールのたびには全サンプルを見直しません。`band_range` は、指定された端だけをそのまま使い、残りの端はこの全体の範囲から取ります。トリガーのレベルの線は全体の範囲に入ります。「軸をそろえる」（旧スケール連動）のときは、連動するすべての録音の全サンプルで決めます（`shared_amplitude`）。
 - スペクトルなどの線の段の縦の範囲も、画面の横の範囲ではなく軸の全体の値で決めます（`ranges.py` の `confirmed_range`）。Tracks の行のスペクトログラムの色の範囲は、録音全体のレベルで決めます。
+- **カーソルスペクトルの縦の範囲は、カーソルを動かしても動きません。** FFT のカーソルスペクトルは、行のスペクトログラムと同じ STFT の 1 列です。そこで、自動の縦の範囲は、カーソルの窓の線だけでなく、その録音の STFT 全体のレベル（行のスペクトログラムの色の範囲を決めるのと同じ `imageExtent`）も入れて決めます（図の宣言の `scaleWith`、`figures/service.py` が同じ単位・基準のものだけを `confirmed_range` の `shared` に渡す）。カーソルの窓だけで決めると、クリック・← / →・再生のたびに軸の上下が跳び、時間の変化を目で追えません（#1060）。範囲の入力欄・表示設定の dB の範囲は今までどおりそのまま使い、「0」で戻るのはこの全体の範囲です。1/1・1/3 オクターブは STFT の列ではないので、線だけで決めます。行のスペクトログラムを頼んでいない録音（行が画面の外など）も、届くまでは線だけで決めます。
+- テスト: `python-backend/test_tracks_figure_ranges.py` › test_the_cursor_spectrums_level_axis_is_of_the_whole_recording_and_stays_still_as_the_cursor_moves
+- テスト: `python-backend/test_tracks_figure_ranges.py` › test_the_cursor_spectrums_level_axis_leaves_out_another_references_extent_and_a_typed_range_still_wins
+- テスト: `src/test/cursorSpectrumChart.test.ts` › each lane names its lines' whole-file STFT extents for its level axis, each once, and none when none is known (#1060)
 - テスト: `python-backend/test_tracks_scroll_range.py` › test_scrolling_or_zooming_the_time_keeps_the_rows_range_up
 - テスト: `python-backend/test_tracks_scroll_range.py` › test_a_range_specified_up_is_still_the_requests_while_scrolled
 - テスト: `python-backend/test_figures_signal.py` › test_the_confirmed_range_is_the_signals_whole_length_and_the_largest_magnitude_of_every_sample

@@ -23,6 +23,10 @@
  * line's peak mark beside the place clicked (wandas found the peaks; the figure service marked them), or the place
  * itself. Nothing is computed of the spectrum here.
  *
+ * The level axis with nothing typed is of the whole recordings, not of the window at the cursor (#1060): each lane
+ * names its lines' whole-file STFT extents (`scaleWith`), and the figure service takes them into its automatic range
+ * with the lines' own values. Which of them are of the lane's unit and reference is the figure service's to decide.
+ *
  * The user may turn the peak marks off (the ▼ button on the spectrum's own bar): each lane then says `"peaks": false` and no
  * harmonic lines are asked for (the screen takes no click as a start of them).
  */
@@ -44,6 +48,12 @@ export interface CursorSpectrumLine {
     readonly level: CursorLevel;
     /** Whether the channel is calibrated: the axis and the line say so (R4); calibrated and not share a lane. */
     readonly calibrated: boolean;
+    /**
+     * The key of the whole recording's STFT level extent (its row's `imageExtent`), which the line is a column of:
+     * the lane's automatic level axis is decided with it, so the axis stays still as the cursor moves (#1060). None
+     * while it is not known, or for 1/N-octave bands (not of the STFT): the axis is then of the lines alone.
+     */
+    readonly extent?: string;
 }
 
 /** What the harmonic lines are of: the line clicked (its id) and the frequency they start from (Hz). */
@@ -134,6 +144,12 @@ export const cursorLane = (at: number): string => (at === 0 ? CURSOR_LANE : `${C
 /** One name per unit, reference and label: two levels with the same name are on one lane. */
 const levelName = (level: CursorLevel): string => JSON.stringify([level.unit, level.ref, level.label]);
 
+/** A lane's `scaleWith`: its lines' whole-file extents, each once, in the lines' order; nothing when none is known. */
+const extentsOf = (group: readonly CursorSpectrumLine[]): { scaleWith: string[] } | Record<string, never> => {
+    const extents = [...new Set(group.flatMap(line => (line.extent !== undefined ? [line.extent] : [])))];
+    return extents.length ? { scaleWith: extents } : {};
+};
+
 /**
  * The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). `listen`: the band every ▶ plays through (shaded on every lane, a guide
  * line at each edge).
@@ -154,11 +170,16 @@ export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: 
         ...(peaks ? {} : { peaks: false }),
         ...(peaks && harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
         ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}),
+        ...extentsOf(group),
     }));
     // Each key once: two tracks of one file at one place name the same kept answer.
     const keys = new Map<string, FigureKey>();
     for (const line of lines) {
         if (!keys.has(line.key)) keys.set(line.key, { key: line.key, state: 'usable', version: line.key, level: { ...line.level }, calibrated: line.calibrated });
+    }
+    // The extents are named for the scale only: no line, no member (a key's version is the key itself).
+    for (const line of lines) {
+        if (line.extent !== undefined && !keys.has(line.extent)) keys.set(line.extent, { key: line.extent, state: 'usable', version: line.extent });
     }
     return { lanes, keys: [...keys.values()] };
 };

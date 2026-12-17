@@ -6,7 +6,8 @@ thinning (R9), never from drawn points (rule B: this file never sees a ``Drawn``
 
 - across: the axis's limits the answer says (a spectrum: 20 Hz to the Nyquist frequency);
 - a level line's value axis: every value of the lines over the whole axis
-  (finite, above the silent floor), each end rounded out to the finest 5/10/20/25 dB step giving at most six steps,
+  (finite, above the silent floor) and the extents the lane shares its scale with
+  (``scaleWith``), each end rounded out to the finest 5/10/20/25 dB step giving at most six steps,
   never more than 100 dB under the top; with no value, −100 to 0 dB. A specified top leaves the bottom at most 100 dB
   under it;
 - a Δ in dB: symmetric about 0, at least ±6 dB, rounded up to 4, 8 or 20 dB;
@@ -160,13 +161,20 @@ def confirmed_range(
     *,
     log: bool = True,
     positive: bool = True,
+    shared: Sequence[tuple[float, float]] = (),
 ) -> ConfirmedRange:
     """The lane's confirmed range (計算イ) from its lines' answers (xs, values before thinning), what they measure
     (``quantity``; ``delta``: a Δ lane), the axis's limits across and the ends the request specified. ``log``: across
-    is logarithmic; ``positive``: a point at or under 0 across is no value (a frequency, a quefrency)."""
+    is logarithmic; ``positive``: a point at or under 0 across is no value (a frequency, a quefrency). ``shared``: the
+    lowest and highest level of other answers its automatic level axis is shared with (the whole recording's STFT a
+    cursor spectrum is a column of): looked at with the lines' own, so the axis does not follow the window at the
+    cursor. Only a level line lane (not a Δ) takes them."""
     x = _ends(specified_x, (float(x_limits[0]), float(x_limits[1])), log=log and x_limits[0] > 0)
     in_db = quantity in DB_QUANTITIES
     low, high = _extent(lines, x_limits, in_db and not delta, positive)
+    if in_db and not delta:
+        for other_low, other_high in shared:
+            low, high = min(low, other_low), max(high, other_high)
     if delta:
         y = _ends(specified_y, _delta_auto(low, high) if in_db else _symmetric_auto(low, high))
     elif not in_db:

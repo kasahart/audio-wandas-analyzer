@@ -39,6 +39,15 @@ test('with no line there is no spec, and two tracks of one kept answer list its 
     assert.deepEqual(same?.lanes[0].lines.map(found => found.id), ['t1:0', 't2:0'], 'each track keeps its own line');
 });
 
+test('each lane names its lines\' whole-file STFT extents for its level axis, each once, and none when none is known (#1060)', () => {
+    const spec = cursorSpectrum([{ ...line('t1', 0), extent: 'x1' }, { ...line('t2', 0), extent: 'x2' }, { ...line('t3', 0, PA, true), extent: 'x3' }, { ...line('t2', 1), extent: 'x2' }]);
+    assert.deepEqual(spec?.lanes.map(lane => [lane.id, lane.scaleWith]), [[cursorLane(0), ['x1', 'x2']], [cursorLane(1), ['x3']]], 'a lane of one unit names its own lines\' extents: the axis stays still as the cursor moves');
+    assert.deepEqual(spec?.keys.filter(key => key.key.startsWith('x')), [
+        { key: 'x1', state: 'usable', version: 'x1' }, { key: 'x2', state: 'usable', version: 'x2' }, { key: 'x3', state: 'usable', version: 'x3' },
+    ], 'named for the scale only: no level, never a line');
+    assert.deepEqual(cursorSpectrum([line('t1', 0)])?.lanes.map(lane => 'scaleWith' in lane), [false], 'without an extent (bands, a row not shown) the axis is of the lines alone');
+});
+
 test('the harmonic lines are declared on the lane of the line they are of, and not at all once that line is gone', () => {
     const one = cursorSpectrum([line('t1', 0), line('t2', 0)], { line: 't2:0', at: 120 });
     assert.deepEqual(one?.lanes.map(lane => lane.harmonics), [{ line: 't2:0', at: 120 }]);
