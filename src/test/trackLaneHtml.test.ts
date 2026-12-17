@@ -213,3 +213,10 @@ test('a header keeps every part of its name that tells it from the other tracks 
     // A difference in the year keeps the year's last digit with the month and day.
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20270901_080000.wav']), ['…60901…', '…70901…']);
 });
+
+test('a row drawn while a band is listened to through shows the band by its ▶ at once', () => {
+    const shown = trackRowHtml({ ...baseRow, listenBandText: '▶ 2.5–3.1 kHz' }, rowStrings);
+    assert.ok(shown.includes('data-action="listen-band-clear"'));
+    assert.match(shown, /class="track-listen-band"[^>]*>▶ 2\.5–3\.1 kHz<\/button>/);
+    assert.match(trackRowHtml(baseRow, rowStrings), /class="track-listen-band"[^>]* hidden><\/button>/);
+});

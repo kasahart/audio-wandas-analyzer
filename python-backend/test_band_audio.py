@@ -106,6 +106,9 @@ def test_a_band_above_what_the_recording_holds_or_an_empty_stretch_is_refused(tm
         service.band_audio(path, start_norm=0, end_norm=1, low_hz=9000.0, high_hz=12000.0)
     with pytest.raises(InputError, match="no sample"):
         service.band_audio(path, start_norm=0.5, end_norm=0.5, low_hz=200.0, high_hz=400.0)
+    # A few samples (the cursor at the very end): the zero-phase filter has nothing to run on, said in plain words.
+    with pytest.raises(InputError, match="too short to filter"):
+        service.band_audio(path, start_norm=1 - 5 / (2 * RATE), end_norm=1, low_hz=200.0, high_hz=400.0)
 
 
 def test_a_file_rewritten_since_it_was_analysed_is_refused(tmp_path: Path) -> None:

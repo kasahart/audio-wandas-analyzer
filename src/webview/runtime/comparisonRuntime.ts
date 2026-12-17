@@ -2028,6 +2028,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             lanesHtml: buildChannelLanes(result, i),
             referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
             otherNames: otherTrackNames(trackId),
+            listenBandText: listenBand ? STR.trackListenBand.replace('{band}', () => bandText(listenBand as ListenBand)) : undefined,
         }, STR);
     }
     /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */

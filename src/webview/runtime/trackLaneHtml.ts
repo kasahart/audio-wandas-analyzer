@@ -56,6 +56,8 @@ export interface TrackRowSpec {
     referenceButtonHtml?: string;
     /** The file names of the other tracks shown: the header keeps every part of the name that tells it from them. */
     otherNames?: readonly string[];
+    /** The chip by ▶ while a band is listened to through (a row drawn then shows it at once); absent: hidden. */
+    listenBandText?: string;
 }
 
 export type TrackRowStrings = Pick<UiStrings,
@@ -260,7 +262,7 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '  </div>'
         // While a band is listened to through (picked on the cursor spectrum), its ▶ plays only the band: said here, by
         // the ▶ it changes; a press plays the whole sound again (the runtime fills and shows it).
-        + '  <button class="track-listen-band" data-action="listen-band-clear" data-track-id="' + trackId + '"' + hintAttr(strings.hintTrackListenBand) + ' hidden></button>'
+        + '  <button class="track-listen-band" data-action="listen-band-clear" data-track-id="' + trackId + '"' + hintAttr(strings.hintTrackListenBand) + (spec.listenBandText ? '>' + escapeHtml(spec.listenBandText) : ' hidden>') + '</button>'
         + '  <div class="track-offset">'
         + '    <span class="track-offset-val" id="offset-val-' + i + '" data-track-id="' + trackId + '"' + hintAttr(strings.trackOffsetResetHint) + ' aria-label="' + escapeHtml(strings.ariaOffsetValue) + '">+0.000s</span>'
         + '  </div>'

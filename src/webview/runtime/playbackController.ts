@@ -7,6 +7,11 @@ import type { LoopRegion, TrackId } from './types';
 const END_FADE_LOOKAHEAD_SECONDS = 0.25;
 /** Without a loop, a press through a band plays this much from the cursor (the backend makes the stretch first). */
 export const BAND_CLIP_SECONDS = 60;
+/**
+ * A loop's clip runs on this far past the loop's end, so playback crosses the end and jumps back to its start the way
+ * it does in the recording; a clip that ended right there would reach its own end first and stop.
+ */
+export const BAND_LOOP_TAIL_SECONDS = 0.5;
 
 /** A stretch of a recording made through a band (bandAudio.ts): what an element plays instead of the recording. */
 export interface PlaybackClip {
@@ -184,6 +189,8 @@ export class PlaybackController {
                 if (pressed !== this.bandPresses) return;
                 this.waiting = null;
                 deps.bandState?.(null, trackId);
+                // The track was taken off, or its element replaced (a new analysis), while the clip was made.
+                if (deps.indexOf(trackId) !== idx || deps.audioFor(idx) !== audio) return;
                 const kept = this.clips.get(audio);
                 if (kept?.clip.url !== made.url) {
                     this.clips.set(audio, { clip: made, recording: kept?.recording ?? audio.getAttribute('src') ?? '' });
@@ -209,7 +216,7 @@ export class PlaybackController {
         if (!deps.bandClip || !mapping || !(fileSeconds > 0)) return null;
         const loop = deps.loopRegion();
         const from = playbackStartTime(mapping, startNorm, fileSeconds);
-        let to = loop ? trackTimeFromGlobalNorm(mapping, loop.end) : from + BAND_CLIP_SECONDS;
+        let to = loop ? trackTimeFromGlobalNorm(mapping, loop.end) + BAND_LOOP_TAIL_SECONDS : from + BAND_CLIP_SECONDS;
         // A loop outside this recording: the press plays on from where it starts.
         if (!(to > from)) to = from + BAND_CLIP_SECONDS;
         return deps.bandClip(idx, from / fileSeconds, Math.min(1, to / fileSeconds));
@@ -282,12 +289,13 @@ export class PlaybackController {
     }
 
     /**
-     * The band listened to through changed or went: a clip waited for is not played, and one playing stops (the next
-     * press plays through the band there is then, or the recording itself).
+     * The band listened to through changed or went: a clip waited for is not played, and whatever plays stops (the
+     * next press plays through the band there is then, or the recording itself); the whole sound playing on under
+     * "▶ plays only …" would say what it does not do.
      */
     bandChanged(): void {
         this.dropBandPress();
-        if (this.current !== null && this.element && this.clips.has(this.element)) this.stop(this.current, { keepCursor: true });
+        if (this.current !== null) this.stop(this.current, { keepCursor: true });
     }
 
     /** A clip still on its way is not played (a stop, another press). */
@@ -323,6 +331,8 @@ export class PlaybackController {
 
     /** Nothing plays any more (the element fades out if it still does). */
     clear(): void {
+        // A clip still being made is not played on elements this clears (a new analysis replaces them).
+        this.dropBandPress();
         if (this.element) {
             this.pauseSmoothly(this.element);
         }

@@ -45,7 +45,7 @@ function fakeFader(): AudioFader & { fades: Array<[number, number]> } {
 const A = 'track-a' as TrackId;
 const B = 'track-b' as TrackId;
 
-function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip> } = {}) {
+function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip> } = {}) {
     const audios = [new FakeAudio(), new FakeAudio()];
     const frames = new Map<number, () => void>();
     let frameId = 0;
@@ -59,7 +59,7 @@ function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; band?: 
     const deps: PlaybackControllerDeps = {
         fader,
         audioFor: idx => (audios[idx] as unknown as HTMLAudioElement) ?? null,
-        indexOf: id => (id === A ? 0 : id === B ? 1 : null),
+        indexOf: id => (options.active?.() === false ? null : id === A ? 0 : id === B ? 1 : null),
         requireIndex: id => (id === A ? 0 : 1),
         timeMapping: () => mapping,
         globalNormAt: (_idx, seconds) => seconds / 10,
@@ -262,15 +262,22 @@ test('through a band, a press asks for the stretch from the cursor, then plays t
     assert.equal(cursor.norm.toFixed(2), '0.30');
 });
 
-test('through a band, a loop is the stretch asked for and the clip ends where the loop ends', async () => {
+test('through a band, a loop is the stretch asked for, a little past its end, and playback jumps back at the end', async () => {
     const asked: Array<[number, number]> = [];
-    const { playback, audios } = setup({ loop: { start: 0.5, end: 0.8 }, band: async (_idx, startNorm, endNorm) => { asked.push([startNorm, endNorm]); return { url: 'blob:loop', startSeconds: 5, durationSeconds: 3 }; } });
+    const { playback, audios, runFrame } = setup({ loop: { start: 0.5, end: 0.8 }, band: async (_idx, startNorm, endNorm) => { asked.push([startNorm, endNorm]); return { url: 'blob:loop', startSeconds: 5, durationSeconds: 3.5 }; } });
     playback.toggle(A);
     await Promise.resolve();
     await Promise.resolve();
-    assert.deepEqual(asked.map(([a, b]) => [a.toFixed(2), b.toFixed(2)]), [['0.50', '0.80']]);
+    // 8 s + BAND_LOOP_TAIL_SECONDS (0.5 s) of the 10 s file: the clip goes on past the loop's end.
+    assert.deepEqual(asked.map(([a, b]) => [a.toFixed(2), b.toFixed(2)]), [['0.50', '0.85']]);
     assert.equal(audios[0].currentTime, 0);
     assert.equal(audios[0].src, 'blob:loop');
+    // Crossing the loop's end (3 s into the clip, before the clip's own end) goes back to its start, still in the clip.
+    audios[0].currentTime = 3.02;
+    runFrame();
+    assert.equal(audios[0].currentTime, 0);
+    assert.equal(audios[0].paused, false);
+    assert.equal(playback.playingTrackId(), A);
 });
 
 test('a clip that arrives after a stop, or one that failed, is not played', async () => {
@@ -303,4 +310,31 @@ test('a band changed while its clip plays stops it, and a press with no band pla
     playback.toggle(A);
     assert.equal(audios[0].src, 'recording.wav');
     assert.equal(audios[0].paused, false);
+});
+
+test('a band picked while the whole sound plays stops it (it would play on under "▶ plays only …")', () => {
+    const { playback, audios } = setup();
+    playback.toggle(A);
+    assert.equal(audios[0].paused, false);
+    playback.bandChanged();
+    assert.equal(audios[0].paused, true);
+    assert.equal(playback.playingTrackId(), null);
+});
+
+test('a clip that arrives after its track was taken off, or after a clear, is not played', async () => {
+    let active = true;
+    const { playback, audios } = setup({ active: () => active, band: async () => ({ url: 'blob:gone', startSeconds: 2, durationSeconds: 8 }) });
+    playback.toggle(A);
+    active = false;
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(audios[0].paused, true);
+    assert.equal(playback.playingTrackId(), null);
+    active = true;
+    playback.toggle(A);
+    playback.clear();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(audios[0].paused, true);
+    assert.equal(audios[0].src, 'recording.wav');
 });

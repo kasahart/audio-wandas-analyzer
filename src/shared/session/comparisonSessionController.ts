@@ -458,21 +458,27 @@ export class ComparisonSessionController {
         }
     }
 
-    /** A stretch of a recording through a band, to play; dropped when the file is no longer shown. */
+    /**
+     * A stretch of a recording through a band, to play. Every ask is answered while the panel is there: a press waits
+     * for its answer, so one dropped (the file gone, analysed again meanwhile) would leave ▶ waiting for good.
+     */
     private async bandAudio(request: BandAudioRequest, scope: SessionScope): Promise<void> {
+        const { type: _type, requestId, ...ask } = request;
+        const failed = async (error: string): Promise<void> => {
+            if (!scope.isCurrent()) return;
+            const pending = this.ports.publish({ type: 'band-audio-error', requestId, error });
+            if (thenable(pending)) await pending;
+        };
         const context = this.ports.lazyContext(request.filePath);
-        if (!context) return;
+        if (!context) return failed('The recording is no longer shown');
         const current = (): boolean => scope.canPublish(request.filePath, context.analysisRevision);
         try {
-            const { type: _type, requestId, ...ask } = request;
             const made = await this.ports.client.requestBandAudio(ask, requestId);
-            if (!current()) return;
+            if (!current()) return failed('The recording was analysed again; press ▶ again');
             const pending = this.ports.publish({ type: 'band-audio-result', requestId, ...made });
             if (thenable(pending)) await pending;
         } catch (error) {
-            if (!current()) return;
-            const pending = this.ports.publish({ type: 'band-audio-error', requestId: request.requestId, error: this.reasonOf(error) });
-            if (thenable(pending)) await pending;
+            await failed(this.reasonOf(error));
         }
     }
 

@@ -996,7 +996,11 @@ class AnalysisService:
             frame = frame.low_pass_filter(cutoff=high)
         elif has_low:
             frame = frame.high_pass_filter(cutoff=low)
-        data = channels_first(frame.data, cached.frame.n_channels, count).T
+        try:
+            data = channels_first(frame.data, cached.frame.n_channels, count).T
+        except ValueError as error:
+            # The zero-phase filter needs a few dozen samples on each side; a stretch of a handful has none to spare.
+            raise InputError(f"The stretch to listen to ({count} samples) is too short to filter") from error
         buffer = io.BytesIO()
         sf.write(buffer, np.asarray(data, dtype=np.float32), max(1, round(rate)), format="WAV", subtype="FLOAT")
         return {
