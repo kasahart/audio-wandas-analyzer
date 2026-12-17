@@ -35,6 +35,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     // ── Listeners ──
     'src/webview/runtime/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
     'src/webview/runtime/playbackController.ts#listeners': notAnswer('playback change listeners'),
+    'src/webview/runtime/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
+    'src/webview/runtime/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
+    'src/webview/runtime/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
     'src/webview/runtime/runtimeEvents.ts#listeners': notAnswer('runtime event listeners'),
     'src/webview/runtime/staticHost.ts#inboundListeners': notAnswer('host message listeners'),
     'src/webview/runtime/staticHost.ts#waiting': notAnswer('the Worker tasks waiting their turn (loads, scans, figure requests), not their answers'),

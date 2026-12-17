@@ -592,6 +592,29 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["wavBase64", "sampleRate"],
         "properties": {"wavBase64": {"type": "string"}, "sampleRate": {"type": "integer"}},
     },
+    # A stretch of a recording through one frequency band, to listen to (AnalysisService.band_audio).
+    "BandAudioPayload": {
+        "type": "object",
+        "required": ["filePath", "startNorm", "endNorm", "lowHz", "highHz"],
+        "properties": {
+            "filePath": {"type": "string"},
+            "sourceVersion": {"type": "string"},
+            "startNorm": _NUMBER,
+            "endNorm": _NUMBER,
+            "lowHz": _NUMBER,
+            "highHz": _NUMBER,
+        },
+    },
+    "BandAudioResult": {
+        "type": "object",
+        "required": ["wavBase64", "sampleRate", "startSeconds", "durationSeconds"],
+        "properties": {
+            "wavBase64": {"type": "string"},
+            "sampleRate": {"type": "integer"},
+            "startSeconds": _NUMBER,
+            "durationSeconds": _NUMBER,
+        },
+    },
     "ReleaseTrackDetailPayload": {
         "type": "object",
         "required": ["filePath"],
@@ -799,6 +822,13 @@ DEFINITIONS: dict[str, Schema] = {
             },
             # A lines lane's peak marks: false, the user turned them off (none is drawn; the answers are the same).
             "peaks": {"type": "boolean"},
+            # A lines lane's band its recordings are listened to through (the cursor spectrum's ▶ band): shaded,
+            # with a guide line at each edge (figures/spec.py ListenSpec).
+            "listen": {
+                "type": "object",
+                "required": ["low", "high"],
+                "properties": {"low": _NUMBER, "high": _NUMBER},
+            },
         },
     },
     # A number column of the user's table as answers/ hands it: a value per table row (null: left blank).
@@ -1823,6 +1853,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "tile-answers": {"payload": "TileAnswersPayload", "result": "TileAnswersResult"},
     "pair-answers": {"payload": "PairAnswersPayload", "result": "PairAnswersResult"},
     "region-peak": {"payload": "RegionPeakPayload", "result": "RegionPeakResult"},
+    "band-audio": {"payload": "BandAudioPayload", "result": "BandAudioResult"},
     "export-wav-loop": {"payload": "ExportWavLoopPayload", "result": "ExportWavLoopResult"},
     "release-track-detail": {"payload": "ReleaseTrackDetailPayload", "result": "ReleaseTrackDetailResult"},
     "build-recipe": {"payload": "BuildRecipePayload", "result": "BuildRecipeResult"},

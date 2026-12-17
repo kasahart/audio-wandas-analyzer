@@ -70,6 +70,11 @@ export interface TracksFigureDeps {
     picked?(pick: FigurePick): (() => void) | void;
     /** What is written at a guide line (a harmonic line: its multiple). */
     guideLabel?(lane: string, guide: { axis: 'x' | 'y'; at: number; id?: string }): string | undefined;
+    /**
+     * An Alt+drag picked a stretch across (the cursor spectrum: the band ▶ plays through); it may return how to take
+     * it back. Without it an Alt+drag zooms as a drag does.
+     */
+    banded?(x: readonly [number, number]): (() => void) | void;
 }
 
 /**
@@ -189,6 +194,7 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
         });
         made.on('across', x => deps.read?.(x));
         if (deps.picked) made.on('pick', pick => deps.picked?.(pick));
+        if (deps.banded) made.on('range', range => deps.banded?.(range.x));
         made.on('picture', members => {
             shownSpec = spec;
             const gone = answersLetGo(members?.shown.excluded ?? [], spec?.keys ?? []);

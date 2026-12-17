@@ -63,7 +63,7 @@ export type TrackRowStrings = Pick<UiStrings,
     | 'trackPlayTitle' | 'trackNoAudio' | 'ariaTrackPlay' | 'trackStopTitle' | 'ariaTrackStop' | 'ariaRemoveTrack'
     | 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria' | 'reanalyzeChanged' | 'reanalyzeChangedHint'
     | 'trackOffsetResetHint' | 'ariaOffsetValue' | 'ariaOffsetUp' | 'ariaOffsetDown' | 'ariaResizeTrackHeight'
-    | 'hintRemoveTrack' | 'hintOffsetUp' | 'hintOffsetDown' | 'hintTrackHeightResizer'
+    | 'hintRemoveTrack' | 'hintOffsetUp' | 'hintOffsetDown' | 'hintTrackHeightResizer' | 'hintTrackListenBand'
     | 'peakLabel' | 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
 
 /** How many of a name's last characters (before its extension) stay in sight in a track's header: the run number. */
@@ -258,6 +258,9 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '      <button class="track-btn" data-action="offset-reset" data-track-id="' + trackId + '"' + hintAttr(strings.offsetReset) + '>' + escapeHtml(strings.offsetReset) + '</button>'
         + '    </div></details>'
         + '  </div>'
+        // While a band is listened to through (picked on the cursor spectrum), its ▶ plays only the band: said here, by
+        // the ▶ it changes; a press plays the whole sound again (the runtime fills and shows it).
+        + '  <button class="track-listen-band" data-action="listen-band-clear" data-track-id="' + trackId + '"' + hintAttr(strings.hintTrackListenBand) + ' hidden></button>'
         + '  <div class="track-offset">'
         + '    <span class="track-offset-val" id="offset-val-' + i + '" data-track-id="' + trackId + '"' + hintAttr(strings.trackOffsetResetHint) + ' aria-label="' + escapeHtml(strings.ariaOffsetValue) + '">+0.000s</span>'
         + '  </div>'

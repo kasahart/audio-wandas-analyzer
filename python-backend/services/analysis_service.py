@@ -25,7 +25,7 @@ from services.analyzer import (
     stft_signature,
     zoom_window_spectrogram,
 )
-from services.backend_errors import AnalysisSettingsError, InputError
+from services.backend_errors import AnalysisSettingsError, InputError, StaleSourceError
 
 if TYPE_CHECKING:
     from frames.level_identity import LevelIdentity
@@ -105,6 +105,21 @@ class RegionPeakResult(TypedDict):
 class WavLoopExportResult(TypedDict):
     wavBase64: str
     sampleRate: int
+
+
+class BandAudioResult(TypedDict):
+    #: The stretch as a WAV of 32-bit floats (the samples as the file holds them, through the band only).
+    wavBase64: str
+    sampleRate: int
+    #: Where the stretch starts in the file, and how long it is (seconds of the file's own time).
+    startSeconds: float
+    durationSeconds: float
+
+
+#: Under this a band's low edge is no edge: the band keeps everything below its high edge (a low-pass filter).
+BAND_LOWEST_HZ = 1.0
+#: At or over this share of the Nyquist frequency a band's high edge is none: it keeps everything above its low edge.
+BAND_TOP_OF_NYQUIST = 0.999
 
 
 class RecipeBuildResult(TypedDict):
@@ -947,6 +962,50 @@ class AnalysisService:
             "sampleRate": sample_rate,
         }
 
+    def band_audio(
+        self,
+        file_path: str | Path,
+        *,
+        start_norm: float,
+        end_norm: float,
+        low_hz: float,
+        high_hz: float,
+        source_version: object = None,
+    ) -> BandAudioResult:
+        """A stretch of the recording (the file's 0..1) as it sounds through one frequency band, for listening: the
+        file's own samples, uncalibrated as it plays them, through wandas' Butterworth band-pass filter (zero phase).
+        A band reaching under BAND_LOWEST_HZ is a low-pass filter, one reaching the Nyquist frequency a high-pass;
+        one holding neither edge keeps the recording as it is."""
+        cached = self.engine.get_file(file_path)
+        if source_version is not None and source_version != cached.version:
+            raise StaleSourceError(f"{cached.path.name} changed on disk since it was analysed; analyse it again")
+        rate = float(cached.frame.sampling_rate)
+        low, high = sorted((float(low_hz), float(high_hz)))
+        nyquist = rate / 2
+        if low >= nyquist * BAND_TOP_OF_NYQUIST:
+            raise InputError(f"The band starts at {low:g} Hz, above what {cached.path.name} holds ({nyquist:g} Hz)")
+        start_sample, end_sample = sample_range(start_norm, end_norm, cached.frame.n_samples)
+        count = end_sample - start_sample
+        if count <= 0:
+            raise InputError("The stretch to listen to holds no sample of the recording")
+        frame = cached.frame[:, start_sample:end_sample]
+        has_low, has_high = low >= BAND_LOWEST_HZ, high < nyquist * BAND_TOP_OF_NYQUIST
+        if has_low and has_high:
+            frame = frame.band_pass_filter(low_cutoff=low, high_cutoff=high)
+        elif has_high:
+            frame = frame.low_pass_filter(cutoff=high)
+        elif has_low:
+            frame = frame.high_pass_filter(cutoff=low)
+        data = channels_first(frame.data, cached.frame.n_channels, count).T
+        buffer = io.BytesIO()
+        sf.write(buffer, np.asarray(data, dtype=np.float32), max(1, round(rate)), format="WAV", subtype="FLOAT")
+        return {
+            "wavBase64": base64.b64encode(buffer.getvalue()).decode("ascii"),
+            "sampleRate": max(1, round(rate)),
+            "startSeconds": start_sample / rate,
+            "durationSeconds": count / rate,
+        }
+
     def build_recipe(
         self,
         file_path: str | Path,
@@ -1133,4 +1192,5 @@ __all__ = [
     "RecipeBuildResult",
     "StftOptions",
     "WavLoopExportResult",
+    "BandAudioResult",
 ]

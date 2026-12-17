@@ -249,6 +249,8 @@ def _line_guides(lane: LaneSpec, lines: Sequence[LinePlan], answers: Mapping[str
             Guide("x", asked.at * multiple, f"harmonic:{multiple}", line=asked.line)
             for multiple in range(1, HARMONICS + 1)
         )
+    if lane.listen is not None:
+        guides.extend((Guide("x", lane.listen.low, "listen:low"), Guide("x", lane.listen.high, "listen:high")))
     return tuple(guides)
 
 
@@ -579,6 +581,9 @@ class FigureService:
                     guides=_line_guides(lane, lines, answers) if confirmed is not None else (),
                     whole=whole,
                     named=target,
+                    spans=((lane.listen.low, lane.listen.high),)
+                    if lane.listen is not None and confirmed is not None
+                    else (),
                 )
             )
         plans = _recording_lanes_together(plans, spec, ups)

@@ -917,6 +917,9 @@ export function renderComparisonStyles(): string {
         /* In a narrow pane the words give way; the ✕ and the readout stay whole. */
         .spectrum-harmonics-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .spectrum-harmonics .tb-btn { flex: none; height: 16px; padding: 0 5px; font-size: 10px; }
+        .spectrum-listen-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #58a6ff); }
+        .track-listen-band { display: inline-block; margin-top: 2px; padding: 0 6px; border: none; border-radius: 8px; font-size: 10px; line-height: 15px; color: #fff; background: #1f6feb; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+        .track-listen-band[hidden] { display: none; }
         /* The pair view against a reference lane takes the right part of the spectrum section. */
         #pair-divider, #pair-spectrum-wrap { display: none; }
         #spectrum-section.has-pair #pair-divider { display: block; flex: none; width: 6px; cursor: col-resize; background: var(--line); }

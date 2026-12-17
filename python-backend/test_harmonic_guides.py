@@ -52,6 +52,11 @@ def _ask(command: str, **payload: Any) -> dict[str, Any]:
 
 def _draw(keys: list[str], view: dict[str, Any] | None = None, **lane: Any) -> list[dict[str, Any]]:
     """The guides of the one lane of ``keys``' lines (a line's id is its channel: ``ch0``, ``ch1``)."""
+    return _drawn_lane(keys, view, **lane)["guides"]
+
+
+def _drawn_lane(keys: list[str], view: dict[str, Any] | None = None, **lane: Any) -> dict[str, Any]:
+    """The one lane of ``keys``' lines as the picture draws it."""
     lines = [{"id": f"ch{at}", "of": {"key": key}} for at, key in enumerate(keys)]
     figure = f"harmonic-guides-{next(_FIGURES)}"
     try:
@@ -72,7 +77,7 @@ def _draw(keys: list[str], view: dict[str, Any] | None = None, **lane: Any) -> l
     finally:
         _ask("figure-release", figureId=figure)
     assert picture["status"] == "picture", picture
-    return picture["lanes"][0]["guides"]
+    return picture["lanes"][0]
 
 
 def _keys(folder: Path, **more: Any) -> list[str]:
@@ -255,3 +260,24 @@ def test_only_a_lines_lane_s_marks_are_turned_off_and_peaks_is_true_or_false() -
     for kind, peaks in (("lines", "no"), ("lines", 0), ("band", False)):
         with pytest.raises(SpecError, match="peaks"):
             parse_spec(spec({"id": "s", "kind": kind, "lines": lines, "peaks": peaks}))
+
+
+def test_the_band_listened_to_is_shaded_with_a_line_at_each_edge(tmp_path: Path) -> None:
+    keys = _keys(tmp_path)
+    lane = _drawn_lane(keys, listen={"low": 400.0, "high": 900.0}, peaks=False)
+    assert [(guide["id"], guide["at"]) for guide in lane["guides"]] == [("listen:low", 400.0), ("listen:high", 900.0)]
+    assert lane["spans"] == [{"start": 400.0, "end": 900.0}]
+    # Without a band there is no shade.
+    assert "spans" not in _drawn_lane(keys, peaks=False)
+
+
+def test_a_band_is_only_of_a_lines_lane_and_has_its_low_edge_first() -> None:
+    lines = [{"id": "ch0", "of": {"key": "k"}}]
+    keys = [{"key": "k", "state": "usable", "version": "k"}]
+    for listen in ({"low": 900.0, "high": 400.0}, {"low": -1.0, "high": 400.0}, {"low": 400.0}):
+        with pytest.raises(SpecError):
+            parse_spec({"lanes": [{"id": "s", "kind": "lines", "lines": lines, "listen": listen}], "keys": keys})
+    with pytest.raises(SpecError, match="only a lines lane"):
+        parse_spec(
+            {"lanes": [{"id": "s", "kind": "band", "lines": lines, "listen": {"low": 1, "high": 2}}], "keys": keys}
+        )

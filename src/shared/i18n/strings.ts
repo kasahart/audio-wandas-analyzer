@@ -692,6 +692,15 @@ export interface UiStrings {
     harmonicsShown: string;
     btnHarmonicsClear: string;
     hintHarmonicsClear: string;
+    /** The cursor spectrum's header while a band is listened to through ({band}: its edges). */
+    listenBandShown: string;
+    listenBandMaking: string;
+    listenBandFailed: string;
+    btnListenBandClear: string;
+    hintListenBandClear: string;
+    /** On a track's row while a band is listened to through: its ▶ plays the band only. */
+    trackListenBand: string;
+    hintTrackListenBand: string;
     /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
     rangeScaleTitle: string;
     rangeScaleShared: string;
@@ -1253,7 +1262,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'move the focused lane\'s cursor, even with the pointer on it  (Shift: fast)',
         helpRowWheel: 'scroll tracks  (Shift, or a sideways swipe: scroll in time)',
         helpRowCtrlWheel: 'zoom in time',
-        helpRowDrag: 'create / resize loop (lanes)',
+        helpRowDrag: 'create / resize loop (lanes); pick the only band ▶ plays (cursor spectrum)',
         helpRowShiftDrag: 'adjust track offset',
         helpRowDoubleClickEdge: 'collapse the file list; collapse or expand the spectrum',
         helpRowQuestion: 'toggle this help',
@@ -1713,6 +1722,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         harmonicsShown: 'Harmonic lines: multiples of {frequency}',
         btnHarmonicsClear: '✕ Remove',
         hintHarmonicsClear: 'Remove the harmonic lines (or click their first line)',
+        listenBandShown: '▶ plays only {band}',
+        listenBandMaking: 'Making the sound of {band}…',
+        listenBandFailed: 'Could not make the sound of {band}: {why}',
+        btnListenBandClear: '✕ Whole sound',
+        hintListenBandClear: 'Play the recordings as they are again (Alt+drag on the spectrum picks another band)',
+        trackListenBand: '▶ {band}',
+        hintTrackListenBand: '▶ plays only this frequency band (picked by Alt+drag on the spectrum below). Click: play the whole sound again',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
         rangeScaleLog: 'Log',
@@ -1990,7 +2006,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintWheelGestures: 'Wheel: scroll tracks / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll in time',
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
         hintRectZoomDrag: 'Drag: zoom into the box / Alt+Drag: loop region / Shift+Drag: shift track in time',
-        hintSpectrumPlot: 'Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Drag: zoom into the box / Double-click: reset zoom / ← →: step through frequency bins',
+        hintSpectrumPlot: 'Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Drag: zoom into the box / Alt+drag: ▶ plays only that frequency band / Double-click: reset zoom / ← →: step through frequency bins',
         hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
         hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
@@ -2242,7 +2258,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'フォーカスしたレーンのカーソル移動。マウスが乗っていても同じ (Shift: 高速)',
         helpRowWheel: 'トラックをスクロール (Shift か横スワイプ: 時間方向にスクロール)',
         helpRowCtrlWheel: '時間方向にズーム',
-        helpRowDrag: 'ループ作成 / リサイズ（レーン）',
+        helpRowDrag: 'ループ作成 / リサイズ（レーン）、▶ で聞く帯を選ぶ（カーソルのスペクトル）',
         helpRowShiftDrag: 'トラックのオフセット調整',
         helpRowDoubleClickEdge: 'ファイル一覧を畳む、スペクトルを畳む/戻す',
         helpRowQuestion: 'このヘルプを開閉',
@@ -2702,6 +2718,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         harmonicsShown: '高調波の線：{frequency} の整数倍',
         btnHarmonicsClear: '✕ 消す',
         hintHarmonicsClear: '高調波の線を消す（1 本目の線をクリックしても消える）',
+        listenBandShown: '▶ はこの帯だけ {band}',
+        listenBandMaking: '{band} の音を作っています…',
+        listenBandFailed: '{band} の音を作れません: {why}',
+        btnListenBandClear: '✕ 元の音',
+        hintListenBandClear: '元の音で再生するように戻す（スペクトルを Alt+ドラッグすると別の帯を選べる）',
+        trackListenBand: '▶ {band}',
+        hintTrackListenBand: '▶ はこの周波数の帯だけを再生します（下のスペクトルを Alt+ドラッグで選んだ帯）。クリック: 元の音に戻す',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',
         rangeScaleLog: '対数',
@@ -2979,7 +3002,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintWheelGestures: 'ホイール: トラックをスクロール / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 時間方向にスクロール',
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
         hintRectZoomDrag: 'ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ループ区間 / Shift+ドラッグ: トラックの時間をずらす',
-        hintSpectrumPlot: 'クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
+        hintSpectrumPlot: 'クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
         hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',

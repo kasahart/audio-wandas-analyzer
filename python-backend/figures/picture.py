@@ -49,6 +49,8 @@ class LanePlan:
     #: The answer the lane's axes are named of (the compared recording's, 計算ア's target): what is across, what the
     #: values measure, their unit, measure and pair go into the picture as it says them. None: nothing to draw.
     named: Answer | None = None
+    #: Stretches across shaded under the guide lines: the band the recordings are listened to through.
+    spans: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -490,6 +492,7 @@ def assemble(
             "axis": axis_json(lane, found.calibration_of(lane.id)),
             "lines": lines,
             "guides": [guide_json(guide) for guide in lane.guides],
+            **({"spans": [{"start": start, "end": end} for start, end in lane.spans]} if lane.spans else {}),
         }
         if lane.range is not None:
             out["range"] = {

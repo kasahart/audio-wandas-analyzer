@@ -2,7 +2,7 @@ import type { PanelMessage } from '../../shared/protocol/panelMessages';
 import type {
     AnalysisUpdateMessage,
 } from '../../shared/analysis/analysisTypes';
-import type { PairSpectrumPublication, RegionPeakPublication } from '../../shared/session/comparisonSessionController';
+import type { BandAudioPublication, PairSpectrumPublication, RegionPeakPublication } from '../../shared/session/comparisonSessionController';
 import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication } from '../../shared/analysis/entryScan';
 import { parseBackendResult } from '../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol/figureMessages';
@@ -71,6 +71,7 @@ export type HostInboundMessage =
     })
     | PairSpectrumPublication
     | RegionPeakPublication
+    | BandAudioPublication
     | { type: 'python-environment-state'; pythonCommand: string; status: string; tooltip: string }
     | {
         type: 'comparison-panel-test-action';
@@ -184,6 +185,11 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'region-peak-result':
             return hasString(value, 'requestId') && hasNumber(value, 'peak');
         case 'region-peak-error':
+            return hasString(value, 'requestId') && hasString(value, 'error');
+        case 'band-audio-result':
+            return hasString(value, 'requestId') && hasString(value, 'wavBase64') && hasNumber(value, 'sampleRate')
+                && hasNumber(value, 'startSeconds') && hasNumber(value, 'durationSeconds');
+        case 'band-audio-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
         case 'pair-spectrum-error':
             return hasString(value, 'requestId') && hasString(value, 'analysisId')

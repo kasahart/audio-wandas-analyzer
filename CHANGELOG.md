@@ -4,6 +4,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: **listen through one frequency band**. Alt+drag across the cursor spectrum picks the band (shaded, with a line at each edge); the spectrum's header says "▶ plays only 2.5–3.1 kHz" with **✕ Whole sound**, and each track says the band under its ▶. Every ▶ (tracks, Compare's legend, the folder table) then plays the loop, or 60 s from the cursor, through that band only, made by wandas in the backend (VS Code and browser); a press on the band under a ▶ plays the whole sound again. The level is the recording's own: a narrow band sounds quieter (#1057).
+
 - Compare: the base is chosen beside the line it changes too: the base group's ▾ in the legend holds the same **Base** choices as the table's select. **Open recipe…** is the last item of the step bar's recipe menu, beside the presets (the chain it replaces), and no longer in **Export**; **Save as recipe** (the cursor spectrum's analysis) stays in the Tracks view's **Export**. A base group over waveforms says "5 files, each as is" (#1050).
 
 - A frequency axis drawn on its figure's own scale (chosen in its range popover) says so in its name, "Frequency (log, this plot) [Hz]", fitted to a short lane as any axis name, so it no longer reads as the toolbar's shared **Hz linear** / **Hz log**; exported tables keep the plain name (#1049).
