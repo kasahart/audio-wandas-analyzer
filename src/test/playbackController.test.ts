@@ -45,7 +45,7 @@ function fakeFader(): AudioFader & { fades: Array<[number, number]> } {
 const A = 'track-a' as TrackId;
 const B = 'track-b' as TrackId;
 
-function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip> } = {}) {
+function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip> } = {}) {
     const audios = [new FakeAudio(), new FakeAudio()];
     const frames = new Map<number, () => void>();
     let frameId = 0;
@@ -55,7 +55,7 @@ function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?
     const fader = fakeFader();
     const centered: number[] = [];
     // Both tracks span the whole 10 s timeline.
-    const mapping = createTrackTimeMapping(10, 0, { startSeconds: 0, spanSeconds: 10 });
+    const mapping = createTrackTimeMapping(10, options.offsetSeconds ?? 0, { startSeconds: 0, spanSeconds: 10 });
     const deps: PlaybackControllerDeps = {
         fader,
         audioFor: idx => (audios[idx] as unknown as HTMLAudioElement) ?? null,
@@ -337,4 +337,45 @@ test('a clip that arrives after its track was taken off, or after a clear, is no
     await Promise.resolve();
     assert.equal(audios[0].paused, true);
     assert.equal(audios[0].src, 'recording.wav');
+});
+
+test('a loop that ends before an offset recording starts: the band clip is the usual stretch, not the loop tail', async () => {
+    const asked: Array<[number, number]> = [];
+    // The track starts 5 s into the timeline; the loop is 1–3 s, before it.
+    const { playback } = setup({ offsetSeconds: 5, loop: { start: 0.1, end: 0.3 }, band: async (_idx, startNorm, endNorm) => { asked.push([startNorm, endNorm]); return { url: 'blob:on', startSeconds: 0, durationSeconds: 10 }; } });
+    playback.toggle(A);
+    await Promise.resolve();
+    assert.deepEqual(asked.map(([a, b]) => [a.toFixed(2), b.toFixed(2)]), [['0.00', '1.00']]);
+});
+
+test('the loop moved while a band clip plays: the new stretch is asked for and played', async () => {
+    const asked: Array<[number, number]> = [];
+    const options: { loop: LoopRegion; band: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip> } = {
+        loop: { start: 0.5, end: 0.8 },
+        band: async (_idx, startNorm, endNorm) => { asked.push([startNorm, endNorm]); return { url: `blob:${asked.length}`, startSeconds: startNorm * 10, durationSeconds: (endNorm - startNorm) * 10 }; },
+    };
+    const { playback, audios, runFrame } = setup(options);
+    playback.toggle(A);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(audios[0].src, 'blob:1');
+    options.loop = { start: 0.2, end: 0.4 };
+    runFrame();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(asked.map(([a, b]) => [a.toFixed(2), b.toFixed(2)]), [['0.50', '0.85'], ['0.20', '0.45']]);
+    assert.equal(audios[0].src, 'blob:2');
+    assert.equal(audios[0].paused, false);
+    assert.equal(playback.playingTrackId(), A);
+});
+
+test('the time shown while a band clip plays is the time in the recording', async () => {
+    const { playback, audios, runFrame, calls } = setup({ band: async () => ({ url: 'blob:band', startSeconds: 2, durationSeconds: 8 }) });
+    playback.toggle(A);
+    await Promise.resolve();
+    await Promise.resolve();
+    audios[0].currentTime = 1;
+    calls.length = 0;
+    runFrame();
+    assert.ok(calls.includes('time 3.0'), calls.join(' | '));
 });

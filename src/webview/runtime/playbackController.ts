@@ -81,7 +81,7 @@ export class PlaybackController {
     private rejection: string | null = null;
     private readonly listeners = new Set<(change: PlaybackChange) => void>();
     /** The elements playing a band clip instead of their recording: the clip, and the recording's own source. */
-    private readonly clips = new WeakMap<HTMLAudioElement, { clip: PlaybackClip; recording: string }>();
+    private readonly clips = new WeakMap<HTMLAudioElement, { clip: PlaybackClip; recording: string; loop: string }>();
     /** Counts the presses through a band: a clip that arrives after a later press is not played. */
     private bandPresses = 0;
     /** The track whose press waits for its band clip. */
@@ -180,6 +180,7 @@ export class PlaybackController {
         this.dropBandPress();
         const pressed = this.bandPresses;
         const clip = this.bandClipFor(idx, startNorm);
+        const madeFor = loopKey(loop);
         if (clip) {
             // Through a band: the backend makes the stretch first; the element plays it once it is here.
             fader.prepare(audio);
@@ -191,15 +192,21 @@ export class PlaybackController {
                 deps.bandState?.(null, trackId);
                 // The track was taken off, or its element replaced (a new analysis), while the clip was made.
                 if (deps.indexOf(trackId) !== idx || deps.audioFor(idx) !== audio) return;
+                // The loop moved while the clip was made: it holds another stretch, so the press asks again.
+                if (loopKey(deps.loopRegion()) !== madeFor) { this.toggle(trackId); return; }
                 const kept = this.clips.get(audio);
                 if (kept?.clip.url !== made.url) {
-                    this.clips.set(audio, { clip: made, recording: kept?.recording ?? audio.getAttribute('src') ?? '' });
+                    this.clips.set(audio, { clip: made, recording: kept?.recording ?? audio.getAttribute('src') ?? '', loop: madeFor });
                     audio.src = made.url;
+                } else {
+                    kept.loop = madeFor;
                 }
                 this.start(trackId, idx, audio, startNorm);
             }, (error: unknown) => {
                 if (pressed !== this.bandPresses) return;
                 this.waiting = null;
+                // A track taken off meanwhile is not said to have failed.
+                if (deps.indexOf(trackId) !== idx) { deps.bandState?.(null, trackId); return; }
                 deps.bandState?.('failed', trackId, error instanceof Error ? error.message : String(error));
             });
             return;
@@ -216,9 +223,9 @@ export class PlaybackController {
         if (!deps.bandClip || !mapping || !(fileSeconds > 0)) return null;
         const loop = deps.loopRegion();
         const from = playbackStartTime(mapping, startNorm, fileSeconds);
-        let to = loop ? trackTimeFromGlobalNorm(mapping, loop.end) + BAND_LOOP_TAIL_SECONDS : from + BAND_CLIP_SECONDS;
-        // A loop outside this recording: the press plays on from where it starts.
-        if (!(to > from)) to = from + BAND_CLIP_SECONDS;
+        const loopEnd = loop ? trackTimeFromGlobalNorm(mapping, loop.end) : from;
+        // A loop outside this recording (its end clamps to where the press starts): the press plays on from there.
+        const to = loopEnd > from ? loopEnd + BAND_LOOP_TAIL_SECONDS : from + BAND_CLIP_SECONDS;
         return deps.bandClip(idx, from / fileSeconds, Math.min(1, to / fileSeconds));
     }
 
@@ -408,6 +415,16 @@ export class PlaybackController {
         const fader = deps.fader;
         const tick = () => {
             const playbackTrackIndex = this.current ? deps.indexOf(this.current) : null;
+            const playing = this.element && playbackTrackIndex !== null && !this.element.paused && !fader.isPausing(this.element);
+            const kept = playing && this.element ? this.clips.get(this.element) : undefined;
+            if (kept && this.current !== null && kept.loop !== loopKey(deps.loopRegion())) {
+                // The loop moved under a band clip, which holds only the old stretch: play the new one through the band.
+                const trackId = this.current;
+                this.stop(trackId, { keepCursor: true });
+                // The stop ended this frame loop; the new press starts its own once it plays.
+                this.toggle(trackId);
+                return;
+            }
             if (this.element && playbackTrackIndex !== null && !this.element.paused && !fader.isPausing(this.element)) {
                 const mapping = this.mappingOf(playbackTrackIndex);
                 const loopStartTime = loopRestartTime(mapping, this.element.currentTime, deps.loopRegion());
@@ -436,7 +453,8 @@ export class PlaybackController {
                     deps.moveCursor(nextCursor, true);
                     deps.refreshSpectrum('playback');
                 }
-                deps.showTime(this.element.currentTime);
+                // The time in the recording (a band clip's own time starts at the clip).
+                deps.showTime(this.element.currentTime + (kept?.clip.startSeconds ?? 0));
             }
             else {
                 deps.showTime(null);
@@ -493,4 +511,9 @@ export class PlaybackController {
         fader.fadeTo(audio, 0, Math.max(0, Math.min(fadeSeconds, fade.remaining)), Math.max(0, fade.remaining - fadeSeconds));
         this.endFadeTarget = endTime;
     }
+}
+
+/** A loop as a key: which stretch a band clip was made for ('' when there is none). */
+function loopKey(loop: { start: number; end: number } | null): string {
+    return loop ? `${loop.start}:${loop.end}` : '';
 }
