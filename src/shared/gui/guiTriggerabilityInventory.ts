@@ -106,6 +106,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'entry-tiles-make-stop',
     'trend-update',
     'trend-stop',
+    'trend-bands-level',
+    'trend-bands-spread',
     'reanalyze-changed',
     'toggle-playback',
     'stop-playback',
@@ -485,9 +487,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'trend',
-        label: 'Show the levels of the folder\'s recordings over the time each was made, from the folder\'s summary table (updated only on its button, with counts and an estimate first; stoppable)',
+        label: 'Show the levels of the folder\'s recordings over the time each was made, from the folder\'s summary table (updated only on its button, with counts and an estimate first; stoppable); the band pictures as levels or as each recording\'s difference from the usual (the per-band median, said beside them), with the recordings farthest from it listed',
         entryPoints: ['selection-toolbar'],
-        triggers: ['entry-trend', 'trend-update', 'trend-stop'],
+        triggers: ['entry-trend', 'trend-update', 'trend-stop', 'trend-bands-level', 'trend-bands-spread'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

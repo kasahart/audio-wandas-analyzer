@@ -10,6 +10,10 @@ The rules are 第 1 節「答えを作る順序」 of the design:
   the mean of the two middle values; one recording is its own values (no median is taken);
 - the quartiles are linear (position = (count − 1) × p), none for fewer than three recordings, none where any lacks;
 - a level Δ is the difference of the dB values, compare − base (never a Frame subtraction, which is of amplitudes);
+- a trend's usual is the median per point over the recordings that have a value there, none where fewer than three
+  have one (``median_of_present``): a recording that lacks a band does not take that band's usual from the others;
+- how far one recording is from another over many points (a trend's recording from the usual) is the root mean
+  square of their level Δ over the points that have one (``delta_rms``);
 - a Δ of plain values (an RMS over time, a coherence, a cepstrum, a correlation) is compare − base of the values;
 - over time, recordings of other lengths are combined over the part every one of them has, from their first point
   (``common_length``); on any other axis they are combined only on the same points (the 2 層目 sees to that);
@@ -56,9 +60,32 @@ def median(rows: Sequence[np.ndarray]) -> np.ndarray:
     return out
 
 
+def median_of_present(rows: Sequence[np.ndarray], least: int) -> np.ndarray:
+    """The recordings' point-by-point median over the recordings that have a value there, float64: NaN where fewer
+    than ``least`` have one. A trend's usual (#954): a recording of a lower sample rate lacks the bands above its
+    Nyquist frequency and must not take the usual of those bands from every other recording."""
+    if not rows:
+        raise ValueError("a median of no recordings")
+    stacked = np.stack([np.asarray(row, dtype=np.float64) for row in rows])
+    present = np.isfinite(stacked)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        out = np.nanmedian(np.where(present, stacked, np.nan), axis=0)
+    out[present.sum(axis=0) < least] = np.nan
+    return out
+
+
 def level_delta(compare: np.ndarray, base: np.ndarray) -> np.ndarray:
     """The level Δ in dB, compare − base, point by point (NaN where either has none), float64. Not floored."""
     return np.asarray(compare, dtype=np.float64) - np.asarray(base, dtype=np.float64)
+
+
+def delta_rms(delta: np.ndarray) -> float:
+    """The root mean square of a level Δ (dB) over the points that have one (NaN where none has), float64: how far a
+    recording is from another, or from the usual of several, over all its bands at once (#954)."""
+    values = np.asarray(delta, dtype=np.float64)
+    keep = np.isfinite(values)
+    return float(np.sqrt(np.mean(np.square(values[keep])))) if keep.any() else float("nan")
 
 
 def difference(compare: np.ndarray, base: np.ndarray) -> np.ndarray:

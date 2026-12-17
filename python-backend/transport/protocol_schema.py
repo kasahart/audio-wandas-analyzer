@@ -1679,6 +1679,33 @@ DEFINITIONS: dict[str, Schema] = {
                         "label": {"type": "string"},
                         "calibrated": {"type": "boolean"},
                         "count": {"type": "integer", "minimum": 0},
+                        # How far each recording is from usual (#954): usual = band by band the median of the
+                        # image's recordings (``usualOf`` of them) that have the band; a recording's difference =
+                        # its band level − usual (dB), kept as an image under ``key``; ``farthest`` the recordings
+                        # with the largest root mean square of it over the bands, farthest first, each with its band
+                        # farthest from usual (centre, Hz) and that band's difference (dB).
+                        "spread": {
+                            "type": "object",
+                            "required": ["usualOf", "farthest"],
+                            "properties": {
+                                "key": {"type": "string"},
+                                "usualOf": {"type": "integer", "minimum": 0},
+                                "farthest": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["path", "time", "distance", "band", "difference"],
+                                        "properties": {
+                                            "path": {"type": "string"},
+                                            "time": {"type": "string"},
+                                            "distance": _NUMBER,
+                                            "band": _NUMBER,
+                                            "difference": _NUMBER,
+                                        },
+                                    },
+                                },
+                            },
+                        },
                     },
                 },
             },

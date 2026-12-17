@@ -21,6 +21,22 @@ export interface TrendLine {
     count: number;
 }
 
+/** A recording far from the usual, as the summary names it (#954): its band farthest away and that band's difference. */
+export interface TrendFar {
+    path: string;
+    time: string;
+    distance: number;
+    band: number;
+    difference: number;
+}
+
+/** How far each recording of a band image is from the usual: the differences' own image (its key) and the farthest. */
+export interface TrendSpread {
+    key?: string;
+    usualOf: number;
+    farthest: TrendFar[];
+}
+
 /** A band image of the trend as the summary says it: its key where it can be drawn. */
 export interface TrendImage {
     key?: string;
@@ -31,10 +47,29 @@ export interface TrendImage {
     label: string;
     calibrated: boolean;
     count: number;
+    spread?: TrendSpread;
 }
 
-/** The images with a key, in the order they came: each is a lane of its own (its id: its key). */
-export const trendImages = (images: readonly TrendImage[]): Array<TrendImage & { key: string }> => images.flatMap(image => (image.key === undefined ? [] : [{ ...image, key: image.key }]));
+/** What a band image lane shows: the band levels, or each recording's difference from the usual (#954). */
+export type TrendBands = 'level' | 'spread';
+
+/** An image as a lane draws it: the key drawn (its levels' or its differences'), and which. */
+export type TrendShown = TrendImage & { key: string; shows: TrendBands; of: string };
+
+/**
+ * The images drawn, in the order they came: each is a lane of its own (its id: its key). Under `spread`, an image
+ * whose differences are kept is drawn as them (the key of its spread); one without (fewer than three recordings)
+ * keeps its levels.
+ */
+export const trendImages = (images: readonly TrendImage[], bands: TrendBands = 'level'): TrendShown[] => images.flatMap((image): TrendShown[] => {
+    const spread = bands === 'spread' ? image.spread?.key : undefined;
+    // `of`: the image whichever it shows (its levels' key): the place of its lane.
+    if (spread !== undefined) return [{ ...image, key: spread, shows: 'spread', of: image.key ?? spread }];
+    return image.key === undefined ? [] : [{ ...image, key: image.key, shows: 'level', of: image.key }];
+});
+
+/** Whether any image of a trend can be shown as its differences from the usual. */
+export const hasSpread = (images: readonly TrendImage[]): boolean => images.some(image => image.spread?.key !== undefined);
 
 /** A lane of the trend: the lines of one weighting and level identity, which may share an axis. */
 export interface TrendLane {
@@ -97,13 +132,16 @@ export interface TrendFigureDeps {
     lineMark(of: { channel: number }): TrendLineMark;
     /** A lane's name in its corner ("LAeq"). */
     laneName(lane: TrendLane): string;
-    /** A band image's name, in its lane's corner and in the readout ("1/3 oct ch1"). */
-    imageName(image: TrendImage): string;
+    /** A band image's name, in its lane's corner and in the readout ("1/3 oct ch1"; its differences': "1/3 oct ch1 − usual"). */
+    imageName(image: TrendImage, shows: TrendBands): string;
 }
 
 export interface TrendFigure {
-    /** Shows `lines` and, under them, `images` in a Figure `width` wide, each lane `lane` high (CSS px); no lane at all hides it. */
-    show(lines: readonly TrendLine[], images: readonly TrendImage[], width: number, lane: number): void;
+    /**
+     * Shows `lines` and, under them, `images` (as `bands` says) in a Figure `width` wide, each lane `lane` high (CSS
+     * px); no lane at all hides it.
+     */
+    show(lines: readonly TrendLine[], images: readonly TrendImage[], width: number, lane: number, bands?: TrendBands): void;
     /** The room across changed: the Figure shown is made `width` wide, its lanes as high as they were. */
     widen(width: number): void;
     /** Paints the Figure shown once more, asking for nothing: its lines' marks changed (the theme's colours). */
@@ -126,10 +164,27 @@ export interface TrendLineMark { colour: string; dash: readonly number[] }
 /** How high a Figure of `lanes` lanes `lane` high is. */
 export const trendHeight = (lanes: number, lane: number): number => AROUND + lanes * lane + Math.max(0, lanes - 1) * BETWEEN;
 
+/**
+ * A zoom kept as the same images change what they show (levels ↔ differences from usual): each lane's own range goes
+ * to the lane in the same place (its id is the key it draws); the frequency range stays, the colour range is left
+ * behind where the lane now shows another quantity (dBFS → Δ dB). A lane no longer drawn takes nothing (the figure
+ * service refuses a range of a lane its spec does not hold).
+ */
+export function movedView(view: FigureView, before: FigureSpec, after: FigureSpec): FigureView {
+    if (!view.lanes) return view;
+    const to = new Map(before.lanes.map((lane, at) => [lane.id, after.lanes[at]?.id]));
+    const lanes = view.lanes.flatMap(item => {
+        const lane = to.get(item.lane);
+        if (lane === undefined) return [];
+        return [lane === item.lane ? item : { lane, y: item.y }];
+    });
+    return { ...view, lanes };
+}
+
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
     let figure: Figure | null = null;
     let view: FigureView | null = null;
-    let shown: { spec: FigureSpec; names: Map<string, string>; marks: Map<string, { channel: number }>; lanes: Map<string, string>; width: number; height: number } | null = null;
+    let shown: { spec: FigureSpec; places: string; names: Map<string, string>; marks: Map<string, { channel: number }>; lanes: Map<string, string>; width: number; height: number } | null = null;
     const leave = (): void => {
         figure?.dispose();
         figure = null;
@@ -138,9 +193,9 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
         deps.host.hidden = true;
     };
     return {
-        show(lines, images, width, lane) {
+        show(lines, images, width, lane, bands = 'level') {
             const lanes = trendLanes(lines);
-            const pictures = trendImages(images);
+            const pictures = trendImages(images, bands);
             if (!lanes.length && !pictures.length) { leave(); return; }
             const height = trendHeight(lanes.length + pictures.length, lane);
             deps.host.hidden = false;
@@ -165,9 +220,12 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                 figure.on('view', next => { view = next; if (shown) figure?.show(shown.spec, view); });
             } else figure.resize(width, height);
             const spec = trendSpec(lanes, pictures);
-            // Other lines (another folder's, or after an update): the zoom was of the old ones.
-            if (shown && JSON.stringify(shown.spec.lanes.map(item => item.id)) !== JSON.stringify(spec.lanes.map(item => item.id))) view = null;
-            shown = { spec, names: new Map([...lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const)), ...pictures.map(image => [image.key, deps.imageName(image)] as const)]), marks: new Map<string, { channel: number }>([...lanes.flatMap(item => item.lines.map(line => [line.key, line] as const)), ...pictures.map(image => [image.key, image] as const)]), lanes: new Map([...lanes.map(item => [item.id, deps.laneName(item)] as const), ...pictures.map(image => [image.key, deps.imageName(image)] as const)]), width, height };
+            // Other lines (another folder's, or after an update): the zoom was of the old ones. The same images shown as
+            // their differences (or back) are the same recordings in the same columns: the zoom stays.
+            const places = JSON.stringify([...lanes.map(item => item.id), ...pictures.map(image => image.of)]);
+            if (shown && shown.places !== places) view = null;
+            else if (shown && view) view = movedView(view, shown.spec, spec);
+            shown = { spec, places, names: new Map([...lanes.flatMap(item => item.lines.map(line => [line.key, deps.lineName(line)] as const)), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), marks: new Map<string, { channel: number }>([...lanes.flatMap(item => item.lines.map(line => [line.key, line] as const)), ...pictures.map(image => [image.key, image] as const)]), lanes: new Map([...lanes.map(item => [item.id, deps.laneName(item)] as const), ...pictures.map(image => [image.key, deps.imageName(image, image.shows)] as const)]), width, height };
             figure.show(spec, view);
         },
         repaint() {

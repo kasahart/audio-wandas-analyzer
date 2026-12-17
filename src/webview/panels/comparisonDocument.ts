@@ -257,6 +257,15 @@ export function renderComparisonStyles(): string {
         .entry-trend-legend-item { white-space: nowrap; }
         .entry-trend-legend:empty { display: none; }
         .entry-trend-legend-mark { display: inline-block; width: 18px; margin-right: 4px; vertical-align: middle; border-top: 2px solid currentColor; }
+        .entry-trend-bands { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; }
+        .entry-trend-usual { color: var(--muted); }
+        .entry-trend-far { font-size: 11px; }
+        .entry-trend-far h4 { margin: 6px 0 2px; font-size: 12px; font-weight: 600; }
+        .entry-trend-far h4 small { margin-left: 8px; font-weight: normal; color: var(--muted); }
+        .entry-trend-far table { border-collapse: collapse; }
+        .entry-trend-far th, .entry-trend-far td { padding: 1px 10px 1px 0; text-align: left; white-space: nowrap; }
+        .entry-trend-far th { color: var(--muted); font-weight: normal; }
+        .entry-trend-far td.num { text-align: right; font-variant-numeric: tabular-nums; }
         .entry-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
