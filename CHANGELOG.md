@@ -4,6 +4,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: **listen through one frequency band**. Alt+drag across the cursor spectrum picks the band (shaded, with a line at each edge); the spectrum's header says "▶ plays only 2.5–3.1 kHz" with **✕ Whole sound**, and each track says the band under its ▶. Every ▶ (tracks, Compare's legend, the folder table) then plays the loop, or 60 s from the cursor, through that band only, made by wandas in the backend (VS Code and browser); a press on the band under a ▶ plays the whole sound again. The level is the recording's own: a narrow band sounds quieter (#1057).
+
 ## 0.2.0
 
 - Trend view: the 1/3-octave pictures switch between **Level** and **Difference from usual**. Under the latter each recording's bands are coloured by how far they are from the usual (red louder, blue quieter), the screen says what the usual is (for each band, the median of the recordings shown that have the band) and lists the recordings farthest from it, farthest first, with the band farthest away (distance = root mean square over the bands of the difference) (#954).

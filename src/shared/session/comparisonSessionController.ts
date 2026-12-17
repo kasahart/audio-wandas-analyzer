@@ -14,7 +14,7 @@ import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues }
 import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../protocol/summaryMessages';
 import type { TileBuildRequestMessage, TileBuildResultMessage, TileBuildValues, TileRequestMessage, TileResultMessage } from '../protocol/tileMessages';
 import type { TileAnswersResult } from '../protocol/generated/backendProtocolSchema';
-import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, SelectionTargetKind } from '../utils/audioTarget';
+import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, BandAudioRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
 
 type LazyPublication = Awaited<ReturnType<typeof executeLazyAnalysis>> | ReturnType<typeof lazyAnalysisError>;
@@ -28,6 +28,7 @@ export type SessionPublication =
     | DistributiveOmit<LazyPublication, 'analysisRevision'>
     | PairSpectrumPublication
     | RegionPeakPublication
+    | BandAudioPublication
     | EntryPublication
     | EntryProbePublication
     | ComparePublication
@@ -46,6 +47,11 @@ export type PairSpectrumPublication =
 export type RegionPeakPublication =
     | { type: 'region-peak-result'; requestId: string; peak: number }
     | { type: 'region-peak-error'; requestId: string; error: string };
+
+/** A stretch of a recording through a frequency band as a WAV (AnalysisService.band_audio), or why it could not be made. */
+export type BandAudioPublication =
+    | { type: 'band-audio-result'; requestId: string; wavBase64: string; sampleRate: number; startSeconds: number; durationSeconds: number }
+    | { type: 'band-audio-error'; requestId: string; error: string };
 
 /** A failure no asking again can mend: the file changed on disk since its track was analysed (stale-source). */
 export function staleSourceOf(error: unknown): { staleSource?: true } {
@@ -84,7 +90,7 @@ export interface ComparisonSessionPorts {
     saveSettings(settings: SpectrogramSettings): void | PromiseLike<void>;
     /** STFT options for lazy requests: the persisted explicit settings, or undefined in auto mode. */
     stftOptions(): StftOptions | undefined;
-    client: LazyAnalysisBackend & Pick<AnalysisClient, 'buildRecipe'>;
+    client: LazyAnalysisBackend & Pick<AnalysisClient, 'buildRecipe' | 'requestBandAudio'>;
     /** Displayed calibration context for `filePath`; undefined ignores the request, throwing reports it. */
     lazyContext(filePath: string): CalibrationRequestContext | undefined;
     lazyFailed?(request: LazyAnalysisRequest, reason: string): void;
@@ -193,6 +199,7 @@ export class ComparisonSessionController {
                     await this.lazy(message, scope); return;
                 case 'request-pair-spectrum': await this.pair(message, scope); return;
                 case 'request-region-peak': await this.regionPeak(message, scope); return;
+                case 'request-band-audio': await this.bandAudio(message, scope); return;
                 case 'release-track-detail': { const pending = this.ports.releaseTrackDetail(message.filePath); if (thenable(pending)) await pending; } return;
                 case 'export-wav-loop': await this.exportWav(message, scope); return;
                 case 'export-report-options': await this.exportReport(message); return;
@@ -448,6 +455,30 @@ export class ComparisonSessionController {
             if (!current()) return;
             const pending = this.ports.publish({ type: 'region-peak-error', requestId: request.requestId, error: this.reasonOf(error) });
             if (thenable(pending)) await pending;
+        }
+    }
+
+    /**
+     * A stretch of a recording through a band, to play. Every ask is answered while the panel is there: a press waits
+     * for its answer, so one dropped (the file gone, analysed again meanwhile) would leave ▶ waiting for good.
+     */
+    private async bandAudio(request: BandAudioRequest, scope: SessionScope): Promise<void> {
+        const { type: _type, requestId, ...ask } = request;
+        const failed = async (error: string): Promise<void> => {
+            if (!scope.isCurrent()) return;
+            const pending = this.ports.publish({ type: 'band-audio-error', requestId, error });
+            if (thenable(pending)) await pending;
+        };
+        const context = this.ports.lazyContext(request.filePath);
+        if (!context) return failed('The recording is no longer shown');
+        const current = (): boolean => scope.canPublish(request.filePath, context.analysisRevision);
+        try {
+            const made = await this.ports.client.requestBandAudio(ask, requestId);
+            if (!current()) return failed('The recording was analysed again; press ▶ again');
+            const pending = this.ports.publish({ type: 'band-audio-result', requestId, ...made });
+            if (thenable(pending)) await pending;
+        } catch (error) {
+            await failed(this.reasonOf(error));
         }
     }
 

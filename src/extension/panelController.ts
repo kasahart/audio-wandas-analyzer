@@ -60,6 +60,7 @@ export interface PanelBackend extends Pick<AnalysisClient,
     | 'requestCursorAnswers'
     | 'requestPairAnswers'
     | 'requestRegionPeak'
+    | 'requestBandAudio'
     | 'exportWavLoop'
     | 'buildRecipe'
     | 'scan'

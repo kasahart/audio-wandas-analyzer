@@ -42,7 +42,7 @@ const rowStrings = {
     calibrationButtonLabel: 'Cal', calibrationButtonTitle: 'Calibrate', calibrationButtonAria: 'Calibrate track',
     trackOffsetResetHint: 'Reset', ariaOffsetValue: 'Offset', ariaOffsetUp: 'Up', ariaOffsetDown: 'Down',
     ariaResizeTrackHeight: 'Track height',
-    hintRemoveTrack: 'Remove this track', hintOffsetUp: '+10 ms', hintOffsetDown: '-10 ms', hintTrackHeightResizer: 'Drag height',
+    hintRemoveTrack: 'Remove this track', hintOffsetUp: '+10 ms', hintOffsetDown: '-10 ms', hintTrackHeightResizer: 'Drag height', hintTrackListenBand: 'Band only',
     trackMoreHint: 'Time offset', offsetStepUp: '+10 ms', offsetStepDown: '−10 ms', offsetEdit: 'Type…', offsetReset: 'Reset to 0',
     trackNoAudio: 'No audio', reanalyzeChanged: 'Analyse again', reanalyzeChangedHint: 'Changed on disk',
     peakLabel: 'Pk', calibrationBadgeUncalibratedHint: 'Full scale', calibrationBadgeRawHint: 'Raw', calibrationBadgePartialHint: 'Partial', calibrationFactorLabel: 'k', calibrationBadgeSourceChangedHint: '{n} changed',
@@ -212,4 +212,11 @@ test('a header keeps every part of its name that tells it from the other tracks 
         ['…60901….wav', '…60901….wdf', '…70901….wav', '…70901….wdf']);
     // A difference in the year keeps the year's last digit with the month and day.
     assert.deepEqual(drawn(['L1_20260901_080000.wav', 'L1_20270901_080000.wav']), ['…60901…', '…70901…']);
+});
+
+test('a row drawn while a band is listened to through shows the band by its ▶ at once', () => {
+    const shown = trackRowHtml({ ...baseRow, listenBandText: '▶ 2.5–3.1 kHz' }, rowStrings);
+    assert.ok(shown.includes('data-action="listen-band-clear"'));
+    assert.match(shown, /class="track-listen-band"[^>]*>▶ 2\.5–3\.1 kHz<\/button>/);
+    assert.match(trackRowHtml(baseRow, rowStrings), /class="track-listen-band"[^>]* hidden><\/button>/);
 });

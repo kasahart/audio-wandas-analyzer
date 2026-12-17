@@ -21,6 +21,8 @@ import type {
     TilePlanResult,
     ExportWavLoopPayload,
     ExportWavLoopResult,
+    BandAudioPayload,
+    BandAudioResult,
     FigureCountPayload,
     FigureCountResult,
     FigureDrawPayload,
@@ -85,6 +87,8 @@ export type {
     TileAnswersResult,
     ExportWavLoopPayload,
     ExportWavLoopResult,
+    BandAudioPayload,
+    BandAudioResult,
     PairAnswersPayload,
     PairAnswersResult,
     RegionPeakPayload,
@@ -116,6 +120,8 @@ export interface BackendCommandMap {
     'tile-answers': { payload: TileAnswersPayload; result: TileAnswersResult };
     'region-peak': { payload: RegionPeakPayload; result: RegionPeakResult };
     'export-wav-loop': { payload: ExportWavLoopPayload; result: ExportWavLoopResult };
+    // A stretch of a recording through one frequency band, to listen to (AnalysisService.band_audio).
+    'band-audio': { payload: BandAudioPayload; result: BandAudioResult };
     'build-recipe': { payload: BuildRecipePayload; result: BuildRecipeResult };
     scan: { payload: ScanPayload; result: ScanResult };
     // The figure service (python-backend/figures/; docs/figure-design.md 第 5, 6 節): every Figure
@@ -162,6 +168,7 @@ export const BACKEND_COMMANDS = [
     'pair-answers',
     'region-peak',
     'export-wav-loop',
+    'band-audio',
     'build-recipe',
     'scan',
     'figure-draw',
@@ -316,6 +323,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'tile-answers': (value: unknown): value is TileAnswersResult => schemaViolation('TileAnswersResult', value) === null,
     'region-peak': (value: unknown): value is RegionPeakResult => schemaViolation('RegionPeakResult', value) === null,
     'export-wav-loop': isExportWavLoopResult,
+    'band-audio': (value: unknown): value is BandAudioResult => schemaViolation('BandAudioResult', value) === null,
     'build-recipe': isBuildRecipeResult,
     scan: isScanResult,
     'figure-draw': (value: unknown): value is FigureDrawResult => schemaViolation('FigureDrawResult', value) === null,

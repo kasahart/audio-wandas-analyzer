@@ -1,6 +1,7 @@
 import { channelLabel, channelsForResult, formatClockTime } from '../../shared/utils/format';
 import { spectrogramFailureText } from './spectrogramRaster';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './regionPeak';
+import { bandText, createBandAudio, wavUrl, type ListenBand } from './bandAudio';
 import { stageBasis } from './stageSource';
 import { PLOT_READOUT_ID } from './plotHover';
 import { frequencyText, secondsText, withMinus } from '../shell/numberText';
@@ -225,6 +226,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         syncLoopBadge: updateLoopBadge,
         requestAnimationFrame,
         cancelAnimationFrame,
+        // Through the band picked on the cursor spectrum: the stretch made by wandas in the backend (bandAudio.ts).
+        bandClip: (idx, startNorm, endNorm) => {
+            const result = state.results[idx];
+            if (!listenBand || !result) return null;
+            return bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band: listenBand });
+        },
+        bandState: (now, _trackId, why) => {
+            listenBandState = now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) };
+            writeListenBand();
+            if (now === 'failed' && listenBand) {
+                const text = STR.listenBandFailed.replace('{band}', () => bandText(listenBand as ListenBand)).replace('{why}', () => why ?? '');
+                announce(text);
+                messaging.post({ type: 'show-info', message: text });
+            }
+        },
     });
     playback.onChange(function (change) {
         if (change === 'playback') {
@@ -482,7 +498,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const CURSOR_AXIS = 'linear' as const;
     /** What every Figure of the bottom panel is made with: the page's answers and words. */
-    const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'guideLabel'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
+    const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'banded' | 'guideLabel'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
         createTracksFigureScreen({
             // The cursor spectrum and the pair figure share their frequency axis (R8): one place, one scale (#882).
             ...deps, document, place: 'cursor-spectrum', answers: figures, words: { ...STR, range: rangePopoverStrings(STR) }, label,
@@ -721,6 +737,52 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const text = holder.querySelector<HTMLElement>('.spectrum-harmonics-text');
         if (shown && text && spectrumHarmonics) text.textContent = STR.harmonicsShown.replace('{frequency}', () => frequencyText(spectrumHarmonics?.at ?? 0));
     }
+    /** The band every ▶ plays through (an Alt+drag on the cursor spectrum picks it); null: the recordings as they are. */
+    let listenBand: ListenBand | null = null;
+    /** A press waits for the band's sound, or could not have it. */
+    let listenBandState: { state: 'making' | 'failed'; why?: string } | null = null;
+    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
+    function setListenBand(next: ListenBand | null): void {
+        if (next?.low === listenBand?.low && next?.high === listenBand?.high) return;
+        listenBand = next;
+        listenBandState = null;
+        // The clips made through the band before are of no use now; one playing stops.
+        bandAudio.clear();
+        playback.bandChanged();
+        writeListenBand();
+        renderOverlaySpectrum();
+    }
+    /**
+     * An Alt+drag across the cursor spectrum: ▶ plays that band only (its edges kept to 10 Hz over 1 kHz, 1 Hz under).
+     * The second press of a double click takes it back.
+     */
+    function spectrumBanded(x: readonly [number, number]): () => void {
+        const before = listenBand;
+        const round = (hz: number): number => (hz >= 1000 ? Math.round(hz / 10) * 10 : Math.round(hz));
+        const low = round(Math.max(0, Math.min(x[0], x[1]))), high = round(Math.max(x[0], x[1]));
+        if (high > low) setListenBand({ low, high });
+        return () => setListenBand(before);
+    }
+    /**
+     * While a band is listened to through, the spectrum's header says which (with its ✕), and each track's row says it
+     * by its ▶: the ▶ no longer plays the whole sound. A press waiting for the band's sound says so there too.
+     */
+    function writeListenBand(): void {
+        const holder = document.getElementById('spectrum-listen');
+        const band = listenBand;
+        const text = band === null ? ''
+            : listenBandState?.state === 'making' ? STR.listenBandMaking.replace('{band}', () => bandText(band))
+            : STR.listenBandShown.replace('{band}', () => bandText(band));
+        if (holder) {
+            holder.hidden = band === null;
+            const words = holder.querySelector<HTMLElement>('.spectrum-listen-text');
+            if (words) words.textContent = text;
+        }
+        document.querySelectorAll<HTMLElement>('.track-listen-band').forEach(chip => {
+            chip.hidden = band === null;
+            chip.textContent = band === null ? '' : STR.trackListenBand.replace('{band}', () => bandText(band));
+        });
+    }
     function spectrumPointClicked(pick: FigurePick): (() => void) | void {
         if (!peakMarks) return;
         const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.id === pick.lane);
@@ -761,6 +823,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); pendingSampleOpening?.progress(); },
                     letGo: forgetCursorAnswers,
                     picked: spectrumPointClicked,
+                    banded: spectrumBanded,
                     guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
                 }, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
             };
@@ -1102,6 +1165,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A read of a file changed since its track was analysed stops the track's lanes as any lane answer does.
         if (msg && 'trackIndex' in msg && 'staleSource' in msg && msg.staleSource) trackIdAtProtocolBoundary(msg.trackIndex, msg);
         if (msg && regionPeaks.handle(msg)) testBridge.publishAfterFrame();
+        if (msg && bandAudio.handle(msg)) testBridge.publishAfterFrame();
     });
     messaging.onMessage(function (msg) {
         if (!msg || (msg.type !== 'cursor-answers-result' && msg.type !== 'spectrum-slice-error')) {
@@ -1964,6 +2028,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             lanesHtml: buildChannelLanes(result, i),
             referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
             otherNames: otherTrackNames(trackId),
+            listenBandText: listenBand ? STR.trackListenBand.replace('{band}', () => bandText(listenBand as ListenBand)) : undefined,
         }, STR);
     }
     /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
@@ -2411,6 +2476,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }, {
             'toggle-playback': ({ trackId }) => playback.toggle(trackId),
             'stop-playback': ({ trackId }) => playback.stop(trackId),
+            'listen-band-clear': () => setListenBand(null),
             'remove-track': ({ trackId }) => removeTrack(trackId),
             // The file changed on disk after it was analysed: every track is analysed again (unchanged ones keep their version).
             'reanalyze-changed': () => reanalyzeSpectrogram(STR.reanalyzingChanged),
@@ -2914,6 +2980,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'frequency-scale': toggleFrequencyScale,
             'peak-marks': togglePeakMarks,
             'harmonics-clear': clearHarmonics,
+            'listen-band-clear': () => setListenBand(null),
             'sample-note-close': () => showSampleNote(null),
             'zoom-to-selection': zoomToSelection,
             'save-recipe': saveRecipe,
@@ -3419,7 +3486,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         // With the picture asked for: the header says what its harmonic lines are (a kept picture keeps its own).
         writeHarmonicsHeader(lines);
-        screen.show(cursorSpectrum(lines, spectrumHarmonics, peakMarks), spectrumPaint, spectrumSettingsRange());
+        screen.show(cursorSpectrum(lines, spectrumHarmonics, peakMarks, listenBand), spectrumPaint, spectrumSettingsRange());
         if (screen.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time and the
             // legend stay that picture's until this one arrives (spectrumPictureArrived).

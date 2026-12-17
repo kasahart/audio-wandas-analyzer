@@ -263,6 +263,32 @@ export interface RegionPeakRequest {
     sources: RegionPeakSourceRef[];
 }
 
+/**
+ * A stretch of one recording as it sounds through one frequency band, to play (AnalysisService.band_audio): the
+ * stretch in the file's 0..1, the band's edges in Hz.
+ */
+export interface BandAudioRequest {
+    type: 'request-band-audio';
+    requestId: string;
+    filePath: string;
+    /** The version of the file the asking track was drawn from (PairSourceRef.sourceVersion). */
+    sourceVersion?: string;
+    startNorm: number;
+    endNorm: number;
+    lowHz: number;
+    highHz: number;
+}
+
+export function isRequestBandAudioMessage(message: unknown): message is BandAudioRequest {
+    if (!message || typeof message !== 'object') return false;
+    const m = message as Record<string, unknown>;
+    const finite = (key: string): boolean => typeof m[key] === 'number' && Number.isFinite(m[key]);
+    return m['type'] === 'request-band-audio' && typeof m['requestId'] === 'string' && m['requestId'].length > 0
+        && typeof m['filePath'] === 'string' && m['filePath'].length > 0
+        && (m['sourceVersion'] === undefined || typeof m['sourceVersion'] === 'string')
+        && ['startNorm', 'endNorm', 'lowHz', 'highHz'].every(finite);
+}
+
 export function isRequestRegionPeakMessage(message: unknown): message is RegionPeakRequest {
     if (!message || typeof message !== 'object') return false;
     const m = message as Record<string, unknown>;

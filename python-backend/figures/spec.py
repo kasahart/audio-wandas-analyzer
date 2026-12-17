@@ -108,6 +108,15 @@ class HarmonicsSpec:
 
 
 @dataclass(frozen=True)
+class ListenSpec:
+    """The frequency band a lines lane's recordings are listened to through (the cursor spectrum's ▶ band): its two
+    edges across, low then high. The figure service shades it and draws a guide line at each edge."""
+
+    low: float
+    high: float
+
+
+@dataclass(frozen=True)
 class LaneSpec:
     id: str
     #: What the lane draws of its lines' answers: ``lines`` (a line each), ``image`` (one recording's image: a
@@ -129,6 +138,8 @@ class LaneSpec:
     harmonics: HarmonicsSpec | None = None
     #: A lines lane's: whether its lines' peak marks are drawn (``"peaks": false``: the user turned them off).
     peaks: bool = True
+    #: A lines lane's: the band its recordings are listened to through (shaded, a guide line at each edge).
+    listen: ListenSpec | None = None
 
 
 def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
@@ -214,6 +225,16 @@ def _harmonics(raw: object, where: str) -> HarmonicsSpec:
     if at <= 0:
         raise SpecError(f"{where}.at: expected a place above 0")
     return HarmonicsSpec(_text(given.get("line"), f"{where}.line"), at)
+
+
+def _listen(raw: object, where: str) -> ListenSpec:
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: expected {{low, high}}")
+    given = cast(dict[str, object], raw)
+    low, high = _number(given.get("low"), f"{where}.low"), _number(given.get("high"), f"{where}.high")
+    if not 0 <= low < high:
+        raise SpecError(f"{where}: expected 0 <= low < high")
+    return ListenSpec(low, high)
 
 
 def _text(value: object, where: str) -> str:
@@ -338,6 +359,11 @@ def parse_spec(raw: object) -> FigureSpec:
             harmonics = _harmonics(lane.get("harmonics"), f"{where}.harmonics")
             if kind != "lines" or not any(line.id == harmonics.line and line.of == "key" for line in lines):
                 raise SpecError(f"{where}.harmonics: only of a lines lane's own line of one recording (a key)")
+        listen = None
+        if lane.get("listen") is not None:
+            if kind != "lines":
+                raise SpecError(f"{where}.listen: only a lines lane shows the band it is listened to through")
+            listen = _listen(lane.get("listen"), f"{where}.listen")
         peaks = lane.get("peaks", True)
         if not isinstance(peaks, bool) or (not peaks and kind != "lines"):
             raise SpecError(f"{where}.peaks: true or false, and only a lines lane's marks are turned off")
@@ -353,6 +379,7 @@ def parse_spec(raw: object) -> FigureSpec:
                 scale_with,
                 harmonics,
                 peaks,
+                listen,
             )
         )
     if any(lane.kind == "bins" for lane in lanes) and any(lane.kind != "bins" for lane in lanes):

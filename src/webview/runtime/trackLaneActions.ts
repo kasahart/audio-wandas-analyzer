@@ -4,6 +4,7 @@ import type { TrackId } from './types';
 export type TrackLaneAction =
     | 'toggle-playback'
     | 'stop-playback'
+    | 'listen-band-clear'
     | 'remove-track'
     | 'configure-calibration'
     | 'reanalyze-changed'

@@ -80,6 +80,7 @@ export class PythonBackendServer extends AnalysisClient {
         'pair-answers': 300_000,
         'region-peak': 300_000,
         'export-wav-loop': 300_000,
+        'band-audio': 120_000,
         'build-recipe': 120_000,
         scan: 300_000,
         // The figure service: a draw and an export make medians and differences of every value.

@@ -961,6 +961,61 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "BandAudioPayload": {
+            "type": "object",
+            "required": [
+                "filePath",
+                "startNorm",
+                "endNorm",
+                "lowHz",
+                "highHz"
+            ],
+            "properties": {
+                "filePath": {
+                    "type": "string"
+                },
+                "sourceVersion": {
+                    "type": "string"
+                },
+                "startNorm": {
+                    "type": "number"
+                },
+                "endNorm": {
+                    "type": "number"
+                },
+                "lowHz": {
+                    "type": "number"
+                },
+                "highHz": {
+                    "type": "number"
+                }
+            },
+            "additionalProperties": false
+        },
+        "BandAudioResult": {
+            "type": "object",
+            "required": [
+                "wavBase64",
+                "sampleRate",
+                "startSeconds",
+                "durationSeconds"
+            ],
+            "properties": {
+                "wavBase64": {
+                    "type": "string"
+                },
+                "sampleRate": {
+                    "type": "integer"
+                },
+                "startSeconds": {
+                    "type": "number"
+                },
+                "durationSeconds": {
+                    "type": "number"
+                }
+            },
+            "additionalProperties": false
+        },
         "ReleaseTrackDetailPayload": {
             "type": "object",
             "required": [
@@ -1474,6 +1529,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "peaks": {
                     "type": "boolean"
+                },
+                "listen": {
+                    "type": "object",
+                    "required": [
+                        "low",
+                        "high"
+                    ],
+                    "properties": {
+                        "low": {
+                            "type": "number"
+                        },
+                        "high": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -4278,6 +4349,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "RegionPeakPayload",
             "result": "RegionPeakResult"
         },
+        "band-audio": {
+            "payload": "BandAudioPayload",
+            "result": "BandAudioResult"
+        },
         "export-wav-loop": {
             "payload": "ExportWavLoopPayload",
             "result": "ExportWavLoopResult"
@@ -4392,7 +4467,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'band-audio' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -4638,6 +4713,22 @@ export interface ExportWavLoopResult {
     sampleRate: number;
 }
 
+export interface BandAudioPayload {
+    filePath: string;
+    sourceVersion?: string;
+    startNorm: number;
+    endNorm: number;
+    lowHz: number;
+    highHz: number;
+}
+
+export interface BandAudioResult {
+    wavBase64: string;
+    sampleRate: number;
+    startSeconds: number;
+    durationSeconds: number;
+}
+
 export interface ReleaseTrackDetailPayload {
     filePath: string;
 }
@@ -4760,6 +4851,10 @@ export interface FigureLane {
     at: number;
 };
     peaks?: boolean;
+    listen?: {
+    low: number;
+    high: number;
+};
 }
 
 export interface FigureColumn {

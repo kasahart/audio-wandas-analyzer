@@ -28,6 +28,9 @@ export const VALUE_HELPERS: readonly string[] = [
 
 /** Functions that write a number nobody reads as a value of a chart, each with why. */
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
+    'src/webview/runtime/bandAudio.ts:of': 'the band listened to through, as the person picked it by Alt+drag on the cursor spectrum (edges kept to 10 Hz over 1 kHz): a setting said back in words, no value of a chart',
+    'src/webview/runtime/comparisonRuntime.ts:round': 'the edges of the band an Alt+drag on the cursor spectrum picks, kept to 10 Hz over 1 kHz and 1 Hz under: a setting the person picks (what wandas filters the played sound through), no value of a chart',
+    'src/webview/runtime/comparisonRuntime.ts:spectrumBanded': 'an Alt+drag on the cursor spectrum picks the band every ▶ plays through: a setting, its edges rounded by round; no value of a chart',
     'src/webview/runtime/tilePanel.ts:fill': 'the tiles\' time and frequency range buttons: they write again the ends of the ranges the Figure confirmed for the drawn pictures (inspect().lanes[].range, whose contract is the Figure\'s); no value of their own',
     'src/webview/runtime/tilePanel.ts:fitNote': 'the time fit\'s note in the range field: the longest recording\'s length as the table\'s header probe read it, said in words; no chart value',
     'src/webview/runtime/tilePanel.ts:asShown': 'the tiles\' range field\'s Apply: whether an end is as the field showed it (the drawn end written exactly, exactFieldText, R9), to keep what it was; it writes nothing shown',

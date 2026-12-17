@@ -134,8 +134,11 @@ export const cursorLane = (at: number): string => (at === 0 ? CURSOR_LANE : `${C
 /** One name per unit, reference and label: two levels with the same name are on one lane. */
 const levelName = (level: CursorLevel): string => JSON.stringify([level.unit, level.ref, level.label]);
 
-/** The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). */
-export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true): FigureSpec | null => {
+/**
+ * The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). `listen`: the band every ▶ plays through (shaded on every lane, a guide
+ * line at each edge).
+ */
+export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true, listen: { low: number; high: number } | null = null): FigureSpec | null => {
     if (!lines.length) return null;
     const groups = new Map<string, CursorSpectrumLine[]>();
     for (const line of lines) {
@@ -150,6 +153,7 @@ export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: 
         ...(own ? { axis: 'own' as const } : {}),
         ...(peaks ? {} : { peaks: false }),
         ...(peaks && harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
+        ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}),
     }));
     // Each key once: two tracks of one file at one place name the same kept answer.
     const keys = new Map<string, FigureKey>();

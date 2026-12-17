@@ -2,10 +2,10 @@ import type { CalibrationProfile, StftOptions } from './analysisTypes';
 import type {
     AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand, SummaryCommand, TileBuildCommand,
     CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, RegionPeakResult, TrackAnswersResult,
-    ExportWavLoopResult,
+    ExportWavLoopResult, BandAudioResult,
 } from '../protocol/backendProtocol';
 import type { FigureCommand } from '../protocol/figureMessages';
-import type { PairSourceRef, PairSpectrumRequest, RegionPeakSourceRef, SpectrumSliceRequest, TrackDetailRequest } from '../utils/audioTarget';
+import type { PairSourceRef, PairSpectrumRequest, RegionPeakSourceRef, BandAudioRequest, SpectrumSliceRequest, TrackDetailRequest } from '../utils/audioTarget';
 
 export type AnalyzeOptions = Omit<AnalyzePayload, 'filePath'>;
 
@@ -185,6 +185,12 @@ export abstract class AnalysisClient {
                 ...ref, ...versionPayload(sourceVersion), ...this.calibrationPayload(this.requestContext(ref.filePath, contexts.get(ref.filePath) ?? {})),
             })),
         }, requestId);
+    }
+
+    /** A stretch of a recording through one frequency band, as a WAV to play (the backend's `band-audio`). */
+    async requestBandAudio(request: Omit<BandAudioRequest, 'type' | 'requestId'>, requestId: string): Promise<BandAudioResult> {
+        const { sourceVersion, ...rest } = request;
+        return this.request('band-audio', { ...rest, ...versionPayload(sourceVersion) }, requestId);
     }
 
     /** The pair figure's answers kept by key for the figure service (the backend's `pair-answers`): keys, no value. */
