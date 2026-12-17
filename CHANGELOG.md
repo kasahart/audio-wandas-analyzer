@@ -32,8 +32,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - A sample set just opened from the samples says in one line above the tracks what to look at and which control set it (**Maintenance**: the order to try, Calibrate all then Trend). Its ✕ takes it off, and so do another set or folder and a reload (#1016).
 - VS Code: **Open the Samples** → Inspection opens with `scores.csv` attached, as the browser version does, so the table has the scores without **Pick a CSV**. It is that folder's own CSV: it does not replace the CSV you picked last and is not attached to other folders (#1014).
 - Browser version: the "Python: starting…" card sits at the foot of the window. Placed from the centre, it covered one of the sample-set buttons on the empty screen (#1014).
-- README: the demo GIFs (English and Japanese) show the Inspection sample set as it now opens (sorted by score, the top fan compared against a normal one on the averaged spectrum, with the one-line note), then a zoom and the Tracks view (#1021).
-- README: the demo is three short clips, each starting on a result and readable at full size (the Inspection tiles leading to the comparison; Tracks: play, click a time, harmonic lines; the step bar adding A-weighting), in place of one long GIF and two stills (#1029).
+- README: the demo is three short clips in English and Japanese, each starting on a result and readable at full size: the Inspection sample's tiles leading to the comparison (the top fan over a normal one); Tracks (play, click a time, harmonic lines on a run-up); the step bar adding A-weighting. They replace one long GIF and two stills (#1021, #1029).
 
 ## 0.1.0
 
