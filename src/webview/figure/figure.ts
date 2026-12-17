@@ -436,6 +436,8 @@ export interface FigureInspection {
          */
         image?: {
             line: string; key: string; rows: number; columns: number; colour: [number, number]; colourName: string;
+            /** How its values are coloured: levels from low to high, or signed about zero (a Δ, a cepstrum). */
+            palette: ImagePalette;
             colourTicks: Array<{ value: number; text: string; px: number; fraction: number }>;
             edges: { left: number; right: number; top: number; bottom: number };
             /** The image kept under it (FigureOptions.imageUnder): the px its outer column edges fall at; absent with none. */
@@ -1010,9 +1012,9 @@ export function createFigure(options: FigureOptions): Figure {
         return named.stageMaxDelta.replace('{at}', acrossText(lane, peak.x, peak.xStep)).replace('{delta}', lineValueText(lane, peak.value));
     };
     /** A lane's level words (its colour axis on an image lane, its axis up on a lane of level lines). */
-    const levelName = (lane: PictureLane): string => (lane.kind === 'image' && lane.axis.quantity !== 'level' ? colourAxisName(words, lane.axis) : levelAxisName(words, lane.axis.referenceLabel, lane.axis.calibration));
-    /** An image lane of signed values (a cepstrogram's coefficients) is coloured about zero. */
-    const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && lane.axis.of === 'cepstrum' ? 'signed' : options.imagePalette ?? 'grey');
+    const levelName = (lane: PictureLane): string => (lane.kind === 'image' && lane.axis.quantity !== 'level' ? colourAxisName(lane.axis.quantity === 'delta' ? deltaWords() : words, lane.axis) : levelAxisName(words, lane.axis.referenceLabel, lane.axis.calibration));
+    /** An image lane of signed values (a cepstrogram's coefficients, a trend's differences from usual) is coloured about zero. */
+    const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && (lane.axis.of === 'cepstrum' || lane.axis.quantity === 'delta') ? 'signed' : options.imagePalette ?? 'grey');
     /** A lane's axis names, a frequency axis on its place's own scale saying so (#1049). */
     const axisNames = (lane: PictureLane): { x: string; y: string } => {
         const names = sharedAxisNames(lane);
@@ -1141,7 +1143,7 @@ export function createFigure(options: FigureOptions): Figure {
         return {
             ...(under ? { under: { left: xPx(lane, under.columnEdges[0]), right: xPx(lane, under.columnEdges[under.columnEdges.length - 1]) } } : {}),
             ground: groundOf(lane.frame, lane.x, wholeOf(lane, 'x'), lane.lane.axis.x),
-            line: image.line, key: image.key, rows: image.cells.length, columns: image.cells[0]?.length ?? 0, colour: [colour[0], colour[1]], colourName: levelName(lane.lane),
+            line: image.line, key: image.key, rows: image.cells.length, columns: image.cells[0]?.length ?? 0, colour: [colour[0], colour[1]], colourName: levelName(lane.lane), palette: paletteOf(lane.lane),
             colourTicks: colourBarTicks({ min: colour[0], max: colour[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: bar.yOf(tick.value), fraction: tick.fraction })),
             edges: {
                 left: xPx(lane, image.columnEdges[0]), right: xPx(lane, image.columnEdges[image.columnEdges.length - 1]),

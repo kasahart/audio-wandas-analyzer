@@ -24,6 +24,7 @@
 | トラック表示の PNG 書き出し (`track-png`) | `webview/runtime/exportDownloads.ts:composeTrackCanvases` | 1 | 0 |
 | ペアの図の見出し (`pair-view`) | `webview/runtime/pairSpectrumPanel.ts:writeHeader` | 1 | 0 |
 | 入口の表（CSV の列、ファイルの情報の列、見出しの数） (`entry-table`) | `webview/runtime/entryTableHtml.ts:datasetRowsHtml` | 2 | 0 |
+| 推移の「ふだんから遠い順」の一覧と、ふだんの説明 (`trend-far`) | `webview/runtime/trendPanel.ts:farTable`<br>`webview/runtime/trendPanel.ts:showSpread` | 3 | 0 |
 | レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し） (`report-files`) | `webview/runtime/compareReport.ts:reportCsv` | 2 | 0 |
 | 解析レポート（Markdown） (`analysis-report`) | `shared/report/analysisReport.ts:buildMarkdownReport` | 1 | 0 |
 
@@ -62,6 +63,14 @@
 | --- | --- | --- | --- | --- | --- |
 | 要約の値 | 表の値の列（CSV の数の列）と、ファイルの情報の列（長さ、標本化周波数、校正） | `webview/runtime/entryTableHtml.ts:formatValue`<br>`webview/runtime/entryTableHtml.ts:datasetRowsHtml`<br>`webview/runtime/entryTableHtml.ts:infoCell`<br>`webview/runtime/entryRuntime.ts:rowInfo`<br>`webview/runtime/entryRuntime.ts:tileRows`<br>`webview/runtime/entryRuntime.ts:formatColumn` | 利用者の値・メタデータ：利用者が選んだ CSV のセルと、ファイルのヘッダが言う長さ・標本化周波数・ホストが言う校正。読むだけで、計算しない（解析の値の列は無い）。 | `datasetTable.test.ts` › rows are a recording and its channel; CSV attributes and the file's own information follow every channel<br>`keptRows.test.ts` › a file's information that arrives goes into the cells that were drawn while its header was not read: no row or cell is drawn anew (#781)<br>`entryNoAnalysis.test.ts` › putting recordings in starts no analysis: the entry sends the host only its open, its header reads and its session, never a scan |  |
 | 数 | 見出し・フィルタ・チェックの一覧の数、分布図で範囲を選んだあとの行の数の知らせ | `webview/runtime/entryRuntime.ts:pickValueRange`<br>`webview/runtime/entryTableHtml.ts:datasetHeadHtml`<br>`webview/runtime/entryTableHtml.ts:trackHeadHtml`<br>`webview/runtime/entryTableHtml.ts:filterChipsHtml`<br>`webview/runtime/entryTableHtml.ts:checkListHtml`<br>`webview/runtime/entryTableHtml.ts:say` | 描く点が全部（間引かない）：表のすべての行を数える。（描くのは画面に入る行だけだが、数は描かない行も含む） | `uiSmoke/entry.spec.ts` › a folder of 1000 recordings draws only the rows on screen, but its head and its filter lists count every row, not the rows drawn |  |
+
+## 推移の「ふだんから遠い順」の一覧と、ふだんの説明
+
+| 値 | 何の数か | 計算する場所 | 出どころ | テスト | 穴 |
+| --- | --- | --- | --- | --- | --- |
+| 要約の値 | 録音の遠さ [dB]（帯ごとのふだんとの差の二乗平均平方根）と、いちばん離れた帯とその差 [dB] | `webview/runtime/trendPanel.ts:farCells`<br>`services/summary_trend.py:_spread`<br>`services/combine_ops.py:median_of_present`<br>`services/combine_ops.py:level_delta`<br>`services/combine_ops.py:delta_rms` | 描く点が全部（間引かない）：要約表の 1/3 オクターブの帯域レベル（熱図と同じ値、間引かない）から、帯ごとの中央値（その帯の値がある録音だけ）を引き、帯について二乗平均平方根を取る。画面は届いた数を 0.1 dB に丸めて書くだけ。 | `test_summary_trend.py` › test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named<br>`test_summary_trend.py` › test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands<br>`trendPanel.test.ts` › the band pictures switch to each recording's difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954) |  |
+| 重ねる順 | 一覧の並び（遠い順、上位 20 件） | `services/summary_trend.py:_spread` | 描く点が全部（間引かない）：すべての録音の遠さで並べ、上から 20 件を返す。画面は並べ替えない。 | `test_summary_trend.py` › test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named<br>`uiSmoke/trend.spec.ts` › the trend view counts before it reads, reads on Update, and draws the levels over the time in each name |  |
+| 数 | ふだんが何件の録音の中央値か（ふだんの説明と一覧の見出し） | `webview/runtime/trendPanel.ts:usualText`<br>`webview/runtime/trendPanel.ts:farTable`<br>`services/summary_trend.py:_spread` | 描く点が全部（間引かない）：熱図の録音（表で絞り込んだ録音）の数。帯ごとの中央値はその帯の値がある録音だけから取る。 | `trendPanel.test.ts` › the band pictures switch to each recording's difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)<br>`uiSmoke/trend.spec.ts` › the trend view counts before it reads, reads on Update, and draws the levels over the time in each name |  |
 
 ## レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し）
 

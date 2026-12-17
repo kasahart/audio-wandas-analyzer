@@ -127,6 +127,37 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(readout).toContainText('dBFS');
     if (process.env.AWA_TREND_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SHOT });
     await page.mouse.move(0, 0);
+
+    // The band pictures as each recording's difference from the usual (#954): the usual said in words, the lanes
+    // coloured about 0 dB, the five timed recordings listed farthest first; and back to the levels.
+    // Zoomed in a band lane first (time and frequency): the switch keeps the zoom, and every lane it names is one the
+    // figure service draws (a refused request fails the end of this test).
+    const zoomFrame = (bands[0] as unknown as { frame: { left: number; top: number; width: number; height: number } }).frame;
+    await page.mouse.move(box.x + zoomFrame.left + zoomFrame.width * 0.2, box.y + zoomFrame.top + zoomFrame.height * 0.2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + zoomFrame.left + zoomFrame.width * 0.8, box.y + zoomFrame.top + zoomFrame.height * 0.8, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[2]?.range?.x[0] !== levels[0].range!.x[0]; }, { message: 'the box zoomed the lanes' }).toBe(true);
+    const zoomed = (await seen(page)).lanes[2].range!.x;
+    await page.locator('[data-action="trend-bands-spread"]').click();
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.failure === null && now.lanes[2]?.range?.x; }, { message: 'Fix: src/webview/screens/trendFigure.ts movedView — the switch keeps the zoom and names only lanes drawn' }).toEqual(zoomed);
+    const usual = page.locator('[data-trend-usual]');
+    await expect(usual, 'Rule: the screen says what the usual is (#954). Fix: src/webview/runtime/trendPanel.ts usualText').toHaveText(STR.trendUsual.replace('{n}', '5'));
+    await expect.poll(async () => (await seen(page)).lanes.slice(2).map(lane => (lane as unknown as { image?: { palette: string } }).image?.palette), { timeout: 30_000, message: 'Fix: src/webview/figure/figure.ts paletteOf — a Δ image is coloured about zero' }).toEqual(['signed', 'signed']);
+    for (const lane of (await seen(page)).lanes.slice(2)) {
+        const image = (lane as unknown as { image: { colour: [number, number]; colourName: string } }).image;
+        expect(image.colour[0], 'the colours are symmetric about 0 dB').toBe(-image.colour[1]);
+        expect(image.colourName, 'Fix: src/webview/figure/figure.ts levelName — a Δ colour bar names what is subtracted').toBe(STR.axisDelta.replace('{pair}', STR.trendSpreadPair));
+    }
+    const rows = page.locator('[data-trend-far] tr[data-trend-far-row]');
+    // Two channels: a list each, of the five timed recordings.
+    await expect(rows).toHaveCount(10);
+    const distances = (await page.locator('[data-trend-far] section').first().locator('td.num').allTextContents()).map(text => Number.parseFloat(text));
+    expect(distances, 'farthest first').toEqual([...distances].sort((a, b) => b - a));
+    if (process.env.AWA_TREND_SPREAD_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SPREAD_SHOT });
+    await page.locator('[data-action="trend-bands-level"]').click();
+    await expect(usual).toBeHidden();
+    await expect(rows).toHaveCount(0);
     const colours = levels.map(lane => lane.lines.map(line => line.colour));
     expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineMark — a channel keeps its colour in every lane').toEqual(colours[1]);
     expect(new Set(colours[0]).size).toBe(2);

@@ -449,6 +449,132 @@ def test_a_cell_read_again_by_its_column_after_the_recordings_changed_names_no_r
         ask("figure-release", figureId="summary-trend-tied")
 
 
+def test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named(tmp_path: Path) -> None:
+    # Daily, the 4th missing; the 6th recording is louder than the others by 12 dB in every band.
+    days = (1, 2, 3, 5, 6, 7)
+    names = [f"m_202603{day:02d}_060000.wav" for day in days]
+    for name in names:
+        _write(tmp_path / name, 0.5 if name.startswith("m_20260306") else 0.125)
+    index_path = _table(tmp_path, *names)
+
+    (image,) = trend(index_path, {})["images"]
+    spread = image["spread"]
+    kept = StoreAnswers().answer(image["key"])
+    differences = StoreAnswers().answer(spread["key"])
+    assert kept is not None and differences is not None
+    assert (differences.quantity, differences.pooling) == ("delta", "signed")
+    assert differences.x_edges is not None and kept.x_edges is not None
+    assert list(differences.x_edges) == list(kept.x_edges)
+    assert spread["usualOf"] == 6
+
+    # Usual = band by band the median of the recordings' band levels; a recording's difference = its level − usual.
+    columns = [0, 1, 2, 4, 5, 6]  # the 4th is a column of no recording
+    levels_db = np.stack([kept.values[:, column] for column in columns])
+    usual = np.median(levels_db, axis=0)
+    for column, row in zip(columns, levels_db, strict=True):
+        np.testing.assert_allclose(differences.values[:, column], row - usual, rtol=0, atol=1e-12)
+    assert np.isnan(differences.values[:, 3]).all()
+
+    # Distance = the root mean square over the bands of the difference; farthest first, with its band farthest away.
+    far = spread["farthest"]
+    assert [item["path"] for item in far][0] == names[4]
+    assert [item["distance"] for item in far] == sorted((item["distance"] for item in far), reverse=True)
+    loud = far[0]
+    delta = levels_db[4] - usual
+    assert loud["distance"] == pytest.approx(float(np.sqrt(np.mean(delta**2))), abs=1e-12)
+    top = int(np.argmax(np.abs(delta)))
+    assert (loud["band"], loud["difference"]) == (pytest.approx(float(kept.ys[top])), pytest.approx(float(delta[top])))
+    # Four times the amplitude: 12 dB louder in every band, the others equal to the usual.
+    assert loud["distance"] == pytest.approx(20 * np.log10(4), abs=0.05)
+    assert loud["time"] == "2026-03-06 06:00:00"
+
+    # The figure service draws the differences about 0: a level Δ in dB, coloured symmetrically, pooled by sign.
+    def ask(command: str, **payload: Any) -> dict[str, Any]:
+        return dict(dispatch(validate_request({"cmd": command, "requestId": "r", **payload}), None))  # type: ignore[arg-type]
+
+    key = spread["key"]
+    lanes = [{"id": "spread", "kind": "image", "axis": "own", "lines": [{"id": key, "of": {"key": key}}]}]
+    try:
+        picture = ask(
+            "figure-draw",
+            figureId="summary-trend-spread",
+            generation=1,
+            requestNumber=1,
+            spec={"lanes": lanes, "keys": [{"key": key, "state": "usable", "version": key}]},
+            width=900,
+            height=200,
+            view=None,
+            selection=None,
+        )
+        assert picture["status"] == "picture", picture
+        (lane,) = picture["lanes"]
+        assert (lane["axis"]["quantity"], lane["axis"]["x"], "of" in lane["axis"]) == ("delta", "date", False)
+        low, high = lane["range"]["colour"]
+        assert low == -high and high >= 12
+
+        # Rule: a colour range is shared only by images of one quantity (docs/display-rules.md R9). Beside another
+        # channel's levels (a channel of too few recordings for a usual), the differences change none of its colours.
+        # Fix: python-backend/figures/service.py _image_plans pools extents by quantity and identity.
+        level = image["key"]
+        alone = {"id": "levels", "kind": "image", "axis": "own", "lines": [{"id": level, "of": {"key": level}}]}
+        keys = [{"key": level, "state": "usable", "version": level}, {"key": key, "state": "usable", "version": key}]
+        ranges = []
+        for requested, shown in enumerate(([alone], [alone, *lanes]), 2):
+            drawn = ask(
+                "figure-draw",
+                figureId="summary-trend-spread",
+                generation=requested,
+                requestNumber=requested,
+                spec={"lanes": shown, "keys": keys},
+                width=900,
+                height=400,
+                view=None,
+                selection=None,
+            )
+            assert drawn["status"] == "picture", drawn
+            ranges.append(drawn["lanes"][0]["range"]["colour"])
+        assert ranges[0] == ranges[1]
+    finally:
+        ask("figure-release", figureId="summary-trend-spread")
+
+
+def test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands(tmp_path: Path) -> None:
+    """Rule: a band's usual is the median of the recordings that have that band (docs/display-rules.md: 推移の
+    「ふだんとの差」), so an 8 kHz recording among 32 kHz ones does not leave every recording without a difference
+    above 4 kHz. Fix: services/summary_trend.py _spread (combine_ops.median_of_present)."""
+    rng = np.random.default_rng(3)
+    names = [f"m_202603{day:02d}_060000.wav" for day in range(1, 8)]
+    for at, name in enumerate(names):
+        rate = 8000 if at == 0 else 32000
+        # Half the amplitude over a quarter of the bandwidth: the same level per band as the 32 kHz recordings.
+        signal = (0.0625 if rate == 8000 else 0.125) * rng.uniform(-1.0, 1.0, size=rate)
+        if at == 5:  # the 6th day has a 12 kHz tone above the 8 kHz recording's Nyquist frequency
+            signal = signal + 0.5 * np.sin(2 * np.pi * 12000 * np.arange(rate) / rate)
+        sf.write(tmp_path / name, signal[:, None], rate, subtype="PCM_16")
+
+    (image,) = trend(_table(tmp_path, *names), {})["images"]
+    kept = StoreAnswers().answer(image["key"])
+    differences = StoreAnswers().answer(image["spread"]["key"])
+    assert kept is not None and differences is not None
+    high = int(np.argmin(np.abs(kept.ys - 12500.0)))
+    assert np.isnan(kept.values[high, 0]), "the 8 kHz recording has no 12.5 kHz band"
+    assert np.isfinite(differences.values[high, 1:]).all(), "the others lost their 12.5 kHz difference"
+    far = image["spread"]["farthest"]
+    assert far[0]["path"] == names[5] and far[0]["band"] == pytest.approx(float(kept.ys[high]))
+
+
+def test_a_spread_needs_three_recordings_and_reads_as_the_schema_says(tmp_path: Path) -> None:
+    names = [f"m_202603{day:02d}_060000.wav" for day in (1, 2)]
+    for name in names:
+        _write(tmp_path / name)
+    two = trend(_table(tmp_path, *names), {})
+    assert "spread" not in two["images"][0]
+    _write(tmp_path / "m_20260303_060000.wav")
+    three = trend(_table(tmp_path, *names, "m_20260303_060000.wav"), {})
+    assert three["images"][0]["spread"]["usualOf"] == 3
+    assert first_violation(DEFINITIONS["SummaryTrendResult"], three) is None
+
+
 def test_a_line_has_a_point_of_no_value_in_every_stretch_where_the_image_has_a_blank_column() -> None:
     """Rule: the line is broken where no recording is, by the rule the image's blank columns are laid by (two
     recordings further apart than the usual interval; docs/display-rules.md: 推移の線). Fix:

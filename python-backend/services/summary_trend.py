@@ -16,12 +16,14 @@ Not on a line, and counted instead: a row that failed, a recording whose name sa
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 import numpy as np
 
 from services.answer_store import STORE
+from services.combine_ops import delta_rms, level_delta, median_of_present
 from services.recording_time import time_in_name
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
 from services.summary_rows import listed_rows, resolved_calibration
@@ -37,6 +39,12 @@ IMAGE_BANDS = 3
 #: (2×) and at a weekend in a weekday series (3×). Where the line and the image are drawn, never a value.
 GAP_FACTOR = 1.5
 
+
+#: The fewest recordings a usual is taken of (a median of two is their mean: neither is far from it in any sense).
+SPREAD_MIN = 3
+
+#: How many of the recordings farthest from usual the reply names.
+FARTHEST = 20
 
 #: How many recordings' names and times the reply shows, so that the reader can check how the names were read.
 EXAMPLES = 3
@@ -58,6 +66,34 @@ class TrendLine(TypedDict):
     count: int
 
 
+class TrendFar(TypedDict):
+    """A recording far from the usual levels of its channel (#954)."""
+
+    path: str
+    #: The time read from the name, as "YYYY-MM-DD hh:mm:ss".
+    time: str
+    #: The root mean square over the bands of its difference from usual [dB].
+    distance: float
+    #: The band farthest from usual: its centre [Hz] and its difference [dB] (signed).
+    band: float
+    difference: float
+
+
+class TrendSpread(TypedDict):
+    """How far each recording of an image is from the usual (#954): usual is, band by band, the median of the band
+    levels of the image's recordings (the folder as the table narrows it); a recording's difference is its band level
+    − usual (dB); its distance the root mean square of that over the bands."""
+
+    #: The kept image of the differences for a figure (a column a recording, as the levels' image). Absent where the
+    #: store could not keep it.
+    key: NotRequired[str]
+    #: Recordings the usual is taken of: each band's usual is the median of those of them that have the band (a
+    #: recording of a lower sample rate lacks the bands above its Nyquist frequency).
+    usualOf: int
+    #: The recordings farthest from usual, farthest first (at most ``FARTHEST``).
+    farthest: list[TrendFar]
+
+
 class TrendImage(TypedDict):
     #: The kept image's key for a figure. Absent where there is none to draw: fewer than two recordings at different
     #: times (no usual interval), fewer than two bands, or the store could not keep it.
@@ -71,6 +107,8 @@ class TrendImage(TypedDict):
     calibrated: bool
     #: Recordings in the image (a column each).
     count: int
+    #: How far the recordings are from usual; absent where there is no image or fewer than ``SPREAD_MIN`` recordings.
+    spread: NotRequired[TrendSpread]
 
 
 class TrendExample(TypedDict):
@@ -185,6 +223,43 @@ def _band_image(
     )
 
 
+def _spread(image: ImageData, times: np.ndarray, paths: list[str], image_key: str) -> TrendSpread:
+    """How far each recording of ``image`` (its recordings' columns, in the order of ``times`` and ``paths``) is
+    from the usual; the differences kept as an image of their own."""
+    width = usual_interval(times)
+    assert width is not None  # the image exists, so the recordings have an interval
+    recorded = np.flatnonzero(recording_columns(times, width)[2]).tolist()
+    # The recordings' band levels, one row each (a band a recording lacks, above its Nyquist frequency, is NaN).
+    rows = [image.values[:, column] for column in recorded]
+    # The usual of a band: the median of the recordings that have it (at least SPREAD_MIN of them).
+    usual = median_of_present(rows, SPREAD_MIN)
+    differences = np.full_like(image.values, np.nan)
+    farthest: list[TrendFar] = []
+    for at, (column, row) in enumerate(zip(recorded, rows, strict=True)):
+        delta = level_delta(row, usual)
+        differences[:, column] = delta
+        if not np.isfinite(delta).any():
+            continue
+        top = int(np.nanargmax(np.abs(delta)))
+        farthest.append(
+            {
+                "path": paths[at],
+                "time": _text(float(times[at])),
+                "distance": delta_rms(delta),
+                "band": float(image.ys[top]),
+                "difference": float(delta[top]),
+            }
+        )
+    farthest.sort(key=lambda far: -far["distance"])
+    kept = replace(image, values=differences, extent=None, quantity="delta")
+    key = answer_key("summary-trend-spread", image_key)
+    STORE.put(key, kept)
+    spread: TrendSpread = {"usualOf": len(rows), "farthest": farthest[:FARTHEST]}
+    if STORE.has(key):
+        spread["key"] = key
+    return spread
+
+
 def trend(
     index_path: str | Path,
     calibrations: Mapping[str, object],
@@ -215,7 +290,9 @@ def trend(
     weightings = list(DEFAULT_DEFINITION["levels"])
     # Per channel, level identity and whether it is a calibration's: the recordings' times, and their levels per
     # weighting.
-    groups: dict[tuple[int, str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str]]] = {}
+    groups: dict[
+        tuple[int, str, float, str, bool], tuple[list[float], dict[str, list[float]], list[str], list[str]]
+    ] = {}
     # Per the same, each recording's band levels (in the order of the group's times) and the bands' centres.
     banded: dict[tuple[int, str, float, str, bool], tuple[list[list[float]], list[float]]] = {}
     answer["rows"] = len(stored)
@@ -245,8 +322,11 @@ def trend(
         made = levels(summary, calibration)
         reference = calibration.reference_value if calibration is not None else summary["ref"]
         identity = (row["channel"], made["unit"], float(reference), made["levelLabel"], made["calibrated"])
-        times, by_weighting, signature = groups.setdefault(identity, ([], {name: [] for name in weightings}, []))
+        times, by_weighting, signature, names = groups.setdefault(
+            identity, ([], {name: [] for name in weightings}, [], [])
+        )
         times.append(at)
+        names.append(row["path"])
         signature.append(f"{row['path']}|{summary['contentId']}|{made['leq']}")
         for name in weightings:
             by_weighting[name].append(made["leq"][name])
@@ -263,7 +343,7 @@ def trend(
         columns.append(band["db"] if band is not None else [])
 
     answer["bandsDiffer"] = len(set().union(*(paths[identity] for identity in unbanded)))
-    for (channel, unit, ref, label, calibrated), (times, by_weighting, signature) in sorted(groups.items()):
+    for (channel, unit, ref, label, calibrated), (times, by_weighting, signature, names) in sorted(groups.items()):
         order = np.argsort(np.asarray(times, dtype=np.float64), kind="stable")
         xs = np.asarray(times, dtype=np.float64)[order]
         # Across, half the usual interval past the first and last recording: the first and last column whole, and
@@ -300,6 +380,8 @@ def trend(
         }
         if image is not None and STORE.has(image_key):
             shown["key"] = image_key
+        if image is not None and xs.size >= SPREAD_MIN:
+            shown["spread"] = _spread(image, xs, [names[at] for at in order.tolist()], image_key)
         answer["images"].append(shown)
         for name in weightings:
             key = answer_key(

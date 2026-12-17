@@ -884,6 +884,20 @@ export interface UiStrings {
     trendNoteBandsDiffer: string;
     trendNoteSingle: string;
     trendNoteAbsent: string;
+    /** The trend's band pictures as levels or as each recording's difference from the usual, and what usual and far are (#954). */
+    trendBandsSwitch: string;
+    trendBandsLevel: string;
+    trendBandsSpread: string;
+    hintTrendBandsSpread: string;
+    trendSpreadName: string;
+    trendSpreadPair: string;
+    trendUsual: string;
+    trendFarTitle: string;
+    trendFarHow: string;
+    trendFarRecording: string;
+    trendFarTime: string;
+    trendFarDistance: string;
+    trendFarBand: string;
     trendExample: string;
     trendSeconds: string;
     trendMinutes: string;
@@ -1889,6 +1903,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteBandsDiffer: '{n} whose 1/3-octave bands differ: band picture not drawn',
         trendNoteSingle: '{n} lines of one recording not drawn',
         trendNoteAbsent: '{n} files not found',
+        trendBandsSwitch: 'Band picture',
+        trendBandsLevel: 'Level',
+        trendBandsSpread: 'Difference from usual',
+        hintTrendBandsSpread: 'Colour each recording\'s bands by how far they are from the usual, and list the recordings farthest from it',
+        trendSpreadName: '{name} − usual',
+        trendSpreadPair: 'Recording − usual',
+        trendUsual: 'Usual = for each band, the median of the {n} recordings shown (of those that have the band). Red: louder than usual; blue: quieter.',
+        trendFarTitle: 'Farthest from usual',
+        trendFarHow: 'distance = root mean square over the bands of the difference from usual · top {shown} of {n}',
+        trendFarRecording: 'Recording',
+        trendFarTime: 'Time',
+        trendFarDistance: 'Distance',
+        trendFarBand: 'Farthest band',
         trendExample: 'Time read from the name: {name} → {time}',
         trendSeconds: '{n} s',
         trendMinutes: '{n} min',
@@ -2885,6 +2912,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteBandsDiffer: '1/3 オクターブの帯がそろわない {n} 件 (帯の図は描いていません)',
         trendNoteSingle: '録音 1 件だけの線 {n} 本は描いていません',
         trendNoteAbsent: '見つからないファイル {n} 件',
+        trendBandsSwitch: '帯の図',
+        trendBandsLevel: 'レベル',
+        trendBandsSpread: 'ふだんとの差',
+        hintTrendBandsSpread: '録音の帯ごとに、ふだんからどれだけ離れているかを色で示し、ふだんから遠い録音を並べます',
+        trendSpreadName: '{name} ふだんとの差',
+        trendSpreadPair: '録音 − ふだん',
+        trendUsual: 'ふだん = 表示中の録音 {n} 件の、帯ごとの中央値（その帯の値がある録音だけ）。赤 = ふだんより大きい、青 = 小さい。',
+        trendFarTitle: 'ふだんから遠い順',
+        trendFarHow: '遠さ = 帯ごとのふだんとの差の二乗平均平方根 (RMS) · {n} 件の上位 {shown}',
+        trendFarRecording: '録音',
+        trendFarTime: '時刻',
+        trendFarDistance: '遠さ',
+        trendFarBand: 'いちばん離れた帯',
         trendExample: '名前から読んだ時刻: {name} → {time}',
         trendSeconds: '{n} 秒',
         trendMinutes: '{n} 分',

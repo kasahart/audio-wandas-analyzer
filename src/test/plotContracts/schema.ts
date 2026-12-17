@@ -57,6 +57,10 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'SummaryTrendResult.images.bands': 'the octave fraction of a band image\'s bands; the trend view\'s own words (trendPanel.ts: the name of the image\'s lane), not an analysis value; the image is kept by key and drawn by the figure service',
     'SummaryTrendResult.images.ref': 'the reference value of a band image\'s level identity; the trend view\'s own words (trendPanel.ts: the name of the image\'s lane), not an analysis value; the image is kept by key and drawn by the figure service',
     'SummaryTrendResult.images.count': 'a count of the recordings in a band image; the trend view\'s own words (trendPanel.ts: the name of the image\'s lane), not an analysis value; the image is kept by key and drawn by the figure service',
+    'SummaryTrendResult.images.spread.usualOf': ['trend-far.count'],
+    'SummaryTrendResult.images.spread.farthest.distance': ['trend-far.distance', 'trend-far.order'],
+    'SummaryTrendResult.images.spread.farthest.band': ['trend-far.distance'],
+    'SummaryTrendResult.images.spread.farthest.difference': ['trend-far.distance'],
     // The table read as levels (summary-rows).
     'SummaryLevelRow.channel': 'which channel of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
     'SummaryLevelRow.durationS': 'the length of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',

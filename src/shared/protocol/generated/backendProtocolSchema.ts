@@ -3921,6 +3921,54 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                             "count": {
                                 "type": "integer",
                                 "minimum": 0
+                            },
+                            "spread": {
+                                "type": "object",
+                                "required": [
+                                    "usualOf",
+                                    "farthest"
+                                ],
+                                "properties": {
+                                    "key": {
+                                        "type": "string"
+                                    },
+                                    "usualOf": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    },
+                                    "farthest": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "required": [
+                                                "path",
+                                                "time",
+                                                "distance",
+                                                "band",
+                                                "difference"
+                                            ],
+                                            "properties": {
+                                                "path": {
+                                                    "type": "string"
+                                                },
+                                                "time": {
+                                                    "type": "string"
+                                                },
+                                                "distance": {
+                                                    "type": "number"
+                                                },
+                                                "band": {
+                                                    "type": "number"
+                                                },
+                                                "difference": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    }
+                                },
+                                "additionalProperties": false
                             }
                         },
                         "additionalProperties": false
@@ -5328,6 +5376,17 @@ export interface SummaryTrendResult {
     label: string;
     calibrated: boolean;
     count: number;
+    spread?: {
+    key?: string;
+    usualOf: number;
+    farthest: {
+    path: string;
+    time: string;
+    distance: number;
+    band: number;
+    difference: number;
+}[];
+};
 }[];
     lines: {
     key?: string;

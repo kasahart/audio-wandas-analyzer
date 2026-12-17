@@ -105,6 +105,9 @@
 - テスト: `src/test/figureComponent.test.ts` › with pointMarks a point that stands apart from both its neighbours gets a dot; points closer together, and a Figure without the option, get none
 - テスト: `python-backend/test_figures_thinning.py` › test_a_line_with_a_stretch_of_no_values_is_drawn_with_a_break_there_at_every_zoom
 - テスト: `python-backend/test_figures_thinning.py` › test_a_thinned_line_keeps_a_break_at_each_gap_in_either_scale_and_buckets_stay_where_they_are
+- **推移の「ふだんとの差」は、推移に入っている録音の中央値から測る。** ふだんは、帯域ごとに、その熱図の録音（表で絞り込んだフォルダの録音）のうちその帯域の値を持つ録音の、帯域レベルの中央値です。サンプルレートの低い録音はナイキスト周波数より上の帯域を持たないので、その帯域のふだんには入らず、ほかの録音の差と遠さはその帯域でも測れます。値を持つ録音が 3 件より少ない帯域にはふだんがありません。録音の差は「その録音の帯域レベル − ふだん」[dB]、遠さはその差の、帯域についての二乗平均平方根 [dB] です（#954）。どの録音をふだんに入れるかは、表の絞り込みで決めます。数は 1 層目の `python-backend/services/combine_ops.py`（`median_of_present`、`level_delta`、`delta_rms`）で作り、差は熱図と同じ列の熱図として残し（`summary_trend.py` の `_spread`）、図のサービスは 0 を中心に色を付けて描くだけです（`figures/answers.py` の `SIGNED`）。録音が 3 件より少ないときは、ふだんを作りません。
+- テスト: `python-backend/test_summary_trend.py` › test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named
+- テスト: `python-backend/test_summary_trend.py` › test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands
 
 ## R3 拡大しても同じ規則で、範囲の中を全解像度で作り直す
 

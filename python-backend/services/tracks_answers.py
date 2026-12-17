@@ -105,6 +105,8 @@ class ImageData:
     x_kind: str = "time"
     #: The columns' own edges (one more than the columns) where they are not halfway between neighbouring columns.
     x_edges: np.ndarray | None = None
+    #: "level" (dB against the identity's reference) or "delta" (a level Δ in dB: a trend's difference from usual).
+    quantity: str = "level"
 
     @property
     def nbytes(self) -> int:

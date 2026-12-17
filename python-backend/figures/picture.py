@@ -245,9 +245,11 @@ def image_axis_json(lane: ImagePlan, calibration: str) -> dict[str, Any]:
     answer = lane.answer
     unit, reference, label = answer.identity
     in_db = answer.pooling == "level"
+    delta = answer.quantity == "delta"
     return {
-        # The colour axis: a level in dB against its reference, or a value named of what it measures (``of``).
-        "quantity": "level" if in_db else "value",
+        # The colour axis: a level in dB against its reference, a level Δ in dB (a trend's difference from usual),
+        # or a value named of what it measures (``of``).
+        "quantity": "level" if in_db else "delta" if delta else "value",
         "unit": unit,
         "reference": reference,
         "referenceLabel": label,
@@ -257,7 +259,7 @@ def image_axis_json(lane: ImagePlan, calibration: str) -> dict[str, Any]:
         "y": answer.y_kind,
         # Said only where it is not the file's own time (a trend's image: the time each recording was made).
         **({"x": answer.x_kind} if answer.x_kind != "time" else {}),
-        **({} if in_db else {"of": answer.quantity, **({"valueUnit": answer.unit} if answer.unit else {})}),
+        **({} if in_db or delta else {"of": answer.quantity, **({"valueUnit": answer.unit} if answer.unit else {})}),
     }
 
 
