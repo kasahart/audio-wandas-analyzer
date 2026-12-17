@@ -178,6 +178,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         extent=data.extent,
         x_kind=data.x_kind,
         x_edges=data.x_edges,
+        by_frequency=data.by_frequency,
     )
 
 

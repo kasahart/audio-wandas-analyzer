@@ -7,19 +7,25 @@ through the backend's own command.
 - 1/N-octave bands: the axis across reaches the outer edges of the first and last band, so every bar is whole.
 - A spectrum on a linear axis is drawn from 0 Hz, so its 0 Hz bin counts in the automatic range up.
 - The cursor spectrum's level axis is of the whole recording's STFT (its row's extent), not of the window at the
-  cursor: it stays still as the cursor moves (#1060).
+  cursor: it stays still as the cursor moves (#1060). Of that extent only the bins on the axis count: a DC offset is
+  no point of a log frequency axis.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+import soundfile as sf
 
 from frames.level_identity import level_identity
-from services.answer_store import STORE
-from services.tracks_answers import LineData, keep_pair_lines, keep_track_image_extent
+from services.analysis_engine import AnalysisEngine, compute_spectrogram
+from services.analysis_service import AnalysisService
+from services.analyzer import resolve_stft_params
+from services.answer_store import EXTENTS, STORE
+from services.tracks_answers import ImageData, LineData, keep_pair_lines, keep_track_image_extent
 from transport.command_dispatch import dispatch, validate_request
 
 FS = level_identity("FS", 1.0, "dBFS")
@@ -160,3 +166,44 @@ def test_the_cursor_spectrums_level_axis_leaves_out_another_references_extent_an
         view={"lanes": [{"lane": "spectrum", "y": [-50.0, -20.0]}]},
     )["lanes"][0]["range"]["y"]
     assert typed == [-50.0, -20.0]
+
+
+def test_a_dc_offset_off_the_log_frequency_axis_does_not_set_the_cursor_spectrums_level_axis(tmp_path: Path) -> None:
+    # A 440 Hz tone 54 dB under a DC offset (an accelerometer with gravity, a biased microphone). On a log frequency
+    # axis 0 Hz is no point of the line, so the whole-file extent the axis shares counts only the bins on that axis.
+    rate = 16000
+    t = np.arange(rate) / rate
+    path = tmp_path / "dc-offset.wav"
+    # The offset rises and falls slowly (a quarter second each way): no step at the file's ends spreads it over the
+    # bins on the axis.
+    ramp = np.clip(np.minimum(t, t[-1] - t) / 0.25, 0.0, 1.0)
+    offset = 0.5 * (1 - np.cos(np.pi * ramp)) / 2
+    sf.write(path, offset + 0.001 * np.sin(2 * np.pi * 440 * t), rate, subtype="FLOAT")
+    service = AnalysisService(AnalysisEngine())
+    (channel,) = service.track_answers(path, extents=True)["channels"]
+    extent = channel["imageExtent"]
+    image = EXTENTS.get(extent)
+    assert isinstance(image, ImageData) and image.by_frequency
+    _, frame, _ = service.engine.get_analysis(path)
+    n_fft, hop, window = resolve_stft_params(int(frame.n_samples), None)
+    stft = compute_spectrogram(frame, n_fft, hop, window)
+    column = np.asarray(stft.dB)[..., np.asarray(stft.dB).shape[-1] // 2].reshape(-1)
+    freqs = np.asarray(stft.freqs, dtype=np.float64)
+    shown = column[freqs >= 20.0].max()
+    levels = np.asarray(stft.dB).reshape(freqs.size, -1)
+    on_axis = levels[freqs >= 20.0].max()
+    assert column[0] > on_axis + 30.0, "the test's DC bin is far above every bin on the log axis, at any time"
+    for scale in ("log", "linear"):
+        key = _keep(
+            f"tracks-ranges-dc-cursor-{scale}",
+            LineData(freqs, column, FS, "level", None, "frequency", scale, (20.0 if scale == "log" else 0.0, rate / 2)),  # type: ignore[arg-type]
+        )
+        alone = _draw("tracks-ranges-dc-cursor", [_lane("spectrum", [key])])["lanes"][0]["range"]["y"]
+        shared = _draw("tracks-ranges-dc-cursor", [_lane("spectrum", [key], scaleWith=[extent])])["lanes"][0]["range"]
+        if scale == "log":
+            # Of the bins on the axis only: the line's own top, not the DC bin's.
+            assert shared["y"][1] < column[0] - 20.0, shared
+            assert shared["y"][1] >= on_axis >= shown, (shared, alone)
+        else:
+            # A linear axis draws 0 Hz: its bin counts, as the line's own does.
+            assert shared["y"][1] >= column[0], shared

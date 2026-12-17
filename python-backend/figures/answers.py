@@ -114,6 +114,9 @@ class ImageAnswer:
     #: What the columns are over: "time" (s into the file) or "date" (the time a recording was made, epoch s: a
     #: column a recording).
     x_kind: str = "time"
+    #: A Tracks row's whole-file extent kept by frequency: rows are the STFT's bins (``ys``), its two columns each
+    #: bin's lowest and highest level (tracks_answers.keep_track_image_extent). What a spectrum's level axis shares.
+    by_frequency: bool = False
     #: The columns' own edges (one more than the columns), where they are not halfway between neighbouring columns
     #: (``thinning.cell_edges``): columns of unequal width, some of them holding no value (a stretch with no
     #: recording). The one statement of where such a column is drawn, read and counted on screen.
