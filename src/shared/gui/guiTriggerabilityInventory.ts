@@ -86,7 +86,6 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'toggle-spectrum-maximize',
     'zoom-to-selection',
     'toggle-follow-cursor',
-    'open-recipe',
     'save-recipe',
     'export-png',
     'export-csv',
@@ -175,6 +174,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'step-region-clear',
     'step-preset-open',
     'step-preset',
+    'step-open-recipe',
 ] as const;
 
 export const GUI_TRIGGERABILITY_SCOPED_SHORTCUTS = [
@@ -459,14 +459,14 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'recipe-opener',
-        label: 'Open a wandas recipe file in the Compare step bar (from the Export menu)',
+        label: 'Open a wandas recipe file in the Compare step bar (the last item of its recipe menu, beside the presets)',
         entryPoints: ['results-toolbar', 'dialog'],
-        triggers: ['open-recipe'],
+        triggers: ['step-open-recipe'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
         id: 'recipe-saver',
-        label: 'Save the bottom panel analysis as a wandas recipe (from the Export menu)',
+        label: 'Save the bottom panel analysis as a wandas recipe (from the Export menu, in the Tracks view)',
         entryPoints: ['results-toolbar', 'dialog'],
         triggers: ['save-recipe'],
         regressionLayers: ['node:test', 'ui-smoke'],

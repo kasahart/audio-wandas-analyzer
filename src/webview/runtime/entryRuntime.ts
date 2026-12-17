@@ -267,6 +267,10 @@ export interface EntryScreen {
     revealRow(key: string): void;
     /** Turns the "Compared" filter on: the compared files and their base. */
     showCompared(): void;
+    /** The base select's choices (its options' markup and the one chosen), or null while it is not offered (rows not grouped). */
+    baseChoices(): { html: string; value: string } | null;
+    /** Chooses on the base select, as a change there does (the comparison's legend offers the same choices, #1050). */
+    chooseBase(value: string): void;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
     recipes(channels?: number): { recipe: RecipeDocument; runRecipe?: RecipeDocument; failed?: Readonly<Record<string, string>> } | null;
     /** Whether the table has settled on the folder last opened: its stored session came back (what is set before is overwritten by it). */
@@ -1730,6 +1734,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tileTools: key => { const row = byKey.get(key); return row ? toolsHtml(row, { mode: chosen.mode, playing: deps.playing?.() ?? null, slots, memo }, text) : ''; },
         pickRow: key => { if (byKey.has(key)) focusOn(key); },
         revealRow: key => { if (byKey.has(key)) focusRow(key, true); },
+        baseChoices: () => (basePick.hidden ? null : { html: baseSelect.innerHTML, value: baseSelect.value }),
+        chooseBase(value) {
+            if (basePick.hidden || ![...baseSelect.options].some(option => option.value === value)) return;
+            baseSelect.value = value;
+            baseSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        },
         showCompared() {
             const compared = comparedKeys(slots);
             if (!compared.length) return;

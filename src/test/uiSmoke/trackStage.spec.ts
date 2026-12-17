@@ -310,7 +310,7 @@ test('a step that cannot run on these recordings says why: ＋ greys a 48 kHz-on
     if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'message.png') });
 });
 
-test('a two-input recipe file opened from the Export menu becomes the step bar\'s chain, its cross-channel step paired with the base', async ({ page }) => {
+test('a two-input recipe file opened from the step bar\'s recipe menu becomes the step bar\'s chain, its cross-channel step paired with the base', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const read = (name: string) => readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', name), 'utf8');
     await openEntry(page, scanned!, { recipe: JSON.parse(read('entry-scan.recipe.json')) });
@@ -322,10 +322,12 @@ test('a two-input recipe file opened from the Export menu becomes the step bar\'
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     }] } })), first!);
     await expect(page.locator('.track-row')).toHaveCount(1);
+    // A recipe file opens from the step bar's recipe menu, its last item beside the presets (#1050).
+    await page.locator('#toolbar [data-action="content-stage"]').click();
     const open = async (name: string, text: string) => {
-        await page.locator('#toolbar #tb-export-menu summary').click();
+        await page.locator('.track-stage-bar [data-action="step-preset-open"]').click();
         const chooser = page.waitForEvent('filechooser');
-        await page.locator('#toolbar [data-action="open-recipe"]').click();
+        await page.locator('.track-stage-bar [data-step-preset-menu] [data-action="step-open-recipe"]').click();
         await (await chooser).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
     };
     // Three inputs cannot be one chain on each recording: it says so and opens nothing.
@@ -333,7 +335,7 @@ test('a two-input recipe file opened from the Export menu becomes the step bar\'
     await open('three.recipe.json', JSON.stringify({ ...coherence, inputs: [...coherence.inputs, { id: 'input-2', name: 'more', kind: 'frame' }] }));
     await expect(page.locator('#task-status')).toHaveAttribute('data-state', 'failed');
     await expect(page.locator('#task-status')).toContainText('three.recipe.json');
-    await expect(page.locator('.track-stage-bar')).toBeHidden();
+    await expect(page.locator('.track-stage-bar .step-chip').filter({ hasText: /coherence/i })).toHaveCount(0);
     // Coherence: the reference's and the response's channel joined become one channel paired with the base slot.
     await open('coherence.recipe.json', read('coherence.recipe.json'));
     await expect(page.locator('#task-status')).toHaveAttribute('data-state', 'done');
