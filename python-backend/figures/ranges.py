@@ -300,23 +300,6 @@ def image_extent(
     return ImageExtent(low, high, robust)
 
 
-def spectrum_extent(
-    ys: np.ndarray, cells: np.ndarray, limits: tuple[float, float], positive: bool
-) -> ImageExtent | None:
-    """A whole-file extent kept by frequency (``ImageAnswer.by_frequency``: rows over ``ys``, each bin's lowest and
-    highest level) over the bins a spectrum lane counts: those within its axis's ``limits`` (and above 0 Hz where
-    ``positive``), as ``_extent`` counts a line's points (#1060). None with no level there."""
-    ys = np.asarray(ys, dtype=np.float64)
-    rows = (ys >= limits[0]) & (ys <= limits[1])
-    if positive:
-        rows &= ys > 0
-    part = np.asarray(cells, dtype=np.float64)[rows]
-    keep = (part > SILENT_DB) & np.isfinite(part)
-    if not bool(keep.any()):
-        return None
-    return ImageExtent(float(part.min(where=keep, initial=np.inf)), float(part.max(where=keep, initial=-np.inf)))
-
-
 def image_colour(quantity: str, extents: Sequence[ImageExtent | None], specified: Ends) -> tuple[float, float]:
     """The colour range of the images that share a scale (計算イ「熱図の色の幅」), from their extents together, so
     their lanes compare at a glance:

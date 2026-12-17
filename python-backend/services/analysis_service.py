@@ -577,7 +577,7 @@ class AnalysisService:
             keep_track_signal_extent,
             kept,
             level_extent,
-            level_profile,
+            level_extent_on_log_axis,
             track_image_extent_key,
             track_image_key,
             track_signal_extent_key,
@@ -641,13 +641,13 @@ class AnalysisService:
                 if extents:
                     if not all(extent_kept(key) for key in image_extent_keys):
                         held = [STORE.get(key) for key in image_keys]
-                        # Each bin's lowest and highest level too (level_profile): the cursor spectrum's axis
-                        # counts only the bins on its own frequency axis. A window's levels are no whole file's.
-                        found_profiles: list[tuple[np.ndarray, np.ndarray] | None]
+                        # The extent of the bins from 20 Hz up too: the cursor spectrum's axis on a log
+                        # frequency axis counts only those. A window's levels are no whole file's.
+                        found_log_extents: list[tuple[float, float] | None]
                         if not windowed and all(isinstance(image, ImageData) for image in held):
                             images = [image for image in held if isinstance(image, ImageData)]
                             found_extents = [image.extent for image in images]
-                            found_profiles = [level_profile(image.values, image.ys) for image in images]
+                            found_log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
                         else:
                             spectrogram_whole = self.engine.get_spectrogram(
                                 cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
@@ -656,10 +656,14 @@ class AnalysisService:
                             whole = whole[np.newaxis] if whole.ndim == 2 else whole
                             whole_freqs = np.asarray(spectrogram_whole.freqs, dtype=np.float64)
                             found_extents = [level_extent(whole[index]) for index in range(channel_count)]
-                            found_profiles = [level_profile(whole[i], whole_freqs) for i in range(channel_count)]
+                            found_log_extents = [
+                                level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
+                            ]
                             del whole
                         for index, key in enumerate(image_extent_keys):
-                            keep_track_image_extent(key, found_extents[index], identities[index], found_profiles[index])
+                            keep_track_image_extent(
+                                key, found_extents[index], identities[index], found_log_extents[index]
+                            )
                 elif not all(kept(key) for key in image_keys):
                     if windowed and time_window is not None:
                         stft, centres, hop = zoom_window_spectrogram(frame, n_fft, window, time_window)
@@ -676,7 +680,7 @@ class AnalysisService:
                     freqs = np.asarray(stft.freqs, dtype=np.float64)
                     # The colours are the whole recording's: a window's own STFT is coloured by the whole file's levels.
                     level_extents: list[tuple[float, float] | None]
-                    level_profiles: list[tuple[np.ndarray, np.ndarray] | None]
+                    log_extents: list[tuple[float, float] | None]
                     if windowed and time_window is not None:
                         whole_hop = resolve_stft_params(count, stft_options)[1]
                         whole_keys = [
@@ -689,7 +693,7 @@ class AnalysisService:
                         if all(isinstance(image, ImageData) for image in held):
                             images = [image for image in held if isinstance(image, ImageData)]
                             level_extents = [image.extent for image in images]
-                            level_profiles = [level_profile(image.values, image.ys) for image in images]
+                            log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
                         else:
                             spectrogram_whole = self.engine.get_spectrogram(
                                 cached.path,
@@ -703,17 +707,19 @@ class AnalysisService:
                             whole = whole[np.newaxis] if whole.ndim == 2 else whole
                             whole_freqs = np.asarray(spectrogram_whole.freqs, dtype=np.float64)
                             level_extents = [level_extent(whole[index]) for index in range(channel_count)]
-                            level_profiles = [level_profile(whole[i], whole_freqs) for i in range(channel_count)]
+                            log_extents = [
+                                level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
+                            ]
                             del whole
                     else:
                         level_extents = [level_extent(levels[index]) for index in range(channel_count)]
-                        level_profiles = [level_profile(levels[index], freqs) for index in range(channel_count)]
+                        log_extents = [level_extent_on_log_axis(levels[index], freqs) for index in range(channel_count)]
                     for index, key in enumerate(image_keys):
                         keep_track_image(
                             key, centres, freqs, levels[index], identities[index], scale, duration, level_extents[index]
                         )
                         keep_track_image_extent(
-                            image_extent_keys[index], level_extents[index], identities[index], level_profiles[index]
+                            image_extent_keys[index], level_extents[index], identities[index], log_extents[index]
                         )
                 else:
                     if windowed and time_window is not None:
@@ -726,7 +732,10 @@ class AnalysisService:
                             image = STORE.get(image_keys[index])
                             if isinstance(image, ImageData):
                                 keep_track_image_extent(
-                                    key, image.extent, identities[index], level_profile(image.values, image.ys)
+                                    key,
+                                    image.extent,
+                                    identities[index],
+                                    level_extent_on_log_axis(image.values, image.ys),
                                 )
             except AnalysisSettingsError:
                 no_levels = "too-short"

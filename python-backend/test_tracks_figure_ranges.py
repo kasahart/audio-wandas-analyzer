@@ -183,7 +183,7 @@ def test_a_dc_offset_off_the_log_frequency_axis_does_not_set_the_cursor_spectrum
     (channel,) = service.track_answers(path, extents=True)["channels"]
     extent = channel["imageExtent"]
     image = EXTENTS.get(extent)
-    assert isinstance(image, ImageData) and image.by_frequency
+    assert isinstance(image, ImageData) and image.log_extent_known
     _, frame, _ = service.engine.get_analysis(path)
     n_fft, hop, window = resolve_stft_params(int(frame.n_samples), None)
     stft = compute_spectrogram(frame, n_fft, hop, window)

@@ -98,7 +98,6 @@ from figures.ranges import (
     image_colour,
     image_extent,
     shared_amplitude,
-    spectrum_extent,
     value_axis,
     whole_band,
 )
@@ -581,11 +580,12 @@ class FigureService:
                 nothing = Ends(None, None)
                 # The whole recordings' level extents the lane's scale is shared with (``scaleWith``: the cursor
                 # spectrum names each recording's whole-file STFT extent): those of its own level and identity.
-                # Of an extent kept by frequency, only the bins on the lane's own frequency axis count, as the
-                # lines' own points do (a DC offset is no point of a log axis).
+                # A spectrum on a log frequency axis counts no 0 Hz bin and nothing under 20 Hz (``positive``): of
+                # an extent that knows its part from 20 Hz up, that part, as the lines' own points are counted (a DC
+                # offset is no point of a log axis).
                 extents = [
-                    spectrum_extent(other.ys, other.values, limits, positive)
-                    if other.by_frequency
+                    (ImageExtent(*other.log_extent) if other.log_extent is not None else None)
+                    if positive and other.log_extent_known
                     else whole_extent(other)
                     for other in (scaling.get(key) for key in lane.scale_with)
                     if isinstance(other, ImageAnswer)
