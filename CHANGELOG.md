@@ -4,15 +4,13 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+## 0.2.0
+
 - Trend view: the 1/3-octave pictures switch between **Level** and **Difference from usual**. Under the latter each recording's bands are coloured by how far they are from the usual (red louder, blue quieter), the screen says what the usual is (for each band, the median of the recordings shown that have the band) and lists the recordings farthest from it, farthest first, with the band farthest away (distance = root mean square over the bands of the difference) (#954).
 - Compare: the base is chosen beside the line it changes too: the base group's ▾ in the legend holds the same **Base** choices as the table's select. **Open recipe…** is the last item of the step bar's recipe menu, beside the presets (the chain it replaces), and no longer in **Export**; **Save as recipe** (the cursor spectrum's analysis) stays in the Tracks view's **Export**. A base group over waveforms says "5 files, each as is" (#1050).
-
 - A frequency axis drawn on its figure's own scale (chosen in its range popover) says so in its name, "Frequency (log, this plot) [Hz]", fitted to a short lane as any axis name, so it no longer reads as the toolbar's shared **Hz linear** / **Hz log**; exported tables keep the plain name (#1049).
-
 - Tracks: the pale analysis window mark on the waveforms folds with the cursor spectrum panel (it marks the window of that spectrum) and comes back with it; the track header's time offset menu reads **Time offset ▾** instead of a bare … (#1047).
-
 - Words that say which figure a control changes (#1046): the table's role button and its messages say **role** as the track header and the legend do (no more "slot"); **Link scales** is **Link axes** (Japanese 軸をそろえる), and its hint says it is the tracks' axes, not the cursor spectrum's; the cursor spectrum's band buttons read **1/1 oct** and **1/3 oct**; **Show Δ** reads **Show Δ (compare − base)**; a base group's heading says how many of the group are compared and so not in its median ("median of 5 · 1 compared left out"); **⋯** sits beside the time zoom, its hint says what it holds, and its ⇔ reads **⇔ Selection**.
-
 - Trend view: when one recording's 1/3-octave bands differ from the others' (a table built by another definition), the level lines are still drawn and only that channel's band heatmap is left out, said in the notes ("4 whose 1/3-octave bands differ: band picture not drawn"); the whole trend used to fail (#955).
 - Trend view: the 1/3-octave heatmap always draws its bands on a log frequency axis, whatever **Hz log / Hz linear** says, so every band row has the same height; on the linear axis the bands under about 1 kHz were squeezed into a few pixels (#1043).
 - Tiles: while their pictures are on their way, a tile says … instead of standing black (it read as silence), and the range buttons and the colour key keep their place from the start, with … until there are numbers, so the tiles under them no longer jump down when the first pictures come: the colour key starts a line of its own, and the line under it keeps its height before its count (#1039).
@@ -34,7 +32,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - A sample set just opened from the samples says in one line above the tracks what to look at and which control set it (**Maintenance**: the order to try, Calibrate all then Trend). Its ✕ takes it off, and so do another set or folder and a reload (#1016).
 - VS Code: **Open the Samples** → Inspection opens with `scores.csv` attached, as the browser version does, so the table has the scores without **Pick a CSV**. It is that folder's own CSV: it does not replace the CSV you picked last and is not attached to other folders (#1014).
 - Browser version: the "Python: starting…" card sits at the foot of the window. Placed from the centre, it covered one of the sample-set buttons on the empty screen (#1014).
-- README: the demo GIFs (English and Japanese) show the Inspection sample set as it now opens (sorted by score, the top fan compared against a normal one on the averaged spectrum, with the one-line note), then a zoom and the Tracks view (#1021).
+- README: the demo is three short clips in English and Japanese, each starting on a result and readable at full size: the Inspection sample's tiles leading to the comparison (the top fan over a normal one); Tracks (play, click a time, harmonic lines on a run-up); the step bar adding A-weighting. They replace one long GIF and two stills (#1021, #1029).
 
 ## 0.1.0
 
