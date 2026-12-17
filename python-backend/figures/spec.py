@@ -28,9 +28,11 @@ kind of lane (they share the value axis).
 ``frequencyScale`` (``"log"`` or ``"linear"``) is how every frequency axis of the figure is drawn: the user's one
 display setting, the same for every figure. Absent, each answer's own scale is kept.
 
-A ``band`` or ``image`` lane may say ``"scaleWith": [k, ...]``: the answers of other figures' lanes its automatic
-scale is shared with (the Tracks rows' linked scales: a row a figure). They are no line and no member of 計算ア;
-each is listed in ``keys``. The figure service takes of them only those of the lane's own unit and reference.
+A ``band``, ``image`` or ``lines`` lane may say ``"scaleWith": [k, ...]``: the answers of other figures' lanes its
+automatic scale is shared with (the Tracks rows' linked scales: a row a figure; the cursor spectrum's level axis: the
+whole-file STFT extent of each recording it shows, so the axis stays still as the cursor moves). They are no line and
+no member of 計算ア; each is listed in ``keys``. The figure service takes of them only those of the lane's own unit
+and reference (a lines lane: the image extents of its level's identity).
 
 A ``lines`` lane may say ``"harmonics": {"line": id, "at": x}``: the harmonic lines of a point the user picked
 on one of its lines of a key (the cursor spectrum's; HarmonicsSpec), and ``"peaks": false``: its lines' peak marks are
@@ -132,7 +134,7 @@ class LaneSpec:
     trigger: TriggerSpec | None = None
     #: A lines or an image lane on a value axis of its own (``"axis": "own"``): matched among its own keys.
     own_axis: bool = False
-    #: A band or image lane's: the keys of other figures' answers its automatic scale is shared with.
+    #: A band, image or lines lane's: the keys of other figures' answers its automatic scale is shared with.
     scale_with: tuple[str, ...] = ()
     #: A lines lane's: the harmonic lines the user asked for (its guide lines).
     harmonics: HarmonicsSpec | None = None
@@ -349,8 +351,10 @@ def parse_spec(raw: object) -> FigureSpec:
         if axis is not None and (axis != "own" or kind not in ("lines", "image")):
             raise SpecError(f'{where}.axis: only a lines or an image lane is on an axis of its own ("own")')
         scale_raw = lane.get("scaleWith")
-        if scale_raw is not None and (not isinstance(scale_raw, list) or kind not in ("band", "image")):
-            raise SpecError(f"{where}.scaleWith: only a band or an image lane shares its scale (a list of keys)")
+        if scale_raw is not None and (not isinstance(scale_raw, list) or kind not in ("band", "image", "lines")):
+            raise SpecError(
+                f"{where}.scaleWith: only a band, an image or a lines lane shares its scale (a list of keys)"
+            )
         scale_with = tuple(
             dict.fromkeys(_text(item, f"{where}.scaleWith[]") for item in cast(list[object], scale_raw or []))
         )

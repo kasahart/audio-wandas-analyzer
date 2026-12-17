@@ -24,7 +24,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict, cast
 
 import numpy as np
 
@@ -107,6 +107,11 @@ class ImageData:
     x_edges: np.ndarray | None = None
     #: "level" (dB against the identity's reference) or "delta" (a level Δ in dB: a trend's difference from usual).
     quantity: str = "level"
+    #: A whole-file extent's lowest and highest level of the bins from 20 Hz up (``level_extent_on_log_axis``; None:
+    #: silent there), where ``log_extent_known``: what a spectrum on a log frequency axis counts of it, which draws
+    #: no 0 Hz bin (a DC offset), so its level axis is not set by a bin it never shows (#1060).
+    log_extent: tuple[float, float] | None = None
+    log_extent_known: bool = False
 
     @property
     def nbytes(self) -> int:
@@ -121,6 +126,16 @@ def level_extent(levels_db: np.ndarray) -> tuple[float, float] | None:
     if not bool(keep.any()):
         return None
     return float(levels.min(where=keep, initial=np.inf)), float(levels.max(where=keep, initial=-np.inf))
+
+
+def level_extent_on_log_axis(levels_db: np.ndarray, freqs: np.ndarray) -> tuple[float, float] | None:
+    """The lowest and highest of ``levels_db`` (rows of frequency × columns of frames) above the silent floor, of the
+    rows from 20 Hz up (``spec.SPECTRUM_MIN_HZ``: where a log frequency axis starts); None with none there."""
+    levels = np.asarray(levels_db)
+    rows = np.asarray(freqs, dtype=np.float64) >= spec.SPECTRUM_MIN_HZ
+    if levels.ndim != 2 or levels.shape[0] != rows.size:
+        return None
+    return level_extent(levels[rows])
 
 
 def answer_key(*parts: object) -> str:
@@ -404,11 +419,23 @@ def keep_track_signal_extent(key: str, samples: np.ndarray, identity: LevelIdent
     return EXTENTS.has(key)
 
 
-def keep_track_image_extent(key: str, extent: tuple[float, float] | None, identity: LevelIdentity) -> bool:
+#: Not given: the extent's part on a log frequency axis is not known (``ImageData.log_extent_known`` False).
+_UNKNOWN = object()
+
+
+def keep_track_image_extent(
+    key: str,
+    extent: tuple[float, float] | None,
+    identity: LevelIdentity,
+    log_extent: object = _UNKNOWN,
+) -> bool:
     """Keeps the extent of a channel's whole-file STFT levels (``level_extent``; None: silent throughout) as an
     image of four cells that carries it (``ImageData.extent``); a silent recording's cells are at the floor, and
-    count for no colour range."""
+    count for no colour range. ``log_extent``: the extent of its bins from 20 Hz up (``level_extent_on_log_axis``),
+    which the cursor spectrum's level axis counts on a log frequency axis (#1060); two numbers, so the store keeps
+    every recording's extents together whatever the STFT's size."""
     cells = np.array([[extent[0], extent[1]], [extent[0], extent[1]]]) if extent else np.full((2, 2), spec.SILENT_DB)
+    known = log_extent is not _UNKNOWN
     EXTENTS.put(
         key,
         ImageData(
@@ -420,6 +447,8 @@ def keep_track_image_extent(key: str, extent: tuple[float, float] | None, identi
             x_limits=(0.0, 1.0),
             y_limits=(0.0, 1.0),
             extent=extent,
+            log_extent=cast("tuple[float, float] | None", log_extent) if known else None,
+            log_extent_known=known,
         ),
     )
     return EXTENTS.has(key)

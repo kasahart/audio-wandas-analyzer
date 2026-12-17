@@ -114,6 +114,10 @@ class ImageAnswer:
     #: What the columns are over: "time" (s into the file) or "date" (the time a recording was made, epoch s: a
     #: column a recording).
     x_kind: str = "time"
+    #: A Tracks row's whole-file extent of its bins from 20 Hz up, where ``log_extent_known``
+    #: (tracks_answers.keep_track_image_extent): what a spectrum on a log frequency axis shares, which has no 0 Hz.
+    log_extent: tuple[float, float] | None = None
+    log_extent_known: bool = False
     #: The columns' own edges (one more than the columns), where they are not halfway between neighbouring columns
     #: (``thinning.cell_edges``): columns of unequal width, some of them holding no value (a stretch with no
     #: recording). The one statement of where such a column is drawn, read and counted on screen.

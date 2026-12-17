@@ -179,12 +179,18 @@ export interface TrackRows {
     inspect(trackId: string, channel: number): FigureInspection | null;
     /** What a recording's rows are drawn from now, for tests. */
     held(trackId: string): { whole: TrackRowsReply | null; zoom: TrackRowsReply | null; pending: number } | null;
+    /**
+     * The key of a channel's whole-file STFT level extent (`imageExtent`) under the analysis and settings now, for the
+     * cursor spectrum's level axis (#1060); undefined while its rows hold none (not shown, no spectrogram, on its way).
+     */
+    imageExtent(trackId: string, channel: number): string | undefined;
 }
 
 interface Asking { requestId: string; of: string; window: { startNorm: number; endNorm: number } | null }
 interface Held {
-    /** What the whole file's answers were asked under. */
+    /** What the whole file's answers were asked under; `settings`: the analysis and settings part of it (settingsNow). */
     of: string;
+    settings: string;
     /** What its extents are of (`scaleOfNow`), and whether the answers were asked with the levels (the rows show a spectrogram). */
     scaleOf: string;
     levels: boolean;
@@ -265,6 +271,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
     };
     const scaleSubject = (trackId: string): string => `${trackId}\u0000scale`;
 
+    const settingsNow = (): string => JSON.stringify([deps.analysisId(), deps.settingsSignature()]);
     const ofNow = (track: TrackRowsTrack): string =>
         JSON.stringify([deps.analysisId(), deps.settingsSignature(), track.filePath, track.sourceVersion ?? null, deps.heights().spec > 0]);
     const plotWidth = (track: TrackRowsTrack): number => {
@@ -291,7 +298,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         let state = held.get(track.id);
         if (!state || state.of !== of) {
             // Another analysis, other settings, another version of the file: the answers before are of nothing now.
-            state = { of, scaleOf: scaleOfNow(track), levels: deps.heights().spec > 0, whole: null, zoom: null, asking: [], failed: null, again: 0 };
+            state = { of, settings: settingsNow(), scaleOf: scaleOfNow(track), levels: deps.heights().spec > 0, whole: null, zoom: null, asking: [], failed: null, again: 0 };
             held.set(track.id, state);
         }
         const wholeOnWay = state.asking.some(asking => asking.of === of && !asking.window);
@@ -520,6 +527,12 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         held(trackId) {
             const state = held.get(trackId);
             return state ? { whole: state.whole, zoom: state.zoom, pending: state.asking.length } : null;
+        },
+        imageExtent(trackId, channel) {
+            const state = held.get(trackId);
+            // Of the analysis and settings now only: answers of the ones before stay held until the rows are shown again.
+            if (!state?.whole || state.settings !== settingsNow()) return undefined;
+            return state.whole.channels.find(item => item.channelIndex === channel)?.imageExtent;
         },
     };
 }

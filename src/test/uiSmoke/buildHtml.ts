@@ -437,6 +437,22 @@ export function buildUiSmokeHtml(): string {
 }
 
 /**
+ * The results preview with its first channel's spectrogram columns from `fromNorm` on `riseDb` louder: a recording
+ * whose window at the cursor is quieter in one part than in another (the cursor spectrum's level axis, #1060).
+ */
+export function buildUiSmokeLouderEndHtml(fromNorm: number, riseDb: number): string {
+    return finalizeUiSmokeHtml(replaceAppState(buildResultsPreviewHtml(), state => {
+        const spectrogram = (state.results[0] as unknown as { channels: Array<{ spectrogram?: { values: number[][] } }> }).channels[0].spectrogram;
+        if (!spectrogram) throw new Error('the preview\'s first channel has no spectrogram');
+        const columns = spectrogram.values;
+        spectrogram.values = columns.map((column, index) => (index >= Math.floor(fromNorm * columns.length) ? column.map(value => value + riseDb) : column));
+        // No dB range typed in the settings: the axis is the automatic one.
+        const settings = state['spectrogramSettings'] as { display: Record<string, number | null> };
+        settings.display = { dbMin: null, dbMax: null, maxFrequencyHz: null };
+    }));
+}
+
+/**
  * The results preview with its one track a
  * real file of that sample rate and length, which a real backend answers for (realBackend.ts bridgeComparison).
  * `analysis`: the backend's analysis of that file (its `analyze` reply), whose version and STFT the track then carries.
