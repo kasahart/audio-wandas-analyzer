@@ -271,13 +271,13 @@ def test_the_band_listened_to_is_shaded_with_a_line_at_each_edge(tmp_path: Path)
     assert "spans" not in _drawn_lane(keys, peaks=False)
 
 
-def test_a_band_is_only_of_a_lines_lane_and_has_its_low_edge_first() -> None:
+def test_a_band_is_only_of_a_lines_or_an_image_lane_and_has_its_low_edge_first() -> None:
     lines = [{"id": "ch0", "of": {"key": "k"}}]
     keys = [{"key": "k", "state": "usable", "version": "k"}]
     for listen in ({"low": 900.0, "high": 400.0}, {"low": -1.0, "high": 400.0}, {"low": 400.0}):
         with pytest.raises(SpecError):
             parse_spec({"lanes": [{"id": "s", "kind": "lines", "lines": lines, "listen": listen}], "keys": keys})
-    with pytest.raises(SpecError, match="only a lines lane"):
+    with pytest.raises(SpecError, match="only a lines or an image lane"):
         parse_spec(
             {"lanes": [{"id": "s", "kind": "band", "lines": lines, "listen": {"low": 1, "high": 2}}], "keys": keys}
         )

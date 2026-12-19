@@ -65,6 +65,8 @@ class ImagePlan:
     range: ImageRange
     #: The confirmed range with nothing specified (the whole axes and the whole image's colour range).
     whole: ImageRange
+    #: Its guide lines across (the ▶ band's edges, up its frequency axis), only those inside the range it shows.
+    guides: tuple[Guide, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -296,7 +298,7 @@ def _image_lane(lane: ImagePlan, calibration: str, width: float, height: float, 
         "kind": "image",
         "axis": image_axis_json(lane, calibration),
         "lines": [],
-        "guides": [],
+        "guides": [guide_json(guide) for guide in lane.guides],
         "image": {
             "line": lane.line,
             **({"role": lane.role} if lane.role is not None else {}),

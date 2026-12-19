@@ -650,6 +650,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return () => setLoopRegion(before);
         },
         band: hz => spectrumBanded(hz),
+        listen: () => listenBand,
         loopNow: () => viewState.loop,
         viewSpan: () => waveformView.span(),
         offset: row => trackRuntimeAt(row.index).offsetSeconds,
@@ -755,6 +756,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         playback.bandChanged();
         writeListenBand();
         renderOverlaySpectrum();
+        // Every row's spectrogram draws the band's edges across it.
+        scheduleRender();
     }
     /**
      * An Alt+drag across the cursor spectrum: ▶ plays that band only (its edges kept to 10 Hz over 1 kHz, 1 Hz under).

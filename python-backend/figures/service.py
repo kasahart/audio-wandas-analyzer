@@ -254,6 +254,16 @@ def _line_guides(lane: LaneSpec, lines: Sequence[LinePlan], answers: Mapping[str
     return tuple(guides)
 
 
+def _image_guides(lane: LaneSpec, confirmed: ImageRange) -> tuple[Guide, ...]:
+    """An image lane's guide lines across: the ▶ band's edges up its frequency axis (``listen:low`` / ``listen:high``),
+    each only where it is inside the range shown up."""
+    if lane.listen is None:
+        return ()
+    low, high = sorted(confirmed.y)
+    edges = ((lane.listen.low, "listen:low"), (lane.listen.high, "listen:high"))
+    return tuple(Guide("y", at, name) for at, name in edges if low <= at <= high)
+
+
 def _guides_shown(plans: list[AnyPlan]) -> list[AnyPlan]:
     """Each lines lane with only the guide lines across that are inside the range it shows. Called once the lanes'
     ranges are final: a lane beside another shows the widest range of them all (_recording_lanes_together), which
@@ -768,7 +778,14 @@ class FigureService:
         whole = confirmed if plain else ranged(False)
         return {
             lane_id: ImagePlan(
-                lane_id, lane.lines[0].id, lane.lines[0].role, answer.key, answer, confirmed[lane_id], whole[lane_id]
+                lane_id,
+                lane.lines[0].id,
+                lane.lines[0].role,
+                answer.key,
+                answer,
+                confirmed[lane_id],
+                whole[lane_id],
+                guides=_image_guides(lane, confirmed[lane_id]),
             )
             for lane_id, (lane, answer) in shown.items()
         }

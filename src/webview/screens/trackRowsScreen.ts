@@ -61,6 +61,8 @@ export interface TrackRowsScreenDeps {
     colour: (row: ScreenRow, channel: number) => Ends;
     /** The recordings whose rows share their automatic scales now (Link scales), in view or not; null while each has its own. */
     linked: () => readonly TrackRowsLinkedTrack[] | null;
+    /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
+    listen?: () => { low: number; high: number } | null;
     /** The screen's state, changed by a gesture on a row. `null`: back to the automatic range. */
     setTime: (range: SharedTime) => void;
     setAmplitude: (row: ScreenRow, channel: number, ends: Ends | null) => void;
@@ -167,7 +169,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         host: (track, channel) => deps.host(track.index, channel),
         readout: deps.readout, heights: deps.heights, analysisId: deps.analysisId, settingsSignature: deps.settingsSignature,
         requestId: track => deps.requestId(track),
-        post: deps.post, failures: deps.failures, linked: deps.linked,
+        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.listen } : {}),
         zoomWindow: (track, whole, width) => (rowOf(track)?.changed ? null : deps.zoomWindow(track, whole, width)),
         serves: deps.serves,
         ranges: (track, channel) => {

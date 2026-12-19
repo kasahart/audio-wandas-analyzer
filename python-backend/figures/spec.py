@@ -111,8 +111,9 @@ class HarmonicsSpec:
 
 @dataclass(frozen=True)
 class ListenSpec:
-    """The frequency band a lines lane's recordings are listened to through (the cursor spectrum's ▶ band): its two
-    edges across, low then high. The figure service shades it and draws a guide line at each edge."""
+    """The frequency band a lane's recordings are listened to through (the ▶ band): its two edges, low then high.
+    On a lines lane (the cursor spectrum) they are across: the figure service shades the band and draws a guide line
+    at each edge. On an image lane (a spectrogram, frequency up) they are up: a guide line across at each edge."""
 
     low: float
     high: float
@@ -140,7 +141,7 @@ class LaneSpec:
     harmonics: HarmonicsSpec | None = None
     #: A lines lane's: whether its lines' peak marks are drawn (``"peaks": false``: the user turned them off).
     peaks: bool = True
-    #: A lines lane's: the band its recordings are listened to through (shaded, a guide line at each edge).
+    #: A lines or an image lane's: the band its recordings are listened to through (ListenSpec).
     listen: ListenSpec | None = None
 
 
@@ -365,8 +366,8 @@ def parse_spec(raw: object) -> FigureSpec:
                 raise SpecError(f"{where}.harmonics: only of a lines lane's own line of one recording (a key)")
         listen = None
         if lane.get("listen") is not None:
-            if kind != "lines":
-                raise SpecError(f"{where}.listen: only a lines lane shows the band it is listened to through")
+            if kind not in ("lines", "image"):
+                raise SpecError(f"{where}.listen: only a lines or an image lane shows the band it is listened to")
             listen = _listen(lane.get("listen"), f"{where}.listen")
         peaks = lane.get("peaks", True)
         if not isinstance(peaks, bool) or (not peaks and kind != "lines"):

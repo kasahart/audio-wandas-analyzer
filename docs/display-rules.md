@@ -40,10 +40,12 @@
 - テスト: `src/test/uiSmoke/triggerDefault.spec.ts` › with a hundred files open and thirty of them on the tracks, the samples for a trigger's level are asked only when ＋ offers a trigger, and only of the two compared slots (R1)
 - **聞く音も同じです。** カーソルのスペクトルを Alt+ドラッグして帯を選ぶと、▶ はその帯だけを通した音を鳴らします。その音はバックエンドが wandas のフィルタ（`band_pass_filter`、帯が 0 Hz からなら低域通過、上の端までなら高域通過）で作ります（`analysis_service.py` の `band_audio`、命令は `band-audio`）。画面は頼んで鳴らすだけで、自分ではフィルタをかけません（`src/webview/runtime/bandAudio.ts`、Web Audio のフィルタは使いません）。サンプルはファイルのまま（校正せず、音量も足さない）なので、狭い帯は小さく聞こえます。帯は図のサービスがスペクトルに網かけと両端の線で描きます（`figures/service.py` の `_line_guides`）。
   - トラックのスペクトログラムを Alt+ドラッグで四角く囲んでも選べます。横の幅がループ、縦の幅が帯です（`figure.ts` の `FigureRange.y`、`trackRowsScreen.ts` の `ranged`）。上から下まで囲んだとき、高さが 8 px 以下のとき（横に動かす手の上下のぶれ）、ループの端をつかんで動かしたときはループだけで、帯は変わりません（端をつかんだときは四角も描きません）。囲んでいる間は枠を描きます。離しても鳴らさず、▶ で鳴ります。
+  - 選んだ帯は、どのトラックのスペクトログラムにも、両端の高さに横の破線で描きます。線の位置は図のサービスが決めます（`figures/service.py` の `_image_guides`、見えている周波数の外の端は描きません）。画面は帯を図の仕様に載せるだけです（`charts/trackRow.ts` の `listen`）。
 - テスト: `python-backend/test_band_audio.py` › test_band_keeps_the_tone_inside_it_and_takes_away_the_one_outside
 - テスト: `python-backend/test_harmonic_guides.py` › test_the_band_listened_to_is_shaded_with_a_line_at_each_edge
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_the_band_listened_to_is_a_line_across_a_spectrogram_at_each_edge_inside_its_range
 - テスト: `src/test/uiSmoke/listenBand.spec.ts` › an Alt+drag on the cursor spectrum picks the band every ▶ plays through, and ✕ plays the whole sound again
-- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag a box on a row's spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag a box on a row's spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band; the band is drawn across the spectrogram
 - テスト: `src/test/trackRowFigure.test.ts` › a screen that says the Alt+drag moves an end of its loop (ranging returns false) gets no box drawn and no band
 - テスト: `src/test/trackRowFigure.test.ts` › Alt+drag a box on the spectrogram: its width is the stretch of time, its height the band (Hz), drawn while dragged; the whole height, a few px of drift or the waveform tells time only
 - テスト: `src/test/regionPeak.test.ts` › a region's peak is one answer of the backend's: asked once with every compared recording's channels and stretch, its number kept as sent, nothing computed of it here (R1)

@@ -130,6 +130,8 @@ export interface TrackRowsDeps {
      * while each row has its own.
      */
     linked?(): readonly TrackRowsLinkedTrack[] | null;
+    /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
+    listen?(): { low: number; high: number } | null;
     /**
      * What a row says where it draws nothing: on its way, or why not. `lane`: one lane alone draws nothing (the other
      * is drawn), and the words go in its place; without it they are the whole row's.
@@ -424,7 +426,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
                 if (!host) continue;
                 const answers = answersOf(track, state, channel);
                 const heights = deps.heights();
-                const spec = answers ? trackRow(answers, { waveform: heights.wave > 0, spectrogram: heights.spec > 0 }, track.changed === true, linked) : null;
+                const spec = answers ? trackRow(answers, { waveform: heights.wave > 0, spectrogram: heights.spec > 0 }, track.changed === true, linked, deps.listen?.() ?? null) : null;
                 if (!spec) {
                     // Nothing kept to draw from: the Figure before stays while the answers are on their way (a
                     // setting changed), and the row says so; a refused answer (over the store's budget) has no key.
