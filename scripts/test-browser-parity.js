@@ -119,11 +119,12 @@ def spec_of(reply):
         first=reply['channels'][0]
         lanes=[{'id':'wave','kind':'band','lines':[{'id':'samples','of':{'key':first['signal']}}]},{'id':'spectrogram','kind':'image','lines':[{'id':'levels','of':{'key':first['image']}}]}]
     elif 'channels' in reply:
-        lanes=[{'id':'spectrum','kind':'lines','lines':[{'id':f"ch{c['channelIndex']}",'of':{'key':c['key']}} for c in reply['channels']]}]
+        # With the whole recording's extents its level axis is of (#1062): both routes decide the same axis.
+        lanes=[{'id':'spectrum','kind':'lines','lines':[{'id':f"ch{c['channelIndex']}",'of':{'key':c['key']}} for c in reply['channels']],'scaleWith':[c['extent'] for c in reply['channels'] if 'extent' in c]}]
     else:
         ok=[(i,r['keys']) for i,r in enumerate(reply['responses']) if 'keys' in r]
         lanes=[{'id':part,'kind':'lines','axis':'own','lines':[{'id':f'{part}-{i}','of':{'key':keys[part]}} for i,keys in ok]} for part in ('gain','phase','coherence')]
-    keys=[line['of']['key'] for lane in lanes for line in lane['lines']]
+    keys=[line['of']['key'] for lane in lanes for line in lane['lines']]+[key for lane in lanes for key in lane.get('scaleWith',[])]
     return {'lanes':lanes,'keys':[{'key':key,'state':'usable','version':key} for key in keys]}
 def run(commands,service,tag):
     replies=[]
@@ -187,8 +188,9 @@ let numbers = 0;
 // natively, so a path is never read twice to name it; the content hash when the bytes are loaded), so a path and
 // the same bytes loaded give different values by design. Its value is compared only between two byte loads;
 // `checkSourceVersions` keeps it checked on every route.
-// A kept answer's key is a hash of what it is of, the file's identity among it: it differs as that does.
-const HOST_IDENTITY = ['filePath', 'fileName', 'input.id', 'stage.data', 'key', 'signal', 'image', 'signalExtent', 'imageExtent', 'keys.gain', 'keys.phase', 'keys.coherence', 'version', 'members'];
+// A kept answer's key is a hash of what it is of, the file's identity among it: it differs as that does (a cursor
+// line's whole-recording `extent` too).
+const HOST_IDENTITY = ['filePath', 'fileName', 'input.id', 'stage.data', 'key', 'signal', 'image', 'signalExtent', 'imageExtent', 'extent', 'keys.gain', 'keys.phase', 'keys.coherence', 'version', 'members'];
 const SOURCE_VERSION = 'sourceVersion';
 function compare(a, b, at = '', hostKeys = HOST_IDENTITY) {
     // A picture's own ids (figureId, pictureId, dataId) are made per run and draw: they say nothing of the answers.
@@ -277,10 +279,10 @@ const server = http.createServer((req,res) => {
                         const lanes=reply.channels && reply.windowed!==undefined
                             ? [{id:'wave',kind:'band',lines:[{id:'samples',of:{key:reply.channels[0].signal}}]},{id:'spectrogram',kind:'image',lines:[{id:'levels',of:{key:reply.channels[0].image}}]}]
                             : reply.channels
-                            ? [{id:'spectrum',kind:'lines',lines:reply.channels.map(c=>({id:`ch${c.channelIndex}`,of:{key:c.key}}))}]
+                            ? [{id:'spectrum',kind:'lines',lines:reply.channels.map(c=>({id:`ch${c.channelIndex}`,of:{key:c.key}})),scaleWith:reply.channels.flatMap(c=>c.extent?[c.extent]:[])}]
                             : ['gain','phase','coherence'].map(part=>({id:part,kind:'lines',axis:'own',
                                 lines:reply.responses.flatMap((r,i)=>r.keys?[{id:`${part}-${i}`,of:{key:r.keys[part]}}]:[])}));
-                        const keys=lanes.flatMap(lane=>lane.lines.map(line=>line.of.key));
+                        const keys=[...lanes.flatMap(lane=>lane.lines.map(line=>line.of.key)),...lanes.flatMap(lane=>lane.scaleWith??[])];
                         return {lanes,keys:keys.map(key=>({key,state:'usable',version:key}))};
                     };
                     for(const asked of list) {
