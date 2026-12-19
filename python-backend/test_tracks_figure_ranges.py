@@ -259,3 +259,33 @@ def test_the_band_extent_is_of_windows_side_by_side_and_of_a_bounded_number_on_a
     long = band_window_starts(10_000_000, 1000)
     assert len(long) == BAND_EXTENT_MAX_WINDOWS
     assert long[0] == 0 and long[-1] == 10_000_000 - 1000
+
+
+def test_a_silent_channels_band_extent_is_kept_too_and_not_made_again_as_the_cursor_moves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A stereo file with a muted channel: its extent is kept like any other (its bands at wandas' floor), so a cursor
+    # move asks only the bands of the line, never the whole recording again.
+    import services.analysis_service as analysis_service
+
+    rate = 16000
+    t = np.arange(rate * 3) / rate
+    path = tmp_path / "one-muted.wav"
+    sf.write(path, np.stack([0.1 * np.sin(2 * np.pi * 1000 * t), np.zeros_like(t)], axis=1), rate, subtype="FLOAT")
+    service = AnalysisService(AnalysisEngine())
+    asked: list[int] = []
+    band_rows = analysis_service._band_rows
+
+    def counted(*args: Any) -> np.ndarray:
+        asked.append(1)
+        return band_rows(*args)
+
+    monkeypatch.setattr(analysis_service, "_band_rows", counted)
+    first = service.cursor_answers(path, cursor_norm=0.2, bands_per_octave=3)["channels"]
+    made = len(asked)
+    assert made > 2, "the first answer makes the whole recording's band extent"
+    second = service.cursor_answers(path, cursor_norm=0.8, bands_per_octave=3)["channels"]
+    assert len(asked) == made + 1, "a later cursor asks the line's bands alone"
+    assert [channel.get("extent") for channel in first] == [channel.get("extent") for channel in second]
+    muted = EXTENTS.get(second[1]["extent"])
+    assert isinstance(muted, ImageData) and muted.log_extent_known
