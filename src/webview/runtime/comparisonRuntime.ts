@@ -759,7 +759,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             button.classList.toggle('is-active', next);
             button.setAttribute('aria-pressed', String(next));
         }
-        hintFooter.show(next ? STR.hintListenPickRows : '');
+        if (next) hintFooter.show(STR.hintListenPickRows); else hintFooter.clearIfShowing(STR.hintListenPickRows);
     }
     /** A press waits for the band's sound, or could not have it. */
     let listenBandState: { state: 'making' | 'failed'; why?: string } | null = null;
