@@ -192,7 +192,7 @@ test('Alt+drag on a row shows the loop while it is dragged, never a zoom box; dr
     expect(await stop()).toEqual([]);
 });
 
-test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release', async ({ page }) => {
+test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band', async ({ page }) => {
     test.skip(!ready(), 'no Python backend here');
     const stop = await openRows(page);
     await drawnRow(page);
@@ -217,6 +217,17 @@ test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height 
     expect(Math.abs(high - 3000), said).toBeLessThan(80);
     const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio').length);
     expect(asked, `${rule}: letting go plays nothing (▶ does)`).toBe(0);
+    // The loop's end grabbed on the spectrogram and moved, the hand drifting up: the end moves, the band stays, no box.
+    const end = await at(0.5, 0.4), later = await at(0.75, 0.7);
+    await page.mouse.move(end.x, end.y);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(later.x, later.y, { steps: 4 });
+    await expect.poll(() => loopText(page)).toMatch(/0:00\.50 – 0:01\.50/);
+    expect(await boxDrawn(page), `${rule}: moving a loop end draws no box`).toBeNull();
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    expect(await page.locator('#spectrum-listen .spectrum-listen-text').textContent(), `${rule}: moving a loop end keeps the band`).toBe(said);
     // The whole height boxed: the loop only, the band stays as it was.
     const top = await at(0.1, 0.995), foot = await at(0.2, 0.005);
     await page.mouse.move(top.x, top.y);

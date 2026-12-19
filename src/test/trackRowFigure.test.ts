@@ -126,7 +126,7 @@ test('a click tells its time, Alt+drag a stretch of time, Shift+drag how far: th
     assert.deepEqual(views, [], 'none of them zooms');
 });
 
-test('Alt+drag a box on the spectrogram: its width is the stretch of time, its height the band (Hz), drawn while dragged; the whole height or the waveform tells time only', () => {
+test('Alt+drag a box on the spectrogram: its width is the stretch of time, its height the band (Hz), drawn while dragged; the whole height, a few px of drift or the waveform tells time only', () => {
     const page = figurePage();
     const ranged: Array<[number, number, [number, number] | undefined]> = [];
     const { row, views } = rowOn(page, { ranged: (from, to, band) => { ranged.push([from, to, band]); }, ranging: () => undefined });
@@ -149,12 +149,31 @@ test('Alt+drag a box on the spectrogram: its width is the stretch of time, its h
     assert.equal(row.inspect()?.box ?? null, null, 'the box goes on the release');
     drag({ x: 60, y: spec + 1 }, { x: 180, y: spec + 99 });
     drag({ x: 60, y: 10 }, { x: 180, y: 50 });
+    // A drag across whose hand drifts 6 px up: a stretch of time only.
+    drag({ x: 60, y: spec + 40 }, { x: 180, y: spec + 46 });
     assert.deepEqual(ranged.map(([from, to, band]) => [round(from), round(to), band?.map(hz => Math.round(hz))]), [
         [1, 3, [6000, 18000]],
         [1, 3, undefined],
         [1, 3, undefined],
+        [1, 3, undefined],
     ]);
     assert.deepEqual(views, [], 'none of them zooms');
+});
+
+test('a screen that says the Alt+drag moves an end of its loop (ranging returns false) gets no box drawn and no band', () => {
+    const page = figurePage();
+    const ranged: Array<[number, number] | undefined> = [];
+    const { row } = rowOn(page, { ranged: (_from, _to, band) => { ranged.push(band); }, ranging: () => false });
+    row.show(trackRow({ signal: 'sig', image: 'img' }, BOTH), { x: [0, 10] });
+    answerAll(page);
+    const figure = page.document.querySelector('canvas')!;
+    figure.getBoundingClientRect = () => ({ left: 0, top: 0, width: BOX.width, height: BOX.height, right: BOX.width, bottom: BOX.height, x: 0, y: 0, toJSON: () => ({}) });
+    const spec = 60 + GAP;
+    page.mouse(figure, 'mousedown', 44 + 60, spec + 25, { altKey: true });
+    page.mouse(page.document, 'mousemove', 44 + 180, spec + 75, { buttons: 1, altKey: true });
+    assert.equal(row.inspect()?.box ?? null, null, 'no box for a loop end moved');
+    page.mouse(page.document, 'mouseup', 44 + 180, spec + 75, { altKey: true });
+    assert.deepEqual(ranged, [undefined]);
 });
 
 test('an answer the backend let go is told to the screen, and the picture is asked once more when the row is shown again', () => {

@@ -140,7 +140,8 @@ export interface TrackRowsDeps {
     /** `band`: the spectrogram boxed, the frequencies (Hz, low to high) the box took too. */
     ranged(track: TrackRowsTrack, from: number, to: number, band?: [number, number]): (() => void) | void;
     /** An Alt+drag under way on a row (from the press to the pointer, s), or null when it ends picking nothing. */
-    ranging?(track: TrackRowsTrack, drag: { from: number; to: number } | null): void;
+    /** Returns false where the drag moves an end of the loop: it picks no band (FigureSignals.ranging). */
+    ranging?(track: TrackRowsTrack, drag: { from: number; to: number } | null): boolean | void;
     shifted(track: TrackRowsTrack, by: number | null, done: boolean): void;
     read(track: TrackRowsTrack, channel: number, seconds: number | null): void;
     reset(): void;

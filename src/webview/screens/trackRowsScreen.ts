@@ -13,7 +13,7 @@
  *
  * It holds no answer, counts nothing of one and draws nothing.
  */
-import { loopAfterDrag } from './loopDrag';
+import { grabsLoopEnd, loopAfterDrag } from './loopDrag';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
 import type { FigureInspection, FigurePlacedLane, FigureTypedAxis, FigureView, FigureWords } from '../figure/index';
@@ -200,6 +200,8 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             const putBack = next ? deps.loop(next.start, next.end) : undefined;
             // The first loop shown keeps how to put back the one at the press.
             if (putBack && looping.putBack === noPutBack) looping.putBack = putBack;
+            // An end of the loop grabbed: the drag moves it, and boxes no band on the spectrogram.
+            return !grabsLoopEnd(looping.atPress, normOf(row, drag.from), deps.viewSpan());
         },
         ranged: (track, from, to, band) => {
             const row = rowOf(track);
@@ -211,8 +213,9 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             if (!next) { putBack?.(); return undefined; }
             const undo = deps.loop(next.start, next.end);
             const loopBack = putBack && putBack !== noPutBack ? putBack : undo;
-            // A box on the spectrogram: its height is the band ▶ plays through (nothing plays on the release).
-            const bandBack = band && deps.band ? deps.band(band) : undefined;
+            // A box on the spectrogram: its height is the band ▶ plays through (nothing plays on the release). A drag
+            // that moved an end of the loop picks no band.
+            const bandBack = band && deps.band && !grabsLoopEnd(atPress, normOf(row, from), deps.viewSpan()) ? deps.band(band) : undefined;
             return bandBack ? () => { bandBack(); loopBack(); } : loopBack;
         },
         shifted: (track, by, done) => {

@@ -62,7 +62,7 @@ export interface TrackRowFigureDeps {
      */
     ranged?(from: number, to: number, band?: [number, number]): (() => void) | void;
     /** Alt+drag under way: the stretch from the press (`from`) to the pointer (`to`), s; null when it ends picking nothing. */
-    ranging?(drag: { from: number; to: number } | null): void;
+    ranging?(drag: { from: number; to: number } | null): boolean | void;
     /** Shift+drag: how far (s) from the press; null when abandoned. */
     shifted?(by: number | null, done: boolean): void;
     /** The time the pointer or the keys read here, or none: for the other rows to mark. */
