@@ -192,6 +192,44 @@ test('Alt+drag on a row shows the loop while it is dragged, never a zoom box; dr
     expect(await stop()).toEqual([]);
 });
 
+test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release', async ({ page }) => {
+    test.skip(!ready(), 'no Python backend here');
+    const stop = await openRows(page);
+    await drawnRow(page);
+    const rule = 'a box on the spectrogram picks the loop and the listening band (figure.ts FigureRange.y, trackRowsScreen.ts ranged band)';
+    const at = (across: number, up: number) => pointOnLane(page, ROW, 'spectrogram', across, up);
+    const from = await at(0.25, 0.25), to = await at(0.5, 0.75);
+    await page.mouse.move(from.x, from.y);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await expect.poll(() => loopText(page), { message: `${rule}: the loop shows mid-drag` }).toMatch(/0:00\.50 – 0:01\.00/);
+    expect(await boxDrawn(page), `${rule}: the box is drawn while dragged`).not.toBeNull();
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    expect(await boxDrawn(page)).toBeNull();
+    await expect.poll(() => loopText(page)).toMatch(/0:00\.50 – 0:01\.00/);
+    // The spectrogram reaches 4 kHz (8 kHz sampling): a quarter to three quarters up is 1 kHz to 3 kHz.
+    await expect(page.locator('#spectrum-listen'), `${rule}: the band is said by the spectrum`).toBeVisible();
+    const said = await page.locator('#spectrum-listen .spectrum-listen-text').textContent() ?? '';
+    const [low, high] = (said.replace(/,/g, '').match(/[\d.]+/g) ?? []).map(Number).map(value => (/kHz/.test(said) ? value * 1000 : value));
+    expect(Math.abs(low - 1000), said).toBeLessThan(80);
+    expect(Math.abs(high - 3000), said).toBeLessThan(80);
+    const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio').length);
+    expect(asked, `${rule}: letting go plays nothing (▶ does)`).toBe(0);
+    // The whole height boxed: the loop only, the band stays as it was.
+    const top = await at(0.1, 0.995), foot = await at(0.2, 0.005);
+    await page.mouse.move(top.x, top.y);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(foot.x, foot.y, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect.poll(() => loopText(page)).toMatch(/0:00\.20 – 0:00\.40/);
+    expect(await page.locator('#spectrum-listen .spectrum-listen-text').textContent()).toBe(said);
+    expect(await stop()).toEqual([]);
+});
+
 /** The askings of the rows' answers so far: the window each asked for (null: the whole file) and any band of frequencies. */
 const askings = (page: Page): Promise<Array<{ window: [number, number] | null; band: boolean }>> => page.evaluate(() =>
     (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; answers?: string; startNorm?: number; endNorm?: number; lowHz?: number }> }).__uiSmokePostedMessages

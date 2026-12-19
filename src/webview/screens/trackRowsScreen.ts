@@ -71,6 +71,8 @@ export interface TrackRowsScreenDeps {
     /** The cursor put at a time, the loop set to a stretch: each returns how to take it back. */
     seek: (norm: number) => () => void;
     loop: (start: number, end: number) => () => void;
+    /** A spectrogram boxed: ▶ plays through the frequencies it took (Hz, low to high); returns how to take it back. */
+    band?: (hz: readonly [number, number]) => () => void;
     /** The loop there is now (null: none) and the part of the whole time on screen: a drag begun on an end of the loop moves that end. */
     loopNow: () => { start: number; end: number } | null;
     viewSpan: () => number;
@@ -199,7 +201,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             // The first loop shown keeps how to put back the one at the press.
             if (putBack && looping.putBack === noPutBack) looping.putBack = putBack;
         },
-        ranged: (track, from, to) => {
+        ranged: (track, from, to, band) => {
             const row = rowOf(track);
             const atPress = looping ? looping.atPress : deps.loopNow();
             const putBack = looping?.putBack;
@@ -208,7 +210,10 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             const next = loopAfterDrag(atPress, normOf(row, from), normOf(row, to), deps.viewSpan());
             if (!next) { putBack?.(); return undefined; }
             const undo = deps.loop(next.start, next.end);
-            return putBack && putBack !== noPutBack ? putBack : undo;
+            const loopBack = putBack && putBack !== noPutBack ? putBack : undo;
+            // A box on the spectrogram: its height is the band ▶ plays through (nothing plays on the release).
+            const bandBack = band && deps.band ? deps.band(band) : undefined;
+            return bandBack ? () => { bandBack(); loopBack(); } : loopBack;
         },
         shifted: (track, by, done) => {
             const row = rowOf(track);
