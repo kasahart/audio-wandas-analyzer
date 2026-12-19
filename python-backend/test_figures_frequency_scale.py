@@ -203,3 +203,20 @@ def test_a_range_from_0_hz_drawn_on_a_log_axis_starts_at_the_axis_s_own_low_end(
     (lane,) = picture["lanes"]
     ends = lane["range"]["x" if kind == "lines" else "y"]
     assert ends == pytest.approx([20.0, 4000.0])
+
+
+@pytest.mark.parametrize("scale", ["log", "linear"])
+def test_the_band_listened_to_is_a_line_across_a_spectrogram_at_each_edge_inside_its_range(scale: str) -> None:
+    spec = _spec("image", ["a"], scale)
+    spec["lanes"][0]["listen"] = {"low": 1000.0, "high": 3000.0}
+    (lane,) = _draw({"a": _image("a", scale)}, spec)["lanes"]
+    assert [(guide["axis"], guide["id"], guide["at"]) for guide in lane["guides"]] == [
+        ("y", "listen:low", 1000.0),
+        ("y", "listen:high", 3000.0),
+    ]
+    # An edge past the frequencies shown (the top is 8 kHz) is not drawn; with no band there is no line.
+    spec["lanes"][0]["listen"] = {"low": 1000.0, "high": 9000.0}
+    (lane,) = _draw({"a": _image("a", scale)}, spec)["lanes"]
+    assert [guide["id"] for guide in lane["guides"]] == ["listen:low"]
+    (lane,) = _draw({"a": _image("a", scale)}, _spec("image", ["a"], scale))["lanes"]
+    assert lane["guides"] == []

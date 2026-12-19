@@ -37,10 +37,10 @@ export interface TrackRowLinked {
 /**
  * The spec of one channel's lanes: the waveform over the spectrogram; null with neither. `stale`: the answers are of
  * a version of the file that is no more (it changed since it was analysed): they stay drawn and are never read (R7).
- * `linked`: each lane's automatic scale is shared with those answers (`scaleWith`); which of them are of its unit and
+ * `listen`: the band every ▶ plays through (a line across the spectrogram at each edge). `linked`: each lane's automatic scale is shared with those answers (`scaleWith`); which of them are of its unit and
  * reference, and the scale they share, are the figure service's to decide.
  */
-export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; spectrogram: boolean }, stale = false, linked: TrackRowLinked | null = null): FigureSpec | null => {
+export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; spectrogram: boolean }, stale = false, linked: TrackRowLinked | null = null, listen: { low: number; high: number } | null = null): FigureSpec | null => {
     const lanes: FigureLane[] = [];
     const keys: string[] = [];
     const others: string[] = [];
@@ -54,7 +54,8 @@ export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; s
         keys.push(answers.signal);
     }
     if (shows.spectrogram && answers.image !== undefined) {
-        lanes.push({ id: TRACK_SPECTROGRAM_LANE, kind: 'image', lines: [{ id: TRACK_SPECTROGRAM_LINE, of: { key: answers.image } }], ...shared(answers.image, linked?.images) });
+        // The band ▶ plays through: the figure service draws a line across the spectrogram at each of its edges.
+        lanes.push({ id: TRACK_SPECTROGRAM_LANE, kind: 'image', lines: [{ id: TRACK_SPECTROGRAM_LINE, of: { key: answers.image } }], ...shared(answers.image, linked?.images), ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}) });
         keys.push(answers.image);
     }
     if (!lanes.length) return null;

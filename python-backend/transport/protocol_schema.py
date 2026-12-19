@@ -826,8 +826,8 @@ DEFINITIONS: dict[str, Schema] = {
             },
             # A lines lane's peak marks: false, the user turned them off (none is drawn; the answers are the same).
             "peaks": {"type": "boolean"},
-            # A lines lane's band its recordings are listened to through (the cursor spectrum's ▶ band): shaded,
-            # with a guide line at each edge (figures/spec.py ListenSpec).
+            # The band a lane's recordings are listened to through (the ▶ band): on a lines lane shaded, with a
+            # guide line at each edge; on an image lane a guide line across at each edge (figures/spec.py ListenSpec).
             "listen": {
                 "type": "object",
                 "required": ["low", "high"],

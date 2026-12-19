@@ -6,7 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { buildUiSmokeRowFiguresHtml } from './buildHtml';
 import { backendRequired } from './entryHelpers';
 import { bridgeComparison, backendPython, RealBackend } from './realBackend';
-import { pointOnLane, pointOnRowAxis, seenFigure, type Seen } from './tracksFigures';
+import { laneOf, pointOnLane, pointOnRowAxis, seenFigure, type Seen } from './tracksFigures';
 
 /**
  * The Tracks screen's rows on the Figure path: a channel's waveform and spectrogram are one Figure,
@@ -192,7 +192,7 @@ test('Alt+drag on a row shows the loop while it is dragged, never a zoom box; dr
     expect(await stop()).toEqual([]);
 });
 
-test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band', async ({ page }) => {
+test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band; the band is drawn across the spectrogram', async ({ page }) => {
     test.skip(!ready(), 'no Python backend here');
     const stop = await openRows(page);
     await drawnRow(page);
@@ -217,6 +217,9 @@ test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height 
     expect(Math.abs(high - 3000), said).toBeLessThan(80);
     const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio').length);
     expect(asked, `${rule}: letting go plays nothing (▶ does)`).toBe(0);
+    // The row's spectrogram draws the band's edges across it (the figure service's guide lines, listen:low/high).
+    await expect.poll(async () => laneOf(await seenFigure(page, ROW), 'spectrogram').guides.filter(guide => guide.id?.startsWith('listen:')).map(guide => Math.round(guide.at / 100) * 100),
+        'Rule: the band ▶ plays through is drawn across every row\'s spectrogram. Fix: trackRow listen (charts/trackRow.ts), _image_guides (figures/service.py).').toEqual([low, high].map(hz => Math.round(hz / 100) * 100));
     // The loop's end grabbed on the spectrogram and moved, the hand drifting up: the end moves, the band stays, no box.
     const end = await at(0.5, 0.4), later = await at(0.75, 0.7);
     await page.mouse.move(end.x, end.y);
