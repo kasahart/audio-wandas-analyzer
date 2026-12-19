@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: **Pick what to hear** (範囲を選んで聴く) in the toolbar: press it, then box an area on a spectrogram (or drag across the spectrum) without Alt to pick what ▶ plays; picking, Esc or the button again ends it. A drag that picks a band is shaded while dragging, and the ▶ and spectrum hints say how (#1066).
 - Tracks: the band ▶ plays through is drawn on every track's spectrogram, a dashed line across at each edge (#1066).
 - Tracks: **Alt+drag a box on a track's spectrogram** to pick the loop (its width) and the band ▶ plays through (its height) at once; a box from top to bottom picks the loop only. The box is drawn while dragging, and nothing plays until ▶ (#1066).
 - Tracks: **listen through one frequency band**. Alt+drag across the cursor spectrum picks the band (shaded, with a line at each edge); the spectrum's header says "▶ plays only 2.5–3.1 kHz" with **✕ Whole sound**, and each track says the band under its ▶. Every ▶ (tracks, Compare's legend, the folder table) then plays the loop, or 60 s from the cursor, through that band only, made by wandas in the backend (VS Code and browser); a press on the band under a ▶ plays the whole sound again. The level is the recording's own: a narrow band sounds quieter (#1057).

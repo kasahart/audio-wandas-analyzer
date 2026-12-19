@@ -381,6 +381,11 @@ export interface FigureOptions {
      * point the keys read stays either way.
      */
     leaveForgets?: boolean;
+    /**
+     * A plain drag picks a stretch as an Alt+drag does, where the screen takes one (range), while this says so: the
+     * screen's 「範囲を選んで聴く」 is armed. Not asked where it is left out.
+     */
+    picksRange?: () => boolean;
 }
 
 /** A point of a line is marked with a dot (FigureOptions.pointMarks) when both its neighbours are this far across, or more [CSS px]. */
@@ -1957,7 +1962,13 @@ export function createFigure(options: FigureOptions): Figure {
                 press.to = at;
                 // The pointer is where the drag is now: what is read once it ends is read there, not where it began.
                 pointer = at;
-                box = { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at };
+                // An Alt+drag that picks a stretch (range) is shaded as it goes, as the stretch picked is drawn: the
+                // whole height of a lines lane (a stretch across), the box itself on an image lane (across and up).
+                const picking = press.alt && listeners.range.size > 0;
+                const frame = press.lane.frame;
+                box = picking && !press.lane.lane.image
+                    ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, band: true }
+                    : { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at, ...(picking ? { band: true } : {}) };
                 paint();
                 // Nothing is read while dragging (R7); the screen is told the place across under the pointer, the box's edge.
                 const lane = press.lane;
@@ -2017,7 +2028,8 @@ export function createFigure(options: FigureOptions): Figure {
         if (options.pressFocuses && doc.activeElement !== canvas) canvas.focus({ preventScroll: true });
         const read = pressRead(at);
         pressBegan(presses);
-        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt: event.altKey, shift: event.shiftKey && listeners.shift.size > 0, read };
+        const alt = event.altKey || (listeners.range.size > 0 && options.picksRange?.() === true);
+        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift: !alt && event.shiftKey && listeners.shift.size > 0, read };
         event.preventDefault();
     };
     const abandon = (): void => {

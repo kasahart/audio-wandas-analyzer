@@ -75,6 +75,8 @@ export interface TracksFigureDeps {
      * it back. Without it an Alt+drag zooms as a drag does.
      */
     banded?(x: readonly [number, number]): (() => void) | void;
+    /** A plain drag picks the band as an Alt+drag does while this says so (「範囲を選んで聴く」 armed). */
+    picksRange?(): boolean;
 }
 
 /**
@@ -169,6 +171,7 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
     const make = (): Figure => {
         const made = createFigure({
             document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true, laneGap: LANE_GAP, keepWhileWaiting: true,
+            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true } : {}),
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),
             ...(deps.guideLabel ? { guideLabel: (lane, guide) => deps.guideLabel?.(lane, guide) } : {}),

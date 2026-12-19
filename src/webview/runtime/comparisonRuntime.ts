@@ -498,12 +498,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const CURSOR_AXIS = 'linear' as const;
     /** What every Figure of the bottom panel is made with: the page's answers and words. */
-    const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'banded' | 'guideLabel'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
+    const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'banded' | 'guideLabel' | 'picksRange'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
         createTracksFigureScreen({
             // The cursor spectrum and the pair figure share their frequency axis (R8): one place, one scale (#882).
             ...deps, document, place: 'cursor-spectrum', answers: figures, words: { ...STR, range: rangePopoverStrings(STR) }, label,
             ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
-            hint: where => { if (where) hintFooter.show(where === 'plot' ? hints.plot : hints.axis); else hintFooter.clear(); },
+            hint: where => { if (where) hintFooter.show(where === 'plot' ? (deps.picksRange?.() ? STR.hintListenPickSpectrum : hints.plot) : hints.axis); else hintFooter.clear(); },
         });
     /**
      * The rows: each channel's waveform and spectrogram are one Figure
@@ -651,6 +651,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         band: hz => spectrumBanded(hz),
         listen: () => listenBand,
+        picksRange: () => listenPicking,
+        picked: () => setListenPicking(false),
         loopNow: () => viewState.loop,
         viewSpan: () => waveformView.span(),
         offset: row => trackRuntimeAt(row.index).offsetSeconds,
@@ -659,7 +661,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         layer: paintRowLayer,
         says: (said, reason, row) => row.changed ? STR.sourceChangedLane
             : said === 'failed' ? spectrogramFailureText(STR, reason ?? '') : said === 'too-large' ? STR.rowTooLarge : said === 'too-short' ? STR.rowTooShort : STR.spectrogramLoading,
-        hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : STR.hintRectZoomDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
+        hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : listenPicking ? STR.hintListenPickRows : STR.hintRectZoomDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
         drawn: () => testBridge.publishAfterFrame(),
         widthChanged: () => { if (contentType !== 'stage') renderRuler(); },
         failures: rowFailures,
@@ -744,6 +746,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** The band every ▶ plays through (an Alt+drag on the cursor spectrum picks it); null: the recordings as they are. */
     let listenBand: ListenBand | null = null;
+    /**
+     * 「範囲を選んで聴く」 is armed: a plain drag on a row or on the cursor spectrum picks as an Alt+drag does (the loop
+     * and the band); picking ends it, as do Esc and the button again. The figures ask it at each press.
+     */
+    let listenPicking = false;
+    function setListenPicking(next: boolean): void {
+        if (listenPicking === next) return;
+        listenPicking = next;
+        document.body.classList.toggle('listen-picking', next);
+        for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="listen-pick"]'))) {
+            button.classList.toggle('is-active', next);
+            button.setAttribute('aria-pressed', String(next));
+        }
+        hintFooter.show(next ? STR.hintListenPickRows : '');
+    }
     /** A press waits for the band's sound, or could not have it. */
     let listenBandState: { state: 'making' | 'failed'; why?: string } | null = null;
     const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
@@ -830,7 +847,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); pendingSampleOpening?.progress(); },
                     letGo: forgetCursorAnswers,
                     picked: spectrumPointClicked,
-                    banded: spectrumBanded,
+                    // A drag across picks the band: armed by 「範囲を選んで聴く」, which a band picked ends.
+                    banded: x => { const undo = spectrumBanded(x); setListenPicking(false); return undo; },
+                    picksRange: () => listenPicking,
                     guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
                 }, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
             };
@@ -2440,7 +2459,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             layer: 'lanes',
             keydown(e) {
                 // A text field (the offset editor) uses Esc to cancel its own edit.
-                if (e.key !== 'Escape' || !layout.spectrumMaximized || hasOpenOverlay() || isTextEntryTag(eventTarget(e)?.tagName)) return false;
+                if (e.key !== 'Escape' || hasOpenOverlay() || isTextEntryTag(eventTarget(e)?.tagName)) return false;
+                // Esc ends 「範囲を選んで聴く」 first, then a maximized spectrum.
+                if (listenPicking) { setListenPicking(false); return true; }
+                if (!layout.spectrumMaximized) return false;
                 setSpectrumMaximized(false);
                 return true;
             },
@@ -2988,6 +3010,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'peak-marks': togglePeakMarks,
             'harmonics-clear': clearHarmonics,
             'listen-band-clear': () => setListenBand(null),
+            'listen-pick': () => setListenPicking(!listenPicking),
             'sample-note-close': () => showSampleNote(null),
             'zoom-to-selection': zoomToSelection,
             'save-recipe': saveRecipe,

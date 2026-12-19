@@ -132,6 +132,8 @@ export interface TrackRowsDeps {
     linked?(): readonly TrackRowsLinkedTrack[] | null;
     /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
     listen?(): { low: number; high: number } | null;
+    /** A plain drag on a row picks as an Alt+drag does while this says so (「範囲を選んで聴く」 armed). */
+    picksRange?(): boolean;
     /**
      * What a row says where it draws nothing: on its way, or why not. `lane`: one lane alone draws nothing (the other
      * is drawn), and the words go in its place; without it they are the whole row's.
@@ -354,6 +356,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
             viewed: (view, typed) => deps.viewed(now(), channel, view, typed),
             placed: seconds => deps.placed(now(), seconds),
             ranged: (from, to, band) => deps.ranged(now(), from, to, band),
+            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true } : {}),
             ...(deps.ranging ? { ranging: (drag: { from: number; to: number } | null) => deps.ranging?.(now(), drag) } : {}),
             shifted: (by, done) => deps.shifted(now(), by, done),
             read: seconds => deps.read(now(), channel, seconds),

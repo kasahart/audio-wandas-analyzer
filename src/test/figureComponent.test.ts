@@ -724,6 +724,31 @@ test('Alt+drag tells the stretch across it covers (range), in the axis\'s values
     figure.dispose();
 });
 
+test('while the screen arms picking (picksRange), a plain drag picks a range as an Alt+drag does; a drag that picks is shaded the lane\'s whole height as it goes, not boxed as a zoom', () => {
+    const page = figurePage();
+    let armed = true;
+    const figure = drawn(page, null, { picksRange: () => armed });
+    const ranges: Array<{ x: [number, number] }> = [];
+    const views: FigureView[] = [];
+    figure.on('range', range => { ranges.push(range); });
+    figure.on('view', view => { views.push(view); });
+    const from = client('overlay', { x: 120, y: 50 }), to = client('overlay', { x: 420, y: 150 });
+    page.mouse(figure.canvas, 'mousedown', from.x, from.y);
+    page.mouse(page.document, 'mousemove', to.x, to.y, { buttons: 1 });
+    const box = figure.inspect().box;
+    assert.ok(box, 'shaded while dragged');
+    assert.equal(box.top, FRAMES.overlay.top, 'from the lane\'s top');
+    assert.equal(box.height, FRAMES.overlay.height, 'to its foot: a stretch across, the whole height');
+    page.mouse(page.document, 'mouseup', to.x, to.y);
+    assert.deepEqual([ranges.length, views.length], [1, 0], 'armed: a range, no zoom');
+    armed = false;
+    page.mouse(figure.canvas, 'mousedown', from.x, from.y);
+    page.mouse(page.document, 'mousemove', to.x, to.y, { buttons: 1 });
+    page.mouse(page.document, 'mouseup', to.x, to.y);
+    assert.deepEqual([ranges.length, views.length], [1, 1], 'not armed: a box zoom as ever');
+    figure.dispose();
+});
+
 test('an Alt+drag says which end it began at: a drag to the left begins at its high end', () => {
     const page = figurePage();
     const figure = drawn(page);

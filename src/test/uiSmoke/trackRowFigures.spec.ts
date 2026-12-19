@@ -244,6 +244,25 @@ test('Alt+drag a box on a row\'s spectrogram: its width is the loop, its height 
     expect(await stop()).toEqual([]);
 });
 
+test('「範囲を選んで聴く」 armed, a plain box on a row\'s spectrogram picks the loop and the band and ends the picking', async ({ page }) => {
+    test.skip(!ready(), 'no Python backend here');
+    const stop = await openRows(page);
+    await drawnRow(page);
+    const button = page.locator('[data-action="listen-pick"]');
+    const at = (across: number, up: number) => pointOnLane(page, ROW, 'spectrogram', across, up);
+    await button.click();
+    const from = await at(0.25, 0.25), to = await at(0.5, 0.75);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    expect(await boxDrawn(page), 'the box is drawn while dragged').not.toBeNull();
+    await page.mouse.up();
+    await expect.poll(() => loopText(page)).toMatch(/0:00\.50 – 0:01\.00/);
+    await expect(page.locator('#spectrum-listen')).toBeVisible();
+    await expect(button, 'picking ends 範囲を選んで聴く').toHaveAttribute('aria-pressed', 'false');
+    expect(await stop()).toEqual([]);
+});
+
 /** The askings of the rows' answers so far: the window each asked for (null: the whole file) and any band of frequencies. */
 const askings = (page: Page): Promise<Array<{ window: [number, number] | null; band: boolean }>> => page.evaluate(() =>
     (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; answers?: string; startNorm?: number; endNorm?: number; lowHz?: number }> }).__uiSmokePostedMessages
