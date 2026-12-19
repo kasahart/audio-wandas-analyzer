@@ -469,7 +469,8 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - スペクトルなどの線の段の縦の範囲も、画面の横の範囲ではなく軸の全体の値で決めます（`ranges.py` の `confirmed_range`）。Tracks の行のスペクトログラムの色の範囲は、録音全体のレベルで決めます。
 - **カーソルスペクトルの縦の範囲は、カーソルを動かしても動きません。FFT でも 1/1・1/3 オクターブでも同じです。** 自動の縦の範囲は、カーソルの窓の線だけでなく、その録音全体の同じ量のレベルも入れて決めます。カーソルの答え（`cursor-answers`）がチャンネルごとに、その全体の範囲のキー（`extent`）を名指し、図の宣言はそれを `scaleWith` に入れます（`figures/service.py` が同じ単位・基準のものだけを `confirmed_range` の `shared` に渡す）。カーソルの窓だけで決めると、クリック・← / →・再生のたびに軸の上下が跳び、時間の変化を目で追えません（#1060, #1062）。全体の範囲を作るのはバックエンドの 1 か所です（`analysis_service.py` の `_whole_extent_keys`）。webview は行の答えなどから借りません。どのモードでも、行のスペクトログラムを頼んでいない録音（行が画面の外など）でも同じに効きます。
   - FFT の線は STFT の 1 列なので、その録音の STFT 全体のレベルです。行のスペクトログラムの色の範囲を決めるのと同じキー（`imageExtent`）で、どちらが先に作っても同じものです。全ビンの最小と最大に加えて、20 Hz 以上のビンの最小と最大も取り置きます（`tracks_answers.py` の `level_extent_on_log_axis`。数 2 つなので、録音が多くても取り置き場から押し出されません）。対数の周波数軸では、図のサービスは後者を使います（線の点の数え方と同じで、対数軸では 0 Hz と 20 Hz 未満を数えない）。数えないと、DC オフセットのある録音（重力を含む加速度計など）を対数軸で見たとき、描かれない 0 Hz のビンが軸の上端を決めてしまいます。
-  - 1/1・1/3 オクターブの線は STFT の列ではなく、帯のフィルタの答えです。そこで、線と同じ長さの窓を録音の頭から隙間なく並べ（最後の窓は録音の終わりにそろえる）、線と同じ wandas の `noct_spectrum` で全部の窓の帯レベルを出し、その最小と最大を取り置きます（`band_window_starts`）。長い録音では窓を最大 48 個に間引き、等間隔に置きます。待つのは、そのモードでその録音を最初に出す 1 回だけです（1/3 オクターブで録音 1 分あたり約 3 秒、上限約 5 秒）。間引いた窓の間にだけある大きな音は全体の範囲に入らないことがありますが、線そのものはいつも範囲に入るので切れません。
+  - 1/1・1/3 オクターブの線は STFT の列ではなく、帯のフィルタの答えです。そこで、線と同じ長さの窓を録音の頭から隙間なく並べ（最後の窓は録音の終わりにそろえる）、線と同じ wandas の `noct_spectrum` で全部の窓の帯レベルを出し、その最小と最大を取り置きます（`band_window_starts`）。長い録音では窓を最大 48 個に間引き、等間隔に置きます。待つのは、そのモードでその録音を最初に出す 1 回だけです（1/3 オクターブで録音 1 分あたり約 3 秒、上限約 5 秒）。間引いた窓の間にだけある大きな音は最初の全体の範囲に入りません。そこで、カーソルの線が全体の範囲の外に出たら、その線の分だけ範囲を広げて取り置き直します（`_widened_extent`。広げるだけで、狭めません）。軸が動くのはその音に初めてカーソルを置いたときの 1 回だけで、ほかの場所へ戻っても軸はそのままです。
+  - ブラウザ版で録音全体の STFT がメモリの上限を超えるとき（`MemoryBudgetError`）や、録音が STFT の窓より短いときは、全体の範囲を作らず、カーソルの線そのものから始めて、上と同じく線が外に出るたびに広げます。カーソルスペクトルの線は 1 窓の FFT なので、どちらでもいつも出ます。
   - 範囲の入力欄・表示設定の dB の範囲は今までどおりそのまま使い、「0」で戻るのはこの全体の範囲です。
 - テスト: `python-backend/test_tracks_figure_ranges.py` › test_the_cursor_spectrums_level_axis_is_of_the_whole_recording_and_stays_still_as_the_cursor_moves
 - テスト: `python-backend/test_tracks_figure_ranges.py` › test_the_cursor_spectrums_level_axis_leaves_out_another_references_extent_and_a_typed_range_still_wins
@@ -477,6 +478,8 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `src/test/cursorSpectrumChart.test.ts` › each lane names its lines' whole-file STFT extents for its level axis, each once, and none when none is known (#1060)
 - テスト: `python-backend/test_tracks_figure_ranges.py` › test_every_cursor_answer_names_its_whole_recordings_extent_and_the_level_axis_stays_still
 - テスト: `python-backend/test_tracks_figure_ranges.py` › test_the_band_extent_is_of_windows_side_by_side_and_of_a_bounded_number_on_a_long_recording
+- テスト: `python-backend/test_tracks_figure_ranges.py` › test_a_short_event_between_the_thinned_band_windows_widens_the_axis_once_and_it_never_narrows
+- テスト: `python-backend/test_tracks_figure_ranges.py` › test_without_a_whole_stft_the_cursor_spectrum_still_answers_and_its_lines_widen_the_axis
 - テスト: `python-backend/test_tracks_scroll_range.py` › test_scrolling_or_zooming_the_time_keeps_the_rows_range_up
 - テスト: `python-backend/test_tracks_scroll_range.py` › test_a_range_specified_up_is_still_the_requests_while_scrolled
 - テスト: `python-backend/test_figures_signal.py` › test_the_confirmed_range_is_the_signals_whole_length_and_the_largest_magnitude_of_every_sample

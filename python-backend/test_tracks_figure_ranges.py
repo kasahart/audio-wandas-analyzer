@@ -289,3 +289,68 @@ def test_a_silent_channels_band_extent_is_kept_too_and_not_made_again_as_the_cur
     assert [channel.get("extent") for channel in first] == [channel.get("extent") for channel in second]
     muted = EXTENTS.get(second[1]["extent"])
     assert isinstance(muted, ImageData) and muted.log_extent_known
+
+
+def test_a_short_event_between_the_thinned_band_windows_widens_the_axis_once_and_it_never_narrows(
+    tmp_path: Path,
+) -> None:
+    # A long recording's band extent is of at most BAND_EXTENT_MAX_WINDOWS windows: a short loud event between them
+    # is in no window. The line on it widens the kept extent, and the axis stays that wide wherever the cursor goes.
+    from services.analysis_service import band_window_starts
+
+    rate, seconds = 16000, 60.0
+    t = np.arange(int(rate * seconds)) / rate
+    service = AnalysisService(AnalysisEngine())
+    noise = 0.001 * np.random.default_rng(10621).standard_normal(t.size)
+    path = tmp_path / "quiet.wav"
+    sf.write(path, noise, rate, subtype="FLOAT")
+    found = service.cursor_answers(path, cursor_norm=0.1, bands_per_octave=1)
+    window = round((found["windowEndNorm"] - found["windowStartNorm"]) * t.size)
+    starts = band_window_starts(t.size, window)
+    assert len(starts) == 48 and starts[1] - starts[0] > 2 * window, "the windows are thinned on this recording"
+    # The event sits between the first two windows, wholly outside both.
+    begin = starts[0] + window + (starts[1] - starts[0] - window) // 4
+    event = (t >= begin / rate) & (t < (begin + window) / rate)
+    path = tmp_path / "event.wav"
+    sf.write(path, noise + np.where(event, 0.3, 0.0) * np.sin(2 * np.pi * 1000 * t), rate, subtype="FLOAT")
+    on_event = (begin + window / 2) / t.size
+
+    def axis(cursor: float) -> tuple[list[float], float]:
+        (channel,) = service.cursor_answers(path, cursor_norm=cursor, bands_per_octave=1)["channels"]
+        line = STORE.get(channel["key"])
+        assert isinstance(line, LineData)
+        lane = _lane("spectrum", [channel["key"]], scaleWith=[channel["extent"]])
+        return _draw("tracks-ranges-thinned", [lane])["lanes"][0]["range"]["y"], float(line.values.max())
+
+    quiet_before, quiet_peak = axis(0.9)
+    event_axis, event_peak = axis(on_event)
+    assert event_peak > quiet_peak + 30.0, "the event is far above the rest and in no thinned window"
+    assert event_axis[1] >= event_peak
+    # Once seen, the event stays in the axis: back on the quiet part it does not narrow again.
+    for cursor in (0.9, 0.5, 0.1):
+        assert axis(cursor)[0] == event_axis
+    assert quiet_before != event_axis
+
+
+def test_without_a_whole_stft_the_cursor_spectrum_still_answers_and_its_lines_widen_the_axis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The browser's Worker refuses a whole STFT over its memory budget: the cursor's line is still answered (one
+    # window's FFT), and the lines seen make the extent the axis is of.
+    from services.backend_errors import MemoryBudgetError
+
+    path = _louder_end(tmp_path / "over-budget.wav")
+    service = AnalysisService(AnalysisEngine())
+
+    def over_budget(*_args: Any, **_kwargs: Any) -> Any:
+        raise MemoryBudgetError("STFT exceeds prototype estimated memory budget; lower the overlap")
+
+    monkeypatch.setattr(service.engine, "get_spectrogram", over_budget)
+    axes = []
+    for cursor in (0.9, 0.1):
+        (channel,) = service.cursor_answers(path, cursor_norm=cursor)["channels"]
+        assert "key" in channel and "extent" in channel
+        lane = _lane("spectrum", [channel["key"]], scaleWith=[channel["extent"]])
+        axes.append(_draw("tracks-ranges-over-budget", [lane])["lanes"][0]["range"]["y"])
+    # The loud end was seen first: the quiet start keeps its axis.
+    assert axes[0] == axes[1]

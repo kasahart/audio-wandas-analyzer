@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import io
 import math
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, TypedDict, cast
@@ -25,7 +26,7 @@ from services.analyzer import (
     stft_signature,
     zoom_window_spectrogram,
 )
-from services.backend_errors import AnalysisSettingsError, InputError, StaleSourceError
+from services.backend_errors import AnalysisSettingsError, InputError, MemoryBudgetError, StaleSourceError
 
 if TYPE_CHECKING:
     from frames.level_identity import LevelIdentity
@@ -231,6 +232,9 @@ def _band_rows(frame: wd.ChannelFrame, start_sample: int, end_sample: int, bands
 #: ``noct_spectrum`` of one band slice's length, so this bounds the wait on a long recording (#1062).
 BAND_EXTENT_MAX_WINDOWS = 48
 
+#: The most whole-recording extents a service remembers a wider key of (``AnalysisService._widened_extent``).
+_WIDENED_EXTENTS_KEPT = 4096
+
 
 def band_window_starts(n_samples: int, window_size: int) -> list[int]:
     """Where the band windows the whole recording's band level extent is of start: side by side from the file start,
@@ -277,6 +281,8 @@ def _kept_column(kept: wd.SpectrogramFrame | None, start_sample: int, end_sample
 class AnalysisService:
     def __init__(self, engine: AnalysisEngine) -> None:
         self.engine = engine
+        #: A whole-recording extent's key (``_whole_extent_keys``) → the key of the wider one the lines seen made it.
+        self._extents_widened: OrderedDict[str, str] = OrderedDict()
 
     def analyze(
         self,
@@ -423,7 +429,7 @@ class AnalysisService:
             ),
             scale,
         )
-        extent_keys = self._whole_extent_keys(found, stft_options, calibration_profile)
+        extent_keys = self._whole_extent_keys(found, xs, stft_options, calibration_profile)
         for channel, extent_key in zip(channels, extent_keys, strict=True):
             if extent_key is not None:
                 channel["extent"] = extent_key
@@ -449,15 +455,23 @@ class AnalysisService:
         return result
 
     def _whole_extent_keys(
-        self, found: _Slice, stft_options: Mapping[str, object] | None, calibration_profile: object
+        self,
+        found: _Slice,
+        xs: np.ndarray,
+        stft_options: Mapping[str, object] | None,
+        calibration_profile: object,
     ) -> list[str | None]:
-        """Each channel's key of the whole recording's level extent of what its cursor line is (None where there is
-        none: a recording silent throughout, too short for its STFT, or refused by the store), kept once: what the
-        cursor spectrum's level axis is of whatever the cursor, so it stays still as the cursor moves (#1060, #1062).
+        """Each channel's key of the whole recording's level extent of what its cursor line is (None where the store
+        refused it), kept once: what the cursor spectrum's level axis is of whatever the cursor, so it stays still as
+        the cursor moves (#1060, #1062).
 
         A spectrum is a column of the whole-file STFT: the extent of that STFT (its row's ``imageExtent``, under the
         same key). Band levels are of the band filters: the band levels of windows of the line's length across the
-        whole recording (``band_window_starts``), by the same wandas ``noct_spectrum`` the line is of."""
+        whole recording (``band_window_starts``), by the same wandas ``noct_spectrum`` the line is of. Where those
+        windows are thinned (a long recording) or the whole STFT cannot be made (``MemoryBudgetError``: the browser's
+        Worker; too short a recording), a line beyond the extent widens it, and it is kept wider under a key of its
+        own (``_widened_extent``): the axis takes the line in once and never narrows as the cursor moves on."""
+        from frames.analysis_spec import SPECTRUM_MIN_HZ
         from services.stage_combine import _channel_identity
         from services.tracks_answers import (
             answer_key,
@@ -472,11 +486,11 @@ class AnalysisService:
         count = int(frame.n_channels)
         identities = [_channel_identity(channel) for channel in frame.channels]
         if bands is not None:
-            keys = [
+            bases = [
                 answer_key("cursor-band-extent", cached.input_id, found.signature, index, found.window_size, bands)
                 for index in range(count)
             ]
-            if not all(extent_has_log_part(key) for key in keys):
+            if not all(extent_has_log_part(key) for key in bases):
                 n_samples = int(frame.n_samples)
                 rows = np.stack(
                     [
@@ -485,36 +499,80 @@ class AnalysisService:
                     ],
                     axis=-1,
                 )
-                for index, key in enumerate(keys):
+                for index, key in enumerate(bases):
                     extent = level_extent(rows[index])
                     # Every band is on the log axis (from 22 Hz up): the extent is all of it there.
                     keep_track_image_extent(key, extent, identities[index], extent)
         else:
             n_fft, hop, window = resolve_stft_params(int(frame.n_samples), stft_options)
-            keys = [
+            bases = [
                 track_image_extent_key(cached.input_id, found.signature, index, ("whole", n_fft, hop, window))
                 for index in range(count)
             ]
-            if not all(extent_has_log_part(key) for key in keys):
+            if not all(extent_has_log_part(key) for key in bases):
                 try:
                     stft = self.engine.get_spectrogram(
                         cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
                     )
-                except AnalysisSettingsError:
-                    # Shorter than half the STFT's window: no STFT, so no whole extent; the line is its own range.
-                    return [None] * count
-                levels = np.asarray(stft.dB)
-                levels = levels[np.newaxis] if levels.ndim == 2 else levels
-                freqs = np.asarray(stft.freqs, dtype=np.float64)
-                for index, key in enumerate(keys):
-                    keep_track_image_extent(
-                        key,
-                        level_extent(levels[index]),
-                        identities[index],
-                        level_extent_on_log_axis(levels[index], freqs),
-                    )
-                del levels
-        return [key if extent_has_log_part(key) else None for key in keys]
+                except (AnalysisSettingsError, MemoryBudgetError):
+                    # Too short a recording for its STFT, or too large an STFT for the browser's Worker: no whole
+                    # extent; the lines seen widen one (below).
+                    stft = None
+                if stft is not None:
+                    levels = np.asarray(stft.dB)
+                    levels = levels[np.newaxis] if levels.ndim == 2 else levels
+                    freqs = np.asarray(stft.freqs, dtype=np.float64)
+                    for index, key in enumerate(bases):
+                        keep_track_image_extent(
+                            key,
+                            level_extent(levels[index]),
+                            identities[index],
+                            level_extent_on_log_axis(levels[index], freqs),
+                        )
+                    del levels
+        keys: list[str | None] = []
+        for index, base in enumerate(bases):
+            row = found.rows[index]
+            line = level_extent(row)
+            # A band is on the log axis whatever its centre; a bin is from 20 Hz up.
+            line_log = line if bands is not None else level_extent(row[xs >= SPECTRUM_MIN_HZ])
+            keys.append(self._widened_extent(base, line, line_log, identities[index]))
+        return keys
+
+    def _widened_extent(
+        self,
+        base: str,
+        line: tuple[float, float] | None,
+        line_log: tuple[float, float] | None,
+        identity: LevelIdentity,
+    ) -> str | None:
+        """The key of the extent kept under ``base`` (or the wider one it was widened to), widened by a line's own
+        extent (``line``, and ``line_log`` of its points on a log frequency axis) where the line is beyond it. A
+        wider extent is kept under a key of its own made of its values, since an answer under a key never changes."""
+        from services.answer_store import EXTENTS
+        from services.tracks_answers import ImageData, answer_key, extent_has_log_part, keep_track_image_extent
+
+        def union(one: tuple[float, float] | None, other: tuple[float, float] | None) -> tuple[float, float] | None:
+            if one is None or other is None:
+                return one or other
+            return min(one[0], other[0]), max(one[1], other[1])
+
+        widened = self._extents_widened.get(base)
+        current = widened if widened is not None and extent_has_log_part(widened) else base
+        held = EXTENTS.get(current) if extent_has_log_part(current) else None
+        extent = held.extent if isinstance(held, ImageData) else None
+        log_extent = held.log_extent if isinstance(held, ImageData) else None
+        wider, wider_log = union(extent, line), union(log_extent, line_log)
+        if held is not None and (wider, wider_log) == (extent, log_extent):
+            return current
+        key = answer_key("cursor-extent-widened", base, wider, wider_log)
+        if not keep_track_image_extent(key, wider, identity, wider_log):
+            return current if held is not None else None
+        self._extents_widened[base] = key
+        self._extents_widened.move_to_end(base)
+        while len(self._extents_widened) > _WIDENED_EXTENTS_KEPT:
+            self._extents_widened.popitem(last=False)
+        return key
 
     def pair_rows(
         self,

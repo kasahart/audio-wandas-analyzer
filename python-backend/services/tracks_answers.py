@@ -171,8 +171,8 @@ class CursorChannelAnswer(TypedDict):
     #: The kept line's key; absent when the store refused it.
     key: NotRequired[str]
     #: The key of the whole recording's level extent of what the line is (the whole-file STFT's, or the band levels'
-    #: across the recording): what the cursor spectrum's level axis is of, so it stays still as the cursor moves.
-    #: Absent where there is none (a silent or too short recording, or refused by the store).
+    #: across the recording, widened by the lines seen beyond it): what the cursor spectrum's level axis is of, so it
+    #: stays still as the cursor moves. Absent only where the store refused it.
     extent: NotRequired[str]
 
 

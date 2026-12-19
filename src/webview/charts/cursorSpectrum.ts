@@ -52,7 +52,7 @@ export interface CursorSpectrumLine {
     /**
      * The key of the whole recording's level extent of what the line is (its cursor answer's `extent`):
      * the lane's automatic level axis is decided with it, so the axis stays still as the cursor moves (#1060, #1062).
-     * None where the answer names none (a silent or too short recording): the axis is then of the lines alone.
+     * None where the answer names none (the backend's store refused it): the axis is then of the lines alone.
      */
     readonly extent?: string;
 }
