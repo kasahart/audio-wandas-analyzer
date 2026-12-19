@@ -254,10 +254,11 @@ def _line_guides(lane: LaneSpec, lines: Sequence[LinePlan], answers: Mapping[str
     return tuple(guides)
 
 
-def _image_guides(lane: LaneSpec, confirmed: ImageRange) -> tuple[Guide, ...]:
+def _image_guides(lane: LaneSpec, answer: ImageAnswer, confirmed: ImageRange) -> tuple[Guide, ...]:
     """An image lane's guide lines across: the ▶ band's edges up its frequency axis (``listen:low`` / ``listen:high``),
-    each only where it is inside the range shown up."""
-    if lane.listen is None:
+    each only where it is inside the range shown up. An image whose axis up is not frequency in Hz (Bark, quefrency)
+    has none: the band's Hz are no place on it."""
+    if lane.listen is None or answer.y_kind != "frequency":
         return ()
     low, high = sorted(confirmed.y)
     edges = ((lane.listen.low, "listen:low"), (lane.listen.high, "listen:high"))
@@ -785,7 +786,7 @@ class FigureService:
                 answer,
                 confirmed[lane_id],
                 whole[lane_id],
-                guides=_image_guides(lane, confirmed[lane_id]),
+                guides=_image_guides(lane, answer, confirmed[lane_id]),
             )
             for lane_id, (lane, answer) in shown.items()
         }

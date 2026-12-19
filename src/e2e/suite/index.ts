@@ -289,6 +289,8 @@ export async function run(): Promise<void> {
                     'entry-batch',
                     'entry-export-csv',
                     'entry-export-notes',
+                    // 範囲を選んで聴く: arms a plain drag to pick what ▶ plays (#1066).
+                    'listen-pick',
                 ]);
                 assert.deepEqual(
                     snapshot.renderedUi.displayOrder,

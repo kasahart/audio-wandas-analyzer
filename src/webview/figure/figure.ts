@@ -381,6 +381,11 @@ export interface FigureOptions {
      * point the keys read stays either way.
      */
     leaveForgets?: boolean;
+    /**
+     * A plain drag picks a stretch as an Alt+drag does, where the screen takes one (range), while this says so: the
+     * screen's 「範囲を選んで聴く」 is armed. Not asked where it is left out.
+     */
+    picksRange?: () => boolean;
 }
 
 /** A point of a line is marked with a dot (FigureOptions.pointMarks) when both its neighbours are this far across, or more [CSS px]. */
@@ -714,7 +719,7 @@ export function createFigure(options: FigureOptions): Figure {
     let lastRead: { number: number; lane: string; x: number; y: number; ticket: ReturnType<FigureRequests['read']> } | null = null;
     /** The pointer over the canvas (CSS px from its top left), null when it is not over it. */
     let pointer: { x: number; y: number } | null = null;
-    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean } | null = null;
+    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean; armed?: boolean } | null = null;
     /** `band`: an Alt+drag boxing an image lane (a stretch across and up picked, FigureRange.y), drawn unlike a zoom's box. */
     let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number }; band?: boolean } | null = null;
     const popover: RangePopover = installRangePopover(doc, {
@@ -1957,7 +1962,13 @@ export function createFigure(options: FigureOptions): Figure {
                 press.to = at;
                 // The pointer is where the drag is now: what is read once it ends is read there, not where it began.
                 pointer = at;
-                box = { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at };
+                // An Alt+drag that picks a stretch (range) is shaded as it goes, as the stretch picked is drawn: the
+                // whole height of a lines lane (a stretch across), the box itself on an image lane (across and up).
+                const picking = press.alt && listeners.range.size > 0;
+                const frame = press.lane.frame;
+                box = picking && !press.lane.lane.image
+                    ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, band: true }
+                    : { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at, ...(picking ? { band: true } : {}) };
                 paint();
                 // Nothing is read while dragging (R7); the screen is told the place across under the pointer, the box's edge.
                 const lane = press.lane;
@@ -2017,7 +2028,8 @@ export function createFigure(options: FigureOptions): Figure {
         if (options.pressFocuses && doc.activeElement !== canvas) canvas.focus({ preventScroll: true });
         const read = pressRead(at);
         pressBegan(presses);
-        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt: event.altKey, shift: event.shiftKey && listeners.shift.size > 0, read };
+        const alt = event.altKey || (listeners.range.size > 0 && options.picksRange?.() === true);
+        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift: !alt && event.shiftKey && listeners.shift.size > 0, read, ...(alt && !event.altKey ? { armed: true } : {}) };
         event.preventDefault();
     };
     const abandon = (): void => {
@@ -2200,6 +2212,16 @@ export function createFigure(options: FigureOptions): Figure {
     const removeKeys = keyRouterFor(doc.defaultView ?? (doc)).add({
         layer: 'plot',
         keydown: event => {
+            // Esc while a drag of this Figure is held lets it go: nothing is zoomed or picked, and what a ranging drag
+            // showed is put back. One Esc closes one thing: the key is the Figure's, except for a drag the screen armed
+            // (FigureOptions.picksRange), whose mode the screen ends with the same Esc.
+            if (event.key === 'Escape' && press?.isDrag) {
+                const armed = press.armed === true;
+                abandon();
+                if (armed) return false;
+                event.preventDefault();
+                return true;
+            }
             // The keys are the Figure's with the pointer on it, or with the keyboard's focus on its canvas (Tab: R7).
             // Focus is the fallback: with the pointer on another plot, the keys are that plot's.
             const focused = !pointer && doc.activeElement === canvas && (presses.over === null || presses.over === token);

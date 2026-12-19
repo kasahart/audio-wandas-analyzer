@@ -682,6 +682,13 @@ export interface UiStrings {
     btnFollowCursor: string;
     btnFollowCursorTitle: string;
     btnLinkScales: string;
+    /** 「範囲を選んで聴く」: arms a plain drag to pick the loop and the band ▶ plays (a box on a spectrogram). */
+    btnListenPick: string;
+    hintListenPick: string;
+    /** The footer over a row while it is armed. */
+    hintListenPickRows: string;
+    /** The footer over the cursor spectrum while it is armed. */
+    hintListenPickSpectrum: string;
     hintLinkScales: string;
     btnFrequencyLog: string;
     btnFrequencyLinear: string;
@@ -1237,7 +1244,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         toolbarCursorLabel: 'Cursor',
         cursorDisplayHint: 'Cursor time: click a waveform, then fine-tune with ← → (Shift: 100 ms)',
         loopBadge: '🔁 Looping',
-        trackPlayTitle: 'Play / pause',
+        trackPlayTitle: 'Play / pause (to hear only part of the sound: Pick what to hear in the toolbar)',
         trackStopTitle: 'Stop',
         trackOffsetResetHint: 'Click: type an offset in ms / Double-click: reset to 0',
         offsetEditPlaceholder: 'ms',
@@ -1727,6 +1734,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFollowCursor: 'Follow',
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
         btnLinkScales: 'Link axes',
+        btnListenPick: 'Pick what to hear',
+        hintListenPick: 'Then box an area on a track\'s spectrogram: its width is the loop, its height the frequency band ▶ plays (top to bottom: the loop only). On the spectrum below, drag across for a band only. Nothing plays until ▶. Esc or this button again: cancel. (Alt+drag does the same at any time.)',
+        hintListenPickRows: 'Box an area on the spectrogram: width = loop, height = the band ▶ plays (top to bottom: loop only) / Esc: cancel',
+        hintListenPickSpectrum: 'Drag across: ▶ plays only that frequency band / Esc: cancel',
         hintLinkScales: 'Same amplitude, colour (dB) and frequency scale on every track, per unit (not the cursor spectrum below)',
         btnFrequencyLog: 'Hz log',
         btnFrequencyLinear: 'Hz linear',
@@ -2032,8 +2043,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintOpenFolder: 'Open another folder of audio files',
         hintWheelGestures: 'Wheel: scroll tracks / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll in time',
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
-        hintRectZoomDrag: 'Drag: zoom into the box / Alt+Drag: loop region / Shift+Drag: shift track in time',
-        hintSpectrumPlot: 'Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Drag: zoom into the box / Alt+drag: ▶ plays only that frequency band / Double-click: reset zoom / ← →: step through frequency bins',
+        hintRectZoomDrag: 'Drag: zoom into the box / Alt+Drag: loop region (a box on the spectrogram: also the band ▶ plays) / Shift+Drag: shift track in time',
+        hintSpectrumPlot: 'Alt+drag: ▶ plays only that frequency band / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
         hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
         hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
@@ -2246,7 +2257,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         toolbarCursorLabel: 'カーソル',
         cursorDisplayHint: 'カーソル時刻: 波形をクリックし、← → で微調整（Shift: 100 ms）',
         loopBadge: '🔁 ループ再生中',
-        trackPlayTitle: '再生 / 一時停止',
+        trackPlayTitle: '再生 / 一時停止（一部の音だけを聞く: 上の「範囲を選んで聴く」）',
         trackStopTitle: '停止',
         trackOffsetResetHint: 'クリック: オフセットを ms で入力 / ダブルクリック: 0 に戻す',
         offsetEditPlaceholder: 'ms',
@@ -2736,6 +2747,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnFollowCursor: '追従',
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
         btnLinkScales: '軸をそろえる',
+        btnListenPick: '範囲を選んで聴く',
+        hintListenPick: '押してから、トラックのスペクトログラムを四角く囲みます。横の幅がループ、縦の幅が ▶ で聞く周波数の帯です（上から下まで囲むとループだけ）。下のスペクトルを横にドラッグすると帯だけを選びます。▶ を押すまで鳴りません。Esc かもう一度押すとやめます（Alt+ドラッグでもいつでも同じことができます）',
+        hintListenPickRows: 'スペクトログラムを四角く囲む: 横の幅＝ループ、縦の幅＝▶ で聞く帯（上から下まではループだけ） / Esc: やめる',
+        hintListenPickSpectrum: '横にドラッグ: ▶ はその周波数の帯だけを再生 / Esc: やめる',
         hintLinkScales: '全トラックで振幅・カラー (dB)・周波数のスケールを揃える（単位ごと。下のカーソルスペクトルは別）',
         btnFrequencyLog: 'Hz 対数',
         btnFrequencyLinear: 'Hz リニア',
@@ -3041,8 +3056,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintOpenFolder: '別の音声フォルダを開く',
         hintWheelGestures: 'ホイール: トラックをスクロール / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 時間方向にスクロール',
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
-        hintRectZoomDrag: 'ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ループ区間 / Shift+ドラッグ: トラックの時間をずらす',
-        hintSpectrumPlot: 'クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
+        hintRectZoomDrag: 'ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ループ区間（スペクトログラムを四角く囲むと ▶ で聞く帯も） / Shift+ドラッグ: トラックの時間をずらす',
+        hintSpectrumPlot: 'Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
         hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',

@@ -220,3 +220,11 @@ def test_the_band_listened_to_is_a_line_across_a_spectrogram_at_each_edge_inside
     assert [guide["id"] for guide in lane["guides"]] == ["listen:low"]
     (lane,) = _draw({"a": _image("a", scale)}, _spec("image", ["a"], scale))["lanes"]
     assert lane["guides"] == []
+
+
+def test_the_band_listened_to_is_no_line_on_an_image_whose_axis_up_is_not_frequency() -> None:
+    spec = _spec("image", ["a"], None)
+    spec["lanes"][0]["listen"] = {"low": 1.0, "high": 3.0}
+    image = replace(_image("a"), y_kind="bark", ys=np.linspace(0.0, 24.0, 65), y_limits=(0.0, 24.0))
+    (lane,) = _draw({"a": image}, spec)["lanes"]
+    assert lane["guides"] == []

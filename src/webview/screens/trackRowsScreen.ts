@@ -63,6 +63,10 @@ export interface TrackRowsScreenDeps {
     linked: () => readonly TrackRowsLinkedTrack[] | null;
     /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
     listen?: () => { low: number; high: number } | null;
+    /** A plain drag on a row picks as an Alt+drag does while this says so (「範囲を選んで聴く」 armed). */
+    picksRange?: () => boolean;
+    /** A drag on a row picked a loop (and maybe a band): 「範囲を選んで聴く」 ends. */
+    picked?: () => void;
     /** The screen's state, changed by a gesture on a row. `null`: back to the automatic range. */
     setTime: (range: SharedTime) => void;
     setAmplitude: (row: ScreenRow, channel: number, ends: Ends | null) => void;
@@ -169,7 +173,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         host: (track, channel) => deps.host(track.index, channel),
         readout: deps.readout, heights: deps.heights, analysisId: deps.analysisId, settingsSignature: deps.settingsSignature,
         requestId: track => deps.requestId(track),
-        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.listen } : {}),
+        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.listen } : {}), ...(deps.picksRange ? { picksRange: deps.picksRange } : {}),
         zoomWindow: (track, whole, width) => (rowOf(track)?.changed ? null : deps.zoomWindow(track, whole, width)),
         serves: deps.serves,
         ranges: (track, channel) => {
@@ -218,6 +222,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             // A box on the spectrogram: its height is the band ▶ plays through (nothing plays on the release). A drag
             // that moved an end of the loop picks no band.
             const bandBack = band && deps.band && !grabsLoopEnd(atPress, normOf(row, from), deps.viewSpan()) ? deps.band(band) : undefined;
+            deps.picked?.();
             return bandBack ? () => { bandBack(); loopBack(); } : loopBack;
         },
         shifted: (track, by, done) => {

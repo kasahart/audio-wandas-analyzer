@@ -61,6 +61,8 @@ export interface TrackRowFigureDeps {
      * `band`: the spectrogram boxed, the stretch of frequency (Hz, low to high) the box took too.
      */
     ranged?(from: number, to: number, band?: [number, number]): (() => void) | void;
+    /** A plain drag picks as an Alt+drag does while this says so (「範囲を選んで聴く」 armed: FigureOptions.picksRange). */
+    picksRange?(): boolean;
     /** Alt+drag under way: the stretch from the press (`from`) to the pointer (`to`), s; null when it ends picking nothing. */
     ranging?(drag: { from: number; to: number } | null): boolean | void;
     /** Shift+drag: how far (s) from the press; null when abandoned. */
@@ -132,6 +134,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),
             ...(deps.under ? { imageUnder: () => deps.under?.() } : {}),
+            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true } : {}),
             ...(deps.grid ? { acrossGrid: () => deps.grid?.() ?? [] } : {}),
             lineLabel: () => deps.name(),
             lineStyle: () => ({ colour: deps.colour(), width: LINE_WIDTH }),

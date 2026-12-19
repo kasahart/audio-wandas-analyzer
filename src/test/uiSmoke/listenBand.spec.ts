@@ -93,3 +93,44 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
     await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).getAttribute('src'))).toBe(recording);
     expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'no band: nothing is asked of the backend').toBe(1);
 });
+
+test('「範囲を選んで聴く」 arms a plain drag: on the cursor spectrum it picks the band and ends; Esc (even mid-drag) and the button again end it unpicked', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await drawnFigure(page);
+    const button = page.locator('[data-action="listen-pick"]');
+    const rule = 'Rule: 「範囲を選んで聴く」 arms a plain drag to pick what ▶ plays. Fix: setListenPicking (comparisonRuntime.ts), FigureOptions.picksRange (figure.ts).';
+    // On and off by the button, and off by Esc.
+    await button.click();
+    await expect(button, rule).toHaveAttribute('aria-pressed', 'true');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.click();
+    await page.keyboard.press('Escape');
+    await expect(button, `${rule} (Esc ends it)`).toHaveAttribute('aria-pressed', 'false');
+
+    const lane = laneOf(await seenFigure(page));
+    const box = (await page.locator(CURSOR_FIGURE).boundingBox())!;
+    const at = (fraction: number): number => box.x + lane.frame.left + fraction * lane.frame.width;
+    const y = box.y + lane.frame.top + lane.frame.height / 2;
+    // Esc while the drag is held: it ends the picking and lets the drag go; letting the button go picks nothing.
+    await button.click();
+    await page.mouse.move(at(0.3), y);
+    await page.mouse.down();
+    await page.mouse.move(at(0.6), y, { steps: 4 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#spectrum-listen'), `${rule} (Esc mid-drag picks nothing)`).toBeHidden();
+
+    // Armed, a plain drag (no Alt) across the spectrum picks the band, and picking ends it.
+    await button.click();
+    await page.mouse.move(at(0.3), y);
+    await page.mouse.down();
+    await page.mouse.move(at(0.6), y, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('#spectrum-listen'), rule).toBeVisible();
+    await expect(button, `${rule} (picking ends it)`).toHaveAttribute('aria-pressed', 'false');
+    expect(lane.range?.x, 'no zoom came of it').toEqual(laneOf(await seenFigure(page)).range?.x);
+    expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'nothing plays until ▶').toBe(0);
+});
