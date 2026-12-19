@@ -42,10 +42,11 @@
   - トラックのスペクトログラムを Alt+ドラッグで四角く囲んでも選べます。横の幅がループ、縦の幅が帯です（`figure.ts` の `FigureRange.y`、`trackRowsScreen.ts` の `ranged`）。上から下まで囲んだとき、高さが 8 px 以下のとき（横に動かす手の上下のぶれ）、ループの端をつかんで動かしたときはループだけで、帯は変わりません（端をつかんだときは四角も描きません）。囲んでいる間は枠を描きます。離しても鳴らさず、▶ で鳴ります。
   - 操作バーの「範囲を選んで聴く」を押すと、Alt なしの普通のドラッグで同じように選べます（スペクトログラムを囲む、下のスペクトルを横にドラッグする）。選ぶか、Esc か、もう一度押すと終わります（`comparisonRuntime.ts` の `setListenPicking`、図は `FigureOptions.picksRange` を押すたびに聞きます）。押している間はポインタが十字になり、フッターに囲み方を出します。Alt+ドラッグを知らない人にも、選ぶ操作があると見えるようにするためです。
   - 範囲を選ぶドラッグは、ドラッグの間から網かけで見せます。スペクトルでは横の幅だけ（上から下まで）、スペクトログラムでは囲んだ四角です。拡大の青い枠とは見え方を変えます。
-  - 選んだ帯は、どのトラックのスペクトログラムにも、両端の高さに横の破線で描きます。線の位置は図のサービスが決めます（`figures/service.py` の `_image_guides`、見えている周波数の外の端は描きません）。画面は帯を図の仕様に載せるだけです（`charts/trackRow.ts` の `listen`）。
+  - 選んだ帯は、どのトラックのスペクトログラムにも、両端の高さに横の破線で描きます。線の位置は図のサービスが決めます（`figures/service.py` の `_image_guides`、見えている周波数の外の端は描きません。縦軸が周波数でない絵（Bark、ケフレンシー）には描きません）。画面は帯を図の仕様に載せるだけです（`charts/trackRow.ts` の `listen`）。
 - テスト: `python-backend/test_band_audio.py` › test_band_keeps_the_tone_inside_it_and_takes_away_the_one_outside
 - テスト: `python-backend/test_harmonic_guides.py` › test_the_band_listened_to_is_shaded_with_a_line_at_each_edge
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_the_band_listened_to_is_a_line_across_a_spectrogram_at_each_edge_inside_its_range
+- テスト: `python-backend/test_figures_frequency_scale.py` › test_the_band_listened_to_is_no_line_on_an_image_whose_axis_up_is_not_frequency
 - テスト: `src/test/uiSmoke/listenBand.spec.ts` › an Alt+drag on the cursor spectrum picks the band every ▶ plays through, and ✕ plays the whole sound again
 - テスト: `src/test/uiSmoke/listenBand.spec.ts` › 「範囲を選んで聴く」 arms a plain drag: on the cursor spectrum it picks the band and ends; Esc and the button again end it unpicked
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › 「範囲を選んで聴く」 armed, a plain box on a row's spectrogram picks the loop and the band and ends the picking
