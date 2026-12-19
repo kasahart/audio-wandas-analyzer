@@ -12,6 +12,12 @@ export const MIN_LOOP_SPAN = 0.001;
 
 const within = (place: number): number => Math.max(0, Math.min(1, place));
 
+/** A drag pressed at `pressed` grabs an end of `loop` (and moves it) rather than making a new loop. */
+export function grabsLoopEnd(loop: LoopStretch | null, pressed: number, viewSpan: number): boolean {
+    const reach = viewSpan * LOOP_GRIP_VIEW_FRACTION;
+    return !!loop && (Math.abs(pressed - loop.start) < reach || Math.abs(pressed - loop.end) < reach);
+}
+
 /**
  * The loop after a drag from `pressed` to `released`, with `loop` there before it (null: none) and `viewSpan` the
  * part of the whole time on screen. Null when the drag makes no loop (it has no length).

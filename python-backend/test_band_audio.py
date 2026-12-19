@@ -87,7 +87,14 @@ def test_the_edges_may_come_in_either_order(tmp_path: Path) -> None:
     service = _service()
     forward = service.band_audio(path, start_norm=0, end_norm=1, low_hz=2500.0, high_hz=3500.0)
     backward = service.band_audio(path, start_norm=0, end_norm=1, low_hz=3500.0, high_hz=2500.0)
-    assert forward["wavBase64"] == backward["wavBase64"]
+    # The same band either way round. Compared as samples, not as bytes: under pytest-xdist the two encodings once
+    # differed although both were this band (a last-bit difference of a float32 sample, as a filter run can give when
+    # its arrays fall elsewhere in memory). Edges taken the wrong way round would give another filter, far past 1e-6.
+    forward_samples, forward_rate = _decoded(dict(forward))
+    backward_samples, backward_rate = _decoded(dict(backward))
+    assert forward_rate == backward_rate
+    assert forward_samples.shape == backward_samples.shape
+    np.testing.assert_allclose(forward_samples, backward_samples, rtol=0, atol=1e-6)
 
 
 def test_every_channel_keeps_its_place_and_its_own_level(tmp_path: Path) -> None:

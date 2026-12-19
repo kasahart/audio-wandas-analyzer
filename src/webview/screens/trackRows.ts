@@ -137,9 +137,11 @@ export interface TrackRowsDeps {
     says(track: TrackRowsTrack, channel: number, state: TrackRowSaid | null, reason?: string, lane?: typeof TRACK_WAVE_LANE | typeof TRACK_SPECTROGRAM_LANE): void;
     viewed(track: TrackRowsTrack, channel: number, view: FigureView, typed?: FigureTypedAxis): void;
     placed(track: TrackRowsTrack, seconds: number): (() => void) | void;
-    ranged(track: TrackRowsTrack, from: number, to: number): (() => void) | void;
+    /** `band`: the spectrogram boxed, the frequencies (Hz, low to high) the box took too. */
+    ranged(track: TrackRowsTrack, from: number, to: number, band?: [number, number]): (() => void) | void;
     /** An Alt+drag under way on a row (from the press to the pointer, s), or null when it ends picking nothing. */
-    ranging?(track: TrackRowsTrack, drag: { from: number; to: number } | null): void;
+    /** Returns false where the drag moves an end of the loop: it picks no band (FigureSignals.ranging). */
+    ranging?(track: TrackRowsTrack, drag: { from: number; to: number } | null): boolean | void;
     shifted(track: TrackRowsTrack, by: number | null, done: boolean): void;
     read(track: TrackRowsTrack, channel: number, seconds: number | null): void;
     reset(): void;
@@ -349,7 +351,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
             colour: () => now().colour, name: () => now().name(channel),
             viewed: (view, typed) => deps.viewed(now(), channel, view, typed),
             placed: seconds => deps.placed(now(), seconds),
-            ranged: (from, to) => deps.ranged(now(), from, to),
+            ranged: (from, to, band) => deps.ranged(now(), from, to, band),
             ...(deps.ranging ? { ranging: (drag: { from: number; to: number } | null) => deps.ranging?.(now(), drag) } : {}),
             shifted: (by, done) => deps.shifted(now(), by, done),
             read: seconds => deps.read(now(), channel, seconds),

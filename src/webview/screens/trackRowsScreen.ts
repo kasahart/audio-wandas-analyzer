@@ -13,7 +13,7 @@
  *
  * It holds no answer, counts nothing of one and draws nothing.
  */
-import { loopAfterDrag } from './loopDrag';
+import { grabsLoopEnd, loopAfterDrag } from './loopDrag';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
 import type { FigureInspection, FigurePlacedLane, FigureTypedAxis, FigureView, FigureWords } from '../figure/index';
@@ -71,6 +71,8 @@ export interface TrackRowsScreenDeps {
     /** The cursor put at a time, the loop set to a stretch: each returns how to take it back. */
     seek: (norm: number) => () => void;
     loop: (start: number, end: number) => () => void;
+    /** A spectrogram boxed: ▶ plays through the frequencies it took (Hz, low to high); returns how to take it back. */
+    band?: (hz: readonly [number, number]) => () => void;
     /** The loop there is now (null: none) and the part of the whole time on screen: a drag begun on an end of the loop moves that end. */
     loopNow: () => { start: number; end: number } | null;
     viewSpan: () => number;
@@ -198,8 +200,10 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             const putBack = next ? deps.loop(next.start, next.end) : undefined;
             // The first loop shown keeps how to put back the one at the press.
             if (putBack && looping.putBack === noPutBack) looping.putBack = putBack;
+            // An end of the loop grabbed: the drag moves it, and boxes no band on the spectrogram.
+            return !grabsLoopEnd(looping.atPress, normOf(row, drag.from), deps.viewSpan());
         },
-        ranged: (track, from, to) => {
+        ranged: (track, from, to, band) => {
             const row = rowOf(track);
             const atPress = looping ? looping.atPress : deps.loopNow();
             const putBack = looping?.putBack;
@@ -208,7 +212,11 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             const next = loopAfterDrag(atPress, normOf(row, from), normOf(row, to), deps.viewSpan());
             if (!next) { putBack?.(); return undefined; }
             const undo = deps.loop(next.start, next.end);
-            return putBack && putBack !== noPutBack ? putBack : undo;
+            const loopBack = putBack && putBack !== noPutBack ? putBack : undo;
+            // A box on the spectrogram: its height is the band ▶ plays through (nothing plays on the release). A drag
+            // that moved an end of the loop picks no band.
+            const bandBack = band && deps.band && !grabsLoopEnd(atPress, normOf(row, from), deps.viewSpan()) ? deps.band(band) : undefined;
+            return bandBack ? () => { bandBack(); loopBack(); } : loopBack;
         },
         shifted: (track, by, done) => {
             const row = rowOf(track);

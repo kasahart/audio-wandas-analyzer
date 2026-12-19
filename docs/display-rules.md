@@ -39,9 +39,13 @@
 - テスト: `src/test/uiSmoke/triggerDefault.spec.ts` › a trigger added on a region starts at half the region's true peak, read from every sample by the real backend; added while that read is on its way it keeps its own level and the footer says so (R1)
 - テスト: `src/test/uiSmoke/triggerDefault.spec.ts` › with a hundred files open and thirty of them on the tracks, the samples for a trigger's level are asked only when ＋ offers a trigger, and only of the two compared slots (R1)
 - **聞く音も同じです。** カーソルのスペクトルを Alt+ドラッグして帯を選ぶと、▶ はその帯だけを通した音を鳴らします。その音はバックエンドが wandas のフィルタ（`band_pass_filter`、帯が 0 Hz からなら低域通過、上の端までなら高域通過）で作ります（`analysis_service.py` の `band_audio`、命令は `band-audio`）。画面は頼んで鳴らすだけで、自分ではフィルタをかけません（`src/webview/runtime/bandAudio.ts`、Web Audio のフィルタは使いません）。サンプルはファイルのまま（校正せず、音量も足さない）なので、狭い帯は小さく聞こえます。帯は図のサービスがスペクトルに網かけと両端の線で描きます（`figures/service.py` の `_line_guides`）。
+  - トラックのスペクトログラムを Alt+ドラッグで四角く囲んでも選べます。横の幅がループ、縦の幅が帯です（`figure.ts` の `FigureRange.y`、`trackRowsScreen.ts` の `ranged`）。上から下まで囲んだとき、高さが 8 px 以下のとき（横に動かす手の上下のぶれ）、ループの端をつかんで動かしたときはループだけで、帯は変わりません（端をつかんだときは四角も描きません）。囲んでいる間は枠を描きます。離しても鳴らさず、▶ で鳴ります。
 - テスト: `python-backend/test_band_audio.py` › test_band_keeps_the_tone_inside_it_and_takes_away_the_one_outside
 - テスト: `python-backend/test_harmonic_guides.py` › test_the_band_listened_to_is_shaded_with_a_line_at_each_edge
 - テスト: `src/test/uiSmoke/listenBand.spec.ts` › an Alt+drag on the cursor spectrum picks the band every ▶ plays through, and ✕ plays the whole sound again
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag a box on a row's spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band
+- テスト: `src/test/trackRowFigure.test.ts` › a screen that says the Alt+drag moves an end of its loop (ranging returns false) gets no box drawn and no band
+- テスト: `src/test/trackRowFigure.test.ts` › Alt+drag a box on the spectrogram: its width is the stretch of time, its height the band (Hz), drawn while dragged; the whole height, a few px of drift or the waveform tells time only
 - テスト: `src/test/regionPeak.test.ts` › a region's peak is one answer of the backend's: asked once with every compared recording's channels and stretch, its number kept as sent, nothing computed of it here (R1)
 - テスト: `src/test/regionPeak.test.ts` › while a region's peak is being read it is pending, and a failed read is failed until the answer store's pause is over: neither carries a number (R1)
 - テスト: `src/test/stepBarModel.test.ts` › a new trigger starts at half the tracks' peak, to two figures; fix_length at the files' length
@@ -490,6 +494,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 トラックの行で Alt+ドラッグすると、動かしはじめた時点からループ区間の枠が出て、ポインタに合わせて伸び縮みします。矩形ズームの青い枠は出しません。離したところでループ区間が決まります。ループの端を押してドラッグしたときは、その端だけが動き、もう一方の端は動きません。押した場所の近くで離した（何も選ばなかった）とき、離した知らせが届かなかったとき、ドラッグ中にその行が画面から外れて図がなくなったときは、押す前のループに戻します。
 
 - 離すまで矩形ズームの枠に見えると、ループを作っているのか拡大しているのか分からず、区間も離すまで分かりません。前の実装も、ドラッグの間からループ区間を描いていました（`comparisonRuntime.ts` の `moveLaneDrag`）。
+- スペクトログラムの上では、四角の高さが ▶ で聞く帯になるので、ドラッグの間も四角を描きます。矩形ズームの青い枠とは違う、白い破線と薄い網かけ（選んだ帯をスペクトルに描くのと同じ見え方）にして、拡大と取り違えないようにします。
 - 図の部品（`src/webview/figure/figure.ts`）は、画面が `ranging` を聞いているときだけ、ドラッグの間の区間を知らせて矩形を描きません。聞いていない図（入口の分布図の値の範囲選び）は、今までどおり離したときの `range` だけです。どのループにするかは画面（`src/webview/screens/trackRowsScreen.ts`）が、押したときのループから毎回決めます（`loopDrag.ts` の `loopAfterDrag`）。
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag on a row shows the loop while it is dragged, never a zoom box; dragging an end moves that end; let go where pressed puts the loop back (R17)
 - テスト: `src/test/figureComponent.test.ts` › an Alt+drag where the screen listens to ranging is told at every move with no box, and ends in a range, or in null when it picks nothing, its release is lost or its Figure goes (R17)

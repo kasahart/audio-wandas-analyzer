@@ -154,6 +154,11 @@ export interface FigureRange {
     from?: number;
     /** It reaches the top of the lane's whole axis across, and takes the values on it (a distribution's last bin holds the top). */
     closed?: boolean;
+    /**
+     * An image lane boxed (a spectrogram): the stretch up its axis too, in its values (low, high). Left out where the box
+     * is a thin line or takes nearly the whole height: a stretch across only, then.
+     */
+    y?: [number, number];
 }
 
 /**
@@ -206,9 +211,10 @@ export interface FigureSignals {
      * from the press to the pointer, in the axis across's values, at every move, so the screen shows what it will pick
      * while it is dragged; no box is drawn for it (it zooms nothing). The release then tells `range` as before; null when
      * the drag ends picking nothing (let go too near the press, or the release lost), for the screen to put back what it
-     * showed.
+     * showed. On an image lane the box is drawn and its height picked too (FigureRange.y), unless the screen returns
+     * false: the drag moves something it already shows (a Tracks row's loop end), and picks no stretch up.
      */
-    ranging: (drag: { lane: string; from: number; to: number } | null) => void;
+    ranging: (drag: { lane: string; from: number; to: number } | null) => boolean | void;
     /**
      * A click on a lane's plot, where the screen takes its place rather than a point (a Tracks row: the cursor is put
      * at the time clicked, on the recording or beside it): the place across of the point read at the press, and where
@@ -540,6 +546,13 @@ const MARGIN = { left: 56, right: 14, top: 10, bottom: 30 };
 /** The room above the first bins lane, for its heading (a line of 11 px). */
 export const BINS_HEADING_ROOM = 16;
 const LANE_GAP = 22;
+/**
+ * An Alt+drag box on an image lane picks a stretch up (FigureRange.y) when it is taller than this (CSS px: a hand
+ * moving across shakes a few px up and down), and does not reach within RANGE_UP_EDGE of both its bottom and its top
+ * (then it is the whole height: across only).
+ */
+const RANGE_UP_MIN_PX = 8;
+const RANGE_UP_EDGE = 0.04;
 /** Half the height (px) a tick's name takes up the canvas (its 10 px font, drawn about its middle). */
 const TICK_NAME_HALF = 5;
 type Box = { top: number; height: number };
@@ -701,8 +714,9 @@ export function createFigure(options: FigureOptions): Figure {
     let lastRead: { number: number; lane: string; x: number; y: number; ticket: ReturnType<FigureRequests['read']> } | null = null;
     /** The pointer over the canvas (CSS px from its top left), null when it is not over it. */
     let pointer: { x: number; y: number } | null = null;
-    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead } | null = null;
-    let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
+    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean } | null = null;
+    /** `band`: an Alt+drag boxing an image lane (a stretch across and up picked, FigureRange.y), drawn unlike a zoom's box. */
+    let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number }; band?: boolean } | null = null;
     const popover: RangePopover = installRangePopover(doc, {
         rootId: `${requests.figureId}-range-popover`, badgeId: `${requests.figureId}-range-axis-badge`, idPrefix: `${requests.figureId}-range`, strings: words.range,
         position: (clientX, clientY, width, height, viewportWidth, viewportHeight) => ({ left: Math.max(4, Math.min(clientX, viewportWidth - width - 4)), top: Math.max(4, Math.min(clientY, viewportHeight - height - 4)) }),
@@ -1732,8 +1746,20 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.restore();
         }
         if (box) {
-            ctx.strokeStyle = '#4a90d9';
-            ctx.strokeRect(Math.min(box.from.x, box.to.x), Math.min(box.from.y, box.to.y), Math.abs(box.to.x - box.from.x), Math.abs(box.to.y - box.from.y));
+            const left = Math.min(box.from.x, box.to.x), top = Math.min(box.from.y, box.to.y), width = Math.abs(box.to.x - box.from.x), height = Math.abs(box.to.y - box.from.y);
+            if (box.band) {
+                // A stretch picked (not a zoom): shaded and dashed as the band picked is drawn, so it does not read as a box zoom (R17).
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+                ctx.fillRect(left, top, width, height);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.setLineDash([4, 3]);
+                ctx.strokeRect(left, top, width, height);
+                ctx.restore();
+            } else {
+                ctx.strokeStyle = '#4a90d9';
+                ctx.strokeRect(left, top, width, height);
+            }
         }
     };
 
@@ -1920,7 +1946,11 @@ export function createFigure(options: FigureOptions): Figure {
                 const to = lane.x.at(Math.max(0, Math.min(1, (at.x - lane.frame.left) / lane.frame.width)));
                 // The readout reads the pointer's place first (R7), then the screen shows the stretch.
                 tellAcross({ x: to });
-                for (const listener of listeners.ranging) listener({ lane: lane.id, from: lane.x.at(Math.max(0, Math.min(1, (press.x - lane.frame.left) / lane.frame.width))), to });
+                for (const listener of listeners.ranging) {
+                    if (listener({ lane: lane.id, from: lane.x.at(Math.max(0, Math.min(1, (press.x - lane.frame.left) / lane.frame.width))), to }) === false) press.acrossOnly = true;
+                }
+                // On an image lane the box's height is picked too (FigureRange.y): it is drawn while dragged.
+                if (lane.lane.image && !press.acrossOnly) { box = { lane: lane.id, from: { x: press.x, y: press.y }, to: at, band: true }; paint(); }
                 return;
             }
             if (press.isDrag) {
@@ -2026,7 +2056,13 @@ export function createFigure(options: FigureOptions): Figure {
         if (x1 - x0 <= 0.005) { rangingDropped(done); paint(); return; }
         const across = [lane.x.at(x0), lane.x.at(x1)] as const;
         // Alt+drag picks a stretch across where the screen takes one (range); elsewhere it is a drag as any (a box zoom).
-        if (done.alt && listeners.range.size) { tellRange({ ...rangeOf(lane.id, across[0], across[1]), from: across[fx(done.x) <= fx(to.x) ? 0 : 1] }); paint(); return; }
+        if (done.alt && listeners.range.size) {
+            // An image lane boxed: the stretch up too, unless the box is a thin line or (nearly) the lane's whole height.
+            const boxedUp = !!lane.lane.image && !done.acrossOnly && (y1 - y0) * lane.frame.height > RANGE_UP_MIN_PX && !(y0 < RANGE_UP_EDGE && y1 > 1 - RANGE_UP_EDGE);
+            tellRange({ ...rangeOf(lane.id, across[0], across[1]), from: across[fx(done.x) <= fx(to.x) ? 0 : 1], ...(boxedUp ? { y: [lane.up.at(y0), lane.up.at(y1)] as [number, number] } : {}) });
+            paint();
+            return;
+        }
         const wx = wholeScale(lane, 'x'), wy = wholeScale(lane, 'y');
         const shownY = lane.up;
         const x = endsOf(wx, { start: Math.max(0, wx.fraction(across[0])), end: Math.min(1, wx.fraction(across[1])) });

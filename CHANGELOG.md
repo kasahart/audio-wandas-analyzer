@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: **Alt+drag a box on a track's spectrogram** to pick the loop (its width) and the band ▶ plays through (its height) at once; a box from top to bottom picks the loop only. The box is drawn while dragging, and nothing plays until ▶ (#1066).
 - Tracks: **listen through one frequency band**. Alt+drag across the cursor spectrum picks the band (shaded, with a line at each edge); the spectrum's header says "▶ plays only 2.5–3.1 kHz" with **✕ Whole sound**, and each track says the band under its ▶. Every ▶ (tracks, Compare's legend, the folder table) then plays the loop, or 60 s from the cursor, through that band only, made by wandas in the backend (VS Code and browser); a press on the band under a ▶ plays the whole sound again. The level is the recording's own: a narrow band sounds quieter (#1057).
 
 ## 0.2.0

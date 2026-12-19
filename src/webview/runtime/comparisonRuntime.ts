@@ -649,6 +649,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             setLoopRegion({ start, end });
             return () => setLoopRegion(before);
         },
+        band: hz => spectrumBanded(hz),
         loopNow: () => viewState.loop,
         viewSpan: () => waveformView.span(),
         offset: row => trackRuntimeAt(row.index).offsetSeconds,
