@@ -2212,6 +2212,9 @@ export function createFigure(options: FigureOptions): Figure {
     const removeKeys = keyRouterFor(doc.defaultView ?? (doc)).add({
         layer: 'plot',
         keydown: event => {
+            // Esc while a drag of this Figure is held lets it go: nothing is zoomed or picked, and what a ranging drag
+            // showed is put back. The key goes on to the screen's own (it may end a mode the drag was in).
+            if (event.key === 'Escape' && press?.isDrag) { abandon(); return false; }
             // The keys are the Figure's with the pointer on it, or with the keyboard's focus on its canvas (Tab: R7).
             // Focus is the fallback: with the pointer on another plot, the keys are that plot's.
             const focused = !pointer && doc.activeElement === canvas && (presses.over === null || presses.over === token);

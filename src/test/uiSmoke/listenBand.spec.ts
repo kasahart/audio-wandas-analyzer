@@ -94,7 +94,7 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
     expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'no band: nothing is asked of the backend').toBe(1);
 });
 
-test('「範囲を選んで聴く」 arms a plain drag: on the cursor spectrum it picks the band and ends; Esc and the button again end it unpicked', async ({ page }) => {
+test('「範囲を選んで聴く」 arms a plain drag: on the cursor spectrum it picks the band and ends; Esc (even mid-drag) and the button again end it unpicked', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await drawnFigure(page);
@@ -109,12 +109,22 @@ test('「範囲を選んで聴く」 arms a plain drag: on the cursor spectrum i
     await page.keyboard.press('Escape');
     await expect(button, `${rule} (Esc ends it)`).toHaveAttribute('aria-pressed', 'false');
 
-    // Armed, a plain drag (no Alt) across the spectrum picks the band, and picking ends it.
-    await button.click();
     const lane = laneOf(await seenFigure(page));
     const box = (await page.locator(CURSOR_FIGURE).boundingBox())!;
     const at = (fraction: number): number => box.x + lane.frame.left + fraction * lane.frame.width;
     const y = box.y + lane.frame.top + lane.frame.height / 2;
+    // Esc while the drag is held: it ends the picking and lets the drag go; letting the button go picks nothing.
+    await button.click();
+    await page.mouse.move(at(0.3), y);
+    await page.mouse.down();
+    await page.mouse.move(at(0.6), y, { steps: 4 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#spectrum-listen'), `${rule} (Esc mid-drag picks nothing)`).toBeHidden();
+
+    // Armed, a plain drag (no Alt) across the spectrum picks the band, and picking ends it.
+    await button.click();
     await page.mouse.move(at(0.3), y);
     await page.mouse.down();
     await page.mouse.move(at(0.6), y, { steps: 4 });

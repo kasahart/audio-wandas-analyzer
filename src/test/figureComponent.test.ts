@@ -749,6 +749,28 @@ test('while the screen arms picking (picksRange), a plain drag picks a range as 
     figure.dispose();
 });
 
+test('Esc while a drag is held lets it go: an Alt+drag picks nothing (ranging is told null) and a plain drag zooms nothing', () => {
+    const page = figurePage();
+    const figure = drawn(page);
+    const told: Array<string | null> = [];
+    const views: FigureView[] = [];
+    figure.on('range', () => { told.push('range'); });
+    figure.on('ranging', drag => { told.push(drag ? 'moving' : null); });
+    figure.on('view', view => { views.push(view); });
+    const escape = (): void => page.key('Escape');
+    const from = client('overlay', { x: 120, y: 50 }), to = client('overlay', { x: 420, y: 150 });
+    for (const alt of [true, false]) {
+        page.mouse(figure.canvas, 'mousedown', from.x, from.y, { altKey: alt });
+        page.mouse(page.document, 'mousemove', to.x, to.y, { buttons: 1, altKey: alt });
+        escape();
+        assert.equal(figure.inspect().box, null, 'nothing drawn once let go');
+        page.mouse(page.document, 'mouseup', to.x, to.y, { altKey: alt });
+    }
+    assert.deepEqual(told, ['moving', null], 'the Alt+drag was shown, then put back; no range');
+    assert.deepEqual(views, [], 'no zoom');
+    figure.dispose();
+});
+
 test('an Alt+drag says which end it began at: a drag to the left begins at its high end', () => {
     const page = figurePage();
     const figure = drawn(page);
