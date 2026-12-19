@@ -131,7 +131,8 @@ export interface CursorAnswers {
     settingsSignature: string;
     /** Track-normalized cursor the backend transformed at. */
     cursorNorm: number;
-    channels: ReadonlyArray<{ channelIndex: number; level: { unit: string; ref: number; label: string }; key?: string }>;
+    /** `extent`: the key of the whole recording's level extent of what the line is, which its level axis is of. */
+    channels: ReadonlyArray<{ channelIndex: number; level: { unit: string; ref: number; label: string }; key?: string; extent?: string }>;
     /** Track-normalized span of the samples transformed; may extend past 0..1 where frames are padded. */
     windowStartNorm: number;
     windowEndNorm: number;

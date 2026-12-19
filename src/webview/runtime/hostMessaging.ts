@@ -63,7 +63,8 @@ export type HostInboundMessage =
         type: 'cursor-answers-result';
         cursorNorm: number;
         scale: 'log' | 'linear';
-        channels: Array<{ channelIndex: number; level: { unit: string; ref: number; label: string }; key?: string }>;
+        /** `extent`: the key of the whole recording's level extent of what the line is, which its level axis is of. */
+        channels: Array<{ channelIndex: number; level: { unit: string; ref: number; label: string }; key?: string; extent?: string }>;
         windowStartNorm: number;
         windowEndNorm: number;
         window: string;

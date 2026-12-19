@@ -105,8 +105,10 @@ function uiSmokeLevelOf(channel) {
     if (spec && spec.referenceUnit) return { unit: spec.referenceUnit, ref: 1, label: 'dB re 1 ' + spec.referenceUnit };
     return { unit: 'FS', ref: 1, label: 'dBFS' };
 }
-// A cursor-answers-result for a request, each of lines ({ channelIndex, xs, values, level, x?, xScale?, xLimits?, peaks? }) kept under a key
-// (peaks: the bins the backend's wandas would find as spectral peaks, which the figure service marks).
+// A cursor-answers-result for a request, each of lines ({ channelIndex, xs, values, level, x?, xScale?, xLimits?, peaks?, extent? }) kept under a key
+// (peaks: the bins the backend's wandas would find as spectral peaks, which the figure service marks; extent: [lowest,
+// highest] level of the whole recording of what the line is, kept as the backend keeps it, an image of those levels,
+// and named as the channel's extent).
 function uiSmokeCursorAnswers(message, lines, extra) {
     return Object.assign({
         type: 'cursor-answers-result', requestId: message.requestId, analysisId: message.analysisId, settingsSignature: message.settingsSignature,
@@ -114,7 +116,14 @@ function uiSmokeCursorAnswers(message, lines, extra) {
         channels: lines.map(function(line) {
             var key = ['cursor', message.filePath, line.channelIndex, message.cursorNorm, message.bandsPerOctave || 0, message.settingsSignature].join('|');
             uiSmokeKeepLine(key, { xs: line.xs, values: line.values, x: line.x || 'frequency', xScale: line.xScale || 'linear', xLimits: line.xLimits || [line.xs[0], line.xs[line.xs.length - 1]], peaks: line.peaks || [] }, line.level);
-            return { channelIndex: line.channelIndex, level: line.level, key: key };
+            var out = { channelIndex: line.channelIndex, level: line.level, key: key };
+            if (line.extent) {
+                var extent = ['cursor-extent', message.filePath, line.channelIndex, message.bandsPerOctave || 0, message.settingsSignature].join('|');
+                window.__uiSmokeStageData[extent] = { kind: 'heatmap', xs: [0, 1], ys: [0, 1], matrix: [line.extent, line.extent], quantity: 'level', yAxis: 'frequency', yScale: 'linear', yLimits: [0, 1], xLimits: [0, 1], cellPx: 1 };
+                window.__uiSmokeStageInput[extent] = { unit: line.level.unit, ref: line.level.ref, levelReferenceLabel: line.level.label };
+                out.extent = extent;
+            }
+            return out;
         }),
         windowStartNorm: Math.max(0, message.cursorNorm - 0.01), windowEndNorm: Math.min(1, message.cursorNorm + 0.01), window: 'hann',
     }, extra || {});
@@ -136,7 +145,10 @@ function uiSmokeSliceAnswer(message) {
         var values = spec.values[at];
         var lowHz = spec.bandLowHz !== undefined ? spec.bandLowHz : 0, highHz = spec.bandHighHz !== undefined ? spec.bandHighHz : spec.maxFrequencyHz;
         var xs = values.map(function(_, bin) { return lowHz + (values.length > 1 ? bin / (values.length - 1) : 0) * (highHz - lowHz); });
-        return { channelIndex: channelIndex, xs: xs, values: values, level: uiSmokeLevelOf(channel), xLimits: [0, spec.maxFrequencyHz] };
+        // The whole recording's STFT levels: every cell of the page's spectrogram.
+        var cells = spec.values.flat().filter(function(value) { return typeof value === 'number'; });
+        var extent = [Math.min.apply(null, cells), Math.max.apply(null, cells)];
+        return { channelIndex: channelIndex, xs: xs, values: values, level: uiSmokeLevelOf(channel), xLimits: [0, spec.maxFrequencyHz], extent: extent };
     });
     if (lines.some(function(line) { return !line; })) return null;
     return uiSmokeCursorAnswers(message, lines);

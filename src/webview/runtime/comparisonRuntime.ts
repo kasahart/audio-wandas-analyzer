@@ -681,7 +681,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (!trackIdAtProtocolBoundary(msg.trackIndex, msg)) return;
         if (rowsScreen.handle(msg)) {
             // A row's whole-file extent the cursor spectrum's level axis is of arrived: the spectrum takes it (#1060).
-            if (spectrumExtentsDrawn !== null && spectrumExtentsDrawn !== spectrumExtentsNow()) renderOverlaySpectrum();
             testBridge.publishAfterFrame();
         }
     });
@@ -3454,24 +3453,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * hold runs out (SpectrumCommitHold); playing, until every track's of the time asked at arrive
      * (playbackSpectrumRound).
      */
-    /**
-     * The whole-file extents the cursor spectrum's level axis would be of now (renderOverlaySpectrum), and those of the
-     * spectrum last shown (null before any): a row's reply that brings one shows the spectrum again.
-     */
-    let spectrumExtentsDrawn: string | null = null;
-    function spectrumExtentsNow(): string {
-        if (spectrumBandsPerOctave !== 0) return '';
-        return JSON.stringify(trackStore.displayOrder.map(trackId => {
-            const record = trackStore.require(trackId);
-            return channelsForResult(record.result).map((_, channel) => rowsScreen.imageExtent(trackId, channel) ?? null);
-        }));
-    }
     function renderOverlaySpectrum() {
         const screen = cursorFigureScreen();
         if (!screen) {
             return;
         }
-        spectrumExtentsDrawn = spectrumExtentsNow();
         syncSpectrumCanvasCssHeight();
         const playing = playback.isRunning();
         const lines: CursorSpectrumLine[] = [];
@@ -3492,12 +3478,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const channels = channelsForResult(record.result);
             held.channels.forEach(function (channel) {
                 if (channel.key === undefined) return;
-                // A spectrum is a column of the row's whole-file STFT: the level axis is of that whole STFT, so it
-                // stays still as the cursor moves (#1060). Bands are not of the STFT: their axis is of the lines.
-                const extent = spectrumBandsPerOctave === 0 ? rowsScreen.imageExtent(trackId, channel.channelIndex) : undefined;
+                // The answer names the whole recording's level extent of what the line is (the whole-file STFT's, or
+                // the band levels' across the recording): the level axis is of it, so it stays still as the cursor
+                // moves in every mode (#1060, #1062).
                 lines.push({ id: cursorLineId(trackId, channel.channelIndex), key: channel.key, level: channel.level,
                     calibrated: channels[channel.channelIndex]?.measurement?.calibrationStatus === 'calibrated',
-                    ...(extent !== undefined ? { extent } : {}) });
+                    ...(channel.extent !== undefined ? { extent: channel.extent } : {}) });
             });
         });
         if (pending && screen.shown() && (playing || holdingSpectrumCommit())) {

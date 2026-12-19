@@ -6,9 +6,9 @@ through the backend's own command.
 - Recordings of different sample rates on one lane: the axis across reaches the highest Nyquist frequency.
 - 1/N-octave bands: the axis across reaches the outer edges of the first and last band, so every bar is whole.
 - A spectrum on a linear axis is drawn from 0 Hz, so its 0 Hz bin counts in the automatic range up.
-- The cursor spectrum's level axis is of the whole recording's STFT (its row's extent), not of the window at the
-  cursor: it stays still as the cursor moves (#1060). Of that extent only the bins on the axis count: a DC offset is
-  no point of a log frequency axis.
+- The cursor spectrum's level axis is of the whole recording (its STFT's extent, or its band levels' across it), not
+  of the window at the cursor: it stays still as the cursor moves, in every mode (#1060, #1062). Of that extent only
+  the bins on the axis count: a DC offset is no point of a log frequency axis.
 """
 
 from __future__ import annotations
@@ -207,3 +207,55 @@ def test_a_dc_offset_off_the_log_frequency_axis_does_not_set_the_cursor_spectrum
         else:
             # A linear axis draws 0 Hz: its bin counts, as the line's own does.
             assert shared["y"][1] >= column[0], shared
+
+
+def _louder_end(path: Path, rate: int = 16000, seconds: float = 6.0) -> Path:
+    # Quiet noise throughout, and a 1 kHz tone 40 dB over it in the last third: a cursor at the start reads levels
+    # far under those at the end.
+    t = np.arange(int(rate * seconds)) / rate
+    noise = 0.001 * np.random.default_rng(1062).standard_normal(t.size)
+    tone = np.where(t >= seconds * 2 / 3, 0.3, 0.0) * np.sin(2 * np.pi * 1000 * t)
+    sf.write(path, noise + tone, rate, subtype="FLOAT")
+    return path
+
+
+@pytest.mark.parametrize("bands", [None, 1, 3])
+def test_every_cursor_answer_names_its_whole_recordings_extent_and_the_level_axis_stays_still(
+    tmp_path: Path, bands: int | None
+) -> None:
+    # The cursor answers name the whole recording's level extent of what their lines are, in every mode (FFT, 1/1
+    # and 1/3 octave), with no row asked first (#1062): drawn with it, the axis is the same wherever the cursor is.
+    path = _louder_end(tmp_path / "louder-end.wav")
+    service = AnalysisService(AnalysisEngine())
+    more: dict[str, Any] = {"bands_per_octave": bands} if bands else {}
+    axes, alone_axes, peaks = [], [], []
+    for cursor in (0.1, 0.5, 0.9):
+        (channel,) = service.cursor_answers(path, cursor_norm=cursor, **more)["channels"]
+        assert "extent" in channel, channel
+        image = EXTENTS.get(channel["extent"])
+        assert isinstance(image, ImageData) and image.log_extent_known
+        line = STORE.get(channel["key"])
+        assert isinstance(line, LineData)
+        peaks.append(float(line.values.max()))
+        lane = _lane("spectrum", [channel["key"]])
+        alone_axes.append(_draw("tracks-ranges-every-mode", [lane])["lanes"][0]["range"]["y"])
+        lane = _lane("spectrum", [channel["key"]], scaleWith=[channel["extent"]])
+        axes.append(_draw("tracks-ranges-every-mode", [lane])["lanes"][0]["range"]["y"])
+    assert alone_axes[0] != alone_axes[2], "the test's start and end are far apart: of the lines alone the axis jumps"
+    assert axes[0] == axes[1] == axes[2], axes
+    assert axes[0][1] >= max(peaks), (axes, peaks)
+    if bands is None:
+        # A spectrum's extent is its row's: one key, whichever asked first.
+        (row,) = service.track_answers(path, extents=True)["channels"]
+        assert row["imageExtent"] == channel["extent"]
+
+
+def test_the_band_extent_is_of_windows_side_by_side_and_of_a_bounded_number_on_a_long_recording() -> None:
+    from services.analysis_service import BAND_EXTENT_MAX_WINDOWS, band_window_starts
+
+    # Every sample is in a window: side by side from the start, the last one ending at the file end.
+    assert band_window_starts(1000, 300) == [0, 300, 600, 700]
+    assert band_window_starts(200, 300) == [0]
+    long = band_window_starts(10_000_000, 1000)
+    assert len(long) == BAND_EXTENT_MAX_WINDOWS
+    assert long[0] == 0 and long[-1] == 10_000_000 - 1000

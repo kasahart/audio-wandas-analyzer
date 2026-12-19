@@ -215,6 +215,34 @@ def octave_bands(bands_per_octave: int, sampling_rate: float) -> OctaveBands:
     )
 
 
+def _band_rows(frame: wd.ChannelFrame, start_sample: int, end_sample: int, bands: OctaveBands) -> np.ndarray:
+    """Every channel's 1/N-octave band levels (dB) of samples ``start_sample``..``end_sample``: a row a channel."""
+    segment = frame[:, start_sample:end_sample]
+    if end_sample - start_sample < _MIN_BAND_SLICE_SAMPLES:
+        segment = segment.fix_length(length=_MIN_BAND_SLICE_SAMPLES)
+    # wandas annotates the transform mixin's self as TransformFrameProtocol, which ChannelFrame fails.
+    octave = segment.noct_spectrum(  # pyright: ignore[reportAttributeAccessIssue]
+        fmin=bands.centers_hz[0], fmax=bands.centers_hz[-1], n=bands.bands_per_octave
+    )
+    return np.asarray(octave.dB, dtype=np.float64).reshape(frame.n_channels, -1)
+
+
+#: The most band windows the whole recording's band level extent is of (``band_window_starts``): each is a wandas
+#: ``noct_spectrum`` of one band slice's length, so this bounds the wait on a long recording (#1062).
+BAND_EXTENT_MAX_WINDOWS = 48
+
+
+def band_window_starts(n_samples: int, window_size: int) -> list[int]:
+    """Where the band windows the whole recording's band level extent is of start: side by side from the file start,
+    the last one ending at the file end, so every sample is in one; on a long recording at most
+    ``BAND_EXTENT_MAX_WINDOWS``, spread evenly from the first to the last."""
+    last = max(0, n_samples - window_size)
+    starts = sorted({*range(0, last, window_size), last}) if window_size > 0 else [0]
+    if len(starts) <= BAND_EXTENT_MAX_WINDOWS:
+        return starts
+    return sorted({round(float(at)) for at in np.linspace(0, last, BAND_EXTENT_MAX_WINDOWS)})
+
+
 def _analysis_revision(value: object) -> int:
     if isinstance(value, bool) or not (isinstance(value, int) or (isinstance(value, float) and value.is_integer())):
         raise InputError("analysisRevision must be an integer")
@@ -303,14 +331,7 @@ class AnalysisService:
         if cached_slice is not None:
             rows, max_frequency_hz = cached_slice
         elif bands is not None:
-            segment = analysis_frame[:, start_sample:end_sample]
-            if end_sample - start_sample < _MIN_BAND_SLICE_SAMPLES:
-                segment = segment.fix_length(length=_MIN_BAND_SLICE_SAMPLES)
-            # wandas annotates the transform mixin's self as TransformFrameProtocol, which ChannelFrame fails.
-            octave = segment.noct_spectrum(  # pyright: ignore[reportAttributeAccessIssue]
-                fmin=bands.centers_hz[0], fmax=bands.centers_hz[-1], n=bands.bands_per_octave
-            )
-            rows = np.asarray(octave.dB, dtype=np.float64).reshape(analysis_frame.n_channels, -1)
+            rows = _band_rows(analysis_frame, start_sample, end_sample, bands)
             max_frequency_hz = bands.max_frequency_hz
             self.engine.put_spectrum_slice(cached, slice_key, rows, max_frequency_hz)
         else:
@@ -402,6 +423,10 @@ class AnalysisService:
             ),
             scale,
         )
+        extent_keys = self._whole_extent_keys(found, stft_options, calibration_profile)
+        for channel, extent_key in zip(channels, extent_keys, strict=True):
+            if extent_key is not None:
+                channel["extent"] = extent_key
         result: CursorAnswersResult = {
             "filePath": str(file_path),
             "channels": channels,
@@ -422,6 +447,74 @@ class AnalysisService:
                 window="boxcar",
             )
         return result
+
+    def _whole_extent_keys(
+        self, found: _Slice, stft_options: Mapping[str, object] | None, calibration_profile: object
+    ) -> list[str | None]:
+        """Each channel's key of the whole recording's level extent of what its cursor line is (None where there is
+        none: a recording silent throughout, too short for its STFT, or refused by the store), kept once: what the
+        cursor spectrum's level axis is of whatever the cursor, so it stays still as the cursor moves (#1060, #1062).
+
+        A spectrum is a column of the whole-file STFT: the extent of that STFT (its row's ``imageExtent``, under the
+        same key). Band levels are of the band filters: the band levels of windows of the line's length across the
+        whole recording (``band_window_starts``), by the same wandas ``noct_spectrum`` the line is of."""
+        from services.stage_combine import _channel_identity
+        from services.tracks_answers import (
+            answer_key,
+            extent_has_log_part,
+            keep_track_image_extent,
+            level_extent,
+            level_extent_on_log_axis,
+            track_image_extent_key,
+        )
+
+        cached, frame, bands = found.cached, found.frame, found.bands
+        count = int(frame.n_channels)
+        identities = [_channel_identity(channel) for channel in frame.channels]
+        if bands is not None:
+            keys = [
+                answer_key("cursor-band-extent", cached.input_id, found.signature, index, found.window_size, bands)
+                for index in range(count)
+            ]
+            if not all(extent_has_log_part(key) for key in keys):
+                n_samples = int(frame.n_samples)
+                rows = np.stack(
+                    [
+                        _band_rows(frame, start, min(n_samples, start + found.window_size), bands)
+                        for start in band_window_starts(n_samples, found.window_size)
+                    ],
+                    axis=-1,
+                )
+                for index, key in enumerate(keys):
+                    extent = level_extent(rows[index])
+                    # Every band is on the log axis (from 22 Hz up): the extent is all of it there.
+                    keep_track_image_extent(key, extent, identities[index], extent)
+        else:
+            n_fft, hop, window = resolve_stft_params(int(frame.n_samples), stft_options)
+            keys = [
+                track_image_extent_key(cached.input_id, found.signature, index, ("whole", n_fft, hop, window))
+                for index in range(count)
+            ]
+            if not all(extent_has_log_part(key) for key in keys):
+                try:
+                    stft = self.engine.get_spectrogram(
+                        cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
+                    )
+                except AnalysisSettingsError:
+                    # Shorter than half the STFT's window: no STFT, so no whole extent; the line is its own range.
+                    return [None] * count
+                levels = np.asarray(stft.dB)
+                levels = levels[np.newaxis] if levels.ndim == 2 else levels
+                freqs = np.asarray(stft.freqs, dtype=np.float64)
+                for index, key in enumerate(keys):
+                    keep_track_image_extent(
+                        key,
+                        level_extent(levels[index]),
+                        identities[index],
+                        level_extent_on_log_axis(levels[index], freqs),
+                    )
+                del levels
+        return [key if extent_has_log_part(key) else None for key in keys]
 
     def pair_rows(
         self,

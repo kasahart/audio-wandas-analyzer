@@ -709,6 +709,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                             },
                             "key": {
                                 "type": "string"
+                            },
+                            "extent": {
+                                "type": "string"
                             }
                         },
                         "additionalProperties": false
@@ -4650,6 +4653,7 @@ export interface CursorAnswersResult {
     channelIndex: number;
     level: FigureLevel;
     key?: string;
+    extent?: string;
 }[];
     windowStartNorm: number;
     windowEndNorm: number;

@@ -23,9 +23,10 @@
  * line's peak mark beside the place clicked (wandas found the peaks; the figure service marked them), or the place
  * itself. Nothing is computed of the spectrum here.
  *
- * The level axis with nothing typed is of the whole recordings, not of the window at the cursor (#1060): each lane
- * names its lines' whole-file STFT extents (`scaleWith`), and the figure service takes them into its automatic range
- * with the lines' own values. Which of them are of the lane's unit and reference is the figure service's to decide.
+ * The level axis with nothing typed is of the whole recordings, not of the window at the cursor (#1060, #1062): each
+ * lane names its lines' whole-recording level extents (`scaleWith`: the whole-file STFT's for a spectrum, the band
+ * levels' across the recording for 1/N-octave bands, as each cursor answer names it), and the figure service takes
+ * them into its automatic range with the lines' own values. Which of them are of the lane's unit and reference is the figure service's to decide.
  *
  * The user may turn the peak marks off (the ▼ button on the spectrum's own bar): each lane then says `"peaks": false` and no
  * harmonic lines are asked for (the screen takes no click as a start of them).
@@ -49,9 +50,9 @@ export interface CursorSpectrumLine {
     /** Whether the channel is calibrated: the axis and the line say so (R4); calibrated and not share a lane. */
     readonly calibrated: boolean;
     /**
-     * The key of the whole recording's STFT level extent (its row's `imageExtent`), which the line is a column of:
-     * the lane's automatic level axis is decided with it, so the axis stays still as the cursor moves (#1060). None
-     * while it is not known, or for 1/N-octave bands (not of the STFT): the axis is then of the lines alone.
+     * The key of the whole recording's level extent of what the line is (its cursor answer's `extent`):
+     * the lane's automatic level axis is decided with it, so the axis stays still as the cursor moves (#1060, #1062).
+     * None where the answer names none (a silent or too short recording): the axis is then of the lines alone.
      */
     readonly extent?: string;
 }

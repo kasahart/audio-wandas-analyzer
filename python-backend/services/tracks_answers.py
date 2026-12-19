@@ -170,6 +170,10 @@ class CursorChannelAnswer(TypedDict):
     level: LevelWords
     #: The kept line's key; absent when the store refused it.
     key: NotRequired[str]
+    #: The key of the whole recording's level extent of what the line is (the whole-file STFT's, or the band levels'
+    #: across the recording): what the cursor spectrum's level axis is of, so it stays still as the cursor moves.
+    #: Absent where there is none (a silent or too short recording, or refused by the store).
+    extent: NotRequired[str]
 
 
 class CursorAnswersResult(TypedDict):
@@ -404,6 +408,13 @@ def track_image_extent_key(input_id: str, signature: str, channel: int, stft: ob
 
 def extent_kept(key: str) -> bool:
     return EXTENTS.has(key)
+
+
+def extent_has_log_part(key: str) -> bool:
+    """Whether a whole-file level extent is kept under ``key`` with its part from 20 Hz up known
+    (``ImageData.log_extent_known``): what the cursor spectrum's level axis counts (#1060, #1062)."""
+    held = EXTENTS.get(key)
+    return isinstance(held, ImageData) and held.log_extent_known
 
 
 def keep_track_signal_extent(key: str, samples: np.ndarray, identity: LevelIdentity, unit: str) -> bool:
