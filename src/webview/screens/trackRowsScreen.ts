@@ -104,8 +104,6 @@ export interface TrackRowsScreen {
     inspect(trackId: string, channel: number): FigureInspection | null;
     /** What a recording's rows are drawn from now, for tests. */
     held(trackId: string): { whole: TrackRowsReply | null } | null;
-    /** The key of a channel's whole-file STFT level extent now (TrackRows.imageExtent), for the cursor spectrum's level axis. */
-    imageExtent(trackId: string, channel: number): string | undefined;
 }
 
 /** The screen's window of time a Figure's ends across (the recording's seconds) ask for: panned past an end, it keeps its length. */
@@ -253,6 +251,5 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         busy: () => controller.busy(),
         inspect: (trackId, channel) => controller.inspect(trackId, channel),
         held: trackId => controller.held(trackId),
-        imageExtent: (trackId, channel) => controller.imageExtent(trackId, channel),
     };
 }

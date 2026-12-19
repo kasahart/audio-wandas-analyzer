@@ -488,6 +488,10 @@ DEFINITIONS: dict[str, Schema] = {
                         "level": {"$ref": "#/$defs/FigureLevel"},
                         # The kept line's key (its version is the key itself); absent when the store refused it.
                         "key": {"type": "string"},
+                        # The key of the whole recording's level extent of what the line is (the whole-file STFT's,
+                        # or the band levels' across the recording, widened by the lines seen beyond it): what the
+                        # level axis is of, so it stays still as the cursor moves. Absent where the store refused it.
+                        "extent": {"type": "string"},
                     },
                 },
             },

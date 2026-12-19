@@ -543,26 +543,36 @@ def test_spectrum_slice_rejects_other_band_counts(tmp_path: Path) -> None:
         )
 
 
-def test_spectrum_slice_avoids_full_stft_when_detail_is_not_cached(monkeypatch, tmp_path: Path) -> None:
+def test_spectrum_slice_builds_the_whole_stft_once_for_its_level_axis_not_at_every_cursor(
+    monkeypatch, tmp_path: Path
+) -> None:
+    # The line at the cursor is one window's FFT (or a column of an STFT kept already). The whole file's STFT is built
+    # once, for the whole recording's level extent the cursor spectrum's level axis is of (#1062), never again as the
+    # cursor moves.
     wav = tmp_path / "tone.wav"
     _write_sine_wav(wav)
     engine = AnalysisEngine(cache_limit_bytes=10_000_000)
     service = AnalysisService(engine)
+    built: list[object] = []
+    whole = engine.get_spectrogram
 
-    def fail_get_spectrogram(*_args: object, **_kwargs: object) -> wd.SpectrogramFrame:
-        raise AssertionError("cursor spectrum must not build a full-file spectrogram")
+    def counted_get_spectrogram(*args: Any, **kwargs: Any) -> wd.SpectrogramFrame:
+        built.append(args)
+        return whole(*args, **kwargs)
 
-    monkeypatch.setattr(engine, "get_spectrogram", fail_get_spectrogram)
-    response = handle_cursor_lines(
-        {
-            "filePath": str(wav),
-            "cursorNorm": 0.5,
-            "stftOptions": {"nFft": 256, "overlapPercent": 50, "window": "hann"},
-        },
-        service,
-    )
-
-    assert response["frequencyBins"] > 0
+    monkeypatch.setattr(engine, "get_spectrogram", counted_get_spectrogram)
+    for cursor in (0.3, 0.5, 0.7):
+        response = handle_cursor_lines(
+            {
+                "filePath": str(wav),
+                "cursorNorm": cursor,
+                "stftOptions": {"nFft": 256, "overlapPercent": 50, "window": "hann"},
+            },
+            service,
+        )
+        assert response["frequencyBins"] > 0
+        assert all("extent" in channel for channel in response["channels"])
+    assert len(built) == 1, built
 
 
 def test_spectrum_slice_batches_all_channels(tmp_path: Path) -> None:

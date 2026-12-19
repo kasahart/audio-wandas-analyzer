@@ -311,7 +311,7 @@ def test_the_two_commands_answer_keys_and_no_value(tmp_path: Path) -> None:
         return reply
 
     cursor = ask("cursor-answers", filePath=paths["changing"], cursorNorm=0.5, stftOptions=CURSOR_STFT, scale="linear")
-    assert [sorted(channel) for channel in cursor["channels"]] == [["channelIndex", "key", "level"]] * 2
+    assert [sorted(channel) for channel in cursor["channels"]] == [["channelIndex", "extent", "key", "level"]] * 2
     # An uncalibrated recording's levels are in dBFS.
     assert cursor["channels"][0]["level"]["label"] == "dBFS"
     assert _line(cursor["channels"][0]["key"]).x_scale == "linear"
