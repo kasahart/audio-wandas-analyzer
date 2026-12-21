@@ -50,8 +50,7 @@ export function createBandAudio(
     revoke: (url: string) => void,
 ): BandAudio {
     let count = 0;
-    // Panels share one backend, which tells requests apart by their id: this panel's ids carry a part of their own.
-    const panel = Math.random().toString(36).slice(2, 10);
+    // Panels share one backend; the host puts its panel's own prefix before this page's ids (panelController.pageClient).
     /** The last clip of each recording, by what it was asked of. */
     const kept = new Map<string, { key: string; clip: Promise<BandClip> }>();
     const waiting = new Map<string, { resolve: (clip: BandClip) => void; reject: (error: Error) => void }>();
@@ -64,7 +63,7 @@ export function createBandAudio(
             const before = kept.get(ask.filePath);
             if (before?.key === key) return before.clip;
             forget(before);
-            const requestId = `${PREFIX}-${panel}-${++count}`;
+            const requestId = `${PREFIX}-${++count}`;
             const clip = new Promise<BandClip>((resolve, reject) => waiting.set(requestId, { resolve, reject }));
             // A failed clip is not kept: the next press asks again.
             clip.catch(() => { if (kept.get(ask.filePath)?.clip === clip) kept.delete(ask.filePath); });

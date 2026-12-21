@@ -26,8 +26,16 @@ export interface DirectorySelectionState {
     cachedUnderByFilePath?: Map<string, string>;
 }
 
+/** How many panels have been opened: each names its requests apart in the one backend. */
+let panelsOpened = 0;
+
 export class PanelSession<P extends PanelPort = PanelPort> {
     readonly panel: P;
+    /**
+     * Put before every request id this panel's page made up: panels share the one backend, which tells requests apart
+     * by id, and each page counts its own from 1 (two panels both asked `read-peak-1`, issue #1059).
+     */
+    readonly requestPrefix = `panel${++panelsOpened}:`;
     directorySelection: DirectorySelectionState | null = null;
     activeResultPaths: string[] = [];
     private readonly generation = new SessionRequests();

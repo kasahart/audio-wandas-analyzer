@@ -395,3 +395,51 @@ test('a track\'s calibration button reaches the store through the panel\'s one m
     assert.deepEqual(errors, []);
     controller.dispose();
 });
+
+test('two panels asking under the same request id reach the one backend under ids of their own (#1059)', async () => {
+    // Rule: every id a page makes up goes to the shared backend under its panel's prefix (PanelSession.requestPrefix,
+    // see src/extension/panelController.ts pageClient). Fix: route a new page-given requestId through pageClient.
+    const shown: AnalysisResultWithError = { filePath: '/a.wav', fileName: 'a.wav', sampleRateHz: 16000, durationSeconds: 1, channelCount: 1,
+        sampleCount: 16000, channels: [{ label: 'ch' }] as AnalysisResultWithError['channels'], analysisRevision: 0 };
+    const receivers: Array<(message: unknown) => unknown> = [];
+    const published: Array<Record<string, unknown>> = [];
+    const newPanel = (): PanelHandle => ({
+        webview: {
+            onDidReceiveMessage: (listener) => { receivers.push(listener); return { dispose() {} }; },
+            postMessage: async (message) => { published.push(message as Record<string, unknown>); return true; },
+        },
+        onDidDispose: () => ({ dispose() {} }),
+    });
+    const factory: PanelFactory = {
+        getResults: () => [shown], updateResults() {}, replaceResult: () => undefined,
+        showResults: () => newPanel(), showDirectory: () => newPanel(), updateDirectoryResults: async () => true,
+    };
+    const asked: string[] = [];
+    const backend = {
+        requestRegionPeak: async (_sources: unknown, _contexts: unknown, requestId: string) => { asked.push(`peak ${requestId}`); return { peak: 0.5 }; },
+        requestBandAudio: async (_request: unknown, requestId: string) => { asked.push(`band ${requestId}`); throw new Error('not here'); },
+        figure: async (_command: string, _payload: unknown, requestId: string) => { asked.push(`figure ${requestId}`); return {}; },
+        calibrationFor: () => undefined,
+    } as unknown as PanelBackend;
+    const host = { showError() {}, showInformation() {}, language: () => 'en' } as unknown as PanelControllerHost;
+    const calibration = { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined };
+    const context = { extensionUri: uri('/extension'), workspaceState: { get: <T>(_key: string, fallback?: T) => fallback, update: async () => undefined } } as unknown as SpectrogramSettingsContext & { extensionUri: vscode.Uri };
+    const controller = new PanelController(context, backend, { warmup() {}, analyzeFiles: async () => [shown] }, {} as ExportFlows, calibration, pythonEnvironment, factory, host);
+    await controller.analyzeFiles(['/a.wav']);
+    await controller.analyzeFiles(['/a.wav']);
+    assert.equal(receivers.length, 2, 'two panels');
+    for (const receive of receivers) {
+        await receive({ type: 'request-region-peak', requestId: 'read-peak-1', sources: [{ filePath: '/a.wav', channels: [0], startNorm: 0, endNorm: 1 }] });
+        await receive({ type: 'request-band-audio', requestId: 'band-audio-1', filePath: '/a.wav', startNorm: 0, endNorm: 1, lowHz: 100, highHz: 200 });
+        await receive({ type: 'figure-request', requestId: 'figure-1', command: 'figure-release', payload: { figureId: 'f' } });
+    }
+    for (let i = 0; i < 50 && published.filter(message => /result|error/u.test(String(message['type']))).length < 6; i++) await tick();
+    for (const kind of ['peak', 'band', 'figure']) {
+        const ids = asked.filter(line => line.startsWith(`${kind} `));
+        assert.equal(ids.length, 2, `${kind}: one ask per panel (${asked.join(', ')})`);
+        assert.notEqual(ids[0], ids[1], `${kind}: the two panels' asks must not share an id in the backend`);
+    }
+    // Each page still gets its answer under the id it made up.
+    assert.equal(published.filter(message => message['type'] === 'region-peak-result' && message['requestId'] === 'read-peak-1').length, 2);
+    controller.dispose();
+});

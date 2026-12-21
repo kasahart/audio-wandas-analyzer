@@ -387,9 +387,16 @@ export class PendingBackendRequests<T, C extends string = string> extends Map<st
         return `${this.idPrefix}${++this.sequence}`;
     }
 
-    /** Registers `requestId`, then sends; a synchronous send failure unregisters and rejects it. */
+    /**
+     * Registers `requestId`, then sends; a synchronous send failure unregisters and rejects it. An id still waiting
+     * for its reply is refused, not replaced: the reply would answer whichever request came first (issue #1059).
+     */
     dispatch<R>(command: C, requestId: string, complete: (response: T) => R, send: () => void): Promise<R> {
         return new Promise<R>((resolve, reject) => {
+            if (this.has(requestId)) {
+                reject(new Error(`Request id ${requestId} is already waiting for its reply (${this.get(requestId)?.command})`));
+                return;
+            }
             this.set(requestId, { command, complete: response => { resolve(complete(response)); }, reject });
             try {
                 send();

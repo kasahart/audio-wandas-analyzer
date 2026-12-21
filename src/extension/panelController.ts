@@ -223,11 +223,7 @@ export async function analysedUnder(filePaths: readonly string[], stftOptions: S
     return new Map(await Promise.all(filePaths.map(async (filePath) => [filePath, JSON.stringify([stft, await version(filePath) ?? null])] as [string, string])));
 }
 
-/** How many panels have been opened: each names its figure requests apart in the one backend. */
-let panelsOpened = 0;
-
 export class PanelController implements vscode.Disposable {
-    private readonly figurePrefix = `panel${++panelsOpened}:`;
     private readonly sessions = new Map<PanelHandle, PanelSession<PanelHandle>>();
     /**
      * A sample set's opening for the page a panel was just given, until that page says it is ready: posted then, once
@@ -564,7 +560,7 @@ export class PanelController implements vscode.Disposable {
             publish: (message) => session.postMessage(message),
             saveSettings: (settings) => saveSpectrogramSettings(this.context, settings),
             stftOptions: () => loadPersistedStftOptions(this.context),
-            client: this.backend,
+            client: this.pageClient(session),
             lazyContext: (filePath) => this.displayedCalibration(session, filePath),
             releaseTrackDetail: (filePath) => { void this.backend.releaseTrackDetail(filePath); },
             activeFilePaths: () => session.getActiveFilePaths(),
@@ -636,8 +632,8 @@ export class PanelController implements vscode.Disposable {
                 },
                 // The figure service's requests as the webview's answers/ sent them; a superseded draw is cancelled (figure-cancel).
                 // Under this panel's own ids in the backend's request table, so another panel's never collide with them.
-                figure: (command, payload, requestId) => this.backend.figure(command, payload, `${this.figurePrefix}${requestId}`),
-                cancelFigure: requestIds => this.backend.abandonRequests(requestIds.map(requestId => `${this.figurePrefix}${requestId}`)),
+                figure: (command, payload, requestId) => this.backend.figure(command, payload, `${session.requestPrefix}${requestId}`),
+                cancelFigure: requestIds => this.backend.abandonRequests(requestIds.map(requestId => `${session.requestPrefix}${requestId}`)),
                 recipe: () => this.entryRecipe(),
                 readHead: async (filePath, length) => {
                     this.assertListed(session, filePath);
@@ -654,6 +650,20 @@ export class PanelController implements vscode.Disposable {
                 read: (key) => (this.folderStore && isFolderKey(key) ? this.folderStore.read(key) : this.context.workspaceState.get(key)),
                 write: (key, value) => (this.folderStore && isFolderKey(key) ? this.folderStore.write(key, value) : this.context.workspaceState.update(key, value)),
             },
+        };
+    }
+
+    /** The backend as a panel's page asks it: every id the page made up goes under the panel's own prefix. */
+    private pageClient(session: PanelSession<PanelHandle>): ComparisonSessionPorts['client'] {
+        const own = (requestId: string): string => `${session.requestPrefix}${requestId}`;
+        const backend = this.backend;
+        return {
+            requestTrackAnswers: (filePath, payload, requestId, cancellation) => backend.requestTrackAnswers(filePath, payload, own(requestId), cancellation),
+            requestCursorAnswers: (filePath, payload, requestId, cancellation) => backend.requestCursorAnswers(filePath, payload, own(requestId), cancellation),
+            requestPairAnswers: (request, contexts, requestId) => backend.requestPairAnswers(request, contexts, own(requestId)),
+            requestRegionPeak: (sources, contexts, requestId) => backend.requestRegionPeak(sources, contexts, own(requestId)),
+            requestBandAudio: (request, requestId) => backend.requestBandAudio(request, own(requestId)),
+            buildRecipe: (request) => backend.buildRecipe(request),
         };
     }
 
