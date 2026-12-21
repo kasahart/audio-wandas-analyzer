@@ -37,7 +37,7 @@ import type { ExportDropReason, FigureRequests, FrequencyScaleChoice } from '../
 import { keysChange, unusableKeys } from '../answers/figureKeys';
 import type { FigureDrawResult, FigureExportResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
 import { isTextEntryTarget, keyRouterFor } from '../shell/keyRouter';
-import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrencyText, secondsText, signedText, spacingDecimals, tableValueText } from '../shell/numberText';
+import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../shell/numberText';
 import { zoomKeyAction } from '../shell/zoomKeys';
 import { installRangePopover, openAxisPart, type RangePopover, type RangePopoverStrings } from '../shell/rangePopover';
 import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, type ValueScale } from './axisScale';
@@ -419,6 +419,8 @@ export interface FigureInspection {
     whole: [number, number] | null;
     /** The box being dragged (canvas CSS px), while one is. */
     box: { left: number; top: number; width: number; height: number } | null;
+    /** What a stretch being picked reads as it is dragged (its ends across, and up where a band is boxed); none otherwise. */
+    boxLabel: string | null;
     lanes: Array<{
         id: string;
         frame: { left: number; top: number; width: number; height: number };
@@ -721,7 +723,7 @@ export function createFigure(options: FigureOptions): Figure {
     let pointer: { x: number; y: number } | null = null;
     let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean; armed?: boolean } | null = null;
     /** `band`: an Alt+drag boxing an image lane (a stretch across and up picked, FigureRange.y), drawn unlike a zoom's box. */
-    let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number }; band?: boolean } | null = null;
+    let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number }; band?: boolean; label?: string } | null = null;
     const popover: RangePopover = installRangePopover(doc, {
         rootId: `${requests.figureId}-range-popover`, badgeId: `${requests.figureId}-range-axis-badge`, idPrefix: `${requests.figureId}-range`, strings: words.range,
         position: (clientX, clientY, width, height, viewportWidth, viewportHeight) => ({ left: Math.max(4, Math.min(clientX, viewportWidth - width - 4)), top: Math.max(4, Math.min(clientY, viewportHeight - height - 4)) }),
@@ -1119,6 +1121,7 @@ export function createFigure(options: FigureOptions): Figure {
             figureId: requests.figureId, generation, pictureId: current()?.pictureId ?? null, waiting, mapped: waiting && mapped && lanes.length > 0, held: held(), failure,
             readout: readoutText(), headline: headlineText(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
             box: box ? { left: Math.min(box.from.x, box.to.x), top: Math.min(box.from.y, box.to.y), width: Math.abs(box.to.x - box.from.x), height: Math.abs(box.to.y - box.from.y) } : null,
+            boxLabel: box?.label ?? null,
             lanes: lanes.map(lane => {
                 const order = drawOrder(lane.lane.lines, mark?.lane === lane.id ? mark.line : null);
                 return {
@@ -1412,6 +1415,25 @@ export function createFigure(options: FigureOptions): Figure {
         layers.byRead.set(read, kept);
         // (A line read each, and none: a few at most; the oldest goes first.)
         while (layers.byRead.size > 4) layers.byRead.delete(layers.byRead.keys().next().value as string);
+    };
+    /** The stretch's ends as dragged, on a dark plate above the box (inside it where the lane's top is too near), kept in the lane. */
+    const paintPickedLabel = (ctx: CanvasRenderingContext2D, text: string, laneId: string, left: number, top: number, width: number): void => {
+        const frame = laneViews().find(item => item.id === laneId)?.frame;
+        if (!frame) return;
+        ctx.save();
+        ctx.font = '11px sans-serif';
+        ctx.setLineDash([]);
+        const textWidth = Math.min(ctx.measureText(text).width, frame.width - 8);
+        const plateHeight = 16;
+        const x = Math.max(frame.left + 2, Math.min(left + width / 2 - textWidth / 2 - 4, frame.left + frame.width - textWidth - 10));
+        const y = top - plateHeight - 2 >= frame.top ? top - plateHeight - 2 : top + 2;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.fillRect(x, y, textWidth + 8, plateHeight);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x + 4, y + plateHeight / 2 + 0.5, textWidth);
+        ctx.restore();
     };
     const paint = (): void => {
         if (disposed) return;
@@ -1761,6 +1783,7 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.setLineDash([4, 3]);
                 ctx.strokeRect(left, top, width, height);
                 ctx.restore();
+                if (box.label) paintPickedLabel(ctx, box.label, box.lane, left, top, width);
             } else {
                 ctx.strokeStyle = '#4a90d9';
                 ctx.strokeRect(left, top, width, height);
@@ -1934,6 +1957,27 @@ export function createFigure(options: FigureOptions): Figure {
 
     /** Where the pointer was last, on the page: a scroll moves another place, or another plot, under it. */
     let lastClient: { clientX: number; clientY: number } | null = null;
+    /**
+     * What a stretch picked so far reads (#1066 follow-up): its ends across, and on an image lane its ends up where
+     * the box picks a band (as the release takes it: taller than RANGE_UP_MIN_PX, short of the whole height). Written
+     * by the box as it is dragged, so the band aimed at is seen before the button is let go.
+     */
+    const pickedText = (lane: LaneView, from: { x: number; y: number }, to: { x: number; y: number }, up: boolean): string => {
+        const fx = (x: number): number => Math.max(0, Math.min(1, (x - lane.frame.left) / lane.frame.width));
+        const fy = (y: number): number => Math.max(0, Math.min(1, 1 - (y - lane.frame.top) / lane.frame.height));
+        const [x0, x1] = [Math.min(fx(from.x), fx(to.x)), Math.max(fx(from.x), fx(to.x))];
+        const a = lane.x.at(x0), b = lane.x.at(x1);
+        const picture = lane.lane;
+        const acrossSpan = picture.kind === 'image'
+            ? (picture.axis.x === 'date' ? `${dateText(a)}–${dateText(b)}` : secondsSpanText(a, b))
+            : `${acrossText(picture, a, undefined)}–${acrossText(picture, b, undefined)}`;
+        if (!up || picture.kind !== 'image') return acrossSpan;
+        const [y0, y1] = [Math.min(fy(from.y), fy(to.y)), Math.max(fy(from.y), fy(to.y))];
+        if (!((y1 - y0) * lane.frame.height > RANGE_UP_MIN_PX && !(y0 < RANGE_UP_EDGE && y1 > 1 - RANGE_UP_EDGE))) return acrossSpan;
+        const rows = picture.axis.y;
+        const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, undefined) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y));
+        return `${acrossSpan} · ${rowText(lane.up.at(y0))}–${rowText(lane.up.at(y1))}`;
+    };
     const onMove = (event: MouseEvent): void => {
         if (disposed) return;
         lastClient = { clientX: event.clientX, clientY: event.clientY };
@@ -1955,7 +1999,7 @@ export function createFigure(options: FigureOptions): Figure {
                     if (listener({ lane: lane.id, from: lane.x.at(Math.max(0, Math.min(1, (press.x - lane.frame.left) / lane.frame.width))), to }) === false) press.acrossOnly = true;
                 }
                 // On an image lane the box's height is picked too (FigureRange.y): it is drawn while dragged.
-                if (lane.lane.image && !press.acrossOnly) { box = { lane: lane.id, from: { x: press.x, y: press.y }, to: at, band: true }; paint(); }
+                if (lane.lane.image && !press.acrossOnly) { box = { lane: lane.id, from: { x: press.x, y: press.y }, to: at, band: true, label: pickedText(lane, { x: press.x, y: press.y }, at, true) }; paint(); }
                 return;
             }
             if (press.isDrag) {
@@ -1969,6 +2013,7 @@ export function createFigure(options: FigureOptions): Figure {
                 box = picking && !press.lane.lane.image
                     ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, band: true }
                     : { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at, ...(picking ? { band: true } : {}) };
+                if (picking) box.label = pickedText(press.lane, { x: press.x, y: press.y }, at, !press.acrossOnly);
                 paint();
                 // Nothing is read while dragging (R7); the screen is told the place across under the pointer, the box's edge.
                 const lane = press.lane;

@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: while a drag picks what ▶ plays, the box writes what it picks: on a spectrogram the time span and the band's ends ("0.90–1.80 s · 2.417 kHz–3.333 kHz"), on the cursor spectrum the frequency span, so the band aimed at is seen before letting go (#1070).
 - Tracks: **Pick what to hear** (範囲を選んで聴く) in the toolbar: press it, then box an area on a spectrogram (or drag across the spectrum) without Alt to pick what ▶ plays; picking, Esc or the button again ends it. A drag that picks a band is shaded while dragging, and the ▶ and spectrum hints say how (#1066).
 - Tracks: the band ▶ plays through is drawn on every track's spectrogram, a dashed line across at each edge (#1066).
 - Tracks: **Alt+drag a box on a track's spectrogram** to pick the loop (its width) and the band ▶ plays through (its height) at once; a box from top to bottom picks the loop only. The box is drawn while dragging, and nothing plays until ▶ (#1066).
