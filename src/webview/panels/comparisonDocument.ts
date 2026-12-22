@@ -273,7 +273,7 @@ export function renderComparisonStyles(): string {
         .entry-screen .entry-trend-far td button, .entry-screen .entry-trend-far td button:hover:not(:disabled):not([aria-pressed="true"]) { min-height: 0; padding: 0; border: 0; font: inherit; background: transparent; }
         .entry-trend-far p { margin: 0 0 2px; color: var(--muted); }
         .entry-trend-diff-title { margin: 4px 0 0; font-size: 11px; }
-        .entry-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        .entry-main { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
         .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
@@ -425,8 +425,10 @@ export function renderComparisonStyles(): string {
         .entry-col-info { color: var(--muted); white-space: nowrap; }
         .entry-table col.entry-col-value-w { width: 11.5em; }
         .entry-table col.entry-col-reason-w { width: 7em; }
-        /* Beside the tracks the table is for finding a file: the value column shows maximized (⤢). */
-        .entry-screen:not(.is-max) .entry-table :is(col.entry-col-value-w, .entry-col-value, col.entry-col-info-w, .entry-col-info) { display: none; }
+        /* Beside the tracks the table is for finding a file: its name and the value picked (a CSV's score); the file's own numbers show maximized (⤢). */
+        .entry-screen:not(.is-max) .entry-table :is(col.entry-col-info-w, .entry-col-info) { display: none; }
+        .entry-screen:not(.is-max) .entry-table col.entry-col-value-w { width: 7em; }
+        .entry-screen:not(.is-max) th.entry-num .entry-th-label { -webkit-line-clamp: 1; word-break: break-all; }
         .entry-screen:not(.is-max) .entry-table col.entry-col-group-w { width: 6em; }
         /* A row's height and the head's are set before any value arrives and never change (#781, ENTRY_ROW_HEIGHT and
            ENTRY_HEAD_LINES in entryTableHtml.ts): nothing in a row is taller than it, so the rows under the pointer stay put. */
@@ -439,6 +441,8 @@ export function renderComparisonStyles(): string {
         .entry-th { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
         th.entry-num .entry-th { justify-content: flex-end; width: 100%; }
         .entry-th-label { overflow: hidden; text-overflow: ellipsis; }
+        .entry-screen .entry-table button.entry-th-label { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; line-height: inherit; cursor: pointer; }
+        .entry-screen .entry-table button.entry-th-label:hover { text-decoration: underline; }
         /* The value's name and unit wrap between words rather than being cut: "A特性" stays whole; only a word wider than the column breaks, at its edge.
            It has the head's ENTRY_HEAD_LINES lines; a longer name is clamped there, and its hint is the whole name. */
         .entry-table th.entry-num { white-space: normal; }
@@ -461,8 +465,19 @@ export function renderComparisonStyles(): string {
         .entry-nm-head { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; }
         .entry-nm-tail { flex: none; }
         .entry-nm-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-        .entry-rowtools { display: inline-flex; gap: 1px; flex: none; }
+        /* The tools follow the name; 除外 stands apart at the cell's right end, so a press meant for the row does not take it out. */
+        .entry-rowtools { display: inline-flex; gap: 1px; flex: 1 0 auto; }
+        .entry-rbtn-exclude { margin-left: auto; }
+        .entry-undo { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; width: fit-content; max-width: calc(100% - 16px); margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+        .entry-undo[hidden] { display: none; }
+        .entry-undo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .entry-undo > button { flex: none; }
         .entry-screen .entry-rbtn { min-width: 20px; min-height: 0; height: 20px; padding: 0 3px; border-color: transparent; font-family: var(--font-mono); font-size: 11px; line-height: 1; }
+        .entry-screen .entry-rbtn-exclude { font-family: var(--font-ui); }
+        /* Beside the tracks the tools stand close, so the name of the row under the mouse can still be read. */
+        .entry-screen:not(.is-max) .entry-rowtools { gap: 0; }
+        .entry-screen:not(.is-max) .entry-rbtn { min-width: 18px; padding: 0 1px; }
+        .entry-screen:not(.is-max) .entry-rowtools .entry-rbtn-exclude { padding: 0 3px; }
         .entry-screen .entry-rbtn:hover { border-color: var(--line); }
         .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { visibility: hidden; }
         /* In the side panel a row's hidden tools take no room, so its name has it. */

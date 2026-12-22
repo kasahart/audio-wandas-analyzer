@@ -92,7 +92,7 @@ test('the table shows each file\'s own information from its header (length, samp
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
     // Ordered by length, the longest first.
     await filterBy(page, 'duration');
-    await page.locator('[data-action="entry-fsort"][data-descending="true"]').click();
+    await page.locator('[data-entry-fpop] [data-action="entry-fsort"][data-descending="true"]').click();
     await expect.poll(async () => (await info(0))[0]).toBe('22.0');
     const lengths = await rows(page).evaluateAll(items => items.map(row => Number(row.querySelector('.entry-col-info')?.textContent)));
     expect(lengths).toEqual([...lengths].sort((a, b) => b - a));
@@ -269,11 +269,40 @@ test('a column not on screen filters through ＋, a name search keeps 1500rpm, �
     await page.locator('[data-entry-fvalue="OK"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
     await filterBy(page, 'csv:score');
-    await page.locator('[data-action="entry-fsort"][data-descending="true"]').click();
+    await page.locator('[data-entry-fpop] [data-action="entry-fsort"][data-descending="true"]').click();
     const scores = (await page.locator('[data-entry-rows] .entry-col-value').allTextContents()).map(Number);
     expect(scores.length).toBeGreaterThan(0);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
     await expect(page.locator('[data-entry-rows] .entry-col-group')).not.toContainText(['OK']);
+});
+
+test('beside the tracks the table shows the score picked, a press on its name sorts by it, and 除外 stands away from the file name', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!, { language: 'ja' });
+    await pickCsv(page, 'scores.csv', scoredCsv(scanned!));
+    await page.locator('[data-action="entry-value"]').selectOption('csv:score');
+    await page.locator('[data-entry-table]').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
+    const cells = page.locator('[data-entry-rows] .entry-col-value');
+    await expect(cells.first(), 'Rule: the value picked is in the side panel\'s table too. Fix: comparisonDocument.ts .entry-col-value').toBeVisible();
+    const scores = async (): Promise<number[]> => (await cells.allTextContents()).map(Number);
+    const name = page.locator('[data-entry-head] th.entry-col-value .entry-th-label');
+    await name.click();
+    await expect(page.locator('[data-entry-head] th.entry-col-value')).toHaveAttribute('aria-sort', 'descending');
+    expect(await scores(), 'the highest score first').toEqual([...await scores()].sort((a, b) => b - a));
+    // The head is written again: the focus stays on the name, so Enter turns the order.
+    await expect(name).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-entry-head] th.entry-col-value')).toHaveAttribute('aria-sort', 'ascending');
+    expect(await scores()).toEqual([...await scores()].sort((a, b) => a - b));
+    const row = rows(page).nth(1);
+    await row.hover();
+    const cell = (await row.locator('.entry-name').boundingBox())!;
+    const exclude = (await row.locator('[data-action="entry-row-exclude"]').boundingBox())!;
+    const shown = (await row.locator('.entry-nm').boundingBox())!;
+    expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: comparisonDocument.ts .entry-rowtools').toBeGreaterThan(50);
+    expect(cell.x + cell.width - (exclude.x + exclude.width), 'Rule: 除外 stands at the right end of the name cell. Fix: comparisonDocument.ts .entry-rbtn-exclude').toBeLessThan(12);
 });
 
 test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back (I6, I7)', async ({ page }) => {
@@ -311,6 +340,15 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     await out.hover();
     await out.locator('[data-action="entry-row-exclude"]').click();
     await expect(page.locator('[data-action="entry-view-excluded"]')).toHaveText(STR.dsExcluded.replace('{n}', '1'));
+    expect((await snapshot(page))?.visibleKeys).not.toContain(outKey);
+    // Undone where it happened; the way back through 除外 stays for later.
+    await expect(page.locator('[data-entry-undo]')).toContainText(outKey.split('/').pop()!.replace(/#(ch\d+)$/, ' $1'));
+    await page.locator('[data-action="entry-undo-exclude"]').click();
+    await expect(page.locator('[data-entry-undo]')).toBeHidden();
+    expect((await snapshot(page))?.visibleKeys).toContain(outKey);
+    expect((await snapshot(page))?.excluded).toEqual([]);
+    await rows(page).nth(3).hover();
+    await rows(page).nth(3).locator('[data-action="entry-row-exclude"]').click();
     expect((await snapshot(page))?.visibleKeys).not.toContain(outKey);
     await page.locator('[data-action="entry-view-excluded"]').click();
     await expect(rows(page)).toHaveCount(1);
