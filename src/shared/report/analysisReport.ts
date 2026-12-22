@@ -39,7 +39,7 @@ function pythonString(value: string): string {
     return JSON.stringify(value);
 }
 
-const CLIPPING_WORDS = { none: 'No', possible: 'Possible', clipped: 'Yes', over: 'No (goes over 1)' } as const;
+const CLIPPING_WORDS = { none: 'No', possible: 'Possible', clipped: 'Yes', over: 'Over 1' } as const;
 
 export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: ReportLoopRegion | undefined, generatedAt: Date): string {
     const now = generatedAt.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';

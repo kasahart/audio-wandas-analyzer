@@ -43,7 +43,8 @@ def absolute_peak(samples: np.ndarray) -> float:
     return float(np.max(np.abs(finite))) + 0.0 if finite.size else 0.0
 
 
-#: "over": the file (float) holds values beyond 1, so nothing is cut in it, though 16-bit or playback would cut them.
+#: "over": the file (float) holds values beyond 1, so 1 is no ceiling there. Its samples at full scale are not counted
+#: as clipping: a loud unclipped recording passes through full scale on its way over, often 3 times or more.
 Clipping = Literal["none", "possible", "clipped", "over"]
 
 
