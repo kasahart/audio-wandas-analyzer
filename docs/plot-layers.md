@@ -162,7 +162,7 @@ the steps in this order; each test named fails until its step is done, and its m
    is checked to be float64.
 
 The tests that ask: `test_stage_view.py` › `test_every_wandas_frame_is_drawn` (a wandas Frame class not in
-`STAGE_FRAME_TYPES`), `test_operation_catalog.py` › `test_the_generated_typescript_is_current` (the catalogue not
+`STAGE_FRAME_TYPES`), `test_operation_catalog.py` › `test_the_probe_of_every_operation` (the catalogue not
 regenerated), `src/test/stageViewKinds.test.ts` (a kind a step can give that the fixture does not hold), and
 `test_frame_reading.py` (an array of its reading not in float64).
 

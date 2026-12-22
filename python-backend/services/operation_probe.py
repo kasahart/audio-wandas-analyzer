@@ -111,11 +111,16 @@ CRASHES = "crashes on a metric's series"
 UNDRAWN = "no picture of a metric's series"
 
 
+#: How long the example recordings are [s]. The psychoacoustic metrics take most of the probe's time, in proportion
+#: to this: 2 s gave the same verdict, output, picture and flatness for every run and took nearly twice as long (#914).
+RECORDING_SECONDS = 1
+
+
 def _recordings() -> dict[str, wd.ChannelFrame]:
     rng = np.random.default_rng(7)
 
     def tones(rate: int, channels: int) -> np.ndarray:
-        t = np.arange(rate * 2) / rate
+        t = np.arange(rate * RECORDING_SECONDS) / rate
         rows = [
             0.3 * np.sin(2 * np.pi * (440 * (k + 1)) * t) + 0.02 * rng.standard_normal(t.size) for k in range(channels)
         ]
