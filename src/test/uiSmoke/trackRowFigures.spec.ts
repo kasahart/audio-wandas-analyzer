@@ -250,8 +250,13 @@ test('「範囲を選んで聴く」 armed, a plain box on a row\'s spectrogram 
     await drawnRow(page);
     const button = page.locator('[data-action="listen-pick"]');
     const at = (across: number, up: number) => pointOnLane(page, ROW, 'spectrogram', across, up);
+    const tip = page.locator('#listen-pick-tip');
+    await expect(tip).toBeHidden();
     await button.click();
     const from = await at(0.25, 0.25), to = await at(0.5, 0.75);
+    await page.mouse.move(from.x, from.y);
+    await expect(tip, 'what to do stays in sight while the pointer moves').toBeVisible();
+    expect(await tip.evaluate(element => element.scrollWidth <= element.clientWidth), 'the tip is whole, not cut').toBe(true);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 4 });
@@ -260,6 +265,7 @@ test('「範囲を選んで聴く」 armed, a plain box on a row\'s spectrogram 
     await expect.poll(() => loopText(page)).toMatch(/0:00\.50 – 0:01\.00/);
     await expect(page.locator('#spectrum-listen')).toBeVisible();
     await expect(button, 'picking ends 範囲を選んで聴く').toHaveAttribute('aria-pressed', 'false');
+    await expect(tip).toBeHidden();
     expect(await stop()).toEqual([]);
 });
 

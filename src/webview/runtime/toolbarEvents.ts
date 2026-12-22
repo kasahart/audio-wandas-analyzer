@@ -26,6 +26,15 @@ export function attachToolbarActions(container: HTMLElement | null, handlers: To
     });
 }
 
+/** A menu whose button is near the window's right edge opens leftwards as far as its items need to be whole. */
+function keepInWindow(menu: HTMLElement): void {
+    const popover = menu.querySelector<HTMLElement>('.tb-menu-popover');
+    if (!popover) return;
+    popover.style.left = '';
+    const over = popover.getBoundingClientRect().right - (menu.ownerDocument.documentElement.clientWidth - 8);
+    if (over > 0) popover.style.left = `${-over}px`;
+}
+
 /** Returns the disposer of its key context (keyRouter's clean-up promise), for an owner that tears the toolbar down. */
 export function attachExclusiveMenus(toolbar: HTMLElement | null): () => void {
     if (!toolbar) {
@@ -41,6 +50,7 @@ export function attachExclusiveMenus(toolbar: HTMLElement | null): () => void {
                     otherMenu.open = false;
                 }
             });
+            keepInWindow(menu);
         });
     });
     // A menu closes once one of its items is used, on a press outside it, and on Esc.
