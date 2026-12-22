@@ -12,6 +12,7 @@ from services.analysis_engine import file_content_id, file_version, source_dtype
 from services.calibration_profile import ResolvedChannelCalibration, resolve_calibration_profile, source_channel_peaks
 from services.summary_index import (
     BAND_CENTRE_LIMIT,
+    BAND_LEVEL_TOLERANCE_DB,
     DEFAULT_DEFINITION,
     LEVEL_TOLERANCE_DB,
     SummaryIndex,
@@ -264,7 +265,35 @@ def test_levels_from_a_row_are_the_levels_wandas_computes_from_the_calibrated_re
     for weighting, expected in leq.items():
         assert abs(made["leq"][weighting] - expected) <= LEVEL_TOLERANCE_DB, weighting
     assert len(made["bands"][0]["db"]) == len(bands)
-    assert max(abs(a - b) for a, b in zip(made["bands"][0]["db"], bands, strict=True)) <= LEVEL_TOLERANCE_DB
+    assert max(abs(a - b) for a, b in zip(made["bands"][0]["db"], bands, strict=True)) <= BAND_LEVEL_TOLERANCE_DB
+
+
+@pytest.mark.parametrize(
+    ("calibration", "expected"),
+    [
+        # A full-scale sine's RMS is 1/sqrt(2): 20 log10(1/sqrt(2)) = -10 log10(2).
+        (None, -3.010299956639812),
+        # 20 Pa at full scale re 20 uPa is 120 dB more.
+        ((20.0, "Pa", 2e-5), 116.98970004336019),
+        # A factor of 1e6 or 1e-6 with a reference of 1 is 120 dB more or less.
+        ((1e6, "V", 1.0), 116.98970004336019),
+        ((1e-6, "V", 1.0), -123.01029995663981),
+    ],
+)
+def test_levels_of_a_full_scale_sine_are_the_hand_derived_ones(
+    tmp_path: Path, calibration: tuple[float, str, float] | None, expected: float
+) -> None:
+    summary = summarize(_write(tmp_path / "a.wav"), 0, DEFAULT_DEFINITION)
+    rms = 0.5**0.5
+    summary["rms"] = {"A": rms, "Z": rms}
+    summary["bands"] = [{"n": 3, "freqs": [1000.0], "rms": [rms]}]
+
+    made = levels(summary, None if calibration is None else _calibration(*calibration))
+
+    # No sound is read here, so only float64 rounding is allowed for.
+    assert [made["leq"]["A"], made["leq"]["Z"], *made["bands"][0]["db"]] == pytest.approx(
+        [expected] * 3, rel=0, abs=1e-9
+    )
 
 
 @pytest.mark.parametrize("factor", [None, 20.0])
