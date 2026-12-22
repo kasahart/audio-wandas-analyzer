@@ -9,8 +9,10 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from services import analysis_engine
 from services.analysis_engine import AnalysisEngine
 from services.backend_errors import InputError
+from services.calibration_survey import survey_calibration_source
 
 
 def _write_tone(path: Path, seconds: float = 0.25, rate: int = 16000) -> Path:
@@ -223,3 +225,56 @@ def test_a_rows_answers_read_their_stft_from_the_version_they_checked_a_file_wri
     command = {"cmd": "track-answers", "requestId": "r", "filePath": str(wav), "sourceVersion": version}
     with pytest.raises(StaleSourceError):
         dispatch(validate_request(command), service)
+
+
+def _replace_while_hashing(monkeypatch: pytest.MonkeyPatch, path: Path, recordings: list[np.ndarray]) -> list[str]:
+    """Each hash of ``path`` first finds it replaced by the next recording, as a recorder writing over it would."""
+    taken: list[str] = []
+    real = analysis_engine.file_content_id
+
+    def replaced(hashed: Path) -> str:
+        if recordings:
+            fresh = hashed.with_name("fresh.wav")
+            sf.write(fresh, recordings.pop(0), 8000, subtype="FLOAT")
+            fresh.replace(hashed)
+        taken.append(real(hashed))
+        return taken[-1]
+
+    monkeypatch.setattr(analysis_engine, "file_content_id", replaced)
+    return taken
+
+
+@pytest.mark.parametrize("reader", ["track", "survey"])
+def test_the_samples_read_and_the_content_id_are_of_one_version_of_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reader: str
+) -> None:
+    # Rule: a calibration is entered for the content id, so the id must name the bytes the samples came from (#958,
+    # see services/analysis_engine.py read_with_content_id). Fix: read and hash a file through read_with_content_id.
+    path = tmp_path / "take.wav"
+    sf.write(path, np.full(800, 0.1), 8000, subtype="FLOAT")
+    new = np.full(800, 0.5)
+    taken = _replace_while_hashing(monkeypatch, path, [new])
+
+    if reader == "track":
+        cached = AnalysisEngine().get_file(path)
+        peak, content_id = cached.source_peaks[0], cached.content_id
+        assert cached.identity == analysis_engine.file_version(path.stat())
+    else:
+        survey = survey_calibration_source(str(path))
+        channels = survey["channels"]
+        assert isinstance(channels, list)
+        peak, content_id = channels[0]["peak"], survey["contentId"]
+
+    assert peak == pytest.approx(0.5), "the samples are the old file's while the id names the new one"
+    assert content_id == taken[-1]
+
+
+def test_a_file_that_keeps_changing_while_it_is_read_is_an_input_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "take.wav"
+    sf.write(path, np.full(800, 0.1), 8000, subtype="FLOAT")
+    changes = [np.full(800, 0.1 + 0.1 * n) for n in range(analysis_engine.READ_ATTEMPTS)]
+    _replace_while_hashing(monkeypatch, path, changes)
+    with pytest.raises(InputError, match="kept changing while it was read"):
+        AnalysisEngine().get_file(path)

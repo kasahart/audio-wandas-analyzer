@@ -5,10 +5,11 @@ import json
 import os
 import threading
 from collections import OrderedDict
-from collections.abc import Hashable, Iterator
+from collections.abc import Callable, Hashable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypeVar
 
 import numpy as np
 import soundfile as sf
@@ -116,6 +117,32 @@ def file_content_id(path: Path) -> str:
     return f"sha256:{digest.hexdigest()}"
 
 
+_Read = TypeVar("_Read")
+#: How many times a file that changes while it is read is read again before the read fails.
+READ_ATTEMPTS = 3
+
+
+def read_with_content_id(path: Path, read: Callable[[Path], _Read]) -> tuple[_Read, str, tuple[int, int, int, int]]:
+    """``read(path)``, the content id of the bytes it read and their ``file_version``, all of one version of the file.
+
+    The file is read and hashed separately, so it is stat-ed before and after both: a file replaced or rewritten in
+    between is read again (``READ_ATTEMPTS`` times at most, then an ``UnreadableFileError``). Otherwise a calibration
+    confirmed for the new bytes could be applied to the old samples (issue #958). ``read`` must take the samples it
+    needs before it returns (``cache()``, the peaks): a lazy frame reads the file later, unchecked. A rewrite that
+    keeps size, both times to the nanosecond and the inode is not seen (``file_version``'s own limit).
+
+    Hashing opens the file a second time. It costs about a quarter of the read (a 30 min, 48 kHz stereo WAV of
+    346 MB: read 1.4 s, hash 0.3 s, the file already in the system's cache), so it is left as it is.
+    """
+    for _ in range(READ_ATTEMPTS):
+        version = file_version(path.stat())
+        value = read(path)
+        content_id = file_content_id(path)
+        if file_version(path.stat()) == version:
+            return value, content_id, version
+    raise UnreadableFileError(f"{path.name} kept changing while it was read; read it again once it is written")
+
+
 @dataclass(slots=True)
 class CachedAnalysis:
     path: Path
@@ -205,14 +232,18 @@ class AnalysisEngine:
                 if cached is not None and cached.identity == identity:
                     self._files.move_to_end(path)
                     return cached
-            try:
-                if path.suffix.lower() == WDF_SUFFIX:
-                    frame = load_wdf(path).cache()
+
+            def read(source: Path) -> tuple[wd.ChannelFrame, np.dtype]:
+                if source.suffix.lower() == WDF_SUFFIX:
                     # Counted at float64, the widest a .wdf holds its samples in: the cache never undercounts it.
-                    dtype = FLOAT64
-                else:
-                    dtype = source_dtype(path)
-                    frame = wd.read(path, dtype=dtype).cache()
+                    return load_wdf(source).cache(), FLOAT64
+                dtype = source_dtype(source)
+                return wd.read(source, dtype=dtype).cache(), dtype
+
+            try:
+                # The samples and the content id are of one version of the file, and that version is the identity
+                # the read is cached under (taken again: the file may have changed since the cache was looked at).
+                (frame, dtype), content_id, identity = read_with_content_id(path, read)
             except UnreadableFileError:
                 # load_wdf's own words (what the file holds, the install line): said once, as they are.
                 raise
@@ -221,10 +252,6 @@ class AnalysisEngine:
             except (OSError, RuntimeError, ValueError) as error:
                 raise UnreadableFileError(f"Unable to read {path.name}: {error}") from error
             source_peaks = finite_source_channel_peaks(frame)
-            try:
-                content_id = file_content_id(path)
-            except OSError as error:
-                raise UnreadableFileError(f"Unable to read {path.name}: {error}") from error
             cached = CachedAnalysis(
                 path=path,
                 frame=frame,
