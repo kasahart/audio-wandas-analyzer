@@ -4,6 +4,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- VS Code: with two analysis panels open, or another folder opened in a panel still computing, a figure or a selection's peak no longer gets an answer meant for the other page while its own never comes (#1059).
+
 ## 0.2.0
 
 - Tracks: **listen through one frequency band**. Alt+drag across the cursor spectrum picks the band (shaded, with a line at each edge); the spectrum's header says "▶ plays only 2.5–3.1 kHz" with **✕ Whole sound**, and each track says the band under its ▶. Every ▶ (tracks, Compare's legend, the folder table) then plays the loop, or 60 s from the cursor, through that band only, made by wandas in the backend (VS Code and browser); a press on the band under a ▶ plays the whole sound again. The level is the recording's own: a narrow band sounds quieter (#1057).

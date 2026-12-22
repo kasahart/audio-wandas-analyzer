@@ -223,11 +223,7 @@ export async function analysedUnder(filePaths: readonly string[], stftOptions: S
     return new Map(await Promise.all(filePaths.map(async (filePath) => [filePath, JSON.stringify([stft, await version(filePath) ?? null])] as [string, string])));
 }
 
-/** How many panels have been opened: each names its figure requests apart in the one backend. */
-let panelsOpened = 0;
-
 export class PanelController implements vscode.Disposable {
-    private readonly figurePrefix = `panel${++panelsOpened}:`;
     private readonly sessions = new Map<PanelHandle, PanelSession<PanelHandle>>();
     /**
      * A sample set's opening for the page a panel was just given, until that page says it is ready: posted then, once
@@ -635,9 +631,9 @@ export class PanelController implements vscode.Disposable {
                     return this.backend.scan({ filePath, recipe: recipe ?? await this.entryRecipe(), stage, ...(region ? { region } : {}), ...(reference ? { reference } : {}) });
                 },
                 // The figure service's requests as the webview's answers/ sent them; a superseded draw is cancelled (figure-cancel).
-                // Under this panel's own ids in the backend's request table, so another panel's never collide with them.
-                figure: (command, payload, requestId) => this.backend.figure(command, payload, `${this.figurePrefix}${requestId}`),
-                cancelFigure: requestIds => this.backend.abandonRequests(requestIds.map(requestId => `${this.figurePrefix}${requestId}`)),
+                // Its ids are its page's own (webview/answers/requestIds.ts), so another panel's never collide with them.
+                figure: (command, payload, requestId) => this.backend.figure(command, payload, requestId),
+                cancelFigure: requestIds => this.backend.abandonRequests(requestIds),
                 recipe: () => this.entryRecipe(),
                 readHead: async (filePath, length) => {
                     this.assertListed(session, filePath);

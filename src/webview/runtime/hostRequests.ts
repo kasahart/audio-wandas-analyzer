@@ -6,6 +6,8 @@
  * is settled, for an owner that keeps what such a request brought (the step pictures, cached per spec).
  */
 
+import { pageRequestId } from '../answers/requestIds';
+
 export interface HostRequest<Meta> {
     readonly requestId: string;
     readonly slot: string;
@@ -14,12 +16,9 @@ export interface HostRequest<Meta> {
     readonly meta: Meta;
 }
 
-let requestCounter = 0;
-
-/** A request id unique in this webview: `prefix-owner-time-counter`. */
+/** A request id no other page has (pageRequestId): `prefix-owner-page-count`. */
 export function nextRequestId(prefix: string, owner: number | string): string {
-    requestCounter += 1;
-    return `${prefix}-${owner}-${Date.now()}-${requestCounter.toString(36)}`;
+    return pageRequestId(`${prefix}-${owner}`);
 }
 
 export class HostRequests<Meta = undefined> {

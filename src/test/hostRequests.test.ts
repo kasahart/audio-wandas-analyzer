@@ -33,5 +33,5 @@ test('drop and clear make answers stale; slots are independent', () => {
 test('request ids are unique and carry their prefix and owner', () => {
     const a = nextRequestId('slice', 2), b = nextRequestId('slice', 2);
     assert.notEqual(a, b);
-    assert.match(a, /^slice-2-\d+-[0-9a-z]+$/);
+    assert.match(a, /^slice-2-[0-9a-z]{8}-[0-9a-z]+$/);
 });
