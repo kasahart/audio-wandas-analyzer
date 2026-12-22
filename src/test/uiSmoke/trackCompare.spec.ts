@@ -312,7 +312,7 @@ test('the comparison shows a step\'s bands as bars, and hides the lanes\' own co
     // In the side panel the table leaves out the value column and never scrolls sideways; its ▾ sorts.
     await expect(page.locator('th[data-column="leq"]')).toBeHidden();
     await page.locator('th[data-column="name"] [data-action="entry-fhead"]').click();
-    await page.locator('[data-action="entry-fsort"][data-descending="true"]').click();
+    await page.locator('[data-entry-fpop] [data-action="entry-fsort"][data-descending="true"]').click();
     await expect(page.locator('th[data-column="name"]')).toHaveClass(/is-sorted/);
     expect(await page.locator('.entry-table-wrap').evaluate(wrap => wrap.scrollWidth - wrap.clientWidth)).toBeLessThanOrEqual(0);
     // A row's ▶ shows on the hovered row only, and shows its file as a track to play it.

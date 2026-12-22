@@ -130,6 +130,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <div class="entry-tiles-make" data-tiles-make hidden><span class="entry-tiles-make-state" data-tiles-make-state aria-live="polite"></span><button type="button" class="step-chip" data-action="entry-tiles-make"${hintAttr(strings.hintTilesMake)} hidden>${escapeHtml(strings.tilesMake)}</button><button type="button" class="step-chip" data-action="entry-tiles-make-stop" hidden>${escapeHtml(strings.tilesMakeStop)}</button></div>
             <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>
             <div class="entry-tiles" data-entry-tiles role="listbox" aria-label="${escapeHtml(strings.tilesLabel)}" tabindex="0" hidden><div class="entry-tiles-inner" data-entry-tiles-inner></div><div class="entry-tiles-empty" data-entry-tiles-empty hidden>${escapeHtml(strings.tilesEmpty)}</div></div>
+            <div class="entry-undo" data-entry-undo role="status" hidden></div>
             <div class="entry-tiles-large" data-tiles-large role="group" aria-label="${escapeHtml(strings.tilesLarge)}" hidden><div class="entry-tiles-large-head"><span class="entry-tiles-large-title">${escapeHtml(strings.tilesLarge)}</span><button type="button" class="entry-tiles-large-close" data-action="entry-tiles-large-close" aria-label="${escapeHtml(strings.tilesLargeClose)}"${hintAttr(strings.tilesLargeClose)}>×</button></div><div class="entry-tiles-large-figures" data-tiles-large-figures></div></div>
         </div>
         <aside class="entry-side">
@@ -235,8 +236,15 @@ export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings):
         const arrow = sorted ? (view.sort.descending ? ' ↓' : ' ↑') : '';
         const hint = on ? strings.dsFilterOn : strings.dsFilterHead;
         const kind = sortKey === 'value' ? 'entry-col-value ' : sortKey === 'group' ? 'entry-col-group ' : sortKey === 'name' || sortKey === 'ch' ? '' : 'entry-col-info ';
-        return `<th class="${column.numeric ? 'entry-num ' : ''}${kind}${sorted ? 'is-sorted' : ''}" data-column="${escapeHtml(column.id)}"><span class="entry-th">`
-            + `<span class="entry-th-label"${column.title ? hintAttr(column.title) : sortKey === 'value' ? hintAttr(column.label) : ''}>${escapeHtml(column.label)}${extra}${arrow}</span>`
+        // A press on the name sorts by it, another turns the order; a value starts at its highest (the scores to check first).
+        const descending = sorted ? !view.sort.descending : sortKey === 'value';
+        const labelHint = [column.title ?? (sortKey === 'value' ? column.label : ''), strings.hintSortHead].filter(Boolean).join(' / ');
+        const words = `${escapeHtml(column.label)}${extra}${arrow}`;
+        const name = view.mode === 'all'
+            ? `<button type="button" class="entry-th-label" data-action="entry-fsort" data-sort="${sortKey}" data-descending="${descending}"${hintAttr(labelHint)}>${words}</button>`
+            : `<span class="entry-th-label"${hintAttr(column.title ?? column.label)}>${words}</span>`;
+        return `<th class="${column.numeric ? 'entry-num ' : ''}${kind}${sorted ? 'is-sorted' : ''}" data-column="${escapeHtml(column.id)}"${sorted ? ` aria-sort="${view.sort.descending ? 'descending' : 'ascending'}"` : ''}><span class="entry-th">`
+            + name
             + `<button type="button" class="entry-fbtn${on ? ' is-on' : ''}" data-action="entry-fhead" data-column="${escapeHtml(column.id)}" data-sort="${sortKey}" aria-label="${escapeHtml(`${column.label} ${strings.dsFilterHead}`)}"${hintAttr(hint)}>${on ? '▼' : '▾'}</button></span></th>`;
     };
     const count = ` <span class="entry-th-count">${escapeHtml(strings.dsRows.replace('{n}', uiNumber(view.rows.length, strings.uiLocale)))}</span>`;
@@ -296,7 +304,7 @@ export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' 
     return `<button type="button" class="entry-rbtn${playing ? ' is-on' : ' is-hover'}" data-action="entry-row-play" data-key="${key}" aria-pressed="${playing}" aria-label="${escapeHtml(playHint)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button>`
         + `<button type="button" class="entry-rbtn entry-rbtn-slot${slot >= 0 ? ` is-on slot-${slot}` : ' is-hover'}" data-action="entry-row-slotmenu" data-key="${key}" aria-haspopup="menu" aria-label="${escapeHtml(strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>${slot >= 0 ? `<span class="entry-badge entry-slot-${slot}">${slot}</span>` : '0–3'}</button>`
         + `<button type="button" class="entry-rbtn${memo ? ' is-on' : ' is-hover'}" data-action="entry-row-memo" data-key="${key}" aria-label="${escapeHtml(strings.dsRowMemo)}"${hintAttr(memo ?? strings.dsRowMemo)}>✎</button>`
-        + `<button type="button" class="entry-rbtn is-hover" data-action="entry-row-exclude" data-key="${key}" aria-label="${escapeHtml(strings.dsRowExclude)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`;
+        + `<button type="button" class="entry-rbtn is-hover entry-rbtn-exclude" data-action="entry-row-exclude" data-key="${key}" aria-label="${escapeHtml(strings.dsRowExclude)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`;
 }
 
 /** The rows `first` to `last` of the view (the rest as spacers of `rowHeight`), so a table of 100,000 rows draws only what is on screen. */

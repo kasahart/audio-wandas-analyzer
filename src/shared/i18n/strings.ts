@@ -343,6 +343,11 @@ export interface UiStrings {
     dsUnreadable: string;
     hintUnreadable: string;
     dsExcluded: string;
+    /** Over the table's foot just after a row was taken out, beside its undo. */
+    dsExcludedNow: string;
+    dsUndoExclude: string;
+    /** A column's name in the table's head. */
+    hintSortHead: string;
     hintExcluded: string;
     dsReasonMissing: string;
     dsReasonAmbiguous: string;
@@ -1433,6 +1438,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsUnreadable: 'Unreadable {n}',
         hintUnreadable: 'Recordings that could not be read',
         dsExcluded: 'Excluded {n}',
+        dsExcludedNow: 'Took out {name}',
+        dsUndoExclude: 'Undo',
+        hintSortHead: 'Click: sort by this column (again: the other way round)',
         hintExcluded: 'Recordings taken out of the table; restore them here',
         dsReasonMissing: 'No recording',
         dsReasonAmbiguous: 'Ambiguous',
@@ -2450,6 +2458,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsUnreadable: '読めない {n}',
         hintUnreadable: '読めなかった録音',
         dsExcluded: '除外 {n}',
+        dsExcludedNow: '{name} を外しました',
+        dsUndoExclude: '元に戻す',
+        hintSortHead: 'クリック: この列で並べ替え（もう一度で逆順）',
         hintExcluded: '集計から外した録音。ここから戻せます',
         dsReasonMissing: '未対応',
         dsReasonAmbiguous: '曖昧',
@@ -2473,7 +2484,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsSlotPair: 'ch1 を基準、ch2 を比較1 に',
         dsRowMemo: 'メモ（M）',
         dsRowExclude: '集計から外す（「除外」から戻せます）',
-        dsRowExcludeShort: '集計から外す',
+        dsRowExcludeShort: '外す',
         dsRowRestore: '戻す',
         dsMemoPlaceholder: '気付いたこと',
         dsMemoClose: '保存して閉じる',

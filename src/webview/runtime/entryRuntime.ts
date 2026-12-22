@@ -57,6 +57,8 @@ const ROW_HEIGHT = ENTRY_ROW_HEIGHT;
 const KEEP_CSV_BYTES = 2 * 1024 ** 2;
 /** The session is saved this long after the last change, so typing or dragging saves once. */
 const SESSION_SAVE_MS = 600;
+/** How long 「元に戻す」 stays over the table's foot after a row was taken out. */
+const UNDO_SHOWN_MS = 10_000;
 
 /** What the user chose to see: the value, the grouping, the filters and order, which list, and the base group. */
 interface EntryChoices {
@@ -711,13 +713,19 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         excludedButton.hidden = excluded.size === 0 && chosen.mode !== 'excluded';
         excludedButton.textContent = strings.dsExcluded.replace('{n}', String(excluded.size));
         excludedButton.setAttribute('aria-pressed', String(chosen.mode === 'excluded'));
+        // Brought back another way, or another folder opened: nothing left to undo.
+        if (undoable?.keys.some(key => !excluded.has(key))) closeUndo();
         // Calibrate all acts on the recordings of the table itself: not on the excluded or unmatched lists.
         query<HTMLButtonElement>('[data-action="entry-calibrate-all"]').disabled = chosen.mode !== 'all';
         query('[data-entry-source]').textContent = attached.csv && attached.match ? strings.dsCsvSource.replace('{name}', attached.csv.name).replace('{matched}', String(attached.match.attributes.size)).replace('{total}', String(filePaths.length)) : strings.dsPickCsv;
         writeHtml(cols, datasetColsHtml(view));
         // The head is drawn again only when it changed; then a focus on its ☐/⊟/☑ stays there.
         const headFocused = !!document.activeElement?.closest?.('[data-action="entry-tracks-all"]') && head.contains(document.activeElement);
-        if (writeHtml(head, datasetHeadHtml(view, text)) && headFocused) focusHeadMark();
+        const sortFocused = head.contains(document.activeElement) ? document.activeElement?.closest?.('[data-action="entry-fsort"]')?.getAttribute('data-sort') : undefined;
+        if (writeHtml(head, datasetHeadHtml(view, text))) {
+            if (headFocused) focusHeadMark();
+            else if (sortFocused) head.querySelector<HTMLElement>(`[data-action="entry-fsort"][data-sort="${CSS.escape(sortFocused)}"]`)?.focus();
+        }
         renderRows(view);
         paintBase();
         screen.dataset.mode = chosen.mode;
@@ -1082,9 +1090,31 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // listed far from its tile when the rows are sorted by a value), a row in the table.
         const listed: { key: string; filePath: string }[] = inTiles ? tileRows().tiles : shownRows;
         const next = neighbourOf(listed, inTiles ? listed.findIndex(tile => tile.filePath === file) : index, gone);
+        const back = focus.key;
         for (const key of gone) excluded.add(key);
         focus.key = next;
+        offerUndo([...gone], back);
         rebuild();
+    }
+    /**
+     * What was just taken out, over the foot of the table with 「元に戻す」: a press on 除外 meant for the row is taken
+     * back where it happened. It lies over the table, so no row moves under the pointer; 「除外 n」 stays the way back later.
+     */
+    const undoBar = query<HTMLElement>('[data-entry-undo]');
+    let undoable: { keys: string[]; focus: string | null } | null = null;
+    let undoTimer: ReturnType<typeof setTimeout> | undefined;
+    function offerUndo(keys: string[], focusBack: string | null): void {
+        clearTimeout(undoTimer);
+        undoable = { keys, focus: focusBack };
+        undoBar.innerHTML = `<span class="entry-undo-text">${escapeHtml(strings.dsExcludedNow.replace('{name}', () => byKey.get(keys[0])?.name ?? ''))}</span>`
+            + `<button type="button" data-action="entry-undo-exclude">${escapeHtml(strings.dsUndoExclude)}</button>`;
+        undoBar.hidden = false;
+        undoTimer = setTimeout(closeUndo, UNDO_SHOWN_MS);
+    }
+    function closeUndo(): void {
+        clearTimeout(undoTimer);
+        undoable = null;
+        undoBar.hidden = true;
     }
     function moveFocus(step: number): void {
         if (!shownRows.length) return;
@@ -1362,8 +1392,18 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // beside is picked. In the table it takes its own row and leaves the picked row alone.
         'entry-row-exclude': withKey(key => {
             if (deps.tileColumns?.() != null) { focus.key = key; excludeFocused(); return; }
-            excluded.add(key); rebuild();
+            excluded.add(key); offerUndo([key], focus.key); rebuild();
         }),
+        'entry-undo-exclude': () => {
+            if (!undoable) return;
+            for (const key of undoable.keys) excluded.delete(key);
+            focus.key = undoable.focus;
+            closeUndo();
+            if (!excluded.size) chosen.mode = 'all';
+            rebuild();
+            // The button pressed is gone: the keys go on from the table (or the tiles).
+            query<HTMLElement>(deps.tileColumns?.() != null ? '[data-entry-tiles]' : '[data-entry-table]').focus();
+        },
         // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
         'entry-row-restore': withKey(key => {
             const file = deps.tileColumns?.() != null ? byKey.get(key)?.filePath : undefined;
