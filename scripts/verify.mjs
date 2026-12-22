@@ -59,7 +59,8 @@ for (const tool of ['ruff', 'pyright']) {
 // step that needs another lane's step names it in `after` and waits for it (pytest runs the compiled batch bundle in
 // dist/, which tsc compile rewrites). The first failed step ends verify: the steps still running in the other lanes
 // are stopped with their whole process tree, and verify fails naming the failure (scripts/verify-runner.mjs).
-const pytestArgs = process.env.AWA_PERF === '1' ? [] : ['-n', 'auto', '--dist', 'worksteal'];
+// The slowest tests are named in the log: one near faulthandler_timeout (pyproject.toml) is seen before it reaches it.
+const pytestArgs = ['--durations=5', ...(process.env.AWA_PERF === '1' ? [] : ['-n', 'auto', '--dist', 'worksteal'])];
 // node:test and pytest write the tests they skipped here; in CI a skip not in scripts/test-skip-allowlist.json fails
 // verify (scripts/test-skips.mjs).
 const skipRecords = mkdtempSync(join(tmpdir(), 'awa-verify-skips-'));
