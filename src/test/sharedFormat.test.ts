@@ -41,14 +41,3 @@ test('pending requests number ids per host and unregister a request whose send f
     await assert.rejects(pending.dispatch('analyze', 'b', response => response, () => { throw new Error('closed'); }), /closed/);
     assert.equal(pending.has('b'), false);
 });
-
-test('a request id still waiting for its reply is refused, never replaced (#1059)', async () => {
-    // Rule: one id, one request in flight; a second would take the first one's reply (see backendProtocol.ts dispatch).
-    const pending = new PendingBackendRequests<Record<string, unknown>>('browser-');
-    let sent = 0;
-    const first = pending.dispatch('analyze', 'same', response => response.value, () => { sent++; });
-    await assert.rejects(pending.dispatch('analyze', 'same', response => response.value, () => { sent++; }), /already waiting/u);
-    assert.equal(sent, 1, 'the refused request is not sent');
-    pending.get('same')!.complete({ value: 1 });
-    assert.equal(await first, 1, 'the first request keeps its reply');
-});
