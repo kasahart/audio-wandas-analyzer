@@ -151,6 +151,8 @@ test('Alt+drag a box on the spectrogram: its width is the stretch of time, its h
     drag({ x: 60, y: spec + 1 }, { x: 180, y: spec + 99 }, () => {
         assert.equal(row.inspect()?.boxLabel, '1.00–3.00 s', 'the whole height: the stretch only, as the release takes it');
     });
+    // Too narrow to pick anything: nothing is written, and nothing picked.
+    drag({ x: 60, y: spec + 25 }, { x: 61, y: spec + 75 }, () => { assert.equal(row.inspect()?.boxLabel, null); });
     drag({ x: 60, y: 10 }, { x: 180, y: 50 });
     // A drag across whose hand drifts 6 px up: a stretch of time only.
     drag({ x: 60, y: spec + 40 }, { x: 180, y: spec + 46 });

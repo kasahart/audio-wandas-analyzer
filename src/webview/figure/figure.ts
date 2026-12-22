@@ -560,6 +560,8 @@ const LANE_GAP = 22;
  */
 const RANGE_UP_MIN_PX = 8;
 const RANGE_UP_EDGE = 0.04;
+/** A drag no wider than this share of the lane picks and zooms nothing. */
+const DRAG_ACROSS_MIN = 0.005;
 /** Half the height (px) a tick's name takes up the canvas (its 10 px font, drawn about its middle). */
 const TICK_NAME_HALF = 5;
 type Box = { top: number; height: number };
@@ -1960,12 +1962,15 @@ export function createFigure(options: FigureOptions): Figure {
     /**
      * What a stretch picked so far reads (#1066 follow-up): its ends across, and on an image lane its ends up where
      * the box picks a band (as the release takes it: taller than RANGE_UP_MIN_PX, short of the whole height). Written
-     * by the box as it is dragged, so the band aimed at is seen before the button is let go. Empty on a distribution.
+     * by the box as it is dragged, so the band aimed at is seen before the button is let go. Empty on a distribution, and
+     * where the drag is too narrow to pick anything.
      */
     const pickedText = (lane: LaneView, from: { x: number; y: number }, to: { x: number; y: number }, up: boolean): string => {
         const fx = (x: number): number => Math.max(0, Math.min(1, (x - lane.frame.left) / lane.frame.width));
         const fy = (y: number): number => Math.max(0, Math.min(1, 1 - (y - lane.frame.top) / lane.frame.height));
         const [x0, x1] = [Math.min(fx(from.x), fx(to.x)), Math.max(fx(from.x), fx(to.x))];
+        // So narrow the release picks nothing.
+        if (x1 - x0 <= DRAG_ACROSS_MIN) return '';
         const a = lane.x.at(x0), b = lane.x.at(x1);
         const picture = lane.lane;
         // A distribution's bins are values of a column of the table, not a place along an axis: nothing is written.
@@ -2113,7 +2118,7 @@ export function createFigure(options: FigureOptions): Figure {
         const fy = (y: number): number => Math.max(0, Math.min(1, 1 - (y - lane.frame.top) / lane.frame.height));
         const [x0, x1] = [Math.min(fx(done.x), fx(to.x)), Math.max(fx(done.x), fx(to.x))];
         const [y0, y1] = [Math.min(fy(done.y), fy(to.y)), Math.max(fy(done.y), fy(to.y))];
-        if (x1 - x0 <= 0.005) { rangingDropped(done); paint(); return; }
+        if (x1 - x0 <= DRAG_ACROSS_MIN) { rangingDropped(done); paint(); return; }
         const across = [lane.x.at(x0), lane.x.at(x1)] as const;
         // Alt+drag picks a stretch across where the screen takes one (range); elsewhere it is a drag as any (a box zoom).
         if (done.alt && listeners.range.size) {
