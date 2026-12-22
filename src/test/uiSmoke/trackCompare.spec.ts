@@ -75,14 +75,8 @@ async function showTracks(page: Page, paths: string[]): Promise<void> {
     })) } })), paths);
     await expect(page.locator('.track-stage')).toBeVisible();
     await expect.poll(async () => (await stageScans(page)).length).toBeGreaterThan(0);
-    // The first opening shows the recordings as they are (the input); these tests compare on the chain's end.
-    const bar = page.locator('.track-stage-bar');
-    if (await bar.locator('.step-chip.is-current[data-step-input]').count()) {
-        expect((await stageScans(page)).at(-1)!.stage).toBe('node-input');
-        await answer(page);
-        await bar.locator('[data-step-hold="node-2"]').click();
-        await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
-    }
+    // The first opening shows the chain's end.
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     await answer(page);
     await expect(page.locator('.track-stage')).toHaveAttribute('data-layout', 'overlay');
 }
@@ -1097,7 +1091,7 @@ test('B switches the base between the slot-0 file and the group median; 0 no lon
     await expect(root).toBeVisible();
 });
 
-test('the first opening shows the input: a base group draws each of its waveforms under the compared one; the next opening keeps the step shown last', async ({ page }) => {
+test('the first opening shows the chain\'s end; on the input a base group draws each of its waveforms under the compared one; the next opening keeps the step shown last', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
@@ -1118,6 +1112,8 @@ test('the first opening shows the input: a base group draws each of its waveform
     const bar = page.locator('.track-stage-bar');
     const stage = page.locator('.track-stage');
     await expect(stage).toBeVisible();
+    await expect(bar.locator('.step-chip.is-current'), 'Rule: Compare first opens on the result, not on the input. Fix: trackStageModel.ts initialStageState').toHaveAttribute('data-step-id', 'node-2');
+    await bar.locator('[data-step-hold="node-input"]').click();
     await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-input', '');
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-input');
     const wave = { frame: 'ChannelFrame', kind: 'line', x: 'time', xScale: 'linear', quantity: 'level', xs: [0.5, 1, 1.5], values: [-20, -21, -22],
@@ -1152,14 +1148,12 @@ test('the first opening shows the input: a base group draws each of its waveform
     await expect(page.locator('[data-action="stage-diff"]')).toBeHidden();
     await baseEntry.locator('[data-action="stage-base-info"]').click();
     await expect(page.locator('[data-stage-base-aggregate]')).toHaveText(STR.stageBaseEach);
-    // The average spectrum chosen, then back to the tracks and the comparison opened again: the spectrum, not the input.
-    await bar.locator('[data-step-hold="node-2"]').click();
-    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
+    // Back to the tracks and the comparison opened again: still the input, not the chain's end.
     await page.locator('[data-action="content-waveform"]').click();
     await expect(stage).toBeHidden();
     await page.locator('[data-action="content-stage"]').click();
     await expect(stage).toBeVisible();
-    await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-id', 'node-2');
+    await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-input', '');
 });
 
 test('a trigger added from ＋ fires at half the tracks\' peak, draws each event of each recording over the time from its trigger, and is followed only by what takes events', async ({ page }) => {

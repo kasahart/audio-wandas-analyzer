@@ -2427,7 +2427,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (!audio) {
                 return;
             }
-            playback.attachAudio(audio, trackId, i);
+            playback.attachAudio(audio, trackId);
         });
     }
     // ── Events ──

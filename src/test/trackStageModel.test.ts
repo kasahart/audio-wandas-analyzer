@@ -8,7 +8,7 @@ import { INPUT_STAGE, runnableRecipe } from '../webview/runtime/stepBarModel';
 import { FULL_PLOT_WINDOW } from '../webview/runtime/plotInteraction';
 import { pictureSummary } from '../webview/runtime/pictureSummary';
 import type { FigureInspection } from '../webview/figure/index';
-import { channelRecipe, chosenStage, comparedPath, enterStageState, holdStageSpec, initialStageState, liveRegion, openStageState, stageSpec, watchedChannel } from '../webview/runtime/trackStageModel';
+import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, liveRegion, openStageState, stageSpec, watchedChannel } from '../webview/runtime/trackStageModel';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const limits = { sampleRate: 16000 };
@@ -73,30 +73,26 @@ test('opening the mode keeps the step shown last, the region and the base groups
     state.baseAllowed.add('k');
     openStageState(state, welch.id);
     assert.deepEqual({ ...state, baseAllowed: [...state.baseAllowed] }, {
-        on: false, stage: welch.id, opened: true, overlaid: true, showDiff: true, window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW, compared: 1, held: null, groupBase: false,
+        on: false, stage: welch.id, overlaid: true, showDiff: true, window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW, compared: 1, held: null, groupBase: false,
         regionSet: { start: 1, end: 2 }, pendingRegion: null, heldStep: null, baseAllowed: ['k'], gateKey: null,
     });
     openStageState(state, undefined);
     assert.equal(state.stage, welch.id, 'opened again without a step: the step shown last');
 });
 
-test('the first opening shows the input, from either entrance; later ones the step shown last', () => {
-    const fromTable = initialStageState();
-    openStageState(fromTable, undefined);
-    assert.equal(fromTable.stage, INPUT_STAGE);
-    fromTable.stage = welch.id;
-    openStageState(fromTable, undefined);
-    assert.equal(fromTable.stage, welch.id);
-    openStageState(fromTable, hpf.id);
-    assert.equal(fromTable.stage, hpf.id, 'a step chosen on the table\'s bar opens that step');
-    const fromTracks = initialStageState();
-    enterStageState(fromTracks);
-    assert.equal(fromTracks.stage, INPUT_STAGE);
-    fromTracks.stage = welch.id;
-    enterStageState(fromTracks);
-    assert.equal(fromTracks.stage, welch.id);
-    openStageState(fromTracks, undefined);
-    assert.equal(fromTracks.stage, welch.id, 'opened from the table after the tracks: still the step shown last');
+test('the first opening shows the chain\'s end; later ones the step shown last', () => {
+    const state = initialStageState();
+    const shown = (): string | null => chosenStage(entry, limits, state.stage);
+    assert.equal(shown(), welch.id, 'Rule: Compare first opens on the result, not on the input. Fix: trackStageModel.ts initialStageState');
+    openStageState(state, undefined);
+    assert.equal(shown(), welch.id);
+    for (const step of [INPUT_STAGE, hpf.id]) {
+        state.stage = step;
+        openStageState(state, undefined);
+        assert.equal(shown(), step, 'opened again: the step shown last');
+    }
+    openStageState(state, welch.id);
+    assert.equal(shown(), welch.id, 'a step chosen on the table\'s bar opens that step');
 });
 
 test('the recording drawn under a trigger\'s events is the channel the trigger watches (its index from 0), never the channels averaged; a compared channel row is its own', () => {

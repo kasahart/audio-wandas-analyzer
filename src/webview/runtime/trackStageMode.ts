@@ -28,7 +28,7 @@ import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from './pictureSummary';
-import { chosenStage, comparedPath as comparedPathOf, enterStageState, holdStageSpec, initialStageState, liveRegion as liveRegionOf, openStageState, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
+import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, liveRegion as liveRegionOf, openStageState, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { colorOf, emptyStageText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
@@ -1041,7 +1041,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             this.open(typeof recipe.output === 'string' ? recipe.output : undefined);
         },
         setActive(next) {
-            if (next) enterStageState(state);
             state.on = next;
             root.hidden = !state.on;
             if (!state.on) deps.showLanes(true);

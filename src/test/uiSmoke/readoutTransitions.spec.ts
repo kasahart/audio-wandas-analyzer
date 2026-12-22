@@ -168,12 +168,8 @@ async function openComparison(page: Page, files: ScannedFile[], more = 0): Promi
     })) } })), paths);
     await expect(page.locator('.track-stage')).toBeVisible();
     await expect.poll(async () => (await stageScans(page)).length).toBeGreaterThan(0);
-    const bar = page.locator('.track-stage-bar');
-    if (await bar.locator('.step-chip.is-current[data-step-input]').count()) {
-        await answer(page, files);
-        await bar.locator('[data-step-hold="node-2"]').click();
-        await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
-    }
+    // The first opening shows the chain's end.
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     await answer(page, files);
 }
 /** The trigger step's events plot over the lanes under it (as plotContract.spec.ts sets it up). */

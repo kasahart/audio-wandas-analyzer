@@ -77,7 +77,8 @@ async function openComparison(page: Page): Promise<() => Promise<string[]>> {
         channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
     })) } })), paths);
     await expect(page.locator('.track-stage')).toBeVisible();
-    // The first opening shows the input: the sound itself.
+    // The input: the sound itself.
+    await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
     await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input', { timeout: 30_000 });
     return stop;
 }

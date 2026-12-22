@@ -157,7 +157,7 @@ test('toggling the playing track pauses it and leaves the cursor where it stoppe
 
 test('the element pausing asks again for the spectra where it stopped, after dropping the ones asked for mid-play', () => {
     const { playback, audios, calls } = setup();
-    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A, 0);
+    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A);
     playback.toggle(A);
     audios[0].currentTime = 6;
     playback.toggle(A);
@@ -193,20 +193,21 @@ test('switching tracks stops the first one at its start position', () => {
     assert.equal(audios[1].currentTime, 2);
 });
 
-test('the end of the track leaves the cursor at its end', () => {
+test('at the end of the track the cursor goes back to where playback started', () => {
     const { playback, audios, cursor } = setup();
-    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A, 0);
+    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A);
     playback.toggle(A);
     audios[0].paused = true;
+    cursor.norm = 0.95;
     audios[0].ended = true;
     audios[0].emit('pause');
-    assert.equal(cursor.norm, 1);
+    assert.equal(cursor.norm, 0.2);
     assert.equal(playback.trackId, null);
 });
 
 test('an element started outside the controller becomes the current track', () => {
     const { playback, audios, changes } = setup();
-    playback.attachAudio(audios[1] as unknown as HTMLAudioElement, B, 1);
+    playback.attachAudio(audios[1] as unknown as HTMLAudioElement, B);
     audios[1].paused = false;
     audios[1].emit('play');
     assert.equal(playback.trackId, B);

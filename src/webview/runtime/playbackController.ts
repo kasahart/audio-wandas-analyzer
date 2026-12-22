@@ -75,7 +75,7 @@ export class PlaybackController {
     private rafId: number | null = null;
     private endFadeTarget: number | null = null;
     private passFade = FADE_SECONDS;
-    /** Where the last start began (the loop's start, or the cursor): a stop goes back there. */
+    /** Where the last start began (the loop's start, or the cursor): a stop, and the end of the recording, go back there. */
     private startNorm = 0;
     private following = false;
     private rejection: string | null = null;
@@ -352,7 +352,7 @@ export class PlaybackController {
         this.deps.scheduleRender();
     }
 
-    attachAudio(audio: HTMLAudioElement, trackId: TrackId, trackIndex: number): void {
+    attachAudio(audio: HTMLAudioElement, trackId: TrackId): void {
         const fader = this.deps.fader;
         audio.addEventListener('playing', () => {
             // A stall lets the queued end fade run ahead of the media; restore the gain and queue it again.
@@ -374,14 +374,15 @@ export class PlaybackController {
                 this.notify('playback');
                 if (ended) {
                     // 'pause' fires before 'ended' and this clears the current track, so onEnded never runs after it.
-                    this.finishAtEnd(trackIndex, id);
+                    this.stop(id);
                     return;
                 }
                 // The slices asked for where playback stopped were just dropped: ask again, or every track keeps one from mid-play.
                 this.deps.refreshSpectrum('immediate');
             },
             onEnded: (id) => {
-                this.finishAtEnd(trackIndex, id);
+                // As a stop does, the cursor goes back to where playback started: at the end there is no sound left for its spectrum.
+                this.stop(id);
             },
             onError: () => {
                 this.deps.invalidateSpectrumRequests();
@@ -392,12 +393,6 @@ export class PlaybackController {
 
     private notify(change: PlaybackChange): void {
         this.listeners.forEach(listener => listener(change));
-    }
-
-    private finishAtEnd(trackIndex: number, trackId: TrackId): void {
-        const endNorm = this.normAt(trackIndex, this.duration(trackIndex));
-        if (endNorm !== null) this.deps.moveCursor(endNorm);
-        this.stop(trackId, { keepCursor: true });
     }
 
     private duration(idx: number): number {

@@ -18,10 +18,8 @@ export interface StageRecipe { recipe: RecipeDocument; runRecipe?: RecipeDocumen
 /** What the mode remembers between paints. */
 export interface TrackStageState {
     on: boolean;
-    /** The step chosen on the bar (null: the chain's end). */
+    /** The step chosen on the bar (null: the chain's end, as the comparison first opens). */
     stage: string | null;
-    /** Whether the comparison has been opened before: the first time it shows the input, after that the step shown last. */
-    opened: boolean;
     overlaid: boolean;
     showDiff: boolean;
     /** The plots' shared zoom (the overlay's, the lanes' side by side, and the Δ pane's horizontal part). */
@@ -49,22 +47,15 @@ export interface TrackStageState {
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };
 
 export function initialStageState(): TrackStageState {
-    return { on: false, stage: null, opened: false, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, pendingRegion: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
+    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, pendingRegion: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
 }
 
 /**
- * The mode opened for a comparison, on `stage`; without one, on the input the first time (the recordings as they are,
- * before any analysis is chosen), else on the step shown last. The rest of what it showed before is forgotten.
+ * The mode opened for a comparison, on `stage`; without one, on the step shown last (the first time, the chain's end:
+ * the result, such as the average spectrum, where a difference can be seen). The rest of what it showed before is forgotten.
  */
 export function openStageState(state: TrackStageState, stage: string | undefined): void {
-    Object.assign(state, { stage: stage ?? (state.opened ? state.stage : INPUT_STAGE), opened: true, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true, pendingRegion: null });
-}
-
-/** The mode shown (from the tracks, which keep what it showed): the first time, on the input. */
-export function enterStageState(state: TrackStageState): void {
-    if (state.opened) return;
-    state.stage = INPUT_STAGE;
-    state.opened = true;
+    Object.assign(state, { stage: stage ?? state.stage, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true, pendingRegion: null });
 }
 
 /** The part of the files compared: the region chip's, unless it is bypassed. */

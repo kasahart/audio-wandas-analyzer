@@ -44,16 +44,14 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     }] } })), first!);
     await expect(page.locator('.track-row')).toHaveCount(1);
-    // Steps: the step bar over the tracks, opened the first time on the input (the recordings as they are).
+    // Steps: the step bar over the tracks, opened the first time on the chain's end.
     await page.locator('[data-action="content-stage"]').click();
     const bar = page.locator('.track-stage-bar');
     const stage = page.locator('.track-stage');
     await expect(bar).toBeVisible();
     await expect(page.locator('#ruler-row')).toBeHidden();
-    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-input');
-    await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-input', '');
-    // The average spectrum at the chain's end, asked of the track's file and its base (its condition).
-    await bar.locator('[data-step-hold="node-2"]').click();
+    await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-id', 'node-2');
+    // The average spectrum there, asked of the track's file and its base (its condition).
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     const asked = (await stageScans(page)).at(-1)!;
     expect(asked.filePaths).toEqual([first]);
@@ -158,7 +156,7 @@ test('a two-channel recording is one lane in the steps view: its second channel 
     await expect(lane(1)).toBeVisible();
     await expect(page.locator('.track-row .track-channel-lane-header').first()).toBeVisible();
     await page.locator('[data-action="content-stage"]').click();
-    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-input');
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     // Side by side, the step's picture is a lane a recording of the comparison's Figure, not the tracks' rows.
     await answer(page, { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] });
     await page.locator('[data-action="stage-layout"]').click();
@@ -279,7 +277,7 @@ test('a step that cannot run on these recordings says why: ＋ greys a 48 kHz-on
     await page.locator('[data-action="content-stage"]').click();
     const bar = page.locator('.track-stage-bar');
     // ＋ after the average spectrum: noct_synthesis runs on 48 kHz recordings only, and these are 16 kHz.
-    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-input');
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     const chips = await bar.locator('.step-chip').count();
     expect(chips).toBeGreaterThan(2);
     await bar.locator('[data-after="node-2"]').first().click();
