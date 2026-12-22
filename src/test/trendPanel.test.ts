@@ -8,7 +8,7 @@ import { createTrendPanel, estimateText, farCells, planText, trendNotes, usualTe
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
-import { movedView, trendDiffSpec, trendImages, trendLanes, trendSpec, TREND_DIFF_LINE, type TrendImage } from '../webview/screens/trendFigure';
+import { movedView, panned, trendDiffSpec, trendImages, trendLanes, trendSpec, TREND_DIFF_LINE, type TrendImage } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
 const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
@@ -376,6 +376,15 @@ test('pressing a recording of the list marks its column on the trend and draws i
     seen = p.trend.inspect();
     assert.deepEqual([seen.picked, seen.marked, seen.diffTitle], ['m_20260302.wav', 1772431200, '']);
     p.trend.dispose();
+});
+
+test('a zoom that does not hold the picked recording moves to it, as wide as it was and inside the whole axis; one that holds it stays (#954)', () => {
+    const FIX_PAN = 'Fix: src/webview/screens/trendFigure.ts panned';
+    const view = { x: [10, 30], lanes: [{ lane: 'a', y: [0, 1] }] };
+    assert.equal(panned(view, 30, [0, 100]), view, FIX_PAN);
+    assert.deepEqual(panned(view, 60, [0, 100]), { ...view, x: [50, 70] }, FIX_PAN);
+    assert.deepEqual([panned(view, 99, [0, 100]).x, panned({ x: [50, null] }, 2, [0, 100]).x], [[80, 100], [0, 50]], `${FIX_PAN}: not past the whole axis`);
+    assert.deepEqual(panned({ lanes: view.lanes }, 60, [0, 100]), { lanes: view.lanes }, 'no zoom across: nothing to move');
 });
 
 test('the band switch keeps a zoom the figure service can draw: a band lane\'s frequency range moves to the lane in its place, its colour range of another quantity is left behind (#954)', () => {

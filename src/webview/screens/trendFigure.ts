@@ -154,6 +154,8 @@ export interface TrendFigure {
     repaint(): void;
     /** Marks a place across (a picked recording's column, s since 1970) with a line down every lane, or takes it away (null). */
     mark(at: number | null): void;
+    /** Moves a zoom across so that the place `at` is in it, no wider or narrower (panned); nothing where it is already. */
+    bring(at: number): void;
     hide(): void;
     shown(): boolean;
     inspect(): FigureInspection | null;
@@ -187,6 +189,16 @@ export function movedView(view: FigureView, before: FigureSpec, after: FigureSpe
         return [lane === item.lane ? item : { lane, y: item.y }];
     });
     return { ...view, lanes };
+}
+
+/** `view` moved across, as wide as it was, so that `at` is in it (in the middle, or as near as the whole axis's ends let it). */
+export function panned(view: FigureView, at: number, whole: readonly [number, number]): FigureView {
+    if (!view.x) return view;
+    const low = view.x[0] ?? whole[0], high = view.x[1] ?? whole[1];
+    if (at >= low && at <= high) return view;
+    const wide = high - low;
+    const from = Math.max(whole[0], Math.min(whole[1] - wide, at - wide / 2));
+    return { ...view, x: [from, from + wide] };
 }
 
 export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
@@ -241,6 +253,14 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
         },
         mark(at) {
             figure?.follow(at);
+        },
+        bring(at) {
+            const whole = figure?.inspect().whole;
+            if (!figure || !shown || !view || !whole) return;
+            const next = panned(view, at, whole);
+            if (next === view) return;
+            view = next;
+            figure.show(shown.spec, view);
         },
         widen(width) {
             if (!figure || !shown || shown.width === width) return;

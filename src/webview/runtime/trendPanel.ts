@@ -233,7 +233,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     });
     /**
      * The picked recording as the lists show it now: its row lit, its column marked on the trend and its difference
-     * drawn band by band. A recording no longer listed (another reading, the levels shown) is let go of.
+     * drawn band by band. While it is not listed (another reading, the levels shown) none of it is shown; it stays
+     * picked, and is shown again once it is listed.
      */
     const showPicked = (): void => {
         const found = picked && bands === 'spread' ? [...rows].find(([, item]) => item.image.channel === picked?.channel && item.far.path === picked.path) : undefined;
@@ -365,6 +366,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             figure.hide();
             diff.show(null, width());
             diffBox.hidden = true;
+            marked = null;
             return;
         }
         showButtons();
@@ -403,6 +405,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         const same = picked?.channel === item.image.channel && picked.path === item.far.path;
         picked = same ? null : { channel: item.image.channel, path: item.far.path };
         showPicked();
+        // Zoomed in elsewhere, its line would be out of sight: the zoom moves to it.
+        if (marked !== null) figure.bring(marked);
     };
     screen.addEventListener('click', onClick);
 

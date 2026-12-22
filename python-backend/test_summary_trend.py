@@ -579,10 +579,11 @@ def test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_
         assert picture["status"] == "picture", picture
         (lane,) = picture["lanes"]
         assert (lane["axis"]["quantity"], lane["axis"]["x"]) == ("delta", "band")
-        bars = lane["lines"][0]["values"]
-        drawn = [value for value in bars if value is not None and np.isfinite(value)]
-        expected = differences.values[:, column]
-        np.testing.assert_allclose(sorted(set(drawn)), sorted(set(expected[np.isfinite(expected)].tolist())), atol=1e-9)
+        # Band by band, each at its centre: a bar a band, in the bands' order.
+        drawn = lane["lines"][0]
+        np.testing.assert_allclose(drawn["xs"], differences.ys, rtol=1e-9)
+        bars = [np.nan if value is None else value for value in drawn["values"]]
+        np.testing.assert_allclose(bars, differences.values[:, column], rtol=0, atol=1e-9)
     finally:
         ask("figure-release", figureId="trend-diff")
 

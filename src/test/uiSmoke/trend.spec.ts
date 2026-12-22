@@ -155,11 +155,16 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     const distances = (await page.locator('[data-trend-far] section').first().locator('td.num').allTextContents()).map(text => Number.parseFloat(text));
     expect(distances, 'farthest first').toEqual([...distances].sort((a, b) => b - a));
     // A row pressed (#954): its recording's column is marked down every lane, and its difference from the usual is
-    // drawn a bar a band under the trend, the title saying what 0 is. The zoom is taken off first: the column must
-    // be in the range shown to be marked.
-    await page.locator(FIGURE).hover();
-    await page.keyboard.press('0');
-    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[2]?.range?.x; }).toEqual(levels[0].range!.x);
+    // drawn a bar a band under the trend, the title saying what 0 is. The lanes are still zoomed: where its
+    // column is outside the zoom, the zoom moves to it (as wide as it was), so the line is always seen.
+    const marked = async (): Promise<number | undefined> => { const now = (await seen(page)) as Seen & { followed: { x: number; px: number } | null }; return now.waiting ? undefined : now.followed?.px; };
+    let moved = 0;
+    for (let at = 0; at < 5; at++) {
+        await rows.nth(at).click();
+        await expect.poll(marked, { message: 'Fix: src/webview/screens/trendFigure.ts bring — a picked recording outside the zoom is brought into it' }).toEqual(expect.any(Number));
+        if ((await seen(page)).lanes[2].range!.x[0] !== zoomed[0]) moved++;
+    }
+    expect(moved, 'the zoom held not all five recordings, so it moved').toBeGreaterThan(0);
     const first = rows.first();
     const name = (await first.locator('td').first().textContent()) ?? '';
     // By the keyboard: the recording's name is a button.
@@ -167,6 +172,8 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(first.locator('button')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(async () => ((await seen(page)) as unknown as { followed: { x: number; px: number } | null }).followed?.px, { message: 'Fix: src/webview/runtime/trendPanel.ts showPicked — the picked recording\'s column is marked' }).toEqual(expect.any(Number));
     await expect(page.locator('[data-trend-diff-title]')).toHaveText(STR.trendDiffTitle.replace('{name}', name));
+    const wide = (x: readonly number[]): number => Math.round(x[1] - x[0]);
+    expect(wide((await seen(page)).lanes[2].range!.x), 'the zoom is as wide as it was').toBe(wide(zoomed));
     const DIFF = '[data-trend-diff-figure] canvas[data-figure]';
     type DiffSeen = Seen & { lanes: Array<{ lines: Array<{ bars?: Array<[number, number, number] | null> }> }> };
     const diffSeen = (): Promise<DiffSeen> => page.locator(DIFF).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => DiffSeen }).__figureInspect());
