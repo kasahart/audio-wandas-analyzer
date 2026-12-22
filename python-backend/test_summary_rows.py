@@ -14,7 +14,14 @@ from services.calibration_profile import (
     resolve_channel_from_summary,
     source_channel_peaks,
 )
-from services.summary_index import DEFAULT_DEFINITION, LEVEL_TOLERANCE_DB, SummaryIndex, Target, summarize
+from services.summary_index import (
+    BAND_LEVEL_TOLERANCE_DB,
+    DEFAULT_DEFINITION,
+    LEVEL_TOLERANCE_DB,
+    SummaryIndex,
+    Target,
+    summarize,
+)
 from services.summary_rows import level_rows
 from transport import command_dispatch
 from transport.protocol_schema import DEFINITIONS, first_violation
@@ -81,7 +88,7 @@ def test_a_calibrated_recording_s_row_is_the_levels_wandas_computes_from_it_cali
     assert abs(a["leq"][0] - float(frame.leq("A")[0])) <= LEVEL_TOLERANCE_DB
     assert abs(a["leq"][1] - float(frame.leq("Z")[0])) <= LEVEL_TOLERANCE_DB
     assert rows["bands"][1]["n"] == 3 and rows["bands"][1]["freqs"][: len(third)] == rows["bands"][1]["freqs"]
-    assert max(abs(x - y) for x, y in zip(a["bands"][1], third, strict=True)) <= LEVEL_TOLERANCE_DB
+    assert max(abs(x - y) for x, y in zip(a["bands"][1], third, strict=True)) <= BAND_LEVEL_TOLERANCE_DB
     # The recording the host names no calibration for answers as read.
     b = _row(rows, "b.wav")
     assert (b["calibration"], b["levelLabel"]) == ("uncalibrated", "dBFS")

@@ -35,8 +35,11 @@ from services.calibration_profile import ResolvedChannelCalibration, finite_sour
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
 #: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
 SCHEMA_VERSION = 4
-#: How far a level made from a stored row may be from the level wandas computes from the calibrated recording [dB].
-LEVEL_TOLERANCE_DB = 0.001
+#: How far a level made from a stored row may be from the level wandas computes from the calibrated recording [dB]:
+#: the overall levels, measured at most 1.05e-6 off, and the bands, at most 1.1e-4 off (``noct_spectrum``
+#: accumulates in float32). Each leaves about ten times that.
+LEVEL_TOLERANCE_DB = 1e-5
+BAND_LEVEL_TOLERANCE_DB = 1e-3
 #: ``noct_spectrum`` cannot design a band whose centre is above this share of the Nyquist frequency.
 BAND_CENTRE_LIMIT = 0.88
 
@@ -247,10 +250,11 @@ def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = No
 
     A calibration is a constant factor, so the calibrated RMS is ``factor x`` the stored one, and wandas' own
     ``LevelReference.to_level`` turns it into a level (its floor for silence included). The result equals the levels
-    wandas computes from the recording calibrated with ``with_calibration`` to within ``LEVEL_TOLERANCE_DB``
-    (test_summary_index.py). ``calibration`` is the channel as ``resolve_calibration_profile`` resolved it for the
-    file of this row's ``contentId``; None or an uncalibrated one gives the levels of the file as read. A file's own
-    calibration (``embedded``, a .wdf) is in the stored values already: its factor is not applied again.
+    wandas computes from the recording calibrated with ``with_calibration`` to within ``LEVEL_TOLERANCE_DB``, the
+    bands to within ``BAND_LEVEL_TOLERANCE_DB`` (test_summary_index.py). ``calibration`` is the channel as
+    ``resolve_calibration_profile`` resolved it for the file of this row's ``contentId``; None or an uncalibrated
+    one gives the levels of the file as read. A file's own calibration (``embedded``, a .wdf) is in the stored
+    values already: its factor is not applied again.
     """
     applied = calibration is not None and calibration.status == "calibrated"
     entered = calibration is not None and applied and calibration.source != "embedded"
