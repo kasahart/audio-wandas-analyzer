@@ -935,6 +935,8 @@ export function renderComparisonStyles(): string {
         .spectrum-harmonics .tb-btn { flex: none; height: 16px; padding: 0 5px; font-size: 10px; }
         /* 「範囲を選んで聴く」 armed: a drag on a row or on the cursor spectrum picks (FigureOptions.picksRange). */
         body.listen-picking [id^="track-row-figure-"] canvas, body.listen-picking #spectrum-overlay-plot canvas { cursor: crosshair; }
+        #listen-pick-tip { display: none; position: absolute; top: calc(100% + 4px); right: 8px; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
+        body.listen-picking:not(.is-stage-view) #listen-pick-tip { display: block; }
         .spectrum-listen-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #58a6ff); }
         .track-listen-band { display: inline-block; margin-top: 2px; padding: 0 6px; border: none; border-radius: 8px; font-size: 10px; line-height: 15px; color: #fff; background: #1f6feb; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
         .track-listen-band[hidden] { display: none; }

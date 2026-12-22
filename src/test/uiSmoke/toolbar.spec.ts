@@ -288,6 +288,9 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     await expect(panel).toBeHidden();
     await page.locator('[data-action="browser-about"]').click();
     await expect(panel).toBeVisible();
+    // Seen, not only laid out: the footer row once cut the whole panel away.
+    expect(await panel.evaluate(element => { const box = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 20)); }),
+        'Rule: the panel is on top where it is drawn. Fix: staticFooter.ts aboutPanel must not be placed on #app-footer (overflow: hidden)').toBe(true);
     await expect(panel).toContainText(strings.browserAboutFileLimits);
     await expect(panel).toContainText(strings.browserAboutSessionLimits);
     await expect(panel).toContainText(strings.browserAboutUnsupported);

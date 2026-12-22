@@ -54,6 +54,8 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '<div class="tb-sep tb-track-only"></div>'
         // Arms a plain drag to pick what ▶ plays: a box on a spectrogram (the loop and the band), a drag on the spectrum.
         + '<button class="tb-btn tb-track-only" data-action="listen-pick"' + hintAttr(strings.hintListenPick) + ' aria-pressed="false">' + escapeHtml(strings.btnListenPick) + '</button>'
+        // What to do next, in full, while it is armed (shown by body.listen-picking): the footer cuts it and a move of the pointer replaces it.
+        + '<span id="listen-pick-tip" class="tb-track-only">' + escapeHtml(strings.listenPickTip) + '</span>'
         + '<span class="tb-label tb-track-only" aria-hidden="true">' + escapeHtml(strings.toolbarCursorLabel) + '</span>'
         + '<span id="cursor-display" class="tb-track-only" aria-label="' + escapeHtml(strings.toolbarCursorLabel) + '"' + hintAttr(strings.cursorDisplayHint) + '>—</span>'
         // The playing position and the loop, in a room kept whether they show or not (#656): playback starting or a

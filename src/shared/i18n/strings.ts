@@ -685,6 +685,8 @@ export interface UiStrings {
     /** 「範囲を選んで聴く」: arms a plain drag to pick the loop and the band ▶ plays (a box on a spectrogram). */
     btnListenPick: string;
     hintListenPick: string;
+    /** Under the toolbar while it is armed. */
+    listenPickTip: string;
     /** The footer over a row while it is armed. */
     hintListenPickRows: string;
     /** The footer over the cursor spectrum while it is armed. */
@@ -1739,6 +1741,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnLinkScales: 'Link axes',
         btnListenPick: 'Pick what to hear',
         hintListenPick: 'Then box an area on a track\'s spectrogram: its width is the loop, its height the frequency band ▶ plays (top to bottom: the loop only). On the spectrum below, drag across for a band only. Nothing plays until ▶. Esc or this button again: cancel. (Alt+drag does the same at any time.)',
+        listenPickTip: 'Drag a box on a spectrogram, or across the spectrum below: ▶ then plays only that. Esc cancels.',
         hintListenPickRows: 'Box an area on the spectrogram: width = loop, height = the band ▶ plays (top to bottom: loop only) / Esc: cancel',
         hintListenPickSpectrum: 'Drag across: ▶ plays only that frequency band / Esc: cancel',
         hintLinkScales: 'Same amplitude, colour (dB) and frequency scale on every track, per unit (not the cursor spectrum below)',
@@ -2755,6 +2758,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnLinkScales: '軸をそろえる',
         btnListenPick: '範囲を選んで聴く',
         hintListenPick: '押してから、トラックのスペクトログラムを四角く囲みます。横の幅がループ、縦の幅が ▶ で聞く周波数の帯です（上から下まで囲むとループだけ）。下のスペクトルを横にドラッグすると帯だけを選びます。▶ を押すまで鳴りません。Esc かもう一度押すとやめます（Alt+ドラッグでもいつでも同じことができます）',
+        listenPickTip: 'スペクトログラムを四角く囲むか、下のスペクトルを横にドラッグすると、▶ がそこだけを鳴らします。Esc でやめます。',
         hintListenPickRows: 'スペクトログラムを四角く囲む: 横の幅＝ループ、縦の幅＝▶ で聞く帯（上から下まではループだけ） / Esc: やめる',
         hintListenPickSpectrum: '横にドラッグ: ▶ はその周波数の帯だけを再生 / Esc: やめる',
         hintLinkScales: '全トラックで振幅・カラー (dB)・周波数のスケールを揃える（単位ごと。下のカーソルスペクトルは別）',
