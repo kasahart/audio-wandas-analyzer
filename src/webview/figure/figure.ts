@@ -1960,7 +1960,7 @@ export function createFigure(options: FigureOptions): Figure {
     /**
      * What a stretch picked so far reads (#1066 follow-up): its ends across, and on an image lane its ends up where
      * the box picks a band (as the release takes it: taller than RANGE_UP_MIN_PX, short of the whole height). Written
-     * by the box as it is dragged, so the band aimed at is seen before the button is let go.
+     * by the box as it is dragged, so the band aimed at is seen before the button is let go. Empty on a distribution.
      */
     const pickedText = (lane: LaneView, from: { x: number; y: number }, to: { x: number; y: number }, up: boolean): string => {
         const fx = (x: number): number => Math.max(0, Math.min(1, (x - lane.frame.left) / lane.frame.width));
@@ -1968,7 +1968,9 @@ export function createFigure(options: FigureOptions): Figure {
         const [x0, x1] = [Math.min(fx(from.x), fx(to.x)), Math.max(fx(from.x), fx(to.x))];
         const a = lane.x.at(x0), b = lane.x.at(x1);
         const picture = lane.lane;
-        const acrossSpan = picture.kind === 'image'
+        // A distribution's bins are values of a column of the table, not a place along an axis: nothing is written.
+        if (picture.kind === 'bins') return '';
+        const acrossSpan = picture.kind === 'image' || picture.kind === 'band'
             ? (picture.axis.x === 'date' ? `${dateText(a)}–${dateText(b)}` : secondsSpanText(a, b))
             : `${acrossText(picture, a, undefined)}–${acrossText(picture, b, undefined)}`;
         if (!up || picture.kind !== 'image') return acrossSpan;
@@ -1999,7 +2001,7 @@ export function createFigure(options: FigureOptions): Figure {
                     if (listener({ lane: lane.id, from: lane.x.at(Math.max(0, Math.min(1, (press.x - lane.frame.left) / lane.frame.width))), to }) === false) press.acrossOnly = true;
                 }
                 // On an image lane the box's height is picked too (FigureRange.y): it is drawn while dragged.
-                if (lane.lane.image && !press.acrossOnly) { box = { lane: lane.id, from: { x: press.x, y: press.y }, to: at, band: true, label: pickedText(lane, { x: press.x, y: press.y }, at, true) }; paint(); }
+                if (lane.lane.image && !press.acrossOnly) { box = { lane: lane.id, from: { x: press.x, y: press.y }, to: at, band: true }; const label = pickedText(lane, { x: press.x, y: press.y }, at, true); if (label) box.label = label; paint(); }
                 return;
             }
             if (press.isDrag) {
@@ -2013,7 +2015,8 @@ export function createFigure(options: FigureOptions): Figure {
                 box = picking && !press.lane.lane.image
                     ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, band: true }
                     : { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at, ...(picking ? { band: true } : {}) };
-                if (picking) box.label = pickedText(press.lane, { x: press.x, y: press.y }, at, !press.acrossOnly);
+                const label = picking ? pickedText(press.lane, { x: press.x, y: press.y }, at, !press.acrossOnly) : '';
+                if (label) box.label = label;
                 paint();
                 // Nothing is read while dragging (R7); the screen is told the place across under the pointer, the box's edge.
                 const lane = press.lane;
