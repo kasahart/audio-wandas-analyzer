@@ -13,6 +13,7 @@ from services.answer_store import STORE
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, Target, summarize
 from services.summary_rows import level_rows
 from services.summary_trend import line_with_gaps, recording_columns, trend, usual_interval
+from services.tracks_answers import LineData
 from transport.command_dispatch import dispatch, validate_request
 from transport.figure_answers import StoreAnswers
 from transport.protocol_schema import DEFINITIONS, first_violation
@@ -584,6 +585,27 @@ def test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_
         np.testing.assert_allclose(sorted(set(drawn)), sorted(set(expected[np.isfinite(expected)].tolist())), atol=1e-9)
     finally:
         ask("figure-release", figureId="trend-diff")
+
+
+def test_recordings_at_one_time_are_each_marked_in_their_own_column_and_keep_no_whole_image(tmp_path: Path) -> None:
+    """Rule: the line of a picked recording is in that recording's column of the heatmap, also where several recordings
+    share a time and so the time's column; and a kept recording's levels are its own, not a view that holds the whole
+    image beyond the store's budget. Fix: services/summary_trend.py _mark_place, _keep_bands."""
+    names = [f"{part}_20260301_060000.wav" for part in "abc"] + ["m_20260302_060000.wav", "m_20260303_060000.wav"]
+    for at, name in enumerate(names):
+        _write(tmp_path / name, 0.05 * (at + 1))
+    (image,) = trend(_table(tmp_path, *names), {})["images"]
+    drawn = StoreAnswers().answer(image["key"])
+    assert drawn is not None and drawn.x_edges is not None
+    edges = np.asarray(drawn.x_edges)
+    far = image["spread"]["farthest"]
+    marked = {int(np.searchsorted(edges, item["at"], side="right")) - 1: item for item in far}
+    assert sorted(marked) == [0, 1, 2, 3, 4], "a column each"
+    for column, item in marked.items():
+        assert edges[column] < item["at"] < edges[column + 1]
+        kept = STORE.get(item["key"])
+        assert isinstance(kept, LineData) and kept.values.base is None
+        np.testing.assert_array_equal(kept.values, drawn.values[:, column])
 
 
 def test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands(tmp_path: Path) -> None:

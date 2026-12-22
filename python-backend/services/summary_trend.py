@@ -77,7 +77,7 @@ class TrendFar(TypedDict):
     #: The band farthest from usual: its centre [Hz] and its difference [dB] (signed).
     band: float
     difference: float
-    #: Where its column is across (s since 1970, as the image's columns): the screen marks it there.
+    #: Where its column is marked across (s since 1970, inside the image's column of it: ``_mark_place``).
     at: float
     #: Its band levels kept as a line for a figure (a value a band, at its centre), the usual's beside them
     #: (``TrendSpread.usualKey``): a figure draws its difference from usual band by band. Absent where the store
@@ -233,12 +233,21 @@ def _band_image(
     )
 
 
+def _mark_place(image: ImageData, column: int) -> float:
+    """Where a recording's column of ``image`` is marked across: at its time, or, where its column is only a part of
+    that time's (recordings at one time share it) and its time is not inside it, in the middle of its own part."""
+    assert image.x_edges is not None  # a trend's image says its columns' edges
+    place, left, right = float(image.xs[column]), float(image.x_edges[column]), float(image.x_edges[column + 1])
+    return place if left < place < right else (left + right) / 2
+
+
 def _keep_bands(key: str, image: ImageData, levels_db: np.ndarray) -> bool:
     """Keeps one column of band levels of ``image`` (a recording's, or the usual's) as a line across the bands under
     ``key``: a value a band at its centre, on the image's frequency axis; whether the store holds it."""
     line = LineData(
         xs=image.ys,
-        values=np.asarray(levels_db, dtype=np.float64),
+        # A copy: a view of a column would keep the whole image in memory after the store let the image go.
+        values=np.array(levels_db, dtype=np.float64),
         identity=image.identity,
         quantity="level",
         unit=None,
@@ -274,7 +283,7 @@ def _spread(image: ImageData, times: np.ndarray, paths: list[str], image_key: st
             "distance": delta_rms(delta),
             "band": float(image.ys[top]),
             "difference": float(delta[top]),
-            "at": float(image.xs[column]),
+            "at": _mark_place(image, column),
         }
         farthest.append((far, column, row))
     farthest.sort(key=lambda item: -item[0]["distance"])
