@@ -47,6 +47,8 @@ test('the header shows the fewest averages and the whole averaged range, with th
     assert.deepEqual(pairHeader([curve({ averages: 32 }), curve({ averages: 40, startSeconds: 0.5, endSeconds: 2 })], 15.625, ja),
         { text: 'H1 · 32平均 · Δf 15.6 Hz · 0.50–3.00 s', fewAverages: false });
     assert.equal(pairHeader([curve({ averages: 7 })], 15.625, en)?.fewAverages, true);
+    // A low sampling rate (vibration at 100 Hz, FFT 4096) has a step far below a tenth of a hertz: never "0 Hz".
+    assert.equal(pairHeader([curve({ averages: 32 })], 100 / 4096, en)?.text, 'H1 · 32 avg · Δf 0.02 Hz · 1.00–3.00 s');
     assert.equal(pairHeader([curve({ status: 'no-overlap', averages: 0 })], 15.625, en), null);
 });
 

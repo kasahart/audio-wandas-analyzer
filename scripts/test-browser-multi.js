@@ -82,7 +82,7 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         assert.ok(pair.responses.every(r=>r.status==='ok'&&r.averages>=8&&typeof r.keys?.gain==='string'),JSON.stringify(pair.responses.map(r=>[r.status,r.averages])));
         await page.waitForFunction(()=>{const seen=document.querySelector('#pair-spectrum-figure canvas[data-figure]')?.__figureInspect?.();return !!seen&&!seen.waiting&&seen.pictureId!==null&&seen.lanes.length===3&&seen.lanes.every(lane=>lane.lines.length===3);},undefined,{timeout:120000});
         const averages = S.pairAverages.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{n\\}', '\\d+');
-        assert.match(await page.locator('#pair-spectrum-summary').innerText(),new RegExp(`^H1 · ${averages} · \\d\\.\\d\\d–\\d\\.\\d\\d s$`));
+        assert.match(await page.locator('#pair-spectrum-summary').innerText(),new RegExp(`^H1 · ${averages} · Δf \\d+(\\.\\d+)? Hz · \\d\\.\\d\\d–\\d\\.\\d\\d s$`));
         assert.equal(await page.locator('[data-action="spectrum-octave-3"]').isDisabled(),true);
         await page.screenshot({path:path.join(root,'test-results/browser-multi-pair.png'),fullPage:true});
         await page.locator('[data-action="set-pair-reference"]').first().click();

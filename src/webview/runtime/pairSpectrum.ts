@@ -87,7 +87,7 @@ export function pairHeader(curves: readonly PairCurve[], stepHz: number, strings
     const start = Math.min(...ok.map(response => response.startSeconds));
     const end = Math.max(...ok.map(response => response.endSeconds));
     return {
-        text: 'H1 · ' + strings.pairAverages.replace('{n}', String(averages)) + ' · ' + strings.pairStep.replace('{step}', frequencyText(stepHz)) + ' · ' + secondsSpanText(start, end),
+        text: 'H1 · ' + strings.pairAverages.replace('{n}', String(averages)) + ' · ' + strings.pairStep.replace('{step}', frequencyText(stepHz, stepHz)) + ' · ' + secondsSpanText(start, end),
         fewAverages: averages < PAIR_FEW_AVERAGES,
     };
 }
