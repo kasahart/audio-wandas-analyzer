@@ -72,14 +72,15 @@ test('measurements: a source without a full scale reports neither a full-scale p
         calibrationStatus: 'uncalibrated' as const, calibrationSource: 'default' as const, factor: 1, linearUnit: '',
         referenceValue: 1, referenceUnit: '', levelUnit: 'dB', levelReferenceLabel: 'dB re 1 input unit',
     };
-    const measured = (fileName: string, rawPeakFullScale: number, clipped: boolean | null): ReportTrack => {
+    const measured = (fileName: string, rawPeakFullScale: number, clipping: 'clipped' | 'over' | null): ReportTrack => {
         const base = track(fileName, 0);
-        const own = { ...measurement, levelReferenceLabel: clipped !== null ? 'dBFS' : 'dB re 1 input unit' };
-        base.result.channels = [{ label: 'ch', peakAbsolute: rawPeakFullScale, peakLevelDb: 0, rawPeakFullScale, fullScale: clipped !== null, sourceUnit: clipped !== null ? 'FS' : '', sourceLevelReferenceLabel: clipped !== null ? 'dBFS' : 'dB re 1 input unit', clipped, measurement: own }];
+        const own = { ...measurement, levelReferenceLabel: clipping !== null ? 'dBFS' : 'dB re 1 input unit' };
+        base.result.channels = [{ label: 'ch', peakAbsolute: rawPeakFullScale, peakLevelDb: 0, rawPeakFullScale, fullScale: clipping !== null, sourceUnit: clipping !== null ? 'FS' : '', sourceLevelReferenceLabel: clipping !== null ? 'dBFS' : 'dB re 1 input unit', clipping, measurement: own }];
         return base;
     };
-    const report = buildMarkdownReport([measured('full.wav', 1, true), measured('vib.csv', 1.414, null)], undefined, new Date());
+    const report = buildMarkdownReport([measured('full.wav', 1, 'clipped'), measured('float.wav', 1.5, 'over'), measured('vib.csv', 1.414, null)], undefined, new Date());
     assert.match(report, /\| full\.wav \| Channel 1 \(ch\) \| 1\.00  \| 0\.0 dBFS \(uncalibrated\) \| 1\.00 FS \| Yes \|/);
+    assert.match(report, /float\.wav .* 1\.50 FS \| No \(goes over 1\) \|/);
     assert.match(report, /\| vib\.csv \| Channel 1 \(ch\) \| 1\.41  \| 0\.0 dB re 1 input unit \(uncalibrated\) \| — \| — \|/);
 });
 
@@ -91,7 +92,7 @@ test('the markdown report writes every sample\'s peak and level and the file\'s 
     const spike = track('spike.wav', 0, 12.5);
     spike.result.channels = [{
         label: 'mic', peakAbsolute: 0.8125, peakLevelDb: 20 * Math.log10(0.8125), rawPeakFullScale: 0.8125, fullScale: true,
-        sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', clipped: false, measurement,
+        sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', clipping: 'none', measurement,
     }];
     const report = buildMarkdownReport([spike], undefined, new Date('2026-11-09T00:00:00Z'));
     // The backend's peak of every sample (0.8125 FS, −1.8 dBFS); the length is the file's.

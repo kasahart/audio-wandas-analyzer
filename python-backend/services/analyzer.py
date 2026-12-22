@@ -4,7 +4,7 @@ import math
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 import numpy as np
 import wandas as wd
@@ -22,8 +22,10 @@ from services.perf import perf_log
 SPECTROGRAM_TIME_BIN_LIMIT = 720
 # Cursor-spectrum display budget per channel: a row of up to this many FFT bins (n_fft <= 2048, the auto
 # window's largest) is sent whole; a longer one (n_fft 4096..16384) is cut to at most this many log-spaced points.
-# Raw full-scale peak at or above which a channel is reported as clipped.
-CLIPPING_FULL_SCALE_THRESHOLD = 0.99
+# A sample at the top of 16-bit PCM's range or above is at full scale (24-bit and float hold a value this near 1 too).
+FULL_SCALE_SAMPLE = 32767 / 32768
+# So many samples at full scale are clipping; fewer can be a recording made just loud enough to reach it.
+CLIPPED_SAMPLE_COUNT = 3
 # wandas' unit for samples read relative to the file's full scale (audio); a CSV's physical values have none ("").
 FULL_SCALE_UNIT = "FS"
 
@@ -39,6 +41,21 @@ def absolute_peak(samples: np.ndarray) -> float:
         return peak
     finite = samples[np.isfinite(samples)]
     return float(np.max(np.abs(finite))) + 0.0 if finite.size else 0.0
+
+
+#: "over": the file (float) holds values beyond 1, so nothing is cut in it, though 16-bit or playback would cut them.
+Clipping = Literal["none", "possible", "clipped", "over"]
+
+
+def clipping_of(samples: np.ndarray, peak: float) -> tuple[Clipping, int]:
+    """Whether a channel as read, before calibration, was cut at full scale, and how many samples say so."""
+    if peak < FULL_SCALE_SAMPLE:
+        return "none", 0
+    magnitudes = np.abs(samples)
+    if peak > 1.0:
+        return "over", int(np.count_nonzero(magnitudes > 1.0))
+    count = int(np.count_nonzero(magnitudes >= FULL_SCALE_SAMPLE))
+    return ("clipped" if count >= CLIPPED_SAMPLE_COUNT else "possible"), count
 
 
 def has_full_scale(source: wd.ChannelFrame, index: int) -> bool:
@@ -86,7 +103,9 @@ class ChannelSummary(TypedDict):
     sourceUnit: str
     sourceLevelReferenceLabel: str
     # None: the source has no full scale to clip against.
-    clipped: bool | None
+    clipping: Clipping | None
+    # The samples at full scale, or beyond it for "over".
+    clippingSampleCount: int
 
 
 class AnalysisResult(TypedDict):
@@ -319,8 +338,8 @@ def analyze_from_frame(
     references = [frame.channels[index].level_reference for index in range(channel_count)]
     measurements = [measurement_metadata(channel, references[index]) for index, channel in enumerate(resolved.channels)]
     data = channels_first(np.asarray(frame.data), channel_count, sample_count)
+    raw_data = channels_first(np.asarray(raw_frame.data), channel_count, sample_count)
     if raw_peaks is None or len(raw_peaks) != channel_count:
-        raw_data = channels_first(np.asarray(raw_frame.data), channel_count, sample_count)
         raw_peaks = [float(np.max(np.abs(raw_data[index]))) for index in range(channel_count)]
     perf_log("read_frame", t_frame, channels=channel_count, samples=sample_count, sr=sample_rate_hz)
 
@@ -331,6 +350,7 @@ def analyze_from_frame(
         peak = absolute_peak(data[index])
         raw_peak = float(raw_peaks[index])
         full_scale = has_full_scale(raw_frame, index)
+        clipping, clipping_samples = clipping_of(raw_data[index], raw_peak) if full_scale else (None, 0)
         channels.append(
             {
                 "label": labels[index] if index < len(labels) else f"Channel {index + 1}",
@@ -342,7 +362,8 @@ def analyze_from_frame(
                 "fullScale": full_scale,
                 "sourceUnit": raw_frame.channels[index].unit,
                 "sourceLevelReferenceLabel": raw_frame.channels[index].level_reference.label,
-                "clipped": raw_peak >= CLIPPING_FULL_SCALE_THRESHOLD if full_scale else None,
+                "clipping": clipping,
+                "clippingSampleCount": clipping_samples,
             }
         )
 

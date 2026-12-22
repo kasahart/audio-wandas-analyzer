@@ -49,7 +49,7 @@ def test_a_wdf_opens_as_a_recording_with_the_calibration_saved_in_it(tmp_path: P
     assert math.isclose(calibrated["peakAbsolute"], AMPLITUDE * FACTOR, rel_tol=1e-6)
     assert math.isclose(calibrated["peakLevelDb"], 20 * math.log10(AMPLITUDE * FACTOR / 2e-5), rel_tol=1e-6)
     # A physical unit has no full scale to clip against.
-    assert (calibrated["fullScale"], calibrated["clipped"]) == (False, None)
+    assert (calibrated["fullScale"], calibrated["clipping"]) == (False, None)
     assert as_read["measurement"]["calibrationStatus"] == "uncalibrated"
     assert as_read["measurement"]["calibrationSource"] == "default"
     assert math.isclose(as_read["peakAbsolute"], AMPLITUDE, rel_tol=1e-6)

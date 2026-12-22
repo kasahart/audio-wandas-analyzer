@@ -406,7 +406,7 @@ function buildCalibrationStateHtml(voltTrack = false): string {
         firstChannel['peakAbsolute'] = 5.0;
         firstChannel['peakLevelDb'] = 80.0;
         firstChannel['rawPeakFullScale'] = 0.5;
-        delete firstChannel['clipped'];
+        firstChannel['clipping'] = 'none';
 
         const second = JSON.parse(JSON.stringify(first)) as PreviewResult;
         second.filePath = '/preview/acceleration.wav';
@@ -417,7 +417,7 @@ function buildCalibrationStateHtml(voltTrack = false): string {
         secondChannel['peakAbsolute'] = 4.0;
         secondChannel['peakLevelDb'] = 12.04;
         secondChannel['rawPeakFullScale'] = 0.4;
-        secondChannel['clipped'] = false;
+        secondChannel['clipping'] = 'none';
         readInReference(secondChannel, 'dB', 'dB re 1 m/s^2', 16);
         state.results.push(second);
         if (voltTrack) {

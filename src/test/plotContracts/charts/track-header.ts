@@ -19,11 +19,12 @@ export const trackHeader: ChartContract = {
             ],
         },
         {
-            id: 'track-header.meta', value: 'summary', what: 'チャンネル数とサンプリング周波数（kHz）',
-            computedIn: ['src/webview/runtime/trackLaneHtml.ts:trackRowHtml'],
-            from: 'input', trace: 'ファイルのメタデータ。サンプリング周波数は読み値と同じ frequencyText で書く（48 kHz、44.1 kHz）。',
+            id: 'track-header.meta', value: 'summary', what: 'チャンネル数とサンプリング周波数（kHz）、音割れの印の点の数',
+            computedIn: ['src/webview/runtime/trackLaneHtml.ts:trackRowHtml', 'src/webview/runtime/calibrationDecorations.ts:clipBadgeHtml'],
+            from: 'input', trace: 'ファイルのメタデータと、バックエンドが校正前の全サンプルで数えた上限の点の数（analyzer.py clipping_of）。サンプリング周波数は読み値と同じ frequencyText で書く（48 kHz、44.1 kHz）。',
             tests: [
                 t('src/test/trackLaneHtml.test.ts', 'a track row writes its sample rate as every plot writes a frequency (plotText.frequencyText)'),
+                t('src/test/calibrationContracts.test.ts', 'the clipping badge says its worst channel: clipped, over 1 or possibly clipped, with the count of samples'),
             ],
         },
         {

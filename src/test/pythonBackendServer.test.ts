@@ -185,7 +185,8 @@ function calibratedAnalyzeResponse(): { [key: string]: unknown } {
             fullScale: true,
             sourceUnit: 'FS',
             sourceLevelReferenceLabel: 'dBFS',
-            clipped: false,
+            clipping: 'none',
+            clippingSampleCount: 0,
         }],
     };
 }
@@ -220,8 +221,8 @@ test('parseBackendResult rejects malformed calibration analysis fields', () => {
             channels[0].peakLevelDb = '80';
         }],
         ['clipping state', (candidate) => {
-            const channels = candidate['channels'] as Array<{ clipped: unknown }>;
-            channels[0].clipped = 'false';
+            const channels = candidate['channels'] as Array<{ clipping: unknown }>;
+            channels[0].clipping = 'yes';
         }],
         ['shared unit metadata', (candidate) => {
             const units = candidate['units'] as { amplitudeLevel: { referenceValue: unknown } };

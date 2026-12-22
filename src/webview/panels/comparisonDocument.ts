@@ -837,6 +837,7 @@ export function renderComparisonStyles(): string {
         .track-channel-lane-label { color: var(--text); font-weight: 600; min-width: 92px; overflow: hidden; text-overflow: ellipsis; }
         .track-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; }
         .clip-badge { display: inline-block; background: #d32f2f; color: #fff; font-size: 8px; font-weight: 700; border-radius: 2px; padding: 0px 3px; margin-left: 4px; vertical-align: middle; letter-spacing: 0.5px; cursor: default; }
+        .clip-badge.is-unsure { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px #d32f2f; }
         .track-meta { color: var(--muted); }
         .track-btns { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; align-items: center; }
         .track-btn {

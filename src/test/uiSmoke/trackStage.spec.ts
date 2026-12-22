@@ -222,7 +222,7 @@ for (const [source, tableInput, stepInput, standalone, axis, badge, other] of [
         await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
         await page.evaluate(({ filePath, fullScale }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
             filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
-            channels: [{ label: 'L', peakAbsolute: 0.5, fullScale, clipped: fullScale ? false : null, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+            channels: [{ label: 'L', peakAbsolute: 0.5, fullScale, clipping: fullScale ? 'none' : null, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
         }] } })), { filePath: first, fullScale });
         await expect(page.locator('.track-row')).toHaveCount(1);
         await expect(page.locator('.track-row .calibration-badge')).toHaveText(badge);
