@@ -28,11 +28,17 @@ export interface TrendFar {
     distance: number;
     band: number;
     difference: number;
+    /** Where its column is across (s since 1970): the trend marks it there when it is picked. */
+    at: number;
+    /** Its band levels kept as a line: with the usual's (TrendSpread.usualKey), its difference band by band is drawn. */
+    key?: string;
 }
 
 /** How far each recording of a band image is from the usual: the differences' own image (its key) and the farthest. */
 export interface TrendSpread {
     key?: string;
+    /** The usual's band levels kept as a line: the base a recording's difference is drawn from. */
+    usualKey?: string;
     usualOf: number;
     farthest: TrendFar[];
 }
@@ -146,6 +152,8 @@ export interface TrendFigure {
     widen(width: number): void;
     /** Paints the Figure shown once more, asking for nothing: its lines' marks changed (the theme's colours). */
     repaint(): void;
+    /** Marks a place across (a picked recording's column, s since 1970) with a line down every lane, or takes it away (null). */
+    mark(at: number | null): void;
     hide(): void;
     shown(): boolean;
     inspect(): FigureInspection | null;
@@ -231,6 +239,9 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
         repaint() {
             if (figure && shown) figure.show(shown.spec, view);
         },
+        mark(at) {
+            figure?.follow(at);
+        },
         widen(width) {
             if (!figure || !shown || shown.width === width) return;
             shown = { ...shown, width };
@@ -238,6 +249,86 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
         },
         hide: leave,
         shown: () => shown !== null,
+        inspect: () => figure?.inspect() ?? null,
+        dispose: leave,
+    };
+}
+
+/** The line a picked recording's difference from usual is drawn as. */
+export const TREND_DIFF_LINE = 'trend-diff';
+
+/**
+ * The spec of a picked recording's difference from usual (#954): one lane, a bar a band, of its kept band levels −
+ * the usual's (the figure service takes the Δ of the two kept lines; 0 is the usual). None where either is not kept.
+ */
+export function trendDiffSpec(far: TrendFar, spread: TrendSpread, calibrated: boolean): FigureSpec | null {
+    if (far.key === undefined || spread.usualKey === undefined) return null;
+    return {
+        lanes: [{ id: TREND_DIFF_LINE, kind: 'lines', axis: 'own', lines: [{ id: TREND_DIFF_LINE, of: { delta: { compare: far.key, base: [spread.usualKey] } } }] }],
+        keys: [far.key, spread.usualKey].map(key => ({ key, state: 'usable' as const, version: key, calibrated })),
+    };
+}
+
+export interface TrendDiffDeps {
+    document: Document;
+    host: HTMLElement;
+    readout?: HTMLElement;
+    answers: FigureAnswers;
+    words: FigureWords;
+    label: string;
+    /** The difference's colour (a difference is green: R5), asked as it is painted. */
+    colour(): string;
+}
+
+/** A picked recording's difference from usual, a bar a band: its own small Figure under the list. */
+export interface TrendDiff {
+    /** Draws `spec` (trendDiffSpec) `width` wide, or hides the Figure (null). */
+    show(spec: FigureSpec | null, width: number): void;
+    widen(width: number): void;
+    repaint(): void;
+    inspect(): FigureInspection | null;
+    dispose(): void;
+}
+
+/** How high the difference's Figure is (one lane). */
+const DIFF_LANE_PX = 130;
+
+export function createTrendDiff(deps: TrendDiffDeps): TrendDiff {
+    let figure: Figure | null = null;
+    let shown: { spec: FigureSpec; width: number } | null = null;
+    let view: FigureView | null = null;
+    const height = trendHeight(1, DIFF_LANE_PX);
+    const leave = (): void => {
+        figure?.dispose();
+        figure = null;
+        shown = null;
+        view = null;
+        deps.host.hidden = true;
+    };
+    return {
+        show(spec, width) {
+            if (!spec) { leave(); return; }
+            deps.host.hidden = false;
+            if (!figure) {
+                figure = createFigure({
+                    document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, size: { width, height }, label: deps.label,
+                    ...(deps.readout ? { readout: deps.readout } : {}),
+                    lineStyle: () => ({ colour: deps.colour(), width: LINE_WIDTH }),
+                });
+                figure.on('view', next => { view = next; if (shown && figure) figure.show(shown.spec, view); });
+            } else if (shown?.width !== width) figure.resize(width, height);
+            // Another recording's bars are of the same bands and lane: a zoom stays.
+            shown = { spec, width };
+            figure.show(spec, view);
+        },
+        widen(width) {
+            if (!figure || !shown || shown.width === width) return;
+            shown = { ...shown, width };
+            figure.resize(width, height);
+        },
+        repaint() {
+            if (figure && shown) figure.show(shown.spec, view);
+        },
         inspect: () => figure?.inspect() ?? null,
         dispose: leave,
     };

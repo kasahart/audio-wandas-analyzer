@@ -154,6 +154,27 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(rows).toHaveCount(10);
     const distances = (await page.locator('[data-trend-far] section').first().locator('td.num').allTextContents()).map(text => Number.parseFloat(text));
     expect(distances, 'farthest first').toEqual([...distances].sort((a, b) => b - a));
+    // A row pressed (#954): its recording's column is marked down every lane, and its difference from the usual is
+    // drawn a bar a band under the trend, the title saying what 0 is. The zoom is taken off first: the column must
+    // be in the range shown to be marked.
+    await page.locator(FIGURE).hover();
+    await page.keyboard.press('0');
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[2]?.range?.x; }).toEqual(levels[0].range!.x);
+    const first = rows.first();
+    const name = (await first.locator('td').first().textContent()) ?? '';
+    // By the keyboard: the recording's name is a button.
+    await first.locator('button').press('Enter');
+    await expect(first.locator('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => ((await seen(page)) as unknown as { followed: { x: number; px: number } | null }).followed?.px, { message: 'Fix: src/webview/runtime/trendPanel.ts showPicked — the picked recording\'s column is marked' }).toEqual(expect.any(Number));
+    await expect(page.locator('[data-trend-diff-title]')).toHaveText(STR.trendDiffTitle.replace('{name}', name));
+    const DIFF = '[data-trend-diff-figure] canvas[data-figure]';
+    type DiffSeen = Seen & { lanes: Array<{ lines: Array<{ bars?: Array<[number, number, number] | null> }> }> };
+    const diffSeen = (): Promise<DiffSeen> => page.locator(DIFF).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => DiffSeen }).__figureInspect());
+    await expect.poll(async () => { const now = await diffSeen(); return !now.waiting && now.failure === null && (now.lanes[0]?.lines[0]?.bars ?? []).filter(Boolean).length; }, { timeout: 30_000, message: 'Fix: src/webview/screens/trendFigure.ts trendDiffSpec — the bars are drawn, one a band' }).toBeGreaterThan(20);
+    expect((await diffSeen()).lanes[0].axisNames.y, 'the bars\' axis names what is subtracted').toContain(STR.trendSpreadPair);
+    if (process.env.AWA_TREND_PICK_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_PICK_SHOT });
+    await first.click();
+    await expect(page.locator('[data-trend-diff]')).toBeHidden();
     if (process.env.AWA_TREND_SPREAD_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SPREAD_SHOT });
     await page.locator('[data-action="trend-bands-level"]').click();
     await expect(usual).toBeHidden();

@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Trend view, **Difference from usual**: press a recording in the list of the farthest to mark its column with a line down every plot and to see its difference from the usual band by band (0 = usual); press it again to take both away (#954).
 - Tracks: **Pick what to hear** (範囲を選んで聴く) in the toolbar: press it, then box an area on a spectrogram (or drag across the spectrum) without Alt to pick what ▶ plays; picking, Esc or the button again ends it. A drag that picks a band is shaded while dragging, and the ▶ and spectrum hints say how (#1066).
 - Tracks: the band ▶ plays through is drawn on every track's spectrogram, a dashed line across at each edge (#1066).
 - Tracks: **Alt+drag a box on a track's spectrogram** to pick the loop (its width) and the band ▶ plays through (its height) at once; a box from top to bottom picks the loop only. The box is drawn while dragging, and nothing plays until ▶ (#1066).

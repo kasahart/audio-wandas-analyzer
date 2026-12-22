@@ -538,6 +538,54 @@ def test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_
         ask("figure-release", figureId="summary-trend-spread")
 
 
+def test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_its_column(tmp_path: Path) -> None:
+    """Rule: pressing a recording of the list marks its column and draws its difference from usual a bar a band
+    (#954): the bars are the figure service's Δ of the recording's kept band levels and the usual's, the same numbers
+    as that recording's column of the differences' image. Fix: services/summary_trend.py _spread (_keep_bands)."""
+    names = [f"m_202603{day:02d}_060000.wav" for day in (1, 2, 3, 5, 6, 7)]
+    for name in names:
+        _write(tmp_path / name, 0.5 if name.startswith("m_20260306") else 0.125)
+    (image,) = trend(_table(tmp_path, *names), {})["images"]
+    spread = image["spread"]
+    differences = StoreAnswers().answer(spread["key"])
+    assert differences is not None
+    loud = spread["farthest"][0]
+    assert loud["path"] == names[4]
+    column = int(np.flatnonzero(differences.xs == loud["at"])[0])
+    assert column == 5, "the 6th recording's column (the 4th day has a blank column)"
+
+    def ask(command: str, **payload: Any) -> dict[str, Any]:
+        return dict(dispatch(validate_request({"cmd": command, "requestId": "r", **payload}), None))  # type: ignore[arg-type]
+
+    usual, mine = spread["usualKey"], loud["key"]
+    line = {"id": "diff", "of": {"delta": {"compare": mine, "base": [usual]}}}
+    spec = {
+        "lanes": [{"id": "diff", "kind": "lines", "axis": "own", "lines": [line]}],
+        "keys": [{"key": key, "state": "usable", "version": key} for key in (mine, usual)],
+    }
+    try:
+        picture = ask(
+            "figure-draw",
+            figureId="trend-diff",
+            generation=1,
+            requestNumber=1,
+            spec=spec,
+            width=600,
+            height=200,
+            view=None,
+            selection=None,
+        )
+        assert picture["status"] == "picture", picture
+        (lane,) = picture["lanes"]
+        assert (lane["axis"]["quantity"], lane["axis"]["x"]) == ("delta", "band")
+        bars = lane["lines"][0]["values"]
+        drawn = [value for value in bars if value is not None and np.isfinite(value)]
+        expected = differences.values[:, column]
+        np.testing.assert_allclose(sorted(set(drawn)), sorted(set(expected[np.isfinite(expected)].tolist())), atol=1e-9)
+    finally:
+        ask("figure-release", figureId="trend-diff")
+
+
 def test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands(tmp_path: Path) -> None:
     """Rule: a band's usual is the median of the recordings that have that band (docs/display-rules.md: 推移の
     「ふだんとの差」), so an 8 kHz recording among 32 kHz ones does not leave every recording without a difference

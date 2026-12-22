@@ -2,6 +2,7 @@ import { t, type ChartContract } from '../model';
 
 const PANEL = 'src/test/trendPanel.test.ts';
 const SPREAD = 'the band pictures switch to each recording\'s difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)';
+const PICK = 'pressing a recording of the list marks its column on the trend and draws its difference from usual band by band, 0 being the usual (#954)';
 const SMOKE = t('src/test/uiSmoke/trend.spec.ts', 'the trend view counts before it reads, reads on Update, and draws the levels over the time in each name');
 const PY = 'python-backend/test_summary_trend.py';
 
@@ -10,7 +11,7 @@ export const trendFar: ChartContract = {
     chart: {
         id: 'trend-far', name: '推移の「ふだんから遠い順」の一覧と、ふだんの説明',
         paintedBy: ['src/webview/runtime/trendPanel.ts:farTable', 'src/webview/runtime/trendPanel.ts:showSpread'],
-        requires: ['summary', 'order', 'count'],
+        requires: ['summary', 'order', 'count', 'click'],
     },
     rows: [
         {
@@ -34,6 +35,12 @@ export const trendFar: ChartContract = {
             computedIn: ['src/webview/runtime/trendPanel.ts:usualText', 'src/webview/runtime/trendPanel.ts:farTable', 'python-backend/services/summary_trend.py:_spread'],
             from: 'whole', trace: '熱図の録音（表で絞り込んだ録音）の数。帯ごとの中央値はその帯の値がある録音だけから取る。',
             tests: [t(PANEL, SPREAD), SMOKE],
+        },
+        {
+            id: 'trend-far.picked', value: 'click', what: '一覧で押した録音の列の縦線と、その録音の帯ごとの差の図 [dB]（0 = ふだん）',
+            computedIn: ['src/webview/runtime/trendPanel.ts:showPicked', 'src/webview/screens/trendFigure.ts:trendDiffSpec', 'python-backend/services/summary_trend.py:_spread', 'python-backend/services/combine_ops.py:level_delta'],
+            from: 'whole', trace: '縦線は、処理部が返した録音の列の位置に引く。図は、残してあるその録音の帯域レベルとふだんの差（熱図のその列と同じ数）を、図のサービスが帯ごとに間引かずに描く。',
+            tests: [t(PY, 'test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_its_column'), t(PANEL, PICK), SMOKE],
         },
     ],
     knownGaps: {},

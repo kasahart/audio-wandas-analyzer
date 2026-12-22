@@ -1717,24 +1717,29 @@ DEFINITIONS: dict[str, Schema] = {
                         # image's recordings (``usualOf`` of them) that have the band; a recording's difference =
                         # its band level − usual (dB), kept as an image under ``key``; ``farthest`` the recordings
                         # with the largest root mean square of it over the bands, farthest first, each with its band
-                        # farthest from usual (centre, Hz) and that band's difference (dB).
+                        # farthest from usual (centre, Hz) and that band's difference (dB), where its column is
+                        # across (``at``, s since 1970) and its band levels kept as a line under ``key``; the usual's
+                        # band levels kept as a line under ``usualKey`` (a figure draws a recording's line − usual).
                         "spread": {
                             "type": "object",
                             "required": ["usualOf", "farthest"],
                             "properties": {
                                 "key": {"type": "string"},
+                                "usualKey": {"type": "string"},
                                 "usualOf": {"type": "integer", "minimum": 0},
                                 "farthest": {
                                     "type": "array",
                                     "items": {
                                         "type": "object",
-                                        "required": ["path", "time", "distance", "band", "difference"],
+                                        "required": ["path", "time", "distance", "band", "difference", "at"],
                                         "properties": {
                                             "path": {"type": "string"},
                                             "time": {"type": "string"},
                                             "distance": _NUMBER,
                                             "band": _NUMBER,
                                             "difference": _NUMBER,
+                                            "at": _NUMBER,
+                                            "key": {"type": "string"},
                                         },
                                     },
                                 },

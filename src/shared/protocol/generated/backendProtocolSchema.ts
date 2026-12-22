@@ -3935,6 +3935,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                     "key": {
                                         "type": "string"
                                     },
+                                    "usualKey": {
+                                        "type": "string"
+                                    },
                                     "usualOf": {
                                         "type": "integer",
                                         "minimum": 0
@@ -3948,7 +3951,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                                 "time",
                                                 "distance",
                                                 "band",
-                                                "difference"
+                                                "difference",
+                                                "at"
                                             ],
                                             "properties": {
                                                 "path": {
@@ -3965,6 +3969,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                                 },
                                                 "difference": {
                                                     "type": "number"
+                                                },
+                                                "at": {
+                                                    "type": "number"
+                                                },
+                                                "key": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "additionalProperties": false
@@ -5382,6 +5392,7 @@ export interface SummaryTrendResult {
     count: number;
     spread?: {
     key?: string;
+    usualKey?: string;
     usualOf: number;
     farthest: {
     path: string;
@@ -5389,6 +5400,8 @@ export interface SummaryTrendResult {
     distance: number;
     band: number;
     difference: number;
+    at: number;
+    key?: string;
 }[];
 };
 }[];

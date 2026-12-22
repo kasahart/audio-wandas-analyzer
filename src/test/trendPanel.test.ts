@@ -8,7 +8,7 @@ import { createTrendPanel, estimateText, farCells, planText, trendNotes, usualTe
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
-import { movedView, trendImages, trendLanes, trendSpec, type TrendImage } from '../webview/screens/trendFigure';
+import { movedView, trendDiffSpec, trendImages, trendLanes, trendSpec, TREND_DIFF_LINE, type TrendImage } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
 const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
@@ -294,7 +294,7 @@ test('another folder opened during a reading, then its table\'s narrowing change
 });
 
 test('the band pictures switch to each recording\'s difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)', async () => {
-    const far = (path: string, distance: number, band: number, difference: number) => ({ path, time: `${path.slice(2, 10)} 06:00:00`, distance, band, difference });
+    const far = (path: string, distance: number, band: number, difference: number) => ({ path, time: `${path.slice(2, 10)} 06:00:00`, distance, band, difference, at: 0 });
     const spread = { key: 'spread-1', usualOf: 6, farthest: [far('m_20260306.wav', 12.04, 1250, 12.3), far('m_20260301.wav', 0.41, 31.5, -0.62)] };
     const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: false, count: 6, spread };
     // What a row writes: the backend's numbers, to a tenth of a dB, the band in Hz or kHz.
@@ -329,6 +329,52 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     p.trend.refresh();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 2, lines: [line('A', false, 'a1')], images: [{ ...image, spread: { usualOf: 2, farthest: [] } }] } });
     assert.equal(bands.hidden, true);
+    p.trend.dispose();
+});
+
+test('pressing a recording of the list marks its column on the trend and draws its difference from usual band by band, 0 being the usual (#954)', async () => {
+    const far = (path: string, at: number, key?: string) => ({ path, time: '2026-03-06 06:00:00', distance: 12, band: 1250, difference: 12, at, ...(key ? { key } : {}) });
+    const spread = { key: 'spread-1', usualKey: 'usual-1', usualOf: 6, farthest: [far('m_20260306.wav', 1772776800, 'rec-6'), far('m_20260301.wav', 1772344800, 'rec-1'), far('m_20260302.wav', 1772431200)] };
+    const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: true, count: 6, spread };
+    // The bars are the figure service's Δ of the recording's kept band levels and the usual's: no number is made here.
+    const spec = trendDiffSpec(spread.farthest[0], spread, true);
+    assert.deepEqual(spec?.lanes.map(lane => [lane.kind, lane.lines.map(item => [item.id, item.of])]), [['lines', [[TREND_DIFF_LINE, { delta: { compare: 'rec-6', base: ['usual-1'] } }]]]], 'Fix: src/webview/screens/trendFigure.ts trendDiffSpec');
+    assert.deepEqual(spec?.keys.map(key => [key.key, key.calibrated]), [['rec-6', true], ['usual-1', true]]);
+    assert.equal(trendDiffSpec(spread.farthest[2], spread, true), null, 'a recording whose levels are not kept has no bars');
+    assert.equal(trendDiffSpec(spread.farthest[0], { ...spread, usualKey: undefined }, true), null, 'nor without the usual');
+
+    const p = panel();
+    const rows = (): HTMLElement[] => [...p.screen.querySelectorAll<HTMLElement>('tr[data-trend-far-row]')];
+    p.click('entry-trend');
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [image] } });
+    p.click('trend-bands-spread');
+    assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked, p.trend.inspect().diffTitle], ['', null, ''], 'nothing picked at first');
+    rows()[0].dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
+    let seen = p.trend.inspect();
+    assert.deepEqual([seen.picked, seen.marked], ['m_20260306.wav', 1772776800], `${FIX}: the row picks its recording and marks its column`);
+    assert.equal(seen.diffTitle, 'm_20260306.wav: difference from usual, band by band · 0 = usual (the median of each band)', 'the bars say what 0 is');
+    const pressed = (): Array<string | null> => rows().map(row => row.querySelector('button')!.getAttribute('aria-pressed'));
+    assert.deepEqual(pressed(), ['true', 'false', 'false']);
+    assert.notEqual(seen.diff, null, 'its difference is drawn');
+    // Its name is a button (what Enter and Space press): another row's picks that one instead.
+    rows()[1].querySelector('button')!.dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
+    assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['m_20260301.wav', 1772344800]);
+    assert.deepEqual(pressed(), ['false', 'true', 'false']);
+    // A recording read again (an update) stays picked; shown as levels, nothing is marked.
+    p.trend.refresh();
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [{ ...image, key: 'bands-2' }] } });
+    assert.equal(p.trend.inspect().marked, 1772344800, 'the same recording, read again, is still marked');
+    p.click('trend-bands-level');
+    seen = p.trend.inspect();
+    assert.deepEqual([seen.marked, seen.diffTitle], [null, ''], 'the levels shown: no mark, no bars');
+    p.click('trend-bands-spread');
+    rows()[1].dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
+    seen = p.trend.inspect();
+    assert.deepEqual([seen.picked, seen.marked, seen.diffTitle], ['', null, ''], 'pressed again: let go of');
+    // A recording whose levels were not kept is marked, with no bars.
+    rows()[2].dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
+    seen = p.trend.inspect();
+    assert.deepEqual([seen.picked, seen.marked, seen.diffTitle], ['m_20260302.wav', 1772431200, '']);
     p.trend.dispose();
 });
 
