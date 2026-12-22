@@ -671,7 +671,12 @@ export interface UiStrings {
     helpRowZoomKeys: string;
     playbackTimePrefix: string;
     playbackDisplayTitle: string;
+    /** The clipping badge's word when it is not "CLIP", and each badge's hint: what it means and how many samples say so. */
+    clipBadgePossible: string;
+    clipBadgeOver: string;
     clipBadgeTitle: string;
+    clipBadgePossibleTitle: string;
+    clipBadgeOverTitle: string;
     peakLabel: string;
     calibrationBadgeUncalibratedHint: string;
     calibrationBadgeRawHint: string;
@@ -1731,7 +1736,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowZoomKeys: 'zoom in / out / all',
         playbackTimePrefix: '▶',
         playbackDisplayTitle: 'Playback position',
-        clipBadgeTitle: 'Max ≥ 0.99 — possible clipping',
+        clipBadgePossible: 'CLIP?',
+        clipBadgeOver: 'Over 1',
+        clipBadgeTitle: 'Clipped: {n} samples of a channel are at full scale (3 or more)',
+        clipBadgePossibleTitle: 'Possibly clipped: {n} of a channel\'s samples at full scale (3 or more is CLIP)',
+        clipBadgeOverTitle: 'Goes over 1 (full scale): {n} samples of a channel. A float file can hold them; playback or a 16-bit file cuts them',
         peakLabel: 'Max',
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
@@ -2751,7 +2760,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowZoomKeys: 'ズームイン / アウト / 全域',
         playbackTimePrefix: '▶',
         playbackDisplayTitle: '再生位置',
-        clipBadgeTitle: '最大値 ≥ 0.99 — クリッピングの可能性',
+        clipBadgePossible: 'CLIP?',
+        clipBadgeOver: '1 超え',
+        clipBadgeTitle: '音割れ: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上)',
+        clipBadgePossibleTitle: '音割れの可能性: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上で CLIP)',
+        clipBadgeOverTitle: '1 (上限) を超えた点が 1 チャンネルに {n} 個。float のファイルは 1 を超える値も持てますが、再生や 16 bit での保存では切れます',
         peakLabel: '最大値',
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',

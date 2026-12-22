@@ -1,6 +1,6 @@
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import type { UiStrings } from '../../shared/i18n/strings';
-import { channelsForResult, formatMeasuredLevel, uncalibratedUnits } from '../../shared/utils/format';
+import { channelsForResult, formatMeasuredLevel, uiNumber, uncalibratedUnits } from '../../shared/utils/format';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { levelText as dbText } from '../shell/numberText';
 import { hintAttr } from './hintFooter';
@@ -79,15 +79,22 @@ function appliedCalibrationSummary(channels: Channel[], strings: CalibrationBadg
     };
 }
 
-export function isClipped(channels: Channel[]): boolean {
-    return channels.some(function (channel) {
-        if (!channel) { return false; }
-        if (channel.clipped !== undefined) { return channel.clipped === true; }
-        const rawPeak = Number(channel.rawPeakFullScale);
-        if (Number.isFinite(rawPeak)) { return rawPeak >= 0.99; }
-        const measurement = measurementFor(channel);
-        return (!measurement || measurement.calibrationStatus === 'uncalibrated') && Number(channel.peakAbsolute) >= 0.99;
-    });
+export type ClipBadgeStrings = Pick<UiStrings, 'uiLocale' | 'clipBadgePossible' | 'clipBadgeOver' | 'clipBadgeTitle' | 'clipBadgePossibleTitle' | 'clipBadgeOverTitle'>;
+
+/** The track's clipping badge: its worst channel's, with that channel's count of samples in the hint; '' without any. */
+export function clipBadgeHtml(channels: Channel[], strings: ClipBadgeStrings): string {
+    const kinds = [
+        { clipping: 'clipped', text: 'CLIP', title: strings.clipBadgeTitle, className: 'clip-badge' },
+        { clipping: 'over', text: strings.clipBadgeOver, title: strings.clipBadgeOverTitle, className: 'clip-badge is-unsure' },
+        { clipping: 'possible', text: strings.clipBadgePossible, title: strings.clipBadgePossibleTitle, className: 'clip-badge is-unsure' },
+    ] as const;
+    for (const kind of kinds) {
+        const counts = channels.flatMap(channel => channel?.clipping === kind.clipping ? [channel.clippingSampleCount ?? 0] : []);
+        if (counts.length === 0) { continue; }
+        const title = kind.title.replace('{n}', uiNumber(Math.max(...counts), strings.uiLocale));
+        return '<span class="' + kind.className + '"' + hintAttr(title) + '>' + escapeHtml(kind.text) + '</span>';
+    }
+    return '';
 }
 
 const CALIBRATION_STYLES = [

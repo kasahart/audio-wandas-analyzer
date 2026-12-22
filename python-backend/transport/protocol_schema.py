@@ -211,7 +211,9 @@ DEFINITIONS: dict[str, Schema] = {
             "sourceUnit": {"type": "string"},
             "sourceLevelReferenceLabel": {"type": "string"},
             # null: the source (a CSV) has no full scale to clip against.
-            "clipped": {"anyOf": [{"type": "boolean"}, _NULL]},
+            "clipping": {"anyOf": [{"type": "string", "enum": ["none", "possible", "clipped", "over"]}, _NULL]},
+            # The samples at full scale before calibration, or beyond it for "over".
+            "clippingSampleCount": {"type": "integer", "minimum": 0},
         },
     },
     "AnalyzePayload": {

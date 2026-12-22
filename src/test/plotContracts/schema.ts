@@ -14,7 +14,8 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'ChannelMeasurementContext.referenceValue': ['track-header.peak'],
     'ChannelSummary.peakAbsolute': ['track-header.peak', 'analysis-report.export'],
     'ChannelSummary.peakLevelDb': ['track-header.peak', 'analysis-report.export'],
-    'ChannelSummary.rawPeakFullScale': ['track-header.peak', 'analysis-report.export'],
+    'ChannelSummary.rawPeakFullScale': ['analysis-report.export'],
+    'ChannelSummary.clippingSampleCount': ['track-header.meta'],
     'AnalysisResult.sampleRateHz': ['track-header.meta'],
     // Recording (VS Code): the bar's clock, format and input-gain meter while a take runs, never an analysis value.
     'RecordStartResult.rate': 'the open input\'s sample rate, shown on the recording bar as the take\'s format',

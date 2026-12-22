@@ -1,10 +1,11 @@
+import type { ChannelSummary } from '../shared/analysis/analysisTypes';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { isConfigureCalibrationMessage } from '../shared/utils/audioTarget';
-import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, isClipped, peakText } from '../webview/runtime/calibrationDecorations';
+import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, clipBadgeHtml, peakText } from '../webview/runtime/calibrationDecorations';
 import type { ComparisonTrackState } from '../webview/runtime/types';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
 import { getStrings } from '../shared/i18n/strings';
@@ -69,7 +70,7 @@ test('calibration webview runtime exposes the GUI and calibrated evidence output
     assert.match(source, /data-action="configure-calibration"/);
     assert.match(source, /peakLevelDb/);
     assert.doesNotMatch(source, /rmsLevelDb/);
-    assert.match(source, /rawPeakFullScale/);
+    assert.match(source, /clippingSampleCount/);
     assert.match(source, /levelReferenceLabel/);
     assert.match(source, /calibration-overlay-warning/);
     assert.doesNotMatch(source, /Spectrum overlay is unavailable/);
@@ -100,11 +101,14 @@ test('calibration badges summarize the channel calibration and raw clipping', ()
     assert.equal(changed.sourceChanged, true);
     assert.match(calibrationBadgeHtml([channel({ measurement: setAside })], getStrings('ja')), /class="calibration-badge is-source-changed"[^>]*data-hint="1 チャンネルの校正を当てていません/);
     assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') })], STR).sourceChanged, undefined, 'an applied calibration has no mark');
-    assert.equal(isClipped([channel({ clipped: false, rawPeakFullScale: 1 })]), false, 'the backend clip flag wins');
-    assert.equal(isClipped([channel({ clipped: null, rawPeakFullScale: 1.41, peakAbsolute: 1.41 })]), false, 'a source without a full scale (CSV) never clips');
-    assert.equal(isClipped([channel({ rawPeakFullScale: 0.99 })]), true);
-    assert.equal(isClipped([channel({ peakAbsolute: 1 })]), true, 'uncalibrated peaks fall back to the displayed peak');
-    assert.equal(isClipped([channel({ peakAbsolute: 1, measurement: measurement('Pa') })]), false);
+});
+
+test('the clipping badge says its worst channel: clipped, over 1 or possibly clipped, with the count of samples', () => {
+    const at = (clipping: 'none' | 'possible' | 'clipped' | 'over' | null, clippingSampleCount: number) => ({ label: 'ch', clipping, clippingSampleCount }) as unknown as ChannelSummary;
+    assert.equal(clipBadgeHtml([at('none', 0), at(null, 0), { label: 'ch', peakAbsolute: 1 } as unknown as ChannelSummary], STR), '', 'loud alone, a CSV and an answer without the field have none');
+    assert.match(clipBadgeHtml([at('possible', 2), at('clipped', 1398), at('clipped', 5), at('over', 9)], STR), /^<span class="clip-badge" [^>]*Clipped: 1,398 samples[^>]*>CLIP<\/span>$/);
+    assert.match(clipBadgeHtml([at('possible', 2), at('over', 9)], STR), /class="clip-badge is-unsure"[^>]*over 1 \(full scale\): 9 samples[^>]*>Over 1</);
+    assert.match(clipBadgeHtml([at('possible', 2), at('none', 0)], getStrings('ja')), /上限に達した点が 1 チャンネルに 2 個 \(3 個以上で CLIP\)[^>]*>CLIP\?</);
 });
 
 const AUDIO_SOURCE = { unit: 'FS', levelReferenceLabel: 'dBFS' };

@@ -39,6 +39,8 @@ function pythonString(value: string): string {
     return JSON.stringify(value);
 }
 
+const CLIPPING_WORDS = { none: 'No', possible: 'Possible', clipped: 'Yes', over: 'Over 1' } as const;
+
 export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: ReportLoopRegion | undefined, generatedAt: Date): string {
     const now = generatedAt.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
     const lines = [
@@ -99,7 +101,7 @@ export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: Report
                     // An absolute level named by its reference as wandas names it (never wandas' bare levelUnit "dB"), uncalibrated said so.
                     + ' | ' + formatReportDb(channel.peakLevelDb, (measurement.levelReferenceLabel || channel.sourceLevelReferenceLabel || '(reference unknown)') + (measurement.calibrationStatus === 'uncalibrated' ? ' (uncalibrated)' : ''))
                     + ' | ' + (fullScale ? formatMeasurementNumber(channel.rawPeakFullScale) + ' FS' : '—')
-                    + ' | ' + (fullScale ? (channel.clipped ? 'Yes' : 'No') : '—') + ' |');
+                    + ' | ' + (fullScale ? CLIPPING_WORDS[channel.clipping ?? 'none'] : '—') + ' |');
             });
         });
         lines.push('');
