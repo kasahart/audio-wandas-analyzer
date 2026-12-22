@@ -4,6 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: the **CLIP** badge says a recording is clipped when 3 or more samples of a channel are at full scale (32767/32768) before calibration; 1 or 2 are **CLIP?**. It used to stand on every recording whose peak was 0.99 or more, clipped or just loud. A float file that goes over 1 says **Over 1** (a float file can hold that; playback or a 16-bit file cuts it), and a CSV has none, as before. The badge's hint says the rule and how many samples (#132).
 - Browser version: **ⓘ About the browser version** shows its list again (limits, what is not available, how audio is handled): the footer row cut the whole panel away, so a press showed nothing (#1080).
 - The toolbar's **Export** and **⋯** menus open leftwards near the window's right edge, so their items are whole in a narrow window (#1080).
 - Tracks: while **Pick what to hear** is armed, what to do next stands under the toolbar until a pick or Esc; it was only in the footer, cut and gone at the next move of the pointer (#1080).

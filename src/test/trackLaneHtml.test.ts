@@ -36,7 +36,7 @@ test('the split between a lane\'s waveform and spectrogram is a separator the ke
 });
 
 const rowStrings = {
-    ariaDragHandle: 'Drag', clipBadgeTitle: 'Clipped',
+    ariaDragHandle: 'Drag', uiLocale: 'en', clipBadgePossible: 'CLIP?', clipBadgeOver: 'Over 1', clipBadgeTitle: 'Clipped', clipBadgePossibleTitle: 'Possibly', clipBadgeOverTitle: 'Over',
     trackPlayTitle: 'Play', ariaTrackPlay: 'Play track', trackStopTitle: 'Stop', ariaTrackStop: 'Stop track',
     ariaRemoveTrack: 'Remove',
     calibrationButtonLabel: 'Cal', calibrationButtonTitle: 'Calibrate', calibrationButtonAria: 'Calibrate track',
@@ -94,12 +94,12 @@ test('track row disables transport buttons without audio', () => {
 });
 
 test('mono track row appends the channel summary to the meta line', () => {
-    const channel = { label: 'L', peakAbsolute: 1.5, peakLevelDb: 80, fullScale: true } as unknown as ChannelSummary;
+    const channel = { label: 'L', peakAbsolute: 1.5, peakLevelDb: 80, fullScale: true, clipping: 'clipped', clippingSampleCount: 3 } as unknown as ChannelSummary;
     const html = trackRowHtml({ ...baseRow, channelCount: 1, channels: [channel] }, rowStrings);
     assert.match(html, /<div class="track-meta">1 ch &nbsp;48 kHz<span class="clip-badge"[^>]*>CLIP<\/span><span class="calibration-badge"[^>]*>FS<\/span> &nbsp; <span>Pk 80.0 dBFS<\/span><\/div>/u);
     assert.ok(html.includes('data-hint="Full scale"'));
     assert.ok(html.includes('class="clip-badge"'));
-    const csv = trackRowHtml({ ...baseRow, channelCount: 1, channels: [{ ...channel, fullScale: false, clipped: null }] }, rowStrings);
+    const csv = trackRowHtml({ ...baseRow, channelCount: 1, channels: [{ ...channel, fullScale: false, clipping: null, clippingSampleCount: 0 }] }, rowStrings);
     assert.ok(csv.includes('data-hint="Raw"') && csv.includes('>RAW</span>'), 'a CSV track is uncalibrated in raw input units, not FS');
     assert.ok(!csv.includes('>FS</span>'));
 });

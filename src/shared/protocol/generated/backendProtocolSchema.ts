@@ -195,15 +195,25 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "sourceLevelReferenceLabel": {
                     "type": "string"
                 },
-                "clipped": {
+                "clipping": {
                     "anyOf": [
                         {
-                            "type": "boolean"
+                            "type": "string",
+                            "enum": [
+                                "none",
+                                "possible",
+                                "clipped",
+                                "over"
+                            ]
                         },
                         {
                             "type": "null"
                         }
                     ]
+                },
+                "clippingSampleCount": {
+                    "type": "integer",
+                    "minimum": 0
                 }
             },
             "additionalProperties": false
@@ -4524,7 +4534,8 @@ export interface ChannelSummary {
     fullScale: boolean;
     sourceUnit: string;
     sourceLevelReferenceLabel: string;
-    clipped?: boolean | null;
+    clipping?: ("none" | "possible" | "clipped" | "over") | null;
+    clippingSampleCount?: number;
 }
 
 export interface AnalyzePayload {

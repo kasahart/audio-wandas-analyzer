@@ -71,13 +71,13 @@ def test_channel_calibration_applies_to_linear_levels_and_raw_clipping() -> None
     assert microphone["peakAbsolute"] == 1.0
     assert math.isclose(microphone["peakLevelDb"], 20.0 * math.log10(1.0 / 2e-5))
     assert microphone["rawPeakFullScale"] == 0.5
-    assert microphone["clipped"] is False
+    assert (microphone["clipping"], microphone["clippingSampleCount"]) == ("none", 0)
 
     assert accelerometer["unit"] == "m/s^2"
     assert accelerometer["peakAbsolute"] == 0.5
     assert math.isclose(accelerometer["peakLevelDb"], 20.0 * math.log10(0.5))
     assert accelerometer["rawPeakFullScale"] == 1.0
-    assert accelerometer["clipped"] is True
+    assert (accelerometer["clipping"], accelerometer["clippingSampleCount"]) == ("possible", 2)
 
 
 def test_unitless_numpy_profile_keeps_wandas_input_unit_reference() -> None:
@@ -304,11 +304,44 @@ def test_csv_physical_values_are_never_clipped_but_a_full_scale_wav_is(tmp_path)
     wav = service.analyze(wav_path)["channels"][0]
     csv = service.analyze(csv_path)["channels"][0]
 
-    assert wav["clipped"] is True
+    assert wav["clipping"] == "clipped"
     assert (wav["fullScale"], csv["fullScale"]) == (True, False)
     assert csv["rawPeakFullScale"] > 1.4
-    assert csv["clipped"] is None
+    assert (csv["clipping"], csv["clippingSampleCount"]) == (None, 0)
     assert first_violation(DEFINITIONS["ChannelSummary"], csv) is None
+
+
+@pytest.mark.parametrize("factor", [None, 20.0])
+@pytest.mark.parametrize(
+    ("subtype", "tops", "expected"),
+    [
+        # Loud is not clipped: 0.995 of full scale, held for ten samples.
+        ("PCM_16", [0.995] * 10, ("none", 0)),
+        ("PCM_16", [1.0], ("possible", 1)),
+        ("PCM_16", [1.0, -1.0], ("possible", 2)),
+        ("PCM_16", [1.0, -1.0, 1.0], ("clipped", 3)),
+        ("PCM_24", [1.0, -1.0, 1.0], ("clipped", 3)),
+        ("FLOAT", [1.0, -1.0, 1.0], ("clipped", 3)),
+        # 16-bit samples kept in a float file top out at 32767/32768.
+        ("FLOAT", [32767 / 32768] * 3, ("clipped", 3)),
+        # A float file holds what is beyond 1, so nothing was cut.
+        ("FLOAT", [1.0, 1.0, 1.0, 1.5, -2.0], ("over", 2)),
+    ],
+)
+def test_clipping_is_told_by_the_samples_at_full_scale_before_calibration(
+    tmp_path, subtype: str, tops: list[float], expected: tuple[str, int], factor: float | None
+) -> None:
+    samples = 0.25 * np.sin(np.arange(8_000))
+    # Apart from each other: clipped tops need not be next to one another.
+    samples[100 : 100 + 50 * len(tops) : 50] = tops
+    path = tmp_path / "take.wav"
+    sf.write(path, samples, 8_000, subtype=subtype)
+    profile = None if factor is None else _profile(["ch0"], [factor], ["Pa"], [2e-5])
+
+    channel = AnalysisService(AnalysisEngine()).analyze(path, calibration_profile=profile)["channels"][0]
+
+    assert (channel["clipping"], channel["clippingSampleCount"]) == expected
+    assert first_violation(DEFINITIONS["ChannelSummary"], channel) is None
 
 
 def test_full_scale_comes_from_the_source_as_wandas_read_it_not_from_its_calibration(tmp_path) -> None:
@@ -325,10 +358,10 @@ def test_full_scale_comes_from_the_source_as_wandas_read_it_not_from_its_calibra
     wav = service.analyze(wav_path, calibration_profile=first_only)["channels"]
     csv = service.analyze(csv_path, calibration_profile=_profile(["accel"], [1.0], ["Pa"], [2e-5]))["channels"]
 
-    assert [(channel["fullScale"], channel["clipped"]) for channel in wav] == [(True, True), (True, False)]
+    assert [(channel["fullScale"], channel["clipping"]) for channel in wav] == [(True, "clipped"), (True, "none")]
     assert [channel["measurement"]["levelReferenceLabel"] for channel in wav] == ["dB SPL re 20 µPa", "dBFS"]
     assert [channel["measurement"]["calibrationStatus"] for channel in wav] == ["calibrated", "uncalibrated"]
-    assert (csv[0]["fullScale"], csv[0]["clipped"]) == (False, None)
+    assert (csv[0]["fullScale"], csv[0]["clipping"]) == (False, None)
     assert csv[0]["measurement"]["levelReferenceLabel"] == "dB SPL re 20 µPa"
     sources = [(channel["sourceUnit"], channel["sourceLevelReferenceLabel"]) for channel in [*wav, *csv]]
     assert sources == [("FS", "dBFS"), ("FS", "dBFS"), ("", "dB re 1 input unit")]
