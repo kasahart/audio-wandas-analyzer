@@ -112,6 +112,21 @@ async function openToolbarMenu(page: Page, id: 'tb-export-menu' | 'tb-more-menu'
     await expect(menu).toHaveAttribute('open', '');
 }
 
+test('a toolbar menu opens whole inside a window its button stands at the right edge of', async ({ page }) => {
+    await loadResultsUi(page);
+    const button = page.locator('#tb-export-menu > summary');
+    // The window ends just past the button: opened rightwards, the items would run out of it.
+    const box = (await button.boundingBox())!;
+    await page.setViewportSize({ width: Math.ceil(box.x + box.width + 30), height: 700 });
+    await openToolbarMenu(page, 'tb-export-menu');
+    const { left, right, width } = await page.locator('#tb-export-menu .tb-menu-popover').evaluate(element => {
+        const { left, right } = element.getBoundingClientRect();
+        return { left, right, width: document.documentElement.clientWidth };
+    });
+    expect(right, 'Rule: every item of an open menu is in the window. Fix: toolbarEvents.ts keepInWindow').toBeLessThanOrEqual(width);
+    expect(left).toBeGreaterThanOrEqual(0);
+});
+
 test('results-toolbar buttons either change UI state or emit a VS Code side effect', async ({ page }) => {
     await loadResultsUi(page);
 

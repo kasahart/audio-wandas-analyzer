@@ -50,14 +50,14 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     // Limits and unavailable features matter only to some visitors, so they sit behind a disclosure instead of a permanent paragraph.
     const about = document.createElement('details');
     about.setAttribute('data-browser-about', '');
-    about.style.cssText = 'position:relative';
     const aboutToggle = document.createElement('summary');
     aboutToggle.setAttribute('data-action', 'browser-about');
     aboutToggle.textContent = strings.browserAbout;
     aboutToggle.style.cssText = 'cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
     setHint(aboutToggle, strings.hintBrowserAbout);
     const aboutPanel = document.createElement('ul');
-    aboutPanel.style.cssText = 'position:absolute;bottom:calc(100% + 6px);right:0;z-index:60;width:max-content;max-width:min(480px,calc(100vw - 16px));margin:0;'
+    // Placed on the window: the footer row cuts whatever stands out of its 22 px, so a panel placed on it was never seen.
+    aboutPanel.style.cssText = 'position:fixed;bottom:28px;right:8px;z-index:60;max-height:calc(100vh - 36px);overflow:auto;width:max-content;max-width:min(480px,calc(100vw - 16px));margin:0;'
         + 'padding:10px 14px 10px 28px;display:grid;gap:4px;background:var(--panel);color:var(--text);border:1px solid var(--line);'
         + 'border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.35);font-size:13px;line-height:1.5';
     for (const text of [strings.browserAboutPrivacy, strings.browserAboutFileLimits, strings.browserAboutSessionLimits, strings.browserAboutRecipes, strings.browserAboutRecording, strings.browserAboutUnsupported]) {
@@ -76,14 +76,6 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     guideItem.append(guide);
     aboutPanel.append(guideItem);
     about.append(aboutToggle, aboutPanel);
-    // The disclosure sits at the footer's right end, so the panel opens leftwards and shifts back inside a window narrower than it.
-    const clampAbout = (): void => {
-        if (!about.open) return;
-        aboutPanel.style.right = '0px';
-        const overflow = 8 - aboutPanel.getBoundingClientRect().left;
-        if (overflow > 0) aboutPanel.style.right = `${-overflow}px`;
-    };
-    about.ontoggle = clampAbout;
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     status.style.cssText = 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
@@ -186,7 +178,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     // a scroll or a resize takes it away rather than leave it over other controls.
     window.addEventListener('pointerdown', event => { if (tip && !unavailableTarget(event)) hideTip(); }, true);
     window.addEventListener('scroll', () => { if (tip) hideTip(); }, { capture: true, passive: true });
-    window.addEventListener('resize', () => { hideTip(); clampAbout(); });
+    window.addEventListener('resize', hideTip);
     const removeKeys = keyRouterFor(window).add({
         layer: 'popover',
         keydown(event) {
