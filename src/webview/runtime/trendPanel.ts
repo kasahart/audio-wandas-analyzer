@@ -13,7 +13,8 @@ import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultM
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
-import { createTrendFigure, hasSpread, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../screens/trendFigure';
+import { DIFF_COLOR } from '../../shared/gui/roleColors';
+import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../screens/trendFigure';
 import { frequencyText, levelText, signedText } from '../shell/numberText';
 
 /** How often a running update is asked how far it is. */
@@ -48,7 +49,7 @@ export interface TrendPanel {
     /** The folder table is narrowed to other files: an open view reads the trend of those (no recording is read). */
     narrowedChanged(): void;
     isOpen(): boolean;
-    inspect(): { state: string; notes: string; empty: string; updating: boolean; bands: TrendBands; usual: string; far: string[][]; figure: FigureInspection | null };
+    inspect(): { state: string; notes: string; empty: string; updating: boolean; bands: TrendBands; usual: string; far: string[][]; picked: string; diffTitle: string; marked: number | null; figure: FigureInspection | null; diff: FigureInspection | null };
     dispose(): void;
 }
 
@@ -126,6 +127,14 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const farBox = part('[data-trend-far]');
     const levelButton = part<HTMLButtonElement>('[data-action="trend-bands-level"]');
     const spreadButton = part<HTMLButtonElement>('[data-action="trend-bands-spread"]');
+    const diffBox = part('[data-trend-diff]');
+    const diffTitle = part('[data-trend-diff-title]');
+    /** The recording picked in a list (its channel and name: the same recording after the trend is read again), if any. */
+    let picked: { channel: number; path: string } | null = null;
+    /** Each row of the lists shown, with the recording it names and its image. */
+    let rows = new Map<HTMLElement, { image: TrendImage; spread: NonNullable<TrendImage['spread']>; far: TrendFar }>();
+    /** Where the trend is marked now (the picked recording's column), for inspect. */
+    let marked: number | null = null;
     /** What the band pictures show, and the trend last read (drawn again as the other when the switch is pressed). */
     let bands: TrendBands = 'level';
     let last: { lines: readonly TrendLine[]; images: readonly TrendImage[] } | null = null;
@@ -139,6 +148,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         usual.hidden = !spread;
         usual.textContent = spread ? usualText(strings, images) : '';
         farBox.hidden = !spread;
+        rows = new Map();
         farBox.replaceChildren(...(spread ? images : []).flatMap(image => (image.spread?.key !== undefined ? [farTable(image, image.spread, images.length > 1)] : [])));
     };
     /** One image's list: its farthest recordings, farthest first. */
@@ -150,6 +160,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         how.textContent = fillTemplate(strings.trendFarHow, { shown: spread.farthest.length, n: spread.usualOf });
         const name = strings.trendBandsName.replace('{n}', String(image.bands)).replace('{channel}', String(image.channel + 1));
         title.append(named ? `${strings.trendFarTitle} · ${name}` : strings.trendFarTitle, how);
+        const hint = document.createElement('p');
+        hint.textContent = strings.trendFarPick;
         const table = document.createElement('table');
         const head = document.createElement('tr');
         for (const words of [strings.trendFarRecording, strings.trendFarTime, strings.trendFarDistance, strings.trendFarBand]) {
@@ -160,15 +172,24 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         table.append(head, ...spread.farthest.map(far => {
             const row = document.createElement('tr');
             row.dataset.trendFarRow = '';
+            row.setAttribute('data-action', 'trend-far-pick');
+            rows.set(row, { image, spread, far });
             farCells(far).forEach((text, at) => {
                 const cell = document.createElement('td');
                 if (at === 2) cell.className = 'num';
-                cell.textContent = text;
+                if (at === 0) {
+                    // A button, so that the keyboard picks a row too; a press anywhere on the row is the same press.
+                    const name = document.createElement('button');
+                    name.type = 'button';
+                    name.setAttribute('aria-pressed', 'false');
+                    name.textContent = text;
+                    cell.append(name);
+                } else cell.textContent = text;
                 row.append(cell);
             });
             return row;
         }));
-        section.append(title, table);
+        section.append(title, hint, table);
         return section;
     };
     /** The channels drawn, each named in its colour; nothing where one channel is all there is to tell apart. */
@@ -204,6 +225,32 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         },
     });
 
+    const diff = createTrendDiff({
+        document, host: part('[data-trend-diff-figure]'), readout: part('[data-trend-diff-readout]'), answers: deps.figures,
+        words: { ...strings, deltaPair: strings.trendSpreadPair, range: rangePopoverStrings(strings) }, label: strings.trendDiffLabel,
+        // A difference is green (R5), the theme's as the stylesheet has it.
+        colour: () => document.defaultView?.getComputedStyle(box).getPropertyValue('--entry-delta').trim() || DIFF_COLOR,
+    });
+    /**
+     * The picked recording as the lists show it now: its row lit, its column marked on the trend and its difference
+     * drawn band by band. While it is not listed (another reading, the levels shown) none of it is shown; it stays
+     * picked, and is shown again once it is listed.
+     */
+    const showPicked = (): void => {
+        const found = picked && bands === 'spread' ? [...rows].find(([, item]) => item.image.channel === picked?.channel && item.far.path === picked.path) : undefined;
+        for (const row of rows.keys()) {
+            const lit = row === found?.[0];
+            row.classList.toggle('is-picked', lit);
+            row.querySelector('button')?.setAttribute('aria-pressed', String(lit));
+        }
+        const spec = found ? trendDiffSpec(found[1].far, found[1].spread, found[1].image.calibrated) : null;
+        marked = found ? found[1].far.at : null;
+        figure.mark(marked);
+        diffBox.hidden = !spec;
+        diffTitle.textContent = found && spec ? fillTemplate(strings.trendDiffTitle, { name: found[1].far.path }) : '';
+        diff.show(spec, width());
+    };
+
     const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
     let asked = 0;
     const ask = <K extends SummaryOp>(op: K): Promise<SummaryValues[K]> => new Promise<SummaryValues[K]>((resolve, reject) => {
@@ -235,9 +282,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         figure.show(lines, images, width(), LANE_PX, bands);
         // The Figure's place was hidden until now: the width was the box's, its padding included. Shown, it has its own.
         figure.widen(width());
+        showPicked();
     };
     // The box is as wide as the screen lets it be whatever is in it: its width is the room the Figure has.
-    const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => { if (open) figure.widen(width()); }) : null;
+    const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => { if (open) { figure.widen(width()); diff.widen(width()); } }) : null;
     observer?.observe(box);
     const fail = (error: unknown): void => {
         say(error instanceof Error ? error.message : String(error));
@@ -316,6 +364,9 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             reading++;
             following++;
             figure.hide();
+            diff.show(null, width());
+            diffBox.hidden = true;
+            marked = null;
             return;
         }
         showButtons();
@@ -336,6 +387,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             bands = action === 'trend-bands-spread' ? 'spread' : 'level';
             if (last) draw(last.lines, last.images);
         }
+        else if (action === 'trend-far-pick' && open) pick(event);
         else if (action === 'trend-update' && !updating && !update.disabled) {
             updating = true;
             starting = true;
@@ -344,6 +396,17 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         } else if (action === 'trend-stop' && updating && !starting) {
             void ask('stop').catch(fail);
         }
+    };
+    /** A row of a list pressed: its recording is picked, or let go of when it was. */
+    const pick = (event: Event): void => {
+        const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('tr[data-trend-far-row]');
+        const item = row ? rows.get(row) : undefined;
+        if (!item) return;
+        const same = picked?.channel === item.image.channel && picked.path === item.far.path;
+        picked = same ? null : { channel: item.image.channel, path: item.far.path };
+        showPicked();
+        // Zoomed in elsewhere, its line would be out of sight: the zoom moves to it.
+        if (marked !== null) figure.bring(marked);
     };
     screen.addEventListener('click', onClick);
 
@@ -364,7 +427,9 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 again = null;
                 figure.hide();
                 last = null;
+                picked = null;
                 showSpread([]);
+                showPicked();
                 showLegend([]);
                 notes.textContent = '';
                 empty.hidden = true;
@@ -379,18 +444,21 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         themeChanged() {
             showLegend(legendOf);
             figure.repaint();
+            diff.repaint();
         },
         isOpen: () => open,
         inspect: () => ({
             state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, bands, usual: usual.hidden ? '' : usual.textContent ?? '',
             far: farBox.hidden ? [] : [...farBox.querySelectorAll('tr[data-trend-far-row]')].map(row => [...row.children].map(cell => cell.textContent ?? '')),
-            figure: figure.inspect(),
+            picked: picked?.path ?? '', diffTitle: diffBox.hidden ? '' : diffTitle.textContent ?? '', marked,
+            figure: figure.inspect(), diff: diff.inspect(),
         }),
         dispose() {
             screen.removeEventListener('click', onClick);
             observer?.disconnect();
             if (timer !== undefined) window.clearTimeout(timer);
             figure.dispose();
+            diff.dispose();
         },
     };
 }

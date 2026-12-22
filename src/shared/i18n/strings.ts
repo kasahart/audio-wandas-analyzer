@@ -905,6 +905,9 @@ export interface UiStrings {
     trendFarTime: string;
     trendFarDistance: string;
     trendFarBand: string;
+    trendFarPick: string;
+    trendDiffTitle: string;
+    trendDiffLabel: string;
     trendExample: string;
     trendSeconds: string;
     trendMinutes: string;
@@ -1927,6 +1930,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendFarTime: 'Time',
         trendFarDistance: 'Distance',
         trendFarBand: 'Farthest band',
+        trendFarPick: 'Press a row: its column is marked with a line and its difference from usual is drawn band by band.',
+        trendDiffTitle: '{name}: difference from usual, band by band · 0 = usual (the median of each band)',
+        trendDiffLabel: 'Difference from usual, band by band',
         trendExample: 'Time read from the name: {name} → {time}',
         trendSeconds: '{n} s',
         trendMinutes: '{n} min',
@@ -2940,6 +2946,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendFarTime: '時刻',
         trendFarDistance: '遠さ',
         trendFarBand: 'いちばん離れた帯',
+        trendFarPick: '行を押すと、その録音の列に縦線を引き、帯ごとの差を図に出します。',
+        trendDiffTitle: '{name} の帯ごとの差 · 0 = ふだん（帯ごとの中央値）',
+        trendDiffLabel: '帯ごとのふだんとの差',
         trendExample: '名前から読んだ時刻: {name} → {time}',
         trendSeconds: '{n} 秒',
         trendMinutes: '{n} 分',

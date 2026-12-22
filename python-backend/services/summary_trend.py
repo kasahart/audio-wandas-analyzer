@@ -77,6 +77,12 @@ class TrendFar(TypedDict):
     #: The band farthest from usual: its centre [Hz] and its difference [dB] (signed).
     band: float
     difference: float
+    #: Where its column is marked across (s since 1970, inside the image's column of it: ``_mark_place``).
+    at: float
+    #: Its band levels kept as a line for a figure (a value a band, at its centre), the usual's beside them
+    #: (``TrendSpread.usualKey``): a figure draws its difference from usual band by band. Absent where the store
+    #: could not keep it.
+    key: NotRequired[str]
 
 
 class TrendSpread(TypedDict):
@@ -87,6 +93,10 @@ class TrendSpread(TypedDict):
     #: The kept image of the differences for a figure (a column a recording, as the levels' image). Absent where the
     #: store could not keep it.
     key: NotRequired[str]
+    #: The usual's band levels kept as a line (a value a band, NaN where fewer than ``SPREAD_MIN`` recordings have
+    #: the band): the base a recording's line (``TrendFar.key``) is drawn the difference from. Absent where the store
+    #: could not keep it.
+    usualKey: NotRequired[str]
     #: Recordings the usual is taken of: each band's usual is the median of those of them that have the band (a
     #: recording of a lower sample rate lacks the bands above its Nyquist frequency).
     usualOf: int
@@ -223,6 +233,32 @@ def _band_image(
     )
 
 
+def _mark_place(image: ImageData, column: int) -> float:
+    """Where a recording's column of ``image`` is marked across: at its time, or, where its column is only a part of
+    that time's (recordings at one time share it) and its time is not inside it, in the middle of its own part."""
+    assert image.x_edges is not None  # a trend's image says its columns' edges
+    place, left, right = float(image.xs[column]), float(image.x_edges[column]), float(image.x_edges[column + 1])
+    return place if left < place < right else (left + right) / 2
+
+
+def _keep_bands(key: str, image: ImageData, levels_db: np.ndarray) -> bool:
+    """Keeps one column of band levels of ``image`` (a recording's, or the usual's) as a line across the bands under
+    ``key``: a value a band at its centre, on the image's frequency axis; whether the store holds it."""
+    line = LineData(
+        xs=image.ys,
+        # A copy: a view of a column would keep the whole image in memory after the store let the image go.
+        values=np.array(levels_db, dtype=np.float64),
+        identity=image.identity,
+        quantity="level",
+        unit=None,
+        x_kind="band",
+        x_scale="log",
+        x_limits=image.y_limits,
+    )
+    STORE.put(key, line)
+    return STORE.has(key)
+
+
 def _spread(image: ImageData, times: np.ndarray, paths: list[str], image_key: str) -> TrendSpread:
     """How far each recording of ``image`` (its recordings' columns, in the order of ``times`` and ``paths``) is
     from the usual; the differences kept as an image of their own."""
@@ -234,29 +270,41 @@ def _spread(image: ImageData, times: np.ndarray, paths: list[str], image_key: st
     # The usual of a band: the median of the recordings that have it (at least SPREAD_MIN of them).
     usual = median_of_present(rows, SPREAD_MIN)
     differences = np.full_like(image.values, np.nan)
-    farthest: list[TrendFar] = []
+    farthest: list[tuple[TrendFar, int, np.ndarray]] = []
     for at, (column, row) in enumerate(zip(recorded, rows, strict=True)):
         delta = level_delta(row, usual)
         differences[:, column] = delta
         if not np.isfinite(delta).any():
             continue
         top = int(np.nanargmax(np.abs(delta)))
-        farthest.append(
-            {
-                "path": paths[at],
-                "time": _text(float(times[at])),
-                "distance": delta_rms(delta),
-                "band": float(image.ys[top]),
-                "difference": float(delta[top]),
-            }
-        )
-    farthest.sort(key=lambda far: -far["distance"])
+        far: TrendFar = {
+            "path": paths[at],
+            "time": _text(float(times[at])),
+            "distance": delta_rms(delta),
+            "band": float(image.ys[top]),
+            "difference": float(delta[top]),
+            "at": _mark_place(image, column),
+        }
+        farthest.append((far, column, row))
+    farthest.sort(key=lambda item: -item[0]["distance"])
+    named: list[TrendFar] = []
+    usual_key = answer_key("summary-trend-usual", image_key)
+    kept_usual = _keep_bands(usual_key, image, usual)
+    for far, column, row in farthest[:FARTHEST]:
+        # Its levels beside the usual's: the figure service draws the difference of the two (level − usual, the
+        # numbers of its column of the differences' image), a bar a band.
+        key = answer_key("summary-trend-recording", image_key, column)
+        if kept_usual and _keep_bands(key, image, row):
+            far["key"] = key
+        named.append(far)
     kept = replace(image, values=differences, extent=None, quantity="delta")
     key = answer_key("summary-trend-spread", image_key)
     STORE.put(key, kept)
-    spread: TrendSpread = {"usualOf": len(rows), "farthest": farthest[:FARTHEST]}
+    spread: TrendSpread = {"usualOf": len(rows), "farthest": named}
     if STORE.has(key):
         spread["key"] = key
+    if kept_usual:
+        spread["usualKey"] = usual_key
     return spread
 
 

@@ -107,6 +107,11 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <span class="entry-trend-usual" data-trend-usual hidden></span>
         </div>
         <div class="entry-trend-figure" data-trend-figure hidden></div>
+        <div class="entry-trend-diff" data-trend-diff hidden>
+            <div class="entry-trend-diff-title" data-trend-diff-title></div>
+            <div class="entry-trend-readout"><span data-trend-diff-readout></span></div>
+            <div class="entry-trend-figure" data-trend-diff-figure></div>
+        </div>
         <div class="entry-trend-far" data-trend-far hidden></div>
     </div>
     <div class="entry-body">

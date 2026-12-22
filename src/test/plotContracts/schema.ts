@@ -61,6 +61,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'SummaryTrendResult.images.spread.farthest.distance': ['trend-far.distance', 'trend-far.order'],
     'SummaryTrendResult.images.spread.farthest.band': ['trend-far.distance'],
     'SummaryTrendResult.images.spread.farthest.difference': ['trend-far.distance'],
+    'SummaryTrendResult.images.spread.farthest.at': ['trend-far.picked'],
     // The table read as levels (summary-rows).
     'SummaryLevelRow.channel': 'which channel of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',
     'SummaryLevelRow.durationS': 'the length of the recording a row is of; no screen reads the summary-rows reply yet (#868: the trend screen that draws it is not built); it gets its rows of the table with that screen',

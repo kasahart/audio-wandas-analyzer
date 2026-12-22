@@ -266,6 +266,13 @@ export function renderComparisonStyles(): string {
         .entry-trend-far th, .entry-trend-far td { padding: 1px 10px 1px 0; text-align: left; white-space: nowrap; }
         .entry-trend-far th { color: var(--muted); font-weight: normal; }
         .entry-trend-far td.num { text-align: right; font-variant-numeric: tabular-nums; }
+        /* A row is pressed to mark its recording and draw its difference band by band (#954); the one picked stays lit. */
+        .entry-trend-far tr[data-trend-far-row] { cursor: pointer; }
+        .entry-trend-far tr[data-trend-far-row]:hover, .entry-trend-far tr.is-picked { background: var(--line); }
+        .entry-trend-far tr.is-picked { font-weight: 600; }
+        .entry-screen .entry-trend-far td button, .entry-screen .entry-trend-far td button:hover:not(:disabled):not([aria-pressed="true"]) { min-height: 0; padding: 0; border: 0; font: inherit; background: transparent; }
+        .entry-trend-far p { margin: 0 0 2px; color: var(--muted); }
+        .entry-trend-diff-title { margin: 4px 0 0; font-size: 11px; }
         .entry-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
