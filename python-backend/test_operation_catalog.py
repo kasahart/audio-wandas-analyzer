@@ -13,7 +13,7 @@ from frames.stage_view import stage_view
 from services.operation_catalog import TS_TARGET, catalog, frames, typescript, with_refusals
 from services.operation_probe import _direct, _flat, metric_series, needs, probe, refusals, verdicts
 
-# The probe runs every operation on every Frame (1-2 min): CI runs these with AWA_SLOW=1.
+# Runs every wandas operation (a minute or more): CI runs these with AWA_SLOW=1.
 slow = pytest.mark.slow
 
 
@@ -21,18 +21,7 @@ def _by_id() -> dict[str, dict]:
     return {entry["id"]: entry for entry in catalog()}
 
 
-@pytest.fixture(scope="module")
-def runs() -> list:
-    return probe()
-
-
-@pytest.fixture(scope="module")
-def needed(runs: list) -> dict:
-    return needs(runs)
-
-
-@slow
-def test_the_generated_typescript_is_current(runs: list, needed: dict) -> None:
+def _the_generated_typescript_is_current(runs: list, needed: dict) -> None:
     # Regenerate with `python -m services.operation_catalog --write` (in python-backend/) after a wandas upgrade:
     # it runs every operation again, so what a new wandas can or cannot do shows here.
     assert TS_TARGET.read_text(encoding="utf-8") == typescript(
@@ -43,8 +32,7 @@ def test_the_generated_typescript_is_current(runs: list, needed: dict) -> None:
     )
 
 
-@slow
-def test_every_addable_operation_is_run_on_the_frames_it_is_declared_to_take(runs: list, needed: dict) -> None:
+def _every_addable_operation_is_run_on_the_frames_it_is_declared_to_take(runs: list, needed: dict) -> None:
     table = verdicts(runs)
     # A spectrogram's cepstrum runs; a spectrum's 1/N octaves only at 48 kHz (MoSQITo), so it depends on the file.
     assert table["wandas.spectrogram.cepstrum"]["SpectrogramFrame"] == "ok"
@@ -67,8 +55,7 @@ def test_every_addable_operation_is_run_on_the_frames_it_is_declared_to_take(run
     }
 
 
-@slow
-def test_every_frame_an_added_step_gives_is_drawn_on_the_compare(runs: list) -> None:
+def _every_frame_an_added_step_gives_is_drawn_on_the_compare(runs: list, needed: dict) -> None:
     # What a step gives is shown as its plot() shows it; a Frame the comparison cannot draw fails here.
     undrawn = sorted({run["output"] for run in runs if run["ok"] and not run["drawn"]})
     assert undrawn == []
@@ -147,8 +134,7 @@ def test_the_step_bars_fixed_rates_are_the_ones_wandas_enforces() -> None:
         spectrum(16000).noct_synthesis(fmin=25.0, fmax=6300.0)
 
 
-@slow
-def test_no_step_offered_on_a_recording_draws_a_flat_picture(runs: list) -> None:
+def _no_step_offered_on_a_recording_draws_a_flat_picture(runs: list, needed: dict) -> None:
     # A picture whose values are all one value says nothing (docs/display-rules.md R8). The only one is the
     # difference of a one-channel file's channel with itself, which the step bar greys out on one channel.
     # The Frames a recording's steps give; a metric's series is probed one step further (and greys what fails there).
@@ -164,8 +150,7 @@ def test_no_step_offered_on_a_recording_draws_a_flat_picture(runs: list) -> None
     assert re.search(r"NEEDS_TWO_CHANNELS[^;]*'wandas\.audio\.channel_difference'", steps)
 
 
-@slow
-def test_after_a_metric_the_steps_that_fail_on_its_series_are_refused(runs: list) -> None:
+def _after_a_metric_the_steps_that_fail_on_its_series_are_refused(runs: list, needed: dict) -> None:
     # A metric's series is a ChannelFrame at the metric's rate (docs/display-rules.md R8). What fails on any series
     # is greyed out after it: HPSS would take the backend down with it (librosa segfaults on a short series).
     found = refusals(runs)
@@ -184,6 +169,25 @@ def test_after_a_metric_the_steps_that_fail_on_its_series_are_refused(runs: list
     # Every run on a metric's series that is kept as running draws something.
     on_series = [run for run in runs if run["input"].startswith("ChannelFrame:")]
     assert on_series and all(run["drawn"] for run in on_series if run["ok"])
+
+
+@slow
+def test_the_probe_of_every_operation(subtests: pytest.Subtests) -> None:
+    # Rule: the probe is run by one test only. A fixture shared by several tests is made again in every pytest-xdist
+    # worker that gets one of them; four probes side by side took over 5 minutes in CI, where faulthandler_timeout's
+    # stack dump then crashed the worker (#914). Fix: a new check of the probe's runs goes into this list.
+    runs = probe()
+    needed = needs(runs)
+    assert runs and needed
+    for check in (
+        _the_generated_typescript_is_current,
+        _every_addable_operation_is_run_on_the_frames_it_is_declared_to_take,
+        _every_frame_an_added_step_gives_is_drawn_on_the_compare,
+        _no_step_offered_on_a_recording_draws_a_flat_picture,
+        _after_a_metric_the_steps_that_fail_on_its_series_are_refused,
+    ):
+        with subtests.test(check.__name__.strip("_").replace("_", " ")):
+            check(runs, needed)
 
 
 def test_the_step_bars_metric_rates_are_the_ones_wandas_gives() -> None:
