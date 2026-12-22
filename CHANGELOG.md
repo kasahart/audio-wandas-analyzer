@@ -5,6 +5,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 ## Unreleased
 
 - Trend view, **Difference from usual**: press a recording in the list of the farthest to mark its column with a line down every plot and to see its difference from the usual band by band (0 = usual); press it again to take both away (#954).
+- VS Code: with two analysis panels open, or another folder opened in a panel still computing, a figure or a selection's peak no longer gets an answer meant for the other page while its own never comes (#1059).
 
 ## 0.2.0
 

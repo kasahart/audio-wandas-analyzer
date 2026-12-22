@@ -4,6 +4,7 @@
  * this module only asks for it, keeps the last clip of each recording and turns it into a URL an <audio> element plays.
  */
 import type { BandAudioRequest } from '../../shared/utils/audioTarget';
+import { pageRequestId } from '../answers/requestIds';
 
 /** The band listened to through: its edges in Hz, low then high. */
 export interface ListenBand {
@@ -49,9 +50,6 @@ export function createBandAudio(
     toUrl: (wavBase64: string) => string,
     revoke: (url: string) => void,
 ): BandAudio {
-    let count = 0;
-    // Panels share one backend, which tells requests apart by their id: this panel's ids carry a part of their own.
-    const panel = Math.random().toString(36).slice(2, 10);
     /** The last clip of each recording, by what it was asked of. */
     const kept = new Map<string, { key: string; clip: Promise<BandClip> }>();
     const waiting = new Map<string, { resolve: (clip: BandClip) => void; reject: (error: Error) => void }>();
@@ -64,7 +62,7 @@ export function createBandAudio(
             const before = kept.get(ask.filePath);
             if (before?.key === key) return before.clip;
             forget(before);
-            const requestId = `${PREFIX}-${panel}-${++count}`;
+            const requestId = pageRequestId(PREFIX);
             const clip = new Promise<BandClip>((resolve, reject) => waiting.set(requestId, { resolve, reject }));
             // A failed clip is not kept: the next press asks again.
             clip.catch(() => { if (kept.get(ask.filePath)?.clip === clip) kept.delete(ask.filePath); });

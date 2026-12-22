@@ -5,6 +5,7 @@
  */
 import type { RegionPeakRequest } from '../../shared/utils/audioTarget';
 import { answerKey, createAnswerStore } from './answerStore';
+import { pageRequestId } from '../answers/requestIds';
 
 /** A track as a read names it: its file, and the version and calibration it was analysed under. */
 export interface PeakTrack {
@@ -52,7 +53,6 @@ export interface RegionPeaks {
 const PREFIX = 'read-peak';
 
 export function createRegionPeaks(post: (message: RegionPeakRequest) => void, now: () => number = () => Date.now()): RegionPeaks {
-    let count = 0;
     /** The regions' peaks asked for: each one answer of the backend's for its tracks, channels and stretches. */
     const peaks = createAnswerStore<number>({ capacity: 32, now });
     /** Each peak on its way: what to call with the backend's number, or with none when it failed. */
@@ -66,7 +66,7 @@ export function createRegionPeaks(post: (message: RegionPeakRequest) => void, no
             // Of each track's file version and calibration: a file analysed again is asked again.
             const key = answerKey({ ask: ['peak', of.map(({ track, channels, startNorm, endNorm }) => [track.filePath, track.sourceVersion ?? '', track.calibrationSignature ?? '', [...channels], startNorm, endNorm])], version: { by: 'request' } });
             if (peaks.ask(key)) {
-                const requestId = `${PREFIX}-${++count}`;
+                const requestId = pageRequestId(PREFIX);
                 waiting.set(requestId, peak => {
                     if (peak === null) peaks.fail(key);
                     else peaks.ready(key, peak);
