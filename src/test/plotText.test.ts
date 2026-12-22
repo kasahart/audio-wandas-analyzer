@@ -110,7 +110,7 @@ test('a stretch of time is written to 10 ms, finer where its ends would read ali
     assert.notEqual(start, end, 'a short stretch reads two ends');
     assert.equal(Number(start), 1.2341);
     const fixture = { averages: 32, startSeconds: 1.2341, endSeconds: 1.2346 };
-    assert.match(pairHeader([{ drawn: true, response: { status: 'ok', axisLabel: 'a', ...fixture } } as unknown as PairCurve], { pairAverages: '{n} avg' } as PairStrings)?.text ?? '', / 1\.23410–1\.23460 s$/u);
+    assert.match(pairHeader([{ drawn: true, response: { status: 'ok', axisLabel: 'a', ...fixture } } as unknown as PairCurve], 15.625, { pairAverages: '{n} avg', pairStep: 'Δf {step}' } as PairStrings)?.text ?? '', / 1\.23410–1\.23460 s$/u);
 });
 
 test('a level or a difference written as zero is never negative: "0.0 dB" and "+0.0", not "−0.0" (A36, C5)', () => {

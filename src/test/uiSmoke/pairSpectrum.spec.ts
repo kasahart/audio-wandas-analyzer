@@ -39,7 +39,7 @@ test('a reference lane splits the spectrum section into the power spectrum and t
     expect(request.responses?.length).toBe(laneCount - 1);
     expect(request.responses?.some(source => source.filePath === request.reference?.filePath && source.channelIndex === request.reference?.channelIndex)).toBe(false);
 
-    await expect(page.locator('#pair-spectrum-summary')).toHaveText(/^H1 · \d+ avg · \d+\.\d\d–\d+\.\d\d s$/u);
+    await expect(page.locator('#pair-spectrum-summary')).toHaveText(/^H1 · \d+ avg · Δf \d+(\.\d)? Hz · \d+\.\d\d–\d+\.\d\d s$/u);
     await expect(page.locator('.pair-legend-item')).toHaveCount(laneCount - 1);
 
     // One Figure of three lanes, gain, phase and γ², one above another on one frequency axis: a line a response on each.
@@ -195,4 +195,34 @@ test('the two figures keep one range across and one place read: after a zoom on 
     await popover.locator('input[id$="-max"]').fill('2000');
     await popover.locator('button[id$="-apply"]').click();
     await expect.poll(across, { message: 'both figures drew the typed range' }).toEqual({ cursor: [200, 2000], pair: [[200, 2000], [200, 2000], [200, 2000]] });
+});
+
+test('書き出し writes the transfer function and coherence as PNG and CSV while a reference is chosen, of the picture on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => {
+        const saved: Array<{ name: string; href: string }> = [];
+        (window as unknown as { __saved: typeof saved }).__saved = saved;
+        HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement): void { saved.push({ name: this.download, href: this.href }); };
+    });
+    const menu = page.locator('#tb-export-menu');
+    const item = (kind: string) => menu.locator(`[data-action="export-pair-${kind}"]`);
+    await menu.locator('summary').click();
+    await expect(item('png'), 'no reference: nothing of a pair to write').toBeHidden();
+    await expect(item('csv')).toBeHidden();
+    await page.keyboard.press('Escape');
+    const buttons = page.locator('[data-action="set-pair-reference"]');
+    await buttons.first().click();
+    const laneCount = await buttons.count();
+    await drawnFigure(page, PAIR_FIGURE, laneCount - 1);
+    const saved = () => page.evaluate(() => (window as unknown as { __saved: Array<{ name: string; href: string }> }).__saved);
+    const id = await page.locator(PAIR_FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
+    await menu.locator('summary').click();
+    await item('png').click();
+    await expect.poll(async () => (await saved()).map(file => file.name), { message: 'Rule: the pair figure can be written from 書き出し. Fix: comparisonRuntime.ts exportPair' }).toContain(`transfer-function_${id}.png`);
+    const png = (await saved()).find(file => file.name.endsWith('.png'))!;
+    expect(png.href).toMatch(/^data:image\/png;base64,/u);
+    if (!await item('csv').isVisible()) await menu.locator('summary').click();
+    await item('csv').click();
+    await expect(page.locator('#task-status')).toContainText(`transfer-function_${id}.csv`);
 });

@@ -483,20 +483,22 @@ type Download = { download: string; href: string };
 const downloads = (page: Page): Promise<Download[]> => page.evaluate(() => (window as unknown as { __uiSmokeDownloads: Download[] }).__uiSmokeDownloads);
 /**
  * The spectrum overlay's PNG or CSV, asked through the tests' own action (comparison-panel-test-action `export-figure`):
- * no menu offers it while the comparison screen's features are frozen.
+ * the menu offers the PNG, and the CSV only inside the report folder.
  */
 async function exportFrom(page: Page, action: 'stage-export-png' | 'stage-export-csv'): Promise<void> {
     await page.evaluate(kind => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: `export-${kind}-${Date.now()}`, actions: [{ action: 'export-figure', payload: { kind } }] } })), action === 'stage-export-csv' ? 'csv' : 'png');
 }
 
-test('the 書き出し menu offers no PNG or CSV of the spectrum overlay: the comparison screen\'s features are frozen', async ({ page }) => {
+test('the 書き出し menu offers the figure as PNG beside the report folder, and writes the picture on screen', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     const stop = await openComparison(page);
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length > 0; }, { timeout: 30_000 }).toBe(true);
+    const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
     await page.locator('#tb-export-menu > summary').click();
     const offered = await page.locator('#tb-export-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
-    expect(offered).toContain('stage-report');
-    expect(offered.filter(action => /^stage-export|figure/u.test(action ?? '')), 'no PNG or CSV of this figure in the menu').toEqual([]);
-    expect(await page.locator('[data-action^="stage-export"], [data-action="export-figure"]').count(), 'nor anywhere on the page').toBe(0);
+    expect(offered.filter(action => action?.startsWith('stage-')), 'Rule: the figure alone, then the folder. Fix: toolbarHtml.ts exportMenu').toEqual(['stage-png', 'stage-report']);
+    await page.locator('#tb-export-menu [data-action="stage-png"]').click();
+    await expect.poll(async () => (await downloads(page)).map(item => item.download)).toContain(`spectrum-overlay_${shown}.png`);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 

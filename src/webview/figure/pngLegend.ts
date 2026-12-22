@@ -8,7 +8,8 @@ import { graphemes } from '../../shared/utils/graphemes';
  */
 export interface LegendEntry {
     name: string;
-    colour: string;
+    /** The line's colour; without one, words of the figure as a whole (what its lines were averaged over). */
+    colour?: string;
 }
 
 /** The strip's measures, in CSS px (drawn at the canvas's own pixel ratio). */
@@ -42,8 +43,9 @@ export function withLegend(document: Document, figure: HTMLCanvasElement, entrie
     let x = PAD, row = 0;
     for (const entry of entries) {
         // A name wider than a whole row is written with its middle left out (its end, a channel or a suffix, stays).
-        const name = fitted(ctx, entry.name, cssWidth - 2 * PAD - STROKE - GAP);
-        const wide = STROKE + GAP + ctx.measureText(name).width;
+        const mark = entry.colour === undefined ? 0 : STROKE + GAP;
+        const name = fitted(ctx, entry.name, cssWidth - 2 * PAD - mark);
+        const wide = mark + ctx.measureText(name).width;
         if (x > PAD && x + wide > cssWidth - PAD) { x = PAD; row += 1; }
         places.push({ entry, name, x, row });
         x += wide + BETWEEN;
@@ -59,13 +61,15 @@ export function withLegend(document: Document, figure: HTMLCanvasElement, entrie
     ctx.lineWidth = 2;
     for (const { entry, name, x: left, row: at } of places) {
         const y = at * ROW + ROW / 2;
-        ctx.strokeStyle = entry.colour;
-        ctx.beginPath();
-        ctx.moveTo(left, y);
-        ctx.lineTo(left + STROKE, y);
-        ctx.stroke();
+        if (entry.colour !== undefined) {
+            ctx.strokeStyle = entry.colour;
+            ctx.beginPath();
+            ctx.moveTo(left, y);
+            ctx.lineTo(left + STROKE, y);
+            ctx.stroke();
+        }
         ctx.fillStyle = NAME_COLOUR;
-        ctx.fillText(name, left + STROKE + GAP, y);
+        ctx.fillText(name, entry.colour === undefined ? left : left + STROKE + GAP, y);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(figure, 0, Math.round(strip * ratio));

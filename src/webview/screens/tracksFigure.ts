@@ -25,6 +25,7 @@
  */
 import { answersLetGo } from '../answers/figureKeys';
 import type { FigureAnswers } from '../answers/figureRequests';
+import { createFigurePngs, type FigurePng } from './figurePng';
 import { createFigure, type Figure, type FigureInspection, type FigurePick, type FigureSpec, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
 
 /** What the Tracks screen says of a line, by its id in the spec: the screen's, never the Figure's. */
@@ -107,6 +108,8 @@ export interface TracksFigureScreen {
     inspect(): FigureInspection | null;
     /** The CSV of what is shown: every answer of its lines (第 6 節). */
     exportCsv(): Promise<FigureTable>;
+    /** The PNG of what is shown, under `words` (what the page says of the figure as a whole) and its lines' names. */
+    exportPng(size: { width: number; height: number }, words?: string): Promise<FigurePng>;
 }
 
 const LINE_WIDTH = 1.25;
@@ -217,7 +220,9 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
         }
         return made;
     };
+    const pngs = createFigurePngs({ document: deps.document, answers: deps.answers, place: deps.place });
     const leave = (): void => {
+        pngs.drop();
         const reading = figure !== null;
         deps.host.hidden = true;
         observer?.disconnect();
@@ -278,5 +283,24 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
         },
         inspect: () => figure?.inspect() ?? null,
         exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),
+        exportPng(size, words = '') {
+            const seen = figure?.inspect(), as = paint;
+            if (!seen?.dataId || seen.waiting || !shownSpec || !as) return Promise.resolve({ status: 'none' as const });
+            // Each line's name and colour taken now, never what the page calls it when the picture comes.
+            const taken = new Map(shownSpec.lanes.flatMap(lane => (lane.lines ?? []).map(line => [line.id, { name: as.name(line.id), colour: as.colour(line.id) }] as const)));
+            return pngs.draw('png', {
+                dataId: seen.dataId, spec: shownSpec, view: viewFor(shownSpec), size,
+                options: {
+                    words: deps.words, label: deps.label, laneGap: LANE_GAP,
+                    lineLabel: line => taken.get(line.id)?.name ?? line.id,
+                    lineStyle: line => ({ colour: taken.get(line.id)?.colour ?? '#7f7f7f', width: LINE_WIDTH }),
+                },
+                // A channel is a line on each lane, named once.
+                legend: lines => {
+                    const named = lines.flatMap(id => taken.get(id) ?? []);
+                    return [...(words ? [{ name: words }] : []), ...named.filter((line, at) => named.findIndex(other => other.name === line.name && other.colour === line.colour) === at)];
+                },
+            });
+        },
     };
 }

@@ -921,6 +921,7 @@ export function renderComparisonStyles(): string {
         /* The 書き出し menu offers what can be written now: the comparison in the steps view, the table's exports while it is open. */
         /* The table's exports show while the table does: not once the side panel holding it is folded. */
         body:not(.is-stage-view) .tb-stage-only, body:not(:has(#entry-screen:not([hidden]))) .tb-entry-only,
+        body:not(:has(#spectrum-section.has-pair)) .tb-pair-only,
         body:has(#directory-selection-layout.sidebar-collapsed) .tb-entry-only { display: none !important; }
         #spectrum-section {
             border-top: 1px solid var(--line); background: var(--panel);

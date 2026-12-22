@@ -198,6 +198,7 @@ def test_a_kept_pair_s_lines_are_the_old_reply_s_with_the_phase_in_degrees(name:
     for line in (gain, phase, coherence):
         assert line.xs.size == recorded["nFft"] // 2 + 1
         assert line.xs[-1] == pytest.approx(recorded["maxFrequencyHz"])
+        assert np.diff(line.xs) == pytest.approx(reply["frequencyStepHz"])
         assert line.x_limits == (20.0, recorded["maxFrequencyHz"])
 
 

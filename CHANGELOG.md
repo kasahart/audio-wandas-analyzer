@@ -4,6 +4,9 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+- Tracks: while a reference channel is chosen, **Export** writes the transfer function and coherence as PNG (the three plots, with the lines named and the averaging conditions) or CSV (every frequency). Neither was in any export (#1086).
+- Tracks: the line over the transfer function says the step between its frequency points ("Δf 7.8 Hz"), since coherence reads low at a resonance sharper than it; pointing at it says that a larger FFT size makes it finer. The values and the default settings are as before (#1086).
+- Compare: **Export** offers the figure on screen as PNG, and the folder's item says what it holds: **Export folder (figure, values, recipe)** (#1086).
 - Tracks: when a track has played to its end, the cursor goes back to where playback started, as a stop does, so its spectrum is there; it stayed at the very end, where there is nothing left to analyze (#1085).
 - Compare first opens on the last step of the chain (the average spectrum, unless the steps were changed) instead of the input, so the difference between the recordings is on screen at once. Later openings keep the step shown last, as before (#1085).
 - Table: **Exclude** stands at the right end of the file's cell, away from its name, and what was just taken out can be brought back with **Undo** over the foot of the table (for 10 s; **Excluded n** still lists every one). A press meant for the row used to take the recording out without a word (#1083).

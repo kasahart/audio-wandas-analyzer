@@ -205,9 +205,8 @@ export interface TrackStageMode {
     /** Writes the comparison as a report folder. */
     report(): void;
     /**
-     * The spectrum overlay's PNG or CSV, from the figure service (the new path); a hint where there is none. Reached from
-     * the tests only (the test action `export-figure`): offering it in the menu waits for a product decision (the
-     * comparison screen's feature freeze).
+     * The spectrum overlay's PNG or CSV, from the figure service (the new path); a hint where there is none. The menu
+     * offers the PNG; the CSV is in the report folder, and alone only for the tests (the test action `export-figure`).
      */
     exportFigure(kind: 'png' | 'csv'): void;
     /** What the comparison shows, for tests. */

@@ -661,6 +661,7 @@ class AnalysisService:
             "filePath": x.file_path,
             "channelIndex": x.channel,
             "nFft": n_fft,
+            "frequencyStepHz": float(x.frame.sampling_rate) / n_fft,
             "hopLength": hop_length,
             "window": window,
             "calibrationSignature": x.signature,
