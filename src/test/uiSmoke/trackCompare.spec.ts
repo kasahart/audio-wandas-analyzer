@@ -333,7 +333,10 @@ test('報告に hands the host one folder at once: the compared files in words, 
     // D fixes nothing any more: the key does nothing here.
     await page.keyboard.press('d');
     const scansBefore = (await posted(page)).filter(message => message.type === 'compare-scan').length;
-    const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string | null } }).__figureInspect().dataId);
+    // Its picture in: until then the figure on screen has no data id to compare with.
+    const dataId = (): Promise<string | null> => page.locator(FIGURE).evaluate(canvas => { const now = (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; dataId: string | null } }).__figureInspect(); return now.waiting ? null : now.dataId; });
+    await expect.poll(dataId).not.toBeNull();
+    const shown = await dataId();
     // Every export is in the toolbar's 書き出し menu.
     await page.locator('#tb-export-menu > summary').click();
     await page.locator('[data-action="stage-report"]').click();

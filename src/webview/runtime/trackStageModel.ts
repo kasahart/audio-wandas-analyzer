@@ -66,17 +66,17 @@ export function liveRegion(recipe: RecipeDocument | undefined, regionSet: EntryR
 
 /**
  * The step shown: the input, a step that cannot run (shown as such), the step before a bypassed one, else the step
- * chosen, or the chain's end.
+ * chosen, or the chain's end (the input when no step of the chain runs: the chain gives it back as it is).
  */
-export function chosenStage(recipe: RecipeDocument, limits: StepLimits, stage: string | null): string | null {
+export function chosenStage(recipe: RecipeDocument, limits: StepLimits, stage: string | null): string {
     const all = recipeSteps(recipe, limits);
     const steps = all.filter(step => step.invalid === undefined && !step.bypassed);
     if (stage === INPUT_STAGE) return INPUT_STAGE;
     const at = all.findIndex(step => step.id === stage);
     // A step that cannot run is shown as such (paint says why); a bypassed one, as the chain gives it there: the step before.
-    if (at >= 0 && all[at].invalid !== undefined) return stage;
+    if (stage !== null && at >= 0 && all[at].invalid !== undefined) return stage;
     if (at >= 0 && all[at].bypassed) return all.slice(0, at).reverse().find(step => step.invalid === undefined && !step.bypassed)?.id ?? INPUT_STAGE;
-    return stage && steps.some(step => step.id === stage) ? stage : steps.at(-1)?.id ?? null;
+    return stage && steps.some(step => step.id === stage) ? stage : steps.at(-1)?.id ?? INPUT_STAGE;
 }
 
 /** The compared file: the slot held or tapped, else the first slot among the tracks. */

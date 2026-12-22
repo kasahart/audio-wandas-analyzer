@@ -22,6 +22,8 @@ test('the step shown: the one chosen, else the chain\'s end; the step before a b
     assert.equal(chosenStage(entry, limits, 'gone'), welch.id, 'a step no longer there: the chain\'s end');
     assert.equal(chosenStage(withBypass(entry, slice.id, true), limits, slice.id), hpf.id);
     assert.equal(chosenStage(withBypass(entry, hpf.id, true), limits, hpf.id), INPUT_STAGE);
+    const allBypassed = [hpf, slice, welch].reduce((recipe, step) => withBypass(recipe, step.id, true), entry);
+    assert.equal(chosenStage(allBypassed, limits, null), INPUT_STAGE, 'every step bypassed: the input, not the page that says how to start a comparison');
     // A step that cannot run is shown as such, so paint can say why.
     const broken = withParam(entry, hpf.id, hpf.editable[0], 9000);
     assert.equal(chosenStage(broken, limits, hpf.id), hpf.id);
