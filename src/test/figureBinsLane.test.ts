@@ -255,3 +255,15 @@ test('a table column is handed once, with the first request whose spec names it,
     const [fourth] = page.draws();
     assert.deepEqual((fourth.message.payload as FigureDrawPayload).columns, [{ ...COLUMN, version: 'v2' }]);
 });
+
+test('an Alt+drag across a distribution picks a range of the column\'s values and writes no span beside it: its values are not a frequency (#1070)', () => {
+    const page = figurePage();
+    const { figure } = shown(page);
+    const { ranges } = signals(figure);
+    page.mouse(figure.canvas, 'mousedown', xPx(20), yPx('A', 1), { altKey: true });
+    page.mouse(page.document, 'mousemove', xPx(70), yPx('A', 1), { buttons: 1, altKey: true });
+    assert.ok(figure.inspect().box, 'shaded while dragged');
+    assert.equal(figure.inspect().boxLabel, null, 'no span written');
+    page.mouse(page.document, 'mouseup', xPx(70), yPx('A', 1), { altKey: true });
+    assert.equal(ranges.length, 1, 'the range is still picked');
+});

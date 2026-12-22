@@ -17,6 +17,7 @@ import { guideLabelBox, markShown, POINT_MARK_GAP, pointMarksOf, specifiedEnds, 
 import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
+import { frequencyText } from '../webview/shell/numberText';
 import { pagePresses } from '../webview/figure/pressArbiter';
 import { figurePage, keysReply, pointReply, SCENE_SIZE, scenePicture, sceneSpec, type FigurePage } from './helpers/figureStandIn';
 import type { PendingInput, R13Input, R7Input, R9Input, Scene } from './helpers/figureOverlayRun';
@@ -739,11 +740,14 @@ test('while the screen arms picking (picksRange), a plain drag picks a range as 
     assert.ok(box, 'shaded while dragged');
     assert.equal(box.top, FRAMES.overlay.top, 'from the lane\'s top');
     assert.equal(box.height, FRAMES.overlay.height, 'to its foot: a stretch across, the whole height');
+    const whole = axisScale(20, 20000, true);
+    assert.equal(figure.inspect().boxLabel, `${frequencyText(whole.at(120 / 600))}–${frequencyText(whole.at(420 / 600))}`, 'the stretch\'s ends are written as it is dragged');
     page.mouse(page.document, 'mouseup', to.x, to.y);
     assert.deepEqual([ranges.length, views.length], [1, 0], 'armed: a range, no zoom');
     armed = false;
     page.mouse(figure.canvas, 'mousedown', from.x, from.y);
     page.mouse(page.document, 'mousemove', to.x, to.y, { buttons: 1 });
+    assert.equal(figure.inspect().boxLabel, null, 'a box zoom writes nothing');
     page.mouse(page.document, 'mouseup', to.x, to.y);
     assert.deepEqual([ranges.length, views.length], [1, 1], 'not armed: a box zoom as ever');
     figure.dispose();
