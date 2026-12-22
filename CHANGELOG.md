@@ -5,6 +5,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 ## Unreleased
 
 - VS Code: with two analysis panels open, or another folder opened in a panel still computing, a figure or a selection's peak no longer gets an answer meant for the other page while its own never comes (#1059).
+- Calibration: a recording replaced on disk at the moment it is read is read again, so a calibration confirmed for the new recording is never applied to the old one's samples (#958).
 
 ## 0.2.0
 

@@ -13,11 +13,17 @@ from __future__ import annotations
 from pathlib import Path
 
 import soundfile as sf
+import wandas as wd
 
-from services.analysis_engine import file_content_id, read_source
+from services.analysis_engine import read_source, read_with_content_id
 from services.backend_errors import UnreadableFileError
 from services.calibration_profile import finite_source_channel_peaks, has_embedded_calibration, safe_factor_range
 from services.recording_time import time_in_name
+
+
+def _read_with_peaks(path: Path) -> tuple[wd.ChannelFrame, tuple[float, ...]]:
+    frame = read_source(path)
+    return frame, finite_source_channel_peaks(frame)
 
 
 def survey_calibration_source(file_path: str) -> dict[str, object]:
@@ -25,9 +31,8 @@ def survey_calibration_source(file_path: str) -> dict[str, object]:
     if not path.is_file():
         raise UnreadableFileError(f"Audio file not found: {path}")
     try:
-        frame = read_source(path)
-        peaks = finite_source_channel_peaks(frame)
-        content_id = file_content_id(path)
+        # The peaks are taken inside the read: wandas reads the samples only when they are asked for.
+        (frame, peaks), content_id, _version = read_with_content_id(path, _read_with_peaks)
     except UnreadableFileError:
         raise
     except sf.LibsndfileError as error:
