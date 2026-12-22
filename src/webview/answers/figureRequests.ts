@@ -30,6 +30,7 @@ import type {
     FigureColumn, FigureCountPayload, FigureCountResult, FigureDrawPayload, FigureDrawResult, FigureExportPayload, FigureExportResult, FigureReadPayload, FigureReadResult,
 } from '../../shared/protocol/generated/backendProtocolSchema';
 import type { FigureCancelMessage, FigureCommand, FigureRequestMessage, FigureResultMessage } from '../../shared/protocol/figureMessages';
+import { pageRequestId } from './requestIds';
 
 /** How a frequency axis is drawn: the page's one display setting, the same for every Figure. */
 export type FrequencyScale = 'log' | 'linear';
@@ -161,7 +162,7 @@ export function createFigureAnswers(
     channel: FigureHostChannel, prefix = 'figure', later: (run: () => void, ms: number) => void = (run, ms) => { setTimeout(run, ms); },
     initialScale: FrequencyScale = 'linear', initialOwn: Record<string, FrequencyScale> = {},
 ): FigureAnswers {
-    let figures = 0, ids = 0;
+    let figures = 0;
     let scale: FrequencyScale = initialScale;
     /** The places with a scale of their own (#882). */
     const own = new Map<string, FrequencyScale>(Object.entries(initialOwn).filter(([, value]) => value === 'log' || value === 'linear'));
@@ -240,7 +241,7 @@ export function createFigureAnswers(
             let noPictures = 0;
             const ownHolders = new Set<(held: boolean) => void>();
             const ownScaleListeners = new Set<(scaleChanged?: boolean) => void>();
-            const release = (): void => { channel.post({ type: 'figure-request', requestId: `${prefix}-r${++ids}`, command: 'figure-release', payload: { figureId } }); };
+            const release = (): void => { channel.post({ type: 'figure-request', requestId: pageRequestId(prefix), command: 'figure-release', payload: { figureId } }); };
 
             const isRead = (kind: RequestKind): boolean => kind === 'read' || kind === 'clickRead';
             const send = (request: Request<RequestKind>): void => {
@@ -297,7 +298,7 @@ export function createFigureAnswers(
                         // Asked once more a little later, unless a newer draw came or the Figure went meanwhile.
                         later(() => {
                             if (disposed || request.number !== numbers.draw) return;
-                            enqueue({ ...draw, requestId: `${prefix}-${++ids}`, again: true } as Request<RequestKind>);
+                            enqueue({ ...draw, requestId: pageRequestId(prefix), again: true } as Request<RequestKind>);
                         }, BUSY_WAIT_MS);
                         return;
                     }
@@ -305,7 +306,7 @@ export function createFigureAnswers(
                     if (lost.length) {
                         // Asked once more with the columns handed again.
                         for (const key of lost) handed.delete(key);
-                        enqueue({ ...draw, payload: withColumns(draw.payload as FigureDrawPayload), requestId: `${prefix}-${++ids}`, again: true } as Request<RequestKind>);
+                        enqueue({ ...draw, payload: withColumns(draw.payload as FigureDrawPayload), requestId: pageRequestId(prefix), again: true } as Request<RequestKind>);
                         return;
                     }
                     request.deliver(reply as FigureDrawResult | null);
@@ -320,7 +321,7 @@ export function createFigureAnswers(
                 request.deliver(reply as never);
             };
             const make = <K extends RequestKind>(kind: K, payload: FigureRequestMessage['payload'], number: number, deliver: (reply: ReplyOf[K] | null) => void): Request<K> => (
-                { kind, requestId: `${prefix}-${++ids}`, command: COMMAND[kind], payload, number, epoch, deliver }
+                { kind, requestId: pageRequestId(prefix), command: COMMAND[kind], payload, number, epoch, deliver }
             );
 
             const requests: FigureRequests = {

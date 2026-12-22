@@ -4,7 +4,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
-- VS Code: with two analysis panels open, a selection's peak (and a figure or a band to listen through) asked in both at once no longer gets the other panel's answer while its own waits for good: each panel asks the shared backend under ids of its own (#1059).
+- VS Code: with two analysis panels open, or another folder opened in a panel still computing, a figure or a selection's peak no longer gets an answer meant for the other page while its own never comes (#1059).
 - Tracks: **Pick what to hear** (範囲を選んで聴く) in the toolbar: press it, then box an area on a spectrogram (or drag across the spectrum) without Alt to pick what ▶ plays; picking, Esc or the button again ends it. A drag that picks a band is shaded while dragging, and the ▶ and spectrum hints say how (#1066).
 - Tracks: the band ▶ plays through is drawn on every track's spectrogram, a dashed line across at each edge (#1066).
 - Tracks: **Alt+drag a box on a track's spectrogram** to pick the loop (its width) and the band ▶ plays through (its height) at once; a box from top to bottom picks the loop only. The box is drawn while dragging, and nothing plays until ▶ (#1066).

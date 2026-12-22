@@ -389,7 +389,7 @@ export class PendingBackendRequests<T, C extends string = string> extends Map<st
 
     /**
      * Registers `requestId`, then sends; a synchronous send failure unregisters and rejects it. An id still waiting
-     * for its reply is refused, not replaced: the reply would answer whichever request came first (issue #1059).
+     * for its reply is refused, not replaced: the first reply would answer the wrong one (issue #1059). A page's ids are its own (webview/answers/requestIds.ts).
      */
     dispatch<R>(command: C, requestId: string, complete: (response: T) => R, send: () => void): Promise<R> {
         return new Promise<R>((resolve, reject) => {
