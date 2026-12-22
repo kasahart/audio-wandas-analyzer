@@ -145,9 +145,12 @@ test('Alt+drag a box on the spectrogram: its width is the stretch of time, its h
     const spec = 60 + GAP;
     drag({ x: 60, y: spec + 25 }, { x: 180, y: spec + 75 }, () => {
         assert.notEqual(row.inspect()?.box ?? null, null, 'the box is drawn while it is dragged');
+        assert.equal(row.inspect()?.boxLabel, '1.00–3.00 s · 6 kHz–18 kHz', 'the box writes the stretch and the band as it is dragged');
     });
     assert.equal(row.inspect()?.box ?? null, null, 'the box goes on the release');
-    drag({ x: 60, y: spec + 1 }, { x: 180, y: spec + 99 });
+    drag({ x: 60, y: spec + 1 }, { x: 180, y: spec + 99 }, () => {
+        assert.equal(row.inspect()?.boxLabel, '1.00–3.00 s', 'the whole height: the stretch only, as the release takes it');
+    });
     drag({ x: 60, y: 10 }, { x: 180, y: 50 });
     // A drag across whose hand drifts 6 px up: a stretch of time only.
     drag({ x: 60, y: spec + 40 }, { x: 180, y: spec + 46 });
