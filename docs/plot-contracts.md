@@ -55,7 +55,7 @@
 
 | 値 | 何の数か | 計算する場所 | 出どころ | テスト | 穴 |
 | --- | --- | --- | --- | --- | --- |
-| 要約の値 | 見出し（H1・平均回数・時間の範囲） | `webview/runtime/pairSpectrum.ts:pairHeader`<br>`webview/shell/numberText.ts:secondsSpanText` | 描く点が全部（間引かない）：バックエンドが返した各応答の平均回数（最少）と範囲。（描くために間引いた形はない） | `pairSpectrum.test.ts` › the header shows the fewest averages and the whole averaged range, warning below 8 |  |
+| 要約の値 | 見出し（H1・平均回数・周波数の刻み幅・時間の範囲） | `webview/runtime/pairSpectrum.ts:pairHeader`<br>`webview/shell/numberText.ts:secondsSpanText`<br>`webview/shell/numberText.ts:frequencyText` | 描く点が全部（間引かない）：バックエンドが返した各応答の平均回数（最少）と範囲、線の点の刻み幅（frequencyStepHz）。（描くために間引いた形はない） | `pairSpectrum.test.ts` › the header shows the fewest averages and the whole averaged range, with the step between frequency points, warning below 8 |  |
 
 ## 入口の表（CSV の列、ファイルの情報の列、見出しの数）
 

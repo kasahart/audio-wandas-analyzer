@@ -887,6 +887,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "filePath",
                 "channelIndex",
                 "nFft",
+                "frequencyStepHz",
                 "hopLength",
                 "window",
                 "calibrationSignature",
@@ -904,6 +905,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "nFft": {
                     "type": "integer"
+                },
+                "frequencyStepHz": {
+                    "type": "number"
                 },
                 "hopLength": {
                     "type": "integer"
@@ -4718,6 +4722,7 @@ export interface PairAnswersResult {
     filePath: string;
     channelIndex: number;
     nFft: number;
+    frequencyStepHz: number;
     hopLength: number;
     window: "hann" | "hamming" | "blackman" | "boxcar";
     calibrationSignature: string;

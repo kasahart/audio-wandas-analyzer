@@ -111,6 +111,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'PairAnswersResult.channelIndex': 'which request or recording an answer belongs to; not shown',
     'PairAnswersResult.analysisRevision': 'the analysis revision an answer is of, so a stale answer is dropped; not shown',
     'PairAnswersResult.nFft': 'the pair spectrum\'s FFT settings as the backend used them; the webview does not read them',
+    'PairAnswersResult.frequencyStepHz': ['pair-view.summary'],
     'PairAnswersResult.hopLength': 'the pair spectrum\'s FFT settings as the backend used them; the webview does not read them',
     'ExportWavLoopResult.sampleRate': 'the exported WAV\'s rate, written into the file by the host; not shown',
     'BandAudioResult.sampleRate': 'the rate of the WAV made through the band, to play; read by the audio element, not shown',

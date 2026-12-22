@@ -2,7 +2,7 @@ import type { UiStrings } from '../../shared/i18n/strings';
 import type { PairSpectrumPublication } from '../../shared/session/comparisonSessionController';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
-import { secondsSpanText } from '../shell/numberText';
+import { frequencyText, secondsSpanText } from '../shell/numberText';
 import type { TrackId } from './types';
 
 /** The pair figure's answers as the host tells them: each response's three kept lines' keys, no value of a line. */
@@ -29,7 +29,7 @@ export interface PairCurve {
 }
 
 export type PairStrings = Pick<UiStrings,
-    | 'pairReferenceHint' | 'pairReferenceClearHint' | 'pairReferenceBadge' | 'pairAverages' | 'pairFewAveragesHint'
+    | 'pairStep' | 'pairStepHint' | 'pairReferenceHint' | 'pairReferenceClearHint' | 'pairReferenceBadge' | 'pairAverages' | 'pairFewAveragesHint'
     | 'pairResampledHint' | 'pairNoOverlapHint' | 'pairTooShortHint' | 'pairOtherUnitHint'>;
 
 /** Below this many averages the γ² estimate is biased high enough to mislead. */
@@ -74,8 +74,11 @@ export interface PairHeader {
     fewAverages: boolean;
 }
 
-/** e.g. `H1 · 32 avg · 1.00–3.00 s`; the averages are the fewest any drawn response used. */
-export function pairHeader(curves: readonly PairCurve[], strings: PairStrings): PairHeader | null {
+/**
+ * e.g. `H1 · 32 avg · Δf 15.6 Hz · 1.00–3.00 s`; the averages are the fewest any drawn response used. `stepHz`: the
+ * step between the lines' frequency points, as the backend says it: γ² reads low at a resonance sharper than it.
+ */
+export function pairHeader(curves: readonly PairCurve[], stepHz: number, strings: PairStrings): PairHeader | null {
     const ok = drawnPairCurves(curves).map(curve => curve.response);
     if (ok.length === 0) {
         return null;
@@ -84,7 +87,7 @@ export function pairHeader(curves: readonly PairCurve[], strings: PairStrings): 
     const start = Math.min(...ok.map(response => response.startSeconds));
     const end = Math.max(...ok.map(response => response.endSeconds));
     return {
-        text: 'H1 · ' + strings.pairAverages.replace('{n}', String(averages)) + ' · ' + secondsSpanText(start, end),
+        text: 'H1 · ' + strings.pairAverages.replace('{n}', String(averages)) + ' · ' + strings.pairStep.replace('{step}', frequencyText(stepHz)) + ' · ' + secondsSpanText(start, end),
         fewAverages: averages < PAIR_FEW_AVERAGES,
     };
 }

@@ -13,9 +13,10 @@
  */
 import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, type CompareOverlayInputs } from '../charts/compareOverlay';
 import { secondsText } from '../shell/numberText';
-import type { ExportDropReason, FigureAnswers } from '../answers/figureRequests';
+import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
-import { createFigure, FigureExportDropped, withLegend, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
+import { createFigurePngs, type FigurePng } from './figurePng';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
 
 /** The recordings of one paint, by path, in the order the chart declares them. */
 export interface OverlayRecordings {
@@ -132,7 +133,7 @@ export interface CompareOverlayScreen {
      * released once drawn), of the same data id as the picture on screen; refused (`changed`) when it is another's.
      */
     /** `purpose`: a newer export of the same purpose takes an older one's place (the report's is not the PNG button's). */
-    exportPng(size: { width: number; height: number }, purpose?: string): Promise<{ status: 'png'; dataId: string; dataUrl: string } | { status: 'changed' | 'none' | 'too-large' | 'failed' }>;
+    exportPng(size: { width: number; height: number }, purpose?: string): Promise<FigurePng>;
 }
 
 /** A colour `#rrggbb` at an opacity (an event's line: one left out is faint). */
@@ -165,7 +166,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     /** The spec last shown, for an export of it. */
     let lastSpec: ReturnType<typeof compareOverlay> | null = null;
     /** The PNG export on its way: settled (rejected) when a newer one takes its place or the screen is hidden. */
-    const pngOnWay = new Map<string, { drop: (reason: ExportDropReason) => void }>();
+    const pngs = createFigurePngs({ document: deps.document, answers: deps.answers, place: deps.place });
 
     const viewNow = (): FigureView | null => (range && range.under === deps.zoom() ? range.view : null);
     /**
@@ -407,7 +408,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             deps.headlineHost.textContent = '';
             observer?.disconnect();
             observer = null;
-            [...pngOnWay.values()].forEach(own => own.drop('disposed'));
+            pngs.drop();
             figure?.dispose();
             figure = null;
             counted = null;
@@ -425,9 +426,6 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             const shown = figure?.inspect();
             if (!figure || !shown || shown.waiting || !shown.dataId || !lastSpec) return Promise.resolve({ status: 'none' as const });
             const dataId = shown.dataId;
-            // Drawn off the page by a Figure of its own; a long computation while it is (spec 4: 書き出し).
-            const done = deps.answers.computations.begin();
-            const host = deps.document.createElement('div');
             // Each line's name and colour taken now (class 4): the PNG is drawn with these, never with what the
             // screen's legend says when its picture comes (another recording slotted, another base).
             const taken = new Map(lastSpec.lanes.flatMap(lane => lane.lines.map(line => {
@@ -439,35 +437,18 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // An image lane's recording, named in the lane as on the page (its lines are none: the strip has no entry of it).
             // With its calibration word, which the page says in its legend beside the canvas.
             const lanesTaken = new Map(lastSpec.lanes.map(lane => { const line = imageLaneLine(lane.id); return [lane.id, line ? nameOfLine({ id: line }) + wordOf(counted, line) : lane.id] as const; }));
-            const png = createFigure({
-                document: deps.document, host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size,
-                laneHeights: height => ({ delta: Math.round(height * DELTA_SHARE) }),
-                deltaSlot: () => recordings.comparedSlot,
-                lineLabel: line => taken.get(line.id)?.name ?? line.id,
-                lineStyle: line => taken.get(line.id)?.style ?? styleOfLine(line),
-                laneLabel: lane => lanesTaken.get(lane) ?? lane,
-            });
-            const spec = lastSpec;
-            // A newer export of the same purpose takes this one's place; the report's and the PNG's own do not cancel each other.
-            pngOnWay.get(purpose)?.drop('superseded');
-            return new Promise((resolve, reject) => {
-                const own = {
-                    drop: (reason: ExportDropReason): void => { if (pngOnWay.get(purpose) === own) pngOnWay.delete(purpose); png.dispose(); done(); reject(new FigureExportDropped(reason)); },
-                };
-                pngOnWay.set(purpose, own);
-                const finish = (result: Awaited<ReturnType<CompareOverlayScreen['exportPng']>>): void => { if (pngOnWay.get(purpose) === own) pngOnWay.delete(purpose); png.dispose(); done(); resolve(result); };
-                png.on('picture', () => {
-                    const drawn = png.inspect();
-                    if (drawn.failure) { finish({ status: drawn.failure === 'too-large' ? 'too-large' : 'failed' }); return; }
-                    // Another data's picture than the one on screen: the answers changed meanwhile, nothing is written.
-                    if (drawn.dataId !== dataId) { finish({ status: 'changed' }); return; }
-                    // The lines the picture drew, named as the page's legend named them when the export was asked
-                    // (the legend is beside the canvas on the page, so the image carries its own: pngLegend.ts).
-                    const named = [...new Set(drawn.lanes.flatMap(lane => lane.lines.map(line => line.id)))]
-                        .flatMap(id => { const line = taken.get(id); return line ? [{ name: line.name, colour: line.style.colour }] : []; });
-                    finish({ status: 'png', dataId, dataUrl: withLegend(deps.document, png.canvas, named, size.width).toDataURL('image/png') });
-                });
-                png.show(spec, viewFor(spec));
+            // (The legend is beside the canvas on the page, so the image carries its own, named as when the export was asked.)
+            return pngs.draw(purpose, {
+                dataId, spec: lastSpec, view: viewFor(lastSpec), size,
+                options: {
+                    words: deps.words, label: deps.label,
+                    laneHeights: height => ({ delta: Math.round(height * DELTA_SHARE) }),
+                    deltaSlot: () => recordings.comparedSlot,
+                    lineLabel: line => taken.get(line.id)?.name ?? line.id,
+                    lineStyle: line => taken.get(line.id)?.style ?? styleOfLine(line),
+                    laneLabel: lane => lanesTaken.get(lane) ?? lane,
+                },
+                legend: lines => lines.flatMap(id => { const line = taken.get(id); return line ? [{ name: line.name, colour: line.style.colour }] : []; }),
             });
         },
     };

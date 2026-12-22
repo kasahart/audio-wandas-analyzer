@@ -21,6 +21,10 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '<button class="tb-btn tb-track-only" data-action="export-csv"' + hintAttr(strings.btnExportCsvTitle) + '>' + escapeHtml(strings.btnExportCsv) + '</button>'
         + '<button class="tb-btn tb-track-only" data-action="export-wav"' + hintAttr(strings.btnExportWavTitle) + '>' + escapeHtml(strings.btnExportWav) + '</button>'
         + '<button class="tb-btn tb-track-only" data-action="export-report"' + hintAttr(strings.btnExportReportTitle) + '>' + escapeHtml(strings.btnExportReport) + '</button>'
+        // The pair figure's own, while a reference channel is chosen (the CSV above is the cursor spectrum's).
+        + '<button class="tb-btn tb-track-only tb-pair-only" data-action="export-pair-png"' + hintAttr(strings.btnExportPairPng) + '>' + escapeHtml(strings.btnExportPairPng) + '</button>'
+        + '<button class="tb-btn tb-track-only tb-pair-only" data-action="export-pair-csv"' + hintAttr(strings.btnExportPairCsv) + '>' + escapeHtml(strings.btnExportPairCsv) + '</button>'
+        + '<button class="tb-btn tb-stage-only" data-action="stage-png"' + hintAttr(strings.stageExportPng) + '>' + escapeHtml(strings.stageExportPng) + '</button>'
         + '<button class="tb-btn tb-stage-only" data-action="stage-report"' + hintAttr(strings.compareReport) + '>' + escapeHtml(strings.compareReport) + '</button>'
         // The cursor spectrum's analysis is saved as a Recipe from the tracks (its hint says the bottom panel); a
         // Recipe of one's own opens from the step bar's recipe menu, beside the chain it replaces (#1050); the

@@ -283,6 +283,10 @@ export async function run(): Promise<void> {
                     'export-csv',
                     'export-wav',
                     'export-report',
+                    // Shown while a reference channel is chosen, and in 比較解析.
+                    'export-pair-png',
+                    'export-pair-csv',
+                    'stage-png',
                     'stage-report',
                     'save-recipe',
                     // The entry table's exports share the toolbar's 書き出し menu.

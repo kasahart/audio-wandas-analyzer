@@ -158,7 +158,7 @@ test('the spectrum overlay\'s CSV and PNG are refused while its data changed sin
     const dataId = (): Promise<string | null> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; dataId: string | null } }).__figureInspect().dataId);
     await expect.poll(dataId).not.toBeNull();
     const saved = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __uiSmokeDownloads: Array<{ download: string }> }).__uiSmokeDownloads.map(item => item.download));
-    // Through the tests' own action: no menu offers it while the comparison screen's features are frozen.
+    // Through the tests' own action, which has the CSV too.
     const exportFrom = async (action: string): Promise<void> => {
         await page.evaluate(kind => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: `export-${kind}-${Date.now()}`, actions: [{ action: 'export-figure', payload: { kind } }] } })), action === 'stage-export-csv' ? 'csv' : 'png');
     };

@@ -43,7 +43,7 @@ const answer = (more: Record<string, unknown> = {}): PairAnswersResult['response
     calibrationStatus: 'uncalibrated', calibrationSignature: 'cal', analysisRevision: 5, sourceVersion: 'v', ...more,
 });
 const kept = (): PairAnswersResult => ({
-    filePath: '/a.wav', channelIndex: 0, nFft: 4096, hopLength: 1024, window: 'hann', calibrationSignature: 'cal', analysisRevision: 2,
+    filePath: '/a.wav', channelIndex: 0, nFft: 4096, frequencyStepHz: 4, hopLength: 1024, window: 'hann', calibrationSignature: 'cal', analysisRevision: 2,
     sourceVersion: 'v', stftSignature: '4096/1024/hann', responses: [answer()],
 });
 const request: PairSpectrumRequest = {

@@ -280,6 +280,8 @@ class PairAnswersResult(TypedDict):
     filePath: str
     channelIndex: int
     nFft: int
+    #: The step between two points of every line across (Hz): the reference's rate over ``nFft``.
+    frequencyStepHz: float
     hopLength: int
     window: str
     calibrationSignature: str

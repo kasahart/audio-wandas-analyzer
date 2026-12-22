@@ -231,6 +231,7 @@ const uiSmokePairResponse = function(message) {
         channelIndex: message.reference.channelIndex,
         scale: message.answers || 'linear',
         nFft: 256,
+        frequencyStepHz: xs[1],
         hopLength: 64,
         window: 'hann',
         responses: message.responses.map(function(source, index) {

@@ -12,7 +12,7 @@ import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSett
 import { nextRequestId } from './hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from './lazyResponses';
 import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
-import { markShown, type FigurePick } from '../figure/index';
+import { FigureExportDropped, markShown, type FigurePick } from '../figure/index';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_WAVE_LANE } from '../charts/trackRow';
@@ -1354,7 +1354,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             },
             'mouse-event': p => dispatchTestMouseEvent(document, p),
             'set-input-value': p => setTestInputValue(document, p),
-            // The spectrum overlay's PNG or CSV from the figure service: no menu offers it yet.
+            // The spectrum overlay's PNG (the menu's too) or CSV (no menu offers it) from the figure service.
             'export-figure': p => stageMode?.exportFigure(p.kind === 'csv' ? 'csv' : 'png'),
             'set-loop-region': p => {
                 const region = loopRegionFromPayload(p);
@@ -3018,6 +3018,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'export-csv': exportCsv,
             'export-wav': exportWavLoop,
             'export-report': exportReport,
+            'export-pair-png': () => exportPair('png'),
+            'export-pair-csv': () => exportPair('csv'),
+            'stage-png': () => stageMode?.exportFigure('png'),
             'stage-report': () => stageMode?.report(),
             'entry-batch': () => entryScreen.openBatch(),
             'entry-export-csv': () => entryScreen.exportTable(),
@@ -3230,6 +3233,35 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (messaging.downloadFile(csv, name, 'text/csv;charset=utf-8')) return;
             triggerAnchorDownload(document, 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv), name);
         }, failed);
+    }
+    /** The pair figure's PNG: its three lanes at the size the comparison's figure is written at, higher for the third. */
+    const PAIR_PNG_SIZE = { width: 1200, height: 900 };
+    /** The pair figure's PNG or CSV (gain, phase, coherence), of the picture on screen, its data id in the file's name. */
+    function exportPair(kind: 'png' | 'csv'): void {
+        const refused = (status: string): void => {
+            taskStatus(status === 'changed' ? STR.stageExportChanged : status === 'none' ? STR.pairExportNone : STR.pairExportFailed, 'failed');
+            if (status === 'changed') scheduleRender();
+        };
+        const written = (name: string, done: string): void => taskStatus(done.replace('{name}', name), 'done');
+        // (An export a newer one took the place of says nothing: the newer one's word follows.)
+        const dropped = (error: unknown): void => { if (!(error instanceof FigureExportDropped)) refused('failed'); else if (error.reason === 'disposed') refused('none'); };
+        taskStatus(kind === 'png' ? STR.exportPngBusy : STR.exportCsvBusy, 'busy');
+        if (kind === 'png') {
+            void pairPanel.exportPng(PAIR_PNG_SIZE).then(result => {
+                if (result.status !== 'png') { refused(result.status); return; }
+                const name = `transfer-function_${result.dataId}.png`;
+                triggerAnchorDownload(document, result.dataUrl, name);
+                written(name, STR.exportPngDone);
+            }, dropped);
+            return;
+        }
+        void pairPanel.exportCsv().then(result => {
+            if (result.status !== 'rows') { refused(result.status); return; }
+            const name = `transfer-function_${result.dataId}.csv`;
+            const text = csvFile(result.header, result.rows);
+            if (!messaging.downloadFile(text, name, 'text/csv;charset=utf-8')) triggerAnchorDownload(document, 'data:text/csv;charset=utf-8,' + encodeURIComponent(text), name);
+            written(name, STR.exportCsvDone);
+        }, dropped);
     }
     /** Asks for the cursor spectrum of every shown track, whether or not its lane is on screen. */
     function requestEveryCursorSpectrum(cursorNorm = viewState.cursor) {

@@ -5,7 +5,8 @@ import { pairHeader, pairLegendHtml, syncReferenceButtons, type PairAnswersMessa
 import { cursorLineId } from '../charts/cursorSpectrum';
 import { pairLineId, pairLineOf, pairSpectrum, type PairSpectrumLine } from '../charts/pairSpectrum';
 import type { AcrossRange, SettingsRange, TracksFigureDeps, TracksFigurePaint, TracksFigureScreen } from '../screens/tracksFigure';
-import type { FigureInspection } from '../figure/index';
+import type { FigurePng } from '../screens/figurePng';
+import type { FigureInspection, FigureTable } from '../figure/index';
 import type { TrackId } from './types';
 import { HostRequests } from './hostRequests';
 
@@ -357,6 +358,15 @@ export class PairSpectrumPanel {
         return this.made?.screen.inspect() ?? null;
     }
 
+    /** The figure's PNG (with the header's words and the lines' names) or its CSV; 'none' when it is not drawn. */
+    exportPng(size: { width: number; height: number }): Promise<FigurePng> {
+        return this.made?.screen.exportPng(size, this.doc.getElementById('pair-spectrum-summary')?.textContent ?? '') ?? Promise.resolve({ status: 'none' });
+    }
+
+    exportCsv(): Promise<FigureTable> {
+        return this.made?.screen.exportCsv() ?? Promise.resolve({ status: 'none' });
+    }
+
     /** What the lines are called and coloured: their channel's lane's name and its track's colour. */
     private paint(curves: readonly PairCurve[]): TracksFigurePaint {
         const of = (line: string): PairCurve | undefined => { const named = pairLineOf(line); return named ? curves.find(curve => curve.id === named.channel) : undefined; };
@@ -367,12 +377,12 @@ export class PairSpectrumPanel {
     private writeHeader(curves: readonly PairCurve[]): void {
         const summary = this.doc.getElementById('pair-spectrum-summary');
         const legend = this.doc.getElementById('pair-spectrum-legend');
-        const header = pairHeader(curves, this.strings);
+        const header = pairHeader(curves, this.result?.frequencyStepHz ?? NaN, this.strings);
         if (summary) {
             summary.textContent = header ? header.text : '';
             summary.classList.toggle('is-warning', !!header?.fewAverages);
-            if (header?.fewAverages) {
-                summary.setAttribute('data-hint', this.strings.pairFewAveragesHint);
+            if (header) {
+                summary.setAttribute('data-hint', header.fewAverages ? this.strings.pairFewAveragesHint : this.strings.pairStepHint);
             }
             else {
                 summary.removeAttribute('data-hint');

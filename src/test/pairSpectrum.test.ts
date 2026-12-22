@@ -43,11 +43,11 @@ test('the reference button marks only the lane that is the reference', () => {
     assert.equal(second.getAttribute('aria-pressed'), 'false');
 });
 
-test('the header shows the fewest averages and the whole averaged range, warning below 8', () => {
-    assert.deepEqual(pairHeader([curve({ averages: 32 }), curve({ averages: 40, startSeconds: 0.5, endSeconds: 2 })], ja),
-        { text: 'H1 · 32平均 · 0.50–3.00 s', fewAverages: false });
-    assert.equal(pairHeader([curve({ averages: 7 })], en)?.fewAverages, true);
-    assert.equal(pairHeader([curve({ status: 'no-overlap', averages: 0 })], en), null);
+test('the header shows the fewest averages and the whole averaged range, with the step between frequency points, warning below 8', () => {
+    assert.deepEqual(pairHeader([curve({ averages: 32 }), curve({ averages: 40, startSeconds: 0.5, endSeconds: 2 })], 15.625, ja),
+        { text: 'H1 · 32平均 · Δf 15.6 Hz · 0.50–3.00 s', fewAverages: false });
+    assert.equal(pairHeader([curve({ averages: 7 })], 15.625, en)?.fewAverages, true);
+    assert.equal(pairHeader([curve({ status: 'no-overlap', averages: 0 })], 15.625, en), null);
 });
 
 test('the legend greys a response with no overlap and marks a resampled one', () => {
@@ -64,7 +64,7 @@ test('a response the figure left off the gain axis (another unit\'s ratio) is li
     const curves = [curve({}, 'p.wav'), curve({ averages: 4 }, 'a.wav', false)];
     const html = pairLegendHtml(curves, en);
     assert.ok(html.includes('pair-legend-item is-empty" data-hint="' + en.pairOtherUnitHint + '"'));
-    assert.equal(pairHeader(curves, en)?.fewAverages, false);
+    assert.equal(pairHeader(curves, 15.625, en)?.fewAverages, false);
 });
 
 test('pair requests and results pass their validators', () => {
@@ -82,13 +82,13 @@ test('pair requests and results pass their validators', () => {
     assert.equal(isRequestPairSpectrumMessage({ ...request, responses: [{ filePath: '/b.wav', sourceVersion: undefined, channelIndex: -1, offsetSeconds: 0 }] }), false);
 
     assert.equal(isHostInboundMessage({ type: 'pair-spectrum-result', requestId: 'r', analysisId: 'a', settingsSignature: 's', filePath: '/a.wav', channelIndex: 0,
-        frequencyBins: 3, maxFrequencyHz: 1000, nFft: 4, hopLength: 1, window: 'hann', computeMs: 1, responses: [] }), false, 'the old reply with values is no message of the host');
+        frequencyBins: 3, maxFrequencyHz: 1000, nFft: 4, frequencyStepHz: 15.625, hopLength: 1, window: 'hann', computeMs: 1, responses: [] }), false, 'the old reply with values is no message of the host');
     assert.equal(isHostInboundMessage({ type: 'pair-spectrum-error', requestId: 'r', analysisId: 'a', settingsSignature: 's', error: 'x' }), true);
     assert.equal(isHostInboundMessage({ type: 'pair-spectrum-error', requestId: 'r', analysisId: 'a', settingsSignature: 's' }), false);
 
     // The answers kept by key: each response's three keys, or none (no lines); never a value of a line.
     const kept = { type: 'pair-answers-result', requestId: 'r', analysisId: 'a', settingsSignature: 's', filePath: '/a.wav', channelIndex: 0,
-        nFft: 4, hopLength: 1, window: 'hann', responses: [answer()] };
+        nFft: 4, frequencyStepHz: 15.625, hopLength: 1, window: 'hann', responses: [answer()] };
     assert.equal(isRequestPairSpectrumMessage({ ...request, answers: 'linear' }), true);
     assert.equal(isHostInboundMessage(kept), true);
     assert.equal(isHostInboundMessage({ ...kept, responses: [answer({ status: 'too-short', keys: undefined })] }), true);
@@ -100,7 +100,7 @@ test('pair requests and results pass their validators', () => {
 
 function pairResult(overrides: Partial<PairAnswersResult> = {}): PairAnswersResult {
     return {
-        filePath: '/a.wav', channelIndex: 0, nFft: 4, hopLength: 1, window: 'hann', analysisRevision: 2, calibrationSignature: 'cal',
+        filePath: '/a.wav', channelIndex: 0, nFft: 4, frequencyStepHz: 15.625, hopLength: 1, window: 'hann', analysisRevision: 2, calibrationSignature: 'cal',
         sourceVersion: 'v', stftSignature: '4/1/hann',
         responses: [{ ...answer(), calibrationSignature: 'cal', analysisRevision: 5 }], ...overrides,
     };
@@ -213,6 +213,7 @@ function panelFixture() {
         zoomKey: () => true,
         inspect: () => (figure.gain ? { lanes: [{ id: 'gain', lines: figure.gain.map(id => ({ id })) }] } as unknown as FigureInspection : null),
         exportCsv: () => Promise.resolve({ status: 'none' as const }),
+        exportPng: () => Promise.resolve({ status: 'none' as const }),
     };
     const ranged: AcrossRange[] = [];
     const read: Array<number | null> = [];
@@ -243,7 +244,7 @@ function panelFixture() {
 function resultFor(requestId: string, overrides: Partial<PairAnswersMessage> = {}): PairAnswersMessage {
     return {
         type: 'pair-answers-result', requestId, analysisId: 'a', settingsSignature: 's', filePath: '/a.wav', channelIndex: 0,
-        nFft: 4, hopLength: 1, window: 'hann', sourceVersion: 'v', stftSignature: 'stft', responses: [answer()], ...overrides,
+        nFft: 4, frequencyStepHz: 15.625, hopLength: 1, window: 'hann', sourceVersion: 'v', stftSignature: 'stft', responses: [answer()], ...overrides,
     };
 }
 
@@ -315,7 +316,7 @@ test('the pair panel requests once per change of sources or range, never for a r
         fixture.panel.handleMessage(resultFor('pair-2'));
         assert.equal(fixture.panel.lastResult?.requestId, 'pair-2');
         assert.equal(fixture.panel.curves().length, 1);
-        assert.equal(fixture.doc.getElementById('pair-spectrum-summary')?.textContent, 'H1 · 32 avg · 1.00–3.00 s');
+        assert.equal(fixture.doc.getElementById('pair-spectrum-summary')?.textContent, 'H1 · 32 avg · Δf 15.6 Hz · 1.00–3.00 s');
         assert.equal(fixture.doc.getElementById('pair-spectrum-message')?.textContent, '');
     }
     finally {
@@ -479,7 +480,7 @@ test('a response the Figure drew no gain line of is greyed in the legend once th
         fixture.figure.gain = ['gain|t2:0'];
         fixture.figure.deps?.drawn?.();
         assert.ok(legend.innerHTML.includes('pair-legend-item is-empty" data-hint="' + en.pairOtherUnitHint + '"'));
-        assert.equal(summary.textContent, 'H1 · 32 avg · 1.00–3.00 s');
+        assert.equal(summary.textContent, 'H1 · 32 avg · Δf 15.6 Hz · 1.00–3.00 s');
         assert.ok(!summary.classList.contains('is-warning'));
     }
     finally {

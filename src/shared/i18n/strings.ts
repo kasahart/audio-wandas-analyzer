@@ -208,6 +208,7 @@ export interface UiStrings {
     stepNeedBelow: string;
     stepNeedPow2: string;
     compareReport: string;
+    stageExportPng: string;
     entryBaseMedian: string;
     /** A group's median while some of its recordings are still computed: none is drawn until all are (members.py). */
     entryBaseMedianWaiting: string;
@@ -1056,6 +1057,13 @@ export interface UiStrings {
     pairReferenceClearHint: string;
     pairReferenceBadge: string;
     pairAverages: string;
+    /** The step between two frequency points of the pair figure's lines. */
+    pairStep: string;
+    pairStepHint: string;
+    btnExportPairPng: string;
+    btnExportPairCsv: string;
+    pairExportNone: string;
+    pairExportFailed: string;
     pairFewAveragesHint: string;
     pairResampledHint: string;
     pairNoOverlapHint: string;
@@ -1318,7 +1326,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         comparePlay: 'Play',
         stepNeedBelow: 'Must be below {max}',
         stepNeedPow2: 'A power of two from 64 to {max}',
-        compareReport: 'Export (comparison folder)',
+        compareReport: 'Export folder (figure, values, recipe)',
+        stageExportPng: 'Figure as PNG',
         entryBaseMedian: 'median of {count}',
         entryBaseMedianWaiting: '{done} of {total} computed · the median once all are',
         entryBaseCount: '{count} files, each as is',
@@ -2088,6 +2097,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairReferenceClearHint: 'Clear the reference',
         pairReferenceBadge: 'Ref',
         pairAverages: '{n} avg',
+        pairStep: 'Δf {step}',
+        pairStepHint: 'Δf is the step between two frequency points. γ² reads low at a resonance sharper than it: a larger FFT size (⚙) makes it finer',
+        btnExportPairPng: 'Transfer function and coherence as PNG',
+        btnExportPairCsv: 'Transfer function and coherence as CSV',
+        pairExportNone: 'Nothing to write yet: the transfer function is not drawn.',
+        pairExportFailed: 'The transfer function could not be written. Export it again.',
         pairFewAveragesHint: 'Few averages: γ² reads high. Widen the range or raise the overlap',
         pairResampledHint: 'Resampled to the reference rate',
         pairNoOverlapHint: 'No overlap with the reference in the range',
@@ -2342,7 +2357,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         comparePlay: '再生',
         stepNeedBelow: '{max} 未満にしてください',
         stepNeedPow2: '64〜{max} の 2 の冪にしてください',
-        compareReport: '書き出し（比較フォルダ）',
+        compareReport: 'フォルダに書き出し（図・数値・レシピ）',
+        stageExportPng: '図を PNG で',
         entryBaseMedian: '{count} 件の中央値',
         entryBaseMedianWaiting: '計算済み {done}/{total} 本 · 中央値はそろってから',
         entryBaseCount: '{count} 件そのまま',
@@ -3112,6 +3128,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairReferenceClearHint: '参照を解除',
         pairReferenceBadge: '参照',
         pairAverages: '{n}平均',
+        pairStep: 'Δf {step}',
+        pairStepHint: 'Δf は周波数の刻み幅です。これより鋭い共振では γ² が低めに出ます。⚙ で FFT サイズを上げると細かくなります',
+        btnExportPairPng: '伝達関数・コヒーレンスを PNG で',
+        btnExportPairCsv: '伝達関数・コヒーレンスを CSV で',
+        pairExportNone: 'まだ書き出せません。伝達関数の図が描かれていません。',
+        pairExportFailed: '伝達関数の図を書き出せませんでした。もう一度書き出してください。',
         pairFewAveragesHint: '平均回数が少なく γ² が高めに出ます。範囲を広げるかオーバーラップを上げてください',
         pairResampledHint: '参照のサンプルレートにリサンプル済み',
         pairNoOverlapHint: '範囲内に参照との重なりがありません',
