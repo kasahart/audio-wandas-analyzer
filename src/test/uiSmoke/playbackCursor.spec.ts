@@ -25,9 +25,10 @@ async function bandColumnCount(page: Page, selector: string): Promise<number> {
     }, selector);
 }
 
-test('playback hides the analysis window band and leaves the cursor at the track end', async ({ page }) => {
+test('playback hides the analysis window band; at the track\'s end the cursor goes back to where it started, with its spectrum', async ({ page }) => {
     await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await expect.poll(() => bandColumnCount(page, ROW_LAYER)).toBeGreaterThan(3);
+    const startedAt = (await page.locator('#spectrum-cursor-time').textContent())!;
     const ended = page.evaluate(() => new Promise<void>((resolve) => {
         const audio = document.getElementById('track-audio-0') as HTMLAudioElement;
         audio.muted = true;
@@ -46,8 +47,8 @@ test('playback hides the analysis window band and leaves the cursor at the track
     expect(await bandColumnCount(page, ROW_LAYER)).toBeLessThanOrEqual(3);
 
     await ended;
-    // The demo track is 2 s long.
-    await expect(page.locator('#spectrum-cursor-time')).toHaveText(/^@ 0:02\.00/);
+    // At the end itself there is no sound left to take a spectrum of.
+    await expect(page.locator('#spectrum-cursor-time'), 'Rule: played to its end, a track leaves the cursor where playback started. Fix: playbackController.ts onEnded').toHaveText(startedAt);
     await expect(page.locator('[data-action="toggle-playback"][data-track-id="track-1"]')).toHaveText('▶');
 });
 

@@ -18,10 +18,8 @@ export interface StageRecipe { recipe: RecipeDocument; runRecipe?: RecipeDocumen
 /** What the mode remembers between paints. */
 export interface TrackStageState {
     on: boolean;
-    /** The step chosen on the bar (null: the chain's end). */
+    /** The step chosen on the bar (null: the chain's end, as the comparison first opens). */
     stage: string | null;
-    /** Whether the comparison has been opened before: the first time it shows the input, after that the step shown last. */
-    opened: boolean;
     overlaid: boolean;
     showDiff: boolean;
     /** The plots' shared zoom (the overlay's, the lanes' side by side, and the Δ pane's horizontal part). */
@@ -49,22 +47,15 @@ export interface TrackStageState {
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };
 
 export function initialStageState(): TrackStageState {
-    return { on: false, stage: null, opened: false, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, pendingRegion: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
+    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, pendingRegion: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
 }
 
 /**
- * The mode opened for a comparison, on `stage`; without one, on the input the first time (the recordings as they are,
- * before any analysis is chosen), else on the step shown last. The rest of what it showed before is forgotten.
+ * The mode opened for a comparison, on `stage`; without one, on the step shown last (the first time, the chain's end:
+ * the result, such as the average spectrum, where a difference can be seen). The rest of what it showed before is forgotten.
  */
 export function openStageState(state: TrackStageState, stage: string | undefined): void {
-    Object.assign(state, { stage: stage ?? (state.opened ? state.stage : INPUT_STAGE), opened: true, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true, pendingRegion: null });
-}
-
-/** The mode shown (from the tracks, which keep what it showed): the first time, on the input. */
-export function enterStageState(state: TrackStageState): void {
-    if (state.opened) return;
-    state.stage = INPUT_STAGE;
-    state.opened = true;
+    Object.assign(state, { stage: stage ?? state.stage, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true, pendingRegion: null });
 }
 
 /** The part of the files compared: the region chip's, unless it is bypassed. */
@@ -75,17 +66,17 @@ export function liveRegion(recipe: RecipeDocument | undefined, regionSet: EntryR
 
 /**
  * The step shown: the input, a step that cannot run (shown as such), the step before a bypassed one, else the step
- * chosen, or the chain's end.
+ * chosen, or the chain's end (the input when no step of the chain runs: the chain gives it back as it is).
  */
-export function chosenStage(recipe: RecipeDocument, limits: StepLimits, stage: string | null): string | null {
+export function chosenStage(recipe: RecipeDocument, limits: StepLimits, stage: string | null): string {
     const all = recipeSteps(recipe, limits);
     const steps = all.filter(step => step.invalid === undefined && !step.bypassed);
     if (stage === INPUT_STAGE) return INPUT_STAGE;
     const at = all.findIndex(step => step.id === stage);
     // A step that cannot run is shown as such (paint says why); a bypassed one, as the chain gives it there: the step before.
-    if (at >= 0 && all[at].invalid !== undefined) return stage;
+    if (stage !== null && at >= 0 && all[at].invalid !== undefined) return stage;
     if (at >= 0 && all[at].bypassed) return all.slice(0, at).reverse().find(step => step.invalid === undefined && !step.bypassed)?.id ?? INPUT_STAGE;
-    return stage && steps.some(step => step.id === stage) ? stage : steps.at(-1)?.id ?? null;
+    return stage && steps.some(step => step.id === stage) ? stage : steps.at(-1)?.id ?? INPUT_STAGE;
 }
 
 /** The compared file: the slot held or tapped, else the first slot among the tracks. */

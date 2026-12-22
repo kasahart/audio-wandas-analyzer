@@ -126,9 +126,7 @@ test('a selection on the tracks becomes the comparison\'s region as it opens, on
     await expect(root).toHaveAttribute('data-region', '0.50–1.50');
     await expect(bar.locator('.step-chip', { hasText: STR.stepRegion })).toHaveText(`${STR.stepRegion} 0.50–1.50 s`);
     await answer(page);
-    // The first opening shows the input; then the average spectrum.
-    await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-input', '');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-step-hold]').click();
+    // The first opening shows the chain's end: the average spectrum.
     await expect.poll(async () => ((await posted(page)).filter(message => message.type === 'compare-scan').at(-1) as { stage?: string } | undefined)?.stage).toBe('node-2');
     await answer(page);
     await expect(page.locator('[data-stage-headline]')).toContainText(`${STR.stepRegion} 0.50–1.50 s`);

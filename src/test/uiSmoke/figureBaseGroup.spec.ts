@@ -72,13 +72,9 @@ async function open(page: Page, pictureOf: (filePath: string, other: string) => 
     }] } })), firstPath);
     await expect(page.locator('.track-stage')).toBeVisible();
     const done = new Set<string>();
-    const bar = page.locator('.track-stage-bar');
     await expect.poll(async () => (await stageScans(page)).length).toBeGreaterThan(0);
-    if (await bar.locator('.step-chip.is-current[data-step-input]').count()) {
-        await answerAll(page, table, () => SPECTRUM, done);
-        await bar.locator('[data-step-hold="node-2"]').click();
-        await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
-    }
+    // The first opening shows the chain's end.
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     await answerAll(page, table, viewOf, done);
     await expect(page.locator('.track-stage')).toHaveAttribute('data-layout', 'overlay');
     const gate = page.locator('[data-action="stage-base-scan"]');
