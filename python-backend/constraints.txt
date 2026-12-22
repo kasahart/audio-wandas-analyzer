@@ -17,9 +17,9 @@ decorator==5.3.2
 execnet==2.1.2
 fonttools==4.69.1
 fsspec==2026.9.0
-h5netcdf==1.8.3
+h5netcdf==1.9.0
 h5py==3.16.0
-idna==3.21
+idna==3.22
 importlib-metadata==10.2.0 ; python_full_version < '3.12'
 iniconfig==2.3.1
 joblib==1.6.0
@@ -29,7 +29,7 @@ kiwisolver==1.5.1
 lazy-importer==0.1.0 ; python_full_version < '3.12'
 lazy-loader==0.6
 librosa==0.11.0 ; python_full_version < '3.12'
-librosa==1.0.1 ; python_full_version >= '3.12'
+librosa==1.1.0 ; python_full_version >= '3.12'
 llvmlite==0.50.0
 locket==1.0.0
 matplotlib==3.11.2
@@ -44,24 +44,24 @@ packaging==26.4
 pandas==3.1.2
 partd==1.4.2
 pillow==13.0.0
-platformdirs==4.14.10
+platformdirs==4.16.0
 pluggy==1.7.0
 pooch==1.9.0
 pycparser==3.12 ; implementation_name != 'PyPy'
 pygments==2.21.0
-pyparsing==3.3.3
+pyparsing==3.3.4
 pyright==1.1.414
 pytest==9.2.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 python-dateutil==4.0.0
 pyuff==2.5.8 ; python_full_version < '3.13'
 pyuff==2.8.0 ; python_full_version >= '3.13'
-pyyaml==6.0.4
+pyyaml==6.0.5
 referencing==0.37.0
 requests==2.34.2
 rpds-py==2026.9.1
-ruff==0.17.6
-scikit-learn==1.9.1
+ruff==0.17.8
+scikit-learn==1.10.0
 scipy==1.17.1 ; python_full_version < '3.12'
 scipy==1.18.1 ; python_full_version >= '3.12'
 soundfile==0.14.0
@@ -70,7 +70,7 @@ threadpoolctl==3.8.0
 toolz==1.2.0
 typing-extensions==4.16.0
 tzdata==2026.6
-urllib3==2.8.0
+urllib3==2.8.1
 wandas==0.15.0
 xarray==2026.9.0 ; python_full_version < '3.12'
 xarray==2026.12.0 ; python_full_version >= '3.12'
