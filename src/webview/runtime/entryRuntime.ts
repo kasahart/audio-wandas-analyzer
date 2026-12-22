@@ -1106,7 +1106,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function offerUndo(keys: string[], focusBack: string | null): void {
         clearTimeout(undoTimer);
         undoable = { keys, focus: focusBack };
-        undoBar.innerHTML = `<span class="entry-undo-text">${escapeHtml(strings.dsExcludedNow.replace('{name}', () => byKey.get(keys[0])?.name ?? ''))}</span>`
+        // One channel's row of a file is named with its channel: the file's other rows are still there.
+        const name = keys.length === 1 ? rowName(keys[0]) : byKey.get(keys[0])?.name ?? '';
+        undoBar.innerHTML = `<span class="entry-undo-text">${escapeHtml(strings.dsExcludedNow.replace('{name}', () => name))}</span>`
             + `<button type="button" data-action="entry-undo-exclude">${escapeHtml(strings.dsUndoExclude)}</button>`;
         undoBar.hidden = false;
         undoTimer = setTimeout(closeUndo, UNDO_SHOWN_MS);

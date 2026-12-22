@@ -342,7 +342,7 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     await expect(page.locator('[data-action="entry-view-excluded"]')).toHaveText(STR.dsExcluded.replace('{n}', '1'));
     expect((await snapshot(page))?.visibleKeys).not.toContain(outKey);
     // Undone where it happened; the way back through 除外 stays for later.
-    await expect(page.locator('[data-entry-undo]')).toContainText(outKey.replace(/#ch\d+$/, '').split('/').pop()!);
+    await expect(page.locator('[data-entry-undo]')).toContainText(outKey.split('/').pop()!.replace(/#(ch\d+)$/, ' $1'));
     await page.locator('[data-action="entry-undo-exclude"]').click();
     await expect(page.locator('[data-entry-undo]')).toBeHidden();
     expect((await snapshot(page))?.visibleKeys).toContain(outKey);
