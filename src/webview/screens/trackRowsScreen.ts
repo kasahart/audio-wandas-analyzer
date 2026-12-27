@@ -245,13 +245,14 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             const row = rowOf(track);
             if (!drag || !row) { looping?.putBack(); ended(row); return; }
             if (!looping) looping = began(row);
-            if (drag.x) {
+            const across = drag.part.left || drag.part.right, up = drag.part.top || drag.part.bottom;
+            // (An edge up or down moves the band alone: the loop may reach past the time these rows show, and is not cut to it.)
+            if (drag.x && (across || !up)) {
                 const next = loopAfterGrip({ start: normOf(row, drag.x[0]), end: normOf(row, drag.x[1]) }, drag.part, looping.length);
                 const putBack = deps.loop(next.start, next.end);
                 if (looping.putBack === noPutBack) looping.putBack = putBack;
             }
             if (!drag.done) return;
-            const across = drag.part.left || drag.part.right, up = drag.part.top || drag.part.bottom;
             const band = deps.listen?.();
             if (drag.y && deps.band && (up || !across) && !(band && band.low === drag.y[0] && band.high === drag.y[1])) deps.band(drag.y);
             ended(row);

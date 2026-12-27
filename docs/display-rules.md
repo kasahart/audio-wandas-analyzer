@@ -61,6 +61,7 @@
     - 帯の決まり：山の点から左右へ、Δ が山と同じ符号で、山の高さの半分以上ある点が続くかぎり広げます。dB の Δ では、3 dB 未満の点は入れません（山が 3 dB 未満なら、山と同じ高さの点だけ）。値のない点と 0 Hz 以下の点で止まります。帯の端は、入った最初と最後の点のマスの外側の端です。FFT のビンならビンの半分ずつ外、1/N オクターブ帯ならその帯の端（棒を描く端と同じ、`thinning.py` の `cell_edges`）です。山の位置と Δ の値は今までと同じです。
     - 周波数の上の Δ でないとき（時間信号、時間の上のレベル、ケフレンシー、ラグ）は帯がないので、見出しは押せず、理由をヒントに書きます。
 - テスト: `python-backend/test_band_audio.py` › test_band_keeps_the_tone_inside_it_and_takes_away_the_one_outside
+- テスト: `src/test/bandAudio.test.ts` › a recording's clip is kept for the same ask, and made again once the recording holds other samples (R1)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a click on a row plays from there; inside the frame it plays the frame and a click on the playing frame stops it; the frame placed or moved while it plays asks for its sound once, at the release; a double click takes its click back; the keys, the focus and a click with "touch plays" off are silent (R1)
 - テスト: `src/test/uiSmoke/tiles.spec.ts` › a click on a tile's picture picks it and plays it, again stops it; its caption picks without a sound; a double click opens the larger view and leaves nothing playing; with "touch plays" off a click only picks (R1)
 - テスト: `src/test/playbackController.test.ts` › a press on a recording's picture plays it from the cursor whatever plays: itself elsewhere, or another recording, which stops (playFrom)

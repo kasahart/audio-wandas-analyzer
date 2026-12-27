@@ -33,6 +33,8 @@ export interface BandAudio {
     clip(ask: BandClipAsk): Promise<BandClip>;
     /** Takes the host's answers to these asks; false for anything else. */
     handle(message: { type: string; requestId?: string }): boolean;
+    /** Forgets a recording's clip: its file holds other samples now. */
+    drop(filePath: string): void;
     /** Forgets every clip (the band changed or went, a new analysis). */
     clear(): void;
 }
@@ -89,6 +91,10 @@ export function createBandAudio(
                 done.reject(new Error(typeof made.error === 'string' ? made.error : 'band-audio failed'));
             }
             return true;
+        },
+        drop(filePath) {
+            forget(kept.get(filePath));
+            kept.delete(filePath);
         },
         clear() {
             kept.forEach(forget);

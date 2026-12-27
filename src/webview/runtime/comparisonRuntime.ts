@@ -659,9 +659,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         moved(region, band, part) {
             const held = viewState.loop;
             const next = region && loopAfterGrip({ start: normAt(region.start), end: normAt(region.end) }, part, held ? held.end - held.start : undefined);
-            // (An edge across alone moves no band.)
+            // (An edge across alone moves no band, and one up or down no region.)
             const across = part.left || part.right, up = part.top || part.bottom;
-            framePlaced(next, band && (up || !across) && !(listenBand && listenBand.low === band[0] && listenBand.high === band[1]) ? band : null);
+            framePlaced(up && !across ? null : next, band && (up || !across) && !(listenBand && listenBand.low === band[0] && listenBand.high === band[1]) ? band : null);
         },
         touched(recording, seconds) {
             const record = trackRecordForPath(fileOfKey(recording));
@@ -2035,7 +2035,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else if (message.type === 'entry-calibration-changed' || message.type === 'reanalyze-start') tilePanel.refresh();
             // Another folder, or the list cleared (the Web version then may list other recordings under the same paths).
             else if (message.type === 'directory-selection' && (message.entry === true || message.filePaths.length === 0)) tilePanel.forget();
-            else if (message.type === 'entry-source-changed' && message.current !== true) tilePanel.refresh();
+            else if (message.type === 'entry-source-changed' && message.current !== true) { bandAudio.drop(message.filePath); tilePanel.refresh(); }
             // Other tracks hold other memory: a picture refused over a budget may fit now.
             else if (message.type === 'analysis-update') tilePanel.tracksChanged();
         });

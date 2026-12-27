@@ -1672,6 +1672,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             making?.settingsChanged();
             made += 1;
             kept.clear();
+            soundLengths.clear();
             sharedScale.clear();
             refused.clear();
             // The pictures are other ones now: a tile whose old picture the store let go starts afresh.
