@@ -44,9 +44,10 @@ const RUNTIME_SCREENS = ['web'];
 const RUNTIME_ASSEMBLY = ['src/webview/runtime/comparisonRuntime.ts', 'src/webview/runtime/comparisonEntry.ts'];
 /** Refuses the import of a screen's folder (but `own`), and of the files that put the screens together. */
 const noScreen = own => refusedPaths(
-    `(?:(?:${RUNTIME_SCREENS.filter(name => name !== own).join('|')})[/]|comparison(?:Runtime|Entry)$)`,
+    `(?:${[...RUNTIME_SCREENS.filter(name => name !== own).map(name => `${name}[/]`), 'comparison(?:Runtime|Entry)$'].join('|')})`,
     'docs/figure-design.md 第 8 節: a screen of src/webview/runtime/ is imported by the files that put the screens together alone (comparisonRuntime.ts, comparisonEntry.ts), never by another screen or a shared part. Fix: move what both need to a shared folder.',
-    '^(?:\\.\\.?[/])+',
+    // From the file's own place, or by way of runtime/'s name.
+    '(?:^(?:\\.\\.?[/])+|[/]runtime[/])',
 );
 const RUNTIME_RULES = [
     { files: ['src/webview/runtime/**/*.ts'], ignores: RUNTIME_ASSEMBLY, rules: noScreen() },

@@ -77,6 +77,10 @@ test('in runtime/, a screen\'s folder and web/ are imported by the files that pu
         ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../comparisonRuntime';", false],
         ['src/webview/runtime/probe.ts', "import { createStaticHost } from './web/staticHost';", false],
         ['src/webview/runtime/steps/probe.ts', "import { createStaticHost } from '../web/staticHost';", false],
+        // By way of runtime/'s own name too.
+        ['src/webview/runtime/steps/probe.ts', "import { createStaticHost } from '../../runtime/web/staticHost';", false],
+        ['src/webview/runtime/probe.ts', "import { createStaticHost } from '../runtime/web/staticHost';", false],
+        ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../../runtime/comparisonRuntime';", false],
         ['src/webview/runtime/comparisonEntry.ts', "import { createBrowserAdapter } from './web/browserAdapter';", true],
         ['src/webview/runtime/comparisonRuntime.ts', "import { createBrowserAdapter } from './web/browserAdapter';", true],
     ];
@@ -116,6 +120,7 @@ test('what may not be imported is not loaded with require() or import() either',
         ['src/extension/probe.ts', "const used = import('../webview/panels/ComparisonPanel');", true],
         ['src/extension/probe.ts', "const used = require('../testing/workspaceTests') as unknown;", true],
         ['src/webview/runtime/steps/probe.ts', "const used = import('../web/staticHost');", false],
+        ['src/webview/runtime/probe.ts', "const used = import('../runtime/web/staticHost');", false],
         ['src/webview/runtime/web/probe.ts', "const used = import('./zipStore');", true],
     ];
     for (const [file, line, allowed] of cases) {
