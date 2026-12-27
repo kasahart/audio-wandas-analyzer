@@ -393,6 +393,15 @@ test('pressing a recording of the list marks its column on the trend and draws i
     seen = p.trend.inspect();
     assert.deepEqual([seen.picked, seen.marked, seen.diffTitle], ['m_20260302.wav', 1772431200, '']);
     p.trend.dispose();
+
+    // Picked in the table before the trend was ever read: lit once its list is there.
+    const later = panel();
+    later.trend.pickedElsewhere('/plant/line1/m_20260301.wav');
+    later.toggle();
+    await later.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [image] } });
+    later.click('trend-bands-spread');
+    assert.deepEqual([later.trend.inspect().picked, later.trend.inspect().marked], ['m_20260301.wav', 1772344800], `${one} (picked before the trend is opened)`);
+    later.trend.dispose();
 });
 
 test('a zoom that does not hold the picked recording moves to it, as wide as it was and inside the whole axis; one that holds it stays (#954)', () => {
