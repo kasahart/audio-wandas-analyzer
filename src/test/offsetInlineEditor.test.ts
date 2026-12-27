@@ -144,6 +144,6 @@ test('attachOffsetEditing ignores clicks outside the offset label', () => {
 });
 
 test('the offset editor waits on no timer of its own: a click opens it, the browser tells a double click (R13)', () => {
-    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'offsetInlineEditor.ts'), 'utf8');
+    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'tracks', 'offsetInlineEditor.ts'), 'utf8');
     assert.doesNotMatch(source, /\bset(?:Timeout|Interval)\s*\(|requestAnimationFrame\s*\(/, 'no timer decides a click from a double click');
 });
