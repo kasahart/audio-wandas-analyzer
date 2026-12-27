@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, TypeVar
 
 #: A float64 array of answers or of their axis (a numpy array, held as the answer gives it).
 Values = Any
@@ -67,6 +67,9 @@ class Answer:
     #: The points layer 1 found as peaks (a spectrum's: their places in ``xs``), lowest first: marked on the line,
     #: and where the screen lets a click start a lane's harmonic lines (spec.py HarmonicsSpec). None is found here.
     peaks: tuple[int, ...] = ()
+    #: Its first point stands before the recording's first sample, where its window hears silence: drawn, and left out
+    #: of a median, a Δ and an overlay (``from_the_sound``).
+    early: bool = False
 
 
 #: The image quantities of signed values, pooled by the cell of largest magnitude and coloured about 0: a
@@ -128,6 +131,9 @@ class ImageAnswer:
     #: Whether it was asked for on the timeline the recordings share, one of them having a time offset: two are then
     #: laid over one another over the columns both have, whatever their lengths.
     on_timeline: bool = False
+    #: Its first point stands before the recording's first sample, where its window hears silence: drawn, and left out
+    #: of a median, a Δ and an overlay (``from_the_sound``).
+    early: bool = False
 
     @property
     def y_log(self) -> bool:
@@ -218,10 +224,22 @@ AnyAnswer = Answer | ImageAnswer | SignalAnswer | ColumnAnswer | EventsAnswer
 
 
 def points_of(answer: Answer | ImageAnswer | SignalAnswer) -> tuple[float, float, int]:
-    """Where an answer's points across are: the first, how far apart they are, and how many."""
+    """Where the points across an answer is compared by are: the first, how far apart they are, and how many."""
     if isinstance(answer, SignalAnswer):
         return answer.start, 1 / answer.rate, len(answer.values)
-    return float(answer.xs[0]), float(answer.xs[1] - answer.xs[0]), len(answer.xs)
+    early = int(answer.early)
+    return float(answer.xs[early]), float(answer.xs[1] - answer.xs[0]), len(answer.xs) - early
+
+
+_Drawn = TypeVar("_Drawn", Answer, ImageAnswer)
+
+
+def from_the_sound(answer: _Drawn) -> _Drawn:
+    """``answer`` over the points it is compared by: those from the recording's first sample on. The one a time offset
+    put before it (``early``) is of less sound than another recording's at that time."""
+    if not answer.early:
+        return answer
+    return replace(answer, xs=answer.xs[1:], values=answer.values[..., 1:], early=False)
 
 
 def shared_points(points: Sequence[tuple[float, float, int]]) -> tuple[list[int], int]:

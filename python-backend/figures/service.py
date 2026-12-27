@@ -44,6 +44,7 @@ from figures.answers import (
     LayerOne,
     SignalAnswer,
     Values,
+    from_the_sound,
     on_frequency_axis,
     points_of,
     shared_points,
@@ -429,6 +430,7 @@ def _over_shared_columns(images: Sequence[ImageAnswer]) -> list[ImageAnswer]:
     """Images laid over one another, each over the columns all have, where a time offset moved one of them."""
     if not any(image.on_timeline for image in images):
         return list(images)
+    images = [from_the_sound(image) for image in images]
     starts, count = shared_points([points_of(image) for image in images])
     out: list[ImageAnswer] = []
     for image, start in zip(images, starts, strict=True):
@@ -534,7 +536,9 @@ class FigureService:
             # axis the ones combined are on the same points, 計算ア).
             group = frozenset(used)
             if group not in medians:
-                xs, rows = self._common([(answers[key].xs, answers[key].values) for key in used])
+                xs, rows = self._common(
+                    [(own.xs, own.values) for own in (from_the_sound(answers[key]) for key in used)]
+                )
                 medians[group] = xs, self._ops.median(rows)
             return medians[group]
 
@@ -605,7 +609,7 @@ class FigureService:
                     xs, values = median_of(drawn.used)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, in_db))
                 else:
-                    compare = answers[drawn.used[0]]
+                    compare = from_the_sound(answers[drawn.used[0]])
                     xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(drawn.used[1:])])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))

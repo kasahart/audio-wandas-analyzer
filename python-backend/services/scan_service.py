@@ -46,14 +46,23 @@ from wandas.processing.semantic import thaw_params
 
 from frames import analysis_spec as spec
 from frames.level_identity import level_identity
-from frames.stage_view import StageView, ValueCountError, channel_unit, computed_once, describe, read_frame
+from frames.stage_view import (
+    StageView,
+    ValueCountError,
+    channel_unit,
+    computed_once,
+    describe,
+    first_is_silence,
+    read_frame,
+    without_first,
+)
 from services.analyzer import has_full_scale
 from services.backend_errors import InputError, lasting_failure
 from services.calibration_profile import CalibrationStatus, resolve_calibration_profile
 from services.stage_combine import STORE, stage_data
 from services.timeline import (
     Cut,
-    after_silence,
+    Place,
     at_base_sample,
     common_span,
     region_ends,
@@ -613,14 +622,14 @@ def scan_cached(
             made = _column_spacings(steps, picked, stage)
             cut = cut_of(picked, 0.0 if alone else None)
             if made:
-                upstream, still = picked, 0.0
+                upstream, place = picked, Place(span_of(picked)[0], 0.0, sampling_rate)
                 for step, plan in steps:
                     given = upstream
                     if step in made:
-                        given = picked = after_silence(upstream, still, made[step])
-                        cut = cut_of(picked, still)
+                        picked, cut = place.on_columns(upstream, made[step])
+                        given = picked
                     upstream = plan.apply({input_name: given})
-                    still += _moved(given, upstream)
+                    place.after(given, upstream)
             elif paired_here and reference is not None:
                 upstream = _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
             else:
@@ -660,8 +669,8 @@ def scan_cached(
         if reference is not None
         else (None, {})
     )
-    # Where the sound a step is made of starts, and where a recording with no offset would (after a trim, later).
-    cut, still = cut_of(region_frame, grid if reference is None and not after_events else None), grid
+    cut = cut_of(region_frame, grid if reference is None and not after_events else None)
+    place = Place(span_of(region_frame)[0], grid, sampling_rate)
     vs_base = False
     # A CSD keeps its auto-spectra for the cross-spectral steps after it; its picture draws the recording over the
     # base (ch2 / ch1) all the same.
@@ -684,8 +693,8 @@ def scan_cached(
             current = _paired(ref_current, current)
         try:
             if step in spacings and isinstance(current, wd.ChannelFrame):
-                current = timed = after_silence(current, still, spacings[step])
-                cut = cut_of(timed, still)
+                timed, cut = place.on_columns(current, spacings[step])
+                current = timed
             given = current
             parts = (
                 welch_in_parts(plan, current, _node_params(recipe, step))
@@ -712,7 +721,7 @@ def scan_cached(
                 raise InputError(f"The base recording gives only {short_base:.2f} s of this region: {error}") from error
             raise StepFailure(step, error) from error
         if spacings:
-            still += _moved(given, current)
+            place.after(given, current)
         if isinstance(current, wd.ChannelFrame):
             timed = current
     raise InputError(f"The Recipe has no step {stage!r}")
@@ -767,11 +776,6 @@ def _column_spacings(steps: Sequence[tuple[str, RecipePlan]], frame: Any, stage:
     except Exception:  # noqa: BLE001 - a step that fails on this file is named where the scan runs it.
         pass
     return {}
-
-
-def _moved(given: Any, result: Any) -> float:
-    """How much later (s) a step's result starts than what it was given (a trim's start)."""
-    return float(result.source_time_offset[0]) - float(given.source_time_offset[0])
 
 
 def _no_overlap() -> MisfitError:
@@ -978,7 +982,11 @@ def _stage_result(
     ``watched``: the time signal a trigger watched, which names the unit when no event was found. ``vs_base``: the
     step's pair is the recording over the base slot's. ``cut``: how the recording was cut on the tracks' timeline.
     """
-    reading = read_frame(frame, signal_s)
+    reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
+    if reading is not None and cut is not None and cut.silence and first_is_silence(reading):
+        # Columns further apart than they are long: the one that stands before the recording has none of its sound.
+        cut = cut._replace(at=cut.at + float(reading.xs[1] - reading.xs[0]), silence=0.0)
+        reading = without_first(reading)
     view = describe(frame, reading)
     # A trigger that found no event has no segment to name its unit: the signal it watched does.
     if watched is not None and view.get("events") == [] and not view.get("unit"):

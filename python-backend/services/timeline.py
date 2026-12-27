@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -67,11 +68,12 @@ def _silence_before(samples: np.ndarray, count: int) -> np.ndarray:
 
 class Cut(NamedTuple):
     """Where the sound a step is made of starts on the timeline, where one with no offset would start (``still``), and
-    its sampling rate."""
+    its sampling rate; and the silence put before the sound (`after_silence`), in s."""
 
     at: float
     still: float
     rate: float
+    silence: float = 0.0
 
     def axis_start(self, first: float, step: float) -> float:
         """Where the points of the recording with no offset start, given this one's first and how far apart they are:
@@ -80,6 +82,28 @@ class Cut(NamedTuple):
         apart = (self.at - self.still) / step
         met = abs(apart - round(apart)) * step * self.rate <= 0.5 + 1e-6
         return self.still + (first - self.at) if met else first
+
+
+@dataclass
+class Place:
+    """Where the sound a chain's steps are made of starts, from step to step: the recording's (``sound``), and that of
+    one with no offset (``still``). A step that trims moves both alike."""
+
+    sound: float
+    still: float
+    rate: float
+
+    def on_columns(self, frame: wd.ChannelFrame, step: float) -> tuple[wd.ChannelFrame, Cut]:
+        """``frame`` for a step that makes columns ``step`` (s) apart (`after_silence`), and how it is then cut."""
+        begun = after_silence(frame, self.still, step)
+        at = span_of(begun)[0]
+        silence = self.sound - at
+        return begun, Cut(at, self.still, self.rate, silence if silence * self.rate > 0.5 else 0.0)
+
+    def after(self, given: Any, result: Any) -> None:
+        """A step made ``result`` of ``given``: where it starts, later than it was given (a trim's start)."""
+        later = float(result.source_time_offset[0]) - float(given.source_time_offset[0])
+        self.sound, self.still = self.sound + later, self.still + later
 
 
 def region_ends(region: Mapping[str, float] | None) -> tuple[float | None, float | None]:

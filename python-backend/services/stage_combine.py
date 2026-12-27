@@ -55,6 +55,9 @@ class StageData(FrameReading):
     #: Over time, asked for on the tracks' timeline (a recording has a time offset): where the points of a recording
     #: with no offset start, which this one's are among (timeline.Cut). None: asked for in the file's own seconds.
     axis_start: float | None = field(default=None, kw_only=True)
+    #: Its first column stands before the recording's first sample, and hears silence there (timeline.after_silence):
+    #: it is drawn, and left out of what recordings are compared by.
+    early: bool = field(default=False, kw_only=True)
 
     @property
     def nbytes(self) -> int:
@@ -163,4 +166,5 @@ def stage_data(
         calibration=_calibration(frame),
         channels=int(getattr(frame, "n_channels", 0) or 0),
         axis_start=_axis_start(reading, view, cut),
+        early=cut is not None and cut.silence > 0 and view.get("x") == "time" and reading.xs.size > 1,
     )

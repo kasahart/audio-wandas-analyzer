@@ -432,6 +432,50 @@ def test_a_spectrogram_has_the_sound_its_average_spectrum_is_made_of(tmp_path, s
     np.testing.assert_allclose(levels[0.001], levels[0.0], atol=1.5)
 
 
+def test_a_column_that_hears_the_silence_before_a_recording_is_in_no_comparison(files, service) -> None:
+    """The first column of a recording moved by part of one stands before its first sample, and hears less of its sound
+    than another recording's at that time: it is drawn, and a median, a Δ and an overlay start at the next one."""
+    late = {"offsetSeconds": 0.005}
+    base, moved = (_scan(service, files["a"], TREND, **over)["stage"]["data"] for over in ({}, late))
+    still, early = STORE.get(base), STORE.get(moved)
+    assert still is not None and early is not None
+    assert early.xs[0] == pytest.approx(still.xs[0], abs=0.5 / RATE + 1e-9)
+    [delta] = _delta("lines", moved, [base])["lanes"][0]["lines"]
+    [median] = _figure("lines", [{"id": "m", "of": {"median": [base, moved]}, "role": "base"}], [base, moved])["lanes"][
+        0
+    ]["lines"]
+    for line in (delta, median):
+        assert line["xs"][0] == pytest.approx(still.xs[1], abs=0.5 / RATE + 1e-9)
+
+    images = [_scan(service, files["a"], STFT, **over)["stage"]["data"] for over in ({}, late)]
+    spectra = _scan(service, files["a"], WELCH)["stage"]["data"]
+    lines = [
+        {"id": "base1", "of": {"key": images[0]}, "role": "base"},
+        {"id": "compare1", "of": {"key": images[1]}, "role": "compare1"},
+    ]
+    laid = _figure("image", lines, [*images, spectra], fade={"compare": spectra, "base": [spectra]})["lanes"][0]
+    picture = STORE.get(images[1])
+    assert picture is not None and picture.whole is not None
+    assert laid["stack"]["status"] == "drawn"
+    assert laid["range"]["x"][0] == pytest.approx(picture.xs[1], abs=0.5 / RATE + 1e-9)
+    # A whole column's window has none of the silence: a steady noise is as loud in the first as in the rest.
+    loud = picture.values[50:400][:, picture.whole].mean(axis=0)
+    assert loud[0] == pytest.approx(loud.mean(), abs=0.6)
+
+
+@pytest.mark.parametrize("level", [True, False], ids=["dB", "linear"])
+def test_a_column_of_silence_alone_is_not_drawn(files, service, level) -> None:
+    """Columns further apart than they are long: the one before a recording that starts between two hears none of it."""
+    before = _node("wandas.audio.rms_trend", 3, "node-0", "input-0", dB=level, hop_length=4800)
+    recipe = {**SOUND, "nodes": [before, {**SOUND["nodes"][0], "inputs": ["node-0"]}]}
+    plain, moved = (
+        _kept(_scan(service, files["a"], recipe, "node-0", **over)) for over in ({}, {"offsetSeconds": 0.05})
+    )
+    np.testing.assert_allclose(moved.xs[:3], plain.xs[1:4], atol=1e-9)
+    np.testing.assert_allclose(moved.values[:5], plain.values[1:6], atol=1.0 if level else 0.02)
+    assert moved.axis_start == pytest.approx(plain.xs[0], abs=1e-9)
+
+
 def test_every_step_in_columns_after_another_is_at_the_columns_of_a_recording_with_no_offset(files, service) -> None:
     """Columns of columns: a spectrogram of a level over time is moved by whole columns of its own."""
     recipe = _recipe(
