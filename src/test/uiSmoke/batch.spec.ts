@@ -75,7 +75,7 @@ test('one recording of a low rate, listed first, does not keep a folder from bei
     await page.locator('#export-menu > summary').click();
     await page.locator('#export-menu [data-action="entry-batch"]').click();
     await page.locator('[data-action="entry-batch-go"]').click();
-    await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: sampleRate in src/webview/runtime/entryRuntime.ts').toBe(1);
+    await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: sampleRate in src/webview/runtime/entry/entryRuntime.ts').toBe(1);
 });
 
 test('one mono recording does not keep a folder of stereo ones from being handed over with a Recipe that takes the second channel', async ({ page }) => {
@@ -89,5 +89,5 @@ test('one mono recording does not keep a folder of stereo ones from being handed
     await page.locator('#export-menu > summary').click();
     await page.locator('#export-menu [data-action="entry-batch"]').click();
     await page.locator('[data-action="entry-batch-go"]').click();
-    await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: channelCounts in src/webview/runtime/entryRuntime.ts').toBe(1);
+    await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: channelCounts in src/webview/runtime/entry/entryRuntime.ts').toBe(1);
 });
