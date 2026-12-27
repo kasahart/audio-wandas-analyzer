@@ -7,9 +7,10 @@ const { showView } = require(path.join(__dirname, '..', 'dist/test/uiSmoke/viewS
 
 /**
  * The whole path a user takes, in one test (issue #849): open a folder, put two recordings in the base and compare
- * slots, add a step in the step bar, compare, and export the comparison. Every other browser check tests one part;
- * this one fails when a change breaks the hand-over between two parts (the step bar's chain not reaching the
- * report, a slot not reaching the comparison).
+ * slots, add a step in the step bar, compare, change the region there, listen to it, and export the comparison. Every
+ * other browser check tests one part; this one fails when a change breaks the hand-over between two parts (the step
+ * bar's chain not reaching the report, a slot not reaching the comparison, the region set in Compare not reaching the
+ * sound, Tracks or the report).
  *
  * Only what a user does: a folder picked in the page's own folder input, clicks on what is shown, a real download.
  * No message is posted or answered by the test, and no fixed wait: each step waits for the page's state.
@@ -22,8 +23,11 @@ const RATE = 16000;
 // Below and above the step's cutoff (the lowpass filter's own default, 1000 Hz): each a whole number of bins of
 // the chain's averaged spectrum (16000 / 1024 = 15.625 Hz), so the highest bin is the tone itself.
 const LOW_HZ = 500, HIGH_HZ = 3000;
+// A louder tone below the cutoff stands everywhere but in this part (seconds): the region the journey sets. Whatever is
+// computed of more than the region has its highest peak there instead of at LOW_HZ.
+const OUTSIDE_HZ = 250, OUTSIDE = 0.4, REGION = { start: 0.5, end: 1.2 };
 
-/** A mono 16-bit WAV of two tones, `low` and `high` their amplitudes (full scale 1). */
+/** A mono 16-bit WAV of two tones, `low` and `high` their amplitudes (full scale 1), and the one outside REGION. */
 function toneWav(low, high, seconds = 2) {
     const frames = RATE * seconds, bytes = Buffer.alloc(44 + frames * 2);
     bytes.write('RIFF'); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8);
@@ -32,7 +36,8 @@ function toneWav(low, high, seconds = 2) {
     bytes.write('data', 36); bytes.writeUInt32LE(frames * 2, 40);
     for (let i = 0; i < frames; i++) {
         const t = i / RATE;
-        bytes.writeInt16LE(Math.round(32767 * (low * Math.sin(2 * Math.PI * LOW_HZ * t) + high * Math.sin(2 * Math.PI * HIGH_HZ * t))), 44 + i * 2);
+        const outside = t < REGION.start || t >= REGION.end ? OUTSIDE : 0;
+        bytes.writeInt16LE(Math.round(32767 * (low * Math.sin(2 * Math.PI * LOW_HZ * t) + high * Math.sin(2 * Math.PI * HIGH_HZ * t) + outside * Math.sin(2 * Math.PI * OUTSIDE_HZ * t))), 44 + i * 2);
     }
     return bytes;
 }
@@ -63,7 +68,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
     fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
     const folder = fs.mkdtempSync(path.join(root, 'test-results/journey-folder-'));
     // The base and the compared recording: in both the tone above the cutoff is the louder, so the exported spectrum's
-    // highest peak is the tone below it only when the added lowpass step reached the export.
+    // highest peak is LOW_HZ only when both the added lowpass step and the region reached the export.
     fs.writeFileSync(path.join(folder, 'a-base.wav'), toneWav(0.1, 0.4));
     fs.writeFileSync(path.join(folder, 'b-compare.wav'), toneWav(0.2, 0.4));
     // A file the app does not read is in the folder too: it is not counted and gets no row.
@@ -81,11 +86,11 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         current++;
         try {
             await run();
-            console.log(`Journey ${current}/7 ${name}: passed.`);
+            console.log(`Journey ${current}/9 ${name}: passed.`);
         } catch (error) {
             await page.screenshot({ path: path.join(root, 'test-results/journey-failure.png') }).catch(() => undefined);
             throw new Error([
-                `Journey step ${current}/7 "${name}" broke.`,
+                `Journey step ${current}/9 "${name}" broke.`,
                 `What the user did: ${did}`,
                 `Where to look: ${look}`,
                 'Screenshot: test-results/journey-failure.png. Run it alone: npm run build:browser && node scripts/test-browser-journey.js',
@@ -204,6 +209,50 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 assert.match(spectrum.xName, /^(Frequency|周波数)/u, 'the last step is a spectrum (a frequency axis, linear until the toolbar sets log: R18)');
             });
 
+        const { start, end } = REGION;
+        await step('change the region in Compare', `added the region (the time step) from ＋, then set its end to ${end} s`,
+            'the step bar\'s region chip, src/webview/runtime/steps/stepBar.ts (addRegion, onRegionSet), and the app\'s one region (setRegion) in src/webview/runtime/comparisonRuntime.ts', async () => {
+                const said = (from, to) => page.locator(`.track-stage[data-region="${from.toFixed(2)}–${to.toFixed(2)}"]`).waitFor({ timeout: 60000 });
+                await bar.locator('[data-action="step-add"]').click();
+                await bar.locator('.step-menu-item[data-op="wandas.frame.time_slice"]').click();
+                await bar.locator('[data-step-region-param="end"]').press('Enter');
+                // What it starts as: the middle half of the recording.
+                await said(0.5, 1.5);
+                const chip = bar.locator('.step-chip').filter({ hasText: S.stepRegion });
+                await chip.locator('[data-action="step-settings"]').click();
+                await bar.locator('[data-step-region-param="end"]').fill(String(end));
+                await bar.locator('[data-step-region-param="end"]').press('Enter');
+                await said(start, end);
+                await bar.locator('.step-chip').last().locator('.step-body').click();
+                await bar.locator('.step-chip').last().and(bar.locator('.is-current')).waitFor();
+                assert.equal((await drawn(spectrum.pictureId)).lines, 2, 'the spectrum of the region shows both recordings');
+            });
+
+        await step('listen to the region', 'pressed ▶ on compare 1 in the comparison\'s legend and heard the region go round, then looked at Tracks',
+            'the region as playback\'s loop: loopRegion in src/webview/runtime/comparisonRuntime.ts and src/webview/runtime/playback/playbackController.ts', async () => {
+                const play = page.locator('[data-stage-legend] [data-action="compare-play"][data-path$="b-compare.wav"]');
+                await play.click();
+                // Once round: from the region's end back to its start. A busy machine may run past the end before the
+                // page jumps back, so any one round that turns at the end is enough.
+                await page.waitForFunction(region => {
+                    const audio = [...document.querySelectorAll('audio')].find(element => !element.paused);
+                    if (!audio) return false;
+                    const last = window.__journeyHeard ?? audio.currentTime;
+                    window.__journeyHeard = audio.currentTime;
+                    return last - audio.currentTime > 0.4 && Math.abs(last - region.end) < 0.15 && Math.abs(audio.currentTime - region.start) < 0.15;
+                }, REGION, { timeout: 60000 });
+                await play.click();
+                await page.waitForFunction(() => [...document.querySelectorAll('audio')].every(audio => audio.paused));
+                await showView(page, 'tracks');
+                await page.waitForFunction(region => {
+                    const numbers = (document.querySelector('#loop-time-display')?.textContent ?? '').match(/\d+\.\d+/g)?.map(Number) ?? [];
+                    return numbers[0] === region.start && numbers[1] === region.end;
+                }, REGION, { timeout: 10000 });
+                await showView(page, 'compare');
+                await page.locator(`.track-stage[data-region="${start.toFixed(2)}–${end.toFixed(2)}"]`).waitFor();
+                await drawn();
+            });
+
         let files;
         await step('export the comparison', 'opened Export and pressed "Export (comparison folder)"',
             'the report in src/webview/runtime/compare/trackStageMode.ts (report) and the download in src/webview/runtime/web/staticHost.ts (downloadFile)', async () => {
@@ -238,8 +287,8 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 for (const column of [1, 3]) {
                     const values = table.map(record => Number(record[column]));
                     const peakHz = Number(table[values.indexOf(Math.max(...values))][column - 1]);
-                    // The tone above the cutoff is the louder in the file: its peak gone means the filter ran.
-                    assert.equal(peakHz, LOW_HZ, `${header[column]}: highest peak at ${peakHz} Hz, expected the ${LOW_HZ} Hz tone below the cutoff (the louder ${HIGH_HZ} Hz above it is filtered out)`);
+                    // The other two tones are the louder in the file: their peaks gone means the filter ran, and on the region alone.
+                    assert.equal(peakHz, LOW_HZ, `${header[column]}: highest peak at ${peakHz} Hz, expected the ${LOW_HZ} Hz tone below the cutoff (the louder ${HIGH_HZ} Hz above it is filtered out, the louder ${OUTSIDE_HZ} Hz is outside the region)`);
                 }
                 // The exported Recipe runs in wandas itself, outside the app, and finds the same peak.
                 fs.writeFileSync(path.join(folder, 'exported.recipe.json'), files.get(recipeName));
@@ -256,7 +305,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 assert.equal(Number(run.stdout.trim()), LOW_HZ, 'wandas, running the exported Recipe on the base, finds the same peak');
             });
         assert.deepEqual(errors, [], `the page threw: ${errors.join('\n')}`);
-        console.log('Journey (open a folder → tiles → slots → compare → add a step → export → run the Recipe in wandas) passed.');
+        console.log('Journey (open a folder → tiles → slots → compare → add a step → region → listen → export → run the Recipe in wandas) passed.');
     } finally {
         await page.close();
         fs.rmSync(folder, { recursive: true, force: true });
