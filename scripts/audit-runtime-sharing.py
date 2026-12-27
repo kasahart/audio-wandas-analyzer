@@ -92,10 +92,12 @@ def audit(ref: str | None) -> dict:
                     queue.append(child)
         return parents
 
+    # By its name: an older baseline has it in another folder, or not yet apart from the host itself.
+    web_entry = next(p for name in ("staticHostEntry.ts", "staticHost.ts") for p in sorted(ts) if p.endswith(f"/{name}"))
     desktop = reach(["src/extension/bootstrap.ts", "python-backend/backend_server.py", *UI_ROOTS])
     web = reach(
         [
-            "src/webview/runtime/web/staticHostEntry.ts",
+            web_entry,
             "src/shared/analysis/analysisTypes.ts",
             "python-backend/browser_service.py",
             *UI_ROOTS,
