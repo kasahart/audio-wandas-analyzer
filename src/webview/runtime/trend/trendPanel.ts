@@ -16,6 +16,7 @@ import { trendChannelStyle } from '../../../shared/gui/trendChannelStyle';
 import { DIFF_COLOR } from '../../../shared/gui/roleColors';
 import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../../screens/trendFigure';
 import { frequencyText, levelText, signedText } from '../../../shared/utils/numberText';
+import type { HostInboundMessage } from '../common/hostMessaging';
 import { estimateText } from '../common/estimateText';
 
 /** How often a running update is asked how far it is. */
@@ -44,6 +45,8 @@ export interface TrendPanelDeps {
 }
 
 export interface TrendPanel {
+    /** What the host says: its replies to the panel, and what changed under the table it reads. */
+    follow(this: void, message: HostInboundMessage): void;
     /** Hands the panel a reply from the host. */
     receive(message: SummaryResultMessage): void;
     /**
@@ -421,7 +424,16 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     };
     screen.addEventListener('click', onClick);
 
-    return {
+    const panel: TrendPanel = {
+        follow(message) {
+            if (message.type === 'summary-result') panel.receive(message);
+            // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.
+            else if (message.type === 'entry-calibration-changed') panel.refresh();
+            // Another folder listed (its lines are not the last one's), or files added to the list: counted and read again.
+            else if (message.type === 'directory-selection') panel.refresh(message.entry === true && message.filePaths.length > 0);
+            // A recording written again on disk: an update has it to read.
+            else if (message.type === 'entry-source-changed' && message.current !== true) panel.refresh();
+        },
         receive(message) {
             const pending = waiting.get(message.requestId);
             if (!pending) return;
@@ -479,4 +491,5 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             diff.dispose();
         },
     };
+    return panel;
 }

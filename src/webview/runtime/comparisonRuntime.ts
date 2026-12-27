@@ -107,8 +107,9 @@ import { watchLongComputations } from '../answers/longComputations';
 import { createPanelCapture } from './recording/panelCapture';
 import { createAheadPictures, type AheadPictures } from './compare/aheadPictures';
 import type { ThumbRow } from './common/rowThumbs';
+import { tileMessages } from './tiles/tileMessages';
 import { createTilePanel, type TilePanel } from './tiles/tilePanel';
-import { createTrendPanel } from './trend/trendPanel';
+import { createTrendPanel, type TrendPanel } from './trend/trendPanel';
 import { createRecordingSession } from './recording/recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings } from '../../shared/analysis/analysisTypes';
@@ -317,7 +318,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     playback.onChange(function (change) {
         if (change === 'playback') {
             // A track plays: a tile's sound stops (one sound at a time).
-            if (playback.isRunning()) tileSound?.stopSound();
+            if (playback.isRunning()) tilePanel?.stopSound();
             updatePlaybackButtons();
             return;
         }
@@ -326,7 +327,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** The file the entry table last drew as playing (its row's ■). */
     let entryPlaying: string | null = null;
     /** Set once the tile view exists (below): a tile's sound, which is no track's. */
-    let tileSound: Pick<TilePanel, 'isOpen' | 'play' | 'playing' | 'stopSound'> | undefined;
+    let tilePanel: TilePanel | undefined = undefined;
+    let trendPanel: TrendPanel | undefined = undefined;
     /** What the next frame draws: everything, or only the cursor (a playback frame where nothing else moved). */
     let pendingRender: 'all' | 'cursor' | null = null;
     function requestRenderFrame(kind: 'all' | 'cursor') {
@@ -402,7 +404,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         figures.setFrequencyScale(next);
         persistWebviewState({ frequencyScale: next });
         // A tile's picture is kept for one scale: the tiles ask for the other's.
-        tilesScale?.();
+        tilePanel?.refresh();
         for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="frequency-scale"]'))) {
             button.setAttribute('data-frequency-scale', next);
             button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
@@ -628,7 +630,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         changing: next => listenedFrame.bandChanging(next),
         changed() {
             playback.bandChanged();
-            tilesFrame?.();
+            tilePanel?.frameChanged();
             bottom.controls?.sync();
             rowsWindow.syncSelectionButton();
             spectrumPanel.draw();
@@ -643,7 +645,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         loop: () => viewState.loop,
         setLoop(loop) { if (loop) disableFollowCursor(); regionInView.setLoop(loop); },
         sounding: soundingTrackId,
-        tileSounds: () => !!tileSound?.playing(),
+        tileSounds: () => !!tilePanel?.playing(),
         viewSpan: () => waveformView.span(),
         shownLane() {
             const row = frameControls.row();
@@ -673,7 +675,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function tileOffset(filePath: string): number { return trackRecordForPath(filePath)?.runtime.offsetSeconds ?? 0; }
     const regionInView = createRegionInView({
         view: viewState, comparison, tracks: trackStore, recordOf: trackRecordForPath,
-        shown() { tilesFrame?.(); bottom.controls?.sync(); },
+        shown() { tilePanel?.frameChanged(); bottom.controls?.sync(); },
     });
     const pictureTouch = createPictureTouch({
         window, strings: STR, layout, view: viewState, comparison, region: regionInView, band: listenBand, playback,
@@ -1007,43 +1009,29 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function playListed(trackId: TrackId) {
         if (entryScreen.isOpen()) playback.toggleFromStart(trackId); else playback.toggle(trackId);
     }
-    /** Set once the trend view exists (below): the folder table tells it when its filters leave other files. */
-    let trendNarrowed: (() => void) | undefined;
-    /** Set with it: the recording picked on another arrangement is the one its lists show as picked. */
-    let trendPicked: ((filePath: string) => void) | undefined;
     const chosenRecording = createChosenRecording({
         document, table: { pickedFile: () => entryScreen.pickedFile(), pickFile: (filePath, line) => entryScreen.pickFile(filePath, line) },
         showCompared: (filePath, line) => stageMode?.showCompared(filePath, line),
-        pickedInTable: filePath => trendPicked?.(filePath),
+        pickedInTable: filePath => trendPanel?.pickedElsewhere(filePath),
     });
     /** The arrangement on screen may be another one: the switch shows it, and the recordings travel to one a key or a button went to. */
     let arrangementLast: ArrangeStop | null = null;
     const arrangementSeen = (): void => {
         const now = arrangements.now(), other = now !== arrangementLast;
         arrangementLast = now;
-        if (other) tilesPictureGone?.();
+        if (other) tilePanel?.pictureGone();
         if (now !== 'compare' && regionInView.event()) regionInView.show();
         arrange.travel?.noticed(); arrange.switcher?.sync(); arrange.ahead?.changed();
     };
     /** The folder was left over the window as the tiles. */
     let tilesLeft = false;
-    let tilesPainted: (() => void) | undefined;
-    let tilesFrame: (() => void) | undefined;
-    /** A recording played by its picture, on the distribution or in the table, stops as that arrangement goes. */
-    let tilesPictureGone: (() => void) | undefined;
-    let tilesScale: (() => void) | undefined;
-    let tilesColumns: (() => number | null) | undefined;
-    let tilesThumbs: TilePanel['thumbs'] | undefined;
-    let tilesGrouped: (() => boolean) | undefined;
-    let tilesBeside: ((key: string, step: -1 | 1) => string | null) | undefined;
-    let tilesCloseLarge: (() => boolean) | undefined;
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
-        ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.() }),
-        painted: () => { tilesPainted?.(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilesColumns?.() ?? null,
+        ...(browserHost ? {} : { narrowedChanged: () => trendPanel?.narrowedChanged() }),
+        painted: () => { tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures read recordings unasked (the rows in view): not in the Web version, whose one Worker would keep a comparison waiting behind them.
-        ...(browserHost ? {} : { thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilesThumbs?.(...args), pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null, closeTileLarge: () => tilesCloseLarge?.() ?? false,
+        ...(browserHost ? {} : { thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args), pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilePanel?.grouped() ?? false, tileBeside: (key: string, step: -1 | 1) => tilePanel?.beside(key, step) ?? null, closeTileLarge: () => tilePanel?.closeLarge() ?? false,
         document,
         figures,
         window,
@@ -1076,15 +1064,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setShownMany: (filePaths, shown) => setFilesShown(filePaths, shown),
         play(filePath) {
             // In the tile view a row's ▶ (and Space) plays its tile, without making the recording a track.
-            if (tileSound && arrangements.now() === 'tiles') {
+            if (tilePanel && arrangements.now() === 'tiles') {
                 // A track still playing from before the tiles opened shows ■ on its row: the press stops it.
                 const trackId = playback.playingTrackId();
-                if (tileSound.playing() === null && trackId !== null && playingPath() === filePath) { playback.stop(trackId, { keepCursor: true }); return; }
-                tileSound.play(filePath);
+                if (tilePanel.playing() === null && trackId !== null && playingPath() === filePath) { playback.stop(trackId, { keepCursor: true }); return; }
+                tilePanel.play(filePath);
                 return;
             }
             // Played by its picture, and made a track since: its ■ stops that sound, and starts none.
-            if (tileSound?.playing() === filePath) { tileSound.stopSound(); return; }
+            if (tilePanel?.playing() === filePath) { tilePanel.stopSound(); return; }
             const record = trackRecordForPath(filePath);
             if (record && !record.runtime.hidden) { playListed(record.id); return; }
             // No track of its own (or hidden): it is only listened to. What is drawn and compared stays as it is (R1).
@@ -1145,29 +1133,17 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * its extension answers `summary`); the Web version greys the chip (staticFooter.ts).
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
-    const trendPanel = trendScreen && !browserHost
+    trendPanel = trendScreen && !browserHost
         ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
         : undefined;
-    if (trendPanel) {
-        trendNarrowed = () => trendPanel.narrowedChanged();
-        trendPicked = filePath => trendPanel.pickedElsewhere(filePath);
-        messaging.onMessage(message => {
-            if (message.type === 'summary-result') trendPanel.receive(message);
-            // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.
-            else if (message.type === 'entry-calibration-changed') trendPanel.refresh();
-            // Another folder listed (its lines are not the last one's), or files added to the list: counted and read again.
-            else if (message.type === 'directory-selection') trendPanel.refresh(message.entry === true && message.filePaths.length > 0);
-            // A recording written again on disk: an update has it to read.
-            else if (message.type === 'entry-source-changed' && message.current !== true) trendPanel.refresh();
-        });
-    }
+    if (trendPanel) messaging.onMessage(trendPanel.follow);
 
     /**
      * The tile view of the folder table (tilePanel.ts): the host answers `tile` (the VS Code version: its extension,
      * pictures kept on disk; the Web version: staticHost.ts, pictures in the Worker's memory only, #993). Only the
      * VS Code version makes the rest of the pictures: the Web version is given no timers, so the tiles have no such line.
      */
-    const tilePanel = trendScreen
+    tilePanel = trendScreen
         ? createTilePanel({ document, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), rows: () => entryScreen.tileRows(), tools: key => entryScreen.tileTools(key), pick: key => entryScreen.pickRow(key), reveal: key => entryScreen.revealRow(key),
             say: text => { announce(text); messaging.post({ type: 'show-info', message: text }); },
             soundStarts: () => { const trackId = soundingTrackId(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
@@ -1191,27 +1167,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             ...(browserHost ? {} : { timers: { setTimeout: (run: () => void, ms: number) => window.setTimeout(run, ms), clearTimeout: (id: number) => window.clearTimeout(id) } }) })
         : undefined;
     if (tilePanel) {
-        tilesPainted = () => tilePanel.rowsChanged();
-        tilesFrame = () => tilePanel.frameChanged();
-        tilesScale = () => tilePanel.refresh();
-        tilesPictureGone = () => tilePanel.pictureGone();
-        tilesColumns = () => tilePanel.columns();
-        tilesThumbs = (...args) => tilePanel.thumbs(...args);
-        tilesGrouped = () => tilePanel.grouped();
-        tilesBeside = (key, step) => tilePanel.beside(key, step);
-        tilesCloseLarge = () => tilePanel.closeLarge();
-        tileSound = tilePanel;
-        messaging.onMessage(message => {
-            if (message.type === 'tile-result') tilePanel.receive(message);
-            else if (message.type === 'tile-build-result') tilePanel.receiveBuild(message);
-            // What a picture is made from changed: a calibration, a file written again, the STFT settings (⚙).
-            else if (message.type === 'entry-calibration-changed' || message.type === 'reanalyze-start') tilePanel.refresh();
-            // Another folder, or the list cleared (the Web version then may list other recordings under the same paths).
-            else if (message.type === 'directory-selection' && (message.entry === true || message.filePaths.length === 0)) tilePanel.forget();
-            else if (message.type === 'entry-source-changed' && message.current !== true) { bandAudio.drop(message.filePath); tilePanel.refresh(); }
-            // Other tracks hold other memory: a picture refused over a budget may fit now.
-            else if (message.type === 'analysis-update') tilePanel.tracksChanged();
-        });
+        messaging.onMessage(message => { if (message.type === 'entry-source-changed' && message.current !== true) bandAudio.drop(message.filePath); });
+        messaging.onMessage(tileMessages(tilePanel));
     }
 
     const arrangements = createArrangements({
@@ -1608,7 +1565,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** The file playing as the folder table shows it: a tile's, else a track's. */
     function entryPlayingPath(): string | null {
-        return tileSound?.playing() ?? playingPath();
+        return tilePanel?.playing() ?? playingPath();
     }
     /** The entry table's row ▶ turns to ■ on the file playing (and back). */
     function followEntryPlaying(): void {
