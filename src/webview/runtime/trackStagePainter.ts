@@ -3,7 +3,7 @@
  * legend. The plots themselves are the Figure's (screens/compareOverlay.ts, screens/triggerLanes.ts): nothing is drawn
  * here.
  */
-import { secondsSpanText } from '../shell/numberText';
+import { secondsSpanText } from '../../shared/utils/numberText';
 import { SETTLING_S } from '../../shared/recipe/settledStart';
 import type { UiStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';

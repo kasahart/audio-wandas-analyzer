@@ -1,7 +1,7 @@
 // Markdown and Jupyter Notebook report builders for the comparison view's "Export report".
 // Pure functions of the active tracks, so the runtime only gathers its state and posts the result.
 import type { AnalysisResultWithError, ChannelSummary } from '../analysis/analysisTypes';
-import { levelText, withMinus } from '../../webview/shell/numberText';
+import { levelText, withMinus } from '../utils/numberText';
 import { isWdfFile } from '../utils/audioTarget';
 import { channelLabel, channelsForResult, formatMeasuredLevel, formatMeasurementNumber, formatReportDuration } from '../utils/format';
 

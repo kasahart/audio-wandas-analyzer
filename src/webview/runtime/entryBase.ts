@@ -10,7 +10,7 @@ import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } f
 import { comparedKeys, roleKey } from './entrySlots';
 import { setCountText, setExclusionText, type FigureSet } from './figureModel';
 import { csvNumber } from '../../shared/utils/csv';
-import { spacingDecimals } from '../shell/numberText';
+import { spacingDecimals } from '../../shared/utils/numberText';
 
 /** A channel row of a recording of several channels is compared as that channel; otherwise the channels together. */
 export const channelOfRow = (row: DatasetRow | undefined): number | null => (row && (row.channels ?? 1) > 1 ? row.ch : null);

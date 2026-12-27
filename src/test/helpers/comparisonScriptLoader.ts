@@ -1,1 +1,1 @@
-export { getRenderScript, getRenderStyles, getRenderHtml } from '../../shared/helpers/comparisonScriptLoader';
+export { getRenderScript, getRenderStyles, getRenderHtml } from '../../tools/comparisonScriptLoader';

@@ -1,5 +1,5 @@
 import type { SupportedLocale } from '../i18n/strings';
-import { levelText, withMinus } from '../../webview/shell/numberText';
+import { levelText, withMinus } from './numberText';
 // Display formatters shared by the comparison runtime and the report builders.
 
 export interface LevelMeasurement {

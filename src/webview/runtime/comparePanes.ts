@@ -7,7 +7,7 @@ import type { UiStrings } from '../../shared/i18n/strings';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { uncalibratedUnits } from '../../shared/utils/format';
-import { noNegativeZero, withMinus } from '../shell/numberText';
+import { noNegativeZero, withMinus } from '../../shared/utils/numberText';
 import { levelKeyOf, medianInputOf, type LevelInput } from './figureModel';
 
 const level = (value: number): string => noNegativeZero(withMinus(value.toFixed(1)));

@@ -1,6 +1,6 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { RecordingOp, RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../../shared/protocol/recordingMessages';
-import { clockText } from './recordingWav';
+import { clockText } from '../../shared/utils/recordingFile';
 import { RecordingRefused, type Capture, type RecordingBudget, type RecordingInput, type RecordingPort } from './recordingSession';
 
 /**

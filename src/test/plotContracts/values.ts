@@ -9,7 +9,7 @@
  * primitive: toFixed, toPrecision, toExponential, toLocaleString) is a value-producing path.
  */
 export const VALUE_HELPERS: readonly string[] = [
-    ...['withMinus', 'frequencyText', 'secondsText', 'amountText', 'tableValueText', 'quefrencyText', 'lagText', 'offsetText', 'levelText', 'signedNumberText', 'signedText', 'significant', 'stepText', 'spacingDecimals', 'fieldDecimals', 'exactFieldText'].map(name => `src/webview/shell/numberText.ts:${name}`),
+    ...['withMinus', 'frequencyText', 'secondsText', 'amountText', 'tableValueText', 'quefrencyText', 'lagText', 'offsetText', 'levelText', 'signedNumberText', 'signedText', 'significant', 'stepText', 'spacingDecimals', 'fieldDecimals', 'exactFieldText'].map(name => `src/shared/utils/numberText.ts:${name}`),
     ...['formatMeasurementNumber', 'formatMeasuredLevel', 'formatClockTime', 'formatReportDuration', 'uiNumber'].map(name => `src/shared/utils/format.ts:${name}`),
     ...['niceStep', 'niceTicks', 'niceRange', 'niceRangeOnStep', 'heatmapDbRange', 'widened', 'roundOff'].map(name => `src/shared/utils/ticks.ts:${name}`),
     'src/shared/utils/csv.ts:csvNumber',

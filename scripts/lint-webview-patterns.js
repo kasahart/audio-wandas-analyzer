@@ -200,8 +200,8 @@ function collectCanvasDrawingFindings(filePaths) {
     return out;
 }
 
-// A minus sign is written by shell/numberText.ts alone (R7), so every number reads the same and none keeps a hyphen.
-const MINUS_FILE = 'src/webview/shell/numberText.ts';
+// A minus sign is written by shared/utils/numberText.ts alone (R7), so every number reads the same and none keeps a hyphen.
+const MINUS_FILE = 'src/shared/utils/numberText.ts';
 // Either a hyphen replaced by a minus, or a minus sign alone in a string (a sign picked by hand: `x < 0 ? '−' : ''`).
 const handMadeMinusRegex = /\.replace\(\s*\/\^?-\/[gu]*\s*,\s*['"`]\u2212['"`]|(['"`])\u2212\1/u;
 /** @param {string[]} filePaths */
@@ -222,7 +222,7 @@ function collectMinusFindings(filePaths) {
 }
 
 // The report (and the formatters it shares with the comparison, and the track header's peak and level) writes its numbers for people too: a number turned
-// to text there goes through src/webview/shell/numberText.ts (levelText, withMinus), so a negative one gets a true minus, never "-1.8 dBFS".
+// to text there goes through src/shared/utils/numberText.ts (levelText, withMinus), so a negative one gets a true minus, never "-1.8 dBFS".
 const REPORT_NUMBER_FILES = ['src/shared/report/', 'src/shared/utils/format.ts', 'src/webview/runtime/calibrationDecorations.ts'];
 const numberTextRegex = /\.to(?:Fixed|Precision|Exponential)\(/gu;
 /** @param {string[]} filePaths */

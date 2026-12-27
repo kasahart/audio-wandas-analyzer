@@ -16,7 +16,7 @@
 import type { ExportedFile } from './hostMessaging';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { roleSlot } from './entrySlots';
-import { offsetText, secondsSpanText } from '../shell/numberText';
+import { offsetText, secondsSpanText } from '../../shared/utils/numberText';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { CompareScanMessage } from '../../shared/analysis/entryScan';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';

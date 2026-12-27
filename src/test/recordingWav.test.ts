@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { blockPeakDbfs, clockText, floatWavBytes, maxFrames, recordingFileName, WAV_HEADER_BYTES } from '../webview/runtime/recordingWav';
+import { clockText, maxFrames, recordingFileName, WAV_HEADER_BYTES } from '../shared/utils/recordingFile';
+import { blockPeakDbfs, floatWavBytes } from '../webview/runtime/recordingWav';
 
 test('a recording becomes a 32-bit float WAV with its channels interleaved, the samples unchanged', () => {
     const left = Float32Array.from([0.5, -0.25, 1e-7]);

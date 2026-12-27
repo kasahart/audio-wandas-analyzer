@@ -17,7 +17,7 @@ import { guideLabelBox, LATE_MS, markShown, POINT_MARK_GAP, pointMarksOf, specif
 import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
-import { frequencyText } from '../webview/shell/numberText';
+import { frequencyText } from '../shared/utils/numberText';
 import { pagePresses } from '../webview/figure/pressArbiter';
 import { figurePage, keysReply, pointReply, SCENE_SIZE, scenePicture, sceneSpec, type FigurePage } from './helpers/figureStandIn';
 import type { PendingInput, R13Input, R7Input, R9Input, Scene } from './helpers/figureOverlayRun';

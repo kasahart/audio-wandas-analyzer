@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { ROLE_COLORS } from '../shared/gui/roleColors';
 import { legendHtml } from '../webview/runtime/comparePanes';
-import { offsetText } from '../webview/shell/numberText';
+import { offsetText } from '../shared/utils/numberText';
 import { emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/trackStagePainter';
 
 /**

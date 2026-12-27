@@ -3,7 +3,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { fillTemplate, type UiStrings } from '../shared/i18n/strings';
 import type { RecordStartResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { RecordingRequestMessage, RecordingValues } from '../shared/protocol/recordingMessages';
-import { clockText, maxFrames, recordingFileName } from '../webview/runtime/recordingWav';
+import { clockText, maxFrames, recordingFileName } from '../shared/utils/recordingFile';
 
 /**
  * The VS Code version's side of recording: VS Code gives its webview no microphone, so the panel's recording

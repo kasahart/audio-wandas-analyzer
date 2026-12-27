@@ -27,7 +27,7 @@ import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../shared/samples/sampleSet';
 import { sampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
 import { createBrowserCapture } from './browserCapture';
-import { clockText, WAV_HEADER_BYTES } from './recordingWav';
+import { clockText, WAV_HEADER_BYTES } from '../../shared/utils/recordingFile';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
