@@ -931,7 +931,7 @@ export function renderComparisonStyles(): string {
         .entry-screen .step-chip > button, .track-stage-bar .step-chip > button { min-height: 26px; border: 0; border-radius: 0; background: transparent; color: inherit; padding: 0 10px; }
         /* A chip that is one button (update the summary, make the rest of the tiles): its words stand in its middle. */
         button.step-chip { align-items: center; }
-        .step-chip > .step-body { display: inline-flex; align-items: center; padding: 0 10px; }
+        .step-chip > .step-body { display: inline-flex; align-items: center; min-width: 28px; padding: 0 10px; }
         .entry-screen .step-chip > button.step-body:hover, .track-stage-bar .step-chip > button.step-body:hover { background: var(--chip-hover-bg); }
         .step-chip.is-held > .step-body { background: color-mix(in srgb, var(--entry-delta) 18%, transparent) !important; }
         .entry-screen .step-chip > .step-gear, .entry-screen .step-chip > .step-reset, .track-stage-bar .step-chip > .step-gear, .track-stage-bar .step-chip > .step-reset { padding: 0 8px; border-left: 1px solid var(--chip-line); display: inline-flex; align-items: center; }
@@ -979,7 +979,7 @@ export function renderComparisonStyles(): string {
         .step-row[data-short="one"] > .step-preset > .step-preset-label, .step-row[data-short="one"] > .step-end { display: none; }
         .step-row[data-short="one"] > .step-history { margin: 0; padding: 0; border: 0; }
         .step-bar .step-row[data-short="one"] > .step-chip.is-current { flex: 0 1 auto; min-width: 0; }
-        .step-row[data-short="one"] > .step-chip.is-current > .step-body { min-width: 0; }
+        .step-row[data-short="one"] > .step-chip.is-current > .step-body { min-width: 28px; }
         .step-row[data-short="one"] > .step-chip.is-current > .step-gear { flex: none; }
         .step-row:not([data-short="pair"]):not([data-short="one"]) > .step-list { display: none; }
         .step-row[data-short="pair"] > .step-chip:not(.is-current):not(.is-before), .step-row[data-short="one"] > .step-chip:not(.is-current),
@@ -1084,7 +1084,7 @@ export function renderComparisonStyles(): string {
         body.has-bottom-controls { --bottom-controls-height: ${BOTTOM_CONTROLS_HEIGHT_PX}px; }
         .bc-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; height: 28px; overflow: hidden; }
         .bc-items > * { flex: none; height: 28px; }
-        .bottom-controls button { box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+        .bottom-controls button { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
         .bottom-controls button:hover:not(:disabled) { border-color: var(--text); }
         .bottom-controls button:focus-visible, .bc-more > summary:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
         .bottom-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -1144,7 +1144,7 @@ export function renderComparisonStyles(): string {
         .bc-stretch-wrong { flex: 1 0 100%; color: var(--entry-flag); }
         .bc-stretch-wrong[hidden] { display: none; }
         .bc-loudness { margin: 0; color: var(--muted); }
-        @media (max-width: 520px) { .bottom-controls { gap: 6px; padding: 0 6px; } .bottom-controls .bc-play { min-width: 0; } .bc-play-word { display: none; } }
+        @media (max-width: 520px) { .bottom-controls { gap: 6px; padding: 0 6px; } .bottom-controls .bc-play { min-width: 28px; } .bc-play-word { display: none; } }
 
         /* (Over the panel beside the tracks, whose parts can reach under it for the frame in which it takes its place.) */
         #app-footer {
