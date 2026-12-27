@@ -14,6 +14,10 @@ import { createSourcesPanel } from './entry/sourcesPanel';
 import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
+import { watchTheme } from './common/themeWatch';
+import { attachPanelEdges } from './common/panelEdges';
+import { attachClosingKeys, attachTrackKeys } from './tracks/pageKeys';
+import { attachTrackRowEvents } from './tracks/trackRowEvents';
 import { createPictureTouch } from './tracks/pictureTouch';
 import { createRegionInView } from './tracks/regionInView';
 import { createTestActions } from './tracks/testActions';
@@ -23,7 +27,6 @@ import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
 import { trackTimelinePlacement } from './common/waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
-import { attachOffsetEditing } from './tracks/offsetInlineEditor';
 import { nextRequestId } from './common/hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
@@ -46,22 +49,18 @@ import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
 import { clampHeight, createHeightResize, type HeightKind } from './common/heightResize';
-import { LayoutSettings, SPECTRUM_HEIGHT_MAX, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, TRACK_HEIGHT_MIN, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from './common/layoutSettings';
+import { LayoutSettings, SPECTRUM_HEIGHT_MAX, SPECTRUM_HEIGHT_MIN, type LayoutChange } from './common/layoutSettings';
 import { installRangePopover, linearAxis, openAxisPart } from '../shell/rangePopover';
 import { rangePopoverStrings } from '../../shared/i18n/strings';
 import { installHelpOverlay } from './common/helpOverlay';
-import { arrowCursorStep, isTextEntryTag, type GlobalShortcutAction } from './common/shortcuts';
+import { type GlobalShortcutAction } from './common/shortcuts';
 import { syncCanvasSize } from './common/canvasSizing';
 import { trackRowFigureId } from './tracks/trackCanvasIds';
 import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
 import { channelLaneHtml, trackNameHtml, trackRowHtml } from './tracks/trackLaneHtml';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotHit, type PlotWindow } from './common/plotInteraction';
-import { plotUnderPointer } from './common/trackPointerEvents';
 import { attachHoverHints, createHintFooter, createTaskStatus, setHint, attachFocusHint } from './common/hintFooter';
-import { attachTrackLaneActions } from './tracks/trackLaneActions';
-import { attachGlobalKeyboardListeners } from './common/globalKeyboardEvents';
 import { keyRouterFor } from '../shell/keyRouter';
-import { attachSeparatorKeys } from './common/separatorKeys';
 import { isPythonEnvError } from './common/pythonEnvironmentLabels';
 import { createPlaybackDisplay } from './playback/playbackDisplay';
 import { installLayoutResizeHandling } from './common/layoutResize';
@@ -85,7 +84,6 @@ import { ComparisonTestBridge } from './common/testBridge';
 import { RuntimeEventFeed } from './common/runtimeEvents';
 import { TrackStore } from './tracks/trackStore';
 import { replaceTrackAudio, retireAudio } from './playback/trackAudioHost';
-import { installTrackReorderDrag } from './tracks/trackReorderDrag';
 import { installSpectrogramSettingsPopover } from './tracks/spectrogramSettingsPopover';
 import { installReanalyzeOverlay } from './tracks/reanalyzeOverlay';
 import { SpectrogramSettingsStore } from './tracks/spectrogramSettingsStore';
@@ -2054,69 +2052,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             }
         });
         syncSpectrumHeaderHint();
-        // The frame's handle with the focus (frameControls.ts): the arrow keys move the frame, Delete takes it away.
-        // In front of the plot under the pointer, as a focused resize edge's keys are.
-        holdForPage(keyRouterFor(window).add({
-            layer: 'widget',
-            keydown(e) {
-                if (!eventTarget(e)?.closest?.('[data-action="frame-handle"]') || hasOpenOverlay() || e.metaKey) return false;
-                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                    listenedFrame.key(e.key, e.shiftKey ? 'far' : e.ctrlKey || e.altKey ? 'near' : 'whole');
-                    e.preventDefault();
-                    return true;
-                }
-                if (e.key === 'Delete' || e.key === 'Backspace') { listenedFrame.clear(); e.preventDefault(); return true; }
-                return false;
-            },
-            keyup(e) {
-                if (e.key.startsWith('Arrow')) listenedFrame.keyReleased();
-                return false;
-            },
+        holdForPage(attachClosingKeys(keyRouterFor(window), {
+            document, layout, frame: listenedFrame, playback, covered: hasOpenOverlay,
+            foldList: () => sources.act('toggle-selection-sidebar'),
+            endZoomDrag() { const on = zoomDragging; setZoomDragging(false); return on; },
+            restoreSpectrum: () => setSpectrumMaximized(false),
         }));
-        // The list open over the figures is closed by Esc, before a view behind it; its own menus and fields first.
-        holdForPage(keyRouterFor(window).add({
-            layer: 'step-bar',
-            keydown(e) {
-                if (e.key !== 'Escape' || layout.listBeside || layout.sidebarCollapsed || !!document.querySelector('.entry-screen.is-max:not([hidden])') || hasOpenOverlay() || isTextEntryTag(eventTarget(e)?.tagName)) return false;
-                sources.act('toggle-selection-sidebar');
-                return true;
-            },
-        }));
-        // Esc takes back a press whose sound is still being made, before it closes a view (the table, the comparison).
-        holdForPage(keyRouterFor(window).add({
-            layer: 'entry',
-            keydown(e) {
-                const waiting = playback.waitingTrackId;
-                if (e.key !== 'Escape' || waiting === null || isTextEntryTag(eventTarget(e)?.tagName)) return false;
-                playback.stop(waiting, { keepCursor: true });
-                return true;
-            },
-        }));
-        holdForPage(keyRouterFor(window).add({
-            layer: 'lanes',
-            keydown(e) {
-                // A text field (the offset editor) uses Esc to cancel its own edit.
-                if (e.key !== 'Escape' || hasOpenOverlay() || isTextEntryTag(eventTarget(e)?.tagName)) return false;
-                // Esc ends the toolbar's Zoom first, then a maximized spectrum.
-                if (zoomDragging) { setZoomDragging(false); return true; }
-                if (!layout.spectrumMaximized) return false;
-                setSpectrumMaximized(false);
-                return true;
-            },
-        }));
-        // Double-clicking a panel's resize edge folds it, the shortcut for its toggle button.
-        document.addEventListener('dblclick', function (e) {
-            const target = eventTarget(e);
-            if (!target || typeof target.closest !== 'function') {
-                return;
-            }
-            if (target.closest('[data-action="spectrum-height-drag"]')) {
-                setSpectrumCollapsed(!layout.spectrumCollapsed);
-            }
-            else if (target.closest('#tree-resizer')) {
-                layout.setSidebarCollapsed(true);
-            }
-        });
         attachExclusiveMenus(document.getElementById('toolbar'));
         attachHeightResizeListeners(
             heightResize,
@@ -2124,65 +2065,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             document,
             window,
         );
-        attachTrackLaneActions(tracksWrapper, {
-            trackIdFromElement,
-            trackIndexForId: (trackId) => trackStore.protocolIndexForId(trackId),
-        }, {
-            'toggle-playback': ({ trackId }) => playback.toggle(trackId),
-            'stop-playback': ({ trackId }) => playback.stop(trackId),
-            'listen-band-clear': () => listenBand.set(null),
-            // The frame's controls, in a row's box (frameControls.ts).
-            'loop-clear': () => { regionInView.setLoop(null); scheduleRender(); },
-            'zoom-to-selection': zoomToSelection,
-            'frame-handle': ({ target }) => { target.focus(); hintFooter.show(STR.hintFrameHandle); },
-            'remove-track': ({ trackId }) => removeTrack(trackId),
-            // The file changed on disk after it was analysed: every track is analysed again (unchanged ones keep their version).
-            'reanalyze-changed': () => reanalyzeSpectrogram(STR.reanalyzingChanged),
-            'configure-calibration': ({ trackId, trackIndex, event }) => {
-                if (trackIndex === null) {
-                    return;
-                }
-                event.preventDefault();
-                vscode.postMessage(calibrationRequest(trackIndex, trackStore.require(trackId).result));
+        attachTrackRowEvents({
+            document, strings: STR, rows: tracksWrapper, tracks: trackStore, playback, trackOf: trackIdFromElement, indexOf: trackIndexFromElement,
+            offsetSeconds: index => trackRuntimeAt(index).offsetSeconds,
+            setOffset: setTrackOffset, moveTrack: adjustOffset, stepTrack, reorder: reorderTracks, removeTrack,
+            choose: filePath => chooseRecording(filePath, 'tracks'),
+            clearBand: () => listenBand.set(null),
+            clearLoop: () => { regionInView.setLoop(null); scheduleRender(); },
+            zoomToLoop: zoomToSelection,
+            // Every track is analysed again (unchanged ones keep their version).
+            readChanged: () => reanalyzeSpectrogram(STR.reanalyzingChanged),
+            calibrate: (trackId, index) => { vscode.postMessage(calibrationRequest(index, trackStore.require(trackId).result)); },
+            togglePairReference(trackId, channel) {
+                pairPanel.toggleReference(trackId, channel);
+                // Its result (transfer function, phase, γ²) is drawn in the dock: a folded dock opens.
+                if (layout.spectrumCollapsed) setSpectrumCollapsed(false);
             },
-            'offset-up': ({ trackIndex }) => {
-                if (trackIndex !== null) {
-                    adjustOffset(trackIndex, 0.01);
-                }
-            },
-            'offset-down': ({ trackIndex }) => {
-                if (trackIndex !== null) {
-                    adjustOffset(trackIndex, -0.01);
-                }
-            },
-            // "Type a value": the offset's field opens in place, shown even at 0.
-            'offset-edit': ({ trackIndex }) => {
-                const value = trackIndex === null ? null : document.getElementById('offset-val-' + trackIndex);
-                if (!value) return;
-                value.closest('.track-row')?.classList.add('is-shifted');
-                value.click();
-            },
-            'offset-reset': ({ trackIndex }) => {
-                if (trackIndex !== null) setTrackOffset(trackIndex, 0);
-            },
-            'track-up': ({ trackId }) => stepTrack(trackId, -1),
-            'track-down': ({ trackId }) => stepTrack(trackId, 1),
-            'set-pair-reference': ({ trackId, target }) => {
-                const channelIndex = Number(target.getAttribute('data-channel-index'));
-                if (Number.isInteger(channelIndex)) {
-                    pairPanel.toggleReference(trackId, channelIndex);
-                    // Its result (transfer function, phase, γ²) is drawn in the dock: a folded dock opens.
-                    if (layout.spectrumCollapsed) setSpectrumCollapsed(false);
-                }
-            },
-        });
-        attachOffsetEditing(tracksWrapper, document, { placeholder: STR.offsetEditPlaceholder, ariaLabel: STR.offsetEditAriaLabel }, {
-            trackIndexFromElement,
-            currentOffsetMs: (idx) => Math.round(trackRuntimeAt(idx).offsetSeconds * 1000),
-            onReset: idx => setTrackOffset(idx, 0),
-            onEdited(idx, offsetMs) {
-                setTrackOffset(idx, offsetMs === null ? trackRuntimeAt(idx).offsetSeconds : offsetMs / 1000);
-            },
+            hint: text => hintFooter.show(text),
         });
         // The rows are Figures and answer their own gestures (screens/trackRows.ts). What is left to the shared plot
         // gestures here is the rows' one time axis: the ruler's range (a double-click on it; where it has none, the zoom
@@ -2205,69 +2104,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 locate: axis => (contentType === 'stage' ? null : { plot: axis, point: { fx: 0.5, fy: 0.5 }, axis: 'x' }),
             },
         }));
-        // The split between a lane's waveform and spectrogram: one share for every lane, kept across sessions.
-        let splitDrag: { startY: number; startShare: number } | null = null;
-        // A track pressed or given the focus is the recording chosen (the table's picked row follows).
-        const chooseTrackAt = function (target: Element | null) {
-            const filePath = target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.track-row[data-file-path]')?.dataset.filePath : undefined;
-            if (filePath) chooseRecording(filePath, 'tracks');
-        };
-        tracksWrapper.addEventListener('focusin', function (e) { chooseTrackAt(eventTarget(e)); });
-        tracksWrapper.addEventListener('pointerdown', function (e) {
-            const target = eventTarget(e);
-            if (e.button === 0) chooseTrackAt(target);
-            if (e.button !== 0 || !target || typeof target.closest !== 'function' || !target.closest('.track-split')) return;
-            splitDrag = { startY: e.clientY, startShare: layout.waveShare };
-            document.body.classList.add('is-split-resizing');
-            e.preventDefault();
+        attachPanelEdges({
+            document, rows: tracksWrapper, layout, foldSpectrum: setSpectrumCollapsed, setSpectrumHeight, spectrumHeightMost: spectrumHeightLimit,
+            pair: { get split() { return pairPanel.split; }, setSplit: share => pairPanel.setSplit(share), min: PAIR_SPLIT_MIN, max: PAIR_SPLIT_MAX },
+            list: sources,
         });
-        document.addEventListener('pointermove', function (e) {
-            if (!splitDrag) return;
-            layout.setWaveShare(splitDrag.startShare + (e.clientY - splitDrag.startY) / layout.trackHeight, false);
-        });
-        const endSplitDrag = function () {
-            if (!splitDrag) return;
-            splitDrag = null;
-            document.body.classList.remove('is-split-resizing');
-            layout.persistWaveShare();
-            separatorKeys.sync();
-        };
-        document.addEventListener('pointerup', endSplitDrag);
-        document.addEventListener('pointercancel', endSplitDrag);
-        // The resize edges from the keyboard: a focused edge moves with the arrows, and says its value.
-        const separatorKeys = attachSeparatorKeys(document, {
-            range(handle) {
-                const action = handle.getAttribute('data-action');
-                if (action === 'track-height-drag') return { now: layout.trackHeight, min: TRACK_HEIGHT_MIN, max: TRACK_HEIGHT_MAX, step: 8 };
-                if (action === 'spectrum-height-drag') return layout.spectrumCollapsed || layout.spectrumMaximized ? null : { now: layout.spectrumOverlayHeight, min: SPECTRUM_HEIGHT_MIN, max: spectrumHeightLimit(), step: 8 };
-                if (action === 'track-split-drag') return { now: layout.waveShare * 100, min: WAVE_SHARE_MIN * 100, max: WAVE_SHARE_MAX * 100, step: 5 };
-                if (action === 'pair-divider-drag') return { now: pairPanel.split * 100, min: PAIR_SPLIT_MIN * 100, max: PAIR_SPLIT_MAX * 100, step: 5 };
-                return handle.id === 'tree-resizer' ? sources.width() : null;
-            },
-            set(handle, value) {
-                const action = handle.getAttribute('data-action');
-                if (action === 'track-height-drag') layout.setTrackHeight(value);
-                else if (action === 'spectrum-height-drag') setSpectrumHeight(value);
-                else if (action === 'track-split-drag') layout.setWaveShare(value / 100, true);
-                else if (action === 'pair-divider-drag') pairPanel.setSplit(value / 100);
-                else sources.setWidth(value);
-            },
-            growKey(handle) {
-                const action = handle.getAttribute('data-action');
-                return action === 'spectrum-height-drag' ? 'ArrowUp' : action === 'track-height-drag' || action === 'track-split-drag' ? 'ArrowDown' : 'ArrowRight';
-            },
-        });
-        const stackedWrap = document.getElementById('stacked-wrap');
-        if (stackedWrap) {
-            installTrackReorderDrag(document, stackedWrap, {
-                trackIdFromElement,
-                rowFor(trackId) {
-                    const index = trackStore.protocolIndexForId(trackId);
-                    return index === null ? null : document.getElementById('track-row-' + index);
-                },
-                onReorder: reorderTracks,
-            });
-        }
         const layoutElementIds = ['tracks-wrapper', 'ruler-row', 'spectrum-overlay-wrap', 'pair-spectrum-plot'];
         installLayoutResizeHandling(window, document, layoutElementIds, function () {
             if (layout.setPageWidth(window.innerWidth)) sources.offer();
@@ -2278,56 +2119,27 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
             cursorAnswers.schedule('interactive');
         }, typeof ResizeObserver === 'function' ? ResizeObserver : undefined);
-        // A theme switched while open (VS Code changes the body's class): the canvases repaint in its colours.
-        if (typeof MutationObserver === 'function') {
-            // The runtime's own body classes (is-height-resizing, is-stage-view, …) change it too: only a change of light/dark repaints.
-            let lightTheme = isLightTheme();
-            new MutationObserver(function () {
-                if (isLightTheme() === lightTheme) return;
-                lightTheme = !lightTheme;
-                useLightRoleColors(lightTheme);
-                useLightLevelColors(lightTheme);
-                document.querySelectorAll('.track-header .role-chip-face').forEach(function (face) { face.removeAttribute('data-role'); });
-                syncRoleChips();
-                trendPanel?.themeChanged();
-                arrange.travel?.forget();
-                arrange.ahead?.forget();
-                scheduleRender();
-                cursorAnswers.schedule('interactive');
-            }).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme-kind'] });
-        }
+        watchTheme(document, isLightTheme, light => {
+            useLightRoleColors(light);
+            useLightLevelColors(light);
+            document.querySelectorAll('.track-header .role-chip-face').forEach(function (face) { face.removeAttribute('data-role'); });
+            syncRoleChips();
+            trendPanel?.themeChanged();
+            arrange.travel?.forget();
+            arrange.ahead?.forget();
+            scheduleRender();
+            cursorAnswers.schedule('interactive');
+        });
         attachAudioEvents();
         updatePlaybackButtons();
         // A focused row's canvas says the keys that move its time cursor.
         attachFocusHint(tracksWrapper, '.track-row-figure canvas', hintFooter, STR.cursorHelpKeys);
         attachFocusHint(tracksWrapper, '.stage-delta-listen:not([aria-disabled="true"])', hintFooter, STR.hintStageDeltaListen);
-        holdForPage(attachGlobalKeyboardListeners(keyRouterFor(window), document, {
-            helpOverlay: () => document.getElementById('help-overlay'),
-            runShortcut: handleToolbarAction,
-            togglePlayback(target, active) {
-                // What sounds stops, whichever row has the focus (a frame dragged on another row takes it), as Stop in the bar does.
-                // Else the focused canvas's recording, which is named on the row that holds it.
-                const trackId = soundingTrackId() ?? (target === 'focused-track'
-                    ? active && trackIdFromElement(active.closest?.('[data-track-id]') ?? active)
-                    : bottomBar.trackAtHand());
-                if (trackId) {
-                    playback.toggle(trackId);
-                }
-            },
-            stepCursor(direction, shiftKey, active) {
-                if (!active) {
-                    return;
-                }
-                // The pointer on another plot (one showing nothing yet too): the key is that plot's, never the
-                // focused lane's time (R7).
-                const under = plotUnderPointer(document);
-                if (under && under !== active) {
-                    return;
-                }
-                const step = arrowCursorStep(shiftKey, trackStore.globalSpan().spanSec, waveformView.start, waveformView.end, (active as HTMLCanvasElement).width || 800);
-                moveCursor(viewState.cursor + direction * step);
-            },
-            arrowReleased: () => cursorAnswers.schedule('immediate'),
+        holdForPage(attachTrackKeys(keyRouterFor(window), {
+            document, playback, act: handleToolbarAction, sounding: soundingTrackId, trackAtHand: () => bottomBar.trackAtHand(), trackOf: trackIdFromElement,
+            spanSeconds: () => trackStore.globalSpan().spanSec, zoom: waveformView,
+            moveCursorBy: norm => moveCursor(viewState.cursor + norm),
+            askAtCursor: () => cursorAnswers.schedule('immediate'),
         }));
         // カーソル時刻のパワースペクトルのホバーとキーボード
         (function attachSpectrumCursorEvents() {

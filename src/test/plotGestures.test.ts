@@ -33,10 +33,9 @@ const SHARED: Record<string, string> = {
  */
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'shell/rangePopover.ts': { sites: ['element:click', 'element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), its choice buttons (the tiles\' time fit, #962), Apply, Auto and close buttons' },
-    'runtime/comparisonRuntime.ts': {
-        sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click', 'document:dblclick', 'tracksWrapper:focusin', 'tracksWrapper:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'],
-        why: 'the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), a track pressed or focused being the recording chosen (its row is picked in the table; no gesture of a plot is taken), the waveform/spectrogram split (.track-split) dragged',
-    },
+    'runtime/comparisonRuntime.ts': { sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click'], why: 'the Python setup button, the folded spectrum header' },
+    'runtime/common/panelEdges.ts': { sites: ['document:dblclick', 'rows:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'], why: 'a panel edge double-clicked to fold it (target.closest of the edge), the waveform/spectrogram split (.track-split) dragged' },
+    'runtime/tracks/trackRowEvents.ts': { sites: ['rows:focusin', 'rows:pointerdown'], why: 'a track pressed or focused being the recording chosen (its row is picked in the table; no gesture of a plot is taken)' },
     'runtime/arrange/arrangeTravel.ts': { sites: ['window:pointerdown', '*:wheel'], why: 'the recordings on their way between two arrangements: a press or the wheel ends the motion at once and goes on to what it was meant for, and a press on a button is remembered as what may have changed the arrangement (no plot: the layer takes no input)' },
     'runtime/compare/aheadPictures.ts': { sites: ['*:pointerdown', '*:pointerup', '*:wheel'], why: 'the small pictures drawn while the page is at rest: a press, a key or the wheel anywhere only puts that off; it acts on nothing and takes no event from a plot' },
     'runtime/compare/stageStack.ts': { sites: ['document:pointerdown', 'section:keydown'], why: 'the small menus of the row over the two spectrograms laid over one another (which recording to lay over, how to read it): a press outside one, or Esc in it, closes it (the picture itself is a Figure\'s)' },
@@ -79,7 +78,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
  */
 const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; offPlots?: string }> = {
     'shell/rangePopover.ts': { layers: ['popover'], why: 'Esc closes the axis range popover' },
-    'runtime/comparisonRuntime.ts': { layers: ['entry', 'lanes', 'step-bar', 'widget'], why: 'Esc closes the recordings\' list open over the figures, and leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here; the arrow keys and Delete on the focused handle beside the frame (a button, no plot) move the frame or take it away; Esc takes back a sound being made before it closes the table or the comparison', offPlots: 'zoomIn / zoomOut / resetZoom: the lanes\' time axis, and the toolbar\'s zoom buttons' },
+    'runtime/tracks/pageKeys.ts': { layers: ['entry', 'lanes', 'step-bar', 'widget'], why: 'Esc closes the recordings\' list open over the figures, and leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here; the arrow keys and Delete on the focused handle beside the frame (a button, no plot) move the frame or take it away; Esc takes back a sound being made before it closes the table or the comparison' },
     'runtime/common/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
     'runtime/arrange/arrangeTravel.ts': { layers: ['help'], why: 'sees every key first and takes none: a key ends a motion between two arrangements, and Enter or Esc may start one' },
     'runtime/arrange/arrangeSwitch.ts': { layers: ['widget'], why: 'the switch at the top: [ and ] go to the neighbouring arrangement, and the arrow keys choose on a focused stop' },
@@ -206,8 +205,9 @@ test('every key context outside the shared plot gestures is listed with what it 
     assert.ok(![...contexts.values()].some(layers => layers.includes('plot')), 'only the shared listeners add the plot layer');
     // The key zoom (+ / − / R) over a plot is the shared gestures' (trackPointerEvents.ts zoomKey); a context zooms
     // only its shared window, and never looks for the plot under the pointer itself.
+    // (The lanes' shortcuts run the page's own actions: those are the toolbar's zoom buttons, in comparisonRuntime.ts.)
     const zooming = sources(webview).filter(file => !SHARED[file] && file !== 'runtime/common/shortcuts.ts' && /'zoom-(?:in|out|reset)'/.test(read(file)));
-    assert.deepEqual(sorted(zooming), sorted(Object.entries(KEY_CONTEXTS).filter(([, context]) => context.offPlots).map(([file]) => file)), 'a key zoom outside the shared plot gestures');
+    assert.deepEqual(sorted(zooming), sorted(['runtime/comparisonRuntime.ts', ...Object.entries(KEY_CONTEXTS).filter(([, context]) => context.offPlots).map(([file]) => file)]), 'a key zoom outside the shared plot gestures');
     assert.deepEqual(sources(webview).filter(file => /zoomHovered/.test(read(file))), [], 'the plot under the pointer is zoomed by the shared gestures only');
     assert.match(read('runtime/common/trackPointerEvents.ts'), /zoomKeyAction\(e\.key\)/, 'the plot layer takes + / − / R over a plot');
 });
