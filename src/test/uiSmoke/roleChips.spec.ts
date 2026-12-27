@@ -40,7 +40,7 @@ test('a track\'s role chip sets the entry table\'s slots from the track view, by
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first, second] = await twoTracks(page);
     const firstChip = chipOf(page, first);
-    await expect(firstChip.locator('.role-chip-face')).toHaveText('·');
+    await expect(firstChip.locator('.role-chip-face')).toHaveText('＋');
     // Its menu: base, compare 1–3 and none; compare 1 puts the file in slot 1, as 1 on its row would.
     await firstChip.locator('summary').click();
     await expect(firstChip.locator('[data-action="track-role-set"]')).toHaveText([/^0Base0$/, /^1Compare 11$/, /^2Compare 22$/, /^3Compare 33$/, /^·None$/]);
@@ -72,7 +72,7 @@ test('a track\'s role chip sets the entry table\'s slots from the track view, by
     await firstChip.locator('[data-action="track-role-set"][data-slot=""]').click();
     await expect(page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${first}"] .entry-badge`)).toHaveCount(0);
     await expect(page.locator('.track-row')).toHaveCount(2);
-    await expect(firstChip.locator('.role-chip-face')).toHaveText('·');
+    await expect(firstChip.locator('.role-chip-face')).toHaveText('＋');
     // The row's exclusion says what it does.
     const row = page.locator('[data-entry-rows] tr.entry-row').nth(4);
     await row.hover();

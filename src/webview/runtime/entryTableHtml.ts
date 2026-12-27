@@ -2,7 +2,7 @@
  * Markup for the entry screen: one row per recording and channel with its columns (the file, its channel, what its
  * header says of it (length, sample rate) and whether it is calibrated, the group it belongs to and the CSV value
  * on show), each header with a spreadsheet-like ▾ (sort, search, a check list
- * or a range); the row's tools (▶, its slot, a memo, take it out) right after its name; the filters as chips;
+ * or a range); its role and ▶ right before its name, its tools (a memo, take it out) right after; the filters as chips;
  * the CSV rows and recordings that did not match, with why. Text is limited to names, numbers and short labels;
  * actions are `data-action` attributes handled by entryRuntime.ts.
  */
@@ -99,7 +99,6 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <label class="entry-cond entry-pick" data-cond="base" data-for="table tiles distribution" data-keep="40" data-entry-base-pick hidden><span class="entry-cond-name">${escapeHtml(strings.entryBase)}</span> <select data-action="entry-base" aria-label="${escapeHtml(strings.entryBase)}"></select></label>
             <span class="entry-cond" data-cond="tile-size" data-for="tiles" data-keep="55" data-tiles-sizes hidden><span class="entry-cond-name">${escapeHtml(strings.condTileSize)}</span> <span class="entry-view-switch entry-tiles-sizes" role="group" aria-label="${escapeHtml(strings.tilesSizes)}">${([['small', strings.tilesSizeSmall, strings.tilesSizeSmallName], ['medium', strings.tilesSizeMedium, strings.tilesSizeMediumName], ['large', strings.tilesSizeLarge, strings.tilesSizeLargeName]] as const).map(([size, mark, name]) => `<button type="button" data-action="entry-tiles-size" data-size="${size}" aria-pressed="${size === 'medium'}" aria-label="${escapeHtml(name)}"${hintAttr(name)}>${escapeHtml(mark)}</button>`).join('')}</span></span>
             <span class="entry-cond entry-tiles-ranges" data-cond="tile-ranges" data-for="tiles" data-keep="50" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
-            <button type="button" class="entry-cond entry-tiles-range entry-tiles-frame" data-cond="tile-frame" data-for="tiles" data-keep="75" data-action="entry-tiles-frame" data-tiles-frame${hintAttr(strings.hintTilesFrame)} hidden></button>
             <label class="entry-cond entry-tiles-groups" data-cond="tile-groups" data-for="tiles" data-keep="35" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="dist-beside" data-for="tiles" data-keep="24" data-entry-dist-beside${hintAttr(strings.hintCondDistribution)}><input type="checkbox" data-action="entry-dist-beside"><span>${escapeHtml(strings.condDistribution)}</span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="pictures" data-for="table distribution" data-keep="25" data-entry-pictures${hintAttr(strings.hintCondPictures)}><input type="checkbox" data-action="entry-pictures" checked><span>${escapeHtml(strings.condPictures)}</span></label>
@@ -263,7 +262,7 @@ export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings):
     const head = (sortKey: DatasetScreenView['sort']['column'], column: DatasetColumn, extra = ''): string => {
         const sorted = view.sort.column === sortKey;
         const on = view.filtered.has(column.id);
-        const arrow = sorted ? (view.sort.descending ? ' ↓' : ' ↑') : '';
+        const arrow = sorted ? (view.sort.descending ? '\u00a0↓' : '\u00a0↑') : '';
         const hint = on ? strings.dsFilterOn : strings.dsFilterHead;
         const kind = sortKey === 'value' ? 'entry-col-value ' : sortKey === 'group' ? 'entry-col-group ' : sortKey === 'name' || sortKey === 'ch' ? '' : 'entry-col-info ';
         // A press on the name sorts by it, another turns the order; a value starts at its highest (the scores to check first).
@@ -326,17 +325,32 @@ export function nameHtml(name: string, title: string, shared = 0): string {
     return `<span class="entry-nm is-split" ${attrs}><span class="entry-nm-head" aria-hidden="true">${escapeHtml(characters.slice(0, cut).join(''))}</span><span class="entry-nm-tail" aria-hidden="true">${escapeHtml(characters.slice(cut).join(''))}</span><span class="entry-nm-full">${escapeHtml(name)}</span></span>`;
 }
 
-/** A row's tools right after its name: ▶, its slot (the badge once in one), ✎, 外す; those carrying state always show. */
-export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'memo'>, strings: EntryStrings): string {
+/**
+ * What a recording's name is led by, in this order wherever a recording is named: (☑, the table's first column,) its
+ * role and ▶. Always in sight: which recordings are drawn, which are compared and what plays is read down the rows.
+ * `at`: whether Tab stops on them (the picked recording's alone, so a long list is one stop and not three a row).
+ */
+export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots'>, at: boolean, strings: EntryStrings): string {
+    if (view.mode === 'excluded') return '';
     const key = escapeHtml(row.key);
-    if (view.mode === 'excluded') return `<button type="button" class="entry-rbtn" data-action="entry-row-restore" data-key="${key}"${hintAttr(strings.dsRowRestore)}>${escapeHtml(strings.dsRowRestore)}</button>`;
     const playing = view.playing === row.filePath;
     const slot = view.slots.indexOf(row.key);
+    const playHint = playing ? strings.hintRowStop : strings.hintRowPlay, tab = at ? '' : ' tabindex="-1"';
+    return `<span class="entry-lead"><button type="button" class="entry-rbtn entry-rbtn-slot${slot >= 0 ? ` is-on slot-${slot}` : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(slot >= 0 ? `${slot} · ${strings.dsRowSlot}` : strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>${slot >= 0 ? `<span class="entry-badge entry-slot-${slot}">${slot}</span>` : '＋'}</button>`
+        + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(playHint)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
+}
+
+/** The ☑ of a recording outside the table (a tile): the table's own is its row's first cell. */
+export function markHtml(row: DatasetRow, shown: boolean, strings: EntryStrings): string {
+    return `<button type="button" class="entry-rbtn entry-rbtn-mark${shown ? ' is-on' : ''}" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}"${hintAttr(strings.dsTrackMark)}>${shown ? '☑' : '☐'}</button>`;
+}
+
+/** A row's tools right after its name: ✎, 外す; a memo that is there always shows. */
+export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'memo'>, strings: EntryStrings): string {
+    const key = escapeHtml(row.key);
+    if (view.mode === 'excluded') return `<button type="button" class="entry-rbtn" data-action="entry-row-restore" data-key="${key}"${hintAttr(strings.dsRowRestore)}>${escapeHtml(strings.dsRowRestore)}</button>`;
     const memo = view.memo.get(row.key);
-    const playHint = playing ? strings.hintRowStop : strings.hintRowPlay;
-    return `<button type="button" class="entry-rbtn${playing ? ' is-on' : ' is-hover'}" data-action="entry-row-play" data-key="${key}" aria-pressed="${playing}" aria-label="${escapeHtml(playHint)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button>`
-        + `<button type="button" class="entry-rbtn entry-rbtn-slot${slot >= 0 ? ` is-on slot-${slot}` : ' is-hover'}" data-action="entry-row-slotmenu" data-key="${key}" aria-haspopup="menu" aria-label="${escapeHtml(strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>${slot >= 0 ? `<span class="entry-badge entry-slot-${slot}">${slot}</span>` : '0–3'}</button>`
-        + `<button type="button" class="entry-rbtn${memo ? ' is-on' : ' is-hover'}" data-action="entry-row-memo" data-key="${key}" aria-label="${escapeHtml(strings.dsRowMemo)}"${hintAttr(memo ?? strings.dsRowMemo)}>✎</button>`
+    return `<button type="button" class="entry-rbtn${memo ? ' is-on' : ' is-hover'}" data-action="entry-row-memo" data-key="${key}" aria-label="${escapeHtml(strings.dsRowMemo)}"${hintAttr(memo ?? strings.dsRowMemo)}>✎</button>`
         + `<button type="button" class="entry-rbtn is-hover entry-rbtn-exclude" data-action="entry-row-exclude" data-key="${key}" aria-label="${escapeHtml(strings.dsRowExclude)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`;
 }
 
@@ -359,7 +373,8 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
             // The focused row's is the one Tab reaches.
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${shown ? '☑' : '☐'}</td>`)
             + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
-            + `<td class="entry-name"><span class="entry-ncell">${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            // (Named by the recording alone, not by the controls beside it.)
+            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');

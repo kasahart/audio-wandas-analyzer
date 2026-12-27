@@ -163,7 +163,7 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     await expect(page.locator('#hint-footer')).toContainText('Drag: place the frame');
     const dataBefore = stack.dataId;
     await drag(spot(1.5, 1000), spot(2.5, 5000));
-    await expect(page.locator('[data-stage-figure-head] .stage-listen-band'), rule).toHaveText(/^▶ [\d.]+–[\d.]+ kHz$/);
+    await expect(page.locator('[data-bc-band-said]'), rule).toHaveText(/^[\d.]+–[\d.]+ kHz$/);
     // The comparison is of the region now: what is laid over one another covers it alone, with the frame drawn on it.
     await expect.poll(async () => { const now = await seen(page, STACK); return !now.waiting && now.dataId !== dataBefore && now.lanes[0]?.range ? now.lanes[0].range.x.map(at => Math.round(at * 10) / 10) : null; }, { timeout: 60_000, message: rule }).toEqual([1.5, 2.5]);
     await settled(page);

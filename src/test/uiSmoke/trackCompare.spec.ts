@@ -247,7 +247,7 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     await answer(page);
     // The row above the plots names no difference: its numbers are the pointer's readout (R7).
     await expect(page.locator('[data-stage-headline]')).toHaveText('');
-    await expect(page.locator('[data-stage-legend] .compare-legend-item')).toHaveText([/^Base group/, new RegExp(`^Compare 1 ▾${first.split('/').pop()} ch1`), new RegExp(`^Compare 2 ▾${second.split('/').pop()} ch1`)]);
+    await expect(page.locator('[data-stage-legend] .compare-legend-item')).toHaveText([/^Base group/, new RegExp(`^Compare 1 ▾▶${first.split('/').pop()} ch1`), new RegExp(`^Compare 2 ▾▶${second.split('/').pop()} ch1`)]);
     expect(await page.locator('[data-stage-legend] line').evaluateAll(lines => lines.map(line => line.getAttribute('stroke')))).toEqual(['#3b82f6', '#d4b20f', '#a371f7']);
     // The base group's ▾ says how its curve is made; "Show on the list" lists the compared files and their base on the table.
     const STR = getStrings('en');
@@ -324,15 +324,11 @@ test('the comparison shows a step\'s bands as bars, and hides the lanes\' own co
     await page.locator('[data-entry-fpop] [data-action="entry-fsort"][data-descending="true"]').click();
     await expect(page.locator('th[data-column="name"]')).toHaveClass(/is-sorted/);
     expect(await page.locator('.entry-table-wrap').evaluate(wrap => wrap.scrollWidth - wrap.clientWidth)).toBeLessThanOrEqual(0);
-    // A row's ▶ shows on the hovered row only, and shows its file as a track to play it.
+    // A row's ☐ shows its file as a track; its ▶, there on every row, only plays it.
     const row = page.locator('[data-entry-rows] tr.entry-row:not(.is-focused)').nth(3);
     const rowPath = (await row.getAttribute('data-file-path'))!;
-    // The pointer leaves the sort menu's place first (it may sit over that row).
-    await page.mouse.move(1, 1);
-    await expect(row.locator('[data-action="entry-row-play"]')).toBeHidden();
-    await row.hover();
     await expect(row.locator('[data-action="entry-row-play"]')).toBeVisible();
-    await row.locator('[data-action="entry-row-play"]').click();
+    await row.locator('td.entry-mark').click();
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toContain(rowPath);
     void first;
     // Back on the waveform view the lanes' controls return.
@@ -422,7 +418,7 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     await expect(legend.first()).toContainText(` · ${STR.dsCh}2`);
     await expect(legend.first()).toContainText(STR.dsBaseNarrowed.replace('{filters}', `${STR.dsCh} = 2`));
     // The compared row: its name with the channel, its value on show (the CSV's column of numbers), ✎ with its memo.
-    await expect(legend.nth(1)).toContainText(`Compare 1 ▾${filePath.split('/').pop()} ch2`);
+    await expect(legend.nth(1)).toContainText(`Compare 1 ▾▶${filePath.split('/').pop()} ch2`);
     await expect(legend.nth(1).locator('.compare-value')).toHaveText(/^rpm \d+$/);
     await expect(legend.nth(1).locator('[data-memo]')).toHaveAttribute('data-hint', 'rattle at 3 kHz');
 });
@@ -461,7 +457,7 @@ test('a ch-2 slot is drawn as channel 2: its scans select it first, its base\'s 
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
     }, { request, files: scanned! });
     await expect(page.locator('.track-stage')).toHaveAttribute('data-layout', 'overlay');
-    await expect(page.locator('[data-stage-legend] .compare-legend-item').nth(1)).toContainText(`Compare 1 ▾${filePath.split('/').pop()} ch2`);
+    await expect(page.locator('[data-stage-legend] .compare-legend-item').nth(1)).toContainText(`Compare 1 ▾▶${filePath.split('/').pop()} ch2`);
     // The base (the folder's other recordings, ungrouped) is too large to scan unasked: asked, it is scanned as ch 2 too.
     await page.locator('[data-action="stage-base-scan"]').click();
     await expect.poll(async () => (await stageScans(page)).at(-1)!.filePaths.length).toBeGreaterThan(30);
@@ -552,7 +548,7 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     const legend = page.locator('[data-stage-legend] .compare-legend-item');
     // The base is the ch-1 row (not the file's group), Compare 1 the ch-2 row: two lines, each named by its channel.
     await expect(legend.first()).toContainText(`${name} ch1`);
-    await expect(legend.nth(1)).toContainText(`Compare 1 ▾${name} ch2`);
+    await expect(legend.nth(1)).toContainText(`Compare 1 ▾▶${name} ch2`);
     // Coherence against the base recording (⚙): the ch-2 row over the base's ch-1 row, both of the one file.
     const STR = getStrings('en');
     const bar = page.locator('.track-stage-bar');
@@ -1391,11 +1387,16 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     await plays.nth(events[0]).click();
     const [one] = await sounding();
     expect(one, PLAYS).toBeDefined();
+    // The bar at the bottom says what is heard: the event's own stretch, and the region again once it stops.
+    const heard = page.locator('#bottom-controls [data-bc="region"]');
+    await expect(heard, 'Rule: the bar says what ▶ plays (R1). Fix: src/webview/runtime/bottomControls.ts sync').toContainText(STR.chipEvent);
+    await expect(heard.locator('[data-bc-region-said]')).toHaveText(/^0:0\d\.\d\d – 0:0\d\.\d\d$/u);
     await plays.nth(events[1]).click();
     const [two] = await sounding();
     expect(Number(two) - Number(one), PLAYS).toBeCloseTo(0.5, 1);
     await plays.nth(events[1]).click();
     await expect.poll(sounding, { message: `${PLAYS}; pressed again it stops` }).toEqual([]);
+    await expect(heard).not.toContainText(STR.chipEvent);
     await page.screenshot({ path: 'test-results/trigger-lanes.png' });
     // Back to the tracks, the plain tracks have no marks; the comparison again shows them.
     await showView(page, 'tracks');

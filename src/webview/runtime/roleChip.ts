@@ -12,9 +12,9 @@ export type RoleChipStrings = Pick<UiStrings, 'roleChipHint' | 'roleNone' | 'rol
 
 export interface RoleChipRole { slot: number; ch: number | null }
 
-/** What the chip says: the slot, with the channel when a channel row is slotted (「1 ch2」); · without a role. */
+/** What the chip says: the slot, with the channel when a channel row is slotted (「1 ch2」); ＋ without a role. */
 export function roleChipText(role: RoleChipRole | undefined): string {
-    return role ? `${role.slot}${role.ch ? ` ch${role.ch}` : ''}` : '·';
+    return role ? `${role.slot}${role.ch ? ` ch${role.ch}` : ''}` : '＋';
 }
 
 const roleLabel = (slot: number, strings: RoleChipStrings): string => (slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot)));

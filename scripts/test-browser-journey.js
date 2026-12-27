@@ -138,13 +138,15 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 await page.mouse.down();
                 await page.mouse.move(...at(0.7, 0.3), { steps: 4 });
                 await page.mouse.up();
-                await page.locator('[data-tiles-frame]').waitFor();
+                // The bar at the bottom says the frame's times and band; its two × take them off.
+                await page.locator('[data-bc-region-said]').waitFor();
                 await page.mouse.click(...at(0.5, 0.5));
                 await page.waitForFunction(() => {
                     const sound = document.querySelector('audio[data-tiles-sound]');
                     return !!sound?.currentSrc && sound.currentTime > 0;
                 }, null, { timeout: 60000 });
-                await page.locator('[data-tiles-frame]').click();
+                await page.locator('[data-action="play-region-clear"]').click();
+                await page.locator('[data-action="play-band-clear"]').click();
                 await showView(page, 'table');
                 await row('b-compare.wav').waitFor();
             });

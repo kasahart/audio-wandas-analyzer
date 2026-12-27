@@ -240,7 +240,8 @@ test('a click, a box and Shift+drag on a row are the screen\'s cursor, time on s
     expect(await stop()).toEqual([]);
 });
 
-const loopText = (page: Page): Promise<string | null> => page.locator('#loop-time-display').evaluate(el => ((el as HTMLElement).style.display === 'none' ? null : el.textContent));
+/** The loop as the bottom bar says it, or null: the whole recording. */
+const loopText = (page: Page): Promise<string | null> => page.locator('#loop-time-display').evaluate(element => (element.getClientRects().length ? element.textContent : null));
 /** The loop's ends as the bar writes them, in seconds (under a minute here). */
 const loopSpan = async (page: Page): Promise<[number, number]> => {
     const ends = [...(await loopText(page) ?? '').matchAll(/(\d+):(\d+\.\d+)/g)].map(end => Number(end[1]) * 60 + Number(end[2]));
@@ -305,8 +306,8 @@ test('a box dragged on a row\'s spectrogram is the frame: its width is the loop,
     expect(await boxDrawn(page)).toBeNull();
     await expect.poll(() => loopText(page)).toMatch(/0:00\.50 – 0:01\.00/);
     // The spectrogram reaches 4 kHz (8 kHz sampling): a quarter to three quarters up is 1 kHz to 3 kHz.
-    await expect(page.locator('#spectrum-listen'), `${rule}: the band is said by the spectrum`).toBeVisible();
-    const said = await page.locator('#spectrum-listen .spectrum-listen-text').textContent() ?? '';
+    await expect(page.locator('[data-bc-band-said]'), `${rule}: the band is said in the bottom bar`).toBeVisible();
+    const said = await page.locator('[data-bc-band-said]').textContent() ?? '';
     const [low, high] = (said.replace(/,/g, '').match(/[\d.]+/g) ?? []).map(Number).map(value => (/kHz/.test(said) ? value * 1000 : value));
     expect(Math.abs(low - 1000), said).toBeLessThan(80);
     expect(Math.abs(high - 3000), said).toBeLessThan(80);
@@ -323,7 +324,7 @@ test('a box dragged on a row\'s spectrogram is the frame: its width is the loop,
     await expect.poll(() => loopText(page)).toMatch(/0:00\.50 – 0:01\.50/);
     expect(await boxDrawn(page), `${rule}: moving a loop end draws no box`).toBeNull();
     await page.mouse.up();
-    expect(await page.locator('#spectrum-listen .spectrum-listen-text').textContent(), `${rule}: moving a loop end keeps the band`).toBe(said);
+    expect(await page.locator('[data-bc-band-said]').textContent(), `${rule}: moving a loop end keeps the band`).toBe(said);
     // The whole height boxed: the loop only, the band stays as it was.
     const top = await at(0.1, 0.995), foot = await at(0.2, 0.005);
     await page.mouse.move(top.x, top.y);
@@ -331,7 +332,7 @@ test('a box dragged on a row\'s spectrogram is the frame: its width is the loop,
     await page.mouse.move(foot.x, foot.y, { steps: 4 });
     await page.mouse.up();
     await expect.poll(() => loopText(page)).toMatch(/0:00\.20 – 0:00\.40/);
-    expect(await page.locator('#spectrum-listen .spectrum-listen-text').textContent()).toBe(said);
+    expect(await page.locator('[data-bc-band-said]').textContent()).toBe(said);
     expect(await stop()).toEqual([]);
 });
 
@@ -365,7 +366,7 @@ test('the toolbar\'s Box zoom armed, the next plain drag on a row zooms into its
     await page.mouse.up();
     await expect.poll(shown, { timeout: 15_000, message: rule }).toEqual([0.5, 1]);
     expect(await loopText(page), `${rule} (a zoom places no frame)`).toBeNull();
-    await expect(page.locator('#spectrum-listen')).toBeHidden();
+    await expect(page.locator('[data-bc-band-said]')).toBeHidden();
     await expect(button, `${rule} (the zoom ends it)`).toHaveAttribute('aria-pressed', 'false');
     await expect(tip).toBeHidden();
     // Armed again, Esc while the drag is held ends it and lets the drag go: nothing zooms.
@@ -391,9 +392,9 @@ test('the toolbar\'s Box zoom armed, the next plain drag on a row zooms into its
     expect(await stop()).toEqual([]);
 });
 
-/** The band the spectrum's header says ▶ plays through, in Hz (low, high). */
+/** The band the bottom bar says ▶ plays through, in Hz (low, high). */
 async function bandSaid(page: Page): Promise<[number, number]> {
-    const said = await page.locator('#spectrum-listen .spectrum-listen-text').textContent() ?? '';
+    const said = await page.locator('[data-bc-band-said]').textContent() ?? '';
     const [low, high] = (said.replace(/,/g, '').match(/[\d.]+/g) ?? []).map(Number).map(value => (/kHz/.test(said) ? value * 1000 : value));
     return [low, high];
 }
@@ -506,13 +507,13 @@ test('the frame on a row is grabbed: a drag inside moves its loop and band toget
     await page.keyboard.press('ArrowDown');
     await expect.poll(async () => (await bandSaid(page))[1], { message: `${rule} (↓ moves the band down)` }).toBeLessThan(high2);
     await expect(handle, 'the handle keeps the focus while its keys move the frame').toBeFocused();
-    // "Whole sound" takes the band away and leaves the loop; "Whole time" the loop.
+    // "Band ×" takes the band away and leaves the loop; "Region ×" the loop.
     await controls.locator('[data-action="listen-band-clear"]').click();
-    await expect(page.locator('#spectrum-listen'), `${rule} (Whole sound)`).toBeHidden();
+    await expect(page.locator('[data-bc-band-said]'), `${rule} (Band ×)`).toBeHidden();
     expect(await loopText(page)).toMatch(/0:01\.00 – 0:01\.58/);
     await expect(controls.locator('[data-action="listen-band-clear"]')).toHaveCount(0);
     await controls.locator('[data-action="loop-clear"]').click();
-    await expect.poll(() => loopText(page), { message: `${rule} (Whole time)` }).toBeNull();
+    await expect.poll(() => loopText(page), { message: `${rule} (Region ×)` }).toBeNull();
     await expect(controls, 'no frame: no controls').toBeHidden();
     // Delete on the handle takes a frame away whole.
     await drag(await at(0.25, 0.25), await at(0.5, 0.75));
@@ -520,7 +521,7 @@ test('the frame on a row is grabbed: a drag inside moves its loop and band toget
     await handle.focus();
     await page.keyboard.press('Delete');
     await expect.poll(() => loopText(page), { message: `${rule} (Delete on the handle)` }).toBeNull();
-    await expect(page.locator('#spectrum-listen')).toBeHidden();
+    await expect(page.locator('[data-bc-band-said]')).toBeHidden();
     expect(await stop()).toEqual([]);
 });
 
@@ -793,7 +794,7 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
     await page.locator('.frame-controls [data-action="listen-band-clear"]').click();
     await page.locator('.frame-controls [data-action="loop-clear"]').press('Enter');
     await expect(page.locator('.frame-controls')).toBeHidden();
-    await expect(page.locator(ROW), `${focusRule} (Whole time)`).toBeFocused();
+    await expect(page.locator(ROW), `${focusRule} (Region ×)`).toBeFocused();
     await dragOn(page, await pointOnLane(page, ROW, 'spectrogram', 0.1, 0.1), await pointOnLane(page, ROW, 'spectrogram', 0.2, 0.3));
     // (The controls follow at the render after the release; focus() does not wait for what is still hidden.)
     await expect(handle).toBeVisible();

@@ -9,7 +9,7 @@ const STR = getStrings('en');
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
 const FIX = 'Fix: src/webview/runtime/bottomControls.ts';
 
-const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, earliest: 0, held: false };
+const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, event: null, bandSaid: null, at: null, earliest: 0, held: false };
 
 function page(start: Partial<BottomControlsState> = {}) {
     const dom = new JSDOM('<!doctype html><body><div id="app"></div><footer id="app-footer"></footer></body>');
@@ -76,7 +76,8 @@ test('the bar shows what the screens say: what plays, the loop, follow, touch pl
     assert.equal(p.$('[data-slot="0"]').getAttribute('aria-pressed'), 'false');
     assert.equal(p.$('[data-slot="1"]').getAttribute('aria-pressed'), 'true', 'the role whose recording plays says so');
     assert.equal(p.$('[data-slot="2"]').classList.contains('is-empty'), true);
-    assert.equal(p.$('[data-slot="2"] .bc-role-name').textContent, 'Compare');
+    assert.equal(p.$('[data-slot="2"] .bc-role-name').textContent, STR.roleBarCompare);
+    assert.deepEqual([0, 1, 2, 3].map(slot => p.$(`[data-slot="${slot}"]`).hidden), [false, false, false, true], `Rule: of the empty compare roles only the first is offered. ${FIX} sync`);
     assert.equal(p.$('[data-slot="2"]').getAttribute('aria-label'), '2 Compare 2');
     assert.match(p.$('[data-slot="2"]').dataset.hint ?? '', /Role 2 \(Compare 2\) is empty/u);
     assert.match(p.$('[data-slot="1"]').dataset.hint ?? '', /Role 1 \(Compare 1\): fan_1500rpm_20260902_080000\.wav/u);
@@ -136,7 +137,7 @@ test('every control of the bar carries a footer hint, and each part that may lea
     const p = page();
     for (const slot of [0, 1, 2, 3]) assert.ok(p.$(`[data-slot="${slot}"]`).dataset.hint, 'a role\'s chip says what a press does');
     const keep = Object.fromEntries([...p.controls.element.querySelectorAll<HTMLElement>('[data-bc]')].map(item => [item.dataset.bc, item.dataset.keep]));
-    assert.deepEqual(keep, { play: undefined, modes: '20', touch: '10', roles: undefined, loop: '15', time: '30' }, `Rule: Play / Stop and the roles never leave the row; the others go to Details the least needed first. ${FIX} bottomControlsHtml (data-keep)`);
+    assert.deepEqual(keep, { play: undefined, at: '30', modes: '20', touch: '10', roles: undefined, region: '50', band: '45' }, `Rule: Play / Stop and the roles never leave the row; the others go to Details the least needed first. ${FIX} bottomControlsHtml (data-keep)`);
 });
 
 test('Esc closes Details; Space and Enter on a focused control of the bar are that control\'s press, not the playback key of the screen behind', () => {
@@ -180,7 +181,8 @@ test('under Details the region and the band are typed as two numbers, set by the
     assert.deepEqual(ends('band').map(field => field.value), ['50.1', '50.4'], `Rule: a field says the band that is set, however narrow. ${FIX} writeStretch`);
     p.set({ region: { from: 1.23456, to: 2 }, band: null });
     assert.deepEqual(ends('region').map(field => field.value), ['1.235', '2']);
-    assert.equal(p.$<HTMLButtonElement>('[data-action="play-band-clear"]').disabled, true);
+    assert.equal(p.$('[data-action="play-band-clear"]').hidden, true, 'nothing set, nothing to take off');
+    assert.equal(p.$('[data-action="play-region-clear"]').hidden, false);
     // Set again as it stands, an end is the one that is set, not its rounding; ends closer together are written finer.
     p.at.acts.length = 0;
     p.$('[data-action="play-region-set"]').click();
@@ -208,6 +210,28 @@ test('under Details the region and the band are typed as two numbers, set by the
     type('band', '-5', '100');
     p.$('[data-action="play-band-set"]').click();
     assert.equal(p.at.acts.length, 1, `${FIX} leastOf`);
+});
+
+test('the bar says beside ▶ whose sound it is, and at its end the region and the band it is heard through; a press on either opens the two numbers (R1)', () => {
+    const p = page({ at: 'fan-09.wav', region: { from: 0.5, to: 1.5 }, band: { from: 2500, to: 4500 }, bandSaid: { text: '2.5–4.5 kHz', making: false } });
+    const rule = 'Rule: what ▶ plays, over which time and through which band is read in the bar, and nowhere else has a ▶ of its own band (docs/display-rules.md R1).';
+    assert.match(p.$('[data-bc="at"]').textContent ?? '', /fan-09\.wav/u, `${rule} ${FIX} sync`);
+    assert.equal(p.$('[data-bc-band-said]').textContent, '2.5–4.5 kHz', `${rule} ${FIX} sync`);
+    assert.equal(p.$('[data-bc-region-said]').textContent, '0:00.50 – 0:01.50', `${rule} The region as set, in seconds, not as far as the tracks have it. ${FIX} sync`);
+    // A trigger's event sounding is heard over its own stretch: named so, with no × (it is no region), and the region again after it.
+    p.set({ event: { from: 2, to: 2.2 } });
+    assert.deepEqual([p.$('[data-bc="region"] .bc-chip-name').textContent, p.$('[data-bc-region-said]').textContent, p.$('[data-bc="region"] .bc-chip-x').hidden], [STR.chipEvent, '0:02.00 – 0:02.20', true], `${rule} ${FIX} sync`);
+    p.set({ event: null });
+    assert.deepEqual([p.$('[data-bc="region"] .bc-chip-name').textContent, p.$('[data-bc-region-said]').textContent, p.$('[data-bc="region"] .bc-chip-x').hidden], [STR.chipRegion, '0:00.50 – 0:01.50', false], `${rule} ${FIX} sync`);
+    const more = p.$<HTMLDetailsElement>('[data-bc-more]');
+    p.$('[data-action="play-band-open"]').click();
+    assert.equal(more.open, true, `${rule} ${FIX} openStretch`);
+    assert.equal(p.window.document.activeElement, p.$('[data-stretch="band"] input'), `${rule} ${FIX} openStretch`);
+    p.at.acts.length = 0;
+    p.$('[data-action="play-band-clear"]').click();
+    assert.deepEqual(p.at.acts, [{ kind: 'stretch', of: 'band', ends: null }]);
+    p.set({ band: null, bandSaid: null, region: null });
+    assert.deepEqual(['region', 'band'].map(of => p.$(`[data-bc="${of}"] .bc-chip-x`).hidden), [true, true], `${rule} ${FIX} sync`);
 });
 
 test('what was typed under Details and not set is gone when it is opened again: it says what is set', () => {

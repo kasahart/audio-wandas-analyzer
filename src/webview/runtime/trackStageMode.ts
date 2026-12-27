@@ -27,7 +27,6 @@ import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLIC
 import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../screens/pictureFrame';
-import { hintAttr } from './hintFooter';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from './pictureSummary';
@@ -163,8 +162,6 @@ export interface TrackStageDeps {
     /** What a drag and a click on a spectrogram do, as on a track's row, and what the hint line says of them. */
     gestures: PictureGestures;
     pictureHint(): string;
-    /** ▶ plays the whole sound again (the band chip beside the headline). */
-    listenWhole?(): void;
     /** 「レシピをまとめて書き出す」: the chain taken out for the table's rows (its choice of rows opens on the table). */
     batch?(): void;
     /**
@@ -241,6 +238,8 @@ export interface TrackStageMode {
     showCompared(filePath: string, line?: string): void;
     /** Plays a line's recording over the comparison's region, as its legend's ▶ does (again stops it); without a line, the recording compared, as Space does. False where there is none to play. */
     play(line?: string): boolean;
+    /** The row play() plays when none is named: the recording compared now, or null. */
+    playTarget(): string | null;
     /** Whether the comparison has a region of its own (playback keeps to it). */
     hasRegion(): boolean;
     /** Opens the mode for a comparison from the entry table, on `stage` (the chain's end without one). */
@@ -335,6 +334,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
         + `</span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`
+        // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts); a press listens there.
+        + `<div class="track-stage-figure-head" data-stage-figure-head hidden><button type="button" class="stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"><span class="compare-value" data-stage-figure-headline></span></button></div>`
         // One place for the row's words, as wide as the controls leave it whatever is written there (the plots never
         // move for a word): the note, and at its end the pointer's readout on the plots below (R7), in this row above
         // them as the cursor spectrum's is in its header.
@@ -349,8 +350,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Where the Figure draws nothing (files on their way, a step that cannot run, a trigger with no event): the reason, in words.
         + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
         // The spectrum overlay and its Δ lane, one Figure (screens/compareOverlay.ts), in place of the two canvases.
-        // The Δ lane's headline, inside the Figure's box: placed over the Δ lane (compareOverlay.ts, on 'placed').
-        + `<div class="track-stage-figure" data-stage-figure hidden><div class="track-stage-figure-head" data-stage-figure-head hidden><button type="button" class="stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"><span class="compare-value" data-stage-figure-headline></span></button><button type="button" class="stage-listen-band" data-action="listen-band-clear"${hintAttr(strings.hintTrackListenBand)} hidden></button></div></div>`
+        + `<div class="track-stage-figure" data-stage-figure hidden></div>`
         // Under a trigger's events, each recording as the trigger takes it: a Figure of its own (screens/triggerLanes.ts),
         // its readout row just above it (R7, R13) and each event's controls over it.
         + `<div class="track-stage-lanes-row" data-stage-lanes-figure-head hidden><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
@@ -382,6 +382,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const overlayScreen = createCompareOverlayScreen({
         document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'), headlineHost: query<HTMLElement>('[data-stage-figure-headline]'),
         headlineButton: { element: query<HTMLElement>('[data-action="stage-delta-listen"]'), listen: strings.hintStageDeltaListen, none: strings.hintStageDeltaNoBand },
+        headlineChanged: () => syncDeltaListen(),
         gestures: deps.gestures,
         zoomAttributes: root, drawnAttribute: stepBar.element, legendElement: query<HTMLElement>('[data-stage-legend]'),
         // Where the pointer is says what it can do there, as on every plot of the comparison.
@@ -507,7 +508,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     /** The band the Δ's headline names (the figure service's), while the headline shows it. */
     const deltaBand = (): { low: number; high: number } | null => {
-        const band = overlayScreen.inspect()?.headlineBand;
+        const band = overlayScreen.headline()?.band;
         return band ? { low: band[0], high: band[1] } : null;
     };
     /** Whether the compared recording plays through the headline's band now: the headline's button is pressed then. */
@@ -538,7 +539,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
         else if (action === 'stage-delta-listen') listenToDelta();
         else if (stack.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'))) return;
-        else if (action === 'listen-band-clear') deps.listenWhole?.();
         else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path); }
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
         else if (action === 'stage-base-scan') { if (state.gateKey) state.baseAllowed.add(state.gateKey); deps.rerender(); }
@@ -1111,9 +1111,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const slotted = others.filter(track => role(track.key) !== undefined).sort((a, b) => (role(a.key) ?? 0) - (role(b.key) ?? 0));
         const compared = !!comparePath && !allowed.includes(comparePath);
         // Sounds have a Δ against one recording only (no median is taken of them).
-        const withDiff = !at.images && !at.apart && !at.events && state.showDiff && compared && allowed.length > 0 && (!at.signals || allowed.length + at.unreadable.length === 1);
+        const canDiff = !at.images && !at.apart && !at.events && compared && allowed.length > 0 && (!at.signals || allowed.length + at.unreadable.length === 1);
+        const withDiff = canDiff && state.showDiff;
+        // (Of two sounds it is one sample's: said only beside their Δ, where it can be seen for what it is.)
+        const said = at.signals ? withDiff : canDiff;
         root.dataset.figure = 'true';
-        query<HTMLElement>('[data-stage-figure-head]').hidden = !withDiff;
+        query<HTMLElement>('[data-stage-figure-head]').hidden = !said;
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
         const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
@@ -1123,6 +1126,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             base: at.images || at.apart ? allowed.filter(path => tracks.some(track => track.key === path)) : at.gated ? [] : [...allowed, ...at.unreadable],
             compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.key)],
             delta: withDiff,
+            deltaSaid: said,
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
             ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
             ...(at.signals ? { signals: true } : {}),
@@ -1255,6 +1259,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             state.compared = slot;
             if (state.on) deps.rerender();
         },
+        playTarget: () => comparedPath(deps.tracks()),
         play(line) {
             const path = line ?? comparedPath(deps.tracks());
             if (!path || !deps.play) return false;

@@ -1,4 +1,3 @@
-import { formatClockTime } from '../../shared/utils/format';
 import { WAVEFORM_HALF_HEIGHT_RATIO } from '../waveform/waveformLayout';
 
 // The zoom and pan steps are figure/zoomSteps.ts's (one rule for the old plots and the Figure).
@@ -48,10 +47,4 @@ export interface RectZoomTarget {
     zoomEnd: number;
     amplitudeMin: number;
     amplitudeMax: number;
-}
-
-export function loopRegionClockText(region: NormalizedRange, span: { startSec: number; spanSec: number }): string {
-    const startSec = span.startSec + region.start * span.spanSec;
-    const endSec = span.startSec + region.end * span.spanSec;
-    return formatClockTime(startSec) + ' – ' + formatClockTime(endSec);
 }

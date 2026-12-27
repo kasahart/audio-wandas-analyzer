@@ -144,10 +144,9 @@ test('the recording picked stays the one chosen in every arrangement: its row, i
     const rows = page.locator('[data-entry-rows] tr.entry-row');
     const [first, second] = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
     // Two recordings with the roles Compare 1 and Compare 2 (each becomes a track); the second is the row picked last.
-    // (A press at the start of the name: the row's own buttons stand at the cell's other end.)
-    await rows.nth(0).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+    await rows.nth(0).locator('.entry-nm').click();
     await page.keyboard.press('1');
-    await rows.nth(2).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+    await rows.nth(2).locator('.entry-nm').click();
     await page.keyboard.press('2');
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toEqual([first, second]);
     await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({

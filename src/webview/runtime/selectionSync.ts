@@ -29,7 +29,6 @@ export class SelectionSync {
     private rootLabelValue: string;
     private listedCountValue: number;
     private hostSelection = new Set<string>();
-    private pendingPlay: string | null = null;
     /** The files of the last request to analyse that the host has not answered for yet (a result, or left out). */
     private awaiting = new Set<string>();
     private requestSeq = 0;
@@ -110,18 +109,5 @@ export class SelectionSync {
             filePaths,
             ...(clearAll ? { clearAll: true as const } : {}),
         };
-    }
-
-    /** A ▶ pressed before `filePath` was analysed: it plays once its track is there. */
-    queuePlay(filePath: string): void {
-        this.pendingPlay = filePath;
-    }
-
-    /** The file waiting to play, once `isReady` says its track is there (and then no longer waiting). */
-    takeReadyPlay(isReady: (filePath: string) => boolean): string | null {
-        const filePath = this.pendingPlay;
-        if (!filePath || !isReady(filePath)) return null;
-        this.pendingPlay = null;
-        return filePath;
     }
 }

@@ -101,8 +101,10 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'play-stop-back',
     'play-region-set',
     'play-region-clear',
+    'play-region-open',
     'play-band-set',
     'play-band-clear',
+    'play-band-open',
     'role-chip',
     'save-recipe',
     'export-png',
@@ -117,7 +119,6 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'entry-tiles-groups',
     'entry-tiles-chain',
     'entry-tiles-range',
-    'entry-tiles-frame',
     'entry-tiles-large-close',
     'entry-tiles-make',
     'entry-tiles-make-stop',
@@ -505,7 +506,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'listen-band',
-        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and by each track\'s ▶), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or a track\'s band chip plays the whole sound again; in Compare a press on the largest Δ headline picks the band that Δ stands in and plays the compared recording through it (again stops)',
+        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and in the bar at the bottom), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or the × of Band in that bar plays the whole sound again; in Compare a press on the largest Δ headline picks the band that Δ stands in and plays the compared recording through it (again stops)',
         entryPoints: ['canvas-gesture', 'results-toolbar', 'track-control'],
         triggers: ['Drag', 'Alt+Drag', 'listen-band-clear', 'stage-delta-listen'],
         regressionLayers: ['node:test', 'ui-smoke'],
@@ -556,7 +557,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         id: 'tiles',
         label: 'Show the folder table\'s recordings as small spectrograms, in the table\'s order and under its filters (only the tiles on screen are drawn), and listen to them one after another without making them tracks (over the time shown; a recording with a role by its chip in the bar at the bottom); a tile double-clicked is seen larger with the base beside it; their time, frequency and colour ranges are set once for all tiles; the pictures are kept on disk, and the rest of them are made by a button that says how many and about how long first, and can be stopped',
         entryPoints: ['selection-toolbar'],
-        triggers: ['arrange-stop', 'entry-tiles-size', 'entry-tiles-groups', 'entry-tiles-chain', 'entry-tiles-range', 'entry-tiles-frame', 'Drag', 'Alt+Drag', 'role-chip', 'entry-tiles-large-close', 'entry-tiles-make', 'entry-tiles-make-stop', '← / →'],
+        triggers: ['arrange-stop', 'entry-tiles-size', 'entry-tiles-groups', 'entry-tiles-chain', 'entry-tiles-range', 'Drag', 'Alt+Drag', 'role-chip', 'entry-tiles-large-close', 'entry-tiles-make', 'entry-tiles-make-stop', '← / →'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
@@ -631,9 +632,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'controls-at-hand',
-        label: 'The bar of controls over the footer, the same in every arrangement that has recordings: Play / Stop (what sounds stops; else the picked row or tile, the track last played, the recording compared, as Space), how it plays in words (Repeat: round the frame\'s loop, and the loop last taken away comes back; Play through: the loop is taken away; Follow: the view keeps the cursor in the middle, F), Touch plays, the roles 0–3 as chips of number and recording (a filled one goes to its recording and, with Touch plays on, plays it: in Tracks and Compare after going to it, among the tiles in place of going; an empty one gives the role to the recording chosen), and Details (stop and go back to the start, Tiles\' play the next one after, and what the bar has no room for); a choice an arrangement does not offer is dimmed and says why when pressed',
+        label: 'The bar of controls over the footer, the same in every arrangement that has recordings: Play / Stop (what sounds stops; else the picked row or tile, the track last played, the recording compared, as Space), how it plays in words (Repeat: round the frame\'s loop, and the loop last taken away comes back; Play through: the loop is taken away; Follow: the view keeps the cursor in the middle, F), Touch plays, the roles 0–3 as chips of number and recording (a filled one goes to its recording and, with Touch plays on, plays it: in Tracks and Compare after going to it, among the tiles in place of going; an empty one gives the role to the recording chosen), what ▶ is of and the region and the band it is heard through (a press opens their two numbers, × takes one off), and Details (stop and go back to the start, Tiles\' play the next one after, and what the bar has no room for); a choice an arrangement does not offer is dimmed and says why when pressed',
         entryPoints: ['results-toolbar', 'keyboard'],
-        triggers: ['play-chosen', 'play-mode', 'role-chip', 'play-stop-back', 'play-region-set', 'play-region-clear', 'play-band-set', 'play-band-clear', 'touch-plays', 'entry-tiles-chain', 'Space', 'F'],
+        triggers: ['play-chosen', 'play-mode', 'role-chip', 'play-stop-back', 'play-region-set', 'play-region-clear', 'play-region-open', 'play-band-set', 'play-band-clear', 'play-band-open', 'touch-plays', 'entry-tiles-chain', 'Space', 'F'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

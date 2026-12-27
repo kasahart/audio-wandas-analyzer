@@ -19,7 +19,9 @@ let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
 const STR = getStrings('en');
 const FIGURE = '[data-stage-figure] canvas[data-figure]';
-type Posted = { type: string; requestId: string; filePaths: string[]; stage?: string; command?: string; payload?: { spec?: { keys: Array<{ key: string; state: string }>; lanes: Array<{ lines: Array<{ id: string; of: { median?: string[] } }> }> } } };
+type Posted = { type: string; requestId: string; filePaths: string[]; stage?: string; command?: string; payload?: { spec?: { keys: Array<{ key: string; state: string }>; lanes: Array<{ id: string; lines: Array<{ id: string; of: { median?: string[] } }> }> } } };
+/** Compare's overlay asked for its picture (the differences below it are a Figure of their own). */
+const isOverlayDraw = (message: Posted): boolean => message.type === 'figure-request' && message.command === 'figure-draw' && !!message.payload?.spec?.lanes.some(lane => lane.id === 'overlay');
 const posted = (page: Page): Promise<Posted[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages);
 const stageScans = async (page: Page): Promise<Posted[]> => (await posted(page)).filter(message => message.type === 'compare-scan' && message.requestId.startsWith('track-stage'));
 const SPECTRUM = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] };
@@ -86,7 +88,7 @@ async function open(page: Page, pictureOf: (filePath: string, other: string) => 
     // Drawn of every answer: the last spec has no key still on its way, and the Figure is not waiting for its picture.
     await expect.poll(async () => {
         await answerAll(page, table, viewOf, done);
-        const spec = (await posted(page)).filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)?.payload?.spec;
+        const spec = (await posted(page)).filter(isOverlayDraw).at(-1)?.payload?.spec;
         const waiting = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean } }).__figureInspect().waiting);
         return !!spec && !waiting && spec.keys.every(entry => entry.state !== 'pending');
     }, { timeout: 30_000 }).toBe(true);
@@ -95,7 +97,7 @@ async function open(page: Page, pictureOf: (filePath: string, other: string) => 
     return { first: firstPath, other: otherPath, asked };
 }
 
-const lastSpec = async (page: Page): Promise<NonNullable<NonNullable<Posted['payload']>['spec']>> => (await posted(page)).filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)!.payload!.spec!;
+const lastSpec = async (page: Page): Promise<NonNullable<NonNullable<Posted['payload']>['spec']>> => (await posted(page)).filter(isOverlayDraw).at(-1)!.payload!.spec!;
 const baseHeading = (page: Page): Promise<string> => page.locator('[data-stage-legend]').innerText();
 
 test('a base group member the table puts on another axis is asked for, declared and counted by the figure service: on another axis at the step it is left out with why', async ({ page }) => {

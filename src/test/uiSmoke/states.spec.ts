@@ -24,7 +24,7 @@ test('a region of 0.50 to 1.50 s and a band of 1500 to 2500 Hz are typed under D
     const rule = 'Rule: what is typed is the app\'s one region and band, as a drag sets them (docs/display-rules.md, 区間は一つ). Fix: comparisonRuntime.ts stretchTyped()';
     await expect(page.locator('#loop-time-display'), rule).toContainText('0:00.50');
     await expect(page.locator('#loop-time-display')).toContainText('0:01.50');
-    await expect(page.locator('.track-listen-band').first(), rule).toContainText('1.5–2.5 kHz');
+    await expect(page.locator('[data-bc-band-said]'), rule).toContainText('1.5–2.5 kHz');
     // Two numbers that are no stretch: said, and nothing changes.
     await ends(page, 'region').nth(1).fill('0.2');
     await page.locator('[data-action="play-region-set"]').click();
@@ -33,7 +33,7 @@ test('a region of 0.50 to 1.50 s and a band of 1500 to 2500 Hz are typed under D
     await page.locator('[data-action="play-region-clear"]').click();
     await page.locator('[data-action="play-band-clear"]').click();
     await expect(page.locator('#loop-time-display')).toBeHidden();
-    await expect(page.locator('.track-listen-band').first()).toBeHidden();
+    await expect(page.locator('[data-bc-band-said]')).toBeHidden();
     await expect(ends(page, 'region').nth(0)).toHaveValue('');
 });
 
