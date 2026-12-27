@@ -33,7 +33,8 @@ const SHARED: Record<string, string> = {
  */
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'shell/rangePopover.ts': { sites: ['element:click', 'element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), its choice buttons (the tiles\' time fit, #962), Apply, Auto and close buttons' },
-    'runtime/comparisonRuntime.ts': { sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click'], why: 'the Python setup button, the folded spectrum header' },
+    'runtime/comparisonRuntime.ts': { sites: ['document.getElementById(\'spectrum-section-header\')?:click'], why: 'the folded spectrum header' },
+    'runtime/tracks/trackRowsBox.ts': { sites: ['btn:click'], why: 'the Python setup button over a row that could not be analysed' },
     'runtime/common/panelEdges.ts': { sites: ['document:dblclick', 'rows:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'], why: 'a panel edge double-clicked to fold it (target.closest of the edge), the waveform/spectrogram split (.track-split) dragged' },
     'runtime/tracks/trackRowEvents.ts': { sites: ['rows:focusin', 'rows:pointerdown'], why: 'a track pressed or focused being the recording chosen (its row is picked in the table; no gesture of a plot is taken)' },
     'runtime/arrange/arrangeTravel.ts': { sites: ['window:pointerdown', '*:wheel'], why: 'the recordings on their way between two arrangements: a press or the wheel ends the motion at once and goes on to what it was meant for, and a press on a button is remembered as what may have changed the arrangement (no plot: the layer takes no input)' },

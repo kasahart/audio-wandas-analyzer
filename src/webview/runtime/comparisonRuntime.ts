@@ -17,6 +17,7 @@ import { createListenedFrame } from './tracks/listenedFrame';
 import { watchTheme } from './common/themeWatch';
 import { createPageLayout } from './common/pageLayout';
 import { createSampleNote } from './common/sampleNote';
+import { createTrackRowsBox } from './tracks/trackRowsBox';
 import { attachPanelEdges } from './common/panelEdges';
 import { attachClosingKeys, attachTrackKeys } from './tracks/pageKeys';
 import { attachTrackRowEvents } from './tracks/trackRowEvents';
@@ -59,11 +60,9 @@ import { type GlobalShortcutAction } from './common/shortcuts';
 import { syncCanvasSize } from './common/canvasSizing';
 import { trackRowFigureId } from './tracks/trackCanvasIds';
 import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
-import { channelLaneHtml, trackNameHtml, trackRowHtml } from './tracks/trackLaneHtml';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotHit, type PlotWindow } from './common/plotInteraction';
 import { attachHoverHints, createHintFooter, createTaskStatus, setHint, attachFocusHint } from './common/hintFooter';
 import { keyRouterFor } from '../shell/keyRouter';
-import { isPythonEnvError } from './common/pythonEnvironmentLabels';
 import { createPlaybackDisplay } from './playback/playbackDisplay';
 import { installLayoutResizeHandling } from './common/layoutResize';
 import { WaveformView } from './tracks/waveformView';
@@ -77,7 +76,7 @@ import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
 import { createFailureHold } from './common/answerStore';
 import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
-import { calibrationRequest, channelMetricSummaryHtml, ensureCalibrationStyles } from './tracks/calibrationDecorations';
+import { calibrationRequest, ensureCalibrationStyles } from './tracks/calibrationDecorations';
 import { laneAmplitudeRange, levelKeyOf } from './common/figureModel';
 import { normalizeRuntimeState, PersistedStateStore } from './common/stateStore';
 import { changesViewSettings, savedViewSettings } from '../../shared/analysis/savedViewSettings';
@@ -925,7 +924,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
     }
-    /** The entry's name for a file, once the entry is made (the first tracks are drawn before it, and named again after: refreshTrackNames). */
+    /** The entry's name for a file, once the entry is made (the first tracks are drawn before it, and named again after: rowsBox.syncNames). */
     let entryTitle: (path: string) => string = () => '';
     /** A track's name as every screen writes it: with its folder where another opened recording has the same name. */
     function titleOf(result: Pick<ComparisonTrackState, 'fileName' | 'filePath'>): string {
@@ -967,23 +966,19 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function trackOwnColor(i: number): string {
         return ownColor(trackRuntimeAt(i).ownColorIndex ?? i);
     }
-    /** The role chips on the track headers follow the slots (set here, on the entry table or on the comparison's legend). */
-    function syncRoleChips() {
-        let roleChanged = false;
-        document.querySelectorAll<HTMLDetailsElement>('.track-header details.role-chip').forEach(function (chip) {
-            const filePath = chip.dataset.filePath ?? '';
-            const role = trackRole(filePath);
-            const face = chip.querySelector<HTMLElement>('.role-chip-face');
-            if (chip.open || !face || (face.dataset.role === String(role?.slot ?? '') && face.textContent === roleChipText(role))) return;
-            if (face.dataset.role !== String(role?.slot ?? '')) roleChanged = true;
-            // The chip's own track (a file opened twice is two tracks, each its own colour).
-            const trackId = chip.closest<HTMLElement>('.track-row')?.dataset.trackId as TrackId | undefined;
-            const index = trackId ? trackStore.protocolIndexForId(trackId) : null;
-            chip.outerHTML = roleChipHtml(filePath, role, index !== null ? trackOwnColor(index) : ownColor(0), STR);
-        });
+    const rowsBox = createTrackRowsBox({
+        document, strings: STR, trackStore, titleOf,
+        roleChip: {
+            html: (filePath, index) => roleChipHtml(filePath, trackRole(filePath), index !== null ? trackOwnColor(index) : ownColor(0), STR),
+            shown(filePath) { const role = trackRole(filePath); return { slot: String(role?.slot ?? ''), text: roleChipText(role) }; },
+        },
         // The cursor spectra are drawn in each track's role colour: repaint them (without asking for slices) when a role changes.
-        if (roleChanged && !spectraHidden) cursorAnswers.repaint();
-    }
+        rolesChanged() { if (!spectraHidden) cursorAnswers.repaint(); },
+        pairReferenceButton: (trackId, channelIndex) => referenceButtonHtml(trackId, channelIndex, STR),
+        audioHtml: trackAudioHtml,
+        emptyText: () => (isSelectionMode ? sources.emptyText() : STR.emptyAllExcluded),
+        choosePython: () => messaging.post({ type: 'select-python-environment' }),
+    });
     const hintFooter = createHintFooter(document);
     const taskStatus = createTaskStatus(document, window, announce);
     const saving = createFileSaving(document, messaging, taskStatus);
@@ -1632,27 +1627,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (newFolder) sources.offer();
         scheduleRender();
     }
-    function buildTrackRowsHtml() {
-        return trackStore.displayOrder.map(function (trackId) {
-            const record = trackStore.require(trackId);
-            return buildTrackRow(record.result, record.protocolIndex);
-        }).join('');
-    }
     function rebuildResultsPane() {
         const stacked = document.getElementById('stacked-wrap');
         if (stacked) {
-            stacked.innerHTML = buildTrackRowsHtml();
+            stacked.innerHTML = rowsBox.html();
         }
         updateVisibility();
-        updateOffsetDisplays();
+        rowsBox.syncOffsets();
         updatePlaybackButtons();
         layout.invalidateCanvasSizes();
     }
     function buildResultsPane(emptyMessage: string) {
         return resultsPaneHtml({
-            tracksHtml: buildTrackRowsHtml(),
+            tracksHtml: rowsBox.html(),
             toolbarHtml: buildToolbar(),
-            audioHtml: buildAudioElements(),
+            audioHtml: rowsBox.audioHtml(),
             emptyMessage,
             samples: samplesOffered,
             axisWidth: AXIS_W,
@@ -1661,16 +1650,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             peakMarks: spectrumPanel.peaksMarked(),
         }, STR);
     }
-    function buildAudioElements() {
-        return trackStore.activeIds().map(function (trackId) {
-            const record = trackStore.require(trackId);
-            const result = record.result;
-            if (!result.audioSource) {
-                return '';
-            }
-            return trackAudioHtml(trackId, record.protocolIndex, result.audioSource);
-        }).join('');
-    }
     function buildToolbar() {
         return toolbarHtml({
             exports: !isSelectionMode,
@@ -1678,80 +1657,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             frequencyScale: figures.frequencyScale(),
         }, STR);
     }
-    function buildChannelLane(result: ComparisonTrackState, trackIndex: number, channelIndex: number) {
-        const trackId = trackIdAtIndex(trackIndex);
-        if (!trackId) {
-            return '';
-        }
-        const channels = channelsForResult(result);
-        return channelLaneHtml({
-            trackId,
-            trackIndex,
-            channelIndex,
-            channelCount: channels.length,
-            channelLabel: channelLabel(result, channelIndex),
-            metricSummaryHtml: channelMetricSummaryHtml(channels[channelIndex], STR.peakLabel),
-            splitHint: STR.hintTrackSplit,
-            splitLabel: STR.trackSplitLabel,
-            referenceButtonHtml: channels.length > 1 ? referenceButtonHtml(trackId, channelIndex, STR) : undefined,
-        });
-    }
-    function buildChannelLanes(result: ComparisonTrackState, i: number) {
-        return channelsForResult(result).map(function (_, channelIndex: number) {
-            return buildChannelLane(result, i, channelIndex);
-        }).join('');
-    }
-    function buildTrackRow(result: ComparisonTrackState, i: number) {
-        const trackId = trackIdAtIndex(i);
-        if (!trackId) {
-            return '';
-        }
-        return trackRowHtml({
-            trackId,
-            trackIndex: i,
-            fileName: titleOf(result),
-            filePath: result.filePath,
-            channelCount: result.channelCount,
-            sampleRateHz: result.sampleRateHz,
-            channels: channelsForResult(result),
-            roleChipHtml: roleChipHtml(result.filePath, trackRole(result.filePath), trackOwnColor(i), STR),
-            playable: !!result.audioSource,
-            lanesHtml: buildChannelLanes(result, i),
-            referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
-            otherNames: otherTrackNames(trackId),
-        }, STR);
-    }
-    /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
-    function otherTrackNames(trackId: TrackId): string[] {
-        return trackStore.displayOrder.filter(other => other !== trackId && !trackStore.require(other).runtime.hidden).map(other => titleOf(trackStore.require(other).result));
-    }
-    /** The other names each header's name element was drawn against (one built with its row has none yet). */
-    const trackNameDrawnFor = new WeakMap<Element, string>();
-    /** Each header's name drawn again against the tracks shown now (a track taken off or hidden may have been what one differed from). */
-    function refreshTrackNames(): void {
-        trackStore.displayOrder.forEach(trackId => {
-            const { protocolIndex, result } = trackStore.require(trackId);
-            const name = document.querySelector('#track-row-' + protocolIndex + ' .track-title-row .track-name');
-            if (!name) return;
-            // Drawn again only when the names it is drawn against changed (this runs on every render).
-            const others = otherTrackNames(trackId), own = titleOf(result), key = [own, ...others].join('\n');
-            if (trackNameDrawnFor.get(name) === key) return;
-            const fresh = document.createElement('div');
-            fresh.innerHTML = trackNameHtml(own, result.filePath, others);
-            const drawn = fresh.firstElementChild;
-            if (!drawn) return;
-            trackNameDrawnFor.set(drawn, key);
-            name.replaceWith(drawn);
-        });
-    }
     // ── Rendering ──
-    /** Each track whose file changed after it was analysed shows its "analyse again" button; the others hide it. */
-    function syncSourceChanged(): void {
-        trackStore.displayOrder.forEach(trackId => {
-            const button = buttonMatching(document, '[data-action="reanalyze-changed"][data-track-id="' + trackId + '"]');
-            if (button) button.hidden = !trackStore.require(trackId).sourceChanged;
-        });
-    }
     function renderAll() {
         pairPanel.sync();
         emitSpectrumZoom();
@@ -1761,10 +1667,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         renderStackedTracks();
         // Back from the comparison: the spectra are drawn from what is held, and the cursor's slices asked for if missing.
         if (spectraHidden && contentType !== 'stage') { spectraHidden = false; refreshSpectrumViews(); cursorAnswers.schedule('interactive'); }
-        syncRoleChips();
-        syncSourceChanged();
+        rowsBox.syncRoleChips();
+        rowsBox.syncSourceChanged();
         updateVisibility();
-        updateOffsetDisplays();
+        rowsBox.syncOffsets();
         emitWaveformZoom();
         markChosenTrack();
         arrangementSeen();
@@ -1814,43 +1720,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             showRowFigures();
             return;
         }
-        trackStore.displayOrder.forEach(function (trackId) {
-            const record = trackStore.require(trackId);
-            const i = record.protocolIndex;
-            const result = record.result;
-            if (record.runtime.hidden) {
-                return;
-            }
-            const existingOverlay = document.getElementById('track-error-overlay-' + i);
-            if (existingOverlay) {
-                existingOverlay.remove();
-            }
-            if (result.error) {
-                const row = document.getElementById('track-row-' + i);
-                if (row) {
-                    const overlay = document.createElement('div');
-                    overlay.id = 'track-error-overlay-' + i;
-                    overlay.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;background:var(--track-bg);z-index:2';
-                    const msg = document.createElement('span');
-                    msg.style.cssText = 'color:#e8637a;font-size:12px;text-align:center;white-space:pre-wrap;word-break:break-all;max-height:3em;overflow:hidden';
-                    msg.textContent = STR.analysisFailed + result.error;
-                    msg.title = result.error;
-                    overlay.appendChild(msg);
-                    if (isPythonEnvError(result.error)) {
-                        const btn = document.createElement('button');
-                        btn.className = 'track-btn';
-                        btn.style.cssText = 'font-size:12px;padding:2px 8px';
-                        btn.textContent = STR.configurePython || 'Configure Python environment';
-                        btn.addEventListener('click', function () {
-                            messaging.post({ type: 'select-python-environment' });
-                        });
-                        overlay.appendChild(btn);
-                    }
-                    row.appendChild(overlay);
-                }
-                return;
-            }
-        });
+        rowsBox.syncErrors();
         showRowFigures();
     }
     /** scheduleCursorRender's pass: the lanes renderStackedTracks would draw, with only their cursor-following layers. */
@@ -1902,39 +1772,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     function updateVisibility() {
         regionInView.keepTimes(false);
-        refreshTrackNames();
-        // まず各行の display を更新する
-        document.querySelectorAll<HTMLElement>('.track-row').forEach(function (row) {
-            const trackId = trackIdFromElement(row);
-            if (trackId) {
-                const isHidden = trackStore.require(trackId).runtime.hidden;
-                row.style.display = isHidden ? 'none' : 'flex';
-            }
-        });
-        // 次に空状態を判定する（削除済み or 全非表示）
-        const emptyState = document.getElementById('empty-state');
-        if (emptyState) {
-            const rows = Array.from(document.querySelectorAll<HTMLElement>('.track-row'));
-            const visibleRows = rows.filter(function (row) {
-                return row.style.display !== 'none';
-            });
-            emptyState.classList.toggle('is-visible', visibleRows.length === 0);
-            const message = emptyState.querySelector('p');
-            const text = isSelectionMode ? sources.emptyText() : STR.emptyAllExcluded;
-            if (message && message.textContent !== text) message.textContent = text;
-        }
-    }
-    function updateOffsetDisplays() {
-        state.results.forEach(function (_, i: number) {
-            const el = document.getElementById('offset-val-' + i);
-            if (!el) {
-                return;
-            }
-            const off = trackRuntimeAt(i).offsetSeconds;
-            el.textContent = (off >= 0 ? '+' : '') + off.toFixed(3) + 's';
-            // A shifted track keeps its offset in sight; at 0 the row is out of the way.
-            el.closest('.track-row')?.classList.toggle('is-shifted', off !== 0);
-        });
+        rowsBox.syncNames();
+        rowsBox.syncShown();
     }
     /** The time offsets set on the tracks (s), by file, none of 0: where the comparison draws, pairs and plays them. */
     function trackOffsets(): ReadonlyMap<string, number> {
@@ -2133,7 +1972,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             useLightRoleColors(light);
             useLightLevelColors(light);
             document.querySelectorAll('.track-header .role-chip-face').forEach(function (face) { face.removeAttribute('data-role'); });
-            syncRoleChips();
+            rowsBox.syncRoleChips();
             trendPanel?.themeChanged();
             arrange.travel?.forget();
             arrange.ahead?.forget();
@@ -2482,7 +2321,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         trackRuntimeAt(idx).offsetSeconds = seconds;
         regionInView.keepTimes(true);
         cursorAnswers.invalidate();
-        updateOffsetDisplays();
+        rowsBox.syncOffsets();
         scheduleRender();
         if (refreshSpectrum) cursorAnswers.schedule('immediate');
     }
@@ -2683,7 +2522,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             playback.clear();
             const audioHost = document.getElementById('audio-host');
             if (audioHost) {
-                replaceTrackAudio(document, audioHost, buildAudioElements(), audioFader);
+                replaceTrackAudio(document, audioHost, rowsBox.audioHtml(), audioFader);
                 attachAudioEvents();
             }
         }
