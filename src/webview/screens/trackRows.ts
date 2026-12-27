@@ -158,7 +158,7 @@ export interface TrackRowsDeps {
     lanes(track: TrackRowsTrack, channel: number, lanes: readonly FigurePlacedLane[]): void;
     drawn(): void;
     /**
-     * The pause after a failed asking, by recording: the answer store's (runtime/answerStore.ts createFailureHold),
+     * The pause after a failed asking, by recording: the answer store's (runtime/common/answerStore.ts createFailureHold),
      * the one rule every failed answer is asked again by. The rows keep no time of their own: whoever makes the hold
      * has the rows shown again once a pause is over, and that showing asks.
      */

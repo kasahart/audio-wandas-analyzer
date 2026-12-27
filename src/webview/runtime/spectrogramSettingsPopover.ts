@@ -1,8 +1,8 @@
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { STFT_OVERLAP_PERCENT_OPTIONS, type SpectrogramDisplaySettings, type SpectrogramSettings, type StftWindow } from '../../shared/analysis/analysisTypes';
 import type { UiStrings } from '../../shared/i18n/strings';
-import { eventTarget } from './domAdapter';
-import { hintAttr, hoverHintAttr } from './hintFooter';
+import { eventTarget } from './common/domAdapter';
+import { hintAttr, hoverHintAttr } from './common/hintFooter';
 import { keyRouterFor } from '../shell/keyRouter';
 
 export type SpectrogramSettingsPopoverStrings = Pick<UiStrings,

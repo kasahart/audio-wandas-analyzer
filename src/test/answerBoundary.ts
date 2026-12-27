@@ -213,7 +213,7 @@ export function findFileKeysWithoutVersion(file: string, source: ts.SourceFile):
  * a host answer, whatever the variable holding it is called.
  */
 export const ANSWER_DECLARATIONS = [
-    'src/webview/runtime/hostMessaging.ts',
+    'src/webview/runtime/common/hostMessaging.ts',
     'src/shared/protocol/backendProtocol.ts',
     'src/shared/protocol/generated/backendProtocolSchema.ts',
     'src/shared/analysis/analysisTypes.ts',

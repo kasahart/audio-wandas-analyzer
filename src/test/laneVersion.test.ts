@@ -14,7 +14,7 @@ const getStringsEn = () => getStrings('en');
 import type { PairSourceRef, SpectrumSliceRequest, TrackDetailRequest } from '../shared/utils/audioTarget';
 import { isRequestPairSpectrumMessage, isRequestTrackDetailMessage } from '../shared/utils/audioTarget';
 import { isOfShownVersion } from '../webview/runtime/lazyResponses';
-import { answerKey, createAnswerStore, FAILED_RETRY_MS } from '../webview/runtime/answerStore';
+import { answerKey, createAnswerStore, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
 import { mock } from 'node:test';

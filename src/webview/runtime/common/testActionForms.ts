@@ -1,4 +1,4 @@
-import type { SpectrogramDisplaySettings } from '../../shared/analysis/analysisTypes';
+import type { SpectrogramDisplaySettings } from '../../../shared/analysis/analysisTypes';
 import type { HeightKind } from './heightResize';
 import type { LoopRegion, TestAction, TrackId } from './types';
 

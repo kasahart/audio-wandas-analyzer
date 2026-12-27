@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LaneViewState } from '../webview/runtime/laneViewState';
-import type { LoopRegion } from '../webview/runtime/types';
+import type { LoopRegion } from '../webview/runtime/common/types';
 
 function setup() {
     const calls: string[] = [];

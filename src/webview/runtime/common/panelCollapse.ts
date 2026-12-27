@@ -1,5 +1,5 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr, setHint } from './hintFooter';
 
 export type CollapsiblePanel = 'sidebar' | 'spectrum';

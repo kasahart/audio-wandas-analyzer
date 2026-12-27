@@ -4,7 +4,7 @@ import type { PairAnswersResult } from '../shared/protocol/backendProtocol';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
 import { isRequestPairSpectrumMessage, type PairSpectrumRequest } from '../shared/utils/audioTarget';
 import { cursorLineId } from '../webview/charts/cursorSpectrum';
-import { isHostInboundMessage } from '../webview/runtime/hostMessaging';
+import { isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
 import { PAIR_PARTS, pairLineId, pairLineOf, pairSpectrum, type PairSpectrumLine } from '../webview/charts/pairSpectrum';
 
 const line = (track: string, channel: number, calibrated = true): PairSpectrumLine => {

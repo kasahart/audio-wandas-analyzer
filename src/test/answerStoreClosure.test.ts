@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test, { mock } from 'node:test';
-import { answerKey, createAnswerSlot, createAnswerStore, createFailureHold, FAILED_RETRY_MS } from '../webview/runtime/answerStore';
+import { answerKey, createAnswerSlot, createAnswerStore, createFailureHold, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 import { createHeaderProbe } from '../webview/runtime/entryHeaders';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
@@ -43,7 +43,7 @@ test('a failure\'s pause is kept by the store, and its owner is told once it is 
     } finally {
         mock.timers.reset();
     }
-    const timers = webviewSources().filter(({ file }) => file !== 'src/webview/runtime/answerStore.ts')
+    const timers = webviewSources().filter(({ file }) => file !== 'src/webview/runtime/common/answerStore.ts')
         .flatMap(({ file, text }) => (/setTimeout\([^)]*FAILED_RETRY_MS|schedule\(FAILED_RETRY_MS/.test(text) ? [file] : []));
     assert.deepEqual(timers, [], 'a retry after FAILED_RETRY_MS is scheduled by the store (its retried option)');
 });

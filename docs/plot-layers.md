@@ -19,8 +19,8 @@ a figure (headers, the entry table, the report) is [plot-contracts.md](plot-cont
 
 | Part | File | Decides | Does not |
 | --- | --- | --- | --- |
-| 1. Answer store | `src/webview/runtime/answerStore.ts`, `answerTypes.ts` | What the host answered, under which key, and whether it is still right: pending, ready, empty, failed, missing. How long a failure stands and when it is asked again. | Decide what a figure draws of an answer. |
-| 2. Figure model | `src/webview/runtime/figureModel.ts` | The words the screens write outside a figure: a heading's count and why a recording was left out (as the figure service counted them), a median's calibration, a CSV column's title, a typed range's ends. | Keep anything between calls, or hold an answer. Decide which recordings a figure counts, its axes or its ranges: those are the figure service's. |
+| 1. Answer store | `src/webview/runtime/common/answerStore.ts`, `answerTypes.ts` | What the host answered, under which key, and whether it is still right: pending, ready, empty, failed, missing. How long a failure stands and when it is asked again. | Decide what a figure draws of an answer. |
+| 2. Figure model | `src/webview/runtime/common/figureModel.ts` | The words the screens write outside a figure: a heading's count and why a recording was left out (as the figure service counted them), a median's calibration, a CSV column's title, a typed range's ends. | Keep anything between calls, or hold an answer. Decide which recordings a figure counts, its axes or its ranges: those are the figure service's. |
 | 3. Figure | `src/webview/figure/`, `python-backend/figures/` | What a picture holds (the service) and how it is drawn, read and zoomed (the Figure). | Hold a value: the Figure draws points and writes the one point the service read. |
 | 4. Drawn points | `python-backend/figures/thinning.py`, `FigureDrawn` in the generated protocol types | Which numbers are points thinned to be drawn: they are made in one file and drawn in one folder. | Reach a readout, a range, a count or a file. |
 

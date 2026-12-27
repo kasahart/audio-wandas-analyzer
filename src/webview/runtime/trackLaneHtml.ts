@@ -1,7 +1,7 @@
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import type { UiStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hintAttr } from './hintFooter';
+import { hintAttr } from './common/hintFooter';
 import { frequencyText } from '../../shared/utils/numberText';
 import { calibrationBadgeHtml, calibrationButtonHtml, channelMetricSummaryHtml, clipBadgeHtml } from './calibrationDecorations';
 import type { ClipBadgeStrings } from './calibrationDecorations';

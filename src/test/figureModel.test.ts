@@ -23,7 +23,7 @@ const NOT_FIGURE_ROWS: Readonly<Record<string, string>> = {
 test('every chart\'s level axis, range and file count row says it is computed in figureModel.ts (docs/plot-layers.md)', () => {
     const rows = ROWS.filter(row => row.value === 'axis' || row.value === 'range' || row.value === 'count');
     assert.ok(rows.length >= 1, String(rows.length));
-    const outside = rows.filter(row => !row.computedIn.some(where => where.startsWith('src/webview/runtime/figureModel.ts:'))).map(row => row.id).sort();
+    const outside = rows.filter(row => !row.computedIn.some(where => where.startsWith('src/webview/runtime/common/figureModel.ts:'))).map(row => row.id).sort();
     const exempt = Object.keys(NOT_FIGURE_ROWS).filter(id => !outside.includes(id));
     assert.deepEqual(outside.filter(id => !NOT_FIGURE_ROWS[id]), [], 'these rows name no figureModel.ts function');
     assert.deepEqual(exempt, [], 'NOT_FIGURE_ROWS lists a row that is gone or now names figureModel.ts: take it off');
@@ -32,7 +32,7 @@ test('every chart\'s level axis, range and file count row says it is computed in
 
 const GUARDED_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     /** Lines or files keyed by level identity. */
-    'identity': ['webview/runtime/figureModel.ts:levelIdentityOf'],
+    'identity': ['webview/runtime/common/figureModel.ts:levelIdentityOf'],
     /** R9's range rules. */
     'range-rule': ['shared/utils/ticks.ts:niceRange', 'shared/utils/ticks.ts:heatmapDbRange'],
 };
@@ -102,7 +102,7 @@ const ALLOWED: Sites = {
     // figureModel.ts itself, looked at too: the rules it defines and wraps, and never a default reference
     // ('default-reference'): a guessed reference here would be every figure's. Its definitions: medianInputOf, the one
     // place a line of several recordings is calibrated only when every one is; levelIdentityOf, and levelKeyOf that wraps it.
-    'webview/runtime/figureModel.ts': { 'every-calibrated': ['medianInputOf.calibrationStatus'], 'identity': ['levelIdentityOf', 'levelKeyOf.identity'] },
+    'webview/runtime/common/figureModel.ts': { 'every-calibrated': ['medianInputOf.calibrationStatus'], 'identity': ['levelIdentityOf', 'levelKeyOf.identity'] },
 };
 
 function each(node: ts.Node, visit: (node: ts.Node) => void): void {
@@ -229,7 +229,7 @@ test('outside figureModel.ts nothing builds an axis name, calls an axis builder,
     for (const rel of new Set([...Object.keys(sites), ...Object.keys(ALLOWED)])) {
         for (const group of new Set([...Object.keys(sites[rel] ?? {}), ...Object.keys(ALLOWED[rel] ?? {})])) {
             const found = sites[rel]?.[group] ?? [], allowed = ALLOWED[rel]?.[group] ?? [];
-            for (const site of found.filter(name => !allowed.includes(name))) problems.push(group === 'unit-edit' ? `src/${rel}: ${site} writes an exponent onto a unit (R4): the unit of a picture's values is sent raised by the backend (stage_view.channel_unit); show view.unit as it is, through figureModel's names.` : `src/${rel}: ${site} does what only the figure layer may (${group}). Take the name, range, identity or count from src/webview/runtime/figureModel.ts (docs/plot-layers.md). If this is not a figure's (say, a definition figureModel.ts wraps), add '${site}' to ALLOWED['${rel}']['${group}'] in src/test/figureModel.test.ts with a comment saying why.`);
+            for (const site of found.filter(name => !allowed.includes(name))) problems.push(group === 'unit-edit' ? `src/${rel}: ${site} writes an exponent onto a unit (R4): the unit of a picture's values is sent raised by the backend (stage_view.channel_unit); show view.unit as it is, through figureModel's names.` : `src/${rel}: ${site} does what only the figure layer may (${group}). Take the name, range, identity or count from src/webview/runtime/common/figureModel.ts (docs/plot-layers.md). If this is not a figure's (say, a definition figureModel.ts wraps), add '${site}' to ALLOWED['${rel}']['${group}'] in src/test/figureModel.test.ts with a comment saying why.`);
             for (const site of allowed.filter(name => !found.includes(name))) problems.push(`src/${rel}: ${site} no longer matches ${group}: take it off ALLOWED in src/test/figureModel.test.ts (the list only shrinks).`);
         }
     }
@@ -272,19 +272,19 @@ test('the structural check fails on each injected bug: every violation of class 
         // Class sweep 3: a CSV column in "dB(A)" (V6), a reference defaulted before anything is read (V9), in the layer too.
         ['shared/i18n/strings.ts', "const columns = { entryColLeq: 'Leq dB(A)' };", 'default-reference'],
         ['webview/runtime/entrySidePlots.ts', "const label = folder.label || 'dBFS';", 'default-reference'],
-        ['webview/runtime/figureModel.ts', "const unit = response?.levelReferenceLabel ?? 'dB';", 'default-reference'],
+        ['webview/runtime/common/figureModel.ts', "const unit = response?.levelReferenceLabel ?? 'dB';", 'default-reference'],
         // V4: a median line calibrated when any one is, outside medianInputOf; V8: empty axes named by the first track.
         ['webview/runtime/trackStageMode.ts', "const calibrated = inputs.every(input => input?.calibrationStatus === 'calibrated');", 'every-calibrated'],
         ['webview/runtime/trackStagePainter.ts', 'const mainNames = stageNames(strings, picture, tracks[0]?.input);', 'first-track-input'],
         // Class sweep 4: a median's calibration by `.some(`, a gain fixed as calibrated, a bare levelUnit after a label,
         // a dBFS assumed for an input nobody gave.
         ['webview/runtime/comparePanes.ts', 'const uncalibrated = sides.some(side => side.uncalibrated);', 'every-calibrated'],
-        ['webview/runtime/figureModel.ts', "const gain = { unit: '1', calibrationStatus: 'calibrated' };", 'every-calibrated'],
+        ['webview/runtime/common/figureModel.ts', "const gain = { unit: '1', calibrationStatus: 'calibrated' };", 'every-calibrated'],
         ['shared/report/analysisReport.ts', 'const text = measurement.levelReferenceLabel || measurement.levelUnit;', 'bare-level-unit'],
         ['webview/runtime/trackStagePainter.ts', 'const reference = input ?? { levelReferenceLabel: uncalibratedUnits(true).level };', 'default-reference'],
         // A power's unit squared in the webview (the axis said Pa², the readout Pa): the backend sends it raised.
         ['webview/runtime/trackStagePainter.ts', "const title = `${name} [${measure === 'power' ? `${base}\u00b2` : base}]`;", 'unit-edit'],
-        ['webview/runtime/figureModel.ts', "const shown = view.unit + '^0.5';", 'unit-edit'],
+        ['webview/runtime/common/figureModel.ts', "const shown = view.unit + '^0.5';", 'unit-edit'],
     ];
     for (const [rel, code, pattern] of injected) {
         const before = fileSites(rel, files.get(rel) ?? '')[rel]?.[pattern] ?? [];
@@ -306,7 +306,7 @@ test('every place that groups lines onto a level axis, range or colour scale goe
     const problems: string[] = [];
     let builders = 0;
     for (const { rel, source } of sources()) {
-        if (rel !== 'webview/runtime/figureModel.ts' && keyedByLabel.test(source)) problems.push(`${rel}: keys levels by a label or unit (${keyedByLabel.exec(source)?.[0]})`);
+        if (rel !== 'webview/runtime/common/figureModel.ts' && keyedByLabel.test(source)) problems.push(`${rel}: keys levels by a label or unit (${keyedByLabel.exec(source)?.[0]})`);
         if (buildsSecondary.test(source) || rangesPerGroup.test(source)) {
             builders++;
             if (!grouped.test(source)) problems.push(`${rel}: builds a level axis per group without figureModel`);
@@ -335,7 +335,7 @@ function moduleSpecifiers(rel: string, text: string): string[] {
 const outsideFigureModelImports = (specifiers: readonly string[]): string[] => specifiers.filter(specifier => !FIGURE_MODEL_IMPORTS.test(specifier));
 
 test('figureModel.ts imports no module of runtime/: the screens use the figure model, never the other way (docs/plot-layers.md part 2, issue #774)', () => {
-    const rel = 'src/webview/runtime/figureModel.ts';
+    const rel = 'src/webview/runtime/common/figureModel.ts';
     const specifiers = moduleSpecifiers(rel, readFileSync(path.join(__dirname, '..', '..', rel), 'utf8'));
     assert.ok(specifiers.length > 0, 'no import found: the check reads the wrong file');
     const outside = outsideFigureModelImports(specifiers);

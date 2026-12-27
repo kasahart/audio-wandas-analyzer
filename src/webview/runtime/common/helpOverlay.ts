@@ -2,11 +2,11 @@
  * "?" / F1 or the footer's "? Help": the app's flow in three lines, then the keys of every view, the one on show first,
  * and what the screens' symbols and colours mean. It is modal: while it is open it takes every key (Tab moves within it), and ?, F1, Esc or a click outside closes it.
  */
-import type { UiStrings } from '../../shared/i18n/strings';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { eventTarget } from './domAdapter';
 import { setHint } from './hintFooter';
-import { isTextEntryTarget, keyRouterFor } from '../shell/keyRouter';
+import { isTextEntryTarget, keyRouterFor } from '../../shell/keyRouter';
 import { HELP_SECTIONS, type HelpView, type KeyRow } from './shortcuts';
 
 export interface Help {

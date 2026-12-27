@@ -7,7 +7,7 @@ import { fileOfKey, INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId
 import { isRecipeChain } from '../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import type { DatasetScreenView } from './entryTableHtml';
-import { restoredSlots, type Slots } from './entrySlots';
+import { restoredSlots, type Slots } from './common/entrySlots';
 
 export const SESSION_VERSION = 1;
 

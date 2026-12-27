@@ -1,6 +1,6 @@
-import { isTextEntryTarget, type KeyRouter } from '../shell/keyRouter';
+import { isTextEntryTarget, type KeyRouter } from '../../shell/keyRouter';
 import { zoomKeyAction } from './shortcuts';
-import { SWIPE_PAUSE_MS } from '../figure/zoomSteps';
+import { SWIPE_PAUSE_MS } from '../../figure/zoomSteps';
 
 export interface TrackPointerHandlers {
     resetZoom(): void;

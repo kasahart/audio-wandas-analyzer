@@ -1,7 +1,7 @@
 import { FADE_SECONDS, type AudioFader } from './audioFade';
 import { endMargin, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime, trackTimeFromGlobalNorm, type TrackTimeMapping } from './playback';
 import { attachTrackAudioListeners } from './trackAudioEvents';
-import type { LoopRegion, TrackId } from './types';
+import type { LoopRegion, TrackId } from './common/types';
 
 // Queuing the end fade further ahead would let a media stall silence the track before it reaches the end.
 const END_FADE_LOOKAHEAD_SECONDS = 0.25;

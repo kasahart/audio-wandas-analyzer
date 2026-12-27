@@ -6,9 +6,9 @@
 import type { ComparePublication, CompareScanMessage } from '../../shared/analysis/entryScan';
 import type { ScanResult, StageView } from '../../shared/protocol/backendProtocol';
 import { recipeKey } from '../../shared/recipe/recipeSteps';
-import { answerKey, createAnswerStore, createLatestAnswers, pictureIdentity, type AnswerKey } from './answerStore';
-import type { Answer, AnswerIdentity } from './answerTypes';
-import { HostRequests } from './hostRequests';
+import { answerKey, createAnswerStore, createLatestAnswers, pictureIdentity, type AnswerKey } from './common/answerStore';
+import type { Answer, AnswerIdentity } from './common/answerTypes';
+import { HostRequests } from './common/hostRequests';
 
 export interface StageSpec {
     key: string;

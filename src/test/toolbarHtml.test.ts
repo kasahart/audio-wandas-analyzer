@@ -5,13 +5,13 @@ import { getStrings } from '../shared/i18n/strings';
 import { escapeHtml } from '../shared/utils/webviewEscaping';
 import { resultsPaneHtml } from '../webview/runtime/resultsPaneHtml';
 import { JSDOM } from 'jsdom';
-import { TOOLBAR_ONE_LINE_FROM_PX, TOOLBAR_TWO_LINES_FROM_PX, toolbarHtml, toolbarLines, type ToolbarSpec } from '../webview/runtime/toolbarHtml';
+import { TOOLBAR_ONE_LINE_FROM_PX, TOOLBAR_TWO_LINES_FROM_PX, toolbarHtml, toolbarLines, type ToolbarSpec } from '../webview/runtime/common/toolbarHtml';
 
 const strings = getStrings('en');
 const spec: ToolbarSpec = {};
 
 const RULE = 'Rule: the Tracks\' and Compare\'s toolbar is one row of the conditions that apply to the arrangement on screen; the rest is in its one "…" menu, never out of reach (docs/display-rules.md R13).';
-const FIX = 'Fix: toolbarHtml in src/webview/runtime/toolbarHtml.ts';
+const FIX = 'Fix: toolbarHtml in src/webview/runtime/common/toolbarHtml.ts';
 
 function rowOf(language: 'en' | 'ja' = 'en', given: ToolbarSpec = spec) {
     const dom = new JSDOM(`<div id="toolbar">${toolbarHtml(given, getStrings(language))}</div>`);
@@ -119,7 +119,7 @@ test('the toolbar\'s Box zoom arms a drag on the tracks; the playback parts are 
         assert.ok(html.includes('data-action="zoom-drag"') && html.includes('>' + escapeHtml(words.btnZoomDrag) + '</button>'), 'the box zoom of the tracks is a button of the toolbar');
         assert.ok(!html.includes('listen-pick'), 'the mode it replaced is gone');
         for (const gone of ['data-action="touch-plays"', 'data-action="toggle-follow-cursor"', 'id="playback-display"', 'id="loop-time-display"', 'id="loop-badge"']) {
-            assert.ok(!html.includes(gone), `Rule: a control is shown once: play, the loop, follow and "touch plays" are in the bar at the bottom (${gone}). Fix: toolbarHtml in src/webview/runtime/toolbarHtml.ts; the bar is src/webview/runtime/bottomControls.ts.`);
+            assert.ok(!html.includes(gone), `Rule: a control is shown once: play, the loop, follow and "touch plays" are in the bar at the bottom (${gone}). Fix: toolbarHtml in src/webview/runtime/common/toolbarHtml.ts; the bar is src/webview/runtime/common/bottomControls.ts.`);
         }
     }
 });

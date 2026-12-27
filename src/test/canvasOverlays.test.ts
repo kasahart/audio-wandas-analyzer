@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { useLightLevelColors } from '../webview/shell/levelColours';
-import { analysisWindowWeight, CURSOR_LINE_STYLE, drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, waveformCursorLineStyle } from '../webview/runtime/canvasOverlays';
+import { analysisWindowWeight, CURSOR_LINE_STYLE, drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, waveformCursorLineStyle } from '../webview/runtime/common/canvasOverlays';
 
 function recordingContext() {
     const calls: Array<[string, unknown[]]> = [];
@@ -37,7 +37,7 @@ test('the waveform cursor takes the theme text colour and falls back to white wi
 });
 
 test('the cursor over a spectrogram is the theme\'s ink on a halo, and the loop\'s outside is darkened on the dark palette and faded on the light one (R5)', () => {
-    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の上の線は縁取りで読める). Fix: src/webview/runtime/canvasOverlays.ts levelCursorLineStyle / levelLoopOutside.';
+    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の上の線は縁取りで読める). Fix: src/webview/runtime/common/canvasOverlays.ts levelCursorLineStyle / levelLoopOutside.';
     try {
         const seen = [false, true].map(light => {
             useLightLevelColors(light);
@@ -59,7 +59,7 @@ test('the cursor over a spectrogram is the theme\'s ink on a halo, and the loop\
 });
 
 test('the frame over a spectrogram is outlined in the theme\'s ink on its halo; a frame with no width or height draws nothing (R5)', () => {
-    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の上の線は縁取りで読める). Fix: src/webview/runtime/canvasOverlays.ts paintFrameOutline.';
+    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の上の線は縁取りで読める). Fix: src/webview/runtime/common/canvasOverlays.ts paintFrameOutline.';
     try {
         for (const light of [false, true]) {
             useLightLevelColors(light);
@@ -76,7 +76,7 @@ test('the frame over a spectrogram is outlined in the theme\'s ink on its halo; 
 });
 
 test('the frame over a spectrogram is one box: all outside it is dimmed, nothing is tinted, and its corners say what it spans where that fits (R17)', () => {
-    const fix = 'Rule: docs/display-rules.md R17 (鳴る所は 1 つの枠). Fix: src/webview/runtime/canvasOverlays.ts paintListened.';
+    const fix = 'Rule: docs/display-rules.md R17 (鳴る所は 1 つの枠). Fix: src/webview/runtime/common/canvasOverlays.ts paintListened.';
     const box = { left: 50, right: 150, top: 10, bottom: 60 }, words = { time: '1–2 s', band: '1–2 kHz' };
     const drawn = (size: typeof box): { dimmed: unknown[][]; said: unknown[] } => {
         const { ctx, calls } = recordingContext();

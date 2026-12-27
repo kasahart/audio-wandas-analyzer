@@ -6,7 +6,7 @@
  * is settled, for an owner that keeps what such a request brought (the step pictures, cached per spec).
  */
 
-import { pageRequestId } from '../answers/requestIds';
+import { pageRequestId } from '../../answers/requestIds';
 
 export interface HostRequest<Meta> {
     readonly requestId: string;

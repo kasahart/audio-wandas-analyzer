@@ -1,6 +1,6 @@
 /**
  * The keys of a figure spec (図の宣言) with the state and version answers/ gives each (figure-design.md 第 6 節
- * 「描き直しの決まり」 1): the state is the answer store's freshness (runtime/answerStore.ts: an answer is pending,
+ * 「描き直しの決まり」 1): the state is the answer store's freshness (runtime/common/answerStore.ts: an answer is pending,
  * ready, empty, failed, missing, or stale), said in the figure service's words. Layer 2 decides from these what is
  * shown and counted (計算ア); answers/ decides nothing of it.
  */

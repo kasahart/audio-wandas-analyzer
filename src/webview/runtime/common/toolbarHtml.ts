@@ -1,6 +1,6 @@
-import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
-import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 
 export interface ToolbarSpec {

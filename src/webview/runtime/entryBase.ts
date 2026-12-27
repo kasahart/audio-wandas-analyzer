@@ -7,8 +7,8 @@
  */
 import type { UiStrings } from '../../shared/i18n/strings';
 import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } from '../../shared/dataset/datasetTable';
-import { comparedKeys, roleKey } from './entrySlots';
-import { setCountText, setExclusionText, type FigureSet } from './figureModel';
+import { comparedKeys, roleKey } from './common/entrySlots';
+import { setCountText, setExclusionText, type FigureSet } from './common/figureModel';
 import type { BaseDefinition } from './common/reportRow';
 
 /** A channel row of a recording of several channels is compared as that channel; otherwise the channels together. */

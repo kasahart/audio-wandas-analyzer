@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { countedSet, setCountText, setExclusionText } from '../webview/runtime/figureModel';
+import { countedSet, setCountText, setExclusionText } from '../webview/runtime/common/figureModel';
 
 const STR = getStrings('en');
 const root = path.resolve(__dirname, '..', '..', 'src');
@@ -50,7 +50,7 @@ function sources(dir: string): string[] {
 
 /** Each problem of one source: a builder called outside its places, or a bypass of the set. */
 function figureSetProblems(name: string, text: string): string[] {
-    if (name === 'webview/runtime/figureModel.ts' || name === 'webview/runtime/answerStore.ts') return [];
+    if (name === 'webview/runtime/common/figureModel.ts' || name === 'webview/runtime/common/answerStore.ts') return [];
     const problems: string[] = [];
     for (const [builder, { pattern, places }] of Object.entries(BUILDERS)) {
         if (!places.includes(name) && (text.match(pattern) ?? []).length) problems.push(`${name}: ${builder} outside ${places.join(', ')}`);
@@ -119,7 +119,7 @@ test('the heading\'s n and left-out reasons accept only a FigureSet', () => {
 // ── The sweep's items as behaviour ───────────────────────────────────────────────────────────────────────────────
 
 test('figureModel never makes an answer identity with an empty version or recipe: an identity is the answer store\'s (class sweep 4, B2)', () => {
-    const source = readFileSync(path.join(root, 'webview/runtime/figureModel.ts'), 'utf8');
+    const source = readFileSync(path.join(root, 'webview/runtime/common/figureModel.ts'), 'utf8');
     const made = /\bfileVersion:\s*(['"`])\1|\brecipeKey:\s*(['"`])\2/u;
     assert.ok(!made.test(source), 'an AnswerIdentity with an empty version or recipe is built in figureModel.ts');
     // The check fails on the identity sweep 4 took out.
@@ -132,7 +132,7 @@ test('a group\'s median still waiting for some of its recordings is not counted 
         const waiting = countedSet(['a', 'b'], [{ path: 'c', reason: 'pending' }, { path: 'd', reason: 'pending' }, { path: 'e', reason: 'failed' }]);
         const text = setCountText(waiting, strings);
         const median = strings.entryBaseMedian.replace('{count}', '2');
-        assert.ok(!text.includes(median), `Rule: a heading counts the picture on show (R4): no median is drawn while recordings are computed. Fix: src/webview/runtime/figureModel.ts setCountText (${language}: ${text})`);
+        assert.ok(!text.includes(median), `Rule: a heading counts the picture on show (R4): no median is drawn while recordings are computed. Fix: src/webview/runtime/common/figureModel.ts setCountText (${language}: ${text})`);
         assert.ok(text.startsWith(strings.entryBaseMedianWaiting.replace('{done}', '2').replace('{total}', '4')), text);
         assert.ok(text.includes(strings.dsBaseFailed.replace('{n}', '1')), 'the failed one is still said');
         assert.ok(!text.includes(strings.dsBasePending.replace('{n}', '2')), 'the computed count is said once');

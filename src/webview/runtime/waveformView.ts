@@ -9,7 +9,7 @@ import {
     zoomRangeAroundPivot,
     type NormalizedRange,
     type RectZoomTarget,
-} from './waveformInteraction';
+} from './common/waveformInteraction';
 import { WAVEFORM_HALF_HEIGHT_RATIO } from '../waveform/waveformLayout';
 
 // The unzoomed lane keeps ±1 (the channel peak) inside a margin, so its edges sit slightly beyond ±1.

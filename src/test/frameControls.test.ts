@@ -1,11 +1,11 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { FRAME_CONTROLS_GAP, frameControlsHtml, frameControlsPlace } from '../webview/runtime/frameControls';
+import { FRAME_CONTROLS_GAP, frameControlsHtml, frameControlsPlace } from '../webview/runtime/common/frameControls';
 
 const LANE = { left: 60, top: 70, width: 1000, height: 200 };
 const SIZE = { width: 180, height: 20 };
-const RULE = 'Rule: the frame\'s controls stand beside the frame, off its inside and its edges (docs/display-rules.md R17). Fix: frameControlsPlace in src/webview/runtime/frameControls.ts.';
+const RULE = 'Rule: the frame\'s controls stand beside the frame, off its inside and its edges (docs/display-rules.md R17). Fix: frameControlsPlace in src/webview/runtime/common/frameControls.ts.';
 
 test('the frame\'s controls go over its top, right-aligned to it; with no room there under its foot, then beside it, then on the waveform over it, and inside it only as the last resort (R17)', () => {
     // Room over the top.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HostRequests, nextRequestId } from '../webview/runtime/hostRequests';
+import { HostRequests, nextRequestId } from '../webview/runtime/common/hostRequests';
 
 test('a new request supersedes its slot: the old answer is stale for the slot but still known until settled', () => {
     const requests = new HostRequests<{ cursor: number }>();

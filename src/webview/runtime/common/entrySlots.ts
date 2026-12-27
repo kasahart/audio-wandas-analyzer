@@ -2,8 +2,8 @@
  * The entry table's slots 0–3 as row keys (a file, or file#chN for one channel of it): slot 0 is the base (null:
  * a group's median), slots 1–3 the rows compared. A file's role is read compared slots first, then the base.
  */
-import { fileOfKey, rowKey } from '../../shared/dataset/datasetTable';
-import { ownColor, ROLE_COLORS } from '../../shared/gui/roleColors';
+import { fileOfKey, rowKey } from '../../../shared/dataset/datasetTable';
+import { ownColor, ROLE_COLORS } from '../../../shared/gui/roleColors';
 
 export type Slots = (string | null)[];
 

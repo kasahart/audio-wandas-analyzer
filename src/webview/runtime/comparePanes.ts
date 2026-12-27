@@ -8,7 +8,7 @@ import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { uncalibratedUnits } from '../../shared/utils/format';
 import { noNegativeZero, withMinus } from '../../shared/utils/numberText';
-import { levelKeyOf, medianInputOf, type LevelInput } from './figureModel';
+import { levelKeyOf, medianInputOf, type LevelInput } from './common/figureModel';
 
 const level = (value: number): string => noNegativeZero(withMinus(value.toFixed(1)));
 
@@ -47,7 +47,7 @@ export function legendHtml(items: readonly LegendItem[], strings: Pick<UiStrings
 }
 
 /** The plot's left edge: room for the tick numbers and the level axis' name written up the side. */
-export { PANE_LEFT } from './paneLayout';
+export { PANE_LEFT } from './common/paneLayout';
 
 /** Uncalibrated levels as wandas names them: relative to full scale (audio), or to 1 input unit (a CSV, which has none). */
 export function uncalibratedLevelInput(fullScale: boolean): LevelInput {

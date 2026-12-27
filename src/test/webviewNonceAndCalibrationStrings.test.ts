@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createNonce } from '../webview/panels/nonce';
 import { renderComparisonDocument } from '../webview/panels/comparisonDocument';
-import type { ComparisonState } from '../webview/runtime/types';
+import type { ComparisonState } from '../webview/runtime/common/types';
 import { DEFAULT_SPECTROGRAM_SETTINGS } from '../shared/analysis/analysisTypes';
 import { calibrationButtonHtml } from '../webview/runtime/calibrationDecorations';
 import { getStrings } from '../shared/i18n/strings';

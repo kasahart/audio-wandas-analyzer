@@ -16,7 +16,7 @@ import { ANSWER_DECLARATIONS, answerProgram, findAnswerWrites, findFileKeysWitho
 import { FILELESS_KEYS, LATEST_ANSWERS, NOT_ANSWER_WRITES, NOT_ANSWERS, SCHEDULING_OWNERS, SCHEDULING_OWNERS_CEILING, UNMIGRATED_CEILING, type Listed } from './answerBoundaryAllowlist';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const STORE = new Set(['src/webview/runtime/answerStore.ts', 'src/webview/runtime/answerTypes.ts']);
+const STORE = new Set(['src/webview/runtime/common/answerStore.ts', 'src/webview/runtime/common/answerTypes.ts']);
 
 function webviewSources(): string[] {
     const found: string[] = [];
@@ -144,7 +144,7 @@ test('no answer source schedules with a timer of its own: when a failed answer i
     assert.ok(owners <= SCHEDULING_OWNERS_CEILING, `Rule: SCHEDULING_OWNERS only shrinks (docs/plot-layers.md, the answer store). ${owners} answer sources keep timers, more than the ${SCHEDULING_OWNERS_CEILING} allowed. Fix: take the new entry off SCHEDULING_OWNERS and wait through the store (whenFailureEnds for a failure, whenSettled for a pending answer), or move the timer out of the answer source.`);
     assert.equal(SCHEDULING_OWNERS_CEILING, owners, `Rule: SCHEDULING_OWNERS only shrinks, and its ceiling follows it down (docs/plot-layers.md, the answer store). It is down to ${owners}. Fix: lower SCHEDULING_OWNERS_CEILING in src/test/answerBoundaryAllowlist.ts to ${owners}.`);
     // The region peaks are an answer source: the rule holds them.
-    for (const file of ['src/webview/runtime/regionPeak.ts']) {
+    for (const file of ['src/webview/runtime/common/regionPeak.ts']) {
         const source = checked.getSourceFile(path.join(repoRoot, file));
         assert.ok(source && isAnswerSource(source, checked.getTypeChecker()), `${file} is an answer source`);
     }

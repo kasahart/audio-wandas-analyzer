@@ -3,9 +3,9 @@
  * the backend's, of every sample ('request-region-peak', AnalysisService.region_peak; figure-design.md 第 1 節: a
  * first-layer answer). Asked once and kept; nothing is computed of it here.
  */
-import type { RegionPeakRequest } from '../../shared/utils/audioTarget';
+import type { RegionPeakRequest } from '../../../shared/utils/audioTarget';
 import { answerKey, createAnswerStore } from './answerStore';
-import { pageRequestId } from '../answers/requestIds';
+import { pageRequestId } from '../../answers/requestIds';
 
 /** A track as a read names it: its file, and the version and calibration it was analysed under. */
 export interface PeakTrack {

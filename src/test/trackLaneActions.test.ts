@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { attachTrackLaneActions, type TrackLaneAction, type TrackLaneContext, type TrackLaneHandlers } from '../webview/runtime/trackLaneActions';
-import type { TrackId } from '../webview/runtime/types';
+import type { TrackId } from '../webview/runtime/common/types';
 
 function setup() {
     const dom = new JSDOM(`<!doctype html><body><div id="wrap">

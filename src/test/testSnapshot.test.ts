@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { domSnapshotBase, latestSpectrogramSnapshot, visibleFileRange } from '../webview/runtime/testSnapshot';
+import { domSnapshotBase, latestSpectrogramSnapshot, visibleFileRange } from '../webview/runtime/common/testSnapshot';
 
 function spectrogram(overrides: Partial<{ windowSize: number; hopSize: number }> = {}): { windowSize: number; hopSize: number } {
     return { windowSize: 2048, hopSize: 512, ...overrides };

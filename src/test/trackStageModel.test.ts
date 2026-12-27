@@ -5,8 +5,8 @@ import test from 'node:test';
 import { recipeChain, recipeSteps, withBypass, withParam } from '../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { INPUT_STAGE, runnableRecipe } from '../webview/runtime/stepBarModel';
-import { FULL_PLOT_WINDOW } from '../webview/runtime/plotInteraction';
-import { pictureSummary } from '../webview/runtime/pictureSummary';
+import { FULL_PLOT_WINDOW } from '../webview/runtime/common/plotInteraction';
+import { pictureSummary } from '../webview/runtime/common/pictureSummary';
 import type { FigureInspection } from '../webview/figure/index';
 import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel } from '../webview/runtime/trackStageModel';
 

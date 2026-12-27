@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HostMessenger, isHostInboundMessage } from '../webview/runtime/hostMessaging';
+import { HostMessenger, isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
 import {
     createTrackTimeMapping,
     globalNormFromTrackTime,
     trackTimeFromGlobalNorm,
 } from '../webview/runtime/playback';
-import { parseBoundedInteger, positionPopover } from '../webview/runtime/settingsPopover';
-import { PersistedStateStore, sanitizePersistedState } from '../webview/runtime/stateStore';
-import type { PersistedWebviewState, RuntimeWindow, WebviewHostApi } from '../webview/runtime/types';
+import { parseBoundedInteger, positionPopover } from '../webview/runtime/common/settingsPopover';
+import { PersistedStateStore, sanitizePersistedState } from '../webview/runtime/common/stateStore';
+import type { PersistedWebviewState, RuntimeWindow, WebviewHostApi } from '../webview/runtime/common/types';
 
 test('playback mapping converts between track time and the global timeline', () => {
     const mapping = createTrackTimeMapping(4, 2, { startSeconds: -2, spanSeconds: 8 });

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { bottomControlsHtml, createBottomControls, roleName, roleNameParts, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/bottomControls';
+import { bottomControlsHtml, createBottomControls, roleName, roleNameParts, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/common/bottomControls';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 
 const STR = getStrings('en');
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
-const FIX = 'Fix: src/webview/runtime/bottomControls.ts';
+const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts';
 
 const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, event: null, bandSaid: null, at: null, earliest: 0, held: false };
 

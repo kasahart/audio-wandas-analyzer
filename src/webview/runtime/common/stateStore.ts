@@ -1,6 +1,6 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import type { SpectrogramSettings } from '../../shared/analysis/analysisTypes';
-import { savedViewSettings, type ViewSettings } from '../../shared/analysis/savedViewSettings';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import type { SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
+import { savedViewSettings, type ViewSettings } from '../../../shared/analysis/savedViewSettings';
 import type {
     ComparisonState,
     ComparisonTrackState,

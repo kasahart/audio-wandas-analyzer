@@ -1,4 +1,4 @@
-import type { SpectrogramDisplaySettings } from '../../shared/analysis/analysisTypes';
+import type { SpectrogramDisplaySettings } from '../../../shared/analysis/analysisTypes';
 import { visibleFileRange } from './testSnapshot';
 import type { ComparisonTrackState, TimelineSpan, TrackId } from './types';
 import { trackTimelinePlacement } from './waveformCoverage';

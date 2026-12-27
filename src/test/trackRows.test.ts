@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FigureDrawPayload } from '../shared/protocol/generated/backendProtocolSchema';
 import { createTrackRows, type TrackRowsDeps, type TrackRowsReply, type TrackRowsRequest, type TrackRowsTrack } from '../webview/screens/trackRows';
-import { createFailureHold, FAILED_RETRY_MS } from '../webview/runtime/answerStore';
+import { createFailureHold, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 import { sharedTimeOf } from '../webview/screens/trackRowsScreen';
 import { trackRow } from '../webview/charts/trackRow';
 import { figurePage, rowPicture, WORDS } from './helpers/figureStandIn';

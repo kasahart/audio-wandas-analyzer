@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { AudioFader } from '../webview/runtime/audioFade';
 import { createTrackTimeMapping } from '../webview/runtime/playback';
 import { PlaybackController, clipTimeMapping, type PlaybackChange, type PlaybackClip, type PlaybackControllerDeps } from '../webview/runtime/playbackController';
-import type { LoopRegion, TrackId } from '../webview/runtime/types';
+import type { LoopRegion, TrackId } from '../webview/runtime/common/types';
 
 class FakeAudio {
     paused = true;

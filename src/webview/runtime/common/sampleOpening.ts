@@ -1,4 +1,4 @@
-import type { SampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
+import type { SampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 
 /**
  * A sample set the user just opened shows what it was made to show (samples/sampleSet.ts SampleOpening): its tracks,

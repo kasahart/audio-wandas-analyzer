@@ -1,4 +1,4 @@
-import { eventTarget } from './domAdapter';
+import { eventTarget } from './common/domAdapter';
 
 export interface OffsetEditorLabels {
     placeholder: string;

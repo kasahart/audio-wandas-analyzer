@@ -26,7 +26,7 @@ import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHt
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext, type StepMenuState } from './stepMenu';
 import { presetOf, presetRecipe, RECIPE_PRESETS, type RecipePreset } from '../../shared/recipe/recipePresets';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './hintFooter';
+import { titledHintAttr as hintAttr } from './common/hintFooter';
 import type { StepBarStrings } from './stepBarModel';
 import { exclusionsLapse, withoutExclusions } from '../../shared/recipe/eventExclusion';
 

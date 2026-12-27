@@ -2,7 +2,7 @@
  * The entry table's reading of the files' headers (their channels, lengths and sample rates; no audio decoded), and
  * what reading a set of recordings costs by those lengths.
  */
-import { createFailureHold, createLatestAnswers } from './answerStore';
+import { createFailureHold, createLatestAnswers } from './common/answerStore';
 import type { EntryProbeMessage, EntryProbePublication } from '../../shared/analysis/entryScan';
 
 /**

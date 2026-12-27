@@ -9,8 +9,8 @@ import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog
 import { withChannel } from '../../shared/recipe/channelSelection';
 import { INPUT_STAGE, recipeWithout } from './stepBarModel';
 import type { StageSpec } from './stageSource';
-import { FULL_PLOT_WINDOW, type PlotWindow } from './plotInteraction';
-import type { NormalizedRange } from './waveformInteraction';
+import { FULL_PLOT_WINDOW, type PlotWindow } from './common/plotInteraction';
+import type { NormalizedRange } from './common/waveformInteraction';
 import { regionKey } from './compareBasics';
 
 /** The Recipe the entry table scans with, the one its scans run (the steps that cannot run left out), and the failures. */

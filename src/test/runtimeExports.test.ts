@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wavLoopRegions } from '../webview/runtime/runtimeExports';
+import { wavLoopRegions } from '../webview/runtime/common/runtimeExports';
 
 test('WAV loop regions clip to each file and drop files outside the loop', () => {
     const tracks = [

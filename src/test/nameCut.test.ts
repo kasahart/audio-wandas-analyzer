@@ -4,7 +4,7 @@ import { middleEllipsis } from '../shared/dataset/datasetTable';
 import { graphemes } from '../shared/utils/graphemes';
 import { nameHtml } from '../webview/runtime/entryTableHtml';
 import { sharedEnd, shortTailLength, tailLength } from '../webview/runtime/common/nameTail';
-import { fittedText } from '../webview/runtime/exportDownloads';
+import { fittedText } from '../webview/runtime/common/exportDownloads';
 import { fitted } from '../webview/figure/pngLegend';
 
 // Rule (#845): a shortened or split name (folder table, track header, PNG export labels and legend) is cut between characters as seen (graphemes), never inside one: not inside a

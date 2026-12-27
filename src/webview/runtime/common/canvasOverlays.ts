@@ -1,5 +1,5 @@
-import { PLOT_TEXT_PX } from '../figure/ticks';
-import { levelColorsAreLight, levelInk } from '../shell/levelColours';
+import { PLOT_TEXT_PX } from '../../figure/ticks';
+import { levelColorsAreLight, levelInk } from '../../shell/levelColours';
 import { type NormalizedRange } from './waveformInteraction';
 
 interface DashedLineStyle {

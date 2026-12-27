@@ -1,7 +1,7 @@
-import type { RecordingPort } from './recordingSession';
-import type { UiStrings } from '../../shared/i18n/strings';
-import type { AnalysisResultWithError, SpectrogramSettings } from '../../shared/analysis/analysisTypes';
-import type { ViewSettings } from '../../shared/analysis/savedViewSettings';
+import type { RecordingPort } from '../recordingSession';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import type { AnalysisResultWithError, SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
+import type { ViewSettings } from '../../../shared/analysis/savedViewSettings';
 
 declare const trackIdBrand: unique symbol;
 export type TrackId = string & { readonly [trackIdBrand]: true };

@@ -16,7 +16,7 @@
  *
  * What a figure draws of the answers, and which files it counts, is the figure service's (python-backend/figures/members.py), never this.
  */
-import type { ScanResult } from '../../shared/protocol/backendProtocol';
+import type { ScanResult } from '../../../shared/protocol/backendProtocol';
 import type { Answer, AnswerIdentity } from './answerTypes';
 
 /** How long a failed answer stands (ms): until then it reads as failed; after it, the next ask sends it again. */

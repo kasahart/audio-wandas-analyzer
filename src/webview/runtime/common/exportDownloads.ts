@@ -1,5 +1,5 @@
-import { graphemes } from '../../shared/utils/graphemes';
-import { axisInk, levelColorsAreLight } from '../shell/levelColours';
+import { graphemes } from '../../../shared/utils/graphemes';
+import { axisInk, levelColorsAreLight } from '../../shell/levelColours';
 
 /** The image's ground and its names, in the theme its canvases were drawn in (a light theme's axis words are dark). */
 const exportGround = (): string => (levelColorsAreLight() ? '#f5f5f5' : '#1e1e1e');

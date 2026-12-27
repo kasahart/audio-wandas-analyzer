@@ -12,7 +12,7 @@
  * It decides nothing of the picture and reads no value: the comparison hands it the two recordings' keys (paint), the
  * figure service lays them over one another or says why not, and this module writes that in the UI's words.
  */
-import type { ExportedFile } from './hostMessaging';
+import type { ExportedFile } from './common/hostMessaging';
 import type { UiStrings } from '../../shared/i18n/strings';
 import { fillTemplate, rangePopoverStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
@@ -20,7 +20,7 @@ import type { FigureAnswers } from '../answers/figureRequests';
 import { FigureExportDropped } from '../figure/index';
 import { createCompareStackScreen, type CompareStackOf, type CompareStackTold } from '../screens/compareStack';
 import type { PictureGestures } from '../screens/pictureFrame';
-import { hintAttr } from './hintFooter';
+import { hintAttr } from './common/hintFooter';
 
 /** The size the picture's PNG is drawn at (CSS px). */
 const STACK_PNG_SIZE = { width: 1200, height: 520 };

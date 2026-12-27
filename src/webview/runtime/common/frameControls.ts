@@ -6,8 +6,8 @@
  *
  * This module says where they go and what they are; the screen (comparisonRuntime.ts) knows the frame and acts.
  */
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import type { UiStrings } from '../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import type { UiStrings } from '../../../shared/i18n/strings';
 import { hintAttr } from './hintFooter';
 
 export interface FrameBox { left: number; top: number; width: number; height: number }

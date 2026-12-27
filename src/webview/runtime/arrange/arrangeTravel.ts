@@ -12,7 +12,7 @@
  */
 import { boxBetween, clamp, comparedPair, ease, lerp, placeAt, placesOf, sheetPosition, smooth, stopIndex, stopWeight, travelTime, WORDS_HEIGHT, type Box, type Geometry, type Place, type SheetRow } from './arrangeLayout';
 import { createArrangeGeometry, drawnPicture, trackCanvas, type InspectedCanvas, type TilesNow } from './arrangeGeometry';
-import { canvasPart } from '../exportDownloads';
+import { canvasPart } from '../common/exportDownloads';
 import { ARRANGE_STOPS, TRAVEL_LAYER_CLASS, type ArrangeStop } from './arrangeSwitch';
 import type { KeyRouter } from '../../shell/keyRouter';
 import { ROLE_COLORS } from '../../../shared/gui/roleColors';

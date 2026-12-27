@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { followSystemTheme } from '../webview/runtime/systemTheme';
+import { followSystemTheme } from '../webview/runtime/common/systemTheme';
 
-const FIX = 'Rule: the browser version follows the operating system, dark where it does not say (docs/design-spec.md D06). Fix: src/webview/runtime/systemTheme.ts';
+const FIX = 'Rule: the browser version follows the operating system, dark where it does not say (docs/design-spec.md D06). Fix: src/webview/runtime/common/systemTheme.ts';
 
 test('the browser version is light while the operating system is, changes with it, and is dark where nothing is said (D06)', () => {
     const { body } = new JSDOM('<body></body>').window.document;

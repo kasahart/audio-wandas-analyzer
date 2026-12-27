@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reorderInPlace } from '../webview/runtime/stateStore';
+import { reorderInPlace } from '../webview/runtime/common/stateStore';
 
 test('先頭を末尾へ移動', () => {
     assert.deepEqual(reorderInPlace([0, 1, 2, 3], 0, 3), [1, 2, 3, 0]);

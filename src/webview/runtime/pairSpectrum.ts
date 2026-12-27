@@ -1,9 +1,9 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { PairSpectrumPublication } from '../../shared/session/comparisonSessionController';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hintAttr } from './hintFooter';
+import { hintAttr } from './common/hintFooter';
 import { frequencyText, secondsSpanText } from '../../shared/utils/numberText';
-import type { TrackId } from './types';
+import type { TrackId } from './common/types';
 
 /** The pair figure's answers as the host tells them: each response's three kept lines' keys, no value of a line. */
 export type PairAnswersMessage = Extract<PairSpectrumPublication, { type: 'pair-answers-result' }>;

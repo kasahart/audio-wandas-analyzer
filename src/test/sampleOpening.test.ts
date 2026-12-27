@@ -1,10 +1,10 @@
 /**
- * A sample set the user just opened shows what it was made to show, once (runtime/sampleOpening.ts, issue #1015):
+ * A sample set the user just opened shows what it was made to show, once (runtime/common/sampleOpening.ts, issue #1015):
  * step by step as what it needs arrives, never after the user's own input, another folder, a failed track or a minute.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSampleOpening, SAMPLE_OPENING_GIVE_UP_MS, type SampleOpeningDeps } from '../webview/runtime/sampleOpening';
+import { createSampleOpening, SAMPLE_OPENING_GIVE_UP_MS, type SampleOpeningDeps } from '../webview/runtime/common/sampleOpening';
 import { sampleOpeningMessage, isSampleOpeningMessage, type SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import { SAMPLE_SETS, sampleSet } from '../shared/samples/sampleSet';
 

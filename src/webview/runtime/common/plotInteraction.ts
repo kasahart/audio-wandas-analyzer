@@ -11,8 +11,8 @@
  * resets the zoom only, however slow; a drag under way owns the view, so no wheel or key changes it until it ends (R13).
  * Built on the low-level listeners of trackPointerEvents.ts, which nothing else attaches (src/test/plotGestures.test.ts).
  */
-import { clickReleased, pagePresses, pressBegan, secondPress, type PressClick } from '../figure/pressArbiter';
-import { keyRouterFor } from '../shell/keyRouter';
+import { clickReleased, pagePresses, pressBegan, secondPress, type PressClick } from '../../figure/pressArbiter';
+import { keyRouterFor } from '../../shell/keyRouter';
 import { attachTrackPointerListeners, type PlotGesturesDisposer } from './trackPointerEvents';
 
 export type { PlotGesturesDisposer };

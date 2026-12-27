@@ -2108,7 +2108,7 @@
      "max": "20000"
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-y-whole",
@@ -2134,7 +2134,7 @@
      "max": "-10"
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-zoomed-unrounded",
@@ -2170,7 +2170,7 @@
      "max": "632.456"
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-y-zoomed",
@@ -2206,7 +2206,7 @@
      "max": "-35"
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-typed-fractional",
@@ -2259,7 +2259,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-typed-min-only",
@@ -2312,7 +2312,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-cleared-max",
@@ -2375,7 +2375,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-unchanged",
@@ -2438,7 +2438,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-past-limits",
@@ -2491,7 +2491,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-x-invalid-order",
@@ -2544,7 +2544,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-y-typed-fractional",
@@ -2597,7 +2597,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-y-typed-max-only",
@@ -2650,7 +2650,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-diff-y-typed",
@@ -2703,7 +2703,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   },
   {
    "id": "r9-diff-x-typed",
@@ -2756,7 +2756,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/figureModel.ts:fieldWindow / windowEnds"
+   "source": "old path: src/webview/runtime/trackStageGestures.ts:attachStageGestures openAxisRange → src/webview/rangePopover.ts:openAxisPart; src/webview/runtime/stagePanes.ts:windowed → src/webview/runtime/common/figureModel.ts:fieldWindow / windowEnds"
   }
  ],
  "r13": [
@@ -2792,7 +2792,7 @@
      "overlay@30,40"
     ]
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-double-click",
@@ -2852,7 +2852,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-slow-double-click",
@@ -2912,7 +2912,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-two-single-clicks",
@@ -2964,7 +2964,7 @@
      "overlay@30,40"
     ]
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-second-press-other-plot",
@@ -3024,7 +3024,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-second-press-other-surface",
@@ -3084,7 +3084,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-second-press-off-plot",
@@ -3136,7 +3136,7 @@
      "overlay@30,40"
     ]
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-press-between",
@@ -3205,7 +3205,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-drag-past-threshold",
@@ -3241,7 +3241,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-move-within-threshold",
@@ -3280,7 +3280,7 @@
      "overlay@23,20"
     ]
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-drag-after-click",
@@ -3334,7 +3334,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-lost-release",
@@ -3363,7 +3363,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   },
   {
    "id": "r13-dblclick-only",
@@ -3386,7 +3386,7 @@
     ],
     "standing": []
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/trackPointerEvents.ts:attachTrackPointerListeners"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction (release / secondPress / abandon) over src/webview/runtime/common/trackPointerEvents.ts:attachTrackPointerListeners"
   }
  ],
  "pending_click": [
@@ -3489,7 +3489,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/plotInteraction.ts:attachPlotInteraction"
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction"
   },
   {
    "id": "pending-inline-at-once",
@@ -3538,7 +3538,7 @@
     "undone": [],
     "log": []
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/plotInteraction.ts:attachPlotInteraction"
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction"
   },
   {
    "id": "pending-another-press",
@@ -3597,7 +3597,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:445 clicked (`if (!current()) return`); src/webview/runtime/plotHoverLayer.ts:90 clickOnRead (`if (current())`); src/webview/runtime/plotInteraction.ts:373 attachPlotInteraction release (current = presses.count === at)"
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:445 clicked (`if (!current()) return`); src/webview/runtime/plotHoverLayer.ts:90 clickOnRead (`if (current())`); src/webview/runtime/common/plotInteraction.ts:373 attachPlotInteraction release (current = presses.count === at)"
   },
   {
    "id": "pending-drag-after",
@@ -3648,7 +3648,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:445 clicked (`if (!current()) return`); src/webview/runtime/plotInteraction.ts:373 (a later press advances presses.count)"
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:445 clicked (`if (!current()) return`); src/webview/runtime/common/plotInteraction.ts:373 (a later press advances presses.count)"
   },
   {
    "id": "pending-double-click",
@@ -3708,7 +3708,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:415 attachPlotInteraction secondPress (first.takeBack()); src/webview/runtime/plotInteraction.ts:371 release (event.detail > 1 → tap with current false); src/webview/runtime/plotHoverLayer.ts:92 clickOnRead (the take-back clears `when`)"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:415 attachPlotInteraction secondPress (first.takeBack()); src/webview/runtime/common/plotInteraction.ts:371 release (event.detail > 1 → tap with current false); src/webview/runtime/plotHoverLayer.ts:92 clickOnRead (the take-back clears `when`)"
   },
   {
    "id": "pending-read-failed",
@@ -3796,7 +3796,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotInteraction.ts:340 attachPlotInteraction abandon (tap with () => false)"
+   "source": "old path: src/webview/runtime/common/plotInteraction.ts:340 attachPlotInteraction abandon (tap with () => false)"
   },
   {
    "id": "pending-never-answered",
@@ -3892,7 +3892,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/plotInteraction.ts:attachPlotInteraction",
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction",
    "changes_with": "redraw-rule",
    "changes_note": "figure-design.md 6 (描き直しの決まり 2): advancing the generation invalidates a waiting click. The old path does not; recorded as it is."
   },
@@ -3957,7 +3957,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/plotInteraction.ts:attachPlotInteraction"
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction"
   },
   {
    "id": "pending-plot-removed",
@@ -4016,7 +4016,7 @@
      }
     ]
    },
-   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/plotInteraction.ts:attachPlotInteraction",
+   "source": "old path: src/webview/runtime/plotHoverLayer.ts:clickOnRead / clicked over src/webview/runtime/common/plotInteraction.ts:attachPlotInteraction",
    "changes_with": "redraw-rule",
    "changes_note": "figure-design.md 6: a Figure destroyed invalidates its waiting clicks. The old path does not check; recorded as it is."
   },

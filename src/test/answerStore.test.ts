@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { answerKey, createAnswerStore, createLatestAnswers, FAILED_RETRY_MS, UNANSWERED_RETRY_MS, type AnswerKeyParts } from '../webview/runtime/answerStore';
-import type { AnswerIdentity } from '../webview/runtime/answerTypes';
+import { answerKey, createAnswerStore, createLatestAnswers, FAILED_RETRY_MS, UNANSWERED_RETRY_MS, type AnswerKeyParts } from '../webview/runtime/common/answerStore';
+import type { AnswerIdentity } from '../webview/runtime/common/answerTypes';
 
 const parts: AnswerKeyParts = { ask: ['stage', 'welch'], file: 'a.wav', version: { fileVersion: '[100,1,2,3]', calibration: 'cal-1' }, recipe: 'recipe-1', region: '[0,48000]', condition: 'cond-1' };
 const identity: AnswerIdentity = {

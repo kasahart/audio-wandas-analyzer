@@ -19,10 +19,10 @@ const webview = path.resolve(__dirname, '..', '..', 'src', 'webview');
 
 /** The shared plot gestures themselves. */
 const SHARED: Record<string, string> = {
-    'runtime/trackPointerEvents.ts': 'the plots\' pointer listeners and their ← / → key context',
+    'runtime/common/trackPointerEvents.ts': 'the plots\' pointer listeners and their ← / → key context',
     // Moved to shell/ so the old plots and the Figure share it.
     'shell/keyRouter.ts': 'the one window key listener every key context goes through',
-    'runtime/plotInteraction.ts': 'the click a drag (a box zoom) ends with is not passed on: a plot\'s own click is its `tap`',
+    'runtime/common/plotInteraction.ts': 'the click a drag (a box zoom) ends with is not passed on: a plot\'s own click is its `tap`',
 };
 
 /**
@@ -40,27 +40,27 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/arrange/arrangeTravel.ts': { sites: ['window:pointerdown', '*:wheel'], why: 'the recordings on their way between two arrangements: a press or the wheel ends the motion at once and goes on to what it was meant for, and a press on a button is remembered as what may have changed the arrangement (no plot: the layer takes no input)' },
     'runtime/aheadPictures.ts': { sites: ['*:pointerdown', '*:pointerup', '*:wheel'], why: 'the small pictures drawn while the page is at rest: a press, a key or the wheel anywhere only puts that off; it acts on nothing and takes no event from a plot' },
     'runtime/stageStack.ts': { sites: ['document:pointerdown', 'section:keydown'], why: 'the small menus of the row over the two spectrograms laid over one another (which recording to lay over, how to read it): a press outside one, or Esc in it, closes it (the picture itself is a Figure\'s)' },
-    'runtime/bottomControls.ts': { sites: ['element:click', 'document:pointerdown'], why: 'the bar of controls over the footer: a press on one of its buttons, and a press outside its Details menu closes the menu (no plot: it draws no data)' },
+    'runtime/common/bottomControls.ts': { sites: ['element:click', 'document:pointerdown'], why: 'the bar of controls over the footer: a press on one of its buttons, and a press outside its Details menu closes the menu (no plot: it draws no data)' },
     'runtime/arrange/arrangeSwitch.ts': { sites: ['element:mousedown', 'element:click', 'group:pointerdown', 'group:pointermove', 'group:pointerup', 'group:pointercancel'], why: 'the switch at the top: a press on a stop\'s name (it keeps the focus where it was, so Space plays), and the plate under the chosen one dragged sideways to a stop (no plot: it draws no data)' },
     'runtime/tiles/tilePanel.ts': { sites: ['screen:click', 'box:pointerdown', 'box:dblclick', 'largeBox?:dblclick', 'largeBox?:pointerdown'], why: 'the [Table | Tiles] switch, a double click on a tile\'s frequency axis (or the larger view\'s axes) opening the screen\'s range field (a tile\'s own knows only its own picture), a double click on a tile\'s picture opening the larger view, a press in the larger view giving the keys back to the tiles\' list (a press let go there plays that recording, as on its tile), and a press on a tile picking it as the table picks a row and giving the tiles\' list the keyboard focus, whose keys are the table\'s for the picked tile (a tile\'s picture itself is a Figure\'s, with the Figure\'s own pointer gestures and no keys: FigureOptions.keys)' },
     'runtime/tiles/tileMaking.ts': { sites: ['box:click'], why: 'the tile view\'s line of making the rest: its Make the rest and Stop buttons (no plot)' },
     'runtime/trend/trendPanel.ts': { sites: ['screen:click'], why: 'the trend view\'s chip, its Update and Stop buttons, its band switch and the rows of its list (the lanes themselves are a Figure\'s)' },
     'runtime/entryRuntime.ts': { sites: ['query(\'.entry-bar\'):dblclick', 'screen:click', 'document:mouseover', 'document:pointerdown', 'screen:dragover', 'screen:drop', 'body:dblclick'], why: 'the entry table\'s rows and bar (double-click a row or the bar, a row lights its lane, a press outside its popovers, the screen\'s buttons and menus, files dropped on the screen)' },
-    'runtime/helpOverlay.ts': { sites: ['openButton:mousedown', 'openButton:click', 'overlay:click'], why: 'the help button keeps the focus where it was; it opens the help, and its backdrop or × closes it' },
-    'runtime/hintFooter.ts': { sites: ['doc:mousemove', 'doc:mouseover', 'doc:mouseout', 'root:focusin', 'root:focusout'], why: 'the footer names what is under the pointer (data-hint), on every element, and a focused Tracks row\'s keys' },
+    'runtime/common/helpOverlay.ts': { sites: ['openButton:mousedown', 'openButton:click', 'overlay:click'], why: 'the help button keeps the focus where it was; it opens the help, and its backdrop or × closes it' },
+    'runtime/common/hintFooter.ts': { sites: ['doc:mousemove', 'doc:mouseover', 'doc:mouseout', 'root:focusin', 'root:focusout'], why: 'the footer names what is under the pointer (data-hint), on every element, and a focused Tracks row\'s keys' },
     'runtime/offsetInlineEditor.ts': { sites: ['input:keydown', 'input:blur', 'wrapper:mousedown', 'wrapper:click'], why: 'the track offset\'s text field: a click opens it, a double click\'s second press (the browser\'s detail 2) takes that back and resets the offset' },
     'runtime/pairSpectrumPanel.ts': { sites: ['divider?:pointerdown', 'this.doc:pointermove', 'this.doc:pointerup', 'this.doc:pointercancel'], why: 'the divider between the power spectrum and the pair view dragged' },
     'runtime/roleChip.ts': { sites: ['root:click', 'root:keydown', 'root:pointerdown'], why: 'a role chip\'s menu' },
-    'runtime/separatorKeys.ts': { sites: ['document:focusin'], why: 'a focused resize edge says its value' },
+    'runtime/common/separatorKeys.ts': { sites: ['document:focusin'], why: 'a focused resize edge says its value' },
     'runtime/spectrogramSettingsPopover.ts': { sites: ['field(\'spec-reset\'):click', 'field(\'spec-apply\'):click', 'document:click'], why: 'a lane\'s spectrogram settings: its gear button, Reset and Apply, a click outside closes it' },
     'runtime/web/staticDialogs.ts': { sites: ['button:click', 'document:pointerdown'], why: 'a press outside a dialog of the browser build closes it; its buttons' },
     'runtime/web/staticFooter.ts': { sites: ['window:click', 'window:mouseover', 'window:focusin', 'window:pointerdown', 'window:pointerdown'], why: 'the browser build\'s footer and its about popover; a control the browser build does not have says so, and any press elsewhere takes that note away' },
     'runtime/web/staticHost.ts': { sites: ['target:dragover', 'target:dragleave', 'target:drop'], why: 'files dropped on the browser build\'s page' },
-    'runtime/sampleOpening.ts': { sites: ['*:pointerdown', '*:wheel'], why: 'a sample set\'s opening (#1015) only notes that the user pressed, scrolled or typed, anywhere, to stop setting the view; it acts on nothing and takes no event from a plot' },
+    'runtime/common/sampleOpening.ts': { sites: ['*:pointerdown', '*:wheel'], why: 'a sample set\'s opening (#1015) only notes that the user pressed, scrolled or typed, anywhere, to stop setting the view; it acts on nothing and takes no event from a plot' },
     'runtime/recordingSession.ts': { sites: ['*:click'], why: 'the recording bar\'s Stop and Cancel buttons' },
     'runtime/stepBar.ts': { sites: ['element:click', 'element:keydown', 'document:pointerdown'], why: 'the step bar\'s chips, menu and forms' },
     'runtime/stepGestures.ts': { sites: ['element:pointerdown', 'element:dragstart', 'element:dragover', 'element:dragleave', 'element:drop', 'element:dragend', '*:pointerup', '*:pointercancel'], why: 'a step chip held to show the chain without it, or dragged to reorder the chain' },
-    'runtime/toolbarEvents.ts': {
+    'runtime/common/toolbarEvents.ts': {
         sites: ['container:click', 'toolbar:click', 'toolbar.ownerDocument:pointerdown', 'surface:pointerdown', 'doc:pointerdown', 'win:pointerdown', 'doc:pointermove', 'win:pointermove', 'doc:pointerup', 'win:pointerup', 'win:pointercancel'],
         why: 'the toolbar\'s buttons and menus, and the height edges dragged',
     },
@@ -78,18 +78,18 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
 const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; offPlots?: string }> = {
     'shell/rangePopover.ts': { layers: ['popover'], why: 'Esc closes the axis range popover' },
     'runtime/comparisonRuntime.ts': { layers: ['entry', 'lanes', 'step-bar', 'widget'], why: 'Esc closes the recordings\' list open over the figures, and leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here; the arrow keys and Delete on the focused handle beside the frame (a button, no plot) move the frame or take it away; Esc takes back a sound being made before it closes the table or the comparison', offPlots: 'zoomIn / zoomOut / resetZoom: the lanes\' time axis, and the toolbar\'s zoom buttons' },
-    'runtime/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
+    'runtime/common/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
     'runtime/arrange/arrangeTravel.ts': { layers: ['help'], why: 'sees every key first and takes none: a key ends a motion between two arrangements, and Enter or Esc may start one' },
     'runtime/arrange/arrangeSwitch.ts': { layers: ['widget'], why: 'the switch at the top: [ and ] go to the neighbouring arrangement, and the arrow keys choose on a focused stop' },
     'runtime/entryRuntime.ts': { layers: ['entry'], why: 'the entry table\'s keys (Esc closes its innermost popover, form or list)' },
-    'runtime/globalKeyboardEvents.ts': { layers: ['lanes'], why: 'the lanes\' cursor, playback and shortcut keys' },
-    'runtime/helpOverlay.ts': { layers: ['help'], why: '? / F1 opens or closes the help; while open it keeps Tab and scrolls itself' },
-    'runtime/separatorKeys.ts': { layers: ['widget'], why: 'a focused resize edge moved with the arrow keys' },
+    'runtime/common/globalKeyboardEvents.ts': { layers: ['lanes'], why: 'the lanes\' cursor, playback and shortcut keys' },
+    'runtime/common/helpOverlay.ts': { layers: ['help'], why: '? / F1 opens or closes the help; while open it keeps Tab and scrolls itself' },
+    'runtime/common/separatorKeys.ts': { layers: ['widget'], why: 'a focused resize edge moved with the arrow keys' },
     'runtime/spectrogramSettingsPopover.ts': { layers: ['popover'], why: 'Esc closes a lane\'s spectrogram settings' },
     'runtime/web/staticDialogs.ts': { layers: ['popover'], why: 'Esc closes a dialog of the browser build' },
     'runtime/web/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },
     'runtime/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
-    'runtime/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
+    'runtime/common/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
     'runtime/trackStageMode.ts': { layers: ['stage', 'step-bar'], why: 'the comparison\'s keys: 1–3, B, D, Esc; Esc closes the open 「表示」 choices first', offPlots: 'the comparison\'s shared window' },
 };
 
@@ -204,17 +204,17 @@ test('every key context outside the shared plot gestures is listed with what it 
     assert.ok(![...contexts.values()].some(layers => layers.includes('plot')), 'only the shared listeners add the plot layer');
     // The key zoom (+ / − / R) over a plot is the shared gestures' (trackPointerEvents.ts zoomKey); a context zooms
     // only its shared window, and never looks for the plot under the pointer itself.
-    const zooming = sources(webview).filter(file => !SHARED[file] && file !== 'runtime/shortcuts.ts' && /'zoom-(?:in|out|reset)'/.test(read(file)));
+    const zooming = sources(webview).filter(file => !SHARED[file] && file !== 'runtime/common/shortcuts.ts' && /'zoom-(?:in|out|reset)'/.test(read(file)));
     assert.deepEqual(sorted(zooming), sorted(Object.entries(KEY_CONTEXTS).filter(([, context]) => context.offPlots).map(([file]) => file)), 'a key zoom outside the shared plot gestures');
     assert.deepEqual(sources(webview).filter(file => /zoomHovered/.test(read(file))), [], 'the plot under the pointer is zoomed by the shared gestures only');
-    assert.match(read('runtime/trackPointerEvents.ts'), /zoomKeyAction\(e\.key\)/, 'the plot layer takes + / − / R over a plot');
+    assert.match(read('runtime/common/trackPointerEvents.ts'), /zoomKeyAction\(e\.key\)/, 'the plot layer takes + / − / R over a plot');
 });
 
 test('every plot\'s gestures are built on plotInteraction.ts: the shared listeners are called from nowhere else, the plots\' ← / → context added nowhere else (R7, R13)', () => {
-    const callers = sources(webview).filter(file => file !== 'runtime/trackPointerEvents.ts' && /\battachTrackPointerListeners\b/.test(read(file)));
-    assert.deepEqual(callers, ['runtime/plotInteraction.ts'], 'builds a plot\'s gestures on the low-level listeners, not plotInteraction.ts');
+    const callers = sources(webview).filter(file => file !== 'runtime/common/trackPointerEvents.ts' && /\battachTrackPointerListeners\b/.test(read(file)));
+    assert.deepEqual(callers, ['runtime/common/plotInteraction.ts'], 'builds a plot\'s gestures on the low-level listeners, not plotInteraction.ts');
     const plotKeys = sources(webview).filter(file => /layer:\s*'plot'/.test(read(file)));
-    assert.deepEqual(plotKeys, ['runtime/trackPointerEvents.ts'], 'only the shared listeners step a plot\'s readout with the keys');
+    assert.deepEqual(plotKeys, ['runtime/common/trackPointerEvents.ts'], 'only the shared listeners step a plot\'s readout with the keys');
 });
 
 test('every plot that acts on a press that stayed put (plotInteraction\'s tap) acts at once, and a double click\'s second press takes it back, with no timer of its own or of the shared gestures: one arbitration for all (R13)', () => {
@@ -247,7 +247,7 @@ test('every plot that acts on a press that stayed put (plotInteraction\'s tap) a
     // so a double click slower than any wait can never leave a single click's selection.
     // The arbitration moved to figure/pressArbiter.ts: plotInteraction.ts and the Figure both use it.
     const shared = read('figure/pressArbiter.ts');
-    assert.match(read('runtime/plotInteraction.ts'), /from '\.\.\/figure\/pressArbiter'/u, 'plotInteraction.ts arbitrates its presses through the page\'s one arbitration');
+    assert.match(read('runtime/common/plotInteraction.ts'), /from '\.\.\/figure\/pressArbiter'/u, 'plotInteraction.ts arbitrates its presses through the page\'s one arbitration');
     const fix = 'Fix: a click acts at once in pressArbiter.ts clickReleased(), and the second press of a double click takes it back; never a wait (R13).';
     assert.match(shared, /if \(!first \|\| first\.at !== presses\.count\) return;\s*presses\.click = null;\s*first\.takeBack\(\);/u, `the second press of a double click takes back its first. ${fix}`);
     assert.match(shared, /const takeBack = typeof action === 'function' \? action\(\) : undefined;/u, `a tap acts at once. ${fix}`);

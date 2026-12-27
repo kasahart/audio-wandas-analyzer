@@ -1,10 +1,10 @@
 import { escapeHtml, serializeForScript } from '../../shared/utils/webviewEscaping';
 import { getStrings, pickLocale } from '../../shared/i18n/strings';
-import type { ComparisonState } from '../runtime/types';
+import type { ComparisonState } from '../runtime/common/types';
 import { createNonce } from './nonce';
 import { TRAVEL_LAYER_CLASS } from '../runtime/arrange/arrangeSwitch';
 import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrange/arrangeGeometry';
-import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/bottomControls';
+import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/common/bottomControls';
 import { LINE_GAP_PX, LINE_PX } from '../runtime/entryConditions';
 import { THUMB, THUMB_COLUMN_PX } from '../runtime/common/rowThumbs';
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/common/listSizes';

@@ -177,7 +177,7 @@ test('static page: a sample set opens on what it shows: the cursor spectrum open
     await openStaticPage(page);
     const collapse = page.locator('#spectrum-section-header [data-action="toggle-spectrum-panel"]');
     const cursorAt = (): Promise<number> => page.locator('#tracks-wrapper').evaluate(el => Number((el as HTMLElement).dataset.cursorAt));
-    const fix = 'Fix: SAMPLE_SETS opening (samples/sampleSet.ts) is applied by runtime/sampleOpening.ts with the controls\' own setters (comparisonRuntime.ts createSampleOpening)';
+    const fix = 'Fix: SAMPLE_SETS opening (samples/sampleSet.ts) is applied by runtime/common/sampleOpening.ts with the controls\' own setters (comparisonRuntime.ts createSampleOpening)';
     await expect(collapse, 'the cursor spectrum starts folded on an empty page').toHaveAttribute('aria-expanded', 'false');
     await page.locator('#empty-state [data-sample-set="run-up"]').click();
     await expect(page.locator('.track-row')).toHaveCount(1);
@@ -240,7 +240,7 @@ test('static page: the inspection set opens sorted by score, its top fan compare
     await openStaticPage(page);
     // The chain the Pages build ships (the stand-in serves an empty one): the averaged spectrum is its last step.
     await page.route('http://awa.test/recipes/**', route => route.fulfill({ contentType: 'application/json', body: readFileSync(join(process.cwd(), 'python-backend/recipes/entry-scan.recipe.json'), 'utf8') }));
-    const fix = 'Fix: SAMPLE_SETS inspect opening (samples/sampleSet.ts) is applied by runtime/sampleOpening.ts after the table\'s session came back (entryRuntime.ts loaded / setSort / compareOn)';
+    const fix = 'Fix: SAMPLE_SETS inspect opening (samples/sampleSet.ts) is applied by runtime/common/sampleOpening.ts after the table\'s session came back (entryRuntime.ts loaded / setSort / compareOn)';
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     const rows = page.locator('#entry-dock tr.entry-row[data-file-path]');
@@ -909,7 +909,7 @@ test('a track without decoded audio shows ▶ ■ as unavailable and says why', 
 });
 
 const ROW_RULE = 'Rule: the Tracks\' and Compare\'s toolbar is one row of the conditions that apply to the arrangement on screen, with the lanes\' readouts at its end: one line from 900 px of its own width, two at most below, three in a narrow panel; what has no room waits in its one "…" menu, never out of reach (docs/display-rules.md R13).';
-const ROW_FIX = 'Fix: src/webview/runtime/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and comparisonDocument.ts (#toolbar, .tb-conds)';
+const ROW_FIX = 'Fix: src/webview/runtime/common/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and comparisonDocument.ts (#toolbar, .tb-conds)';
 /** The row as a person sees it: the conditions in it and in the menu, the lines its controls and readouts stand on, and any of them cut by the row's edge or lying over another. */
 const rowSeen = (page: Page) => page.evaluate(() => {
     const bar = document.getElementById('toolbar')!;

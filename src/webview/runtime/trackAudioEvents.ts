@@ -1,4 +1,4 @@
-import type { TrackId } from './types';
+import type { TrackId } from './common/types';
 
 type AudioEventTarget = Pick<HTMLAudioElement, 'addEventListener' | 'ended'>;
 

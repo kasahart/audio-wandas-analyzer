@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachGlobalKeyboardListeners } from '../webview/runtime/globalKeyboardEvents';
+import { attachGlobalKeyboardListeners } from '../webview/runtime/common/globalKeyboardEvents';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 
 function setup(options: { helpHidden?: boolean } = {}) {
