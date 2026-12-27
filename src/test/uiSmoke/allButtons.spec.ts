@@ -2,6 +2,7 @@ import { expect, settled, test, type Page } from './canvasAudit';
 import { buildUiSmokeTwoRatesHtml, buildUiSmokeHtml, buildUiSmokeSelectionHtml } from './buildHtml';
 import { drawnFigure, drawnRow, laneOf, openRowRange, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
+import { pressInMenu } from './viewSwitch';
 
 
 type PostedMessage = {
@@ -328,7 +329,7 @@ test('export-png / export-csv ボタンが #a11y-announce を更新する', asyn
 test('export-csv with no tracks says it failed in the footer and the announcer', async ({ page }) => {
     await loadSelectionUi(page);
     const failed = getStrings('en').announceExportCsvFailed;
-    await domClick(page, '#toolbar [data-action="export-csv"]');
+    await domClick(page, '#export-menu [data-action="export-csv"]');
     await expect(page.locator('#task-status')).toBeVisible();
     await expect(page.locator('#task-status')).toHaveAttribute('data-state', 'failed');
     await expect(page.locator('#task-status')).toHaveText(failed);
@@ -340,18 +341,19 @@ test('clicking every selection-toolbar button produces the expected GUI-side rea
     await loadSelectionUi(page);
 
     const toolbar = page.locator('#selection-toolbar');
-    await toolbar.locator('[data-action="open-file"]').click({ force: true });
-    await toolbar.locator('[data-action="open-folder"]').click({ force: true });
+    // Every way to bring recordings in is in one menu.
+    await pressInMenu(toolbar.locator('#add-menu [data-action="open-file"]'));
+    await pressInMenu(toolbar.locator('#add-menu [data-action="open-folder"]'));
     // The interpreter's button shows only when it needs attention; it still answers a press.
     await expect(toolbar.locator('[data-action="select-python-environment"]')).toBeHidden();
     await domClick(page, '#selection-toolbar [data-action="select-python-environment"]');
 
-    // The samples stand beside them (#1093): the menu names the set, and the host asks where to write it.
-    const samples = toolbar.locator('#sample-sets-menu');
+    // The samples are in the same menu (#1093): it names the set, and the host asks where to write it.
+    const samples = toolbar.locator('#add-menu');
     await samples.locator('summary').click();
     await expect(samples.locator('[data-action="open-samples"]')).toHaveCount(5);
     await samples.locator('[data-sample-set="monitor"]').click();
-    await expect(samples.locator('.sample-sets-pop')).toBeHidden();
+    await expect(samples.locator('.tb-menu-popover')).toBeHidden();
 
     const messages = await getPostedMessages(page);
     expect(messages).toEqual(expect.arrayContaining([

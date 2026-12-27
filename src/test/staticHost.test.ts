@@ -170,7 +170,7 @@ const identity = { filePath: '/sources/selected.wav', requestId: 'ui', analysisI
 test('browser preferences restore safely across reloads and use shared Japanese strings', () => {
     const storage = new Map<string, string>();
     const app = harness(storage, 'ja-JP');
-    assert.equal(app.browser.__APP_STRINGS__.btnOpenFile, '＋ファイルを追加');
+    assert.equal(app.browser.__APP_STRINGS__.btnOpenFile, 'ファイルを追加');
     const settings = { auto: false, stft: { nFft: 256, overlapPercent: 75, window: 'hann' }, display: { dbMin: -80, dbMax: 0, maxFrequencyHz: 4000 } };
     app.host.postMessage({ type: 'update-spectrogram-settings', settings });
     // A key the page no longer keeps (the old file tree's) is not saved.

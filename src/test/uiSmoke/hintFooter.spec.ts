@@ -14,7 +14,7 @@ test('hints show in the footer instead of tooltips beside the pointer', async ({
     await expect(page.locator('[title]:not(#entry-screen *)')).toHaveCount(0);
 
     await page.locator('#tb-more-menu > summary').hover();
-    await expect(footer).toHaveText(STR.toolbarMore);
+    await expect(footer).toHaveText(STR.toolbarMoreExports);
     // The bar at the bottom explains its controls in the same footer.
     await page.locator('#bottom-controls [data-action="play-mode"][data-mode="follow"]').hover();
     await expect(footer).toHaveText(STR.btnFollowCursorTitle);

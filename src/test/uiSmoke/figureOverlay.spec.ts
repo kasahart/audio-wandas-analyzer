@@ -722,16 +722,16 @@ test('the 書き出し menu offers the figure as PNG beside the report folder, a
     const stop = await openComparison(page);
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length > 0; }, { timeout: 30_000 }).toBe(true);
     const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
-    await page.locator('#tb-more-menu > summary').click();
-    const offered = await page.locator('#tb-more-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
-    expect(offered.filter(action => action?.startsWith('stage-')), 'Rule: the figure alone, then the folder. Fix: toolbarHtml.ts exportMenu').toEqual(['stage-png', 'stage-report']);
+    await page.locator('#export-menu > summary').click();
+    const offered = await page.locator('#export-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
+    expect(offered.filter(action => action?.startsWith('stage-')), 'Rule: the figure alone, then the folder. Fix: toolbarHtml.ts exportGroupsHtml').toEqual(['stage-png', 'stage-report']);
     // VS Code's dialog is still open: nothing is said to be saved; called off, nothing at all is said; saved, its name is.
     const rule = 'Rule: "exported" is said once the file is saved. Fix: HostMessenger.saveFile (hostMessaging.ts), saveExport (comparisonRuntime.ts)';
     const status = page.locator('#task-status');
     const dialog = (state: 'open' | 'cancel' | undefined): Promise<void> => page.evaluate(next => { (window as unknown as { __uiSmokeSaveDialog?: string }).__uiSmokeSaveDialog = next; }, state);
     const asked = (): Promise<Array<{ requestId: string; name: string }>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; name: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'save-file'));
-    const png = page.locator('#tb-more-menu [data-action="stage-png"]');
-    const press = async (): Promise<void> => { if (!await png.isVisible()) await page.locator('#tb-more-menu > summary').click(); await png.click(); };
+    const png = page.locator('#export-menu [data-action="stage-png"]');
+    const press = async (): Promise<void> => { if (!await png.isVisible()) await page.locator('#export-menu > summary').click(); await png.click(); };
     await dialog('open');
     await press();
     await expect.poll(async () => (await asked()).map(item => item.name)).toEqual([`spectrum-overlay_${shown}.png`]);

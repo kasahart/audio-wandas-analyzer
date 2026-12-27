@@ -11,7 +11,7 @@
   "walkthrough.title": "WaveGaze をはじめる",
   "walkthrough.description": "録音を聴いて、見て、比べます。まずサンプルで試せます。",
   "walkthrough.samples.title": "サンプルで試す",
-  "walkthrough.samples.description": "手元に録音がなくても試せます。やりたいことと、サンプルを書き込むフォルダを選ぶと、すぐに開きます。\n[サンプルを開く](command:audioWandasAnalyzer.openSamples)\nあとからは、フォルダを開いた比較画面の上の **サンプル** か、サイドバーの **Audio Analyzer** ビューから開けます。",
+  "walkthrough.samples.description": "手元に録音がなくても試せます。やりたいことと、サンプルを書き込むフォルダを選ぶと、すぐに開きます。\n[サンプルを開く](command:audioWandasAnalyzer.openSamples)\nあとからは、フォルダを開いた比較画面の上の **＋ 追加** か、サイドバーの **Audio Analyzer** ビューから開けます。",
   "walkthrough.own.title": "自分の録音を開く",
   "walkthrough.own.description": "ファイルかフォルダを選びます。エクスプローラーで右クリックして **Audio Analyzer で解析** を選んでも開けます。\n[ファイル・フォルダを選ぶ](command:audioWandasAnalyzer.analyzeFile)",
   "configuration.title": "WaveGaze Audio Analyzer",

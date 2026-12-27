@@ -278,7 +278,6 @@ export function renderComparisonStyles(): string {
         .entry-screen:not(.is-max) [data-action="entry-open"] { display: none; }
         .entry-screen:not(.is-max) [data-step-bar] { display: none; }
         /* The table's own 書き出し while it covers the window; beside the tracks the toolbar's menu has the same. */
-        .entry-screen:not(.is-max) .entry-export { display: none; }
         /* The "…" menu at the row's end: the conditions that have no room in the row, then the older switches, the CSV and the exports. */
         .entry-more { position: relative; flex: none; }
         .entry-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: ${LINE_PX}px; border: 1px solid var(--chip-line); border-radius: 6px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; }
@@ -296,7 +295,7 @@ export function renderComparisonStyles(): string {
         .entry-more-head { color: var(--muted); font-size: 12px; }
         .entry-more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .entry-screen .entry-more-group button { display: inline-flex; align-items: center; text-align: left; white-space: nowrap; }
-        .entry-more-group .entry-csv-pick { white-space: normal; overflow-wrap: anywhere; }
+        #add-menu [data-entry-source] { overflow-wrap: anywhere; white-space: normal; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */
         .entry-screen:not(.is-max) .entry-bar { padding-right: 40px; }
         /* A file shown as a track: ● in the first column and a bold name; a row and its lane light up together under the mouse. */
@@ -686,6 +685,8 @@ export function renderComparisonStyles(): string {
         .entry-screen .entry-mi:disabled { color: var(--muted); cursor: default; }
         .entry-mi-ic { width: 18px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
         .entry-mi kbd { margin-left: auto; }
+        /* Another thing than the role: a line between them. */
+        .entry-screen .entry-mi-apart { border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; padding-top: 7px; }
         .entry-pop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
         .entry-pop input[type=search], .entry-pop input[type=number], .entry-pop textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--edge); border-radius: 4px; padding: 2px 6px; }
         .entry-pop textarea { min-height: 64px; resize: vertical; }
@@ -827,7 +828,6 @@ export function renderComparisonStyles(): string {
             .track-stage .compare-legend { gap: 2px 8px; padding: 2px 4px; }
             .track-stage-stack-missing { flex-wrap: nowrap; padding: 2px 4px 0; }
             .track-stage-stack-row { padding: 2px 4px 0; }
-            #directory-selection-layout.list-over.sidebar-collapsed:not(.is-empty) #selection-toolbar > :is([data-action="open-file"], [data-action="open-folder"], .sample-sets-menu) { display: none; }
         }
         /* Where the Figure draws nothing: the reason, in the plot's place. */
         .track-stage-message { flex: 1 1 0; min-height: 60px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; color: var(--muted); text-align: center; }
@@ -846,6 +846,7 @@ export function renderComparisonStyles(): string {
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
         /* Its place is kept while its words are on their way, so the row does not wrap anew as they come. */
+        /* (Its room is not its words': the line does not break elsewhere as the readings change.) */
         .track-stage-figure-head { flex: 1 1 36ch; min-width: min(36ch, 100%); max-width: 100%; display: flex; align-items: center; }
         .track-stage-figure-head [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* The headline is a button: a press listens through the band it names. */
@@ -964,6 +965,8 @@ export function renderComparisonStyles(): string {
         .step-form-why { max-width: 280px; color: var(--entry-flag); }
         .step-form-note { max-width: 260px; color: var(--muted); }
         .step-form-bar { display: flex; gap: 6px; justify-content: flex-end; }
+        /* What takes the step away stands apart from what sets it (docs/design-spec.md D11). */
+        .step-form-bar > .step-form-remove { margin-right: auto; }
         /* ── The step bar as the 手順バー prototype: "Steps", the input, round chips joined by →, a dot per Frame kind ── */
         .step-bar { --step-accent: var(--text); --step-err: #ef6b6b; --kind-channel: var(--muted); --kind-spectrogram: var(--muted); --kind-spectrum: var(--muted); --kind-other: var(--muted); }
         /* One row at any width: what does not fit is behind "Steps: N" (stepBar.ts, fit), and the recipe's name is cut last. */
@@ -1067,12 +1070,11 @@ export function renderComparisonStyles(): string {
         .arrange-note { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content; max-width: min(420px, calc(100vw - 8px)); padding: 4px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); font-size: 12px; white-space: normal; }
         .arrange-note[hidden] { display: none; }
         @media (width < 1200px) { .arrange-stops > button { min-width: 56px; padding: 0 8px; } .arrange-stops svg { display: none; } .arrange-line { margin: 0 4px; } }
-        /* No room beside the file buttons: a row of its own over them; over the maximized table it is the only one. */
+        /* No room beside the file buttons: a row of its own over them; over the maximized table too. */
         @media (width < 840px) {
             .arrange-switch { order: -1; flex: 1 0 100%; margin: 0; }
             .arrange-stops > button { flex: 1 1 auto; min-width: 36px; padding: 0 2px; font-size: 12px; }
             .arrange-line { margin: 0 3px; }
-            body:has(.entry-screen.is-max:not([hidden])) #selection-toolbar > :not(.arrange-switch) { display: none; }
         }
         @media (width < 360px) { .arrange-stops > button { padding: 0; } .arrange-line { margin: 0 1px; } }
         @media (forced-colors: active) { .arrange-stops { border: 1px solid CanvasText; padding: 1px; } .arrange-plate { border: 2px solid Highlight; } }
@@ -1275,11 +1277,15 @@ export function renderComparisonStyles(): string {
         #directory-selection-layout.is-empty #entry-dock::before { content: attr(data-empty-hint); display: block; padding: 48px 20px; color: var(--muted); text-align: center; line-height: 1.6; }
         #directory-selection-layout.is-empty #toolbar, #directory-selection-layout.is-empty #spectrum-section,
         #directory-selection-layout.is-empty [data-action="spectrum-height-drag"] { display: none !important; }
-        /* The 書き出し menu offers what can be written now: the comparison in the steps view, the table's exports while it is open. */
+        /* Export ▾ offers what can be written now: the comparison in the steps view, the table's exports while it is open. */
         /* The table's exports show while the table does: not once the side panel holding it is folded. */
         body:not(.is-stage-view) .tb-stage-only, body:not(:has(#entry-screen:not([hidden]))) .tb-entry-only,
         body:not(:has(#spectrum-section.has-pair)) .tb-pair-only,
-        body:has(#directory-selection-layout.sidebar-collapsed) .tb-entry-only { display: none !important; }
+        body:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) .tb-entry-only { display: none !important; }
+        /* Over the maximized table no track and no comparison is on screen: the table's alone. */
+        body:has(.entry-screen.is-max:not([hidden])) #export-menu :is(.tb-track-only, .tb-stage-only), #directory-selection-layout.is-empty #export-menu { display: none !important; }
+        /* Compare has nothing of its own under "…" but what its row has no room for. */
+        body.is-stage-view #tb-more-menu:not(:has([data-cond-over] > [data-cond])):not(:has(.tb-stage-only)) { display: none; }
         #spectrum-section {
             border-top: 1px solid var(--line); background: var(--panel);
             display: flex; flex-direction: column; flex-shrink: 0; position: relative;
@@ -1427,12 +1433,6 @@ export function renderComparisonStyles(): string {
         /* The samples are the way to start for a visitor with no audio: a button of the prompt's size, not a toolbar one. */
         #empty-state .sample-sets { width: min(820px, 92%); margin: 6px auto 4px; }
         #empty-state #sample-sets-heading { margin: 0 0 8px; }
-        .sample-sets-menu { position: relative; }
-        .sample-sets-menu > summary { list-style: none; }
-        .sample-sets-menu > summary::-webkit-details-marker { display: none; }
-        .sample-sets-pop { position: absolute; left: 0; top: calc(100% + 2px); z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
-        .sample-sets-pop button { text-align: left; white-space: nowrap; }
-        #directory-selection-layout.is-empty .sample-sets-menu { display: none; }
         #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
         #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
         #empty-state .sample-set:hover, #empty-state .sample-set:focus-visible { border-color: var(--accent); }

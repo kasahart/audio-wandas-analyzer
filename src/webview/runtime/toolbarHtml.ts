@@ -3,6 +3,8 @@ import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 
 export interface ToolbarSpec {
+    /** The page has no top row (one comparison alone, without a folder): the exports are in this row's "…". */
+    exports?: boolean;
     linkScales?: boolean;
     /** How every figure draws a frequency axis: the button names the one shown. */
     frequencyScale?: 'log' | 'linear';
@@ -12,37 +14,43 @@ export interface ToolbarSpec {
 export const TOOLBAR_ONE_LINE_FROM_PX = 900, TOOLBAR_TWO_LINES_FROM_PX = 420;
 export const toolbarLines = (width: number): 1 | 2 | 3 => (width >= TOOLBAR_ONE_LINE_FROM_PX ? 1 : width >= TOOLBAR_TWO_LINES_FROM_PX ? 2 : 3);
 
+const group = (name: string, content: string, classes = ''): string => '<div class="tb-menu-group' + classes + '" role="group" aria-label="' + escapeHtml(name) + '"><span class="tb-menu-head">' + escapeHtml(name) + '</span>' + content + '</div>';
+
+/**
+ * Every export of the page, each group headed by what it is of: the tracks' figures and sound, the comparison on
+ * screen, the folder's table. What cannot be written now is not offered (the classes; comparisonDocument.ts).
+ */
+export function exportGroupsHtml(strings: UiStrings): string {
+    const item = (action: string, name: string, hint: string, classes = ''): string => '<button class="tb-btn' + classes + '" ' + action + hintAttr(hint) + '>' + escapeHtml(name) + '</button>';
+    return group(strings.exportOfTracks, item('data-action="export-png"', strings.btnExportPng, strings.btnExportPngTitle)
+            + item('data-action="export-csv"', strings.btnExportCsv, strings.btnExportCsvTitle)
+            // The pair figure's own, while a reference channel is chosen (the CSV above is the cursor spectrum's).
+            + item('data-action="export-pair-png"', strings.btnExportPairPng, strings.btnExportPairPng, ' tb-pair-only')
+            + item('data-action="export-pair-csv"', strings.btnExportPairCsv, strings.btnExportPairCsv, ' tb-pair-only')
+            + item('data-action="export-wav"', strings.btnExportWav, strings.btnExportWavTitle)
+            + item('data-action="export-report"', strings.btnExportReport, strings.btnExportReportTitle)
+            // The cursor spectrum's analysis as a Recipe (its hint says the bottom panel). A Recipe of one's own opens
+            // from the step bar's recipe menu, beside the chain it replaces (#1050).
+            + item('data-action="save-recipe"', strings.btnSaveRecipe, strings.hintSaveRecipe), ' tb-track-only')
+        + group(strings.exportOfCompare, item('data-action="stage-png"', strings.stageExportPng, strings.stageExportPng)
+            + item('data-action="stage-report"', strings.compareReport, strings.compareReport), ' tb-stage-only')
+        + group(strings.exportOfTable, item('data-action="entry-export-csv"', strings.dsExportTable, strings.dsExportTable)
+            + item('data-action="entry-export-notes"', strings.dsExportNotes, strings.hintExportNotes)
+            + item('data-action="entry-batch"', strings.dsBatch, strings.hintBatch), ' tb-entry-only');
+}
+
 /**
  * The Tracks' and Compare's row of conditions (conditionRow.ts), with the readouts of the track lanes at its end:
  * each condition names the arrangements it applies to (`data-for`: tracks, compare) and how much it is needed where
- * the row is narrow (`data-keep`); the rest is in the one "…" menu: the zoom to the frame, every export, and the
- * conditions the row has no room for. In Compare the row lies in the comparison's own line (its layout, its Δ, its
- * readout), so the two are one line. Menu items marked tb-track-only act on the track lanes and hide in Compare.
- * The row has no switch of arrangement: the bottom ruler goes between them.
+ * the row is narrow (`data-keep`); the "…" menu holds the zoom to the frame and the conditions the row has no room
+ * for. What is written out is in the Export menu of the top row, or here where the page has no top row. In Compare the
+ * row lies in the comparison's own line (its layout, its Δ, its readout), so the two are one line. Menu items marked
+ * tb-track-only act on the track lanes and hide in Compare. The switch at the top goes between the arrangements.
  */
 export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
-    // Every export of the panel is here: the lanes', the comparison's (steps view), the Recipe's and the table's.
-    const exportMenu = '<button class="tb-btn tb-track-only" data-action="export-png"' + hintAttr(strings.btnExportPngTitle) + '>' + escapeHtml(strings.btnExportPng) + '</button>'
-        + '<button class="tb-btn tb-track-only" data-action="export-csv"' + hintAttr(strings.btnExportCsvTitle) + '>' + escapeHtml(strings.btnExportCsv) + '</button>'
-        + '<button class="tb-btn tb-track-only" data-action="export-wav"' + hintAttr(strings.btnExportWavTitle) + '>' + escapeHtml(strings.btnExportWav) + '</button>'
-        + '<button class="tb-btn tb-track-only" data-action="export-report"' + hintAttr(strings.btnExportReportTitle) + '>' + escapeHtml(strings.btnExportReport) + '</button>'
-        // The pair figure's own, while a reference channel is chosen (the CSV above is the cursor spectrum's).
-        + '<button class="tb-btn tb-track-only tb-pair-only" data-action="export-pair-png"' + hintAttr(strings.btnExportPairPng) + '>' + escapeHtml(strings.btnExportPairPng) + '</button>'
-        + '<button class="tb-btn tb-track-only tb-pair-only" data-action="export-pair-csv"' + hintAttr(strings.btnExportPairCsv) + '>' + escapeHtml(strings.btnExportPairCsv) + '</button>'
-        + '<button class="tb-btn tb-stage-only" data-action="stage-png"' + hintAttr(strings.stageExportPng) + '>' + escapeHtml(strings.stageExportPng) + '</button>'
-        + '<button class="tb-btn tb-stage-only" data-action="stage-report"' + hintAttr(strings.compareReport) + '>' + escapeHtml(strings.compareReport) + '</button>'
-        // The cursor spectrum's analysis is saved as a Recipe from the tracks (its hint says the bottom panel); a
-        // Recipe of one's own opens from the step bar's recipe menu, beside the chain it replaces (#1050); the
-        // chain is written for many files from the table.
-        + '<div class="tb-menu-sep tb-track-only"></div>'
-        + '<button class="tb-btn tb-track-only" data-action="save-recipe"' + hintAttr(strings.hintSaveRecipe) + '>' + escapeHtml(strings.btnSaveRecipe) + '</button>'
-        + '<button class="tb-btn tb-entry-only" data-action="entry-batch"' + hintAttr(strings.hintBatch) + '>' + escapeHtml(strings.dsBatch) + '</button>'
-        + '<div class="tb-menu-sep tb-entry-only"></div>'
-        + '<button class="tb-btn tb-entry-only" data-action="entry-export-csv"' + hintAttr(strings.dsExportTable) + '>' + escapeHtml(strings.dsExportTable) + '</button>'
-        + '<button class="tb-btn tb-entry-only" data-action="entry-export-notes"' + hintAttr(strings.hintExportNotes) + '>' + escapeHtml(strings.dsExportNotes) + '</button>';
-    const group = (name: string, content: string, classes = ''): string => '<div class="tb-menu-group' + classes + '" role="group" aria-label="' + escapeHtml(name) + '"><span class="tb-menu-head">' + escapeHtml(name) + '</span>' + content + '</div>';
     // The zoom to the frame also stands beside the frame, and is the L key.
     const zoomGroup = '<button class="tb-btn" id="btn-zoom-to-selection" data-action="zoom-to-selection"' + hintAttr(strings.btnZoomToSelectionTitle) + ' disabled>' + escapeHtml(strings.btnZoomToSelection) + '</button>';
+    const moreHint = spec.exports ? strings.toolbarMoreExports : strings.toolbarMore;
     const cond = (name: string, stops: string, keep: number | null): string => ' data-cond="' + name + '" data-for="' + stops + '"' + (keep === null ? '' : ' data-keep="' + keep + '"');
     return '<div class="tb-conds" data-cond-items role="group" aria-label="' + escapeHtml(strings.condsLabel) + '">'
         + '<span class="tb-cond"' + cond('zoom', 'tracks', 80) + '>'
@@ -68,9 +76,9 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '</div>'
         // What to do next, in full, while Zoom is armed (shown by body.zoom-dragging): the footer cuts it and a move of the pointer replaces it.
         + '<span id="zoom-drag-tip">' + escapeHtml(strings.zoomDragTip) + '</span>'
-        + '<details class="tb-menu tb-more" id="tb-more-menu" data-cond-more><summary class="tb-btn"' + hintAttr(strings.toolbarMore) + ' aria-label="' + escapeHtml(strings.toolbarMore) + '">…</summary><div class="tb-menu-popover">'
+        + '<details class="tb-menu tb-more" id="tb-more-menu" data-cond-more><summary class="tb-btn"' + hintAttr(moreHint) + ' aria-label="' + escapeHtml(moreHint) + '">…</summary><div class="tb-menu-popover">'
         + '<div class="tb-menu-over" data-cond-over></div>'
         + group(strings.toolbarZoomLabel, zoomGroup, ' tb-track-only')
-        + group(strings.toolbarExportLabel, exportMenu, ' tb-menu-export')
+        + (spec.exports ? exportGroupsHtml(strings) : '')
         + '</div></details>';
 }

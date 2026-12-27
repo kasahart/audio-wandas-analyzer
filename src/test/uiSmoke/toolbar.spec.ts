@@ -7,7 +7,7 @@ import { buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, hoverLane, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
 import { LIGHT_OWN_COLORS, LIGHT_ROLE_COLORS } from '../../shared/gui/roleColors';
-import { showView, toggleTableSize, viewSwitch } from './viewSwitch';
+import { ADD_MENU, pressInMenu, showView, toggleTableSize, viewSwitch } from './viewSwitch';
 
 
 
@@ -128,18 +128,18 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(page.locator('.track-row').first()).toContainText('fan-01');
     // The folder is listed on the entry table with its scores attached: every recording has its CSV row.
     await expect(page.locator('#entry-screen')).toBeVisible();
-    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/12');
+    await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     await expect(page.locator('#entry-screen')).not.toContainText('run-up.wav');
     await expect(sets.first()).toBeHidden();
     await expect(guide).toBeHidden();
     // Another set, then back: the inspection set's scores come back with it.
-    const menu = page.locator('#sample-sets-menu');
+    const menu = page.locator('#add-menu');
     await menu.locator('summary').click();
     await menu.locator('[data-sample-set="shaker"]').click();
-    await expect(page.locator('#entry-screen')).not.toContainText('scores.csv');
+    await expect(page.locator('[data-entry-source]')).not.toContainText('scores.csv');
     await menu.locator('summary').click();
     await menu.locator('[data-sample-set="inspect"]').click();
-    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/');
+    await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
 
@@ -150,7 +150,7 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     await expect(page.locator('.track-row').first()).toContainText('fan-normal');
     await expect(page.locator('.track-row').nth(1)).toContainText('fan-whine');
     // The set list has left the empty view, but another set is one menu away, without reloading the page.
-    const menu = page.locator('#sample-sets-menu');
+    const menu = page.locator('#add-menu');
     await expect(menu).toBeVisible();
     await menu.locator('summary').click();
     await menu.locator('[data-sample-set="shaker"]').click();
@@ -186,7 +186,7 @@ test('static page: a sample set opens on what it shows: the cursor spectrum open
     await expect.poll(cursorAt, { message: `run-up: the cursor goes where the gear's orders are clear (4.6 s, or the stand-in's end). ${fix}` }).toBeGreaterThan(0);
 
     // Shaker: the input becomes the reference, so the transfer function and coherence are beside the spectrum.
-    const menu = page.locator('#sample-sets-menu');
+    const menu = page.locator('#add-menu');
     await menu.locator('summary').click();
     await menu.locator('[data-sample-set="shaker"]').click();
     await expect(page.locator('.track-row')).toHaveCount(2);
@@ -204,7 +204,7 @@ test('static page: a sample set opened from the comparison\'s view goes back to 
     await expect(page.locator('.track-row')).toHaveCount(2);
     await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
-    const menu = page.locator('#sample-sets-menu');
+    const menu = page.locator('#add-menu');
     await menu.locator('summary').click();
     await menu.locator('[data-sample-set="run-up"]').click();
     await expect(page.locator('#spectrum-section'), 'the comparison\'s view hides the cursor spectrum: the opening leaves it for the tracks. Fix: comparisonRuntime.ts createSampleOpening showFiles').toBeVisible();
@@ -222,7 +222,7 @@ test('static page: a sample set just opened says in one line what it shows; its 
     await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleStartLook);
     await expect(note.locator('.sample-note-label')).toHaveText(strings.sampleNoteLabel);
     // Another set: its own line in place of the first's.
-    const menu = page.locator('#sample-sets-menu');
+    const menu = page.locator('#add-menu');
     await menu.locator('summary').click();
     await menu.locator('[data-sample-set="shaker"]').click();
     await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleShakerLook);
@@ -242,7 +242,7 @@ test('static page: the inspection set opens sorted by score, its top fan compare
     await page.route('http://awa.test/recipes/**', route => route.fulfill({ contentType: 'application/json', body: readFileSync(join(process.cwd(), 'python-backend/recipes/entry-scan.recipe.json'), 'utf8') }));
     const fix = 'Fix: SAMPLE_SETS inspect opening (samples/sampleSet.ts) is applied by runtime/sampleOpening.ts after the table\'s session came back (entryRuntime.ts loaded / setSort / compareOn)';
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
-    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/12');
+    await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     const rows = page.locator('#entry-dock tr.entry-row[data-file-path]');
     await expect.poll(() => rows.first().getAttribute('data-file-path'), { message: `the table is sorted by score, highest (fan-09) first. ${fix}` }).toMatch(/fan-09\.wav$/);
     await expect(page.locator('.track-stage'), `the comparison opens. ${fix}`).toBeVisible();
@@ -259,7 +259,7 @@ test('static page: the inspection set opens sorted by score, its top fan compare
 test('static page: while Python starts, the line on a sample set is not there yet: the table is still in the files\' order', async ({ page }) => {
     await openStaticPage(page, 'window.__pythonStarting = true;');
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
-    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/12');
+    await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     await expect(page.locator('#entry-dock tr.entry-row[data-file-path]').first()).toHaveAttribute('data-file-path', /fan-01\.wav$/);
     await expect(page.locator('#sample-note'), 'Rule: the line says what is on screen. Fix: comparisonRuntime.ts createSampleOpening shown (sampleOpening.ts end)').toBeHidden();
 });
@@ -273,7 +273,7 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     await expect(page.locator('#selection-sidebar')).toBeVisible();
     await expect(page.locator('#entry-screen')).toBeHidden();
     await expect(page.locator('#selection-toolbar [data-action="open-folder"]')).toHaveText(strings.btnOpenFolder);
-    await expect(page.getByRole('button', { name: strings.btnOpenFile, exact: true })).toHaveCount(1);
+    await expect(page.locator('#add-menu [data-action="open-file"]')).toHaveText(strings.btnOpenFile);
     const indicator = page.locator('[data-python-indicator]');
     await expect(indicator).toHaveAttribute('data-hint', strings.browserPythonStarting);
     // The page has no header row: the status line, About and the Python dot sit in the footer row; the version is in the help.
@@ -290,7 +290,7 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     expect(dotBox.y).toBeGreaterThanOrEqual(footerBox.y);
     expect(dotBox.x + dotBox.width).toBeLessThanOrEqual(footerBox.x + footerBox.width);
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-file"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-file"]`));
     expect((await chooser).isMultiple()).toBe(true);
     const panel = page.locator('[data-browser-about] ul');
     await expect(panel).toBeHidden();
@@ -342,7 +342,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     // Browsers without the File System Access picker fall back to the folder input.
     await openStaticPage(page, 'window.showDirectoryPicker = undefined;');
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-folder"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await chooser).setFiles(join(folder, 'rec'));
     await folderListed(page);
     await expect(page.locator('#selection-sidebar')).toBeVisible();
@@ -450,7 +450,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     mkdirSync(join(sameName, 'rec'));
     writeFileSync(join(sameName, 'rec', 'third.wav'), tinyWav());
     const nextChooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-folder"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await nextChooser).setFiles(join(sameName, 'rec'));
     await folderListed(page);
     // A second folder joins the table.
@@ -460,7 +460,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
 
     // ＋ Add files: the file is a track at once, in the "added files" group at the top.
     const fileChooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-file"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-file"]`));
     await (await fileChooser).setFiles({ name: 'single.wav', mimeType: 'audio/wav', buffer: tinyWav() });
     await expect(entryRow(page, '/sources/single.wav')).toHaveClass(/is-shown/);
     await expect(entryRow(page, '/sources/rec (2)/third.wav')).toHaveClass(/is-shown/);
@@ -478,7 +478,7 @@ test('settled() waits for a fetch the page is still waiting on, so a row is hove
     const recipeAnswered = new Promise<void>(resolve => { answerRecipe = resolve; });
     await page.route('http://awa.test/recipes/**', async route => { await recipeAnswered; await route.fallback(); });
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-folder"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await chooser).setFiles(join(folder, 'rec'));
     await expect(entryRow(page, '/sources/rec/first.wav')).toBeVisible();
     expect(await settled(page, 500), 'settled() said the page had finished while it was still waiting for a fetch. The page draws again when the fetch arrives, '
@@ -495,7 +495,7 @@ test('the head\'s ☐ asks before it shows more than 30 files as tracks', async 
     for (let i = 0; i < 31; i++) writeFileSync(join(folder, 'many', `take${String(i).padStart(2, '0')}.wav`), tinyWav());
     await openStaticPage(page, 'window.showDirectoryPicker = undefined;');
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-folder"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await chooser).setFiles(join(folder, 'many'));
     await leaveEntryTable(page);
     const strings = getStrings('en');
@@ -538,7 +538,7 @@ test('the table shows where a recording goes, keeps its exports reachable by key
     writeFileSync(join(folder, 'rec', 'first.wav'), tinyWav());
     await openStaticPage(page, 'window.showDirectoryPicker = undefined;');
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#selection-toolbar [data-action="open-folder"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await chooser).setFiles(join(folder, 'rec'));
     await leaveEntryTable(page);
     // Nothing compared yet: Enter lights up the selected row's 0–3 button, where a recording goes into slot 1.
@@ -551,7 +551,7 @@ test('the table shows where a recording goes, keeps its exports reachable by key
 
     // The maximized table's 書き出し opens from the keyboard; Esc closes the menu before it shrinks the table.
     await toggleTableSize(page);
-    const menu = page.locator('#entry-more');
+    const menu = page.locator('#export-menu');
     await menu.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(menu).toHaveAttribute('open', '');
@@ -577,12 +577,12 @@ test('the table shows where a recording goes, keeps its exports reachable by key
     await toggleTableSize(page);
 
     // With the side panel folded, the table's exports leave the toolbar's 書き出し too.
-    await page.locator('#tb-more-menu > summary').click();
-    await expect(page.locator('#toolbar [data-action="entry-batch"]')).toBeVisible();
+    await page.locator('#export-menu > summary').click();
+    await expect(page.locator('#export-menu [data-action="entry-batch"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.locator('#selection-sidebar [data-action="toggle-selection-sidebar"]').click();
-    await page.locator('#tb-more-menu > summary').click();
-    await expect(page.locator('#toolbar [data-action="entry-batch"]')).toBeHidden();
+    await page.locator('#export-menu > summary').click();
+    await expect(page.locator('#export-menu [data-action="entry-batch"]')).toBeHidden();
 });
 
 test('static page loads WAV files dropped onto the page as tracks', async ({ page }) => {
@@ -764,7 +764,7 @@ test('static page opens a folder through the File System Access picker without t
         return dir('rec', [file('b.wav'), file('notes.txt'), dir('day2', [file('a.WAV')])]);
     };`);
     page.on('filechooser', () => { throw new Error('the folder input must not open when the picker exists'); });
-    await page.locator('#selection-toolbar [data-action="open-folder"]').click();
+    await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await folderListed(page);
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
     await showRow(page, '/sources/rec/day2/a.WAV');
@@ -997,7 +997,7 @@ for (const language of ['en', 'ja'] as const) {
     });
 }
 
-test('in Compare the row lies in the comparison\'s own line of controls: only what applies there, the exports in its "…" menu; back in Tracks it is the bar above the lanes', async ({ page }) => {
+test('in Compare the row lies in the comparison\'s own line of controls: only what applies there; back in Tracks it is the bar above the lanes', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await loadUi(page);
     await expect(page.locator('#toolbar')).toHaveAttribute('data-stop', 'tracks');
@@ -1019,7 +1019,7 @@ test('in Compare the row lies in the comparison\'s own line of controls: only wh
     await expect(frequency).not.toHaveAttribute('data-frequency-scale', scale ?? '');
     await frequency.click();
     await page.locator('#tb-more-menu > summary').click();
-    await expect(page.locator('#tb-more-menu [data-action="stage-png"]'), 'the comparison\'s exports are in the menu').toBeVisible();
+    await expect(page.locator('#tb-more-menu [data-action="stage-png"]'), 'on a page with no top row the exports are in this menu').toBeVisible();
     await expect(page.locator('#tb-more-menu [data-action="export-png"]'), 'the lanes\' exports are not offered in Compare').toBeHidden();
     await page.keyboard.press('Escape');
     await showView(page, 'tracks');

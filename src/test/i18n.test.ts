@@ -94,3 +94,13 @@ test('the harmonic lines\' heading names their base without calling it a peak: w
         for (const said of [strings.hintSpectrumPlot, strings.helpRowHarmonics]) assert.match(said, locale === 'en' ? /where there is none/u : /なければクリックした所/u, `${locale}: ${fix}`);
     }
 });
+
+test('taking something away is worded by what goes: a region, band, loop or filter 解除, a step 削除, a recording 除外 (D18)', () => {
+    const rule = 'Rule: 「外す」 is said of a role, an event and a switch alone (docs/design-spec.md D18). Fix: src/shared/i18n/strings.ts';
+    for (const [key, said] of Object.entries(getStrings('ja'))) {
+        if (typeof said !== 'string') continue;
+        assert.doesNotMatch(said, /(?:区間|帯|枠|ループ|絞り込み|手順|録音)を外/u, `${key}: ${rule}`);
+        // × and Esc clear a chip: a filter, a region or a band, whichever the words name before it.
+        assert.doesNotMatch(said, /(?:×|Esc)[^。\t\n]{0,12}外[すしせさ]/u, `${key}: ${rule}`);
+    }
+});

@@ -207,7 +207,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         let files;
         await step('export the comparison', 'opened Export and pressed "Export (comparison folder)"',
             'the report in src/webview/runtime/trackStageMode.ts (report) and the download in src/webview/runtime/staticHost.ts (downloadFile)', async () => {
-                await page.locator('#tb-more-menu summary').click();
+                await page.locator('#export-menu summary').click();
                 const [download] = await Promise.all([
                     page.waitForEvent('download', { timeout: 60000 }),
                     page.locator('[data-action="stage-report"]').click(),

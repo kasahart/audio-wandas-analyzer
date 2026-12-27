@@ -92,9 +92,9 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
 
     // 「メモと除外を CSV に書き出す」: the CSV as it was, with memo and excluded after its columns.
     // The table's exports are in its 書き出し menu.
-    await page.locator('#entry-more > summary').click();
-    await page.locator('#entry-more [data-action="entry-export-notes"]').click();
-    await expect(page.locator('#entry-more [data-action="entry-export-notes"]')).toHaveText(STR.dsExportNotes);
+    await page.locator('#export-menu > summary').click();
+    await page.locator('#export-menu [data-action="entry-export-notes"]').click();
+    await expect(page.locator('#export-menu [data-action="entry-export-notes"]')).toHaveText(STR.dsExportNotes);
     const text = await page.evaluate(async () => {
         const downloads = (window as unknown as { __uiSmokeDownloads: Array<{ download: string; href: string }> }).__uiSmokeDownloads;
         const last = downloads.at(-1)!;

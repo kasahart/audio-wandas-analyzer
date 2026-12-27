@@ -373,8 +373,8 @@ test('over the maximized table the row at the top stays: the switch is where it 
             await page.evaluate(() => { document.body.style.paddingTop = '60px'; document.body.style.setProperty('--recording-bar-height', '60px'); });
             expect(await gap(), `${TOP} (while recording)`).toBeLessThanOrEqual(1);
             await page.evaluate(() => { document.body.style.paddingTop = ''; document.body.style.removeProperty('--recording-bar-height'); });
-            const add = page.locator('#selection-toolbar [data-action="open-file"]');
-            if (width >= 840) await add.click({ trial: true }); else await expect(add).toBeHidden();
+            // The ways to add recordings are in one menu, at every width.
+            await page.locator('#add-menu > summary').click({ trial: true });
             await expect(page.locator('#selection-list-button'), 'there is no list beside the figures to open').toBeHidden();
         }
         for (const place of at) expect([Math.abs(place.x - at[0].x) <= 1, Math.abs(place.y - at[0].y) <= 1], `${TOP} (${width} px: ${JSON.stringify(at)})`).toEqual([true, true]);

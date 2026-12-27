@@ -301,7 +301,9 @@ export interface EntryScreen {
     rowInfo(path: string): { label: string; value: string; memo: string };
     /** 「レシピをまとめて書き出す」 from the comparison: its choice of rows, then the bundle. */
     openBatch(): void;
-    /** The table's exports, from the toolbar's 書き出し menu. */
+    /** Asks for the CSV of values for the recordings (Add ▾). */
+    pickCsv(): void;
+    /** The table's exports, from Export ▾. */
     exportTable(): void;
     exportNotes(): void;
     /** What the table is narrowed to, for the report. */
@@ -827,7 +829,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (undoable?.keys.some(key => !excluded.has(key))) closeUndo();
         // Calibrate all acts on the recordings of the table itself: not on the excluded or unmatched lists.
         query<HTMLButtonElement>('[data-action="entry-calibrate-all"]').disabled = chosen.mode !== 'all';
-        query('[data-entry-source]').textContent = attached.csv && attached.match ? strings.dsCsvSource.replace('{name}', attached.csv.name).replace('{matched}', String(attached.match.attributes.size)).replace('{total}', String(filePaths.length)) : strings.dsPickCsv;
+        const source = document.querySelector('[data-entry-source]');
+        if (source) source.textContent = attached.csv && attached.match ? strings.dsCsvSource.replace('{name}', attached.csv.name).replace('{matched}', String(attached.match.attributes.size)).replace('{total}', String(filePaths.length)) : strings.dsPickCsv;
         writeHtml(cols, datasetColsHtml(view));
         // The head is drawn again only when it changed; then a focus on its ☐/⊟/☑ stays there.
         const headFocused = !!document.activeElement?.closest?.('[data-action="entry-tracks-all"]') && head.contains(document.activeElement);
@@ -1494,8 +1497,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const tiles = deps.tileColumns?.() != null;
         if (popovers.slotMenu) return tiles ? screen.querySelector<HTMLElement>(`.entry-tile[data-key="${CSS.escape(popovers.slotMenu)}"] [data-action="entry-row-slotmenu"]`) : body.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(popovers.slotMenu)}"] [data-action="entry-row-slotmenu"]`);
         if (popovers.memoKey) return tiles ? screen.querySelector<HTMLElement>(`.entry-tile[data-key="${CSS.escape(popovers.memoKey)}"] .entry-tile-name`) : body.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(popovers.memoKey)}"] .entry-nm`);
-        // The bundle is offered from the toolbar's 書き出し menu; beside the table's bar when that is not on screen.
-        if (popovers.batch) return maximized ? query<HTMLElement>('#entry-more > summary') : document.querySelector<HTMLElement>('#tb-more-menu > summary') ?? query<HTMLElement>('.entry-bar');
+        // The bundle is offered from Export ▾ of the top row; beside the table's bar when that is not on screen.
+        if (popovers.batch) return document.querySelector<HTMLElement>('#export-menu > summary') ?? query<HTMLElement>('.entry-bar');
         return null;
     }
     /** The open popover, drawn only when it opens or changes, so what is typed in it is kept while the table redraws. */
@@ -1553,7 +1556,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (key) act(key, target);
     };
     const actions: Record<string, (target: HTMLElement) => void> = {
-        'entry-pick-csv': () => csvInput.click(),
         'entry-filters-clear': () => { choose({ mode: 'all', filters: [], tracksOnly: false }, true); query<HTMLElement>('[data-entry-table]').focus({ preventScroll: true }); },
         'entry-list-width': target => deps.setListWidth?.(Number(target.dataset.width)),
         'entry-view-unmatched': () => choose({ mode: chosen.mode === 'unmatched' ? 'all' : 'unmatched' }, true),
@@ -2043,6 +2045,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             filters: chosen.filters.map(filter => chipText(filter)), excluded: excluded.size,
         }),
         openBatch: () => openBatch(),
+        pickCsv: () => csvInput.click(),
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
         narrowed,

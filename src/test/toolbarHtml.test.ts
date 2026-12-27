@@ -40,8 +40,13 @@ test('the readouts never leave the row; the conditions go to the menu the least 
     assert.equal(toolbarLines(300), 3);
 });
 
-test('the row has one menu ("…"): the zoom to the frame, every export, and room for the conditions the row cannot hold; heights are dragged, not typed', () => {
-    const { bar } = rowOf();
+test('the row has one menu ("…"): the zoom to the frame, room for the conditions the row cannot hold and, on a page with no row above it, every export; heights are dragged, not typed', () => {
+    const under = rowOf().bar;
+    assert.ok(under.querySelector('#tb-more-menu [data-action="zoom-to-selection"]'));
+    assert.equal(under.querySelector('[data-action^="export-"], [data-action="stage-png"], [data-action="entry-batch"]'), null, 'Rule: every export is in one menu, the top row\'s Export (selectionLayoutHtml.ts). Fix: ToolbarSpec.exports is given only where the page has no top row');
+    const { bar } = rowOf('en', { ...spec, exports: true });
+    const said = [under, bar].map(row => row.querySelector('#tb-more-menu > summary')!.getAttribute('aria-label'));
+    assert.deepEqual(said, [getStrings('en').toolbarMore, getStrings('en').toolbarMoreExports], 'Rule: the "…" names what it holds. Fix: toolbarHtml.ts moreHint');
     const menus = bar.querySelectorAll('details.tb-menu');
     assert.equal(menus.length, 1, `${RULE} ${FIX}`);
     assert.equal(menus[0].id, 'tb-more-menu');
@@ -55,8 +60,8 @@ test('the row has one menu ("…"): the zoom to the frame, every export, and roo
     assert.equal(new Set(all).size, all.length, 'no control is in the toolbar twice');
     for (const absent of ['track-height-input', 'spectrum-height-input', 'copy-spec', 'open-recipe', 'content-spectrogram']) assert.ok(!all.includes(absent), absent);
     // The lanes' exports hide in Compare, the comparison's in Tracks (the style sheet, by these marks).
-    assert.ok(bar.querySelector('[data-action="save-recipe"]')?.classList.contains('tb-track-only'));
-    assert.ok(bar.querySelector('[data-action="stage-png"]')?.classList.contains('tb-stage-only'));
+    assert.ok(bar.querySelector('[data-action="save-recipe"]')?.closest('.tb-track-only'));
+    assert.ok(bar.querySelector('[data-action="stage-png"]')?.closest('.tb-stage-only'));
     assert.ok(bar.querySelector('#cursor-display'));
     assert.ok(bar.querySelector('#plot-readout.plot-readout[hidden]'), 'the lanes\' readout keeps its room in the row while it is empty (R7)');
 });
@@ -79,7 +84,7 @@ test('the version is not in the toolbar: it sits in the footer', () => {
 });
 
 test('every toolbar control carries a footer hint', () => {
-    const controls = toolbarHtml(spec, strings).match(/<(button|summary|input)\b[^>]*>/g) ?? [];
+    const controls = toolbarHtml({ ...spec, exports: true }, strings).match(/<(button|summary|input)\b[^>]*>/g) ?? [];
     assert.ok(controls.length > 10);
     for (const control of controls) {
         assert.match(control, / data-hint="[^"]+"/, control);

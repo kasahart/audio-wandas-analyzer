@@ -4,6 +4,7 @@ import { hintAttr } from './hintFooter';
 import { panelToggleHtml, type PanelCollapseStrings } from './panelCollapse';
 import { sampleSetsFor, type SamplesOffered } from '../../shared/samples/sampleSet';
 import { sampleSetText, type SampleSetStrings } from '../../shared/samples/sampleSetText';
+import { exportGroupsHtml } from './toolbarHtml';
 
 export interface SelectionLayoutParts {
     rootPath: string;
@@ -18,14 +19,11 @@ export interface SelectionLayoutParts {
      * goes when it is stopped: the browser version downloads it, VS Code saves it into the folder (#886).
      */
     record?: 'downloads' | 'saves';
-    /** The host opens sample sets (the browser): once something is listed, a menu beside the file buttons opens another. */
+    /** The host opens sample sets: once something is listed, another is opened from Add ▾. */
     samples?: SamplesOffered;
 }
 
-export type SelectionLayoutStrings = Pick<UiStrings,
-    | 'selectionEmptyHint' | 'btnOpenFile' | 'btnOpenFolder' | 'btnOpenAnotherFolder'
-    | 'hintOpenFile' | 'hintOpenFolder' | 'hintBrowserOpenFolder' | 'hintTreeResizer' | 'ariaResizeSidebar'
-    | 'btnRecord' | 'hintRecord' | 'hintRecordSaved' | 'samplesMenu' | 'sampleStartHere'> & SampleSetStrings & PanelCollapseStrings;
+export type SelectionLayoutStrings = UiStrings & SampleSetStrings & PanelCollapseStrings;
 
 /** Until the panel lists something there is no "another" folder to open. */
 export function selectionFolderButton(listed: boolean, strings: SelectionLayoutStrings): { text: string; hint: string } {
@@ -34,14 +32,23 @@ export function selectionFolderButton(listed: boolean, strings: SelectionLayoutS
         : { text: strings.btnOpenFolder, hint: strings.hintBrowserOpenFolder };
 }
 
-/** The sample sets the host offers, as a menu: the empty view lists them, and this opens another later. */
-function sampleSetsMenuHtml(offered: SamplesOffered, strings: SelectionLayoutStrings): string {
-    const items = sampleSetsFor(offered).map(set => {
-        const words = sampleSetText(set.id, strings);
-        return '<button type="button" class="tb-btn" data-action="open-samples" data-sample-set="' + escapeHtml(set.id) + '">' + escapeHtml(words.tag + ' · ' + words.title) + '</button>';
-    }).join('');
-    return '<details class="sample-sets-menu" id="sample-sets-menu"><summary class="tb-btn">' + escapeHtml(strings.samplesMenu) + ' ▾</summary><div class="sample-sets-pop">' + items + '</div></details>';
+/** One menu of the top row: its name, and its groups under it. */
+const topMenuHtml = (id: string, name: string, hint: string, groups: string): string =>
+    '    <details class="tb-menu" id="' + id + '"><summary class="tb-btn"' + hintAttr(hint) + '>' + escapeHtml(name) + ' ▾</summary><div class="tb-menu-popover">' + groups + '</div></details>';
+
+/** Everything that brings something in, in one menu: files, another folder, the CSV of values for the recordings, a sample set. */
+function addMenuHtml(parts: SelectionLayoutParts, folder: { text: string; hint: string }, strings: SelectionLayoutStrings): string {
+    const item = (action: string, text: string, hint: string): string => '<button type="button" class="tb-btn" ' + action + hintAttr(hint) + '>' + text + '</button>';
+    const samples = parts.samples ? '<div class="tb-menu-group" role="group" aria-label="' + escapeHtml(strings.samplesMenu) + '"><span class="tb-menu-head">' + escapeHtml(strings.samplesMenu) + '</span>'
+        + sampleSetsFor(parts.samples).map(set => { const words = sampleSetText(set.id, strings); return item('data-action="open-samples" data-sample-set="' + escapeHtml(set.id) + '"', escapeHtml(words.tag + ' · ' + words.title), words.text); }).join('') + '</div>' : '';
+    return topMenuHtml('add-menu', strings.addMenu, strings.hintAddMenu, '<div class="tb-menu-group">'
+        + item('data-action="open-file"', escapeHtml(strings.btnOpenFile), strings.hintOpenFile)
+        + item('data-action="open-folder"', escapeHtml(folder.text), folder.hint)
+        + '<span class="tb-entry-only">' + item('data-action="entry-pick-csv"', '<span data-entry-source>' + escapeHtml(strings.dsPickCsv) + '</span>', strings.hintPickCsv) + '</span>'
+        + '</div>' + samples);
 }
+
+const exportMenuHtml = (strings: SelectionLayoutStrings): string => topMenuHtml('export-menu', strings.toolbarExportLabel, strings.hintExportMenu, exportGroupsHtml(strings));
 
 export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: SelectionLayoutStrings): string {
     const python = parts.python;
@@ -54,10 +61,9 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + '  <div id="selection-toolbar">'
         // Shown while the list is out of sight: folded, or in a page too narrow for it beside the figures (D02).
         + '    <button class="tb-btn" id="selection-list-button" data-action="toggle-selection-sidebar" aria-controls="selection-sidebar" aria-expanded="' + String(!parts.sidebarCollapsed) + '"' + hintAttr(strings.hintExpandSidebar) + '></button>'
-        + '    <button class="tb-btn" data-action="open-file"' + hintAttr(strings.hintOpenFile) + '>' + escapeHtml(strings.btnOpenFile) + '</button>'
-        + '    <button class="tb-btn" data-action="open-folder"' + hintAttr(folder.hint) + '>' + escapeHtml(folder.text) + '</button>'
+        + addMenuHtml(parts, folder, strings)
         + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(parts.record === 'saves' ? strings.hintRecordSaved : strings.hintRecord) + ' aria-pressed="false">' + escapeHtml(strings.btnRecord) + '</button>' : '')
-        + (parts.samples ? sampleSetsMenuHtml(parts.samples, strings) : '')
+        + exportMenuHtml(strings)
         + pythonButton
         + '  </div>'
         + '  <div id="selection-body">'

@@ -69,5 +69,9 @@ for (const [width, height] of [[1400, 900], [390, 800]]) {
         await right('Tracks');
         await page.locator('#tb-more-menu > summary').click();
         await right('the "…" menu');
+        for (const menu of ['#add-menu', '#export-menu']) {
+            await page.locator(`${menu} > summary`).click();
+            await right(menu);
+        }
     });
 }
