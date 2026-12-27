@@ -17,6 +17,9 @@ updates:
       # Must not exceed engines.vscode, or vsce refuses to package.
       - dependency-name: '@types/vscode'
         update-types: [version-update:semver-major, version-update:semver-minor]
+      # 4.x needs Node 24.5; the development and CI Node is the one in .nvmrc. Move together.
+      - dependency-name: '@vscode/test-electron'
+        update-types: [version-update:semver-major]
   # The CI pins in python-backend/constraints.txt. Lower bounds in pyproject.toml and
   # python-backend/requirements.txt move only when a pin leaves them (increase-if-necessary);
   # raising them on every bump would drop Python 3.11, which we support.
