@@ -5,6 +5,7 @@
  * file of that folder, and to let the allowed imports through (the real files pass `npm run lint`).
  */
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { ESLint } from 'eslint';
@@ -81,11 +82,26 @@ test('in runtime/, a screen\'s folder and web/ are imported by the files that pu
         ['src/webview/runtime/steps/probe.ts', "import { createStaticHost } from '../../runtime/web/staticHost';", false],
         ['src/webview/runtime/probe.ts', "import { createStaticHost } from '../runtime/web/staticHost';", false],
         ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../../runtime/comparisonRuntime';", false],
+        ['src/webview/runtime/web/probe.ts', "import { createTrendPanel } from '../trend/trendPanel';", false],
+        ['src/webview/runtime/trend/probe.ts', "import { estimateText } from '../common/estimateText';", true],
         ['src/webview/runtime/comparisonEntry.ts', "import { createBrowserAdapter } from './web/browserAdapter';", true],
         ['src/webview/runtime/comparisonRuntime.ts', "import { createBrowserAdapter } from './web/browserAdapter';", true],
     ];
     for (const [file, line, allowed] of cases) {
         assert.deepEqual(await messages(file, `${line}\nexport const used = 1;\n`), allowed ? [] : ['1:@typescript-eslint/no-restricted-imports'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);
+    }
+});
+
+/** The folders of runtime/ any part of it may import; every other one is a screen's (or the browser version's host). */
+const SHARED_FOLDERS = ['common'];
+
+test('every folder of runtime/ is a shared one or refused to the rest, and docs/figure-design.md says what it holds', async () => {
+    const folders = readdirSync(path.join(repoRoot, 'src/webview/runtime'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    const doc = readFileSync(path.join(repoRoot, 'docs/figure-design.md'), 'utf8');
+    for (const folder of folders) {
+        const refused = (await messages('src/webview/runtime/probe.ts', `import { used } from './${folder}/part';\nexport const again = used;\n`)).length > 0;
+        assert.equal(refused, !SHARED_FOLDERS.includes(folder), `Rule: only the files that put the screens together import a screen's folder (docs/figure-design.md 第 8 節). Fix: name ${folder}/ in RUNTIME_SCREENS in eslint.config.mjs when it is a screen's, or in SHARED_FOLDERS here when every part may use it.`);
+        assert.ok(doc.includes(`| \`${folder}/\` |`), `Rule: docs/figure-design.md 第 8 節 says what each folder of runtime/ holds. Fix: add a row for ${folder}/ to its table.`);
     }
 });
 
