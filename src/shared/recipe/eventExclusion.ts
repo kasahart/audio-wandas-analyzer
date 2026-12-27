@@ -26,12 +26,13 @@ interface Stretch { start: number; end: number }
 
 /**
  * What a pair can have of a recording that begins at `offset` (scan_service.py's spans): not its ends the scan skips, nor
- * what a trim before the time slice took.
+ * what a trim or a shorter fixed length before the time slice took.
  */
 export function pairedStretch(recipe: RecipeDocument, recording: { offset: number; seconds: number | undefined }): Stretch {
     const steps = recipeSteps(withoutBypassed(recipe)), slice = steps.findIndex(step => step.operation === TIME_SLICE);
     let start = 0, end = recording.seconds ?? Infinity;
     for (const step of steps.slice(0, Math.max(0, slice))) {
+        if (step.operation === 'wandas.audio.fix_length' && typeof step.params.duration === 'number') end = Math.min(end, start + step.params.duration);
         if (step.operation !== 'wandas.audio.trim') continue;
         const { start: from, end: to } = step.params;
         if (typeof to === 'number') end = Math.min(end, start + to);

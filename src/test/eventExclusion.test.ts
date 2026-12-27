@@ -79,6 +79,8 @@ test('an event left out is left out in the part of the recording it was found in
     const trim = withStep(chain, 'node-0', catalogOperation('wandas.audio.trim')!), trimmed = withParam(trim.recipe, trim.id, { name: 'start', kind: 'float' }, 0.5);
     assert.deepEqual(pairedStretch(trimmed, { offset: 0.6, seconds: 4 }), { start: 0.6 + 0.5, end: 0.6 + (4 - SKIPPED_ENDS_S) }, FIX);
     assert.notEqual(pairKey(trimmed, 0.6), pairKey(trimmed, 0.7), FIX);
+    const fixed = withStep(trimmed, trim.id, catalogOperation('wandas.audio.fix_length')!), shorter = withParam(fixed.recipe, fixed.id, { name: 'duration', kind: 'float' }, 2);
+    assert.deepEqual(pairedStretch(shorter, { offset: 0, seconds: 4 }), { start: 0.5, end: 2.5 }, FIX);
     // A report's list reads the key back.
     assert.deepEqual(excludedList(out), [{ trigger, path: '/data/a#1@b.wav', channel: 2, part: '0.50000-2.80000', ids: [0] }], FIX);
     // A trigger before the slice finds its events in the whole recording.
