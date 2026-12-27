@@ -4,11 +4,11 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import {
     createRecordingSession, RECORDING_LIVE_KEY, RECORDING_LIVE_MS, type Capture, type LiveSnapshot, type RecordingPort,
-} from '../webview/runtime/recordingSession';
+} from '../webview/runtime/recording/recordingSession';
 import { LIVE_LAG_MAX_SECONDS, LIVE_LAG_MIN_SECONDS, liveLag, liveStep, liveWindow } from '../webview/screens/recordingLiveFigure';
 
 const strings = getStrings('en');
-const FIX = 'Fix: src/webview/runtime/recordingSession.ts followLive (the strip under the recording bar, #874)';
+const FIX = 'Fix: src/webview/runtime/recording/recordingSession.ts followLive (the strip under the recording bar, #874)';
 
 /**
  * The strip under the recording bar over a stand-in port and view: what it asks for, what it shows, and when it stops

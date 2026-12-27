@@ -92,7 +92,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/web/staticHost.ts#tileUrls': notAnswer('the object URLs tiles play listed files from (addresses of the files, not answers)'),
     'src/webview/runtime/web/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
     'src/webview/runtime/web/staticDownloads.ts#entries': notAnswer('files of one download being written'),
-    'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
+    'src/webview/runtime/recording/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trend/trendPanel.ts#waiting': notAnswer('the summary steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trend/trendPanel.ts#rows': notAnswer('the rows of the lists shown, each with the recording it names in the trend last read (made again with every list)'),
     'src/webview/runtime/tiles/tilePanel.ts#waiting': notAnswer('tile pictures on their way by request id: the store key each answer is kept under, and its recording'),

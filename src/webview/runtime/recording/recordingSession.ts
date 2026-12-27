@@ -1,5 +1,5 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import { clockText, maxFrames, recordingFileName } from '../../shared/utils/recordingFile';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { clockText, maxFrames, recordingFileName } from '../../../shared/utils/recordingFile';
 
 /**
  * Recording from a microphone, the same in every host: the "● Record" button opens a bar across the top of the page

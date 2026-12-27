@@ -13,7 +13,7 @@ test.use({
 });
 
 const en = getStrings('en');
-const FIX = 'Fix: see src/webview/runtime/recordingSession.ts (the bar and the rules of a take), browserCapture.ts (the microphone) and staticHost.ts (addRecording)';
+const FIX = 'Fix: see src/webview/runtime/recording/recordingSession.ts (the bar and the rules of a take), browserCapture.ts (the microphone) and staticHost.ts (addRecording)';
 
 let close: (() => Promise<void>) | undefined;
 test.afterEach(async () => { await close?.(); close = undefined; });
@@ -161,7 +161,7 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
             }
         }, 20);
     });
-    const VS_FIX = 'Fix: see src/webview/runtime/panelCapture.ts (the VS Code port) and comparisonRuntime.ts (panelRecording)';
+    const VS_FIX = 'Fix: see src/webview/runtime/recording/panelCapture.ts (the VS Code port) and comparisonRuntime.ts (panelRecording)';
     await expect(page.locator('[data-action="record-audio"]'), `VS Code saves the take into the folder; its hint must not say it is downloaded (#886). ${VS_FIX}`)
         .toHaveAttribute('data-hint', en.hintRecordSaved);
     await page.locator('[data-action="record-audio"]').click();
@@ -172,7 +172,7 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
     await expect(page.locator('[data-recording-input] option')).toHaveCount(2);
     await expect.poll(() => page.locator('[data-recording-time]').textContent(), { message: `the clock follows the backend's frames. ${VS_FIX}` }).toMatch(/● .*0:0[1-9]/u);
     // The strip under the bar (#874): the take's newest seconds, one Tracks row a channel, drawn by the figure service.
-    const LIVE_FIX = 'Fix: see src/webview/runtime/recordingSession.ts (followLive) and src/webview/screens/recordingLiveFigure.ts';
+    const LIVE_FIX = 'Fix: see src/webview/runtime/recording/recordingSession.ts (followLive) and src/webview/screens/recordingLiveFigure.ts';
     await expect(page.locator('[data-recording-live]'), `the strip under the bar did not show. ${LIVE_FIX}`).toBeVisible();
     await expect(page.locator('[data-recording-live-row]')).toHaveCount(2);
     // No time ruler is over the strip: its last row has room for its own time axis (R4), the others none.
@@ -273,7 +273,7 @@ test('VS Code panel: an eight-input take shows a meter bar per channel (a silent
             }
         }, 20);
     });
-    const METER_FIX = 'Fix: see src/webview/runtime/recordingSession.ts (showLevel, meterBars) and python-backend/services/recorder.py (status channelPeaksDbfs)';
+    const METER_FIX = 'Fix: see src/webview/runtime/recording/recordingSession.ts (showLevel, meterBars) and python-backend/services/recorder.py (status channelPeaksDbfs)';
     await page.locator('[data-action="record-audio"]').click();
     await expect(page.locator('[data-recording-format]')).toHaveText(en.recordingRaw.replace('{rate}', '48000').replace('{channels}', '8'));
     const bars = page.locator('[data-recording-meter-channel]');

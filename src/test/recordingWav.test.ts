@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { clockText, maxFrames, recordingFileName, WAV_HEADER_BYTES } from '../shared/utils/recordingFile';
-import { blockPeakDbfs, floatWavBytes } from '../webview/runtime/recordingWav';
+import { blockPeakDbfs, floatWavBytes } from '../webview/runtime/recording/recordingWav';
 
 test('a recording becomes a 32-bit float WAV with its channels interleaved, the samples unchanged', () => {
     const left = Float32Array.from([0.5, -0.25, 1e-7]);
@@ -58,5 +58,5 @@ test('the browser writer makes the same bytes as the VS Code version\'s Python w
     assert.equal(bytes.length, fixture.bytes);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), fixture.sha256,
         'Rule: both versions record the same 32-bit float WAV (see docs/architecture.md). '
-        + 'Fix: src/webview/runtime/recordingWav.ts must write what python-backend/services/recording_wav.py writes');
+        + 'Fix: src/webview/runtime/recording/recordingWav.ts must write what python-backend/services/recording_wav.py writes');
 });

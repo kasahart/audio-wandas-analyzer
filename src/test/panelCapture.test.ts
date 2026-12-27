@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { RecordingRequestMessage, RecordingResultMessage } from '../shared/protocol/recordingMessages';
-import { createPanelCapture } from '../webview/runtime/panelCapture';
-import { RecordingRefused, type CaptureProgress } from '../webview/runtime/recordingSession';
+import { createPanelCapture } from '../webview/runtime/recording/panelCapture';
+import { RecordingRefused, type CaptureProgress } from '../webview/runtime/recording/recordingSession';
 
 const strings = getStrings('en');
 

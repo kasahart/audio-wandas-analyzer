@@ -1,6 +1,6 @@
 """The file a microphone recording becomes in the VS Code version: the same 32-bit float WAV as the browser version.
 
-The bytes match ``src/webview/runtime/recordingWav.ts`` exactly (RIFF, a 16-byte fmt chunk of
+The bytes match ``src/webview/runtime/recording/recordingWav.ts`` exactly (RIFF, a 16-byte fmt chunk of
 WAVE_FORMAT_IEEE_FLOAT, the data chunk, channels interleaved), so a take is the same file whichever version
 recorded it. ``src/test/fixtures/recording-wav-parity.json`` pins both writers to one digest
 (``test_recording_wav.py`` and ``recordingWav.test.ts``).

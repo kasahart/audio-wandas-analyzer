@@ -107,12 +107,12 @@ import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from '
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
 import { ZOOM_IN_FACTOR } from './common/waveformInteraction';
-import { createPanelCapture } from './panelCapture';
+import { createPanelCapture } from './recording/panelCapture';
 import { createAheadPictures, type AheadPictures } from './aheadPictures';
 import type { ThumbRow } from './common/rowThumbs';
 import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel } from './trend/trendPanel';
-import { createRecordingSession } from './recordingSession';
+import { createRecordingSession } from './recording/recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';

@@ -1,6 +1,6 @@
 /**
  * What a recording's file is, in every host: its name, the header its WAV bytes start with, the longest take that fits
- * a size, and the take's clock. The bytes themselves are written by src/webview/runtime/recordingWav.ts (browser) and
+ * a size, and the take's clock. The bytes themselves are written by src/webview/runtime/recording/recordingWav.ts (browser) and
  * python-backend/services/recording_wav.py (VS Code).
  */
 

@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import {
     createRecordingSession, RecordingRefused, type Capture, type CaptureProgress, type RecordingBudget, type RecordingPort,
-} from '../webview/runtime/recordingSession';
+} from '../webview/runtime/recording/recordingSession';
 
 const strings = getStrings('en');
 const RATE = 48000;
@@ -68,7 +68,7 @@ async function recording(budget: () => Promise<RecordingBudget> = async () => ({
     };
 }
 
-const FIX = 'Fix: src/webview/runtime/recordingSession.ts: while a take is being finished (finishing), Stop, Cancel and the input wait';
+const FIX = 'Fix: src/webview/runtime/recording/recordingSession.ts: while a take is being finished (finishing), Stop, Cancel and the input wait';
 
 test('Stop keeps the take under its time-stamped name and closes the bar', async () => {
     const r = await recording();
@@ -190,7 +190,7 @@ test('a refusal thrown by another bundle\'s copy of RecordingRefused is still sa
     session.start();
     await r.settle();
     assert.deepEqual(said, [strings.recordingDenied],
-        'Rule: a refusal is shown as the port words it, without "Recording failed:" (see src/webview/runtime/recordingSession.ts RecordingRefused). '
+        'Rule: a refusal is shown as the port words it, without "Recording failed:" (see src/webview/runtime/recording/recordingSession.ts RecordingRefused). '
         + 'Fix: tell a refusal with isRecordingRefused, not instanceof');
     assert.equal(session.active, false);
 });
@@ -230,7 +230,7 @@ test('while a take is open the ● Record button is pressed, and pressed again i
     const r = await recording();
     await r.start();
     const button = r.recordButton();
-    const rule = 'Rule: a button says the state it has started (it looked ready to start another take). Fix: src/webview/runtime/recordingSession.ts markRecordButton';
+    const rule = 'Rule: a button says the state it has started (it looked ready to start another take). Fix: src/webview/runtime/recording/recordingSession.ts markRecordButton';
     assert.equal(button.getAttribute('aria-pressed'), 'true', rule);
     assert.ok(button.classList.contains('is-recording'), rule);
     r.session.start();

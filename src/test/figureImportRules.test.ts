@@ -63,7 +63,7 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
         ['src/shared/utils/probe.ts', "import { createKeyRouter } from '../../webview/shell/keyRouter';", false],
         ['src/shared/utils/probe.ts', "import { createRecordingHost } from '../../extension/recordingHost';", false],
         ['src/extension/probe.ts', "import { ComparisonPanel } from '../webview/panels/ComparisonPanel';", true],
-        ['src/extension/probe.ts', "import { floatWavBytes } from '../webview/runtime/recordingWav';", false],
+        ['src/extension/probe.ts', "import { floatWavBytes } from '../webview/runtime/recording/recordingWav';", false],
     ];
     for (const [file, line, allowed] of cases) {
         assert.deepEqual(await messages(file, `${line}\nexport const used = 1;\n`), allowed ? [] : ['1:@typescript-eslint/no-restricted-imports'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);

@@ -1,5 +1,5 @@
 {
-  "_comment": "One recording written by both WAV writers (src/webview/runtime/recordingWav.ts and python-backend/services/recording_wav.py): the bytes must hash the same, so a take is the same file whichever version recorded it.",
+  "_comment": "One recording written by both WAV writers (src/webview/runtime/recording/recordingWav.ts and python-backend/services/recording_wav.py): the bytes must hash the same, so a take is the same file whichever version recorded it.",
   "sampleRate": 48000,
   "frames": [
     [
