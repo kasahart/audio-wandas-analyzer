@@ -47,6 +47,8 @@ const ready = (): boolean => {
 
 const state = (page: Page): Promise<TravelState | null> => page.evaluate(() => (document.querySelector('canvas.arrange-travel') as unknown as { __arrangeTravel?: () => TravelState } | null)?.__arrangeTravel?.() ?? null);
 const layer = (page: Page) => page.locator('canvas.arrange-travel');
+/** The sheets have given way: each stays over its own figure until that is drawn, for up to WAIT_MS (15 s) on a slow machine. */
+const gaveWay = (page: Page, message = `${RULE} The layer goes once the arrangement's own figures show. ${FIX} giveWay`): Promise<void> => expect(layer(page), message).toHaveCount(0, { timeout: 20_000 });
 const stopOf = (page: Page, name: string) => page.locator(`#arrange-switch [data-stop="${name}"]`);
 const onStop = (page: Page, name: string): Promise<void> => expect(page.locator('#arrange-switch'), `${RULE} ${FIX}`).toHaveAttribute('data-stop', name);
 const asked = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type !== 'comparison-panel-test-snapshot').map(message => JSON.stringify(message).slice(0, 200)));
@@ -80,7 +82,7 @@ async function openTiles(page: Page, recipe: Record<string, unknown> = {}): Prom
     await pickCsv(page, 'scores.csv', `filename,score\n${NAMES.map((name, index) => `${name},${(index + 1) / 13}`).join('\n')}\n`);
     await stopOf(page, 'tiles').click();
     await expect.poll(async () => Object.keys(await tilePictures(page)).length, { timeout: 120_000, message: 'every tile drew its picture' }).toBe(COUNT);
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     return { files: files.map(file => file.filePath), done: async () => { await tiles.stop(); expect(await stopFigures(), 'the backend refused no request').toEqual([]); } };
 }
 
@@ -147,7 +149,7 @@ test('the recordings go with the switch\'s plate through all six arrangements, s
     await moveTo(page, at(2.2));
     await page.mouse.up();
     await onStop(page, 'table');
-    await expect(layer(page), `${RULE} The layer goes once the table shows. ${FIX} giveWay`).toHaveCount(0);
+    await gaveWay(page);
     await expect(page.locator('#entry-screen')).toHaveAttribute('data-stop', 'table');
     const plate = await page.evaluate(() => { const box = document.querySelector('[data-arrange-plate]')!.getBoundingClientRect(); return box.left + box.width / 2; });
     expect(Math.abs(plate - at(2).x), 'the plate lies on its stop').toBeLessThanOrEqual(1.5);
@@ -160,7 +162,7 @@ test('from the press on a stop to its own figures there is no frame without the 
     page.setDefaultTimeout(20_000);
     const { done } = await openTiles(page);
     await stopOf(page, 'table').click();
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     await expect(page.locator('#entry-screen')).toHaveAttribute('data-stop', 'table');
 
     // Every frame from the press on: the layer's sheets, or the tiles drawn in their places.
@@ -183,7 +185,7 @@ test('from the press on a stop to its own figures there is no frame without the 
     await expect.poll(async () => (await state(page))?.position ?? 0, { message: `${RULE} A stop pressed is travelled to. ${FIX} go`, intervals: [10] }).toBeGreaterThan(2);
     await onStop(page, 'tiles');
     await expect.poll(async () => Object.keys(await tilePictures(page)).length, { timeout: 60_000 }).toBe(COUNT);
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     const frames = await page.evaluate(() => (window as unknown as { __frames: Array<{ moving: boolean; sheets: number; position: number | null; bare: number; steps: number }> }).__frames);
     const moving = frames.filter(frame => frame.moving);
     expect(moving.length, 'the way was seen in more than a few frames').toBeGreaterThan(8);
@@ -197,11 +199,11 @@ test('from the press on a stop to its own figures there is no frame without the 
     await expect.poll(async () => (await state(page))?.position ?? 9, { intervals: [5] }).toBeLessThan(2.6);
     await stopOf(page, 'tiles').click();
     await onStop(page, 'tiles');
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
 
     // Away from an arrangement that shows the recordings as something else (dots): they come up as it fades, with no empty page between.
     await stopOf(page, 'distribution').click();
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     await onStop(page, 'distribution');
     await page.evaluate(() => {
         const least: number[] = [];
@@ -215,7 +217,7 @@ test('from the press on a stop to its own figures there is no frame without the 
     });
     await stopOf(page, 'tiles').click();
     await onStop(page, 'tiles');
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     const least = await page.evaluate(() => (window as unknown as { __least: number[] }).__least);
     expect(least.length).toBeGreaterThan(5);
     expect(Math.min(...least), `Rule: no empty page on the way away from the dots. ${FIX} draw (near)`).toBeGreaterThan(0.45);
@@ -227,14 +229,13 @@ test('from the press on a stop to its own figures there is no frame without the 
     await row.locator('.entry-nm').click();
     await expect(page.locator('tr.entry-row.is-focused'), `Rule: a press during the motion ends it and reaches the view. ${FIX} interrupt`).toHaveAttribute('data-file-path', file!);
     expect((await state(page))?.phase ?? 'arrive', 'the motion is over').toBe('arrive');
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     // A key as well: Enter on the way to the tiles opens the comparison of the slots, or says that there is none; the motion is over.
     await page.keyboard.press(']');
     await expect.poll(async () => (await state(page))?.on ?? '', { intervals: [5] }).toBe('tiles');
     await page.keyboard.press('ArrowRight');
     expect((await state(page))?.phase ?? 'arrive', `Rule: a key during the motion ends it. ${FIX} keys`).toBe('arrive');
-    // (Each sheet waits for its tile's picture, up to the travel's own limit, WAIT_MS in arrangeTravel.ts.)
-    await expect(layer(page)).toHaveCount(0, { timeout: 20_000 });
+    await gaveWay(page);
     await done();
 });
 
@@ -244,7 +245,7 @@ test('Enter into Compare and Esc back travel as a press on the switch does; the 
     page.setDefaultTimeout(20_000);
     const { files, done } = await openTiles(page);
     await stopOf(page, 'table').click();
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     await page.locator('tr.entry-row').nth(1).locator('.entry-nm').click();
     await page.keyboard.press('0');
     await page.locator('tr.entry-row').nth(3).locator('.entry-nm').click();
@@ -258,7 +259,7 @@ test('Enter into Compare and Esc back travel as a press on the switch does; the 
     await page.keyboard.press('Escape');
     await expect.poll(async () => { const now = await state(page); return now ? now.position : 9; }, { message: `Rule: Esc travels back. ${FIX} noticed`, intervals: [5] }).toBeLessThan(4.9);
     await onStop(page, 'table');
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     await expect(page.locator('tr.entry-row.is-focused')).toHaveAttribute('data-file-path', chosen!);
 
     await stopOf(page, 'tiles').click();
@@ -277,7 +278,7 @@ test('Enter into Compare and Esc back travel as a press on the switch does; the 
     await moveTo(page, at(3.1));
     await page.mouse.up();
     await onStop(page, 'tiles');
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     expect(await box.evaluate(element => element.scrollTop), 'the scroll is as it was').toBe(scrolled);
     await done();
 });
@@ -346,7 +347,7 @@ test('beside the tracks what is no track goes to its place in the docked list, n
     await expect.poll(words).toContain('tile-size');
     await page.mouse.up();
     await onStop(page, 'tiles');
-    await expect(layer(page)).toHaveCount(0);
+    await gaveWay(page);
     await done();
 });
 

@@ -413,7 +413,8 @@ test('a narrow tone is drawn at its full level on the thinned whole spectrum, an
         await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[0].range!.x[1] < 3000; }, { timeout: 30_000 }).toBe(true);
         return seen(page);
     };
-    const inWindow = (now: Seen): Point[] => now.lanes[0].lines.find(line => line.id === 'compare1')!.points.filter((point): point is Point => !!point && point[0] >= frame.left - 0.5 && point[0] <= frame.left + frame.width + 0.5);
+    // (Each picture in its own frame: the plot can gain a few pixels of height while the page comes to rest.)
+    const inWindow = (now: Seen): Point[] => now.lanes[0].lines.find(line => line.id === 'compare1')!.points.filter((point): point is Point => !!point && point[0] >= now.lanes[0].frame.left - 0.5 && point[0] <= now.lanes[0].frame.left + now.lanes[0].frame.width + 0.5);
     // Zoomed onto the tone: the window is drawn again from its own bins (R3), not the thinned line stretched: many more
     // points than the whole spectrum held there, and the tone at the level the whole spectrum drew it.
     const zoomed = await zoomOnto(6);
@@ -429,8 +430,8 @@ test('a narrow tone is drawn at its full level on the thinned whole spectrum, an
     await backend!.request({ cmd: 'figure-release', figureId: 'r3-check' });
     const every = exported.columns.find(column => column.line === 'compare1')!;
     const [bottom, topY] = lane.range!.y;
-    const pxOf = (x: number): number => frame.left + Math.log(x / low) / Math.log(high / low) * frame.width;
-    const pyOf = (value: number): number => frame.top + (1 - (value - bottom) / (topY - bottom)) * frame.height;
+    const pxOf = (x: number): number => lane.frame.left + Math.log(x / low) / Math.log(high / low) * lane.frame.width;
+    const pyOf = (value: number): number => lane.frame.top + (1 - (value - bottom) / (topY - bottom)) * lane.frame.height;
     const drawnCompare = inWindow(zoomed);
     let held = 0;
     every.xs.forEach((x, at) => {
