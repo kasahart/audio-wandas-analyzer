@@ -432,20 +432,23 @@ def test_a_spectrogram_has_the_sound_its_average_spectrum_is_made_of(tmp_path, s
     np.testing.assert_allclose(levels[0.001], levels[0.0], atol=1.5)
 
 
-def test_a_column_that_hears_the_silence_before_a_recording_is_in_no_comparison(files, service) -> None:
-    """The first column of a recording moved by part of one stands before its first sample, and hears less of its sound
-    than another recording's at that time: it is drawn, and a median, a Δ and an overlay start at the next one."""
-    late = {"offsetSeconds": 0.005}
-    base, moved = (_scan(service, files["a"], TREND, **over)["stage"]["data"] for over in ({}, late))
-    still, early = STORE.get(base), STORE.get(moved)
-    assert still is not None and early is not None
-    assert early.xs[0] == pytest.approx(still.xs[0], abs=0.5 / RATE + 1e-9)
-    [delta] = _delta("lines", moved, [base])["lanes"][0]["lines"]
-    [median] = _figure("lines", [{"id": "m", "of": {"median": [base, moved]}, "role": "base"}], [base, moved])["lanes"][
-        0
-    ]["lines"]
+@pytest.mark.parametrize("offset", [-0.005, 0.001, 0.005, 0.01, 512 / RATE])
+def test_columns_that_hear_the_silence_before_a_recording_are_in_no_comparison(files, service, offset) -> None:
+    """The first columns of a recording hear less than a whole window of it. Where two begin at one time that is alike
+    in both; where a time offset has them begin apart it is not, and the same steady noise would differ by over 10 dB
+    there. The columns are drawn, and a median, a Δ and an overlay are of those that hear sound alone in both."""
+    late = {"offsetSeconds": offset}
+    still, moved = (_kept(_scan(service, files["a"], TREND, **over)) for over in ({}, late))
+    base, compare = (_scan(service, files["a"], TREND, **over)["stage"]["data"] for over in ({}, late))
+    [delta] = _delta("lines", compare, [base])["lanes"][0]["lines"]
+    of_two = [{"id": "m", "of": {"median": [base, compare]}, "role": "base"}]
+    [median] = _figure("lines", of_two, [base, compare])["lanes"][0]["lines"]
+    begins = 0.15 + max(0.0, offset)
+    window = 2048 / 2 / RATE
     for line in (delta, median):
-        assert line["xs"][0] == pytest.approx(still.xs[1], abs=0.5 / RATE + 1e-9)
+        assert begins + window - 1e-4 <= line["xs"][0] < begins + window + 512 / RATE
+    assert np.abs(delta["values"]).max() < 0.4
+    assert min(still.xs[0], moved.xs[0]) < begins + 1e-4  # drawn from its first column all the same
 
     images = [_scan(service, files["a"], STFT, **over)["stage"]["data"] for over in ({}, late)]
     spectra = _scan(service, files["a"], WELCH)["stage"]["data"]
@@ -454,13 +457,37 @@ def test_a_column_that_hears_the_silence_before_a_recording_is_in_no_comparison(
         {"id": "compare1", "of": {"key": images[1]}, "role": "compare1"},
     ]
     laid = _figure("image", lines, [*images, spectra], fade={"compare": spectra, "base": [spectra]})["lanes"][0]
-    picture = STORE.get(images[1])
-    assert picture is not None and picture.whole is not None
     assert laid["stack"]["status"] == "drawn"
-    assert laid["range"]["x"][0] == pytest.approx(picture.xs[1], abs=0.5 / RATE + 1e-9)
-    # A whole column's window has none of the silence: a steady noise is as loud in the first as in the rest.
-    loud = picture.values[50:400][:, picture.whole].mean(axis=0)
-    assert loud[0] == pytest.approx(loud.mean(), abs=0.6)
+    assert begins + 512 / RATE - 1e-4 <= laid["range"]["x"][0] < begins + 768 / RATE + 1e-4
+
+
+def test_recordings_that_begin_at_one_time_are_compared_from_their_first_column(files, service) -> None:
+    """With no offset, and where a region cuts a moved recording at the time it cuts the others."""
+    for over, late in (({}, {}), ({"region": {"start": 0.5, "end": 1.5}}, {"offsetSeconds": 0.005})):
+        base = _scan(service, files["a"], TREND, **over)["stage"]["data"]
+        compare = _scan(service, files["b"], TREND, **over, **late)["stage"]["data"]
+        [delta] = _delta("lines", compare, [base])["lanes"][0]["lines"]
+        first = STORE.get(base)
+        assert first is not None and delta["xs"][0] == pytest.approx(first.xs[0], abs=1e-9)
+
+
+def test_a_trim_after_the_columns_takes_the_ones_in_the_silence_off(files, service) -> None:
+    """What is left hears sound alone, and is all compared."""
+    trim = _node("wandas.audio.trim", 1, "node-10", "node-9", start=0.1)
+    recipe = {**TREND, "nodes": [*TREND["nodes"], trim], "output": "node-10"}
+    moved = _kept(_scan(service, files["a"], recipe, offsetSeconds=0.005))
+    assert moved.xs[0] == pytest.approx(0.25, abs=512 / RATE)
+    assert moved.partial[0] == 0
+
+
+def test_a_first_column_at_the_reference_level_is_no_silence(tmp_path, service) -> None:
+    """0 dB is a level: the column is drawn where its window has some of the sound."""
+    path = str(tmp_path / "loud.wav")
+    sf.write(path, np.full(RATE, 2.0), RATE, subtype="FLOAT")
+    before = _node("wandas.audio.rms_trend", 3, "node-0", "input-0", dB=True, frame_length=512, hop_length=512)
+    recipe = {**SOUND, "nodes": [before, {**SOUND["nodes"][0], "inputs": ["node-0"]}]}
+    moved = _kept(_scan(service, path, recipe, "node-0", offsetSeconds=128 / RATE))
+    assert moved.xs[0] == pytest.approx(0.0, abs=1e-9) and np.ravel(moved.values)[0] == pytest.approx(0.0, abs=1e-3)
 
 
 @pytest.mark.parametrize("level", [True, False], ids=["dB", "linear"])
@@ -536,9 +563,10 @@ def test_a_median_over_time_is_of_the_part_every_recording_has_and_none_without_
     [drawn] = _figure("lines", line, [base, moved])["lanes"][0]["lines"]
     one, two = STORE.get(base), STORE.get(moved)
     assert one is not None and two is not None
-    assert drawn["xs"][0] == pytest.approx(max(one.xs[0], two.xs[0]))
+    # From the first column whose window (2048 samples, every 512) is inside both: the third of A, which begins later.
+    assert drawn["xs"][0] == pytest.approx(one.xs[2])
     # The mean of two levels 6 dB apart, at A's own times.
-    np.testing.assert_allclose(drawn["values"][3:20], one.values[3:20] + HALF_DB / 2, atol=0.05)
+    np.testing.assert_allclose(drawn["values"][:20], one.values[2:22] + HALF_DB / 2, atol=0.05)
     apart = _figure("lines", [{"id": "base", "of": {"median": [base, far]}, "role": "base"}], [base, far])
     assert apart["lanes"][0]["lines"] == []
     [counted] = [item for item in apart["members"]["lines"] if item["line"] == "base"]
@@ -562,7 +590,8 @@ def test_two_spectrograms_are_laid_over_one_another_over_the_part_both_have(file
     assert laid["stack"]["status"] == "drawn"
     base = _kept(_scan(service, files["a"], STFT))
     moved = _kept(_scan(service, files["b"], STFT, offsetSeconds=-0.1))
-    assert laid["range"]["x"] == pytest.approx([base.xs[0], moved.xs[-1]])
+    # The columns whose window (1024 samples, every 256) is inside both.
+    assert laid["range"]["x"] == pytest.approx([base.xs[2], moved.xs[-3]])
     assert stack(60.0)["stack"]["status"] == "no-overlap"
     assert stack(0.0)["stack"]["status"] == "drawn"
 

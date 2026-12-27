@@ -51,7 +51,16 @@ from typing import Literal, cast
 
 import numpy as np
 
-from figures.answers import Answer, AnyAnswer, ImageAnswer, LevelIdentity, SignalAnswer, points_of, shared_points
+from figures.answers import (
+    Answer,
+    AnyAnswer,
+    ImageAnswer,
+    LevelIdentity,
+    SignalAnswer,
+    points_of,
+    shared_points,
+    whole_points,
+)
 from figures.spec import FigureSpec, LaneSpec, LineSpec, keys_of
 
 Reason = Literal[
@@ -296,7 +305,7 @@ def _with_shared_part(made: LineMembers, found: Mapping[str, AnyAnswer | None]) 
     """A median or a Δ over time is of the part every one of its recordings has. Moved by their time offsets they may
     have none: it is then not drawn, and its base is counted as on another axis."""
     used = [answer for key in made.used if isinstance(answer := found.get(key), (Answer, SignalAnswer))]
-    if len(used) < 2 or shared_points([points_of(answer) for answer in used])[1]:
+    if len(used) < 2 or shared_points([points_of(answer) for answer in whole_points(used)])[1]:
         return made
     base = made.used[1:] if made.compare is not None else made.used
     return replace(
@@ -400,7 +409,7 @@ def laid_over(base: ImageAnswer, compare: ImageAnswer) -> StackReason | None:
     if base.on_timeline or compare.on_timeline:
         if base.axis != compare.axis:
             return "other-axis"
-        return None if shared_points([points_of(base), points_of(compare)])[1] else "no-overlap"
+        return None if shared_points([points_of(image) for image in whole_points([base, compare])])[1] else "no-overlap"
     columns = np.asarray(base.xs, dtype=np.float64)
     step = float(columns[1] - columns[0]) if columns.size > 1 else 0.0
     starts = abs(base.x_limits[0] - compare.x_limits[0])

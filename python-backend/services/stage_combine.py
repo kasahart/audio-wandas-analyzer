@@ -55,9 +55,10 @@ class StageData(FrameReading):
     #: Over time, asked for on the tracks' timeline (a recording has a time offset): where the points of a recording
     #: with no offset start, which this one's are among (timeline.Cut). None: asked for in the file's own seconds.
     axis_start: float | None = field(default=None, kw_only=True)
-    #: Its first column stands before the recording's first sample, and hears silence there (timeline.after_silence):
-    #: it is drawn, and left out of what recordings are compared by.
-    early: bool = field(default=False, kw_only=True)
+    #: Over time: where the sound it is of begins (None: over no time), and how many of its first and of its last
+    #: columns hear the silence outside it. Recordings that begin apart are compared by the columns between those.
+    begins: float | None = field(default=None, kw_only=True)
+    partial: tuple[int, int] = field(default=(0, 0), kw_only=True)
 
     @property
     def nbytes(self) -> int:
@@ -127,6 +128,24 @@ def _axis_start(reading: FrameReading, view: StageView, cut: Cut | None) -> floa
     return cut.axis_start(float(reading.xs[0]), float(reading.xs[1] - reading.xs[0])) if reading.xs.size > 1 else None
 
 
+def _outside_the_sound(
+    frame: object, reading: FrameReading, view: StageView, cut: Cut | None
+) -> tuple[float | None, tuple[int, int]]:
+    """Where the sound of a step's columns begins, and how many of the first and of the last hear the silence outside
+    it: of the first at least the one that stands in silence put there (timeline.after_silence). The sound ends less
+    than a column after the last one, and is taken to end there."""
+    if reading.mode == "signal" or view.get("x") != "time" or reading.xs.size < 2:
+        return None, (0, 0)
+    silence = cut.silence if cut is not None else 0.0
+    begins = float(reading.xs[0]) + silence
+    half = sv.half_window_s(frame)
+    # (To a thousandth of a column: the times are sums of floats.)
+    near = float(reading.xs[1] - reading.xs[0]) / 1000
+    early = int((reading.xs < begins + half - near).sum())
+    late = int((reading.xs > float(reading.xs[-1]) - half + near).sum())
+    return begins, (early, late)
+
+
 def stage_data(
     frame: object,
     view: StageView,
@@ -146,6 +165,7 @@ def stage_data(
         reading = sv.read_frame(frame, signal_s)
     if reading is None:
         return None
+    begins, partial = _outside_the_sound(frame, reading, view, cut)
     return StageData(
         mode=reading.mode,
         xs=reading.xs,
@@ -166,5 +186,6 @@ def stage_data(
         calibration=_calibration(frame),
         channels=int(getattr(frame, "n_channels", 0) or 0),
         axis_start=_axis_start(reading, view, cut),
-        early=cut is not None and cut.silence > 0 and view.get("x") == "time" and reading.xs.size > 1,
+        begins=begins,
+        partial=partial,
     )

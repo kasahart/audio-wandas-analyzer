@@ -629,6 +629,7 @@ def scan_cached(
                         picked, cut = place.on_columns(upstream, made[step])
                         given = picked
                     upstream = plan.apply({input_name: given})
+                    cut = cut if cut is None or step in made else cut.after(given, upstream)
                     place.after(given, upstream)
             elif paired_here and reference is not None:
                 upstream = _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
@@ -702,6 +703,8 @@ def scan_cached(
                 else None
             )
             current = parts.cache() if parts is not None else apply_step(plan, current)
+            if cut is not None and cut.silence and step not in spacings:
+                cut = cut.after(given, current)
             if step == paired_at:
                 # The scanned recording over the reference: the pair's one row.
                 if not paired_csd:
@@ -983,7 +986,7 @@ def _stage_result(
     step's pair is the recording over the base slot's. ``cut``: how the recording was cut on the tracks' timeline.
     """
     reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
-    if reading is not None and cut is not None and cut.silence and first_is_silence(reading):
+    if reading is not None and cut is not None and cut.silence and first_is_silence(frame, reading, cut.silence):
         # Columns further apart than they are long: the one that stands before the recording has none of its sound.
         cut = cut._replace(at=cut.at + float(reading.xs[1] - reading.xs[0]), silence=0.0)
         reading = without_first(reading)

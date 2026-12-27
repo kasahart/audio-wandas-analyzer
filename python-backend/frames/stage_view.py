@@ -11,6 +11,7 @@ figure to ask for from it. Nothing here thins or draws a point: every picture is
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass, fields, replace
 from typing import Any, Literal, NotRequired, TypedDict
 
@@ -262,16 +263,34 @@ def read_frame(frame: object, signal_s: float | None = None, silence_s: float = 
     return reading
 
 
+def half_window_s(frame: object) -> float:
+    """How far (s) a column of ``frame`` hears on each side of its time: half of the STFT's or the RMS trend's window,
+    which stand centred there. 0.0 where wandas does not say it."""
+    if isinstance(frame, (SpectrogramFrame, CepstrogramFrame)):
+        return float(frame.n_fft) / 2 / float(frame.sampling_rate)
+    last = next(reversed(list(getattr(frame, "operation_history", None) or [])), {})
+    if last.get("operation") != "wandas.audio.rms_trend" or not isinstance(frame, ChannelFrame):
+        return 0.0
+    given = {name: item.default for name, item in inspect.signature(ChannelFrame.rms_trend).parameters.items()}
+    given.update(last.get("params", {}))
+    return float(given["frame_length"]) / 2 / float(given["hop_length"]) / float(frame.sampling_rate)
+
+
 #: What wandas gives a column of silence alone as a level (rms_trend: 20·log10 of 1e-12), and anything under it.
 SILENCE_DB = -240.0
 
 
-def first_is_silence(reading: FrameReading) -> bool:
-    """Whether the first of a reading's columns is of silence alone."""
+def first_is_silence(frame: object, reading: FrameReading, silence_s: float) -> bool:
+    """Whether the first of a reading's columns, which stands ``silence_s`` before the sound, hears none of it: by its
+    window, or, where wandas does not say that, by its values (0 is silence, in dB the reference level)."""
     if reading.xs.size < 3:
         return False
+    half = half_window_s(frame)
+    if half:
+        return half <= silence_s
     first = reading.values[..., 0]
-    return bool(np.all((first == 0) | (first <= SILENCE_DB + 1e-6)))
+    in_db = isinstance(frame, SpectrogramFrame) or (isinstance(frame, ChannelFrame) and _in_db(frame))
+    return bool(np.all(first <= SILENCE_DB + 1e-6 if in_db else first == 0))
 
 
 def without_first(reading: FrameReading) -> FrameReading:

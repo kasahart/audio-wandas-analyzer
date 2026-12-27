@@ -66,6 +66,11 @@ def _silence_before(samples: np.ndarray, count: int) -> np.ndarray:
     return np.pad(samples, ((0, 0), (count, 0)))
 
 
+def _later(given: Any, result: Any) -> float:
+    """How much later ``result`` starts than the frame it was made of: a trim's start."""
+    return float(result.source_time_offset[0]) - float(given.source_time_offset[0])
+
+
 class Cut(NamedTuple):
     """Where the sound a step is made of starts on the timeline, where one with no offset would start (``still``), and
     its sampling rate; and the silence put before the sound (`after_silence`), in s."""
@@ -74,6 +79,10 @@ class Cut(NamedTuple):
     still: float
     rate: float
     silence: float = 0.0
+
+    def after(self, given: Any, result: Any) -> Cut:
+        """A step made ``result`` of the columns ``given``: a trim takes the first of them off, and their silence."""
+        return self._replace(silence=max(0.0, self.silence - _later(given, result)))
 
     def axis_start(self, first: float, step: float) -> float:
         """Where the points of the recording with no offset start, given this one's first and how far apart they are:
@@ -102,7 +111,7 @@ class Place:
 
     def after(self, given: Any, result: Any) -> None:
         """A step made ``result`` of ``given``: where it starts, later than it was given (a trim's start)."""
-        later = float(result.source_time_offset[0]) - float(given.source_time_offset[0])
+        later = _later(given, result)
         self.sound, self.still = self.sound + later, self.still + later
 
 

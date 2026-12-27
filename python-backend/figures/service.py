@@ -44,10 +44,11 @@ from figures.answers import (
     LayerOne,
     SignalAnswer,
     Values,
-    from_the_sound,
+    begin_apart,
     on_frequency_axis,
     points_of,
     shared_points,
+    whole_points,
 )
 from figures.budget import Budget, Verdict
 from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak
@@ -430,7 +431,7 @@ def _over_shared_columns(images: Sequence[ImageAnswer]) -> list[ImageAnswer]:
     """Images laid over one another, each over the columns all have, where a time offset moved one of them."""
     if not any(image.on_timeline for image in images):
         return list(images)
-    images = [from_the_sound(image) for image in images]
+    images = whole_points(images)
     starts, count = shared_points([points_of(image) for image in images])
     out: list[ImageAnswer] = []
     for image, start in zip(images, starts, strict=True):
@@ -528,17 +529,16 @@ class FigureService:
 
         if any(key in line_keys and not isinstance(answer, Answer) for key, answer in held.items()):
             raise FigureRequestError("a lines lane draws answers that are lines (a spectrum), not images")
-        medians: dict[frozenset[str], tuple[Values, Values]] = {}
+        medians: dict[tuple[frozenset[str], bool], tuple[Values, Values]] = {}
 
-        def median_of(used: tuple[str, ...]) -> tuple[Values, Values]:
-            """The group's median: where its points are, and its values."""
+        def median_of(used: tuple[str, ...], beside: tuple[str, ...] = ()) -> tuple[Values, Values]:
+            """The group's median: where its points are, and its values. ``beside``: what it is taken from in a Δ."""
             # Over the part every recording of the group has (over time they may be of other lengths; on any other
             # axis the ones combined are on the same points, 計算ア).
-            group = frozenset(used)
+            compared = [answers[key] for key in (*used, *beside)]
+            group = frozenset(used), begin_apart(compared)
             if group not in medians:
-                xs, rows = self._common(
-                    [(own.xs, own.values) for own in (from_the_sound(answers[key]) for key in used)]
-                )
+                xs, rows = self._common([(own.xs, own.values) for own in whole_points(compared)[: len(used)]])
                 medians[group] = xs, self._ops.median(rows)
             return medians[group]
 
@@ -609,8 +609,9 @@ class FigureService:
                     xs, values = median_of(drawn.used)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, in_db))
                 else:
-                    compare = from_the_sound(answers[drawn.used[0]])
-                    xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(drawn.used[1:])])
+                    key, group = drawn.used[0], drawn.used[1:]
+                    compare = whole_points([answers[name] for name in drawn.used])[0]
+                    xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(group, (key,))])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
