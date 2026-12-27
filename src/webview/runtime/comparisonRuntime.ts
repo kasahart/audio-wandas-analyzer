@@ -20,6 +20,8 @@ import { createLinkedScales } from './tracks/linkedScales';
 import { createRowsWindow } from './tracks/rowsWindow';
 import { createArrangements } from './arrange/arrangements';
 import { createChosenRecording } from './tracks/chosenRecording';
+import { createRowLayer } from './tracks/rowLayer';
+import { createShownRows } from './tracks/shownRows';
 import { createTrackRowsBox } from './tracks/trackRowsBox';
 import { attachPanelEdges } from './common/panelEdges';
 import { attachClosingKeys, attachTrackKeys } from './tracks/pageKeys';
@@ -31,15 +33,12 @@ import { createTestSnapshots } from './tracks/testSnapshots';
 import { createFrameControlsBox } from './tracks/frameControlsBox';
 import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
-import { trackTimelinePlacement } from './common/waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { nextRequestId } from './common/hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
-import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
-import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
-import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
+import { createTrackRowsScreen } from '../screens/trackRowsScreen';
+import { TRACK_SPECTROGRAM_LANE } from '../charts/trackRow';
 import { createTracksFigureScreen, type SettingsRange, type TracksFigureDeps, type TracksFigureScreen } from '../screens/tracksFigure';
-import { spectrogramWindowServes, spectrogramZoomWindow, type SpectrogramWindow, type SpectrogramZoomSource } from '../spectrum/spectrogramZoom';
 import { audioById, buttonById, buttonMatching, eventTarget, requiredElementById } from './common/domAdapter';
 import { HostMessenger } from './common/hostMessaging';
 import {
@@ -76,7 +75,7 @@ import { LINE_GAP_PX, LINE_PX } from './entry/entryConditions';
 import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from './common/toolbarEvents';
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
 import { createFailureHold } from './common/answerStore';
-import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
+import { paintOverPlots } from './common/canvasOverlays';
 import { calibrationRequest, ensureCalibrationStyles } from './tracks/calibrationDecorations';
 import { levelKeyOf } from './common/figureModel';
 import { normalizeRuntimeState, PersistedStateStore } from './common/stateStore';
@@ -115,7 +114,7 @@ import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
-import type { ComparisonBootstrap, ComparisonTrackState, PersistedWebviewState, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
+import type { ComparisonBootstrap, ComparisonTrackState, PersistedWebviewState, TrackId, TrackRuntimeState } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
     const state = normalizeRuntimeState(injectedState);
@@ -140,7 +139,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
     const performance = window.performance;
     const ResizeObserver = window.ResizeObserver;
-    const getComputedStyle = window.getComputedStyle.bind(window);
     const isSelectionMode = state.mode === 'directory-selection' || vscode.selectionPanel === true;
     // Only a host that opened the page with a directory offers a Python environment picker; the Web host lists its sources without one.
     const hasPythonEnvironmentPicker = state.mode === 'directory-selection';
@@ -165,7 +163,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // A failed spectrogram (the whole file's, a zoom window's) is not asked again until the answer store's pause has
     // passed, so a lane that keeps failing does not loop and a passing failure does not stay.
     const AXIS_W = 64;
-    const LANE_PLOT_MIN = 40;
     function isLightTheme(): boolean {
         return document.body.matches(LIGHT_THEME_BODY_SELECTORS.join(', '));
     }
@@ -410,14 +407,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
         }
     }
-    /** The waveform's and the spectrogram's heights; the steps view gives the whole lane to its plot. */
-    function laneHeights(): { wave: number; spec: number } {
-        const trackHeight = layout.trackHeight;
-        if (contentType === 'stage') return { wave: trackHeight, spec: 0 };
-        // Each plot keeps room for its axis ticks and unit, however the share and the lane height are set.
-        const wave = Math.min(trackHeight - LANE_PLOT_MIN, Math.max(LANE_PLOT_MIN, Math.round(trackHeight * layout.waveShare)));
-        return { wave, spec: trackHeight - wave };
-    }
     let spectrumBandsPerOctave: SpectrumBandsSetting = persistedWebviewState.spectrumBandsPerOctave === 1 || persistedWebviewState.spectrumBandsPerOctave === 3
         ? persistedWebviewState.spectrumBandsPerOctave : 0;
     const waveformView = new WaveformView();
@@ -457,54 +446,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         });
     /** The room between a row's two lanes: the split's height (comparisonDocument.ts `.track-split`). */
     const ROW_SPLIT_PX = 5;
-    function screenRows(): ScreenRow[] {
-        if (contentType === 'stage') return [];
-        const rows: ScreenRow[] = [];
-        trackStore.displayOrder.forEach(function (trackId) {
-            const record = trackStore.require(trackId), i = record.protocolIndex, result = record.result;
-            const seconds = result.durationSeconds;
-            if (record.runtime.hidden || result.error || !(seconds > 0) || !laneInView(i)) return;
-            const view = computeTrackFileView(result, i);
-            rows.push({
-                id: record.id, index: i, filePath: result.filePath, sourceVersion: result.sourceVersion, channels: channelsForResult(result).length,
-                // (One name: the readout's row cuts a long name and keeps the values after its first " / " whole.)
-                colour: trackColor(i), name: channel => spectrumSeriesLabel(result, channel).replace(/ \/ /gu, ' · '),
-                calibrated: channel => channelsForResult(result)[channel]?.measurement?.calibrationStatus === 'calibrated',
-                label: channel => STR.ariaRowCanvas.replace('{file}', () => titleOf(result)).replace('{channel}', channelLabel(result, channel)),
-                window: [view.fileAtZoomStart * seconds, view.fileAtZoomEnd * seconds], durationSeconds: seconds,
-                start: view.trackStart, length: view.trackDurRatio, changed: !!record.sourceChanged,
-            });
-        });
-        return rows;
-    }
-    /**
-     * What a row's zoom is measured against (spectrogramZoomSource, for the Figure path): the whole file's STFT frames
-     * as its reply says them, and the frames a window can bring (its own STFT with the automatic settings, R3).
-     */
-    function rowZoomSource(whole: TrackRowsReply): SpectrogramZoomSource | null {
-        const samples = whole.durationSeconds * whole.sampleRateHz;
-        return whole.hopSize > 0 && samples > 0 ? { columns: Math.ceil(samples / whole.hopSize), frames: spectrogramSettings.settings.auto ? samples : samples / whole.hopSize } : null;
-    }
-    const rowFileWindow = (track: TrackRowsTrack): SpectrogramWindow => ({ startNorm: track.window[0] / track.durationSeconds, endNorm: track.window[1] / track.durationSeconds });
-    /** A row's layer: the lines that follow the cursor and the loop, over each lane the Figure drew, in the layer's own pixels. */
-    function paintRowLayer(row: ScreenRow, channel: number, lanes: ReadonlyArray<{ id: string; frame: { left: number; top: number; width: number; height: number } }>): void {
-        const host = document.getElementById(trackRowFigureId(row.index, channel));
-        const layer = host?.querySelector<HTMLCanvasElement>('canvas.track-row-layer');
-        if (!host || !layer) return;
-        const ratio = window.devicePixelRatio || 1;
-        // Where the loop and the band cross on the spectrogram: the frame (not while the Figure draws the box dragged itself;
-        // an end moved across draws none there, and the frame goes along here).
-        const boxed = listenedFrame.dragged() && !!rowsScreen.inspect(row.id, channel)?.box;
-        const box = boxed ? null : rowsScreen.frameBox(row.id, channel, TRACK_SPECTROGRAM_LANE);
-        const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
-        paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, ratio, lanes, (ctx, width, height, lane) => {
-            if (lane === TRACK_WAVE_LANE) { drawWaveformCursorLayers(ctx, width, height, row.index, channel); return; }
-            if (spectrogram && box && box.top !== null && box.bottom !== null) pictureTouch.paintFrame(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, spectrogram, pictureTouch.frameWords());
-            else if (!boxed || !listenBand.now()) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
-            drawCursorOnCanvas(ctx, width, height);
-        });
-        if (channel === 0 && row.id === frameControls.row()) frameControls.place(row, host, lanes);
-    }
+    const shownRows = createShownRows({
+        document, strings: STR, trackStore, titleOf, seriesName: spectrumSeriesLabel, colourOf: trackColor, zoom: waveformView, layout,
+        away: () => contentType === 'stage',
+        autoStft: () => spectrogramSettings.settings.auto,
+    });
     /** The bottom bar's "touch plays" as the setting is (layoutSettings.ts): pressed while a press on a picture plays it. */
     function syncTouchPlays(): void {
         bottom.controls?.sync();
@@ -536,22 +482,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A box with no layout (its row hidden, the rows not on screen) holds no Figure: one drawn there would be drawn at no size.
         host: (trackIndex, channel) => { const box = document.getElementById(trackRowFigureId(trackIndex, channel)); return box && box.clientWidth > 0 && box.clientHeight > 0 ? box : null; },
         readout: () => document.getElementById(PLOT_READOUT_ID),
-        rows: screenRows,
-        heights: laneHeights,
+        rows: shownRows.rows,
+        heights: shownRows.heights,
         analysisId: () => analysisId,
         settingsSignature: currentSettingsSignature,
         requestId: row => nextRequestId('detail', row.index),
         post: request => messaging.post(request),
-        // With set STFT settings the whole file's frames are all there are: no window is asked.
-        zoomWindow: (track, whole, width) => {
-            const source = spectrogramSettings.settings.auto ? rowZoomSource(whole) : null;
-            return source ? spectrogramZoomWindow(source, rowFileWindow(track), width) : null;
-        },
-        serves: (track, whole, asked, width) => {
-            const source = rowZoomSource(whole);
-            if (!source) return true;
-            return asked ? spectrogramWindowServes(source, asked, rowFileWindow(track), width) : !spectrogramZoomWindow(source, rowFileWindow(track), width);
-        },
+        ...shownRows.frames,
         ...rowsWindow.axes,
         linked: linkedScales.linked,
         seek: (norm, row) => pictureTouch.touched(norm, row.id as TrackId),
@@ -570,7 +507,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         offset: row => trackRuntimeAt(row.index).offsetSeconds,
         setOffset: (row, seconds, done) => { disableFollowCursor(); setTrackOffset(row.index, seconds, done); },
         reads: norm => updateCursorDisplay(norm ?? viewState.cursor),
-        layer: paintRowLayer,
+        layer: (row, channel, lanes) => rowLayer(row, channel, lanes),
         says: (said, reason, row) => row.changed ? STR.sourceChangedLane
             : said === 'failed' ? spectrogramFailureText(STR, reason ?? '') : said === 'too-large' ? STR.rowTooLarge : said === 'too-short' ? STR.rowTooShort : STR.spectrogramLoading,
         hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : zoomDragging ? STR.hintZoomDragRows : (layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces) + ' / ' + STR.hintRowDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
@@ -580,11 +517,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** Shows the rows' Figures on the lanes' heights (the split lies over the room between a row's two lanes). */
     function showRowFigures(): void {
-        const heights = laneHeights();
+        const heights = shownRows.heights();
         const wrapper = document.getElementById('tracks-wrapper');
         wrapper?.style.setProperty('--row-wave', heights.wave + 'px');
         wrapper?.style.setProperty('--row-spec', heights.spec + 'px');
-        const shown = screenRows();
+        const shown = shownRows.rows();
         frameControls.choose(shown);
         rowsScreen.show();
         // A row not drawn now (scrolled out of view, failed) keeps no line on its layer, which stays the box's size.
@@ -657,6 +594,18 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     const frameControls = createFrameControlsBox({
         document, strings: STR, rows: rowsScreen, band: listenBand, loop: () => viewState.loop, dragged: () => listenedFrame.dragged(),
+    });
+    const rowLayer = createRowLayer({
+        document, window, rows: rowsScreen, controls: frameControls,
+        cursor: () => viewState.cursor,
+        loop: () => viewState.loop,
+        shown: () => waveformView.timeRange(),
+        frameDragged: () => listenedFrame.dragged(),
+        banded: () => !!listenBand.now(),
+        picture: { paintFrame: (...given) => pictureTouch.paintFrame(...given), frameWords: () => pictureTouch.frameWords() },
+        windowBands: { windowBand: (index, channel) => cursorAnswers.windowBand(index, channel), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
+        noSpectrum: () => layout.spectrumCollapsed || playback.isRunning(),
+        light: isLightTheme,
     });
     const heightResize = createHeightResize({
         currentHeight: kind => kind === 'track' ? layout.trackHeight : layout.spectrumOverlayHeight,
@@ -802,7 +751,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         playing: () => playback.isRunning(),
         hidden: () => contentType === 'stage',
         folded: () => layout.spectrumCollapsed,
-        laneInView,
+        laneInView: shownRows.inView,
         trackOf: trackIdAtProtocolBoundary,
         zoomed: emitSpectrumZoom,
         refresh: refreshSpectrumViews,
@@ -931,30 +880,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
         }
     });
-    function computeTrackFileView(result: ComparisonTrackState, trackIndex: number, offsetSeconds?: number): TrackFileView {
-        const offsetSec = offsetSeconds === undefined ? trackRuntimeAt(trackIndex).offsetSeconds : offsetSeconds;
-        const { offsetNorm: trackStart, trackDurRatio } = trackTimelinePlacement(offsetSec, result.durationSeconds, trackStore.globalSpan());
-        const fileAtZoomStart = (waveformView.start - trackStart) / trackDurRatio;
-        const fileAtZoomEnd = (waveformView.end - trackStart) / trackDurRatio;
-        return {
-            trackStart: trackStart,
-            trackDurRatio: trackDurRatio,
-            fileAtZoomStart: fileAtZoomStart,
-            fileAtZoomEnd: fileAtZoomEnd,
-        };
-    }
-    /** Lanes are drawn (and fetch their spectrogram and zoom detail) only within about a screen of the track area's view. */
-    let drawEveryLane = false;
-    function laneInView(trackIndex: number): boolean {
-        if (drawEveryLane) return true;
-        const wrapper = document.getElementById('tracks-wrapper');
-        const row = document.getElementById('track-row-' + trackIndex);
-        if (!wrapper || !row) return true;
-        const view = wrapper.getBoundingClientRect();
-        if (view.height <= 0) return true;
-        const lane = row.getBoundingClientRect();
-        return lane.bottom >= view.top - view.height && lane.top <= view.bottom + view.height;
-    }
     // ── Build DOM ──
     const app = requiredElementById(document, 'app');
     app.innerHTML = buildLayout();
@@ -1470,38 +1395,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A file changed since it was analysed is read no more (its answer would be of another version).
         return result && !trackRecordAtIndex(trackIndex)?.sourceChanged ? { filePath: result.filePath, sourceVersion: result.sourceVersion, calibrationSignature: result.calibrationSignature } : null;
     }
-    /** What a waveform lane draws over its plot that moves with the cursor or the loop (not the hover's readout). */
-    function drawWaveformCursorLayers(ctx: CanvasRenderingContext2D, W: number, H: number, trackIndex: number, channelIndex: number) {
-        drawLoopRegionOnCanvas(ctx, W, H);
-        drawAnalysisWindowOnCanvas(ctx, W, H, trackIndex, channelIndex);
-        drawCursorOnCanvas(ctx, W, H, waveformCursorLineStyle(getComputedStyle(document.body).getPropertyValue('--text').trim()));
-    }
-    /** The band of the window the lane's cursor spectrum is of (`cursorAnswers.windowBand`); none while that panel is folded or a sound plays. */
-    function drawAnalysisWindowOnCanvas(ctx: CanvasRenderingContext2D, W: number, H: number, trackIndex: number, channelIndex: number) {
-        // The band marks the window of the cursor spectrum below: with that panel folded there is no spectrum it is of.
-        if (layout.spectrumCollapsed) {
-            cursorAnswers.forgetWindowBands();
-            return;
-        }
-        if (playback.isRunning()) {
-            // The bands from before playback are not shown again when it stops.
-            cursorAnswers.forgetWindowBands();
-            return;
-        }
-        const band = cursorAnswers.windowBand(trackIndex, channelIndex);
-        if (band) {
-            drawAnalysisWindowBand(ctx, band, waveformView.timeRange(), W, H, isLightTheme());
-        }
-    }
-    function drawCursorOnCanvas(ctx: CanvasRenderingContext2D, W: number, H: number, style = levelCursorLineStyle()) {
-        drawDashedTimeLine(ctx, viewState.cursor, waveformView.timeRange(), W, H, style);
-    }
-    function drawLoopRegionOnCanvas(ctx: CanvasRenderingContext2D, W: number, H: number, outside?: string) {
-        if (!viewState.loop) {
-            return;
-        }
-        paintLoopRegion(ctx, W, H, viewState.loop.start, viewState.loop.end, waveformView.start, waveformView.end, outside);
-    }
     function updateVisibility() {
         regionInView.keepTimes(false);
         rowsBox.syncNames();
@@ -1871,8 +1764,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         playback.setFollow(false);
     }
     function renderEveryLane() {
-        drawEveryLane = true;
-        try { renderStackedTracks(); } finally { drawEveryLane = false; }
+        shownRows.every(renderStackedTracks);
         // The analysis window band drawn on each lane comes from its cursor spectrum: lanes out of view ask for theirs too.
         if (contentType !== 'stage') cursorAnswers.askEvery();
     }

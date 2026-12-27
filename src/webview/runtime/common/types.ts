@@ -158,13 +158,6 @@ export interface TimelineSpan {
     spanSec: number;
 }
 
-export interface TrackFileView {
-    trackStart: number;
-    trackDurRatio: number;
-    fileAtZoomStart: number;
-    fileAtZoomEnd: number;
-}
-
 export interface CanvasSyncOptions {
     syncStyle?: boolean;
 }
