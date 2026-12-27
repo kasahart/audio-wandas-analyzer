@@ -674,7 +674,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'plot-zoom-keys',
-        label: 'Zoom the horizontal axis of the plot under the pointer about its middle with + / −, and show all of it with 0, on every plot',
+        label: 'Zoom the horizontal axis of the plot under the pointer about its middle with + / −, and show all of it with R, on every plot',
         entryPoints: ['keyboard'],
         triggers: ['+ / − / R (over a plot)'],
         regressionLayers: ['node:test', 'ui-smoke'],
