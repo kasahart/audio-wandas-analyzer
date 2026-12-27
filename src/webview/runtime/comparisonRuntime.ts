@@ -589,10 +589,20 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return whole.hopSize > 0 && samples > 0 ? { columns: Math.ceil(samples / whole.hopSize), frames: spectrogramSettings.settings.auto ? samples : samples / whole.hopSize } : null;
     }
     const rowFileWindow = (track: TrackRowsTrack): SpectrogramWindow => ({ startNorm: track.window[0] / track.durationSeconds, endNorm: track.window[1] / track.durationSeconds });
-    /** What the frame spans, as its corners say it: the tracks' own seconds (the ranges field's), and the band. */
-    function frameWords(): { time: string; band: string } | null {
-        const region = timesHeld.region;
+    /** What the frame spans, as its corners say it: `region` in the seconds of the axis under it, and the band. */
+    function frameWords(region: { start: number; end: number } | null = timesHeld.region): { time: string; band: string } | null {
         return region && listenBand ? { time: secondsSpanText(region.start, region.end), band: bandText(listenBand) } : null;
+    }
+    /**
+     * The frame on a spectrogram's lane, the same on every arrangement (R17): what is heard as one box, all outside it
+     * dimmed. A side it has not (a band with no loop is of the whole time), or one out of view, is past the plot's own edge.
+     */
+    function paintFrameOn(ctx: CanvasRenderingContext2D, width: number, height: number, box: { left: number | null; right: number | null; top: number; bottom: number }, frame: { left: number; top: number; width: number }, words: { time: string; band: string } | null): void {
+        const ratio = window.devicePixelRatio || 1;
+        paintListened(ctx, width, height, {
+            left: (box.left === null ? -frame.width : box.left - frame.left) * ratio, right: (box.right === null ? 2 * frame.width : box.right - frame.left) * ratio,
+            top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio,
+        }, ratio, box.left === null ? null : words);
     }
     /** A row's layer: the lines that follow the cursor and the loop, over each lane the Figure drew, in the layer's own pixels. */
     function paintRowLayer(row: ScreenRow, channel: number, lanes: ReadonlyArray<{ id: string; frame: { left: number; top: number; width: number; height: number } }>): void {
@@ -600,14 +610,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const layer = host?.querySelector<HTMLCanvasElement>('canvas.track-row-layer');
         if (!host || !layer) return;
         const ratio = window.devicePixelRatio || 1;
-        // Where the loop and the band cross on the spectrogram: the frame, outlined (not while it is dragged: its box is the Figure's then).
-        const box = frameDrag ? null : rowsScreen.frameBox(row.id, channel, TRACK_SPECTROGRAM_LANE);
+        // Where the loop and the band cross on the spectrogram: the frame (not while the Figure draws the box dragged itself;
+        // an end moved across draws none there, and the frame goes along here).
+        const boxed = !!frameDrag && !!rowsScreen.inspect(row.id, channel)?.box;
+        const box = boxed ? null : rowsScreen.frameBox(row.id, channel, TRACK_SPECTROGRAM_LANE);
         const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, ratio, lanes, (ctx, width, height, lane) => {
             if (lane === TRACK_WAVE_LANE) { drawWaveformCursorLayers(ctx, width, height, row.index, channel); return; }
-            if (spectrogram && box && box.left !== null && box.right !== null && box.top !== null && box.bottom !== null) {
-                paintListened(ctx, width, height, { left: (box.left - spectrogram.left) * ratio, right: (box.right - spectrogram.left) * ratio, top: (box.top - spectrogram.top) * ratio, bottom: (box.bottom - spectrogram.top) * ratio }, ratio, frameWords());
-            } else if (!frameDrag || !listenBand) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
+            if (spectrogram && box && box.top !== null && box.bottom !== null) paintFrameOn(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, spectrogram, frameWords());
+            else if (!boxed || !listenBand) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
             drawCursorOnCanvas(ctx, width, height);
         });
         if (channel === 0 && row.id === frameControlsRow) placeFrameControls(row, host, lanes);
@@ -679,17 +690,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
             return () => { undo(); scheduleRender(); };
         },
-        paint(layer, size, lanes, words = true) {
+        paint(layer, size, lanes, said) {
             const ratio = window.devicePixelRatio || 1;
             paintOverPlots(layer, size, ratio, lanes, (ctx, width, height, id) => {
                 const lane = lanes.find(item => item.id === id);
                 if (!lane) return;
                 const { box, frame, cursor } = lane;
                 if (box) {
-                    // An edge the frame has not, or one out of view, is past the plot's own edge (clipped).
                     const left = box.left === null ? -frame.width : box.left - frame.left, right = box.right === null ? 2 * frame.width : box.right - frame.left;
                     // (Compare draws the region alone, edge to edge: what is outside it is dimmed only where it is on screen.)
-                    if (box.top !== null && box.bottom !== null) paintListened(ctx, width, height, { left: left * ratio, right: right * ratio, top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio }, ratio, words && box.left !== null ? frameWords() : null);
+                    if (box.top !== null && box.bottom !== null) paintFrameOn(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, frame, frameWords(said));
                     else if (box.left !== null && box.right !== null && (left > 1 || right < frame.width - 1)) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
                 }
                 if (cursor !== null) drawDashedTimeLine(ctx, (cursor - frame.left) / frame.width, { start: 0, end: 1 }, width, height, levelCursorLineStyle());
@@ -2018,7 +2028,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 },
                 clear() { setRegion(null); setListenBand(null); scheduleRender(); },
                 clip: ask => bandAudio.clip(ask),
-                paint: (layer, size, lanes, words) => pictureGestures.paint(layer, size, lanes, words),
+                paint: (layer, size, lanes, said) => pictureGestures.paint(layer, size, lanes, said),
             },
             hint: on => { if (on) hintFooter.show(tileHint()); else hintFooter.clearIfShowing(tileHint()); },
             playingChanged: () => followEntryPlaying(),

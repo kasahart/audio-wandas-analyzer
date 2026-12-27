@@ -728,8 +728,9 @@ test('a tile plays only the time shown; a filled role plays from its chip in the
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-span-'));
     const lengths = [1, 2, 0.5];
     const names = lengths.map((_, index) => `s_${index + 1}.wav`);
-    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lengths[index])));
-    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
+    // (The third has two channels: its tile stands for both.)
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, index === 2 ? 2 : 1, lengths[index])));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: index === 2 ? [{}, {}] : [{}], durationS: lengths[index], fs: RATE } } }));
     await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const address = (file: string): string => `data:audio/wav;base64,${readFileSync(file).toString('base64')}`;
@@ -769,6 +770,21 @@ test('a tile plays only the time shown; a filled role plays from its chip in the
         await expect(playingTiles, 'Rule: a role played by its chip is listened to alone. Fix: tilePanel.ts finished()').toHaveCount(0);
         expect(await pickedNow()).toBe(picked);
         await expect(base).toHaveAttribute('aria-pressed', 'false');
+        // The third's second channel is Compare 3: played from there, its one tile says it, with the line of where it sounds.
+        await showView(page, 'table');
+        await page.locator(`tr.entry-row[data-key="${files[2].filePath}#ch2"]`).locator('.entry-nm').click();
+        await page.keyboard.press('3');
+        await showView(page, 'tiles');
+        await roles.nth(3).click();
+        const third = tileOf(2);
+        await expect(third, 'Rule: a recording plays, not a row (docs/display-rules.md R17). Fix: tilePanel.ts setPlaying()').toHaveClass(/is-playing/);
+        await expect.poll(() => third.locator('canvas.picture-frame-layer').evaluate(canvas => {
+            const layer = canvas as HTMLCanvasElement;
+            return layer.width > 0 && layer.getContext('2d')!.getImageData(0, 0, layer.width, layer.height).data.some(value => value !== 0);
+        }), { message: 'Rule: the tile that plays shows where it sounds, whichever channel\'s row was pressed (docs/display-rules.md R17). Fix: tilePanel.ts cursor / paintMarks' }).toBe(true);
+        await roles.nth(3).click();
+        await expect(playingTiles).toHaveCount(0);
+        await tileOf(1).locator('[data-tile-caption]').click();
         // From the keys: Enter plays it, the button keeps the focus, and Enter again stops it.
         await base.focus();
         await page.keyboard.press('Enter');
@@ -1063,6 +1079,60 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await chip.click();
         await expect(chip).toBeHidden();
         expect(await marked(0), rule).toBe(false);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('the frame on a tile says its time on the tile\'s own axis, also of a recording moved on the tracks\' time (R17)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-moved-'));
+    const filePath = path.join(root, 'moved.wav');
+    writeFileSync(filePath, wav(0.1, 500, RATE, 1, 2));
+    const files: ScannedFile[] = [{ filePath, result: { ok: true, input: { channels: [{}], durationS: 2, fs: RATE } } }];
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: [filePath], notListed: STR.fileNotInSession });
+    try {
+        // The recording is a track, 0.5 s later on the tracks' time.
+        await page.evaluate(({ filePath }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
+            filePath, fileName: 'moved.wav', audioSource: '', sampleRateHz: 8000, durationSeconds: 2, channelCount: 1, sampleCount: 16000,
+            channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.1 } }],
+        }] } })), { filePath });
+        await showView(page, 'tracks');
+        await page.locator('[data-action="offset-edit"]').first().evaluate(button => { (button as HTMLElement).click(); });
+        await page.locator('.track-offset-input').first().fill('500');
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#offset-val-0')).toHaveText(/0\.50/);
+        await showView(page, 'tiles');
+        await expect.poll(async () => (await tilesSeen(page)).length === 1 && !!(await tilesSeen(page))[0].seen && !(await tilesSeen(page))[0].seen!.waiting, { timeout: 120_000 }).toBe(true);
+        // What is written on the tile's marks, as it is written.
+        await page.evaluate(() => {
+            const said: string[] = [];
+            (window as unknown as { __marksSaid: string[] }).__marksSaid = said;
+            const proto = CanvasRenderingContext2D.prototype as unknown as { fillText: (...rest: unknown[]) => void };
+            const fillText = proto.fillText;
+            proto.fillText = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+                if (this.canvas.classList.contains('picture-frame-layer')) said.push(String(args[0]));
+                fillText.apply(this, args);
+            };
+        });
+        const canvas = page.locator('.entry-tile canvas[data-figure]');
+        const box = (await canvas.boundingBox())!;
+        const frame = await canvas.evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { left: number; top: number; width: number; height: number } }> } }).__figureInspect().lanes[0].frame);
+        const at = (seconds: number, hz: number): [number, number] => [box.x + frame.left + frame.width * seconds / 2, box.y + frame.top + frame.height * (1 - hz / 4000)];
+        await page.mouse.move(...at(0.2, 500));
+        await page.mouse.down();
+        await page.mouse.move(...at(1.8, 3500), { steps: 4 });
+        await page.mouse.up();
+        await page.locator('.entry-tile [data-tile-caption]').click();
+        await expect(page.locator('#loop-time-display'), 'the bar says the tracks\' time').toHaveText(/^0:00\.[67]\d – 0:02\.[23]\d$/);
+        const spans = (): Promise<string | undefined> => page.evaluate(() => (window as unknown as { __marksSaid: string[] }).__marksSaid.filter(text => / s$/u.test(text)).at(-1));
+        await expect.poll(spans, { message: 'Rule: the words on a picture are of the axis under it (docs/display-rules.md R17). Fix: tilePanel.ts mouse() paint, comparisonRuntime.ts frameWords()' }).toMatch(/^0\.[12]\d*–1\.[78]\d* s$/);
     } finally {
         await tiles.stop();
         await stopFigures();

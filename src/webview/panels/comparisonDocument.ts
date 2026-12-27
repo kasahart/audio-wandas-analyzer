@@ -472,6 +472,8 @@ export function renderComparisonStyles(): string {
         .entry-tiles:focus { outline: none; }
         .entry-tiles:focus-visible .entry-tile.is-picked .entry-tile-figure { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-tile.is-playing .entry-tile-figure { outline: 3px solid var(--accent); outline-offset: 0; }
+        /* Picked with the keys on the tiles and playing: both are seen, the picked tile's outline around the playing one's. */
+        .entry-tiles:focus-visible .entry-tile.is-picked.is-playing .entry-tile-figure { outline: 3px solid var(--accent); outline-offset: 0; box-shadow: 0 0 0 5px var(--text); }
         .entry-tile.is-picked .entry-tile-caption { border-bottom-color: var(--text); font-weight: 600; }
         /* In a narrow window the distribution goes below the table, so the table keeps its value column in sight. */
         @media (max-width: 960px) {

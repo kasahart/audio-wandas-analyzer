@@ -446,6 +446,28 @@ test('the frame on a row is grabbed: a drag inside moves its loop and band toget
     await expect.poll(async () => (await bandSaid(page))[1], { message: `${rule} (the top edge moves the band's top)` }).toBeGreaterThan(high1 + 300);
     expect((await bandSaid(page))[0], `${rule} (the foot stays)`).toBe(low1);
     expect(await loopText(page), `${rule} (the loop stays)`).toMatch(/0:01\.00 – 0:01\.50/);
+    // Its right edge dragged and back: the Figure draws no box for that, so the frame itself goes along on the picture.
+    const outlined = (): Promise<number> => page.evaluate(() => {
+        const w = window as unknown as { __outlined?: number };
+        if (w.__outlined === undefined) {
+            w.__outlined = 0;
+            const proto = CanvasRenderingContext2D.prototype as unknown as { strokeRect: (...rest: unknown[]) => void };
+            const strokeRect = proto.strokeRect;
+            proto.strokeRect = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+                if (this.canvas.classList.contains('track-row-layer')) w.__outlined! += 1;
+                strokeRect.apply(this, args);
+            };
+        }
+        return w.__outlined;
+    });
+    const edgeUp = (low1 + high1) / RATE;
+    const before = await outlined();
+    await drag(await at(0.75, edgeUp), await at(0.8, edgeUp), async () => {
+        await expect.poll(() => loopText(page)).toMatch(/0:01\.00 – 0:01\.60/);
+        await expect.poll(outlined, { message: 'Rule: the frame stays in sight while an end of it is dragged (docs/display-rules.md R17). Fix: paintRowLayer (comparisonRuntime.ts)' }).toBeGreaterThan(before);
+    });
+    await drag(await at(0.8, edgeUp), await at(0.75, edgeUp));
+    await expect.poll(() => loopText(page)).toMatch(/0:01\.00 – 0:01\.50/);
     expect(await bandAsks(page), 'nothing plays, so no sound was asked for').toBe(0);
     // "Zoom to frame": the time on screen is the loop's and the frequencies the band's, with a little room.
     const [low2, high2] = await bandSaid(page);

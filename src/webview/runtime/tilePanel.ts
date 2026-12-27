@@ -830,7 +830,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 },
                 region: () => frame.region(row.filePath),
                 band: () => frame.band(),
-                cursor: () => (playingKey === row.key ? soundingAt() : null),
+                cursor: () => (playingFile === row.filePath ? soundingAt() : null),
                 framed(region, band) { const next = within(region, part => loopAfterDrag(part.start, part.end)); if (next) place(next, band); },
                 moved(region, band, part) {
                     const across = part.left || part.right, up = part.top || part.bottom, held = frame.region(row.filePath);
@@ -840,8 +840,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                     // (An edge across alone moves no band, and one up or down no region.)
                     place(up && !across ? null : next, across && !up ? null : band);
                 },
-                // (Said on the tile in hand alone: the frame is the same on every one.)
-                paint: (layer, size, lanes) => frame.paint(layer, size, lanes, row.key === (playingKey ?? picked)),
+                // (Said on the tile in hand alone, in its recording's own seconds: the frame is the same on every one.)
+                paint: (layer, size, lanes) => frame.paint(layer, size, lanes, inHand(row) ? frame.region(row.filePath) : null),
             },
         };
     };
@@ -1278,19 +1278,21 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         for (const tile of shown.values()) if (tile.row.filePath === beforeFile || tile.row.filePath === playingFile) caption(tile.element, tile.row);
         deps.playingChanged();
         // The frame's corners say its span on the tile in hand, and the line of where it sounds goes over the one that plays.
-        paintMarks([before, key, picked]);
+        paintMarks([beforeFile, playingFile, picked === null ? null : rowOf(picked)?.filePath ?? null]);
         followSound();
     };
     /** Where the tile that plays is (s of its recording); null: nothing sounds yet. */
     const soundingAt = (): number | null => (sound?.getAttribute('src') && awaiting === null ? soundStart + sound.currentTime : null);
-    const paintMarks = (keys: ReadonlyArray<string | null>): void => {
-        for (const tile of shown.values()) if (keys.includes(tile.row.key)) tile.figure?.marks();
-        for (const part of largeParts.values()) if (part.row && keys.includes(part.row.key)) part.figure?.marks();
+    /** Whether the tile is the one that plays, or while none does the one picked (a recording's, whichever channel's row plays). */
+    const inHand = (row: TileRow): boolean => (playingFile !== null ? row.filePath === playingFile : row.key === picked);
+    const paintMarks = (files: ReadonlyArray<string | null>): void => {
+        for (const tile of shown.values()) if (files.includes(tile.row.filePath)) tile.figure?.marks();
+        for (const part of largeParts.values()) if (part.row && files.includes(part.row.filePath)) part.figure?.marks();
     };
     /** While a tile plays, its line goes along with the sound. */
     const followSound = createEachFrame(document.defaultView, () => {
-        if (playingKey === null) return false;
-        paintMarks([playingKey]);
+        if (playingFile === null) return false;
+        paintMarks([playingFile]);
         return true;
     });
 
