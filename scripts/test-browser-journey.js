@@ -108,7 +108,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         const row = name => rows.filter({ hasText: name });
 
         await step('open a folder', 'picked a folder with two WAVs and a text file in "Open a folder"',
-            'src/webview/runtime/staticHost.ts (listOpenedFolder) and the entry table, src/webview/runtime/entryRuntime.ts', async () => {
+            'src/webview/runtime/web/staticHost.ts (listOpenedFolder) and the entry table, src/webview/runtime/entryRuntime.ts', async () => {
                 await page.locator('input[webkitdirectory]').setInputFiles(folder);
                 await page.getByRole('status').filter({ hasText: S.browserFolderOpened.replace('{count}', '2') }).waitFor({ timeout: 60000 });
                 await row('b-compare.wav').waitFor();
@@ -117,7 +117,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
             });
 
         await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, dragged a frame on one and clicked in it, then pressed Table',
-            'src/webview/runtime/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tilePanel.ts', async () => {
+            'src/webview/runtime/web/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tiles/tilePanel.ts', async () => {
                 await showView(page, 'tiles');
                 await page.waitForFunction(() => {
                     const tiles = [...document.querySelectorAll('.entry-tile')];
@@ -206,7 +206,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
 
         let files;
         await step('export the comparison', 'opened Export and pressed "Export (comparison folder)"',
-            'the report in src/webview/runtime/trackStageMode.ts (report) and the download in src/webview/runtime/staticHost.ts (downloadFile)', async () => {
+            'the report in src/webview/runtime/trackStageMode.ts (report) and the download in src/webview/runtime/web/staticHost.ts (downloadFile)', async () => {
                 await page.locator('#export-menu summary').click();
                 const [download] = await Promise.all([
                     page.waitForEvent('download', { timeout: 60000 }),

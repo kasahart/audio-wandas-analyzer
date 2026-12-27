@@ -55,6 +55,12 @@ are told exactly when its hold ends…". If the test
 names your new collection and it holds no answers (a gesture's state, a canvas's drawing), list it in
 `src/test/answerBoundaryAllowlist.ts` as `notAnswer` with what it holds. Never add an `unmigrated` entry.
 
+The answers the picture on show needs are kept however many they are. A store that lets go by the ask
+(`evictBy: 'ask'`) never lets go an ask that is `wanted`; its `capacity` counts only the others. For the comparison's
+steps (`stageSource.ts`) those are the specs read since the last `drawing()`, which the screen calls where it starts
+to draw. Were they counted, more recordings at time offsets of their own than the limit would be asked for in turn,
+for ever.
+
 ## Layer 2: the figure model
 
 The figure model is pure. It turns what the backend answered into the words a screen writes outside a figure:

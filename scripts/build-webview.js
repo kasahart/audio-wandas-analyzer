@@ -17,7 +17,7 @@ const options = {
 const BUILDS = [
     ...[
         ['comparisonEntry', 'comparisonRuntime'],
-        ['staticHostEntry', 'staticHost'],
+        ['web/staticHostEntry', 'staticHost'],
     ].map(([entry, output]) => ({
         ...options,
         entryPoints: [path.join(OUT_DIR, 'runtime', `${entry}.js`)],

@@ -101,6 +101,15 @@ test('the bar is one line right above the footer, 40 px high, whole at 1400 px a
         await page.keyboard.press('Escape');
         await expect(bar(page).locator('[data-bc-more]')).not.toHaveAttribute('open', '');
     }
+    // In a very low window Details scrolls in itself, and its top edge stays in the window.
+    await page.setViewportSize({ width: 320, height: 240 });
+    await bar(page).locator('[data-bc-more] > summary').click();
+    const pop = bar(page).locator('[data-bc-pop]');
+    await expect(pop).toBeVisible();
+    expect(await pop.evaluate(element => element.scrollHeight > element.clientHeight), 'the window is too low for all of it').toBe(true);
+    expect(await pop.evaluate(element => element.getBoundingClientRect().top), 'Rule: every item of an open menu can be seen and pressed. Fix: .bc-pop in src/webview/panels/comparisonDocument.ts').toBeGreaterThanOrEqual(0);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 320, height: 600 });
     // A region set while its words wait under Details: Details says so (it decides what is heard), and no longer once it is cleared.
     const details = bar(page).locator('[data-bc-more] > summary');
     await expect(details).not.toHaveClass(/is-limiting/);

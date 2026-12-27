@@ -108,9 +108,9 @@ import { watchLongComputations } from '../answers/longComputations';
 import { ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
 import { createAheadPictures, type AheadPictures } from './aheadPictures';
-import type { ThumbRow } from './rowThumbs';
-import { createTilePanel, type TilePanel } from './tilePanel';
-import { createTrendPanel } from './trendPanel';
+import type { ThumbRow } from './common/rowThumbs';
+import { createTilePanel, type TilePanel } from './tiles/tilePanel';
+import { createTrendPanel } from './trend/trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
@@ -652,7 +652,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = timesHeld.region, clickedBefore = clickedLoop;
         // (On its very end the loop stays too; no sound of it is left after that place, so it plays from its start.)
         const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
-        const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm);
+        const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm, true);
         let started = false;
         // What plays would take the cursor along with it: it stops where the place pressed has no sound of its own.
         if (layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });
@@ -2272,9 +2272,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const comparedTracks = () => trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error);
     const comparedChannels = (): number | undefined => comparedTracks()
         .reduce<number | undefined>((fewest, record) => Math.min(fewest ?? Infinity, record.result.channelCount), undefined);
-    const comparedRate = (): number | undefined => comparedTracks()[0]?.result.sampleRateHz;
+    /** The lowest rate among them: a step's limit (a filter's cutoff) holds for every recording compared. */
+    const comparedRate = (): number | undefined => comparedTracks()
+        .reduce<number | undefined>((lowest, record) => Math.min(lowest ?? Infinity, record.result.sampleRateHz), undefined);
+    /** The highest: a step that runs at one rate only needs every recording at it. */
+    const comparedFastest = (): number | undefined => comparedTracks()
+        .reduce<number | undefined>((highest, record) => Math.max(highest ?? 0, record.result.sampleRateHz), undefined);
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
-    const comparedRecipes = () => entryScreen.recipes({ channels: comparedChannels(), sampleRate: comparedRate() });
+    const comparedRecipes = () => entryScreen.recipes({ channels: comparedChannels(), sampleRate: comparedRate(), fastestRate: comparedFastest() });
     stageMode = createTrackStageMode({
         document,
         window,
@@ -2340,6 +2345,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A file chosen is read once its track is in (or failed): the host answers each analysis with it.
         tracksRead: () => selection.readProgress(trackReady),
         sampleRate: () => comparedRate(),
+        fastestRate: () => comparedFastest(),
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
         basis: stageBasis(() => undefined, path => state.results.find(result => result.filePath === path && !result.error), path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
         // What a trigger sees: the compared slots' channels (a channel row, its own) of the shown tracks, over the region.

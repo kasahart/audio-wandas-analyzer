@@ -5,7 +5,7 @@ import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import type { KeyRouter } from '../shell/keyRouter';
 import { conditionsToMove } from './conditionRow';
 import { hintAttr, setHint } from './hintFooter';
-import { sharedEnd, tailLength } from './nameTail';
+import { sharedEnd, tailLength } from './common/nameTail';
 
 /**
  * The controls at hand, in one bar over the footer, the same in every arrangement: play and stop with the recording it

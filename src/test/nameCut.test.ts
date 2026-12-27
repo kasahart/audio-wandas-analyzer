@@ -3,7 +3,7 @@ import test from 'node:test';
 import { middleEllipsis } from '../shared/dataset/datasetTable';
 import { graphemes } from '../shared/utils/graphemes';
 import { nameHtml } from '../webview/runtime/entryTableHtml';
-import { sharedEnd, shortTailLength, tailLength } from '../webview/runtime/nameTail';
+import { sharedEnd, shortTailLength, tailLength } from '../webview/runtime/common/nameTail';
 import { fittedText } from '../webview/runtime/exportDownloads';
 import { fitted } from '../webview/figure/pngLegend';
 
@@ -77,15 +77,15 @@ test('the folder table and the tiles keep in sight where the names listed differ
     const shared = sharedEnd(names);
     assert.equal(shared, '_080000.wav'.length);
     const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', shared))?.[1]);
-    assert.deepEqual(tails, ['20260901_080000.wav', '20260902_080000.wav', '20260914_080000.wav'], 'Rule: names listed together stay told apart (#943). Fix: src/webview/runtime/nameTail.ts tailLength, from the word of the last difference');
+    assert.deepEqual(tails, ['20260901_080000.wav', '20260902_080000.wav', '20260914_080000.wav'], 'Rule: names listed together stay told apart (#943). Fix: src/webview/runtime/common/nameTail.ts tailLength, from the word of the last difference');
     // Run numbers, or a name alone: the run number and the extension, as before (#841).
     assert.equal(tailLength(graphemes('L1_900rpm_run001.wav'), sharedEnd(['L1_900rpm_run001.wav', 'L1_900rpm_run002.wav'])), 'run001.wav'.length);
     // The word of the last difference too long: from that character, else the fixed tail, whose head shows the difference.
     const speeds = ['fan_1500rpm_20260901_080000.wav', 'fan_3000rpm_20260901_080000.wav'];
-    assert.equal(tailLength(graphemes(speeds[0]), sharedEnd(speeds)), 10, 'Rule: a tail that would hide the difference in its head gives way to the fixed one. Fix: src/webview/runtime/nameTail.ts tailLength');
+    assert.equal(tailLength(graphemes(speeds[0]), sharedEnd(speeds)), 10, 'Rule: a tail that would hide the difference in its head gives way to the fixed one. Fix: src/webview/runtime/common/nameTail.ts tailLength');
     // A name with no separator is still cut in the middle, the run number in sight.
     const runs = ['microphonefront001.wav', 'microphonefront002.wav'];
-    assert.equal(tailLength(graphemes(runs[0]), sharedEnd(runs)), 10, 'Rule: a tail leaves a head to cut. Fix: src/webview/runtime/nameTail.ts tailLength');
+    assert.equal(tailLength(graphemes(runs[0]), sharedEnd(runs)), 10, 'Rule: a tail leaves a head to cut. Fix: src/webview/runtime/common/nameTail.ts tailLength');
     assert.equal(sharedEnd(['same.wav', 'same.wav']), 0);
     assert.equal(tailLength(graphemes('a_very_long_recording_name.wav'), 0), 10);
 });
@@ -93,7 +93,7 @@ test('the folder table and the tiles keep in sight where the names listed differ
 test('a short name is cut before the part that tells it from the others, never at its end ("fan-…" for each)', () => {
     const names = Array.from({ length: 12 }, (_, index) => `fan-${String(index + 1).padStart(2, '0')}.wav`);
     const shared = sharedEnd(names);
-    const rule = 'Rule: names listed together stay told apart in a narrow column (#943). Fix: src/webview/runtime/nameTail.ts shortTailLength';
+    const rule = 'Rule: names listed together stay told apart in a narrow column (#943). Fix: src/webview/runtime/common/nameTail.ts shortTailLength';
     const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', shared))?.[1]);
     assert.deepEqual(tails, names.map(name => name.slice(4)), rule);
     // Nothing before the part that differs, or nothing known of the others: the name whole.

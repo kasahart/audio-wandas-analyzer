@@ -179,7 +179,7 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
 }
 
 /**
- * Answers the page's summary steps ('summary', runtime/trendPanel.ts) as the extension does: its own SummaryHost
+ * Answers the page's summary steps ('summary', runtime/trend/trendPanel.ts) as the extension does: its own SummaryHost
  * (extension/summaryHost.ts) over `backend`, for the folder and files given. `asked` lists the backend commands it
  * sent; `stop` ends it (and stops an update still running).
  */

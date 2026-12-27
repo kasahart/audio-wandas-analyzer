@@ -6,7 +6,7 @@ import { TRAVEL_LAYER_CLASS } from '../runtime/arrangeSwitch';
 import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrangeGeometry';
 import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/bottomControls';
 import { LINE_GAP_PX, LINE_PX } from '../runtime/entryConditions';
-import { THUMB, THUMB_COLUMN_PX } from '../runtime/rowThumbs';
+import { THUMB, THUMB_COLUMN_PX } from '../runtime/common/rowThumbs';
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/entryTableHtml';
 import { DIFF_COLOR, FLAG_COLOR, LIGHT_DIFF_COLOR, LIGHT_FLAG_COLOR, LIGHT_ROLE_COLORS, LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS } from '../../shared/gui/roleColors';
 import { DARK_LEVEL_COLORS, LIGHT_LEVEL_COLORS, levelGradient } from '../shell/levelColours';
@@ -1144,7 +1144,7 @@ export function renderComparisonStyles(): string {
         .bc-more > summary:hover, .bc-more[open] > summary { color: var(--text); border-color: var(--text); }
         .bc-more > summary.is-holding { color: var(--text); border-color: var(--text); }
         .bc-more > summary.is-limiting::after { content: ''; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
-        .bc-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 56px); overflow-y: auto; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+        .bc-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 36px - var(--bottom-controls-height)); overflow-y: auto; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
         .bc-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .bc-over:empty { display: none; }
         .bc-chain { display: inline-flex; align-items: center; gap: 6px; }

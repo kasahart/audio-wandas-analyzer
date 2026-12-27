@@ -71,13 +71,13 @@ test('static page CSP allows the page and calibration clicks report unsupported 
     const tip = page.locator('.web-unavailable-tip');
     await expect(tip).toHaveText(unsupported);
     const [tipBox, buttonBox] = [await tip.boundingBox(), await calibration.boundingBox()];
-    expect(tipBox && buttonBox && Math.abs(tipBox.y - (buttonBox.y + buttonBox.height)) < 12, 'Rule: the reason sits right under the button pressed. Fix: showTipUnder (runtime/staticFooter.ts).').toBe(true);
+    expect(tipBox && buttonBox && Math.abs(tipBox.y - (buttonBox.y + buttonBox.height)) < 12, 'Rule: the reason sits right under the button pressed. Fix: showTipUnder (runtime/web/staticFooter.ts).').toBe(true);
     await expect(page.locator('[aria-live="polite"]', { hasText: unsupported })).toHaveCount(1);
     await page.keyboard.press('Escape');
-    await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/staticFooter.ts).').toHaveCount(0);
+    await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/web/staticFooter.ts).').toHaveCount(0);
     // Tiles works in the browser too (#993): not greyed, no "VS Code" tag, named Tiles.
     const tiles = viewSwitch(page, 'tiles');
-    expect(await tiles.evaluate(el => getComputedStyle(el, '::after').content), 'Rule: Tiles works in the browser build, so it carries no VS Code tag. Fix: UNAVAILABLE_ACTIONS (runtime/staticFooter.ts).').not.toContain('VS Code');
+    expect(await tiles.evaluate(el => getComputedStyle(el, '::after').content), 'Rule: Tiles works in the browser build, so it carries no VS Code tag. Fix: UNAVAILABLE_ACTIONS (runtime/web/staticFooter.ts).').not.toContain('VS Code');
     expect(await tiles.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
     await calibration.focus();
     await expect(calibration).toHaveAttribute('aria-disabled', 'true');

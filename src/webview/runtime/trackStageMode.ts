@@ -173,6 +173,8 @@ export interface TrackStageDeps {
      */
     report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null; eventsOut: ReadonlySet<string> }): (figure: ReportFigure | null) => void;
     sampleRate(): number | undefined;
+    /** The highest rate of the recordings (`sampleRate`: the lowest). */
+    fastestRate?(): number | undefined;
     /**
      * What a file's pictures depend on beyond their spec: its version and calibration (stageSource.stageBasis). A
      * change asks its pictures again, so a picture of an earlier calibration or version is never drawn or read.
@@ -298,7 +300,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const state = initialStageState();
     /** Every plot of the comparison back to its whole. */
     const wholeZoom = (): void => { Object.assign(state, WHOLE_ZOOM); stack.wholeZoom(); lanesScreen.reset(); };
-    const limits = (): StepLimits => stepLimits({ sampleRate: deps.sampleRate(), channels: deps.channels?.(), failed: deps.recipe()?.failed });
+    const limits = (): StepLimits => stepLimits({ sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), failed: deps.recipe()?.failed });
     /** The part of the files compared: the region's, as far as they have it. */
     // (Of the slots alone: asked for every picture. A line that is hidden or not read gives way in regionReached.)
     const comparedSlot = (): string | null => { const slots = deps.slots(); return comparedPathOf(slots, slots.filter((line): line is string => !!line), state.held, state.compared); };
@@ -750,13 +752,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     let lanesMarked = false;
     function paintNow(): void {
         if (!state.on) return;
-        source.drawing();
         const recipe = deps.recipe();
         const id = chosen();
         const shownStage = state.stage && recipe && recipeSteps(recipe.recipe).find(step => step.id === state.stage)?.bypassed ? state.stage : id;
-        stepBar.set({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: state.regionSet, regionReached: liveRegion(), failed: recipe?.failed, ...earliest() });
+        stepBar.set({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: state.regionSet, regionReached: liveRegion(), failed: recipe?.failed, ...earliest() });
         // The region changed on another screen: the bar takes it once it has the chain, as one edit ↶ takes back.
         if (recipe && !sameRegion(deps.region(), state.regionSet) && stepBar.importRegion(deps.region())) return;
+        source.drawing();
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {

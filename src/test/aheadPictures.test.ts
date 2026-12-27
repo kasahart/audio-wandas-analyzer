@@ -8,7 +8,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { AHEAD_REST_MS, createAheadPictures } from '../webview/runtime/aheadPictures';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from '../webview/runtime/trackStageMode';
-import type { ThumbRow } from '../webview/runtime/rowThumbs';
+import type { ThumbRow } from '../webview/runtime/common/rowThumbs';
 
 const RULE = 'Rule: what is read unasked is read only while nothing the user asked for runs, one recording at a time, and stops at once for the user (docs/display-rules.md R1).';
 const FIX = 'Fix: src/webview/runtime/aheadPictures.ts';

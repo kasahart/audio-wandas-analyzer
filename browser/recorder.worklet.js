@@ -1,4 +1,4 @@
-// The Web version's microphone capture (src/webview/runtime/browserCapture.ts): copies each input block, at most
+// The Web version's microphone capture (src/webview/runtime/web/browserCapture.ts): copies each input block, at most
 // `processorOptions.maxChannels` channels (the browser version's file limit), and sends them to the page in
 // batches. It runs on the audio thread, so a busy page never loses samples: the batches wait in the port until the
 // page reads them.

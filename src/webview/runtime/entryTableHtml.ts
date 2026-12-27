@@ -14,7 +14,7 @@ import { hoverHintAttr, titledHintAttr as hintAttr } from './hintFooter';
 import { withMinus } from '../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../shared/dataset/asdData';
 import { graphemes } from '../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from './nameTail';
+import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from './common/nameTail';
 import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;

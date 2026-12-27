@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { zipStore } from '../webview/runtime/zipStore';
+import { zipStore } from '../webview/runtime/web/zipStore';
 import { testPython } from './helpers/python';
 
 const LIMITS = { maxEntries: 8, maxBytes: 32 * 1024 * 1024 };

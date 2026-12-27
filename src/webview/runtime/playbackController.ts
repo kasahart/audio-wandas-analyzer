@@ -151,7 +151,8 @@ export class PlaybackController {
         return true;
     }
 
-    toggle(trackId: TrackId, from?: number): void {
+    /** `placed`: the start is where a picture was clicked, and is kept in the recording's last moments too (playbackStartTime). */
+    toggle(trackId: TrackId, from?: number, placed = false): void {
         const { deps } = this;
         const fader = deps.fader;
         const idx = deps.requireIndex(trackId);
@@ -202,7 +203,7 @@ export class PlaybackController {
         const loop = deps.loopRegion();
         const startNorm = from ?? (loop ? deps.loopPlace?.() ?? loop.start : deps.cursorNorm());
         const pressed = this.bandPresses;
-        const clip = this.bandClipFor(idx, loop ? loop.start : startNorm);
+        const clip = this.bandClipFor(idx, loop ? loop.start : startNorm, placed && !loop);
         const madeFor = loopKey(loop);
         const madeRegion = loop ? { ...loop } : null;
         if (clip) {
@@ -232,7 +233,7 @@ export class PlaybackController {
                     kept.loop = madeFor;
                     kept.region = madeRegion;
                 }
-                this.start(trackId, idx, audio, startNorm);
+                this.start(trackId, idx, audio, startNorm, placed);
             }, (error: unknown) => {
                 if (pressed !== this.bandPresses) return;
                 this.waiting = null;
@@ -243,7 +244,7 @@ export class PlaybackController {
             return;
         }
         this.playRecording(audio);
-        this.start(trackId, idx, audio, startNorm);
+        this.start(trackId, idx, audio, startNorm, placed);
     }
 
     /**
@@ -254,7 +255,7 @@ export class PlaybackController {
         // A press still waiting for its sound gives way: this one asks from where the cursor is now.
         this.dropBandPress();
         if (this.current !== null) this.stop(this.current, { keepCursor: true });
-        this.toggle(trackId);
+        this.toggle(trackId, undefined, true);
     }
 
     /**
@@ -283,22 +284,23 @@ export class PlaybackController {
 
     /**
      * Whether the recording has anything to play from there: false past its end (or so near it that a start there
-     * would begin again from its first second).
+     * would begin again from its first second; one `placed`, by a click, does not).
      */
-    soundsFrom(trackId: TrackId, norm: number): boolean {
+    soundsFrom(trackId: TrackId, norm: number, placed = false): boolean {
         const idx = this.deps.indexOf(trackId);
         const mapping = idx === null ? null : this.deps.timeMapping(idx);
-        return !mapping || (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds < mapping.durationSeconds - endMargin(mapping.durationSeconds);
+        return !mapping || (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds < mapping.durationSeconds - (placed ? 0 : endMargin(mapping.durationSeconds));
     }
 
     /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press. */
-    private bandClipFor(idx: number, startNorm: number): Promise<PlaybackClip> | null {
+    private bandClipFor(idx: number, startNorm: number, placed: boolean): Promise<PlaybackClip> | null {
         const { deps } = this;
         const mapping = deps.timeMapping(idx);
         const fileSeconds = deps.durationSeconds(idx);
         if (!deps.bandClip || !mapping || !(fileSeconds > 0)) return null;
         const loop = deps.loopRegion();
-        const from = playbackStartTime(mapping, startNorm, fileSeconds);
+        // (Of a click in the last moments the clip begins a little before it: a few samples alone are too short to filter.)
+        const from = Math.min(playbackStartTime(mapping, startNorm, fileSeconds, placed), fileSeconds - endMargin(fileSeconds));
         const loopEnd = loop ? trackTimeFromGlobalNorm(mapping, loop.end) : from;
         // A loop outside this recording (its end clamps to where the press starts): the press plays on from there.
         const to = loopEnd > from ? loopEnd + BAND_LOOP_TAIL_SECONDS : from + BAND_CLIP_SECONDS;
@@ -334,7 +336,7 @@ export class PlaybackController {
         return kept && this.deps.holdsLoop?.() === true ? kept.region : this.deps.loopRegion();
     }
 
-    private start(trackId: TrackId, idx: number, audio: HTMLAudioElement, startNorm: number): void {
+    private start(trackId: TrackId, idx: number, audio: HTMLAudioElement, startNorm: number, placed: boolean): void {
         const { deps } = this;
         const fader = deps.fader;
         this.current = trackId;
@@ -342,7 +344,7 @@ export class PlaybackController {
         deps.invalidateSpectrumRequests();
         const durationSeconds = this.duration(idx);
         const loop = this.loopPlayed(audio);
-        const startTime = playbackStartTime(this.mappingOf(idx), startNorm, durationSeconds);
+        const startTime = playbackStartTime(this.mappingOf(idx), startNorm, durationSeconds, placed);
         try {
             audio.currentTime = startTime;
         }

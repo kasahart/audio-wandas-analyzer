@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SessionRequests } from '../shared/analysis/analysisSession';
-import { createWorkerConnection, type PythonState, type WorkerSource } from '../webview/runtime/staticWorker';
+import { createWorkerConnection, type PythonState, type WorkerSource } from '../webview/runtime/web/staticWorker';
 
 const LIVE = { fromSeconds: 0, toSeconds: 1, windowSeconds: 10, channels: [] };
 /** A command that needs no selected file (the recording strip's), so it reaches a Worker with nothing loaded. */

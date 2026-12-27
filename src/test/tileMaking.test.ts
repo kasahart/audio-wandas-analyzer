@@ -4,9 +4,9 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import type { TileBuildStatus, TilePlanResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { TileBuildRequestMessage } from '../shared/protocol/tileMessages';
-import { createTileMaking, tilePlanText } from '../webview/runtime/tileMaking';
+import { createTileMaking, tilePlanText } from '../webview/runtime/tiles/tileMaking';
 
-const FIX = 'Fix: src/webview/runtime/tileMaking.ts';
+const FIX = 'Fix: src/webview/runtime/tiles/tileMaking.ts';
 const STR = getStrings('en');
 const plan = (more: Partial<TilePlanResult> = {}): TilePlanResult => ({ kept: 2, todo: 3, absent: 0, secondsPerTile: null, jobs: 2, ...more });
 const status = (more: Partial<TileBuildStatus> = {}): TileBuildStatus => ({ buildId: 'b', total: 3, done: 0, failed: 0, running: true, stopped: false, failure: '', ...more });

@@ -1,10 +1,10 @@
-import type { UiStrings } from '../../shared/i18n/strings';
+import type { UiStrings } from '../../../shared/i18n/strings';
 import type {
     ComparisonBootstrap,
     ComparisonState,
     RuntimeWindow,
     WebviewHostApi,
-} from './types';
+} from '../types';
 
 export interface ComparisonWindow extends RuntimeWindow {
     __APP_STATE__?: ComparisonState;
