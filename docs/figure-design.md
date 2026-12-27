@@ -446,22 +446,23 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
 守り方は次のとおりです。
 
 - TypeScript は ESLint の標準の規則（`no-restricted-imports`）をフォルダごとに設定します（`eslint.config.mjs`）。Python はフォルダ間の import を調べる短いスクリプト（`scripts/check_figure_imports.py`）を verify に入れています。どちらもファイルの場所だけを見ます。保証するのは置き場所と依存の向きだけです。中身が責務に合っているかは、型（第 2 節の B）、レビュー、わざと誤りを入れるテストで守ります。
-- Canvas に描くコードとポインターを受け取るコードは `figure/` の中だけに置きます。ESLint が調べるのは上の表の新しいフォルダだけで、画面ごとに分ける前の `runtime/` には、まだ Canvas とポインターのコードがあります。
-- `src/webview/runtime/` には画面のコードがあり、画面ごとのフォルダへ順に分けています（下の表）。直下に残っているのは、まだ分けていないファイルと、画面を組み立てる `comparisonRuntime.ts` と `comparisonEntry.ts` です。上の表のフォルダは `runtime/` を import できません。
+- Canvas に描くコードとポインターを受け取るコードは `figure/` の中だけに置きます。ESLint が調べるのは上の表のフォルダだけで、画面のコード `runtime/` には、まだ Canvas とポインターのコードがあります。
+- `src/webview/runtime/` には画面のコードがあり、画面ごとのフォルダに分かれています（下の表）。直下にあるのは、画面を組み立てる `comparisonRuntime.ts` と `comparisonEntry.ts` だけです。上の表のフォルダは `runtime/` を import できません。
 - 画面のフォルダと `web/` を import できるのは、組み立ての 2 ファイルだけです。画面どうし、共有の部品から画面、への import は ESLint が止めます（`eslint.config.mjs` の `RUNTIME_SCREENS`）。2 つの画面が使うものは、共有のフォルダに置きます。
 
   | `src/webview/runtime/` のフォルダ | 置くもの |
   |---|---|
-  | `trend/` | 推移の画面 |
-  | `common/` | 2 つ以上の画面が使うもの |
+  | `entry/` | 録音の一覧（表、分布、絞り込み、役割の割り当て） |
+  | `tracks/` | Tracks の画面（録音の行、時間目盛り、スペクトログラムの設定、校正の表示） |
+  | `compare/` | 比較の画面（重ねた図、ペアの図、報告、先に用意する小さな絵） |
   | `tiles/` | タイルの画面 |
+  | `trend/` | 推移の画面 |
   | `arrange/` | 並べ方の切り替えと、その間の図の動き |
+  | `web/` | Web 版のホスト。VS Code の代わりにファイル、Worker、録音、ダウンロードを受け持つ |
+  | `common/` | 2 つ以上の画面が使うもの |
   | `steps/` | 手順の列（手順バー、手順の入力、元に戻す）。比較と Tracks が使う |
   | `playback/` | 音を鳴らす（再生の操作と位置、帯を通した音、音の出口） |
   | `recording/` | マイクの録音（録音のバー、録音のファイル、VS Code の録音の口） |
-  | `compare/` | 比較の画面（重ねた図、ペアの図、報告、先に用意する小さな絵） |
-  | `tracks/` | Tracks の画面（録音の行、時間目盛り、スペクトログラムの設定、校正の表示） |
-  | `web/` | Web 版のホスト。VS Code の代わりにファイル、Worker、録音、ダウンロードを受け持つ |
 
 - `src/shared/` は、プロトコルの型と、拡張機能と webview が共有する型・定数・手順の定義、数の書き方を置く場所です。`src/webview/` も `src/extension/` も import しません。拡張機能（`src/extension/`）が import できる `src/webview/` は `panels/` だけです。どちらも、`require()` と `import()` を含めて ESLint が調べます。測定値の算術と図の判断（集まり、範囲、間引き、読む点、見出し）は置きません。
 

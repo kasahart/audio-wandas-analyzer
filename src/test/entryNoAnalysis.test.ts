@@ -14,11 +14,10 @@ import ts from 'typescript';
  * (src/test/uiSmoke/rowThumbs.spec.ts); the entry's own files send none of it and make no answer of it.
  */
 const SRC = path.resolve(__dirname, '..', '..', 'src');
-const RUNTIME = path.join(SRC, 'webview', 'runtime');
-/** The entry screen's files: every entry*.ts of the runtime, and what writes its report. */
+/** The entry screen's files: its folder, the slots, and what writes its report. */
 const ENTRY = [
-    ...fs.readdirSync(RUNTIME).filter(name => /^entry[A-Z].*\.ts$/.test(name)).map(name => `webview/runtime/${name}`),
-    'webview/runtime/common/entrySlots.ts', 'webview/runtime/compare/compareReport.ts', 'webview/runtime/compare/compareBasics.ts', 'webview/runtime/entry/keptRows.ts', 'webview/screens/distributionFigure.ts',
+    ...fs.readdirSync(path.join(SRC, 'webview', 'runtime', 'entry')).map(name => `webview/runtime/entry/${name}`),
+    'webview/runtime/common/entrySlots.ts', 'webview/runtime/compare/compareReport.ts', 'webview/runtime/compare/compareBasics.ts', 'webview/screens/distributionFigure.ts',
     'shared/dataset/datasetTable.ts', 'shared/dataset/distribution.ts',
 ];
 /** Every message a webview may send the host: the cases parsePanelMessage knows. */

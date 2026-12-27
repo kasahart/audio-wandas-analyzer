@@ -96,7 +96,10 @@ test('in runtime/, a screen\'s folder and web/ are imported by the files that pu
 const SHARED_FOLDERS = ['common', 'steps', 'playback', 'recording'];
 
 test('every folder of runtime/ is a shared one or refused to the rest, and docs/figure-design.md says what it holds', async () => {
-    const folders = readdirSync(path.join(repoRoot, 'src/webview/runtime'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    const entries = readdirSync(path.join(repoRoot, 'src/webview/runtime'), { withFileTypes: true });
+    const folders = entries.filter(entry => entry.isDirectory()).map(entry => entry.name);
+    assert.deepEqual(entries.filter(entry => !entry.isDirectory()).map(entry => entry.name).sort(), ['comparisonEntry.ts', 'comparisonRuntime.ts'],
+        'Rule: directly in runtime/ stand only the files that put the screens together (docs/figure-design.md 第 8 節). Fix: move the file into its screen\'s folder, or a shared one.');
     const doc = readFileSync(path.join(repoRoot, 'docs/figure-design.md'), 'utf8');
     for (const folder of folders) {
         const refused = (await messages('src/webview/runtime/probe.ts', `import { used } from './${folder}/part';\nexport const again = used;\n`)).length > 0;
