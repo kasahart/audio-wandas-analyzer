@@ -459,6 +459,7 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
   | `steps/` | 手順の列（手順バー、手順の入力、元に戻す）。比較と Tracks が使う |
   | `playback/` | 音を鳴らす（再生の操作と位置、帯を通した音、音の出口） |
   | `recording/` | マイクの録音（録音のバー、録音のファイル、VS Code の録音の口） |
+  | `compare/` | 比較の画面（重ねた図、ペアの図、報告、先に用意する小さな絵） |
   | `web/` | Web 版のホスト。VS Code の代わりにファイル、Worker、録音、ダウンロードを受け持つ |
 
 - `src/shared/` は、プロトコルの型と、拡張機能と webview が共有する型・定数・手順の定義、数の書き方を置く場所です。`src/webview/` も `src/extension/` も import しません。拡張機能（`src/extension/`）が import できる `src/webview/` は `panels/` だけです。どちらも、`require()` と `import()` を含めて ESLint が調べます。測定値の算術と図の判断（集まり、範囲、間引き、読む点、見出し）は置きません。

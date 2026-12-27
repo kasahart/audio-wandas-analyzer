@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { trackLevelInput } from '../webview/runtime/comparePanes';
+import { trackLevelInput } from '../webview/runtime/compare/comparePanes';
 import type { LevelInput } from '../webview/runtime/common/figureModel';
 import { countedSet, setExclusionText } from '../webview/runtime/common/figureModel';
 

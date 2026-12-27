@@ -25,7 +25,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     // ── Requests on their way (routing: which callback or screen an answer goes to, never the answer) ──
     'src/webview/runtime/common/hostRequests.ts#known': inLayer('requests on their way by id (which slot an answer is for)'),
     'src/webview/runtime/common/hostRequests.ts#current': inLayer('each slot\'s current request id'),
-    'src/webview/runtime/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
+    'src/webview/runtime/compare/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
     'src/webview/runtime/common/regionPeak.ts#waiting': notAnswer('region peaks on their way by request id: the callback each answer goes to (the answers are kept in the store beside it)'),
     'src/webview/runtime/spectrumRequestScheduler.ts#desired': notAnswer('the latest cursor-spectrum request wanted per track, not yet sent'),
     'src/webview/runtime/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
@@ -55,11 +55,11 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/arrange/arrangeTravel.ts#texts': notAnswer('names cut to the width they are drawn in (at most 2000)'),
     'src/webview/runtime/arrange/arrangeTravel.ts#rows': notAnswer('the recordings as the arrangements place them during a move, with the second sheet of a track in the docked list'),
     'src/webview/runtime/arrange/arrangeGeometry.ts#docks': notAnswer('where the list docked beside the tracks stood when it was last on the page, at each of its widths'),
-    'src/webview/runtime/aheadPictures.ts#UNANSWERED': notAnswer('the types of message that no answer names'),
-    'src/webview/runtime/aheadPictures.ts#STREAMED': notAnswer('the types of answer that come in parts'),
-    'src/webview/runtime/aheadPictures.ts#others': notAnswer('the requests of the rest of the page on their way by id, with when each was posted: the page is at rest while there is none'),
-    'src/webview/runtime/aheadPictures.ts#own': notAnswer('its own request on its way by id (the answer is the tile panel\'s, kept in the store)'),
-    'src/webview/runtime/aheadPictures.ts#without': notAnswer('the rows not to ask a picture for again, until what the pictures are made from changes'),
+    'src/webview/runtime/compare/aheadPictures.ts#UNANSWERED': notAnswer('the types of message that no answer names'),
+    'src/webview/runtime/compare/aheadPictures.ts#STREAMED': notAnswer('the types of answer that come in parts'),
+    'src/webview/runtime/compare/aheadPictures.ts#others': notAnswer('the requests of the rest of the page on their way by id, with when each was posted: the page is at rest while there is none'),
+    'src/webview/runtime/compare/aheadPictures.ts#own': notAnswer('its own request on its way by id (the answer is the tile panel\'s, kept in the store)'),
+    'src/webview/runtime/compare/aheadPictures.ts#without': notAnswer('the rows not to ask a picture for again, until what the pictures are made from changes'),
     'src/webview/runtime/arrange/arrangeGeometry.ts#bars': notAnswer('the height of each arrangement\'s row of conditions as last seen'),
     'src/webview/runtime/arrange/arrangeGeometry.ts#dots': notAnswer('an empty list: where dots stand is not known before the distribution is drawn'),
     'src/webview/runtime/arrange/arrangeGeometry.ts#kept': notAnswer('where each arrangement\'s parts stood when it was last on the page, with the window\'s size then'),
@@ -84,10 +84,10 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/trackStore.ts#locallyRemovedIds': notAnswer('tracks the user removed, until the host confirms'),
     'src/webview/runtime/trackStore.ts#protocolOrder': notAnswer('the tracks\' order on the protocol'),
     'src/webview/runtime/trackStore.ts#displayOrder': notAnswer('the tracks\' order on screen'),
-    'src/webview/runtime/trackStageMode.ts#eventsOut': notAnswer('what the events left out of the comparison on show are kept by (eventsKey), made anew by each paint for the report'),
-    'src/webview/runtime/trackStageMode.ts#IMAGE_FRAMES': notAnswer('a constant: the Frame kinds drawn as images'),
-    'src/webview/runtime/trackStageMode.ts#FIGURE_FRAMES': notAnswer('a constant: the Frame kinds whose lines the Figure overlays'),
-    'src/webview/runtime/trackStageModel.ts#baseAllowed': notAnswer('a constant: the steps a base group may compare'),
+    'src/webview/runtime/compare/trackStageMode.ts#eventsOut': notAnswer('what the events left out of the comparison on show are kept by (eventsKey), made anew by each paint for the report'),
+    'src/webview/runtime/compare/trackStageMode.ts#IMAGE_FRAMES': notAnswer('a constant: the Frame kinds drawn as images'),
+    'src/webview/runtime/compare/trackStageMode.ts#FIGURE_FRAMES': notAnswer('a constant: the Frame kinds whose lines the Figure overlays'),
+    'src/webview/runtime/compare/trackStageModel.ts#baseAllowed': notAnswer('a constant: the steps a base group may compare'),
     'src/webview/runtime/web/staticHost.ts#folder': notAnswer('the files of the folder opened in the browser'),
     'src/webview/runtime/web/staticHost.ts#tileUrls': notAnswer('the object URLs tiles play listed files from (addresses of the files, not answers)'),
     'src/webview/runtime/web/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
@@ -180,7 +180,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/runtime/spectrogramSettingsPopover.ts#let reported': notAnswer('the display range last told to the host, so the same one is not told twice (settings, not an answer)'),
     'src/webview/runtime/spectrogramSettingsStore.ts#this.current.display': notAnswer('the spectrogram\'s display range as the user set it (settings)'),
     'src/webview/runtime/web/staticHost.ts#appState.spectrogramSettings': notAnswer('the browser host\'s spectrogram settings (settings, not an answer)'),
-    'src/webview/runtime/trackStageMode.ts#track.input': notAnswer('a track of this paint (deps.tracks() makes them on each call), named by its step\'s fresh scan'),
+    'src/webview/runtime/compare/trackStageMode.ts#track.input': notAnswer('a track of this paint (deps.tracks() makes them on each call), named by its step\'s fresh scan'),
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.resultsByPanel.set': unmigrated('host side: the results each panel was last sent, to send again on reload (resultsByPanel)'),
     'src/webview/runtime/web/staticHost.ts#regions.add': notAnswer('regions of a download in progress'),
     'src/extension/analysisOrchestrator.ts#results.push': notAnswer('one batch\'s results, returned at its end'),
@@ -195,7 +195,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
 /** answerKey calls that name no file, each with where its versions are instead (answerStoreBoundary.test.ts). */
 export const FILELESS_KEYS: Record<string, Listed> = {
     'src/webview/runtime/common/regionPeak.ts#key': inLayer('the request as sent: each track\'s file, its sourceVersion and its calibration signature (a region\'s peak over several recordings)'),
-    'src/webview/runtime/pairSpectrumPanel.ts#pairKey': inLayer('the request as sent: each file\'s sourceVersion, plus each channel\'s calibration signature'),
+    'src/webview/runtime/compare/pairSpectrumPanel.ts#pairKey': inLayer('the request as sent: each file\'s sourceVersion, plus each channel\'s calibration signature'),
 };
 
 /** createLatestAnswers outside the store, each with what keys its subjects and what makes a value no longer current. */
@@ -205,7 +205,7 @@ export const LATEST_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entryRuntime.ts#sources': notAnswer('per file, how many changes on disk the watcher told of: the epoch in every scan\'s key (fileEpoch)'),
     'src/webview/runtime/entryHeaders.ts#channelAnswers': unmigrated('per file, its header\'s channels; read again when the file changes on disk (entry-source-changed: the earlier header shows until the new one is in) and failures held by createFailureHold'),
     'src/webview/runtime/entryHeaders.ts#infoAnswers': unmigrated('per file, its header\'s length and sample rate and whether the host has a calibration for it (set again when the host says the calibration changed); read again with channelAnswers'),
-    'src/webview/runtime/stageSource.ts#known': inLayer('per file, the basis string last computed (scan condition, calibration, sourceVersion, fileEpoch): the version of the pictures\' keys'),
+    'src/webview/runtime/compare/stageSource.ts#known': inLayer('per file, the basis string last computed (scan condition, calibration, sourceVersion, fileEpoch): the version of the pictures\' keys'),
 };
 
 /**
@@ -216,5 +216,5 @@ export const LATEST_ANSWERS: Record<string, Listed> = {
  */
 export const SCHEDULING_OWNERS: Record<string, Listed> = {
     'src/webview/runtime/comparisonRuntime.ts': notAnswer('the comparison screen: frames for painting and focus, a range request gathered while scrolling, an export waiting on its pictures'),
-    'src/webview/runtime/pairSpectrumPanel.ts': notAnswer('the pair panel: a request gathered while the pointer moves (PAIR_REQUEST_DELAY_MS); its retry is the store\'s `retried`'),
+    'src/webview/runtime/compare/pairSpectrumPanel.ts': notAnswer('the pair panel: a request gathered while the pointer moves (PAIR_REQUEST_DELAY_MS); its retry is the store\'s `retried`'),
 };

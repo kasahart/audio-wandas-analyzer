@@ -224,7 +224,7 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
 test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, the bottom bar says that band; a Δ over time has no button', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
-    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/trackStageMode.ts listenToDelta, src/webview/runtime/comparisonRuntime.ts listenThrough.';
+    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/compare/trackStageMode.ts listenToDelta, src/webview/runtime/comparisonRuntime.ts listenThrough.';
     // (Each track with a sound to play: a WAV of no samples stands for the recording's own, which is never played here.)
     const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
     await page.locator('[data-action="stage-diff"]').click();
@@ -316,7 +316,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
 test('the largest Δ is always heard from the recording\'s start, wherever a sound was last stopped: by mouse, Enter and Space alike; the ordinary ▶ still goes on from there', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
-    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しは、いつも録音の始めから). Fix: listenToDelta in src/webview/runtime/trackStageMode.ts, listenFromStart in playbackController.ts.';
+    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しは、いつも録音の始めから). Fix: listenToDelta in src/webview/runtime/compare/trackStageMode.ts, listenFromStart in playbackController.ts.';
     const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
     // (An element counts as playing from its play() to its pause(); its time is the test's, so a stop falls where the test says.)
     await page.evaluate(() => {

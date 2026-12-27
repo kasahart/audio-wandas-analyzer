@@ -3,14 +3,14 @@
  * legend. The plots themselves are the Figure's (screens/compareOverlay.ts, screens/triggerLanes.ts): nothing is drawn
  * here.
  */
-import { secondsSpanText } from '../../shared/utils/numberText';
-import { SETTLING_S } from '../../shared/recipe/settledStart';
-import type { UiStrings } from '../../shared/i18n/strings';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { ROLE_COLORS } from '../../shared/gui/roleColors';
+import { secondsSpanText } from '../../../shared/utils/numberText';
+import { SETTLING_S } from '../../../shared/recipe/settledStart';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { type LegendItem } from './comparePanes';
-import type { LevelInput } from './common/figureModel';
-import type { StageView } from '../../shared/protocol/backendProtocol';
+import type { LevelInput } from '../common/figureModel';
+import type { StageView } from '../../../shared/protocol/backendProtocol';
 
 /** A recording on screen as the comparison has it: its own colour and what its levels are in. */
 export interface StageTrack {

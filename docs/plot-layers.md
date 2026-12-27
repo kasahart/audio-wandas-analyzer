@@ -159,7 +159,7 @@ the steps in this order; each test named fails until its step is done, and its m
    image of its own values). The operation catalogue reads this list to say which steps the app draws: in
    `python-backend/`, run `python -m services.operation_catalog --write` to regenerate
    `src/shared/recipe/generated/wandasOperations.ts`. If it is drawn as an image, add its name to `IMAGE_FRAMES` in
-   `src/webview/runtime/trackStageMode.ts`, so it stays in its track's lane.
+   `src/webview/runtime/compare/trackStageMode.ts`, so it stays in its track's lane.
 4. **Write its fixture.** Add it to `_kinds` in `python-backend/test_stage_view_kinds.py` and run
    `python python-backend/test_stage_view_kinds.py --write`, which writes `src/test/fixtures/stageViewKinds.json`.
    The plot contract (`plotContract.spec.ts`) and the readout transitions (`readoutTransitions.spec.ts`) show every

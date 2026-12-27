@@ -3,12 +3,12 @@
  * flight per source (a new one supersedes it on the host), results cached per spec (Recipe, region, step,
  * step) and file. Request ids carry the source's prefix, so each screen takes only its own answers.
  */
-import type { ComparePublication, CompareScanMessage } from '../../shared/analysis/entryScan';
-import type { ScanResult, StageView } from '../../shared/protocol/backendProtocol';
-import { recipeKey } from '../../shared/recipe/recipeSteps';
-import { answerKey, createAnswerStore, createLatestAnswers, pictureIdentity, type AnswerKey } from './common/answerStore';
-import type { Answer, AnswerIdentity } from './common/answerTypes';
-import { HostRequests } from './common/hostRequests';
+import type { ComparePublication, CompareScanMessage } from '../../../shared/analysis/entryScan';
+import type { ScanResult, StageView } from '../../../shared/protocol/backendProtocol';
+import { recipeKey } from '../../../shared/recipe/recipeSteps';
+import { answerKey, createAnswerStore, createLatestAnswers, pictureIdentity, type AnswerKey } from '../common/answerStore';
+import type { Answer, AnswerIdentity } from '../common/answerTypes';
+import { HostRequests } from '../common/hostRequests';
 
 export interface StageSpec {
     key: string;

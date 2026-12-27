@@ -199,7 +199,7 @@ test('fifty recordings, each at a time offset of its own, are all drawn, and eac
     await act(page, many.map((_, trackIndex) => ({ action: 'set-track-offset', trackIndex, payload: { offsetSeconds: (trackIndex + 1) / 1000 } })));
     await showView(page, 'compare');
     await page.locator('[data-step-input] .step-body').first().click();
-    const rule = 'Rule: every answer the picture on show needs is kept, however many time offsets there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/stageSource.ts drawing';
+    const rule = 'Rule: every answer the picture on show needs is kept, however many time offsets there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/compare/stageSource.ts drawing';
     await expect(page.locator('.track-stage'), rule).toHaveAttribute('data-pending', '', { timeout: 60_000 });
     await drawn(page);
     expect((await seen(page)).lanes[0].lines.length, rule).toBeGreaterThanOrEqual(count);
@@ -230,7 +230,7 @@ test('the frame and the cursor stay at the times they were set at when a track\'
 test('an event left out is the one picked, whichever recording is compared and wherever a track is moved: in another part of it all are in again, and said to be', async ({ page }) => {
     test.setTimeout(120_000);
     test.skip(!backend && !backendRequired(), fixtureError);
-    const RULE = 'Rule: an event left out names the event picked (docs/display-rules.md, 区間は一つ). Fix: eventsOf in src/webview/runtime/trackStageMode.ts';
+    const RULE = 'Rule: an event left out names the event picked (docs/display-rules.md, 区間は一つ). Fix: eventsOf in src/webview/runtime/compare/trackStageMode.ts';
     const clicked = (clicks: readonly number[]): Float64Array => {
         const sound = Float64Array.from({ length: RATE * SECONDS }, (_, at) => 0.001 * Math.sin(at));
         for (const at of clicks) for (let k = 0; k < 40; k++) sound[Math.round(at * RATE) + k] = 0.8 * (k % 2 ? -1 : 1);

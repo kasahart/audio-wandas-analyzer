@@ -3,9 +3,9 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { ROLE_COLORS } from '../shared/gui/roleColors';
-import { legendHtml } from '../webview/runtime/comparePanes';
+import { legendHtml } from '../webview/runtime/compare/comparePanes';
 import { offsetText } from '../shared/utils/numberText';
-import { emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/trackStagePainter';
+import { emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/compare/trackStagePainter';
 
 /**
  * The comparison's own markup around its Figure (trackStagePainter.ts): the controls, the headline's notes, the base
@@ -84,7 +84,7 @@ test('the legend names the base (a group with how its curve is made), the compar
     assert.deepEqual(overlayLegendItems({ comparePath: 'one.wav', referencePath: 'base.wav', role, named, strings }, [], base).map(item => item.label), ['1 · one.wav']);
     // A base that is one recording (slot 0, not a group) is that recording's item: its role chip and ▶, as every other one (#538, #454).
     const single = overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named, strings }, [], { ...base, group: false, recording: 'base.wav' });
-    assert.deepEqual(single.map(item => [item.label, item.color, item.path]), [['0 · base.wav', ROLE_COLORS[0], 'base.wav'], ['1 · one.wav', ROLE_COLORS[1], 'one.wav']], 'Rule: every recording of the legend can be played and given a role (#538, #454). Fix: src/webview/runtime/trackStagePainter.ts overlayLegendItems, base.recording');
+    assert.deepEqual(single.map(item => [item.label, item.color, item.path]), [['0 · base.wav', ROLE_COLORS[0], 'base.wav'], ['1 · one.wav', ROLE_COLORS[1], 'one.wav']], 'Rule: every recording of the legend can be played and given a role (#538, #454). Fix: src/webview/runtime/compare/trackStagePainter.ts overlayLegendItems, base.recording');
     // As the screen passes it: the heading less its "Base · ", so what it left out and why stays, and "Base" is said once.
     const titled = overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named, strings }, [], { ...base, group: false, recording: 'base.wav', recordingTitle: 'base.wav · 1 too large to keep' });
     assert.equal(titled[0].label, 'base.wav · 1 too large to keep');

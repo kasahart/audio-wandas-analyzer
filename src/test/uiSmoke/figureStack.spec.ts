@@ -217,7 +217,7 @@ test('Compare opens with the two spectrograms laid over one another, its lines n
     // The lines' own scan went first: what is laid over one another is one more picture, after them.
     const scans = await posted(page, 'compare-scan') as unknown as Array<{ stage: string; recipe?: { nodes: Array<{ operation: string }> } }>;
     const pictures = scans.map(scan => (scan.recipe?.nodes ?? []).some(node => node.operation.endsWith('.stft')));
-    expect(pictures[0], `Rule: the first line figure does not wait for the overlay (docs/display-rules.md R6). Fix: src/webview/runtime/trackStageMode.ts paintStack`).toBe(false);
+    expect(pictures[0], `Rule: the first line figure does not wait for the overlay (docs/display-rules.md R6). Fix: src/webview/runtime/compare/trackStageMode.ts paintStack`).toBe(false);
     expect(pictures).toContain(true);
 
     // Turned off: the picture goes, the choice is told to the host, which keeps it, and nothing is asked for it any more.
@@ -320,7 +320,7 @@ test('recordings of other lengths are not laid over one another: shown a lane ea
     const stop = await openComparison(page, 'shorter');
     // Unasked there is no empty box and no error: the comparison is its lines. A press asks why.
     await settled(page);
-    await expect(page.locator('.track-stage-stack'), 'Rule: where the two cannot be laid over one another nothing stands in for it (docs/display-rules.md R6). Fix: src/webview/runtime/stageStack.ts paint').toBeHidden();
+    await expect(page.locator('.track-stage-stack'), 'Rule: where the two cannot be laid over one another nothing stands in for it (docs/display-rules.md R6). Fix: src/webview/runtime/compare/stageStack.ts paint').toBeHidden();
     await page.locator('[data-action="stage-stack"]').click();
     await expect.poll(() => stackSaid(page), { timeout: 60_000 }).toBe('apart:other-length');
     await expect.poll(async () => { const now = await seen(page, STACK); return now.waiting ? null : now.lanes.map(lane => lane.id); }, { timeout: 30_000 }).toEqual(['image-base1', 'image-compare1']);

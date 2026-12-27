@@ -3,7 +3,7 @@ import test from 'node:test';
 import { SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { getStrings } from '../shared/i18n/strings';
 import { escapeHtml } from '../shared/utils/webviewEscaping';
-import { resultsPaneHtml } from '../webview/runtime/resultsPaneHtml';
+import { resultsPaneHtml } from '../webview/runtime/compare/resultsPaneHtml';
 import { JSDOM } from 'jsdom';
 import { TOOLBAR_ONE_LINE_FROM_PX, TOOLBAR_TWO_LINES_FROM_PX, toolbarHtml, toolbarLines, type ToolbarSpec } from '../webview/runtime/common/toolbarHtml';
 

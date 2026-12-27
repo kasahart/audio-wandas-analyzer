@@ -1,5 +1,5 @@
 /**
- * The comparison's choice to lay two spectrograms over one another (runtime/stageStack.ts, screens/compareStack.ts)
+ * The comparison's choice to lay two spectrograms over one another (runtime/compare/stageStack.ts, screens/compareStack.ts)
  * against a stand-in of the figure service: on until turned off (kept), with nothing on screen where the two cannot be laid over
  * one another; off, it asks for nothing; pressed, it declares
  * the two recordings in one lane with the Δ's keys, and writes what the picture says in the UI's words (the two
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { FigureDrawPayload, FigureDrawResult, FigureKey, FigureReadPayload } from '../shared/protocol/generated/backendProtocolSchema';
-import { createStageStack, type StageStackAt } from '../webview/runtime/stageStack';
+import { createStageStack, type StageStackAt } from '../webview/runtime/compare/stageStack';
 import { figurePage, type FigurePage, pictureGestures } from './helpers/figureStandIn';
 
 const key = (name: string): FigureKey => ({ key: name, state: 'usable', version: name });
@@ -75,10 +75,10 @@ test('kept on, the two are laid over one another with no press; where they canno
     const none = [true, '', 'false', 'Overlay spectrograms'];
     const shows = (): unknown[] => [other.stack.section.hidden, other.stack.section.dataset.stack, other.stack.button.getAttribute('aria-pressed'), other.stack.button.textContent];
     other.stack.paint(of());
-    assert.deepEqual([shows(), other.drawn()], [none, []], 'Rule: on by itself, the choice shows nothing where the two cannot be laid over one another (docs/display-rules.md R6). Fix: quiet in src/webview/runtime/stageStack.ts');
+    assert.deepEqual([shows(), other.drawn()], [none, []], 'Rule: on by itself, the choice shows nothing where the two cannot be laid over one another (docs/display-rules.md R6). Fix: quiet in src/webview/runtime/compare/stageStack.ts');
     // With other answers (a step bypassed) they are tried again out of sight: no box comes and goes; drawn, they stand there.
     other.stack.paint(of('image-d'));
-    assert.deepEqual([shows(), other.drawn('other-reference')], [none, [['stack']]], 'Rule: no box that comes and goes with every step (docs/display-rules.md R6). Fix: doubted in src/webview/runtime/stageStack.ts');
+    assert.deepEqual([shows(), other.drawn('other-reference')], [none, [['stack']]], 'Rule: no box that comes and goes with every step (docs/display-rules.md R6). Fix: doubted in src/webview/runtime/compare/stageStack.ts');
     other.stack.paint(of('image-d'));
     assert.deepEqual(shows(), none);
     other.stack.paint(of('image-f'));
@@ -152,7 +152,7 @@ test('the same words in Japanese carry the same numbers', () => {
     drawn();
     assert.equal(note(), '下：fan-01.wav、上：fan-09.wav · |Δ| ≤ 3 dB：薄い灰色 · ≥ 9 dB：元の濃さ、大きいほうの色 · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります');
     // On, the button says what a press does then, as Show Δ / Hide Δ beside it.
-    assert.equal(stack.button.textContent, '重ねたスペクトログラムを隠す', 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/stageStack.ts.');
+    assert.equal(stack.button.textContent, '重ねたスペクトログラムを隠す', 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/compare/stageStack.ts.');
     stack.act('stage-stack');
     stack.paint(of());
     assert.equal(stack.button.textContent, 'スペクトログラムを重ねる');

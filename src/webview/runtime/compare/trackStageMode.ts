@@ -13,60 +13,60 @@
  * Each recording's scan (stageSource.ts) describes the step's result (stage_view.py `describe`: its Frame, kind,
  * axes, events, level identity) and names the key of its kept answer (`data`), with no drawn point.
  */
-import type { ExportedFile } from './common/hostMessaging';
-import { fileOfKey } from '../../shared/dataset/datasetTable';
-import { roleSlot } from './common/entrySlots';
-import { LARGE_BASE, LARGE_BASE_S } from './common/unaskedLimit';
-import { offsetText, secondsSpanText } from '../../shared/utils/numberText';
-import type { UiStrings } from '../../shared/i18n/strings';
-import type { CompareScanMessage } from '../../shared/analysis/entryScan';
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import type { StageView } from '../../shared/protocol/backendProtocol';
-import type { EntryRegion } from '../../shared/analysis/entryScan';
+import type { ExportedFile } from '../common/hostMessaging';
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import { roleSlot } from '../common/entrySlots';
+import { LARGE_BASE, LARGE_BASE_S } from '../common/unaskedLimit';
+import { offsetText, secondsSpanText } from '../../../shared/utils/numberText';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import type { CompareScanMessage } from '../../../shared/analysis/entryScan';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import type { StageView } from '../../../shared/protocol/backendProtocol';
+import type { EntryRegion } from '../../../shared/analysis/entryScan';
 import type { ReportFigure } from './compareReport';
-import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
-import { settledStep, settles, SETTLING_S } from '../../shared/recipe/settledStart';
-import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import type { PictureGestures } from '../screens/pictureFrame';
-import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './steps/stepBar';
+import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../../shared/recipe/recipeSteps';
+import { settledStep, settles, SETTLING_S } from '../../../shared/recipe/settledStart';
+import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../../shared/recipe/eventExclusion';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import type { PictureGestures } from '../../screens/pictureFrame';
+import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
-import { pictureSummary } from './common/pictureSummary';
+import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { createStageStack } from './stageStack';
 import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
-import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from './common/figureModel';
-import { zoomNormalizedRange, ZOOM_IN_FACTOR } from './common/waveformInteraction';
-import { keyRouterFor } from '../shell/keyRouter';
-import { COMPARE_KEYS, keyAction } from './common/shortcuts';
+import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from '../common/figureModel';
+import { zoomNormalizedRange, ZOOM_IN_FACTOR } from '../common/waveformInteraction';
+import { keyRouterFor } from '../../shell/keyRouter';
+import { COMPARE_KEYS, keyAction } from '../common/shortcuts';
 import { legendHtml, type LegendItem } from './comparePanes';
-import type { LevelInput } from './common/figureModel';
+import type { LevelInput } from '../common/figureModel';
 import { regionLabel } from './compareBasics';
-import { baseName } from '../../shared/analysis/entryMetadata';
-import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
-import type { RegionPeak } from './common/regionPeak';
-import type { FigureAnswers } from '../answers/figureRequests';
-import { figureKey } from '../answers/figureKeys';
-import { createTriggerLanesScreen } from '../screens/triggerLanes';
+import { baseName } from '../../../shared/analysis/entryMetadata';
+import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
+import type { RegionPeak } from '../common/regionPeak';
+import type { FigureAnswers } from '../../answers/figureRequests';
+import { figureKey } from '../../answers/figureKeys';
+import { createTriggerLanesScreen } from '../../screens/triggerLanes';
 
 /** The least height (px) a recording's lane under a trigger's events has, with the gap to the next. */
 const LANE_ROOM_PX = 122;
-import type { StackRecording } from '../screens/compareStack';
-import { createCompareOverlayScreen, type OverlayPaint, type OverlayRecordings } from '../screens/compareOverlay';
-import { FigureExportDropped, type FigureKey } from '../figure/index';
-import { uncalibratedUnits } from '../../shared/utils/format';
-import { DIFF_COLOR, ROLE_COLORS } from '../../shared/gui/roleColors';
-import { countedSet } from './common/figureModel';
-import { csvFile } from '../../shared/utils/csv';
+import type { StackRecording } from '../../screens/compareStack';
+import { createCompareOverlayScreen, type OverlayPaint, type OverlayRecordings } from '../../screens/compareOverlay';
+import { FigureExportDropped, type FigureKey } from '../../figure/index';
+import { uncalibratedUnits } from '../../../shared/utils/format';
+import { DIFF_COLOR, ROLE_COLORS } from '../../../shared/gui/roleColors';
+import { countedSet } from '../common/figureModel';
+import { csvFile } from '../../../shared/utils/csv';
 
 /** How many pictures in a row that lack a kept answer have its scan asked again (trackStageMode `askedAgain`). */
 const LET_GO_ROUNDS = 2;
 
 /** The size the spectrum overlay's PNG is drawn at (CSS px; with Δ, its lane takes its share of the height). */
 const FIGURE_PNG_SIZE = { width: 1200, height: 700 };
-import { rangePopoverStrings } from '../../shared/i18n/strings';
+import { rangePopoverStrings } from '../../../shared/i18n/strings';
 
 /** The roles' colours: the base blue, slots 1–3 yellow, purple, magenta (as their cards and badges). */
 

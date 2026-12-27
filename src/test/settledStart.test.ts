@@ -12,8 +12,8 @@ import { recipeChain, recipeSteps, withBypass, withStep, withoutSteps } from '..
 import { settledStep, settlesBeforeSlice, SETTLING_S, withoutSettledStart, withSettledStart } from '../shared/recipe/settledStart';
 import { brokenText } from '../webview/figure/figure';
 import { compareOverlay } from '../webview/charts/compareOverlay';
-import { reportRecipe } from '../webview/runtime/compareReport';
-import { stageSpec } from '../webview/runtime/trackStageModel';
+import { reportRecipe } from '../webview/runtime/compare/compareReport';
+import { stageSpec } from '../webview/runtime/compare/trackStageModel';
 import { testPython } from './helpers/python';
 
 const repoRoot = path.resolve(__dirname, '..', '..');

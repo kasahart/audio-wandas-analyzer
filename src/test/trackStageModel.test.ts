@@ -8,7 +8,7 @@ import { INPUT_STAGE, runnableRecipe } from '../webview/runtime/steps/stepBarMod
 import { FULL_PLOT_WINDOW } from '../webview/runtime/common/plotInteraction';
 import { pictureSummary } from '../webview/runtime/common/pictureSummary';
 import type { FigureInspection } from '../webview/figure/index';
-import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel } from '../webview/runtime/trackStageModel';
+import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel } from '../webview/runtime/compare/trackStageModel';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const limits = { sampleRate: 16000 };
@@ -162,7 +162,7 @@ test('a time offset set on a track goes with the scans it bears on; with none se
     const others = new Map([['/d/c.wav', 1]]);
     for (const region of [true, false]) {
         const asked = placedSpec({ ...paired, message: { ...paired.message, region: region ? { start: 0.5, end: 1 } : undefined } }, others, '/d/b.wav', 'CoherenceFrame');
-        assert.equal(pairPlaced(others, region, '/d/b.wav', '/d/a.wav'), asked.message.offsetSeconds !== undefined, 'Rule: an event left out names the event picked (docs/display-rules.md, 区間は一つ). Fix: pairPlaced in src/webview/runtime/trackStageModel.ts');
+        assert.equal(pairPlaced(others, region, '/d/b.wav', '/d/a.wav'), asked.message.offsetSeconds !== undefined, 'Rule: an event left out names the event picked (docs/display-rules.md, 区間は一つ). Fix: pairPlaced in src/webview/runtime/compare/trackStageModel.ts');
     }
     const base = placedSpec(paired, new Map([['/d/a.wav', 0.2]]), '/d/b.wav', 'CoherenceFrame');
     assert.deepEqual([base.message.offsetSeconds, base.message.reference?.offsetSeconds], [0, 0.2]);

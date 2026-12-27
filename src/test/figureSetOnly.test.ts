@@ -16,7 +16,7 @@ const root = path.resolve(__dirname, '..', '..', 'src');
 /** Where each builder of a figure's set (or of the answers it is built of) may be called: nowhere else. */
 const BUILDERS: Record<string, { pattern: RegExp; places: string[] }> = {
     // A set is made in figureModel alone, of the counts the figure service returned: the step figure's heading takes it.
-    'countedSet': { pattern: /\bcountedSet\(/gu, places: ['webview/runtime/trackStageMode.ts'] },
+    'countedSet': { pattern: /\bcountedSet\(/gu, places: ['webview/runtime/compare/trackStageMode.ts'] },
     // An answer made of a scan: the answer store's alone.
     'scanAnswer': { pattern: /\bscanAnswer\(/gu, places: [] },
 };
@@ -39,7 +39,7 @@ const BYPASSES: Record<string, RegExp> = {
 };
 
 /** The files that make or show a figure's set (a literal n elsewhere counts something else: tracks, sources). */
-const FIGURE_FILES = new Set(['webview/runtime/entryBase.ts', 'webview/runtime/comparePanes.ts', 'webview/runtime/compareReport.ts', 'webview/runtime/entryRuntime.ts', 'webview/runtime/trackStageMode.ts', 'webview/runtime/trackStageModel.ts', 'webview/runtime/comparisonRuntime.ts']);
+const FIGURE_FILES = new Set(['webview/runtime/entryBase.ts', 'webview/runtime/compare/comparePanes.ts', 'webview/runtime/compare/compareReport.ts', 'webview/runtime/entryRuntime.ts', 'webview/runtime/compare/trackStageMode.ts', 'webview/runtime/compare/trackStageModel.ts', 'webview/runtime/comparisonRuntime.ts']);
 
 function sources(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -74,30 +74,30 @@ test('each class-sweep-2 bypass injected into a real source is caught', () => {
         ['webview/runtime/comparisonRuntime.ts', 'const input = entryResults.get(path)?.input;', 'raw-level'],
         ['webview/runtime/entryRuntime.ts', 'levelOf: path => results.get(path)?.input,', 'raw-level'],
         // aggregation V3/V4/V8/V9: the stage drawing and asking the median of every member while one is pending.
-        ['webview/runtime/trackStageMode.ts', 'const basePaths = waitingBase ? allowed : stageSet.paths;', 'all-asked'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const basePaths = waitingBase ? allowed : stageSet.paths;', 'all-asked'],
         // reference V4: a member of unknown level taken as the compared one's.
-        ['webview/runtime/trackStageMode.ts', 'const level = levelOf(path) ?? like;', 'assumed-level'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const level = levelOf(path) ?? like;', 'assumed-level'],
         // aggregation V5: a group with nothing compared counted against the first ready member's identity.
         ['webview/runtime/entryBase.ts', 'const first = answers.find(answer => answer.state === \'ready\');', 'first-ready'],
         // aggregation V6: slot 0's n written as one, not its set's.
         ['webview/runtime/entryBase.ts', 'definition: { kind: \'file\', count: 1 },', 'literal-n'],
         // aggregation V7/V10 and the heading: a count or a left-out reason written outside figureModel.
         ['webview/runtime/entryBase.ts', 'const title = strings.entryBaseMedian.replace(\'{count}\', String(paths.length));', 'heading-count'],
-        ['webview/runtime/trackStageMode.ts', 'const left = strings.dsBaseFailed.replace(\'{n}\', String(failed));', 'heading-count'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const left = strings.dsBaseFailed.replace(\'{n}\', String(failed));', 'heading-count'],
         // A second set beside the figure's: one made by hand, or a builder called where the figure is drawn.
-        ['webview/runtime/comparePanes.ts', 'const set = { used, excluded: [], n: used.length, paths, level } as unknown as FigureSet<ScanOk>;', 'cast-set'],
+        ['webview/runtime/compare/comparePanes.ts', 'const set = { used, excluded: [], n: used.length, paths, level } as unknown as FigureSet<ScanOk>;', 'cast-set'],
         ['webview/runtime/entryBase.ts', 'const set = countedSet(paths, []);', 'countedSet'],
         // An answer made of a scan beside the store's.
         ['webview/runtime/entryBase.ts', 'const own = scanAnswer(path, binned.get(path));', 'scanAnswer'],
         // Class sweep 3: counts outside the set (the distribution's heading, the waveform heading, the channel-less
         // members), the first ready one by another spelling, a level read off another raw map, a literal n=1.
         ['webview/runtime/entryBase.ts', 'const without = strings.dsBaseFewer.replace(\'{n}\', String(fewer));', 'heading-count'],
-        ['webview/runtime/trackStageMode.ts', 'const title = strings.entryBaseCount.replace(\'{count}\', String(paths.length));', 'heading-count'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const title = strings.entryBaseCount.replace(\'{count}\', String(paths.length));', 'heading-count'],
         ['webview/runtime/entryBase.ts', 'const first = answers.filter(isReady)[0];', 'first-ready'],
-        ['webview/runtime/trackStageMode.ts', 'const input = shown.get(path)?.input;', 'raw-level'],
-        ['webview/runtime/compareReport.ts', 'const text = `n=1`;', 'literal-n'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const input = shown.get(path)?.input;', 'raw-level'],
+        ['webview/runtime/compare/compareReport.ts', 'const text = `n=1`;', 'literal-n'],
         // Class sweep 4: the distribution heading's n by another name, an empty answer's reason written by hand.
-        ['webview/runtime/trackStageMode.ts', 'const left = strings.dsBaseEmpty.replace(\'{n}\', String(empty));', 'heading-count'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const left = strings.dsBaseEmpty.replace(\'{n}\', String(empty));', 'heading-count'],
     ];
     for (const [name, line, kind] of injected) {
         const problems = figureSetProblems(name, `${read(name)}\n${line}\n`);

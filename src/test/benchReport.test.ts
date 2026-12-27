@@ -9,7 +9,7 @@ import { recipeNodes, recipeSteps } from '../shared/recipe/recipeSteps';
 
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
-import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput } from '../webview/runtime/compareReport';
+import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
 
 import { testPython } from './helpers/python';
@@ -142,7 +142,7 @@ test('a report says the time offset of each recording that has one, and its Reci
     assert.deepEqual(definitions['timeOffsets'], [{ file: 'run3.wav', path: '/d/run3.wav', offsetS: -0.1 }]);
     assert.match(Object.values(definitions['recipes'] as Record<string, string>)[0], /it holds no time offset/u);
     // A region that starts before 0 s, where wandas does not cut: the Recipe keeps it for the app, and a second one starts at 0 for wandas.
-    const rule = 'Rule: a report\'s Recipe opened again is the region compared, and one of them runs in wandas (docs/display-rules.md). Fix: laterBy in src/webview/runtime/compareReport.ts';
+    const rule = 'Rule: a report\'s Recipe opened again is the region compared, and one of them runs in wandas (docs/display-rules.md). Fix: laterBy in src/webview/runtime/compare/compareReport.ts';
     const early = reportFiles(reportInput({ offsets: [{ path: '/d/run3.wav', seconds: -2 }], region: { start: -1.5, end: 3 } }), strings).files;
     const recipes = early.filter(file => file.name.endsWith('.recipe.json') && !file.name.includes('.ch2'));
     assert.deepEqual(recipes.map(file => file.name), ['entry-scan.recipe.json', 'entry-scan.from0.recipe.json'], rule);
@@ -173,7 +173,7 @@ test('定義.json says what the comparison leaves out at a recording\'s ends, wh
 });
 
 test('the module that writes a report makes no number: it reaches no answer, no figure and no canvas', () => {
-    const source = readFileSync(path.join(repoRoot, 'src', 'webview', 'runtime', 'compareReport.ts'), 'utf8');
+    const source = readFileSync(path.join(repoRoot, 'src', 'webview', 'runtime', 'compare', 'compareReport.ts'), 'utf8');
     const imported = [...source.matchAll(/from '([^']+)'/g)].map(match => path.basename(match[1]));
     assert.deepEqual(imported.filter(name => /answer|figure|stage|scan|pane|levels|canvas/i.test(name) && name !== 'entryScan'), []);
     assert.doesNotMatch(source, /leqDb|thirdOct|spectrumDb|toDataURL|getContext|Math\.|parseFloat|Number\(/);

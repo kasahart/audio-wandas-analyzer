@@ -1,9 +1,9 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hintAttr } from './common/hintFooter';
-import { panelToggleHtml, spectrumMaximizeHtml, type PanelCollapseStrings } from './common/panelCollapse';
-import { sampleSetsFor, type SamplesOffered } from '../../shared/samples/sampleSet';
-import { sampleSetText, type SampleSetStrings } from '../../shared/samples/sampleSetText';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { hintAttr } from '../common/hintFooter';
+import { panelToggleHtml, spectrumMaximizeHtml, type PanelCollapseStrings } from '../common/panelCollapse';
+import { sampleSetsFor, type SamplesOffered } from '../../../shared/samples/sampleSet';
+import { sampleSetText, type SampleSetStrings } from '../../../shared/samples/sampleSetText';
 
 export interface ResultsPaneParts {
     toolbarHtml: string;
