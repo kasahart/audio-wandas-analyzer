@@ -44,11 +44,8 @@ import {
     rowTitle,
 } from '../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../shared/dataset/recordingTitles';
-import {
-    closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml,
-    baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, ENTRY_ROW_HEIGHT,
-    type DatasetColumn, type DatasetScreenView, type EntryStrings,
-} from './entryTableHtml';
+import { closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
+import { ENTRY_ROW_HEIGHT } from './common/listSizes';
 import { writeKeptRows } from './keptRows';
 
 /** Scan results are redrawn at most this often (entryRedraw.ts' createThrottle). */

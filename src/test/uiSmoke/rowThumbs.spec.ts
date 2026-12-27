@@ -6,7 +6,7 @@ import { backendRequired, entry100Metadata, entry100Results, openEntry, pickCsv,
 import { setCondition } from './viewSwitch';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
-import { ENTRY_ROW_HEIGHT } from '../../webview/runtime/entryTableHtml';
+import { ENTRY_ROW_HEIGHT } from '../../webview/runtime/common/listSizes';
 import { THUMB_NAME_LEAST_PX } from '../../webview/runtime/common/rowThumbs';
 import { SESSION_VERSION } from '../../webview/runtime/entrySession';
 import { LARGE_BASE } from '../../webview/runtime/trackStageMode';
