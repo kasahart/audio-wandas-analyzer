@@ -1154,8 +1154,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     /** The fewest and the most channels of the files whose headers were read (`StepLimits.mostChannels` says which bounds what). */
     function channelCounts(): { fewest: number; most: number } | undefined {
-        const counts = [...headers.channels.values()];
-        return counts.length ? { fewest: Math.min(...counts), most: Math.max(...counts) } : undefined;
+        // (Not Math.min(...counts): a folder may hold more files than a call takes arguments.)
+        let counts: { fewest: number; most: number } | undefined;
+        for (const channels of headers.channels.values()) counts = { fewest: Math.min(counts?.fewest ?? channels, channels), most: Math.max(counts?.most ?? channels, channels) };
+        return counts;
     }
     /** The Recipe that runs; undefined is the host's own, unchanged (nothing edited, no step left out). */
     function runRecipe(compared?: ComparedLimits): RecipeDocument | undefined {
