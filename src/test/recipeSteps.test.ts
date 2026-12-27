@@ -350,6 +350,26 @@ test('channel_difference needs two channels: on one it subtracts the only channe
     assert.equal(recipeSteps(recipe, { sampleRate: 16000, channels: 2 }).find(step => step.id === id)!.invalid, undefined);
 });
 
+test('of files that each run by themselves, the one with the most channels bounds a channel index, and the one with the fewest a pair', () => {
+    const rule = 'Rule: a recording handed over that has no such channel says so itself, and the others go on; what wandas makes of one channel without a word is refused (StepLimits.mostChannels). Fix: recipeSteps in src/shared/recipe/recipeSteps.ts';
+    const mixed = { channels: 1, mostChannels: 2 };
+    const { recipe: picked, id } = withStep(entry, null, catalogOperation('wandas.frame.get_channel')!);
+    const second = (index: number): RecipeDocument => withParam(picked, id, STEP_PARAMS['wandas.frame.get_channel'][0], index);
+    assert.equal(brokenStep(second(1), mixed), undefined, rule);
+    assert.equal(brokenStep(second(2), mixed)?.id, id, rule);
+    // Compared side by side, every recording needs it: the fewest bounds it.
+    assert.equal(brokenStep(second(1), { channels: 1 })?.id, id, rule);
+    const { recipe: difference, id: differenceStep } = withStep(entry, null, catalogOperation('wandas.audio.channel_difference')!);
+    assert.deepEqual(brokenStep(difference, mixed)?.reason, { kind: 'channels', limit: 2 }, rule);
+    assert.equal(brokenStep(difference, mixed)?.id, differenceStep, rule);
+    // The last channel against the second: the same one in the files of two channels, which wandas would compare with itself.
+    const { recipe: cross, id: coherence } = withStep(withoutSteps(entry, [recipeSteps(entry)[2].id]), recipeSteps(entry)[1].id, catalogOperation('wandas.audio.coherence')!);
+    const { recipe: paired, id: pair } = withStep(cross, coherence, catalogOperation(SELECT_PAIR)!);
+    const of = (output: number, input: number): RecipeDocument => withParam(withParam(paired, pair, STEP_PARAMS[SELECT_PAIR][0], output), pair, STEP_PARAMS[SELECT_PAIR][1], input);
+    assert.deepEqual(brokenStep(of(-1, 1), { channels: 2, mostChannels: 3 })?.reason, { kind: 'pair', limit: 0 }, rule);
+    assert.deepEqual([brokenStep(of(-1, 1), { channels: 3 }), brokenStep(of(-1, 0), { channels: 2, mostChannels: 3 }), brokenStep(of(2, 0), { channels: 2, mostChannels: 3 })], [undefined, undefined, undefined], rule);
+});
+
 test('a step that compares two channels needs two: one channel (or one picked by get_channel) has only itself', () => {
     const [, slice, welch] = recipeSteps(entry, 16000);
     const base = withoutSteps(entry, [welch.id]);

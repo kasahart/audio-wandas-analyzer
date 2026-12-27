@@ -15,6 +15,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - A recording added from outside the folder and unticked while Python was starting stays unticked (#1122).
 - A folder whose first recording has a low sampling rate is handed over with a filter the others can run; the whole folder was refused (#1122).
 - In a very low window the top of Details is no longer cut off (#1122).
+- A folder that holds one mono recording is handed over with a Recipe that uses the second channel; the whole folder was refused. The mono recording is reported as failed and the others run (#1144).
 
 ## 0.3.0
 

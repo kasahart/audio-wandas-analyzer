@@ -1149,13 +1149,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * file's length is among them: a recording too short for a step says so itself, and the others go on.
      */
     function limits(compared?: ComparedLimits) {
-        return stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), fastestRate: compared?.fastestRate, channels: compared?.channels ?? channelCount(), failed: recipeState.failed });
+        const known = stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), fastestRate: compared?.fastestRate, channels: compared?.channels ?? channelCounts()?.fewest, failed: recipeState.failed });
+        return compared ? known : { ...known, mostChannels: channelCounts()?.most };
     }
-    /** The fewest channels of the files whose headers were read, which a channel index must stay below. */
-    function channelCount(): number | undefined {
-        let fewest: number | undefined;
-        for (const channels of headers.channels.values()) fewest = Math.min(fewest ?? Infinity, channels);
-        return fewest;
+    /** The fewest and the most channels of the files whose headers were read (`StepLimits.mostChannels` says which bounds what). */
+    function channelCounts(): { fewest: number; most: number } | undefined {
+        // (Not Math.min(...counts): a folder may hold more files than a call takes arguments.)
+        let counts: { fewest: number; most: number } | undefined;
+        for (const channels of headers.channels.values()) counts = { fewest: Math.min(counts?.fewest ?? channels, channels), most: Math.max(counts?.most ?? channels, channels) };
+        return counts;
     }
     /** The Recipe that runs; undefined is the host's own, unchanged (nothing edited, no step left out). */
     function runRecipe(compared?: ComparedLimits): RecipeDocument | undefined {
