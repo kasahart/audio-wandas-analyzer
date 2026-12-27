@@ -34,7 +34,7 @@ import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
-import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
+import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
 import type { ComparisonState, Slots } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
 import { setHint } from '../common/hintFooter';
@@ -260,8 +260,8 @@ export interface EntryScreen {
     trackRemoved(filePath: string): void;
     /** Takes the host's entry messages; false for anything else. */
     handle(message: { type: string }): boolean;
-    /** Shows the table again as it was, without scanning (the comparison's way back). */
-    show(slots: (string | null)[]): void;
+    /** Shows the table again as it was, its slots too, without scanning (the comparison's way back). */
+    show(): void;
     /** A step that failed on a file (a comparison scan's): it is left out of the chain run. */
     stepFailed(step: string, reason: string): void;
     /** What the comparison needs of the table: its slots and Recipes. */
@@ -1930,8 +1930,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (chosen.tracksOnly) rebuild();
         }),
         stepFailed,
-        show(next: (string | null)[]): void {
-            comparison.setSlots(slotsForFiles(next, slots()));
+        show(): void {
             screen.hidden = false;
             setMaximized(true);
         },

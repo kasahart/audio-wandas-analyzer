@@ -247,3 +247,23 @@ test('in Compare, colour is the role\'s: a recording without one has its own col
     await expect(other.locator('.compare-legend-label')).not.toBeEmpty();
     await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', '1');
 });
+
+test('two channels of one file keep their slots through Compare and back to the table (#1139)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!, { recipe: JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) });
+    const screen = page.locator('#entry-screen'), slot = (index: number) => page.locator(`[data-entry-rows] tr.entry-row:has(.entry-badge.entry-slot-${index})`);
+    await page.locator('[data-entry-table]').focus();
+    const first = (await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'))!;
+    expect(first).toMatch(/#ch1$/);
+    const second = first.replace(/#ch1$/, '#ch2');
+    await page.keyboard.press('0');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await expect(screen).not.toHaveClass(/is-max/);
+    await expect(page.locator('.track-stage')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(screen).toHaveClass(/is-max/);
+    await expect(slot(0)).toHaveAttribute('data-key', first);
+    await expect(slot(1)).toHaveAttribute('data-key', second);
+});

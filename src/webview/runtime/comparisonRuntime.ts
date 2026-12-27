@@ -2391,7 +2391,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // Esc goes back to where the comparison was opened: the entry table, or the tracks (playback, zoom and
         // selection as they were, the compared recording's lane in sight).
         back() {
-            if (stageEntrance === 'table') { entryScreen.show(slotFiles(comparison.slots())); return; }
+            if (stageEntrance === 'table') { entryScreen.show(); return; }
             const line = stageMode?.snapshot().comparing;
             const path = line ? fileOfKey(line) : null;
             setContentType('waveform');
