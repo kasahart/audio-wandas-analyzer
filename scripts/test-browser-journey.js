@@ -117,7 +117,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
             });
 
         await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, dragged a frame on one and clicked in it, then pressed Table',
-            'src/webview/runtime/web/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tilePanel.ts', async () => {
+            'src/webview/runtime/web/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tiles/tilePanel.ts', async () => {
                 await showView(page, 'tiles');
                 await page.waitForFunction(() => {
                     const tiles = [...document.querySelectorAll('.entry-tile')];

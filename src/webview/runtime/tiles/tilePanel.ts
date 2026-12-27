@@ -8,27 +8,27 @@
  * when it comes back. The tiles on screen share one frequency range and, among recordings whose levels compare, one
  * colour range, of the folder's recordings whose pictures are kept (sharedScale.ts); the colour's meaning (quantity, unit, both ends) is written once, in the row above the tiles (R4).
  */
-import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
-import type { TileAnswersResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { TileBuildRequestMessage, TileBuildResultMessage, TileRequestMessage, TileResultMessage } from '../../shared/protocol/tileMessages';
-import type { FigureAnswers } from '../answers/figureRequests';
-import type { FigureInspection } from '../figure/index';
-import { createTileFigure, type TileFigure } from '../screens/tileFigure';
-import { exactFieldText, stepText } from '../../shared/utils/numberText';
-import { installRangePopover } from '../shell/rangePopover';
-import type { FigureTypedAxis, FigureView } from '../figure/index';
-import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';
-import type { PictureGestures } from '../screens/pictureFrame';
-import { type BandClip, type BandClipAsk, type ListenBand } from './bandAudio';
-import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
-import { createEachFrame } from './eachFrame';
-import { levelIdentityOf } from './figureModel';
+import { rangePopoverStrings, type UiStrings } from '../../../shared/i18n/strings';
+import type { TileAnswersResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import type { TileBuildRequestMessage, TileBuildResultMessage, TileRequestMessage, TileResultMessage } from '../../../shared/protocol/tileMessages';
+import type { FigureAnswers } from '../../answers/figureRequests';
+import type { FigureInspection } from '../../figure/index';
+import { createTileFigure, type TileFigure } from '../../screens/tileFigure';
+import { exactFieldText, stepText } from '../../../shared/utils/numberText';
+import { installRangePopover } from '../../shell/rangePopover';
+import type { FigureTypedAxis, FigureView } from '../../figure/index';
+import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
+import type { PictureGestures } from '../../screens/pictureFrame';
+import { type BandClip, type BandClipAsk, type ListenBand } from '../bandAudio';
+import { answerKey, createAnswerStore, type AnswerKey } from '../answerStore';
+import { createEachFrame } from '../eachFrame';
+import { levelIdentityOf } from '../figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
-import { createSharedScale } from './sharedScale';
-import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from './common/tileLayout';
-import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from './common/rowThumbs';
-import { graphemes } from '../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, tailLength } from './common/nameTail';
+import { createSharedScale } from '../sharedScale';
+import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
+import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
+import { graphemes } from '../../../shared/utils/graphemes';
+import { HEAD_LEAST, sharedEnd, tailLength } from '../common/nameTail';
 
 /** How long the tiles' room rests at a width before their pictures are asked for at it (a window's edge dragged); until then they are stretched. */
 const RESIZE_REST_MS = 150;

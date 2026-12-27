@@ -109,7 +109,7 @@ import { ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
 import { createAheadPictures, type AheadPictures } from './aheadPictures';
 import type { ThumbRow } from './common/rowThumbs';
-import { createTilePanel, type TilePanel } from './tilePanel';
+import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel } from './trend/trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';

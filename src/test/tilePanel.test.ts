@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSharedScale, SCALE_MOST } from '../webview/runtime/sharedScale';
-import { filledEnds, inOrder, longestOf, tileAcross, type TileRow } from '../webview/runtime/tilePanel';
+import { filledEnds, inOrder, longestOf, tileAcross, type TileRow } from '../webview/runtime/tiles/tilePanel';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/common/tileLayout';
 import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
-const FIX = 'Fix: src/webview/runtime/tilePanel.ts';
+const FIX = 'Fix: src/webview/runtime/tiles/tilePanel.ts';
 /** The room `columns` tiles lie in at the size's least width: the axis, the pictures and the gaps between them. */
 const roomOf = (columns: number, width: number = TILE.width): number => TILE.axis + columns * width + (columns - 1) * TILE.gap;
 

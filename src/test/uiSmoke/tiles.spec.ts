@@ -9,7 +9,7 @@ import { SESSION_VERSION } from '../../webview/runtime/entrySession';
 import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**
- * The tile view of the folder table (runtime/tilePanel.ts), through the REAL backend and the extension's own tile
+ * The tile view of the folder table (runtime/tiles/tilePanel.ts), through the REAL backend and the extension's own tile
  * host (extension/tileHost.ts): [Table | Tiles] shows the table's rows as small spectrograms in the table's order;
  * only the tiles on screen are asked for and drawn (by the figure service), all on one colour range; a tile picked
  * is the table's picked row; a tile scrolled away gives its canvas up; Table gives the table back.
@@ -881,7 +881,7 @@ test('a click on a tile\'s picture picks it and plays it, again stops it; its ca
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
-    const rule = 'Rule: docs/display-rules.md R1 (触れると鳴る: タイルは絵を押すと選んで鳴る). Fix: touched() in src/webview/runtime/tilePanel.ts, touchPlays in comparisonRuntime.ts.';
+    const rule = 'Rule: docs/display-rules.md R1 (触れると鳴る: タイルは絵を押すと選んで鳴る). Fix: touched() in src/webview/runtime/tiles/tilePanel.ts, touchPlays in comparisonRuntime.ts.';
     const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
     const playingTiles = page.locator('.entry-tile.is-playing');
     // (The tiles' sound element is made at the first sound: none yet reads as no address.)
@@ -957,7 +957,7 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
     await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, failing: file => file === files[3].filePath, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
-    const rule = 'Rule: every spectrogram answers the same mouse, and a tile plays the frame alone (docs/display-rules.md R13). Fix: mouse() / shownSpan() / begin() in src/webview/runtime/tilePanel.ts, screens/pictureFrame.ts';
+    const rule = 'Rule: every spectrogram answers the same mouse, and a tile plays the frame alone (docs/display-rules.md R13). Fix: mouse() / shownSpan() / begin() in src/webview/runtime/tiles/tilePanel.ts, screens/pictureFrame.ts';
     const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
     const playingTiles = page.locator('.entry-tile.is-playing');
     /** The frame, as the bottom bar says it: its time and its band, each taken off by its own ×. */
