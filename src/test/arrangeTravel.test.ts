@@ -4,7 +4,7 @@ import { boxBetween, columnWidth, comparedPair, ease, placeAt, placesOf, sheetPo
 import { JSDOM } from 'jsdom';
 import { roundEnds, trackCanvas } from '../webview/runtime/arrangeGeometry';
 import { ARRANGE_STOPS, nearestUsable, placeAlong, positionAt } from '../webview/runtime/arrangeSwitch';
-import { TILE, TILE_SIZES, tileLayout, tilePlace } from '../webview/runtime/tilePanel';
+import { TILE, TILE_SIZES, tileLayout, tilePlace } from '../webview/runtime/common/tileLayout';
 
 const FIX = 'Fix: src/webview/runtime/arrangeLayout.ts';
 const RULE = 'Rule: between two stops of the switch a recording lies between its places in the two arrangements (docs/display-rules.md R10).';
@@ -23,7 +23,7 @@ test('a table row\'s picture lies on its row, a tile\'s where the tile view lays
     const places = placesOf({ stop: 'tiles', room, left: 10, top: 150, tiles }, rows);
     for (const [index, file] of ['a', 'b', 'c'].entries()) {
         const own = tilePlace(index, tiles);
-        assert.deepEqual(places.get(file)?.picture, box(10 + own.left + own.axis, 150 + own.top, tiles.size.width, tiles.size.height), `Rule: the tiles' places are the tile view's own (tilePanel.ts tilePlace), without a second layout of them. ${FIX}`);
+        assert.deepEqual(places.get(file)?.picture, box(10 + own.left + own.axis, 150 + own.top, tiles.size.width, tiles.size.height), `Rule: the tiles' places are the tile view's own (tileLayout.ts tilePlace), without a second layout of them. ${FIX}`);
         assert.equal(places.get(file)?.said, 1);
     }
     assert.equal(places.get('a')?.picture.left, 10 + TILE.axis);

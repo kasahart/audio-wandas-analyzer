@@ -239,7 +239,7 @@ test('the tiles fill the width of their area at any width; dragged, they are str
     // The pictures' own size, as the figure service was last asked to draw them; and how many were asked for.
     const widths = (): Promise<number[]> => page.locator('.entry-tile canvas[data-figure]').evaluateAll(canvases => [...new Set(canvases.map(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { width: number } }> } }).__figureInspect().lanes[0]?.frame.width ?? 0))]);
     const asked = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'figure-request').length);
-    const hint = 'Rule: docs/display-rules.md R10: the tiles share the width of their area, and are drawn anew at a size only once it rests. Fix: tilePanel.ts tileLayout(), stretch()';
+    const hint = 'Rule: docs/display-rules.md R10: the tiles share the width of their area, and are drawn anew at a size only once it rests. Fix: tileLayout.ts tileLayout(), stretch()';
     const side = page.locator('.entry-side'), beside = page.locator('[data-action="entry-dist-beside"]');
     try {
         await showView(page, 'tiles');
@@ -358,7 +358,7 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
         expect((await tops()).length, 'a group begins a line of its own').toBeGreaterThanOrEqual(Math.max(3, linesBefore));
         expect(await page.locator('.entry-tile [data-tile-caption] .entry-tile-name').allTextContents().then(found => found.map(name => name.replace(/^\d+_|\.wav.*$/g, ''))), 'Rule: by group the tiles come group after group, in the table\'s order inside a group. Fix: entryRuntime.ts tileRows()').toEqual(['a_1', 'a_2', 'a_3', 'a_4', 'a_5', 'b_1', 'b_2', 'c_1', 'c_2', 'c_3', 'c_4']);
         const firstOf = (name: string): Promise<{ left: number; top: number }> => page.locator('.entry-tile').filter({ hasText: name }).evaluate(tile => ({ left: (tile as HTMLElement).offsetLeft, top: (tile as HTMLElement).offsetTop }));
-        expect((await firstOf('b_1')).left, 'Rule: a group\'s first tile begins the line. Fix: tilePanel.ts tileLayout()').toBe(0);
+        expect((await firstOf('b_1')).left, 'Rule: a group\'s first tile begins the line. Fix: tileLayout.ts tileLayout()').toBe(0);
         expect((await firstOf('c_1')).left).toBe(0);
         expect((await firstOf('c_1')).top).toBeGreaterThan((await firstOf('b_1')).top);
         await expect.poll(async () => (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
@@ -366,7 +366,7 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
         // ↓ from a group's tile goes to the tile under it in the next group; ↑ comes back to the line above.
         await page.locator('.entry-tile').filter({ hasText: 'b_2' }).click({ position: { x: 90, y: 50 } });
         await page.keyboard.press('ArrowDown');
-        await expect(page.locator('.entry-tile.is-picked'), 'Rule: ↓ picks the tile under the picked one as the tiles lie. Fix: tilePanel.ts tileBeside()').toContainText('c_2');
+        await expect(page.locator('.entry-tile.is-picked'), 'Rule: ↓ picks the tile under the picked one as the tiles lie. Fix: tileLayout.ts tileBeside()').toContainText('c_2');
         await page.keyboard.press('ArrowUp');
         await expect(page.locator('.entry-tile.is-picked')).toContainText('b_2');
         await page.keyboard.press('ArrowLeft');
@@ -378,7 +378,7 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
         await sizes.locator('[data-size="large"]').click();
         await expect(sizes.locator('[data-size="large"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(sizes.locator('[data-size="medium"]')).toHaveAttribute('aria-pressed', 'false');
-        await expect.poll(widthOf, { message: 'Rule: L draws the tiles larger. Fix: tilePanel.ts TILE_SIZES' }).toBeGreaterThan(medium);
+        await expect.poll(widthOf, { message: 'Rule: L draws the tiles larger. Fix: tileLayout.ts TILE_SIZES' }).toBeGreaterThan(medium);
         await expect(page.locator('.entry-tile.is-picked'), 'the picked tile stays picked and on screen').toBeInViewport();
         await sizes.locator('[data-size="small"]').click();
         await expect.poll(widthOf).toBeLessThan(medium);

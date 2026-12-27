@@ -15,7 +15,7 @@ import { askerOf } from '../answers/longComputations';
 import type { FigureWords } from '../figure/index';
 import { createTileFigure, type TileFigure } from '../screens/tileFigure';
 import type { ThumbRow } from './rowThumbs';
-import { TILE } from './tilePanel';
+import { TILE } from './common/tileLayout';
 
 /** How long the page is at rest before a picture is asked for unasked (ms). */
 export const AHEAD_REST_MS = 1200;
