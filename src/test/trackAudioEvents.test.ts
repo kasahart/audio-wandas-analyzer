@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachTrackAudioListeners } from '../webview/runtime/trackAudioEvents';
+import { attachTrackAudioListeners } from '../webview/runtime/playback/trackAudioEvents';
 import type { TrackId } from '../webview/runtime/common/types';
 
 test('attachTrackAudioListeners forwards play always and pause/ended/error only for the current track', () => {

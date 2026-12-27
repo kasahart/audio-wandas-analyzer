@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createBandAudio } from '../webview/runtime/bandAudio';
+import { createBandAudio } from '../webview/runtime/playback/bandAudio';
 
 test('a recording\'s clip is kept for the same ask, and made again once the recording holds other samples (R1)', async () => {
-    const rule = 'Rule: a sound is of the recording as it is now (docs/display-rules.md R1). Fix: drop() in src/webview/runtime/bandAudio.ts, and its call on entry-source-changed (comparisonRuntime.ts).';
+    const rule = 'Rule: a sound is of the recording as it is now (docs/display-rules.md R1). Fix: drop() in src/webview/runtime/playback/bandAudio.ts, and its call on entry-source-changed (comparisonRuntime.ts).';
     const asked: string[] = [], revoked: string[] = [];
     let made = 0;
     const clips = createBandAudio(message => { asked.push(message.requestId); }, () => `blob:${++made}`, url => { revoked.push(url); });

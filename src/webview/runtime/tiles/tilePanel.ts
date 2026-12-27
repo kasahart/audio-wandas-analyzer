@@ -19,7 +19,7 @@ import { installRangePopover } from '../../shell/rangePopover';
 import type { FigureTypedAxis, FigureView } from '../../figure/index';
 import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
 import type { PictureGestures } from '../../screens/pictureFrame';
-import { type BandClip, type BandClipAsk, type ListenBand } from '../bandAudio';
+import { type BandClip, type BandClipAsk, type ListenBand } from '../playback/bandAudio';
 import { answerKey, createAnswerStore, type AnswerKey } from '../common/answerStore';
 import { createEachFrame } from '../common/eachFrame';
 import { levelIdentityOf } from '../common/figureModel';

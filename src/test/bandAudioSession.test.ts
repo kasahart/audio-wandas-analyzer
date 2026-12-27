@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { bandText } from '../webview/runtime/bandAudio';
+import { bandText } from '../webview/runtime/playback/bandAudio';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
 
 const ask = { type: 'request-band-audio' as const, requestId: 'band-audio-1', filePath: '/a.wav', sourceVersion: 'v1', startNorm: 0, endNorm: 1, lowHz: 200, highHz: 400 };

@@ -3,8 +3,8 @@
  * every ▶ then plays through). wandas filters it in the backend ('request-band-audio', AnalysisService.band_audio);
  * this module only asks for it, keeps the last clip of each recording and turns it into a URL an <audio> element plays.
  */
-import type { BandAudioRequest } from '../../shared/utils/audioTarget';
-import { pageRequestId } from '../answers/requestIds';
+import type { BandAudioRequest } from '../../../shared/utils/audioTarget';
+import { pageRequestId } from '../../answers/requestIds';
 
 /** The band listened to through: its edges in Hz, low then high. */
 export interface ListenBand {

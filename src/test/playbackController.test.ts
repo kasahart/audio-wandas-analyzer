@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AudioFader } from '../webview/runtime/audioFade';
-import { createTrackTimeMapping } from '../webview/runtime/playback';
-import { PlaybackController, clipTimeMapping, type PlaybackChange, type PlaybackClip, type PlaybackControllerDeps } from '../webview/runtime/playbackController';
+import type { AudioFader } from '../webview/runtime/playback/audioFade';
+import { createTrackTimeMapping } from '../webview/runtime/playback/playback';
+import { PlaybackController, clipTimeMapping, type PlaybackChange, type PlaybackClip, type PlaybackControllerDeps } from '../webview/runtime/playback/playbackController';
 import type { LoopRegion, TrackId } from '../webview/runtime/common/types';
 
 class FakeAudio {
@@ -395,7 +395,7 @@ test('while the loop is dragged (holdsLoop) a band clip plays on over the stretc
         holds: () => held,
     };
     const { playback, audios, runFrame } = setup(options);
-    const rule = 'Rule: the frame moved while it plays asks for its sound once, at the release (docs/display-rules.md R17). Fix: holdsLoop in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: the frame moved while it plays asks for its sound once, at the release (docs/display-rules.md R17). Fix: holdsLoop in src/webview/runtime/playback/playbackController.ts.';
     playback.toggle(A);
     await Promise.resolve();
     await Promise.resolve();
@@ -425,7 +425,7 @@ test('while the loop is dragged (holdsLoop) a band clip plays on over the stretc
 
 test('a press on a recording\'s picture plays it from the cursor whatever plays: itself elsewhere, or another recording, which stops (playFrom)', () => {
     const { playback, audios, cursor } = setup();
-    const rule = 'Rule: a touch on a row plays that recording from there (docs/display-rules.md R1). Fix: playFrom in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: a touch on a row plays that recording from there (docs/display-rules.md R1). Fix: playFrom in src/webview/runtime/playback/playbackController.ts.';
     playback.toggle(A);
     assert.equal(audios[0].currentTime, 2);
     // The same recording touched elsewhere: it plays on from there.
@@ -471,7 +471,7 @@ test('a click in the last 50 ms of a recording plays what is left from there, al
 });
 
 test('a place clicked in the loop is where it is played from, and the loop is gone round; through a band the whole loop is made once, and a list plays it from its start', async () => {
-    const rule = 'Rule: a click in the frame keeps it and plays from there (docs/display-rules.md R1). Fix: loopPlace in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: a click in the frame keeps it and plays from there (docs/display-rules.md R1). Fix: loopPlace in src/webview/runtime/playback/playbackController.ts.';
     const loop = { start: 0.4, end: 0.8 }, place = { at: 0.6 as number | null };
     const plain = setup({ loop, loopPlace: () => place.at });
     plain.playback.playFrom(A);
@@ -541,7 +541,7 @@ async function twoPresses() {
 const settled = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 test('two quick presses through a band: the first one\'s stretch failing to load, or its late play event, does not drop the press that waits', async () => {
-    const rule = 'Rule: the last press on a recording is heard (docs/display-rules.md R1). Fix: onError and onPlay in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: the last press on a recording is heard (docs/display-rules.md R1). Fix: onError and onPlay in src/webview/runtime/playback/playbackController.ts.';
     const { playback, audios, arrive } = await twoPresses();
     // The events of the start given up come late: its play, then the failure of its address, let go with the new ask.
     audios[0].emit('play');
@@ -554,7 +554,7 @@ test('two quick presses through a band: the first one\'s stretch failing to load
 });
 
 test('two quick presses through a band: the first play() refused late (its source was replaced) does not stop the second', async () => {
-    const rule = 'Rule: the last press on a recording is heard (docs/display-rules.md R1). Fix: `starts` in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: the last press on a recording is heard (docs/display-rules.md R1). Fix: `starts` in src/webview/runtime/playback/playbackController.ts.';
     const before = await twoPresses();
     // Refused while the second press waits for its sound.
     before.refuse(new Error('AbortError'));
@@ -575,7 +575,7 @@ test('two quick presses through a band: the first play() refused late (its sourc
 test('a second press of ▶ while its sound is being made takes the press back, and the sound that arrives is not played', async () => {
     const made: Array<(clip: PlaybackClip) => void> = [];
     const { playback, audios, calls, changes } = setup({ band: () => new Promise<PlaybackClip>(done => { made.push(done); }) });
-    const rule = 'Rule: a sound being made can be stopped by what would stop it playing (docs/display-rules.md R1). Fix: toggle in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: a sound being made can be stopped by what would stop it playing (docs/display-rules.md R1). Fix: toggle in src/webview/runtime/playback/playbackController.ts.';
     playback.toggle(A);
     changes.length = 0;
     playback.toggle(A);
@@ -602,7 +602,7 @@ test('a sound that arrives while the frame is being moved plays over the stretch
         holds: () => held,
     };
     const { playback, audios, runFrame } = setup(options);
-    const rule = 'Rule: the frame moved asks for its sound once, at the release (docs/display-rules.md R17). Fix: the clip\'s arrival in toggle, src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: the frame moved asks for its sound once, at the release (docs/display-rules.md R17). Fix: the clip\'s arrival in toggle, src/webview/runtime/playback/playbackController.ts.';
     playback.toggle(A);
     held = true;
     options.loop = { start: 0.4, end: 0.7 };
@@ -626,7 +626,7 @@ test('past the end of a recording there is nothing to play: said of a place, and
     // The recording is the timeline's 5–15 s seen as 0.5–1.5: its end is at 1.5, its last start 50 ms before.
     const options = { loop: { start: 0.6, end: 0.8 }, offsetSeconds: 5, band: async (_idx: number, startNorm: number, endNorm: number) => { made += 1; return { url: `blob:${made}`, startSeconds: startNorm * 10, durationSeconds: (endNorm - startNorm) * 10 }; } };
     const { playback, runFrame } = setup(options);
-    const rule = 'Rule: past a recording\'s end nothing sounds (docs/display-rules.md R1). Fix: soundsFrom in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: past a recording\'s end nothing sounds (docs/display-rules.md R1). Fix: soundsFrom in src/webview/runtime/playback/playbackController.ts.';
     assert.equal(playback.soundsFrom(A, 0.2), true, 'before its start it plays from its start');
     assert.equal(playback.soundsFrom(A, 1.49), true);
     assert.equal(playback.soundsFrom(A, 1.498), false, rule);
@@ -644,7 +644,7 @@ test('past the end of a recording there is nothing to play: said of a place, and
 });
 
 test('where no cursor is seen a recording plays from its first second, another one too; the one paused goes on, a loop is played from its start', () => {
-    const rule = 'Rule: from a list a recording is heard from its start (docs/display-rules.md R1). Fix: toggleFromStart in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: from a list a recording is heard from its start (docs/display-rules.md R1). Fix: toggleFromStart in src/webview/runtime/playback/playbackController.ts.';
     // A recording that stands 1 s into the timeline starts there, not at the timeline's start.
     const moved = setup({ offsetSeconds: 1 });
     moved.cursor.norm = 0.97;
@@ -673,7 +673,7 @@ test('where no cursor is seen a recording plays from its first second, another o
 });
 
 test('a press heard from the start plays from the first second wherever the recording was paused or stopped, a loop from its start; pressed while it sounds, or while its sound is made, it stops', async () => {
-    const rule = 'Rule: the largest Δ is always heard from the recording\'s start (docs/display-rules.md R1). Fix: listenFromStart in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: the largest Δ is always heard from the recording\'s start (docs/display-rules.md R1). Fix: listenFromStart in src/webview/runtime/playback/playbackController.ts.';
     const options: { loop: LoopRegion | null } = { loop: null };
     const { playback, audios, cursor } = setup(options);
     // Paused at 9.3 s by the ordinary ▶, which goes on from there.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { createPlaybackDisplay } from '../webview/runtime/playbackDisplay';
+import { createPlaybackDisplay } from '../webview/runtime/playback/playbackDisplay';
 
 function setup(withDisplay = true) {
     const dom = new JSDOM(`<!doctype html><body>${withDisplay ? '<span id="playback-display"></span>' : ''}</body>`);

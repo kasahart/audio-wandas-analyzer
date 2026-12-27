@@ -29,7 +29,7 @@ export const trackHeader: ChartContract = {
         },
         {
             id: 'track-header.cursor', value: 'label', what: 'カーソルの時刻、再生の時刻、ループの範囲',
-            computedIn: [`${RT}:updateCursorDisplay`, `${RT}:writeSpectrumCursorTime`, `${RT}:writeCsvWhenAnswered`, 'src/webview/runtime/playbackDisplay.ts:update', 'src/webview/runtime/common/bottomControls.ts:sync'],
+            computedIn: [`${RT}:updateCursorDisplay`, `${RT}:writeSpectrumCursorTime`, `${RT}:writeCsvWhenAnswered`, 'src/webview/runtime/playback/playbackDisplay.ts:update', 'src/webview/runtime/common/bottomControls.ts:sync'],
             from: 'input', trace: 'カーソル・再生・ループの位置（利用者の操作）を m:ss.ss で書く。カーソル位置のスペクトルの CSV は、ファイルの名前に同じ時刻を書く（値はすべて図の処理部の答え）。',
             tests: [
                 t('src/test/uiSmoke/toolbar.spec.ts', 'the cursor readout is labelled and follows a loop drag to where it was released'),

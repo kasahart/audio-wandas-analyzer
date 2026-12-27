@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { replaceTrackAudio, retireAudio } from '../webview/runtime/trackAudioHost';
+import { replaceTrackAudio, retireAudio } from '../webview/runtime/playback/trackAudioHost';
 
 function fakeFader() {
     const calls: string[] = [];

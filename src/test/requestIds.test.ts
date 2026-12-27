@@ -6,7 +6,7 @@ function page() {
     for (const id of Object.keys(require.cache)) if (/[\\/]webview[\\/]/u.test(id)) delete require.cache[id];
     /* eslint-disable @typescript-eslint/no-require-imports */
     const { createRegionPeaks } = require('../webview/runtime/common/regionPeak') as typeof import('../webview/runtime/common/regionPeak');
-    const { createBandAudio } = require('../webview/runtime/bandAudio') as typeof import('../webview/runtime/bandAudio');
+    const { createBandAudio } = require('../webview/runtime/playback/bandAudio') as typeof import('../webview/runtime/playback/bandAudio');
     const { createFigureAnswers } = require('../webview/answers/figureRequests') as typeof import('../webview/answers/figureRequests');
     const { nextRequestId } = require('../webview/runtime/common/hostRequests') as typeof import('../webview/runtime/common/hostRequests');
     /* eslint-enable @typescript-eslint/no-require-imports */

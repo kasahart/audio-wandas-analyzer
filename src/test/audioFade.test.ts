@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cosineRampValues, createAudioFader, fadeSecondsForSpan, rampValueAt, type FadeContext } from '../webview/runtime/audioFade';
+import { cosineRampValues, createAudioFader, fadeSecondsForSpan, rampValueAt, type FadeContext } from '../webview/runtime/playback/audioFade';
 
 function fakeParam() {
     const events: Array<[string, number, number?]> = [];

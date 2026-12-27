@@ -35,11 +35,11 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
     // ── Listeners ──
     'src/webview/runtime/common/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
-    'src/webview/runtime/playbackController.ts#listeners': notAnswer('playback change listeners'),
-    'src/webview/runtime/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
-    'src/webview/runtime/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
+    'src/webview/runtime/playback/playbackController.ts#listeners': notAnswer('playback change listeners'),
+    'src/webview/runtime/playback/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
+    'src/webview/runtime/playback/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
     'src/webview/runtime/common/hostMessaging.ts#saving': notAnswer('exported files on their way to disk by request id: the promise each answer settles'),
-    'src/webview/runtime/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
+    'src/webview/runtime/playback/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
     'src/webview/runtime/common/runtimeEvents.ts#listeners': notAnswer('runtime event listeners'),
     'src/webview/runtime/web/staticHost.ts#inboundListeners': notAnswer('host message listeners'),
     'src/webview/runtime/web/staticHost.ts#waiting': notAnswer('the Worker tasks waiting their turn (loads, scans, figure requests), not their answers'),
@@ -67,9 +67,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/shell/levelColours.ts#listeners': notAnswer('the Figures to paint again when the theme switches the level palette'),
 
     // ── Audio ──
-    'src/webview/runtime/audioFade.ts#routes': notAnswer('audio nodes per media element'),
-    'src/webview/runtime/audioFade.ts#ramps': notAnswer('gain ramps per audio parameter'),
-    'src/webview/runtime/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
+    'src/webview/runtime/playback/audioFade.ts#routes': notAnswer('audio nodes per media element'),
+    'src/webview/runtime/playback/audioFade.ts#ramps': notAnswer('gain ramps per audio parameter'),
+    'src/webview/runtime/playback/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
 
     // ── The user's choices and the files open ──
     'src/webview/runtime/entryRuntime.ts#excluded': notAnswer('rows the user took off'),
