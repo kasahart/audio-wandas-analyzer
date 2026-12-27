@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boxBetween, columnWidth, comparedPair, ease, placeAt, placesOf, sheetPosition, stopWeight, timeInName, travelTime, type Box, type Geometry, type Place, type SheetRow } from '../webview/runtime/arrangeLayout';
-import { roundEnds } from '../webview/runtime/arrangeGeometry';
+import { JSDOM } from 'jsdom';
+import { roundEnds, trackCanvas } from '../webview/runtime/arrangeGeometry';
 import { ARRANGE_STOPS, nearestUsable, placeAlong, positionAt } from '../webview/runtime/arrangeSwitch';
 import { TILE, TILE_SIZES, tileLayout, tilePlace } from '../webview/runtime/tilePanel';
 
 const FIX = 'Fix: src/webview/runtime/arrangeLayout.ts';
 const RULE = 'Rule: between two stops of the switch a recording lies between its places in the two arrangements (docs/display-rules.md R10).';
-const row = (file: string, over: Partial<SheetRow> = {}): SheetRow => ({ file, key: file, name: file, value: '', number: null, group: '', line: null, tile: null, at: null, slot: -1, track: null, ...over });
+const row = (file: string, over: Partial<SheetRow> = {}): SheetRow => ({ file, key: file, channel: 0, name: file, value: '', number: null, group: '', line: null, tile: null, at: null, slot: -1, track: null, ...over });
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, width, height });
 const room = { top: 0, bottom: 800 };
 
@@ -69,6 +70,12 @@ test('with the folder\'s list docked beside them, a recording that is no track g
     assert.deepEqual([...placesOf(list, rows).keys()].sort(), ['a', 'b', 'c']);
     // On the way it is there from the start: half-way between the list and the lane nothing has faded.
     assert.equal(placeAt(new Map([[2, placesOf(list, rows)], [3, placesOf(list, rows)], [4, tracks]]), 'c', 3.5)?.shown, 1, why);
+});
+
+test('of a track\'s row the figure taken is the channel\'s the recording is listed as; a channel with no figure has none', () => {
+    const { document } = new JSDOM('<div id="row"><div class="track-row-figure"><canvas data-figure="1"></canvas></div><div class="track-row-figure"><canvas data-figure="2"></canvas></div></div>').window;
+    const found = [0, 1, 2].map(channel => trackCanvas(document.getElementById('row')!, channel)?.dataset.figure ?? null);
+    assert.deepEqual(found, ['1', '2', null], 'Rule: a sheet is a copy of its own channel\'s picture (docs/display-rules.md R10). Fix: src/webview/runtime/arrangeGeometry.ts trackCanvas');
 });
 
 test('on the time axis a recording is a column at the time in its name, one step wide; a name without a time has none', () => {

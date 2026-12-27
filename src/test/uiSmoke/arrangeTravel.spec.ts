@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { buildUiSmokeRowFiguresHtml } from './buildHtml';
 import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { setCondition } from './viewSwitch';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
 import type { TravelState } from '../../webview/runtime/arrangeTravel';
@@ -29,6 +30,14 @@ function wav(amplitude: number, hz: number): Buffer {
     const head = Buffer.alloc(44);
     head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
     head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
+    return Buffer.concat([head, data]);
+}
+/** One second of two channels, a tone in each. */
+function stereo(first: number, second: number): Buffer {
+    const sound = wav(0.3, first), other = wav(0.3, second), data = Buffer.alloc((sound.length - 44) * 2);
+    for (let index = 0; index < RATE; index++) { sound.copy(data, index * 4, 44 + index * 2, 46 + index * 2); other.copy(data, index * 4 + 2, 44 + index * 2, 46 + index * 2); }
+    const head = Buffer.from(sound.subarray(0, 44));
+    head.writeUInt32LE(36 + data.length, 4); head.writeUInt16LE(2, 22); head.writeUInt32LE(RATE * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt32LE(data.length, 40);
     return Buffer.concat([head, data]);
 }
 test.beforeAll(() => {
@@ -374,6 +383,92 @@ test('with the page at rest the recordings have their pictures before they are s
     await expect.poll(async () => (await state(page))?.sheets.filter(sheet => !sheet.pictured).map(sheet => path.basename(sheet.file)), { message: rule }).toEqual([]);
     await page.mouse.up();
     await expect(layer(page)).toHaveCount(0, { timeout: 30_000 });
+    await tiles.stop();
+    expect(await stopFigures(), 'the backend refused no request').toEqual([]);
+});
+
+/** The switch's plate held at `position`: the sheets drawn there, by recording. */
+async function heldAt(page: Page, position: number): Promise<Map<string, TravelState['sheets'][number]>> {
+    const at = await scale(page);
+    await moveTo(page, at(position));
+    await expect.poll(async () => Math.abs(((await state(page))?.position ?? 9) - position)).toBeLessThan(0.02);
+    return new Map((await state(page))!.sheets.map(sheet => [sheet.file, sheet] as const));
+}
+
+test('sorted anew among the tiles, the recordings go to the rows the table has now, not to the ones it had when last seen', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    page.setDefaultTimeout(20_000);
+    const { files, done } = await openTiles(page);
+    await stopOf(page, 'table').click();
+    await gaveWay(page);
+    await stopOf(page, 'tiles').click();
+    await onStop(page, 'tiles');
+    await gaveWay(page);
+    await setCondition(page, 'entry-sort', 'name:down');
+    await moveTo(page, (await scale(page))(3));
+    await page.mouse.down();
+    const held = await heldAt(page, 2);
+    await page.mouse.up();
+    await onStop(page, 'table');
+    await gaveWay(page);
+    const rows = await page.locator('tr.entry-row[data-file-path]').evaluateAll(items => items.map(item => [(item as HTMLElement).dataset.filePath ?? '', item.getBoundingClientRect().top] as const));
+    expect(rows[0][0], 'the table is sorted the other way').toBe(files.at(-1));
+    for (const [file, top] of rows) expect(Math.abs((held.get(file)?.box.top ?? NaN) - top), `${RULE} ${path.basename(file)} lies on its own row. Fix: arrangeGeometry.ts expected`).toBeLessThanOrEqual(4);
+    await done();
+});
+
+test('with another column of values the recordings go to their places on that column\'s own axis, also where the old axis holds the new values', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    page.setDefaultTimeout(20_000);
+    const { files, done } = await openTiles(page);
+    await pickCsv(page, 'two.csv', `filename,score,close\n${NAMES.map((name, index) => `${name},${(index + 1) / 13},${0.45 + index / 1000}`).join('\n')}\n`);
+    await setCondition(page, 'entry-value', 'csv:score');
+    await stopOf(page, 'distribution').click();
+    await onStop(page, 'distribution');
+    await gaveWay(page);
+    await stopOf(page, 'tiles').click();
+    await onStop(page, 'tiles');
+    await gaveWay(page);
+    await setCondition(page, 'entry-value', 'csv:close');
+    await moveTo(page, (await scale(page))(3));
+    await page.mouse.down();
+    const held = await heldAt(page, 1);
+    const middles = files.map(file => { const box = held.get(file)!.box; return box.left + box.width / 2; });
+    expect(Math.max(...middles) - Math.min(...middles), `${RULE} On the axis of the column on show the recordings are spread out. Fix: arrangeGeometry.ts expected`).toBeGreaterThan(600);
+    await page.mouse.up();
+    await onStop(page, 'distribution');
+    await gaveWay(page);
+    await done();
+});
+
+test('a recording listed as its second channel never travels as its first one\'s picture', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    page.setDefaultTimeout(20_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const sounds = ['left.wav', 'right.wav'].map((name, index) => { const file = path.join(folder, name); writeFileSync(file, stereo(300 + 100 * index, 3000)); return file; });
+    await openEntry(page, sounds.map(filePath => ({ filePath, result: { ok: true, input: { channels: [{}, {}], durationS: 1, fs: RATE } } })), { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: sounds, notListed: STR.fileNotInSession, held: (_file, channel) => channel === 1 });
+    await expect(page.locator('.entry-thumb.is-drawn'), 'the first channels have their small pictures').toHaveCount(2, { timeout: 60_000 });
+    // (At rest the pictures in view are kept.)
+    await page.waitForTimeout(600);
+    await page.locator('th[data-column="ch"] [data-action="entry-fhead"]').click();
+    await page.locator('[data-entry-fvalue="1"]').uncheck();
+    await page.locator('[data-action="entry-fok"]').click();
+    await expect(page.locator('tr.entry-row')).toHaveCount(2);
+    await moveTo(page, (await scale(page))(2));
+    await expect(page.locator('.entry-thumb.is-drawn'), 'channel 2 has no picture yet').toHaveCount(0);
+    await page.mouse.down();
+    const held = await heldAt(page, 2.9);
+    expect([...held.keys()].sort()).toEqual([...sounds].sort());
+    expect([...held.values()].map(sheet => sheet.pictured), `Rule: a sheet is a copy of its own row's picture, blank until that is drawn (docs/display-rules.md R10). ${FIX} keptOf`).toEqual([false, false]);
+    await page.mouse.up();
+    tiles.release();
+    await onStop(page, 'tiles');
+    await gaveWay(page);
     await tiles.stop();
     expect(await stopFigures(), 'the backend refused no request').toEqual([]);
 });

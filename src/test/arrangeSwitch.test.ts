@@ -107,6 +107,24 @@ test('a press let go outside the switch is over: the pointer coming back with no
     assert.equal(p.window.document.querySelector('.is-dragging'), null, `Rule: a drag lasts while the button is held. ${FIX} onMove`);
 });
 
+test('a press let go elsewhere on the page is over: a later drag of something else that crosses the switch changes nothing', () => {
+    const p = page('table');
+    const send = (type: string, target: Element, clientX: number, buttons: number): void => { target.dispatchEvent(new p.window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, clientX })); };
+    const elsewhere = p.window.document.getElementById('add')!;
+    const why = `Rule: only a press that began on the switch drags its plate. ${FIX} onElsewhere`;
+    send('pointerdown', p.stop('table'), 0, 1);
+    send('pointerup', elsewhere, 1, 0);
+    send('pointermove', p.stop('table'), 80, 1);
+    assert.equal(p.window.document.querySelector('.is-dragging'), null, why);
+    // Let go where the page is not told of it: the next press elsewhere ends it.
+    send('pointerdown', p.stop('table'), 0, 1);
+    send('pointerdown', elsewhere, 0, 1);
+    send('pointermove', p.stop('table'), 80, 1);
+    send('pointerup', p.stop('tiles'), 80, 0);
+    assert.equal(p.window.document.querySelector('.is-dragging'), null, why);
+    assert.deepEqual(p.state.gone, [], why);
+});
+
 test('a stop that cannot be gone to is dimmed, and pressed says why under the switch instead of going', () => {
     const p = page('tracks', { trend: 'Open a folder first.', table: 'Open a folder first.' });
     assert.equal(p.stop('trend').getAttribute('aria-disabled'), 'true');

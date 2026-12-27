@@ -59,7 +59,14 @@ export const TRACK_NARROW = { width: 600, header: 69 } as const;
 /** The room beside a track's figures its header takes, in a window `width` wide: none where it stands over them. */
 export const trackHeaderBeside = (width: number): number => (width > 0 && width <= TRACK_NARROW.width ? 0 : TRACK.header);
 
-export function createArrangeGeometry(document: Document, tilesNow: () => TilesNow, overlaid: () => boolean = () => false, tableBeside: () => boolean = () => false): ArrangeGeometry {
+/** The canvas of a track's row that shows `channel` of its recording: a row has one Figure for each channel. */
+export const trackCanvas = (row: ParentNode, channel: number): InspectedCanvas | null => { const figures = row.querySelectorAll('.track-row-figure'); return canvasIn(figures.length ? figures[channel] ?? null : row); };
+
+/**
+ * `of`: the channel a recording stands for (its first row's in the table: the lane of its track a sheet goes to), and
+ * the column of values the distribution shows.
+ */
+export function createArrangeGeometry(document: Document, tilesNow: () => TilesNow, overlaid: () => boolean = () => false, tableBeside: () => boolean = () => false, of: { channel?(file: string): number; column?(): string } = {}): ArrangeGeometry {
     const view = document.defaultView;
     const find = <T extends Element = HTMLElement>(selector: string): T | null => document.querySelector<T>(selector);
     const wide = (): number => view?.innerWidth ?? 0;
@@ -144,9 +151,8 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
             for (const row of document.querySelectorAll<HTMLElement>('.track-row[data-file-path]')) {
                 const file = row.dataset.filePath ?? '';
                 if (rows.has(file) || !laid(row)) continue;
-                const canvas = canvasIn(row), lane = lanesOf(canvas).find(item => item.image) ?? lanesOf(canvas).at(-1);
-                const own = boxOf(row);
-                const { beside, over } = header();
+                const canvas = trackCanvas(row, of.channel?.(file) ?? 0), lane = lanesOf(canvas).find(item => item.image) ?? lanesOf(canvas).at(-1);
+                const own = boxOf(row), { beside, over } = header();
                 rows.set(file, canvas && lane && lane.frame.width > 2 ? laneBox(canvas, lane)
                     : { left: own.left + beside + TRACK.axis, top: own.top + over + TRACK.wave, width: Math.max(10, own.width - beside - TRACK.axis - TRACK.right), height: TRACK.picture });
             }
@@ -236,13 +242,14 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
     };
 
     /** The arrangements as last read, each with the window it was read in. */
-    const kept = new Map<ArrangeStop, { window: string; geometry: Geometry }>();
+    const kept = new Map<ArrangeStop, { window: string; column: string; geometry: Geometry }>();
+    const columnNow = (): string => of.column?.() ?? '';
     const windowNow = (): string => `${wide()}|${Math.round(bottom())}|${tilesCount}`;
     const count = (rows: readonly SheetRow[]): void => { tilesCount = rows.reduce((most, row) => (row.tile === null ? most : Math.max(most, row.tile + 1)), 0); };
     return {
         read(stop) {
             const geometry = read(stop);
-            if (geometry) kept.set(stop, { window: windowNow(), geometry });
+            if (geometry) kept.set(stop, { window: windowNow(), column: columnNow(), geometry });
             return geometry;
         },
         guess(stop, rows) { count(rows); return guess(stop, rows); },
@@ -251,12 +258,14 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
             const last = kept.get(stop);
             if (last?.window !== windowNow()) return guess(stop, rows);
             const was = last.geometry;
-            // (Other tracks, other groups or another column's numbers since: nothing kept says where they are.)
+            // (Other tracks, other groups or another column since: nothing kept says where they are. Another column's axis is another, also where it holds the new numbers.)
             if (was.stop === 'tracks' && tracksOf(rows).some(row => !was.rows.has(row.file))) return guess(stop, rows);
-            if (was.stop === 'distribution' && rows.some(row => row.number !== null && !was.lanes.some(lane => lane.group === row.group && lane.values[0] <= (row.number as number) && (row.number as number) <= lane.values[1]))) return guess(stop, rows);
+            if (was.stop === 'distribution' && (last.column !== columnNow() || rows.some(row => row.number !== null && !was.lanes.some(lane => lane.group === row.group && lane.values[0] <= (row.number as number) && (row.number as number) <= lane.values[1])))) return guess(stop, rows);
             if (was.stop === 'tracks' || was.stop === 'compare') return { ...was, dock: dock(rows) };
             // (The distribution's pictures are laid anew from the values: another column or another group may be shown now.)
             if (was.stop === 'distribution') { const { pictures: _pictures, ...lanes } = was; return lanes; }
+            // (The table's rows lie in the order they have now, which may be another than when it was read.)
+            if (was.stop === 'table') { const { tops: _tops, ...table } = was; return table; }
             return stop === 'tiles' && last.geometry.stop === 'tiles' ? { ...last.geometry, tiles: tileLayout(last.geometry.tiles.width, tilesCount, tilesNow().size, tilesNow().sections) } : last.geometry;
         },
         top,
