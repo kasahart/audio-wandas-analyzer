@@ -7,7 +7,7 @@ import { createPairExports } from './compare/pairExports';
 import { createRecipeFiles } from './compare/recipeFiles';
 import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
-import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
+import { createRegionPeaks, type PeakTrack } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
 import { bandText, createBandAudio, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
@@ -46,7 +46,6 @@ import { createCursorSpectrumPanel } from './tracks/cursorSpectrumPanel';
 import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
-import { eventsKey, excludedList } from '../../shared/recipe/eventExclusion';
 import { clampHeight, createHeightResize, type HeightKind } from './common/heightResize';
 import { LayoutSettings, SPECTRUM_HEIGHT_MAX, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, TRACK_HEIGHT_MIN, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from './common/layoutSettings';
 import { installRangePopover, linearAxis, openAxisPart } from '../shell/rangePopover';
@@ -98,12 +97,12 @@ import { timeInName, type SheetRow } from './arrange/arrangeLayout';
 import { DEFAULT_TILES, trackHeaderBeside } from './arrange/arrangeGeometry';
 import { createEntryScreen } from './entry/entryRuntime';
 import { trackLevelInput } from './compare/comparePanes';
-import { reportFiles } from './compare/compareReport';
-import { activeSlotReferenced } from '../../shared/recipe/recipeSteps';
+import { createComparedTracks } from './compare/comparedTracks';
+import { createComparisonReport } from './compare/comparisonReport';
 import { type RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
 import { useLightLevelColors } from '../shell/levelColours';
-import { createTrackStageMode, type StageTrack, type TrackStageMode } from './compare/trackStageMode';
+import { createTrackStageMode, type TrackStageMode } from './compare/trackStageMode';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from './common/unaskedLimit';
 import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './entry/roleChip';
 import { createFigureAnswers } from '../answers/figureRequests';
@@ -1608,18 +1607,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     if (state.entry && allSelectableFilePaths.length) {
         entryScreen.open(allSelectableFilePaths, state.rootPath, false, state.folderCsv);
     }
-    /** The fewest channels of the tracks compared (a hidden track is not). */
-    const comparedTracks = () => trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error);
-    const comparedChannels = (): number | undefined => comparedTracks()
-        .reduce<number | undefined>((fewest, record) => Math.min(fewest ?? Infinity, record.result.channelCount), undefined);
-    /** The lowest rate among them: a step's limit (a filter's cutoff) holds for every recording compared. */
-    const comparedRate = (): number | undefined => comparedTracks()
-        .reduce<number | undefined>((lowest, record) => Math.min(lowest ?? Infinity, record.result.sampleRateHz), undefined);
-    /** The highest: a step that runs at one rate only needs every recording at it. */
-    const comparedFastest = (): number | undefined => comparedTracks()
-        .reduce<number | undefined>((highest, record) => Math.max(highest ?? 0, record.result.sampleRateHz), undefined);
+    const compared = createComparedTracks({
+        tracks: trackStore, comparison, entry: entryScreen, color: trackColor, offsets: trackOffsets, peakTrack,
+        askPeak: (of, most) => regionPeaks.peak(of, most),
+    });
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
-    const comparedRecipes = () => entryScreen.recipes({ channels: comparedChannels(), sampleRate: comparedRate(), fastestRate: comparedFastest() });
+    const comparedRecipes = () => entryScreen.recipes({ channels: compared.channels(), sampleRate: compared.rate(), fastestRate: compared.fastest() });
     stageMode = createTrackStageMode({
         document,
         window,
@@ -1660,63 +1653,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (stacked) stacked.style.display = visible ? '' : 'none';
         },
         recipeChanged: recipe => steps.edit(recipe),
-        tracks() {
-            const tracks: StageTrack[] = [];
-            // A file is a line for each slot that holds a row of it (#1027), else one line of its own (its path).
-            const slotted = comparison.slots().filter((key): key is string => !!key);
-            trackStore.displayOrder.forEach(function (trackId) {
-                const record = trackStore.require(trackId);
-                const result = record.result;
-                if (record.runtime.hidden || result.error || !result.filePath) return;
-                const i = record.protocolIndex;
-                // The file's unit and reference as the track was analysed (the channel the step reads), so the level axis
-                // names its reference (C1), never a bare dB for channels calibrated apart.
-                const channels = channelsForResult(result);
-                const filePath = result.filePath;
-                const lines = [...new Set(slotted.filter(key => fileOfKey(key) === filePath))];
-                for (const key of lines.length ? lines : [filePath]) {
-                    const read = entryScreen.stageChannel(key, key);
-                    const input = trackLevelInput(read && channels[read - 1] ? [channels[read - 1]] : channels, undefined, read);
-                    tracks.push({ key, filePath, color: trackColor(i), input });
-                }
-            });
-            return tracks;
-        },
+        tracks: compared.lines,
         // A file chosen is read once its track is in (or failed): the host answers each analysis with it.
         tracksRead: () => selection.readProgress(trackReady),
-        sampleRate: () => comparedRate(),
-        fastestRate: () => comparedFastest(),
+        sampleRate: compared.rate,
+        fastestRate: compared.fastest,
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
         basis: stageBasis(() => undefined, path => state.results.find(result => result.filePath === path && !result.error), path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
-        // What a trigger sees: the compared slots' channels (a channel row, its own) of the shown tracks, over the region.
-        // From every sample of each (the lanes' full data, as their readouts read it), never from the envelopes drawn.
-        peak: region => {
-            const shown = trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error);
-            const compared = comparison.slots().filter((key): key is string => !!key);
-            const of: PeakOf[] = [];
-            for (const record of shown) {
-                const result = record.result;
-                const slots = compared.filter(slot => fileOfKey(slot) === result.filePath);
-                if (compared.length && !slots.length) continue;
-                // (As the comparison draws each line: a row's own channel; none: its channels together.)
-                const read = slots.map(key => entryScreen.stageChannel(key, key)), picked = read.includes(null) ? [] : read.flatMap(ch => (ch ? [ch - 1] : []));
-                // A lane's samples are read on its file's 0..1: the region's seconds over the file's length (a track with a
-                // time offset: the part of the region it has at its place).
-                const length = result.durationSeconds, moved = trackOffsets(), at = moved.get(result.filePath) ?? 0;
-                const own = region && length > 0 ? [(region.start - at) / length, (region.end - at) / length] : [0, 1];
-                const [x0, x1] = region && moved.size ? own.map(norm => Math.max(0, Math.min(1, norm))) : own;
-                if (region && x1 <= x0) continue;
-                const channels = channelsForResult(result).map((_channel, index) => index).filter(index => !picked.length || picked.includes(index));
-                if (!channels.length) continue;
-                // A file changed since it was analysed has no full data to read (peakTrack): its peak is unknown.
-                of.push({ filePath: result.filePath, track: peakTrack(record.protocolIndex), channels, startNorm: x0, endNorm: x1 });
-            }
-            // Nothing on screen waits for the answer: the bar reads it again when a trigger is added, so no redraw is asked.
-            // More recordings than LARGE_BASE (no slots chosen, many tracks shown) are not read unasked.
-            return regionPeaks.peak(of, LARGE_BASE);
-        },
+        peak: compared.peak,
         stepFailed: (step, reason) => entryScreen.stepFailed(step, reason),
-        channels: () => comparedChannels(),
+        channels: compared.channels,
         rerender: () => scheduleRender(),
         hint: text => hintFooter.show(text),
         notify: text => taskStatus(text, 'done'),
@@ -1765,33 +1711,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             this.play?.(line, null, fromStart);
         },
         listenBand: () => listenBand.now(),
-        report(region, shown) {
-            const data = entryScreen.compareData();
-            // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
-            // row read here, none when the figure's exports come (the slots or the chain may be others by then).
-            // The slots as their rows (#1027): two channels of one file are two compared rows, as they are two lines.
-            const slots = [...comparison.slots()];
-            // (Words of the table, a few: the recording's name, memo, channel and base.)
-            const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: entryScreen.reportRow(path, shown.groupBase, shown.compared) }));
-            const words = {
-                slots, region, recipe: comparedRecipes()?.runRecipe ?? data.recipe ?? null, recipeName: STR.stepRecipeName, now: new Date(),
-                columns: [...entryScreen.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? entryScreen.reportRow(path, shown.groupBase, shown.compared), selection: entryScreen.selection(),
-                slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
-                offsets: offsetsCompared(slots, shown.groupBase),
-            };
-            // The figure on show as the figure service wrote it. No number is made here.
-            return figure => {
-                const { folder, files } = reportFiles({ ...words, figure }, STR);
-                saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => STR.reportSaved + saved);
-            };
-        },
+        report: createComparisonReport({
+            strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
+            runRecipe: () => comparedRecipes()?.runRecipe,
+            save: (folder, files) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => STR.reportSaved + saved); },
+        }),
     });
-    /** The recordings of a comparison that stand at a time offset: those of its slots and of the bases they are measured against. */
-    function offsetsCompared(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }> {
-        const lines = slots.flatMap((line, slot) => (line ? [line, ...(slot ? entryScreen.basePaths(line, groupBase) : [])] : []));
-        const moved = trackOffsets();
-        return [...new Set(lines.map(fileOfKey))].flatMap(path => { const seconds = moved.get(path); return seconds ? [{ path, seconds }] : []; });
-    }
     // The lanes' surface takes the shared plot gestures too; they act only in the steps mode.
     const stageSurface = document.getElementById('tracks-wrapper');
     if (stageSurface) stageMode.attach(stageSurface);
