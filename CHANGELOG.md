@@ -90,6 +90,12 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tiles: the line that counts the pictures made follows the tiles as they are drawn. It could stay at "0 of 12", with **Make the rest**, under twelve pictures.
 - Tiles: at some window heights the tiles flickered without end and never showed their pictures.
 - Compare opened with **Enter** on the table takes the keyboard's focus along: **Tab** reaches **One lane per track** and the Δ next, where it took more than 20 presses.
+- Trend: **Update summary** finds the recordings put into the folder since it was opened. It could not be pressed before, and said the summary was up to date, until the folder was opened again.
+- Trend, **Difference from usual**: where there is no recording, or a recording has no level in a band, the picture is grey. In the light theme it was the white of a difference of 0.
+- Trend: **Space** right after a press on a recording in the list of the farthest plays it. It let go of the recording.
+- Calibration: another unit typed starts from its own reference. After a calibration in Pa, a unit of V was offered 0.00002, the reference of Pa, and Enter gave levels 94 dB off.
+- Table: a recording with several channels says of **each channel** whether it is calibrated, in the filter and the table's CSV too. With one channel calibrated, all of them said so.
+- Calibration: what is wrong with a number typed is said in the screen's language, with an example.
 - Trend: a CSV in the folder (the inspector's scores) is no longer counted as a recording to read, and then as one that failed.
 - Table in a narrow window: names that differ only near their end are told apart. The room of the tools not shown goes to the name, and a short name is cut before the part that differs ("f… 11.wav"), not after it ("fan-…" on every row).
 - Table, Trend and Distribution: a row's ▶ and **Play** play the recording from its start (one that was paused goes on). They started at the tracks' cursor, which is not seen there, so a recording could sound for a moment only.

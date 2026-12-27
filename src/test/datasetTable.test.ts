@@ -140,6 +140,13 @@ test('rows are a recording and its channel; CSV attributes and the file\'s own i
     assert.deepEqual(columnValues(rows, 'fs'), [['', 1], ['44100', 2], ['48000', 1]]);
 });
 
+test('a row of a file with several channels says its own channel\'s calibration; before the header is read, the file\'s', () => {
+    const asked: Array<number | undefined> = [];
+    const rows = datasetRows(['/d/a.wav', '/d/b.wav'], '/d', new Map(), new Map([['/d/a.wav', 2]]), (_path, channel) => { asked.push(channel); return { calibrated: channel === 1 }; });
+    assert.deepEqual(asked, [0, 1, undefined], 'Fix: datasetRows asks infoOf for each row\'s channel');
+    assert.deepEqual(rows.map(row => row.info?.calibrated), [false, true, false]);
+});
+
 test('the table\'s CSV writes every row with its file\'s information, the picked CSV\'s columns, its slot, memo and exclusion: no analysis value', () => {
     const rows = datasetRows(['/d/L1/a.wav', '/d/b.wav'], '/d', new Map([['/d/L1/a.wav', { line: 'L1', score: '0.2' }]]), new Map([['/d/b.wav', 2]]),
         path => (path === '/d/b.wav' ? { durationS: 12.5, sampleRate: 44100, calibrated: false, calibration: '未校正' } : undefined));

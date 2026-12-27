@@ -307,7 +307,6 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     observer?.observe(box);
     const fail = (error: unknown): void => {
         say(error instanceof Error ? error.message : String(error));
-        update.disabled = false;
     };
 
     /** Reads what the table holds and what an update would read; `keep` leaves the state line to the caller. */
@@ -320,7 +319,6 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         if (mine !== reading || !open) return;
         // While an update runs the state line is its progress (the view opened again during one).
         if (!keep && !updating) say(planText(strings, plan));
-        update.disabled = plan.new + plan.changed === 0;
         notes.textContent = trendNotes(strings, trend, plan.absent, narrowed);
         const drawn = trendLanes(trend.lines).length > 0;
         empty.hidden = drawn;
@@ -404,7 +402,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             if (last) draw(last.lines, last.images);
         }
         else if (action === 'trend-far-pick' && open) pick(event);
-        else if (action === 'trend-update' && !updating && !update.disabled) {
+        else if (action === 'trend-update' && !updating) {
+            // (Also when nothing was left to read: the folder is listed again, and what was put into it since is read.)
             updating = true;
             starting = true;
             showButtons();
@@ -458,7 +457,6 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 showLegend([]);
                 notes.textContent = '';
                 empty.hidden = true;
-                update.disabled = false;
             }
             if (!updating) reread();
         },

@@ -19,13 +19,13 @@ export function readCost(paths: readonly string[], durationOf: (path: string) =>
     return { seconds, ms: paths.length * PER_FILE_MS + PER_AUDIO_SECOND_MS * seconds };
 }
 
-export interface HeaderInfo { durationS?: number; sampleRate?: number; calibrated?: boolean }
+export interface HeaderInfo { durationS?: number; sampleRate?: number; calibrated?: readonly number[] }
 
 export interface HeaderProbe {
     /** Channels read from the headers, the headers that could not be read (why), and the lengths the headers say. */
     readonly channels: ReadonlyMap<string, number>;
     readonly errors: ReadonlyMap<string, string>;
-    /** Each file's own information: the length and the sample rate its header says, and whether the host has a calibration for it. */
+    /** Each file's own information: the length and the sample rate its header says, and which of its channels (from 0) the host has a calibration for. */
     readonly info: ReadonlyMap<string, HeaderInfo>;
     /** The reading running, as far as it has come. */
     progress(): { done: number; total: number } | null;
@@ -46,8 +46,8 @@ export interface HeaderProbe {
      * of its channels stays that channel meanwhile.
      */
     forget(path: string): void;
-    /** The host says the file's calibration is another now: whether it has one (its header is as it was). */
-    calibrated(path: string, calibrated: boolean): void;
+    /** The host says the file's calibration is another now: which of its channels have one (its header is as it was). */
+    calibrated(path: string, calibrated: readonly number[]): void;
 }
 
 /** `retried`: called once a header that could not be read may be read again (its pause is over): the screen reads it then. */

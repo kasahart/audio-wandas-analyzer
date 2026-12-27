@@ -4,7 +4,7 @@ import {
     calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed, recordingTime, recordingTimeText,
     type BulkChannel, type BulkPlan, type BulkSurvey, type BulkValues,
 } from '../shared/analysis/bulkCalibration';
-import { validateCalibrationValueInput } from '../shared/analysis/calibrationModel';
+import { defaultReferenceOf, validateCalibrationValueInput } from '../shared/analysis/calibrationModel';
 import { fillTemplate, type UiStrings } from '../shared/i18n/strings';
 import { userErrorText } from '../shared/protocol/backendProtocol';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
@@ -95,7 +95,7 @@ async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, survey
         : surveys.some(file => isSurveyed(file) && file.channels[channel.channelIndex]?.label === channel.label && file.channels[channel.channelIndex]?.embedded)
             ? strings.bulkCalPrefillNoneEmbedded
             : strings.bulkCalPrefillNone;
-    const factor = await ui.input({ title, prompt: `${strings.bulkCalFactorPrompt} ${from}`, value: latest ? String(latest.values.factor) : '1', validate: validateCalibrationValueInput });
+    const factor = await ui.input({ title, prompt: `${strings.bulkCalFactorPrompt} ${from}`, value: latest ? String(latest.values.factor) : '1', validate: value => validateCalibrationValueInput(value, strings) });
     if (factor === undefined) return undefined;
     const unit = await ui.input({
         title, prompt: strings.calUnitPrompt, value: latest?.values.unit ?? 'Pa',
@@ -106,8 +106,8 @@ async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, survey
     const reference = await ui.input({
         title,
         prompt: normalizedUnit === 'Pa' ? strings.calReferencePromptPa : fillTemplate(strings.calReferencePrompt, { unit: normalizedUnit }),
-        value: String(latest && latest.values.unit === normalizedUnit ? latest.values.referenceValue : normalizedUnit === 'Pa' ? 2e-5 : 1),
-        validate: validateCalibrationValueInput,
+        value: String(latest && latest.values.unit === normalizedUnit ? latest.values.referenceValue : defaultReferenceOf(normalizedUnit)),
+        validate: value => validateCalibrationValueInput(value, strings),
     });
     if (reference === undefined) return undefined;
     return { factor: Number(factor), unit: normalizedUnit, referenceValue: Number(reference) };

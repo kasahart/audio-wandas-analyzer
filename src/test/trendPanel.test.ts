@@ -103,10 +103,8 @@ test('another folder listed while the view is open is counted and read again, an
     p.toggle();
     assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend', 'status']);
     assert.equal(p.state(), 'Summary is up to date (6 recordings)');
-    assert.equal(p.update.disabled, true);
     // Folder B is listed in the same panel.
     p.trend.refresh(true);
-    assert.equal(p.update.disabled, false, `${FIX}: refresh(true) takes folder A's state off before B's count comes`);
     assert.equal(p.trend.inspect().notes, '');
     assert.deepEqual(await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND }), ['plan', 'trend'], 'folder B is counted and read');
     assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)');
@@ -118,6 +116,18 @@ test('another folder listed while the view is open is counted and read again, an
     p.toggle();
     p.trend.refresh(true);
     assert.deepEqual(await p.answer({}), []);
+    p.trend.dispose();
+});
+
+test('Update summary can be pressed also when nothing was left to read: recordings put into the folder since are found by the press', async () => {
+    const p = panel();
+    p.toggle();
+    await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6 } });
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    assert.equal(p.update.disabled, false, `${FIX}: the button is never greyed by a count that may be old`);
+    p.click('trend-update');
+    assert.deepEqual(await p.answer({ start: { ...RUNNING, total: 1, done: 0 } }), ['start']);
+    assert.equal(p.state(), 'Reading 0 / 1');
     p.trend.dispose();
 });
 
@@ -310,7 +320,7 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     assert.deepEqual(farCells(spread.farthest[0]), ['m_20260306.wav', '20260306 06:00:00', '12.0 dB', '1.25 kHz +12.3 dB'], `${FIX}: farCells`);
     assert.deepEqual(farCells(spread.farthest[1]).slice(2), ['0.4 dB', '31.5 Hz −0.6 dB']);
     // Rule (Taro, #954): the screen says what the usual is.
-    assert.equal(usualText(STR, [image]), 'Usual = for each band, the median of the 6 recordings shown (of those that have the band). Red: louder than usual; blue: quieter.');
+    assert.equal(usualText(STR, [image]), 'Usual = for each band, the median of the 6 recordings shown (of those that have the band). Red: louder than usual; blue: quieter; grey: no recording, or no level in that band.');
     assert.equal(usualText(STR, [{ ...image, spread: { usualOf: 2, farthest: [] } }]), '', 'no differences kept, no usual to say');
     assert.match(usualText(STR, [image, { ...image, channel: 1, spread: { ...spread, usualOf: 4 } }]), /median of the ch1: 6 \/ ch2: 4 recordings/u, `${FIX}: usualText names the channel of each count where they differ`);
     // The switch keeps the zoom: the same images, as their differences, are in the same places.

@@ -14,9 +14,9 @@ test('headers are asked for once per file not read yet; answers of another reque
     assert.deepEqual(probe.progress(), { done: 2, total: 2 });
     assert.equal(probe.channels.get('/a'), 2);
     assert.deepEqual(probe.info.get('/a'), { durationS: 3 });
-    // The host says the file is calibrated now: its information says so, its header as it was.
-    probe.calibrated('/a', true);
-    assert.deepEqual(probe.info.get('/a'), { durationS: 3, calibrated: true });
+    // The host says the file has a calibration for its second channel now: its information says so, its header as it was.
+    probe.calibrated('/a', [1]);
+    assert.deepEqual(probe.info.get('/a'), { durationS: 3, calibrated: [1] });
     assert.equal(probe.errors.get('/b'), 'not audio');
     assert.equal(probe.take({ type: 'entry-probe-done', requestId: 'probe-1' }), 'done');
     assert.equal(probe.progress(), null);

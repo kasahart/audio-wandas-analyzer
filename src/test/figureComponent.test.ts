@@ -359,7 +359,7 @@ test('while a reset is on its way, the previous picture is mapped onto the whole
     answerDraws(page);
     const views: FigureView[] = [];
     figure.on('view', view => { views.push(view); });
-    // The reset (a double click's, or 0) asks for the whole; its picture has not come yet.
+    // The reset (a double click's, or R) asks for the whole; its picture has not come yet.
     figure.show(sceneSpec(), null);
     const seen = figure.inspect();
     assert.equal(seen.waiting, true);

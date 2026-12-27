@@ -2,7 +2,7 @@
  * The comparison's choice 「スペクトログラムを重ねる」: its button in the comparison's row of controls, and under the
  * legend the two spectrograms laid over one another (screens/compareStack.ts) above the comparison's own lines, with a
  * row that says in words what is drawn: which recording is under and which over, the two levels of |Δ| the fading
- * goes between and how many rows stay, as the picture says them.
+ * goes between, as the picture says them.
  *
  * The choice is kept beyond the page and is on until it is turned off. On by itself, it shows the two wherever they can
  * be laid over one another and nothing at all elsewhere: the comparison is its lines, as without it. Pressed, it says

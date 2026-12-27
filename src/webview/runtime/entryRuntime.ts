@@ -676,10 +676,11 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         { id: 'fs', label: strings.entryColRate, numeric: true, title: strings.entryColRateTitle },
         { id: 'calibration', label: strings.entryColCalibration, numeric: false },
     ];
-    /** A file's own information: what its header says, and whether the host has a calibration for it (in the screen's word). */
-    const infoOf = (filePath: string): FileInfo => {
-        const info = headers.info.get(filePath);
-        return { ...info, ...(info?.calibrated !== undefined ? { calibration: info.calibrated ? strings.entryCalibrated : strings.entryUncalibrated } : {}) };
+    /** A row's file information: what the header says, and whether the host has a calibration for the row's channel (any channel, while the header has not said how many there are), in the screen's word. */
+    const infoOf = (filePath: string, channel?: number): FileInfo => {
+        const { calibrated: channels, ...info } = headers.info.get(filePath) ?? {};
+        const calibrated = channels && (channel === undefined ? channels.length > 0 : channels.includes(channel));
+        return { ...info, ...(calibrated !== undefined ? { calibrated, calibration: calibrated ? strings.entryCalibrated : strings.entryUncalibrated } : {}) };
     };
     function groupOptions(): Array<{ id: GroupId; label: string }> {
         const folders = rows.reduce((most, row) => Math.max(most, row.folders.length), 0);
@@ -1759,6 +1760,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const keysHere = (event: Event): boolean => !screen.hidden && (maximized || screen.contains(event.target as Node));
     /** A button, a field or a popover takes its own keys (Enter, Space, digits): the table's keys act on rows only. */
     const ownKeys = (event: Event): boolean => !!(event.target as Element | null)?.closest?.('button, summary, select, input, textarea, [data-entry-pop], [data-step-bar], #entry-range-popover');
+    /** The name of the recording picked in the trend's list has the focus after its press: it stands for the picked row (Space plays it), and Enter lets go of it. */
+    const pickedInTrend = (event: KeyboardEvent): boolean => event.key !== 'Enter' && !!(event.target as Element | null)?.closest?.('[data-trend-far-row] button[aria-pressed="true"]');
     /** The switch's name just pressed has the focus a moment longer, and no use for a digit: a role is the picked row's. */
     const slotOnRuler = (event: KeyboardEvent): boolean => keyAction(ENTRY_KEYS, event.key) === 'slot' && !!(event.target as Element | null)?.closest?.('[data-action="arrange-stop"]');
     // In front of the comparison and the lanes: a key the table is given goes no further, so one that just
@@ -1790,7 +1793,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 actions['entry-row-track'](mark);
                 return true;
             }
-            if ((ownKeys(event) && !slotOnRuler(event)) || event.ctrlKey || event.metaKey || event.altKey) return true;
+            if ((ownKeys(event) && !slotOnRuler(event) && !pickedInTrend(event)) || event.ctrlKey || event.metaKey || event.altKey) return true;
             const action = keyAction(ENTRY_KEYS, event.key);
             const columns = deps.tileColumns?.() ?? null;
             // ← and → are the tile view's: in the table they stay the browser's (its sideways scroll).
