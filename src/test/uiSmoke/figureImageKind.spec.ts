@@ -163,13 +163,15 @@ test('the recordings\' spectrograms are lanes of the one Figure of the new path:
 
     if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'heatmap-lanes.png') });
 
-    // A box zoom: the part is drawn again from its own cells (more of them per second than the whole picture had).
+    // A box zoom (Alt held: a plain drag places the frame, R13): the part is drawn again from its own cells (more of them per second than the whole picture had).
     const from = { x: lane.frame.left + lane.frame.width * 0.25, y: lane.frame.top + lane.frame.height * 0.2 };
     const to = { x: lane.frame.left + lane.frame.width * 0.5, y: lane.frame.top + lane.frame.height * 0.6 };
     await page.mouse.move(box.x + from.x, box.y + from.y);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 4 });
     await page.mouse.up();
+    await page.keyboard.up('Alt');
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.pictureId !== first.pictureId && now.lanes.length === 2 && (now.lanes[0]?.range?.x[1] ?? 9) < 1.2; }, { timeout: 30_000 }).toBe(true);
     const zoomed = (await seen(page)).lanes[0];
     expect(zoomed.range!.x[0]).toBeGreaterThan(0.3);

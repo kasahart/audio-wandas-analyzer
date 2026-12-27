@@ -802,9 +802,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             frame.place(row.filePath, region, band);
             if (sounding !== null) startSound(sounding, byChain, slot);
         };
+        const lasts = (): number => kept.value(of(row))?.durationSeconds ?? 0;
         // In the recording's 0..1, where the drags' rules are (loopDrag.ts).
-        const within = (region: { start: number; end: number }, rule: (part: { start: number; end: number }) => { start: number; end: number } | null): { start: number; end: number } | null => {
-            const seconds = kept.value(of(row))?.durationSeconds ?? 0;
+        const within = (region: { start: number; end: number }, rule: (part: { start: number; end: number }) => { start: number; end: number } | null, seconds = lasts()): { start: number; end: number } | null => {
             const next = seconds > 0 ? rule({ start: region.start / seconds, end: region.end / seconds }) : null;
             return next && { start: next.start * seconds, end: next.end * seconds };
         };
@@ -816,10 +816,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 cursor: () => null,
                 framed(region, band) { const next = within(region, part => loopAfterDrag(part.start, part.end)); if (next) place(next, band); },
                 moved(region, band, part) {
-                    const held = frame.region(row.filePath), seconds = kept.value(of(row))?.durationSeconds ?? 0;
-                    const next = region && within(region, asked => loopAfterGrip(asked, part, held && seconds > 0 ? (held.end - held.start) / seconds : undefined));
-                    // (An edge across alone moves no band.)
-                    place(next, (part.left || part.right) && !part.top && !part.bottom ? null : band);
+                    const across = part.left || part.right, up = part.top || part.bottom, held = frame.region(row.filePath);
+                    // The one region may go on past the end of a shorter recording: a drag there cuts nothing off it.
+                    const seconds = Math.max(lasts(), held?.end ?? 0);
+                    const next = region && within(region, asked => loopAfterGrip(asked, part, held && seconds > 0 ? (held.end - held.start) / seconds : undefined), seconds);
+                    // (An edge across alone moves no band, and one up or down no region.)
+                    place(up && !across ? null : next, across && !up ? null : band);
                 },
                 paint: (layer, size, lanes) => frame.paint(layer, size, lanes),
             },
@@ -1320,9 +1322,20 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (row) deps.say(reason ?? cannotPlay(row));
     };
 
-    /** A recording's length (s): the table's, else its kept picture's; null: not known. */
+    /** Lengths (s) read from the sounds themselves (soundLength), by file. */
+    const soundLengths = new Map<string, number>();
+    /** The length a sound says it has, for a recording whose header and picture have not said it. */
+    const soundLength = (source: string): Promise<number> => new Promise((resolve, reject) => {
+        const probe = document.createElement('audio');
+        const said = (): void => { if (Number.isFinite(probe.duration) && probe.duration > 0) resolve(probe.duration); else reject(new Error(strings.tileLengthUnknown)); };
+        probe.addEventListener('loadedmetadata', said, { once: true });
+        probe.addEventListener('error', () => reject(new Error(strings.tileLengthUnknown)), { once: true });
+        probe.preload = 'metadata';
+        probe.src = source;
+    });
+    /** A recording's length (s): the table's, else its kept picture's, else its sound's; null: not known. */
     const lengthOf = (row: TileRow): number | null => {
-        const own = row.seconds ?? kept.value(of(row))?.durationSeconds;
+        const own = row.seconds ?? kept.value(of(row))?.durationSeconds ?? soundLengths.get(row.filePath);
         return own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
     };
     /** The band a tile is heard through. */
@@ -1423,14 +1436,24 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const band = row ? bandOf(row) : null;
         if (row && band && deps.frame) {
             // Through the frame's band: the stretch is made by the backend, and is what plays, from its start to its end.
-            const turn = soundTurn, seconds = lengthOf(row) ?? 0;
-            const part = (at: number | null | undefined, whole: number): number => (at === null || at === undefined || seconds <= 0 ? whole : Math.max(0, Math.min(1, at / seconds)));
+            const turn = soundTurn, seconds = lengthOf(row);
+            const failed = (error: unknown): void => { if (turn === soundTurn && playingKey === key) cannot(key, error instanceof Error ? error.message : String(error)); };
+            if (span && seconds === null) {
+                // The stretch is asked for as parts of the recording: with its length not known, that is read first
+                // (never the whole recording in place of the stretch).
+                soundLength(source).then(found => {
+                    soundLengths.set(row.filePath, found);
+                    if (turn === soundTurn && playingKey === key) begin(key, source);
+                }, failed);
+                return;
+            }
+            const part = (at: number | null | undefined, whole: number): number => (at === null || at === undefined || seconds === null ? whole : Math.max(0, Math.min(1, at / seconds)));
             deps.frame.clip({ filePath: row.filePath, sourceVersion: undefined, startNorm: part(span?.[0], 0), endNorm: part(span?.[1], 1), band }).then(clip => {
                 if (turn !== soundTurn || playingKey !== key) return;
                 spanStart = null;
                 spanEnd = null;
                 sounds(key, clip.url);
-            }, (error: unknown) => { if (turn === soundTurn && playingKey === key) cannot(key, error instanceof Error ? error.message : String(error)); });
+            }, failed);
             return;
         }
         sounds(key, span ? `${source}#t=${spanText(span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source);
@@ -1677,6 +1700,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             waiting.clear();
             listening.clear();
             sources.clear();
+            soundLengths.clear();
             for (const tile of shown.values()) { tile.lost = false; if (tile.picture === 'lost') tile.picture = null; }
             thumbsLost.clear();
             thumbs.show([], false);

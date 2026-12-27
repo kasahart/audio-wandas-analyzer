@@ -297,6 +297,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (tooLarge) throw new Error(tooLarge);
             const { sourceVersion: _version, ...ask } = request;
             return exclusive(async () => {
+                // (It may have become a track while this waited its turn: the track is what is heard.)
+                if (sources.get(request.filePath)) return super.requestBandAudio(ask, requestId);
                 if (folder.get(request.filePath) !== listed) throw new Error(strings.entrySourceGone);
                 const loaded = await loadPassing(request.filePath, listed);
                 try { return await super.requestBandAudio({ ...ask, filePath: loaded }, requestId); }
