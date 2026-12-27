@@ -7,6 +7,7 @@ import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tiles/tilePanel.ts';
+const LAYOUT_FIX = 'Fix: src/webview/runtime/common/tileLayout.ts';
 /** The room `columns` tiles lie in at the size's least width: the axis, the pictures and the gaps between them. */
 const roomOf = (columns: number, width: number = TILE.width): number => TILE.axis + columns * width + (columns - 1) * TILE.gap;
 
@@ -22,7 +23,7 @@ test('as many tiles lie in a line as fit at their least width, the frequency axi
 });
 
 test('the tiles of a line share its whole width: no empty strip at the right, at any width and size', () => {
-    const hint = `Rule: docs/display-rules.md R10: tiles fill the width of their area; the size chosen says about how many lie across. ${FIX} tileLayout()`;
+    const hint = `Rule: docs/display-rules.md R10: tiles fill the width of their area; the size chosen says about how many lie across. ${LAYOUT_FIX} tileLayout()`;
     for (const choice of Object.values(TILE_SIZES)) {
         for (let width = TILE.axis + choice.width; width <= 3000; width += 7) {
             const { columns, size } = tileLayout(width, 100, choice), used = roomOf(columns, size.width);
@@ -72,7 +73,7 @@ test('a row picked by the keyboard is scrolled to by the least scroll; a row on 
 });
 
 test('by group, each group begins a line of its own under its heading; ↑ ↓ go to the tile above or under as they lie', () => {
-    const hint = `Rule: with rows per group a group's tiles begin a new line under the group's heading. ${FIX} tileLayout()`;
+    const hint = `Rule: with rows per group a group's tiles begin a new line under the group's heading. ${LAYOUT_FIX} tileLayout()`;
     // 4 a line; groups of 5, 2 and 4 tiles.
     const layout = tileLayout(roomOf(4), 11, TILE_SIZES.medium, [{ label: 'a', count: 5 }, { label: 'b', count: 2 }, { label: 'c', count: 4 }]);
     assert.deepEqual(layout.heads.map(head => [head.label, head.top, head.count]), [['a', 0, 5], ['b', TILE.head + 2 * H, 2], ['c', 2 * TILE.head + 3 * H, 4]], hint);
@@ -84,7 +85,7 @@ test('by group, each group begins a line of its own under its heading; ↑ ↓ g
     assert.deepEqual(tileWindow(TILE.head + H, H, 11, layout), { first: 4, last: 5 });
     assert.deepEqual(tileHeads(TILE.head + H, H + TILE.head, layout).map(head => head.label), ['b']);
     // A group's first line is followed with its heading.
-    assert.equal(tileFollow(5, 0, H, layout), TILE.head + 2 * H, `${FIX} tileFollow(): the heading comes with the group's first line`);
+    assert.equal(tileFollow(5, 0, H, layout), TILE.head + 2 * H, `${LAYOUT_FIX} tileFollow(): the heading comes with the group's first line`);
     const beside = 'Rule: ↓ ↑ pick the tile under or above as the tiles lie; under a short line, that line\'s last. Fix: src/webview/runtime/common/tileLayout.ts tileBeside()';
     assert.equal(tileBeside(2, 1, layout), 4, beside);
     assert.equal(tileBeside(4, 1, layout), 5, beside);
