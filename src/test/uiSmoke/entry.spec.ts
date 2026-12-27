@@ -6,6 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
 import { answerProbe, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
 import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
+import { paramWords } from '../../webview/runtime/stepLabels';
 import { pressStepTool } from './stepTools';
 
 const SPECTRUM_VIEW = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] };
@@ -171,6 +172,13 @@ test('the files\' headers split rows by channel; the reading can be stopped', as
     await openEntry(page, scanned!, { language: 'ja', headers: null });
     // The headers are being read: said with a count, and it can be stopped.
     await expect(page.locator('[data-entry-probing]')).toHaveText(STR.dsProbing.replace('{done}', '0').replace('{n}', '100'));
+    // The last row can be scrolled out from under what says so.
+    const clear = await page.locator('.entry-table-wrap').evaluate(wrap => {
+        wrap.scrollTop = wrap.scrollHeight;
+        const rows = wrap.querySelectorAll('tr.entry-row');
+        return document.querySelector('.entry-probe')!.getBoundingClientRect().top - rows[rows.length - 1].getBoundingClientRect().bottom;
+    });
+    expect(clear, 'Rule: nothing covers the last row for good (docs/display-rules.md R10). Fix: comparisonDocument.ts .entry-probe').toBeGreaterThanOrEqual(0);
     await page.locator('[data-action="entry-probe-cancel"]').click();
     expect((await posted(page)).filter(message => message.type === 'entry-probe-cancel').length).toBe(1);
     await expect(page.locator('[data-entry-probing]')).toHaveCount(0);
@@ -626,7 +634,7 @@ test('a step\'s ⚙ offers every value wandas describes: sound_level\'s weightin
     // welch's five values: four shown, average behind "1 more (average)".
     await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-settings"]').click();
     const more = form.locator('details.step-more');
-    await expect(more.locator('summary')).toHaveText(STR.stepMore.replace('{n}', '1').replace('{names}', 'average'));
+    await expect(more.locator('summary')).toHaveText(STR.stepMore.replace('{n}', '1').replace('{names}', paramWords('average', STR)));
     await expect(more.locator('[data-step-param="average"]')).toBeHidden();
     await more.locator('summary').click();
     await more.locator('[data-step-param="average"]').selectOption('median');
@@ -1015,10 +1023,11 @@ test('widened, the name takes the free width and keeps its end in sight; in a na
         expect(base(filePath).endsWith((await tail.textContent())!)).toBe(true);
     }
     await page.locator('[data-entry-table]').evaluate(table => { (table as HTMLElement).style.width = ''; });
-    // At 800 px the table's last column (the calibration) is in sight, not behind the distribution, which sits under the table. The rows keep
+    // At 800 px the table's last column (the calibration) is in sight, not behind the distribution, which sits under the table when it is asked for. The rows keep
     // their cells when the resize draws them again (#781), so the cell is measured once the page has answered the resize.
     await settled(page);
     const value = (await first.locator('.entry-col-info').last().boundingBox())!;
+    await pressInMenu(page.locator('[data-action="entry-dist-beside"]'));
     const side = (await page.locator('.entry-side').boundingBox())!;
     expect(value.x + value.width).toBeLessThanOrEqual(800);
     expect(side.y).toBeGreaterThanOrEqual(value.y + value.height);

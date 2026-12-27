@@ -17,8 +17,15 @@ export interface Help {
     dispose(): void;
 }
 
+/** A row's keys in the page's language: the keys keep their names, the words beside them are `helpKeyWords`'s. */
+export function keyText(row: KeyRow, strings: UiStrings): string {
+    if (row.shortcutKey) return strings[row.shortcutKey];
+    return strings.helpKeyWords.split('\n').map(line => line.split('\t'))
+        .reduce((text, [word, shown]) => text.replace(new RegExp(`\\b${word}\\b`, 'g'), shown), row.shortcut);
+}
+
 function keyRows(rows: readonly KeyRow[], strings: UiStrings): string {
-    return rows.map(row => `<tr><th scope="row">${escapeHtml(row.shortcutKey ? strings[row.shortcutKey] : row.shortcut)}</th><td>${escapeHtml(strings[row.labelKey])}</td></tr>`).join('');
+    return rows.map(row => `<tr><th scope="row">${escapeHtml(keyText(row, strings))}</th><td>${escapeHtml(strings[row.labelKey])}</td></tr>`).join('');
 }
 
 function symbolRows(list: string): string {

@@ -150,9 +150,9 @@ test('the same words in Japanese carry the same numbers', () => {
     stack.act('stage-stack');
     stack.paint(of());
     drawn();
-    assert.equal(note(), '下：fan-01.wav、上：fan-09.wav · |Δ| ≤ 3 dB：薄い灰色 · ≥ 9 dB：元の濃さ、大きいほうの色 · 高さ 3 段のうち 2 段に差あり · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります');
+    assert.equal(note(), '下：fan-01.wav、上：fan-09.wav · |Δ| ≤ 3 dB：薄い灰色 · ≥ 9 dB：元の濃さ、大きいほうの色 · 周波数 3 本のうち 2 本に差あり · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります');
     // On, the button says what a press does then, as Show Δ / Hide Δ beside it.
-    assert.equal(stack.button.textContent, '重ねた絵を隠す', 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/stageStack.ts.');
+    assert.equal(stack.button.textContent, '重ねたスペクトログラムを隠す', 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/stageStack.ts.');
     stack.act('stage-stack');
     stack.paint(of());
     assert.equal(stack.button.textContent, 'スペクトログラムを重ねる');
@@ -275,7 +275,7 @@ test('a narrow window\'s line keeps what changes how the picture is read; the tw
     stack.paint({ ...at, of: { ...at.of, base: { ...at.of.base, short: '0 fan-01.wav' }, compare: { ...at.of.compare, short: '1 fan-09.wav' } } });
     assert.equal(stack.section.dataset.brief, 'false', 'the words of a wait are shown at any width');
     drawn();
-    assert.equal(text('[data-stage-stack-short]'), '差 2/3 段｜上 1 fan-09.wav・下 0 fan-01.wav｜薄くても無音ではない');
+    assert.equal(text('[data-stage-stack-short]'), '差のある周波数 2/3 本｜上 1 fan-09.wav・下 0 fan-01.wav｜薄くても無音ではない');
     assert.match(text('[data-stage-stack-levels]'), /≤ 3 dB.*≥ 9 dB/u);
     assert.equal(stack.section.dataset.brief, 'true');
 });

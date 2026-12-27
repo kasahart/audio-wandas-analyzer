@@ -63,7 +63,7 @@ test('every condition says which arrangements it applies to, and each arrangemen
         const of = (stop: FolderStop): string[] => items.filter(item => (item.dataset.for ?? '').split(' ').includes(stop)).map(item => item.dataset.cond ?? '');
         assert.deepEqual(of('trend'), ['trend-state', 'trend-bands'], `the trend's row is the summary's state with its Update, and the band picture's switch (${language})`);
         assert.deepEqual(of('distribution'), ['count', 'value', 'group', 'base', 'pictures', 'unmatched', 'excluded', 'filters-brief', 'filters']);
-        assert.deepEqual(of('table'), ['value', 'sort', 'group', 'base', 'pictures', 'unmatched', 'excluded', 'filters-brief', 'filters']);
+        assert.deepEqual(of('table'), ['value', 'sort', 'group', 'base', 'dist-beside', 'pictures', 'unmatched', 'excluded', 'filters-brief', 'filters']);
         assert.deepEqual(of('tiles'), ['count', 'value', 'sort', 'group', 'base', 'tile-size', 'tile-ranges', 'tile-groups', 'dist-beside', 'unmatched', 'excluded', 'filters-brief', 'filters']);
     }
 });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
+import { keyText } from '../../webview/runtime/helpOverlay';
 import { HELP_SECTIONS } from '../../webview/runtime/shortcuts';
 import { buildUiSmokeHtml } from './buildHtml';
 import { rowFigure } from './tracksFigures';
@@ -19,7 +20,7 @@ test('keyboard shortcut dialog lists all documented shortcuts', async ({ page })
     for (const section of HELP_SECTIONS) {
         const rows = helpOverlay.locator(`[data-help-section="${section.view}"]`);
         for (const row of section.rows) {
-            await expect(rows.getByText(row.shortcutKey ? STR[row.shortcutKey] : row.shortcut, { exact: true })).toBeVisible();
+            await expect(rows.getByText(keyText(row, STR), { exact: true })).toBeVisible();
         }
     }
 });

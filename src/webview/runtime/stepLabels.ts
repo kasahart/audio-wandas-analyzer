@@ -37,6 +37,11 @@ export function invalidReason(step: RecipeStep, strings: StepBarStrings, steps: 
     }
 }
 
+/** A parameter of wandas in plain words (strings.stepParamNames); its own name where the app has no words for it. */
+export function paramWords(name: string, strings: Pick<StepBarStrings, 'stepParamNames'>): string {
+    return strings.stepParamNames.split('\n').map(line => line.split('\t')).find(([own]) => own === name)?.[1] ?? name;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Recipe params are JSON scalars
 export const formatNumber = (value: unknown): string => (typeof value === 'number' ? String(Math.round(value * 1000) / 1000) : String(value ?? ''));
 

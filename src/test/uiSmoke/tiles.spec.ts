@@ -529,6 +529,20 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await page.locator('body').press('Space');
         expect(await source(), 'Rule: Space stops what sounds, wherever it was started. Fix: trackStageMode.ts (Space), comparisonRuntime.ts stopWhatSounds()').toBe('');
         await expect(page.locator('.track-btn.is-playing')).toHaveCount(0);
+
+        // A tile left sounding stops when its recording goes from the list of names, as it does among the tiles.
+        await page.locator('#arrange-switch [data-stop="tiles"]').click();
+        await page.locator(`.entry-tile[data-key="${order[2]}"] [data-tile-caption]`).click();
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveAttribute('data-key', order[2]);
+        await page.locator('#arrange-switch [data-stop="tracks"]').click();
+        await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'tracks');
+        expect(await source()).not.toBe('');
+        await page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"] .entry-name`).click();
+        expect(await source()).not.toBe('');
+        await page.keyboard.press('Delete');
+        await expect(page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"]`)).toHaveCount(0);
+        expect(await source(), 'Rule: the sound of a recording excluded or filtered out stops. Fix: tilePanel.ts soundKept()').toBe('');
     } finally {
         await tiles.stop();
         await stopFigures();

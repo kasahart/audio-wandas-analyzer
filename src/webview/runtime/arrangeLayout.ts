@@ -46,8 +46,8 @@ export interface SheetRow {
  */
 export interface Place { picture: Box; said: number; wordsFrom: number; shown: number; docked: number }
 
-/** The folder's list docked beside the tracks and the comparison: its panel, and the table or the tiles in it. */
-export interface Dock { frame: Box; list: Extract<Geometry, { stop: 'table' | 'tiles' }> }
+/** The folder's list docked beside the tracks and the comparison: its panel, and the table in it. */
+export interface Dock { frame: Box; list: Extract<Geometry, { stop: 'table' }> }
 
 /** What an arrangement's places are worked out from. `room`: the part of the page its recordings are shown in, from where to where down the page. */
 export type Geometry = { room: { top: number; bottom: number } } & (

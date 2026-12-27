@@ -8,7 +8,7 @@ import { recipeSteps, SLOT_REFERABLE, TIME_SLICE, withParam, type RecipeStep, ty
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { titledHintAttr as hintAttr } from './hintFooter';
 import { removable, stepLimits, type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
-import { channelText, fieldNumber, fromShown, invalidReason } from './stepLabels';
+import { channelText, fieldNumber, fromShown, invalidReason, paramWords } from './stepLabels';
 
 /** The fields a long form shows before its "more" (with every changed one). */
 const FORM_FIELDS = 4;
@@ -62,8 +62,10 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
                         ? `<input type="text" inputmode="decimal" data-step-param="${name}" value="${escapeHtml(String(value))}"${nullable ? ` data-step-nullable placeholder="${escapeHtml(strings.stepAuto)}"` : ''}>`
                     : `<input type="number" data-step-param="${name}" value="${value === null || value === undefined ? '' : escapeHtml(param.kind === 'int' && param.channel ? channelText(value, channels) : fieldNumber(value))}" step="${param.kind === 'int' ? 1 : 'any'}"${param.kind === 'int' && param.channel ? ` min="1"${channels ? ` max="${channels}"` : ''}` : ''}${nullable ? ` data-step-nullable placeholder="${escapeHtml(strings.stepAuto)}"` : ''}>`;
         const bad = step.invalid === param.name;
-        const label = param.kind === 'int' && param.channel ? (param.channel === 'output' ? strings.stepPairOutput : param.channel === 'input' ? strings.stepPairInput : strings.stepTriggerChannel) : param.name;
-        return `<label class="step-field${bad ? ' is-invalid' : ''}${changed(param) ? ' is-changed' : ''}"${bad ? ` ${hintAttr(invalidReason(step, strings))}` : ''}>${escapeHtml(label)} ${input}${param.kind === 'float' && param.unit ? ` ${param.unit}` : ''}</label>`;
+        const label = param.kind === 'int' && param.channel ? (param.channel === 'output' ? strings.stepPairOutput : param.channel === 'input' ? strings.stepPairInput : strings.stepTriggerChannel) : paramWords(param.name, strings);
+        // wandas' own name stays beside the words: it is what the exported Recipe and the code say.
+        const own = label === param.name ? '' : `<code class="step-field-name">${name}</code> `;
+        return `<label class="step-field${bad ? ' is-invalid' : ''}${changed(param) ? ' is-changed' : ''}"${bad ? ` ${hintAttr(invalidReason(step, strings))}` : ''}>${escapeHtml(label)} ${own}${input}${param.kind === 'float' && param.unit ? ` ${param.unit}` : ''}</label>`;
     };
     // A value other than wandas' default (None where wandas has none), for the bold mark and to keep it unfolded.
     const changed = (param: StepParam): boolean => {
@@ -74,7 +76,7 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
     const shown = step.editable.filter((param, index) => index < FORM_FIELDS || changed(param) || step.invalid === param.name);
     const folded = step.editable.filter(param => !shown.includes(param));
     const more = folded.length
-        ? `<details class="step-more"><summary>${escapeHtml(strings.stepMore.replace('{n}', String(folded.length)).replace('{names}', folded.map(param => param.name).join(', ')))}</summary>${folded.map(field).join('')}</details>`
+        ? `<details class="step-more"><summary>${escapeHtml(strings.stepMore.replace('{n}', String(folded.length)).replace('{names}', folded.map(param => paramWords(param.name, strings).replace(/ \[.*\]$/, '')).join(', ')))}</summary>${folded.map(field).join('')}</details>`
         : '';
     const title = `<div class="step-form-title">${escapeHtml(step.name)}</div>`;
     // A step left out for a reason other than one of its values says why at the top.

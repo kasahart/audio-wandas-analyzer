@@ -52,6 +52,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - When a track has played to its end, the cursor goes back to where playback started, not to the very end (#1085).
 - **▶ beside a recording only plays it.** It used to show the recording as a track as well. **☐** beside the name does that, in Table, Tiles and Tracks alike, and **☑** takes it off again.
 - **☐, the role (＋ where there is none), ▶ and the name stand in this order wherever a recording is named**, in sight on every row and tile. In Tracks the × of a track is its ☑ now.
+- **The list of recordings comes first.** The small distribution over the list beside the tracks, and beside the table in a window narrower than 1200 px, is shown when asked for (**Distribution** in the row of conditions, now for the table too). Beside Tracks and Compare the list is always the names, also when you come from Tiles.
+- **The same words for the same thing.** A track's badge says Uncalibrated dBFS, Partly calibrated or Calibrated: Pa, as the table does (it was FS, PARTIAL, CAL: Pa). A step's settings have plain names with their unit, beside wandas' own name (**FFT size [samples]** n_fft). In Japanese the help's keys are in Japanese, and what is a frequency is no longer called a height.
 - Table: **Exclude** stands at the right end of the file's cell, away from the name (#1083).
 - In Japanese the names of three arrangements are new: 「トラック」 is 「並べる」, 「比較解析」 is 「重ねる」 and 「タイル」 is 「図一覧」 (one picture in it is still 「タイル」).
 

@@ -183,12 +183,12 @@ const FS_INPUT = { unit: 'FS', ref: 1, levelReferenceLabel: 'dBFS', calibrationS
 const RAW_INPUT = { unit: '', ref: 1, levelReferenceLabel: 'dB re 1 input unit', calibrationStatus: 'uncalibrated', fullScale: false };
 const SPL_INPUT = { unit: 'Pa', ref: 2e-5, levelReferenceLabel: 'dB SPL re 20 µPa', calibrationStatus: 'calibrated', fullScale: true };
 for (const [source, tableInput, stepInput, standalone, axis, badge, other] of [
-    ['WAV', FS_INPUT, FS_INPUT, false, 'Level, uncalibrated [dBFS]', 'FS', 'Level, uncalibrated [dB re 1 input unit]'],
-    ['CSV', RAW_INPUT, RAW_INPUT, false, 'Level, uncalibrated [dB re 1 input unit]', 'RAW', 'Level, uncalibrated [dBFS]'],
+    ['WAV', FS_INPUT, FS_INPUT, false, 'Level, uncalibrated [dBFS]', 'Uncalibrated dBFS', 'Level, uncalibrated [dB re 1 input unit]'],
+    ['CSV', RAW_INPUT, RAW_INPUT, false, 'Level, uncalibrated [dB re 1 input unit]', 'Uncalibrated', 'Level, uncalibrated [dBFS]'],
     // Opened on its own (or before the folder's rescan): the entry table has no result for it, so its step's scan says.
-    ['CSV opened on its own', RAW_INPUT, RAW_INPUT, true, 'Level, uncalibrated [dB re 1 input unit]', 'RAW', 'Level, uncalibrated [dBFS]'],
+    ['CSV opened on its own', RAW_INPUT, RAW_INPUT, true, 'Level, uncalibrated [dB re 1 input unit]', 'Uncalibrated', 'Level, uncalibrated [dBFS]'],
     // Calibrated on the drawn channel only: the whole file reads uncalibrated in the table, the drawn channel's step scan in Pa.
-    ['WAV calibrated on the drawn channel only', FS_INPUT, SPL_INPUT, false, 'Level [dB SPL re 20 µPa]', 'FS', 'Level, uncalibrated [dBFS]'],
+    ['WAV calibrated on the drawn channel only', FS_INPUT, SPL_INPUT, false, 'Level [dB SPL re 20 µPa]', 'Uncalibrated dBFS', 'Level, uncalibrated [dBFS]'],
 ] as const) {
     const fullScale = tableInput.fullScale;
     test(`a ${source} track names its level axis by wandas' reference for the channel drawn, and its badge by whether its source has a full scale`, async ({ page }) => {
@@ -226,7 +226,7 @@ for (const [source, tableInput, stepInput, standalone, axis, badge, other] of [
         await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
         await page.evaluate(({ filePath, fullScale }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
             filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
-            channels: [{ label: 'L', peakAbsolute: 0.5, fullScale, clipping: fullScale ? 'none' : null, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+            channels: [{ label: 'L', peakAbsolute: 0.5, fullScale, sourceLevelReferenceLabel: fullScale ? 'dBFS' : 'dB re 1 input unit', clipping: fullScale ? 'none' : null, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
         }] } })), { filePath: first, fullScale });
         await expect(page.locator('.track-row')).toHaveCount(1);
         await expect(page.locator('.track-row .calibration-badge')).toHaveText(badge);

@@ -88,6 +88,9 @@ test('beside the tracks the distribution\'s head is one line right under the row
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('1');
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
+    // Beside the tracks it is there for one who asked for it (off and on: a choice, no longer the wide table's own).
+    await page.locator('[data-action="entry-dist-beside"]').uncheck();
+    await page.locator('[data-action="entry-dist-beside"]').check();
     await showView(page, 'tracks');
     await expect(page.locator('#entry-screen')).toHaveClass(/is-dist-strip/);
     await expect(page.locator(DIST_FIGURE)).toBeVisible();

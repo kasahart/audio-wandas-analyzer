@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './canvasAudit';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
-import { MORE_MENU } from './viewSwitch';
+import { MORE_MENU, pressInMenu, showView } from './viewSwitch';
 
 /**
  * The folder screen's row of conditions (runtime/entryConditions.ts): one row of what applies to the arrangement on
@@ -237,4 +237,47 @@ test('in a window as narrow as a side panel no condition is cut or under another
         const name = await page.locator('th[data-column="name"]').evaluate(head => head.getBoundingClientRect().width);
         expect(name, `Rule: the table always says which file a row is (${width} px). Fix: comparisonDocument.ts, the columns of a window 760 px wide or less`).toBeGreaterThan(width >= 420 ? 90 : 40);
     }
+});
+
+test('the recordings come first: the distribution is beside a wide table alone until it is asked for, a narrow window shows 12 rows, and beside the tracks the list is the names also from the tiles (D02, D05)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const rule = 'Rule: the list of recordings comes first (docs/display-rules.md R10). Fix: src/webview/runtime/entryRuntime.ts distributionWith, comparisonRuntime.ts tilesLeft';
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEntry(page, scanned!, { language: 'en' });
+    await withCsv(page);
+    const distribution = page.locator('[data-entry-dist]'), wanted = page.locator('[data-action="entry-dist-beside"]');
+    await expect(distribution, rule).toBeVisible();
+    await expect(wanted).toBeChecked();
+    for (const [width, height] of [[900, 700], [390, 800]]) {
+        await page.setViewportSize({ width, height });
+        await expect(distribution, `${rule} (${width} px)`).toBeHidden();
+        const inView = (): Promise<number> => page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => {
+            const box = rows[0].closest('.entry-table-wrap')!.getBoundingClientRect();
+            return rows.filter(row => { const own = row.getBoundingClientRect(); return own.top >= box.top && own.bottom <= box.bottom + 1; }).length;
+        });
+        await expect.poll(inView, `${rule} (${width} px)`).toBeGreaterThanOrEqual(12);
+    }
+    // Asked for in the narrow window it is there, and stays asked for.
+    await page.setViewportSize({ width: 900, height: 700 });
+    await pressInMenu(wanted);
+    await expect(distribution).toBeVisible();
+    await expect(page.locator('[data-entry-dist-figure] canvas[data-figure]')).toBeVisible();
+    await pressInMenu(wanted);
+    await expect(distribution).toBeHidden();
+    // Off is kept too: a wide window does not bring it back by itself.
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect(distribution).toBeHidden();
+    // From the tiles to the tracks: names at the left; back among the tiles the tiles are there.
+    await goTo(page, 'tiles');
+    await showView(page, 'tracks');
+    await expect(page.locator('[data-entry-tiles]'), rule).toBeHidden();
+    await expect(page.locator('#entry-dock tr.entry-row').first(), rule).toBeVisible();
+    // Back by the list's own bar (a double click makes it fill the window), and by the row at the top.
+    await page.locator('#entry-screen .entry-bar').dispatchEvent('dblclick');
+    await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
+    await expect(page.locator('[data-entry-tiles]'), rule).toBeVisible();
+    await showView(page, 'tracks');
+    await expect(page.locator('[data-entry-tiles]'), rule).toBeHidden();
+    await goTo(page, 'tiles');
+    await expect(page.locator('[data-entry-tiles]')).toBeVisible();
 });

@@ -25,8 +25,8 @@ test('calibrated channels show physical metrics and reference badges', async ({ 
 
     const badges = page.locator('.calibration-badge');
     await expect(badges).toHaveCount(2);
-    await expect(badges.nth(0)).toHaveText('CAL: Pa');
-    await expect(badges.nth(1)).toHaveText('CAL: m/s^2');
+    await expect(badges.nth(0)).toHaveText('Calibrated: Pa');
+    await expect(badges.nth(1)).toHaveText('Calibrated: m/s^2');
 
     await expect(page.locator('#track-row-0 .track-meta')).toContainText('Max 5.00 Pa / 80.0 dB SPL');
 

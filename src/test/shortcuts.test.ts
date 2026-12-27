@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { arrowCursorStep, globalShortcutAction, isTextEntryTag, keydownContextFor, keydownIntent, type KeydownContext } from '../webview/runtime/shortcuts';
+import { getStrings } from '../shared/i18n/strings';
+import { keyText } from '../webview/runtime/helpOverlay';
+import { arrowCursorStep, globalShortcutAction, isTextEntryTag, keydownContextFor, keydownIntent, SHORTCUT_ROWS, type KeydownContext } from '../webview/runtime/shortcuts';
 
 test('globalShortcutAction maps both key variants of each documented shortcut', () => {
     assert.equal(globalShortcutAction('+'), 'zoom-in');
@@ -104,4 +106,10 @@ test('keydownContextFor derives the keyboard context from the focused element an
     });
     assert.equal(keydownContextFor(focused('q', 'input'), null).textEntryFocused, true);
     assert.equal(keydownContextFor(null, { hidden: false }).helpOpen, true);
+});
+
+test('in Japanese the help writes what is done with the mouse and where in Japanese; only the keys keep their names', () => {
+    const KEYS = /\b(?:Space|Esc|Enter|Delete|Shift|Ctrl|Alt|F1|[A-Z])\b/gu;
+    const words = getStrings('ja');
+    assert.deepEqual(SHORTCUT_ROWS.map(row => keyText(row, words)).filter(text => /[A-Za-z]/u.test(text.replace(KEYS, ''))), [], 'Rule: one language in the help. Fix: helpKeyWords in src/shared/i18n/strings.ts');
 });
