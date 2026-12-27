@@ -9,7 +9,7 @@
  * primitive: toFixed, toPrecision, toExponential, toLocaleString) is a value-producing path.
  */
 export const VALUE_HELPERS: readonly string[] = [
-    ...['withMinus', 'frequencyText', 'secondsText', 'amountText', 'tableValueText', 'quefrencyText', 'lagText', 'levelText', 'signedNumberText', 'signedText', 'significant', 'stepText', 'spacingDecimals', 'fieldDecimals', 'exactFieldText'].map(name => `src/webview/shell/numberText.ts:${name}`),
+    ...['withMinus', 'frequencyText', 'secondsText', 'amountText', 'tableValueText', 'quefrencyText', 'lagText', 'offsetText', 'levelText', 'signedNumberText', 'signedText', 'significant', 'stepText', 'spacingDecimals', 'fieldDecimals', 'exactFieldText'].map(name => `src/webview/shell/numberText.ts:${name}`),
     ...['formatMeasurementNumber', 'formatMeasuredLevel', 'formatClockTime', 'formatReportDuration', 'uiNumber'].map(name => `src/shared/utils/format.ts:${name}`),
     ...['niceStep', 'niceTicks', 'niceRange', 'niceRangeOnStep', 'heatmapDbRange', 'widened', 'roundOff'].map(name => `src/shared/utils/ticks.ts:${name}`),
     'src/shared/utils/csv.ts:csvNumber',
@@ -28,7 +28,10 @@ export const VALUE_HELPERS: readonly string[] = [
 
 /** Functions that write a number nobody reads as a value of a chart, each with why. */
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
-    'src/webview/runtime/bandAudio.ts:of': 'the band listened to through, as the person picked it by Alt+drag on the cursor spectrum (edges kept to 10 Hz over 1 kHz): a setting said back in words, no value of a chart',
+    'src/webview/runtime/entryRuntime.ts:writeDistNote': 'how many recordings the distribution has in view, when too many to show as pictures: a count, no measured value',
+    'src/webview/runtime/stageStack.ts:writeMissing': 'the recordings not in the picture laid over one another: their names, and the number of the role one takes (R6)',
+    'src/webview/runtime/arrangeTravel.ts:words': 'the number of a recording\'s role (0–3) on its sheet while it goes from one arrangement to another, beside its name and its value exactly as the table wrote them (EntryTile.value); it computes and formats no value',
+    'src/webview/runtime/bandAudio.ts:of': 'the band listened to through, as the person picked it (an Alt+drag on the cursor spectrum, edges kept to 10 Hz over 1 kHz; or the band of Compare\'s largest Δ, the figure service\'s): a setting said back in words, no value of a chart',
     'src/webview/runtime/comparisonRuntime.ts:round': 'the edges of the band an Alt+drag on the cursor spectrum picks, kept to 10 Hz over 1 kHz and 1 Hz under: a setting the person picks (what wandas filters the played sound through), no value of a chart',
     'src/webview/runtime/comparisonRuntime.ts:spectrumBanded': 'an Alt+drag on the cursor spectrum picks the band every ▶ plays through: a setting, its edges rounded by round; no value of a chart',
     'src/webview/runtime/tilePanel.ts:fill': 'the tiles\' time and frequency range buttons: they write again the ends of the ranges the Figure confirmed for the drawn pictures (inspect().lanes[].range, whose contract is the Figure\'s); no value of their own',
@@ -37,7 +40,13 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/tilePanel.ts:endsStep': 'the step the tiles\' range buttons and colour key write their ends at, finer for a narrow range (R7); a precision, no value',
     'src/webview/runtime/tilePanel.ts:fields': 'the time fit\'s choice writes again into the range field the ends the tiles are now drawn over, exactly (exactFieldText, R9); no value of its own',
     'src/webview/runtime/tilePanel.ts:openRange': 'the tiles\' range field: its numbers are the drawn ends written exactly (exactFieldText, R9), as every Figure\'s range field writes them',
-    'src/webview/runtime/tilePanel.ts:writeSlots': 'the slots\' buttons above the tiles: the number written is the slot\'s (a data-slot attribute naming which button was pressed); no chart value',
+    'src/shared/recipe/eventExclusion.ts:eventsPart': 'the part of a recording events were found in, as a key they are kept by; never shown',
+    'src/webview/runtime/bottomControls.ts:writeStretch': 'the fields of the region and the band under Details: the setting a drag or a typed number made, said back to six figures and a thousandth; no value of a chart',
+    'src/webview/runtime/bottomControls.ts:shownEnd': 'an end of the region or the band as its field under Details says it (writeStretch); no value of a chart',
+    'src/webview/runtime/comparisonRuntime.ts:openRecipe': 'the refusal of a Recipe whose range begins past the recordings\' end: it says where they end; no value of a chart',
+    'src/webview/runtime/comparisonRuntime.ts:stretchTyped': 'the refusal of a typed region or band that begins past the recordings\' end: it says where they end; no value of a chart',
+    'src/webview/runtime/bottomControls.ts:sync': 'the roles\' chips of the bar over the footer: the number written is the role\'s (0–3, the chip\'s own name); no chart value',
+    'src/webview/runtime/tilePanel.ts:stretch': 'how far a tile\'s picture is stretched while its tile has another size than it was drawn at (a CSS scale): a layout number, no value',
     'src/webview/runtime/tilePanel.ts:writeColours': 'the tiles\' shared colour key: it writes again, once for all tiles, the two ends of the colour range the figure service confirmed for the drawn pictures (the Figure\'s inspect().lanes[].image.colour, whose contract is the Figure\'s); it computes no value of its own',
     'src/webview/runtime/trendPanel.ts:showLegend': 'the number of a channel in the trend\'s legend ("ch2") and its data-channel attribute, a label, not a value',
     'src/webview/runtime/browserCapture.ts:open': 'the recording\'s silent gain (0) that keeps its AudioWorklet pulled, an audio graph setting, not shown',
@@ -52,7 +61,6 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/comparisonRuntime.ts:startComparisonRuntime': 'the page\'s layout markup (buildLayout): toolbar states and counts of the files listed, not a chart\'s value',
     'src/webview/runtime/comparisonRuntime.ts:syncRoleChips': 'a track\'s role chip (base, compare 1–3): which slot it is, not a value',
     'src/webview/runtime/roleChip.ts:attachRoleChips': 'the role chip\'s menu of slots (compare 1–3), not a value',
-    'src/webview/runtime/comparisonRuntime.ts:syncSelectionSummary': 'how many of the files listed are shown (3/10) on the folded side panel, a count of files, not a chart\'s value',
     'src/webview/runtime/entryRuntime.ts:syncColumns': 'the table\'s column count for the layout (data-cols), not shown',
     'src/webview/runtime/offsetInlineEditor.ts:openOffsetEditor': 'the offset field\'s starting text, the user\'s own setting in milliseconds',
     'src/webview/runtime/separatorKeys.ts:syncHandle': 'a splitter\'s aria-valuenow / min / max in pixels, for assistive technology: a layout position, not a value',
@@ -79,9 +87,8 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/stepForm.ts:checkStepForm': 'a step form\'s check of the parameters typed, the user\'s own setting',
     'src/webview/runtime/stepForm.ts:regionFormDraft': 'a region step\'s edges as typed, the user\'s own setting',
     'src/webview/runtime/stepForm.ts:stepFormHtml': 'a step form\'s fields, the user\'s own setting',
-    'src/webview/runtime/stepLabels.ts:bandRange': 'a step chip\'s band, the user\'s own setting',
     'src/webview/runtime/stepLabels.ts:formatNumber': 'a step chip\'s parameter, the user\'s own setting',
-    'src/webview/runtime/stepLabels.ts:hzLabel': 'a step\'s frequency parameter, the user\'s own setting',
+    'src/webview/runtime/stepLabels.ts:hzLabel': 'the sample rate a step needs and the one it has, in why it cannot run',
     'src/webview/runtime/stepLabels.ts:hzText': 'a step\'s frequency parameter, the user\'s own setting',
     'src/webview/runtime/stepLabels.ts:invalidReason': 'why a step\'s parameter is refused, with the limit it is held to',
     'src/webview/runtime/stepMenu.ts:item': 'a step menu item\'s parameter, the user\'s own setting',

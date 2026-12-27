@@ -4,7 +4,9 @@ import * as path from 'node:path';
 import { runTests } from '@vscode/test-electron';
 import {
     DEVCONTAINER_EXTENSION_HOST_ENV_KEYS,
+    LOCALE_ENV,
     LOCALE_LAUNCH_ARGS,
+    displayLaunchArgs,
     downloadVSCodeForE2E,
     resolveNlsMessagesFile,
     withFilteredStderr,
@@ -52,10 +54,12 @@ async function main(): Promise<void> {
                 '--disable-telemetry',
                 '--disable-updates',
                 ...LOCALE_LAUNCH_ARGS,
+                ...displayLaunchArgs(),
                 '--user-data-dir', userDataDir,
             ],
             extensionTestsEnv: {
                 AUDIO_WANDAS_E2E: '1',
+                ...LOCALE_ENV,
                 ...(nlsConfig ? { VSCODE_NLS_CONFIG: nlsConfig } : {}),
             },
         }));

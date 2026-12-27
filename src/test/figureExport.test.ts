@@ -119,7 +119,7 @@ const ZOOM = {};
 function paintOf(colours: Record<string, string>): OverlayPaint {
     return {
         keyOf: filePath => ({ key: filePath, state: 'usable', version: 'v1' }),
-        name: filePath => `name of ${filePath}`,
+        beside: (filePath: string) => filePath, name: filePath => `name of ${filePath}`,
         baseName: () => 'the base',
         style: (filePath, kind) => ({ colour: filePath ? colours[filePath] ?? '#000000' : kind === 'base' ? '#9aa0a6' : '#555555', width: 1.5 }),
         legend: () => 0,

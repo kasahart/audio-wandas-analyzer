@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+// Views are switched through the UI tests' one helper (src/test/uiSmoke/viewSwitch.ts, compiled by build:browser).
+const { showView } = require(path.join(__dirname, '..', 'dist/test/uiSmoke/viewSwitch.js'));
 
 /**
  * Runs the Python the tests use, found as the extension finds it (dist/test/helpers/python.js, compiled by
@@ -88,7 +90,7 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         await page.locator('[data-action="set-pair-reference"]').first().click();
         assert.equal(await page.locator('#pair-spectrum-wrap').isVisible(),false);
         console.log('Pair view: H1/γ² for',pair.responses.length,'responses against the first lane,',pair.responses[0].averages,'averages.');
-        await page.locator('[data-action="content-waveform"]').click();
+        await showView(page, 'tracks');
         // One track plays at a time, so a track has no mute of its own.
         assert.equal(await page.locator('[data-action="toggle-mute"]').count(),0);
         // The offset is in the lane's time offset menu.
@@ -96,10 +98,10 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         await page.locator('[data-action="offset-up"]').first().click();
         assert.match(await page.locator('#offset-val-0').innerText(),/0\.010/);
         const box = await rowBox(page);assert.ok(box);
-        // Alt+drag sets the loop (a plain drag is the box zoom).
-        await page.mouse.move(box.x+box.width*.21,box.y+box.height*.5);await page.keyboard.down('Alt');await page.mouse.down();
-        await page.mouse.move(box.x+box.width*.63,box.y+box.height*.5,{steps:5});await page.mouse.up();await page.keyboard.up('Alt');
-        await page.locator('#tb-export-menu > summary').click();
+        // A plain drag on a track sets the loop (Alt+drag is the box zoom there).
+        await page.mouse.move(box.x+box.width*.21,box.y+box.height*.5);await page.mouse.down();
+        await page.mouse.move(box.x+box.width*.63,box.y+box.height*.5,{steps:5});await page.mouse.up();
+        await page.locator('#tb-more-menu > summary').click();
         const [download] = await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-wav"]').click()]);
         assert.equal(download.suggestedFilename(),'selected-regions.zip');
         const selection = await page.evaluate(()=>window.__multiOut.filter(m=>m.type==='export-wav-loop').at(-1));
@@ -212,7 +214,7 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
             assert.equal(await japanese.evaluate(()=>window.__APP_STRINGS__.btnExportReport),'レポート');
             await japanese.locator('input[data-action="browser-open-wav"]').setInputFiles({name:'測定.wav',mimeType:'audio/wav',buffer:bytes});
             await japanese.locator('span[role="status"]').filter({hasText:'波形の準備完了'}).waitFor({timeout:120000});
-            await japanese.locator('#tb-export-menu > summary').click();
+            await japanese.locator('#tb-more-menu > summary').click();
             await japanese.locator('[data-action="export-report"]').click();
             assert.match(await japanese.locator('[data-web-choice]').getAttribute('aria-label'),/レポート形式を選択/);
             const [report] = await Promise.all([japanese.waitForEvent('download'),japanese.locator('[data-web-choice] button').first().click()]);

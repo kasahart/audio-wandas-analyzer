@@ -115,4 +115,9 @@ test('a folder opened with the CSV it brings carries that CSV in its page state,
     assert.match(panel.webview.html, /"folderCsv":\{"name":"scores\.csv","text":"filename,score\\nfan-01\.wav,0\.12\\n"\}/);
     ComparisonPanel.showDirectorySelection(extensionUri as never, '/audio', ['/audio/a.wav'], [], [], undefined as never, panel as never);
     assert.doesNotMatch(panel.webview.html, /"folderCsv":/);
+    // The settings kept beyond the panel are in the page state of a folder and of recordings alike.
+    ComparisonPanel.showDirectorySelection(extensionUri as never, '/audio', ['/audio/a.wav'], [], [], undefined as never, panel as never, undefined, undefined, { touchPlays: false });
+    assert.match(panel.webview.html, /"viewSettings":\{"touchPlays":false\}/);
+    ComparisonPanel.show(extensionUri as never, [], panel as never, undefined, { touchPlays: false });
+    assert.match(panel.webview.html, /"viewSettings":\{"touchPlays":false\}/);
 });

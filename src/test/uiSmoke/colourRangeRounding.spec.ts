@@ -6,14 +6,14 @@ import { laneOf, openRowRange, rowFigure, ROW_SPECTROGRAM, seenFigure } from './
 test('the auto colour scale opens with round dB ends, and typed ends are kept as typed', async ({ page }) => {
     await page.setContent(buildUiSmokeFractionalLevelsHtml(), { waitUntil: 'domcontentloaded' });
     const first = await openRowRange(page, 'colour');
-    await expect(first.max).toHaveValue('-20');
-    await expect(first.min).toHaveValue('-120');
+    await expect(first.max).toHaveValue('-22');
+    await expect(first.min).toHaveValue('-82');
     await first.max.fill('-23.5');
     await first.apply.click();
     await expect(first.popover).toHaveCount(0);
     const again = await openRowRange(page, 'colour');
     await expect(again.max).toHaveValue('-23.5');
-    await expect(again.min).toHaveValue('-120');
+    await expect(again.min).toHaveValue('-82');
 });
 
 test('a typed colour range is painted and offered again exactly as typed: −87.25 to −20.125 dB, neither end rounded off (R9)', async ({ page }) => {

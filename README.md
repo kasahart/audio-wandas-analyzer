@@ -6,35 +6,38 @@
 
 **[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Getting started** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
-![The Inspection sample's twelve fans as spectrogram tiles on one color scale, where fan-09's ticks and fan-04's whine stand out; Compare then overlays fan-09 (top score in the CSV) on the normal fan-01, and a box drag zooms in on the extra bump near 3.5 kHz](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
+![The Inspection sample's twelve fans as spectrogram tiles on one color scale, where fan-09's ticks and fan-04's whine stand out; a click on fan-09's tile plays it; the row of buttons at the top goes to Compare, which overlays fan-09 (top score in the CSV) on the normal fan-01; Overlay spectrograms keeps the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
 *The demo uses the bundled synthetic samples; the anomaly scores come from a CSV, as they would from your own inspection system. The samples come in sets by what you want to do: getting started (a normal fan and a whining one), inspection (twelve fans with a CSV of anomaly scores; four have a fault: a whine, an imbalance, ticks, a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
 ## How it works
 
 1. **Open** files or a whole folder. Every file is listed in a table; tick ☐ to show it as a track.
-2. **Listen and look.** Each track shows its waveform over its spectrogram on one timeline, with the spectrum at the cursor below. Play, loop and nudge tracks to line them up.
-3. **Compare.** Pick a base and up to three recordings to compare (keys `0`–`3`). Their results are drawn over each other, one color per role: blue for the base; yellow, purple and magenta for the others.
-4. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation anywhere in it; click a step to see its result for every recording.
-5. **Take it with you.** Export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
+2. **Change the arrangement.** The row of buttons at the top right goes between the arrangements of the same recordings: **Trend, Distribution, Table, Tiles, Tracks, Compare** (keys `[` and `]`).
+3. **Listen and look.** In Tracks each recording shows its waveform over its spectrogram on one timeline, with the spectrum at the cursor below. Click a track to play it from there. Drag on it to place a **frame**: its width is the loop, its height on the spectrogram is the band you hear; click inside it to play it.
+4. **Compare.** Pick a base and up to three recordings to compare (keys `0`–`3`). Their results are drawn over each other, one color per role: blue for the base; yellow, purple and magenta for the others. On a spectrum, the two spectrograms are laid over each other above the lines, with the frequencies whose average levels hardly differ drawn faint.
+5. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation at the end, and a step's **…** adds one right after it; click a step to see its result for every recording.
+6. **Take it with you.** From the **…** at the right end of the row above the figures, export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
-**Tracks:** look at any moment's spectrum and check a peak's harmonics.
+The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0–3, and **Touch plays**, which turns off the sound of a click. To zoom, use Ctrl+wheel, **+ −**, Alt+drag, or **Box zoom** and one drag; on the spectra and in Compare a plain drag zooms.
 
-![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking a time shows that moment's spectrum below; clicking the 500 Hz peak draws lines at 1× to 10× that line up with the orders](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
+**Tracks:** check a peak's harmonics, play from any moment, and listen to one part of the picture.
+
+![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking the 500 Hz peak of the spectrum below draws lines at 1× to 10× that line up with the orders; clicking a time plays from there; a dragged frame loops its width and plays only the band of its height](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
 
 **Step bar:** run the same analysis on every recording and compare each step's result.
 
-![Step bar: Input → HPF 20 Hz → Average spectrum; + inserts A-weighting, whose step shows the weighted waveforms of every recording, and the average spectrum after it is recomputed](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
+![Step bar: Input → HPF 20 Hz → Average spectrum; the … of HPF 20 Hz adds A-weighting after it, whose step shows the weighted waveforms of every recording, and the average spectrum after it is recomputed](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
 ## Also in the box
 
-- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (anomaly scores, conditions…) to narrow down the candidates. Nothing is analyzed until you pick the recordings to compare.
+- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (anomaly scores, conditions…) to narrow down the candidates; **Distribution** shows how a column's values spread by group, each recording as a small picture at its value, and Alt+drag on it picks a range. Nothing is analyzed until you pick the recordings to compare.
 - **Reference track:** transfer function and coherence from one track to the others.
 - **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
-- **Listen to one band:** Alt+drag across the spectrum at the cursor, and ▶ plays only that frequency band (made by wandas).
-- **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
-- **Tiles:** **Table | Tiles** shows the listed recordings as small spectrograms on one color range, to spot the odd one by eye and listen to it.
-- **Trend** (VS Code): a folder of recordings named by date and time, such as one machine recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
+- **Listen to one band:** the frame's height, or Alt+drag across the spectrum at the cursor, picks the only frequency band ▶ plays (made by wandas).
+- **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** (in the table's **…**) enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
+- **Tiles:** **Tiles** at the top shows the listed recordings as small spectrograms on one color range, to spot the odd one by eye; click a tile to play it.
+- **Trend** at the top (VS Code): a folder of recordings named by date and time, such as one machine recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
 - **Bundled recipes**, including loudness and roughness.
 - **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).

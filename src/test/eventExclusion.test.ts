@@ -5,7 +5,7 @@ import test from 'node:test';
 import { recipeChain, STEP_PARAMS, TIME_SLICE, TRIGGER, withBypass, withoutBypassed, withoutSteps, withParam, withStep } from '../shared/recipe/recipeSteps';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { dropNode, EXCLUDED_KEY, eventCondition, eventsKey, excludedOf, exclusionsLapse, withDroppedEvents, withEventExcluded } from '../shared/recipe/eventExclusion';
+import { dropNode, EXCLUDED_KEY, eventCondition, eventsInRegion, eventsKey, eventsPart, excludedList, excludedOf, exclusionsLapse, leftOutElsewhere, withDroppedEvents, withEventExcluded } from '../shared/recipe/eventExclusion';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 // highpass → time_slice → trigger → average: the chain the step bar builds with ＋.
@@ -51,6 +51,32 @@ test('the steps after a trigger run without its events left out: wandas.segments
     const changed = withEventExcluded(later, eventsKey(triggers[0], '/data/b.wav', null), 2, true);
     assert.deepEqual(excludedOf(changed, eventsKey(triggers[1], '/data/a.wav', null)), []);
     assert.deepEqual(excludedOf(changed, eventsKey(triggers[0], '/data/b.wav', null)), [2]);
+});
+
+test('an event left out is left out in the part of the recording it was found in, and in no other: its number names another event there', () => {
+    const FIX = 'Fix: eventsPart, eventsKey and leftOutElsewhere in src/shared/recipe/eventExclusion.ts';
+    const region = { start: 0.5, end: 2.8 }, recording = { offset: 0, seconds: 4 };
+    const held = (cuts: Array<{ start: number; end: number }>, at = recording): string => eventsKey(trigger, '/data/a#1@b.wav', 2, eventsPart(at, cuts));
+    const out = withEventExcluded(chain, held([region]), 0, true);
+    assert.deepEqual(excludedOf(out, held([region])), [0], FIX);
+    // Compared with a recording that begins at 1 s, the region is cut there: its event 0 is another one. Back again, it is out.
+    const cut = held([{ start: 1, end: 2.8 }]);
+    assert.deepEqual(excludedOf(out, cut), [], FIX);
+    assert.equal(leftOutElsewhere(out, cut), true, FIX);
+    assert.equal(leftOutElsewhere(out, held([region])), false, FIX);
+    // Moved in time with its region, the recording has the same part; moved alone, another.
+    assert.equal(held([{ start: 1.5, end: 3.8 }], { offset: 1, seconds: 4 }), held([region]), FIX);
+    assert.notEqual(held([region], { offset: 1, seconds: 4 }), held([region]), FIX);
+    // Paired with one that ends sooner, only what both have; the whole recording needs no part.
+    assert.equal(held([region, { start: 0, end: 2 }]), held([{ start: 0.5, end: 2 }]), FIX);
+    assert.equal(held([]), eventsKey(trigger, '/data/a#1@b.wav', 2), FIX);
+    assert.equal(held([{ start: -1, end: 9 }]), held([]), FIX);
+    // A report's list reads the key back.
+    assert.deepEqual(excludedList(out), [{ trigger, path: '/data/a#1@b.wav', channel: 2, part: '0.50000-2.80000', ids: [0] }], FIX);
+    // A trigger before the slice finds its events in the whole recording.
+    assert.equal(eventsInRegion(chain, trigger), true);
+    const first = withStep(withoutSteps(entry, ['node-2']), 'node-0', catalogOperation(TRIGGER)!);
+    assert.equal(eventsInRegion(first.recipe, first.id), false);
 });
 
 test('another trigger level, another step before it, another region or the region bypassed brings the events left out back; a step after it does not', () => {

@@ -202,11 +202,15 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
     /**
      * The page moves down by the bar's height while it is open, so the bar (and the strip under it, at most half the
      * window) never covers the toolbar or the table; the page's own padding comes back when it closes.
+     * The maximized table, which is laid out by the window, starts so much lower too (--recording-bar-height).
      */
     const pageStyle: CSSStyleDeclaration | undefined = document.body.style;
     const pagePadding = pageStyle?.paddingTop ?? '';
     const fitPage = (): void => {
-        if (pageStyle) pageStyle.paddingTop = parts.bar.style.display === 'none' ? pagePadding : `${parts.bar.offsetHeight}px`;
+        if (!pageStyle) return;
+        const shown = parts.bar.style.display !== 'none';
+        pageStyle.paddingTop = shown ? `${parts.bar.offsetHeight}px` : pagePadding;
+        pageStyle.setProperty('--recording-bar-height', shown ? `${parts.bar.offsetHeight}px` : '0px');
     };
     const Observer = document.defaultView?.ResizeObserver;
     if (Observer) new Observer(fitPage).observe(parts.bar);

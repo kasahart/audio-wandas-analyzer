@@ -38,9 +38,12 @@ export function trackTimeFromGlobalNorm(mapping: TrackTimeMapping, norm: number)
 /** Starting this close to the end of a track restarts it from the top instead. */
 export const END_RESTART_MARGIN_SECONDS = 0.05;
 
+/** (Of a recording of a few hundredths of a second, a tenth: most of it can still be started from.) */
+export const endMargin = (durationSeconds: number): number => Math.min(END_RESTART_MARGIN_SECONDS, durationSeconds / 10);
+
 export function playbackStartTime(mapping: TrackTimeMapping | null, startNorm: number, durationSeconds: number): number {
     const startTime = mapping ? trackTimeFromGlobalNorm(mapping, startNorm) : 0;
-    if (durationSeconds > 0 && startTime >= Math.max(0, durationSeconds - END_RESTART_MARGIN_SECONDS)) {
+    if (durationSeconds > 0 && startTime >= durationSeconds - endMargin(durationSeconds)) {
         return 0;
     }
     return startTime;

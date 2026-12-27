@@ -15,6 +15,8 @@ export type SupportedLocale = 'en' | 'ja';
 
 export interface UiStrings {
     browserEmptyPrompt: string;
+    /** The empty view's button: opens the host's file picker. */
+    emptyAdd: string;
     browserAbout: string;
     browserAboutPrivacy: string;
     browserAboutFileLimits: string;
@@ -113,10 +115,9 @@ export interface UiStrings {
     btnOpenFolder: string;
     selectionNoSupported: string;
     spectrumSectionTitle: string;
-    toolbarTrackLabel: string;
-    btnWaveform: string;
     btnStage: string;
     stageLayoutSide: string;
+    stageViewMenu: string;
     /** A role chip's hint, its menu's "none", and the comparison's headline while nothing is compared. */
     roleChipHint: string;
     roleNone: string;
@@ -124,7 +125,6 @@ export interface UiStrings {
     roleChoose: string;
     stageChooseRoles: string;
     stageLayoutOverlay: string;
-    hintContentStage: string;
     btnSpectrogramSettingsTitle: string;
     btnSpectrumSettingsTitle: string;
     toolbarZoomLabel: string;
@@ -134,7 +134,9 @@ export interface UiStrings {
     heightSpectrumLabel: string;
     btnOpenRecipe: string;
     recipeOpened: string;
+    recipeOpenedRegion: string;
     recipeOpenNotRecipe: string;
+    recipeOpenRegions: string;
     recipeOpenInputs: string;
     recipeOpenNotChain: string;
     recipeOpenPair: string;
@@ -149,9 +151,6 @@ export interface UiStrings {
     offsetEditAriaLabel: string;
     analysisFailed: string;
     cursorHelpKeys: string;
-    tooltipLoopResize: string;
-    tooltipLoopClear: string;
-    tooltipLoopOrShift: string;
     canvasOutOfRange: string;
     spectrumNoData: string;
     spectrumAnalysisWindow: string;
@@ -192,6 +191,19 @@ export interface UiStrings {
     helpRowQuestion: string;
     helpRowPlotStep: string;
     helpRowPlotZoom: string;
+    helpRowArrange: string;
+    arrangeLabel: string;
+    arrangeDistribution: string;
+    hintArrangeDistribution: string;
+    arrangeTracks: string;
+    arrangeCompare: string;
+    hintArrangeTrend: string;
+    hintArrangeTable: string;
+    hintArrangeTiles: string;
+    hintArrangeTracks: string;
+    hintArrangeCompare: string;
+    arrangeNeedsFolder: string;
+    arrangeNothingToCompare: string;
     helpRowEsc: string;
     entryColFile: string;
     entryColCondition: string;
@@ -219,11 +231,11 @@ export interface UiStrings {
     reportCsv: string;
     reportRegionStart: string;
     reportRegionEnd: string;
+    reportOffset: string;
     reportDefinitions: string;
     reportFigure: string;
     reportGroupFiles: string;
     reportSaved: string;
-    reportReady: string;
     stepRegion: string;
     stepAll: string;
     stepMetrics: string;
@@ -256,6 +268,7 @@ export interface UiStrings {
     stepMenuTitle: string;
     stepMenuFilter: string;
     stepOffFrame: string;
+    stepOffMetric: string;
     stepOffRequired: string;
     stepOffRefuses: string;
     stepOffUnavailable: string;
@@ -308,10 +321,16 @@ export interface UiStrings {
     stepPairOutput: string;
     stepPairInput: string;
     stepTrigger: string;
+    stepLoudness: string;
+    stepRoughness: string;
+    stepRoughnessBands: string;
+    stepSharpness: string;
     stepTriggerChannel: string;
     stepRemove: string;
     stepNeedFrame: string;
+    stepNeedSound: string;
     stepFailedOn: string;
+    stepNeedOverlap: string;
     stepAfterBroken: string;
     stepOctaveBroken: string;
     entryChainBroken: string;
@@ -334,6 +353,23 @@ export interface UiStrings {
     dsBand: string;
     dsNotComputed: string;
     dsRows: string;
+    condsLabel: string;
+    condSort: string;
+    condTileSize: string;
+    condCount: string;
+    condCountOf: string;
+    condFilters: string;
+    condDistribution: string;
+    hintCondDistribution: string;
+    condPictures: string;
+    hintCondPictures: string;
+    hintCondPicturesNoRoom: string;
+    hintCondPicturesDist: string;
+    thumbHead: string;
+    hintThumbHead: string;
+    entryMore: string;
+    hintEntryMore: string;
+    entryMoreData: string;
     dsPickCsv: string;
     dsCsvSource: string;
     hintPickCsv: string;
@@ -365,6 +401,10 @@ export interface UiStrings {
     dsCsvRow: string;
     dsReason: string;
     dsComputing: string;
+    /** On a plot whose picture is waited for: how many of the recordings ({n}) are still analysed ({left}); all in, being drawn; over the picture of the conditions before ({doing}). */
+    figureAnalysing: string;
+    figureDrawing: string;
+    figureBefore: string;
     dsUncomputed: string;
     dsRowSlot: string;
     dsSlotCompare: string;
@@ -416,8 +456,19 @@ export interface UiStrings {
     dsDistCountAxis: string;
     dsDistCsvAxis: string;
     dsDistDrag: string;
+    /** The distribution alone: each recording is a picture at its value. */
+    dsDistPictures: string;
+    /** The distribution alone: too many recordings in view for pictures ({n}). */
+    /** Over the dots of a distribution of few recordings: what a dot is and does. */
+    dsDistDots: string;
+    dsDistMany: string;
+    dsDistNoteJoin: string;
     dsDistNotComputed: string;
     dsDistEmpty: string;
+    /** The conditions leave no recording of the folder, and the button that takes them all off. */
+    dsNoneLeft: string;
+    dsFiltersClear: string;
+    hintFiltersClear: string;
     dsDistGroups: string;
     /** Rows whose level is of another reference than the value axis's: left off it. */
     dsDistApart: string;
@@ -453,6 +504,14 @@ export interface UiStrings {
     stageLeftFailed: string;
     /** The comparison panel when no recording could be computed for the step (each failed for good). */
     stageNothingComputed: string;
+    stageNothingComputedWhy: string;
+    stageRegionEnd: string;
+    stageTooShort: string;
+    stageRegionOutside: string;
+    stageNoOverlap: string;
+    hintStageOffset: string;
+    stageOffsetCount: string;
+    stageOrder: string;
     /** The comparison and the tracks while the files chosen are still being read as tracks ({done} of {n} in). */
     tracksReading: string;
     dsBaseMissing: string;
@@ -485,7 +544,6 @@ export interface UiStrings {
     hintExportNotes: string;
     dsDistLabel: string;
     dsDistBack: string;
-    dsDistBackHint: string;
     dsDistPicked: string;
     dsComputeRest: string;
     dsLegendBaseMedian: string;
@@ -498,6 +556,16 @@ export interface UiStrings {
     stepUndone: string;
     stepRedone: string;
     stepBypass: string;
+    stepBypassStart: string;
+    stepBypassEnd: string;
+    stepEarlier: string;
+    stepEarlierHint: string;
+    stepLater: string;
+    stepLaterHint: string;
+    stepInsertAfter: string;
+    stepList: string;
+    stepListHint: string;
+    stepPresetBrief: string;
     stepBypassOff: string;
     stepBypassed: string;
     stepUnbypassed: string;
@@ -578,6 +646,41 @@ export interface UiStrings {
     stageEventsUsed: string;
     stageEventsNoAnswer: string;
     stageMaxDelta: string;
+    /** After the headline, the frequency band its point stands in ({band}: its ends): what a press on the headline plays through. */
+    stageMaxDeltaBand: string;
+    /** The headline's button: what a press does, and why there is none to press where the Δ is not over frequency. */
+    hintStageDeltaListen: string;
+    hintStageDeltaNoBand: string;
+    stageStackShow: string;
+    stageStackHide: string;
+    hintStageStack: string;
+    stageStackRule: string;
+    /** The same in a narrow window's one line; the two levels are then said under stageStackHow. */
+    stageStackRuleShort: string;
+    stageStackHow: string;
+    stageStackLevels: string;
+    /** Above the picture: the recordings with a line that are not in it ({names}: two at most, then how many more). */
+    stageStackMissing: string;
+    stageStackMore: string;
+    stageStackAnd: string;
+    stageStackWith: string;
+    stageStackChoose: string;
+    stageStackReplace: string;
+    stageStackWaiting: string;
+    stageStackApart: string;
+    stageStackNone: string;
+    stageStackWhyLength: string;
+    stageStackWhyNoOverlap: string;
+    stageStackWhyRate: string;
+    stageStackWhyReference: string;
+    stageStackWhyDelta: string;
+    stageStackWhyGroup: string;
+    stageStackWhyRoles: string;
+    hintStageStackPlot: string;
+    stageStackFaint: string;
+    ariaStageStackCanvas: string;
+    stageStackPngTitle: string;
+    stageStackPngRule: string;
     compareHintPlot: string;
     compareHintAxis: string;
     compareDiffShow: string;
@@ -587,8 +690,6 @@ export interface UiStrings {
     outsideDelta: string;
     outsideOutliers: string;
     stepOutsideHeading: string;
-    stepOpen: string;
-    stepClose: string;
     stepOctave: string;
     stepFrameHint: string;
     axisFrequency: string;
@@ -690,18 +791,78 @@ export interface UiStrings {
     calibrationOverlayIncompatible: string;
     stageTooManyReferences: string;
     loopTimeDisplayTitle: string;
-    btnFollowCursor: string;
     btnFollowCursorTitle: string;
     btnLinkScales: string;
-    /** 「範囲を選んで聴く」: arms a plain drag to pick the loop and the band ▶ plays (a box on a spectrogram). */
-    btnListenPick: string;
-    hintListenPick: string;
+    /** Arms the next plain drag on a track to zoom into its box (a plain drag there places what is listened to). */
+    btnZoomDrag: string;
+    hintZoomDrag: string;
     /** Under the toolbar while it is armed. */
-    listenPickTip: string;
+    zoomDragTip: string;
     /** The footer over a row while it is armed. */
-    hintListenPickRows: string;
-    /** The footer over the cursor spectrum while it is armed. */
-    hintListenPickSpectrum: string;
+    hintZoomDragRows: string;
+    /** The controls beside the frame on a track's row (the loop and the band listened to): frameControls.ts. */
+    frameControlsLabel: string;
+    frameHandle: string;
+    hintFrameHandle: string;
+    btnFrameZoom: string;
+    hintFrameZoom: string;
+    btnFrameWholeSound: string;
+    hintFrameWholeSound: string;
+    btnFrameWholeTime: string;
+    hintFrameWholeTime: string;
+    helpRowFrameKeys: string;
+    /** The switch of "a press on a recording's picture plays it from there" (a track's row, a tile). */
+    btnTouchPlays: string;
+    hintTouchPlays: string;
+    touchPlaysOn: string;
+    touchPlaysOff: string;
+    /** The bar of controls at hand, over the footer (bottomControls.ts): play and stop, how it plays, the roles 0–3. */
+    bottomControlsLabel: string;
+    playBarPlay: string;
+    playBarStop: string;
+    hintPlayBar: string;
+    playBarNothing: string;
+    playModesLabel: string;
+    playModeRepeat: string;
+    playModeThrough: string;
+    playModeFollow: string;
+    hintPlayModeRepeat: string;
+    hintPlayModeThrough: string;
+    playModeNoLoop: string;
+    playModeTiles: string;
+    playModeCompare: string;
+    roleBarLabel: string;
+    roleBarCompare: string;
+    hintRoleBarFilled: string;
+    hintRoleBarEmpty: string;
+    roleBarNoChosen: string;
+    playBarDetails: string;
+    hintPlayBarDetails: string;
+    playBarStopBack: string;
+    /** Under Details: the region and the band heard as typed numbers, and that no level is changed. */
+    typedRegion: string;
+    typedBand: string;
+    typedFrom: string;
+    typedTo: string;
+    typedLow: string;
+    typedHigh: string;
+    typedSet: string;
+    typedRegionClear: string;
+    typedBandClear: string;
+    typedInvalid: string;
+    hintTypedRegion: string;
+    hintTypedBand: string;
+    hintTypedRegionClear: string;
+    hintTypedBandClear: string;
+    /** The start typed is past what the recordings have ({end}: their last second, or their highest frequency). */
+    typedOutside: string;
+    soundAsRecorded: string;
+    hintPlayBarStopBack: string;
+    helpRowTouch: string;
+    helpEntryTouch: string;
+    /** The footer over a track's row: what a click does, with "touch plays" on and off. */
+    hintRowClickPlays: string;
+    hintRowClickPlaces: string;
     hintLinkScales: string;
     btnFrequencyLog: string;
     btnFrequencyLinear: string;
@@ -817,10 +978,8 @@ export interface UiStrings {
     hintCalibrateAll: string;
     /** The trend view: the levels of a folder's recordings over the time each was made, from its summary table. */
     /** The folder table's tile view: the same rows as small spectrograms. */
-    tilesSwitch: string;
     tilesViewTable: string;
     tilesViewTiles: string;
-    hintTiles: string;
     tilesLabel: string;
     tilesEmpty: string;
     /** The name of the tiles' colour key (the row above the tiles): what the colours mean, for all tiles. */
@@ -841,9 +1000,6 @@ export interface UiStrings {
     /** Said when a tile's recording cannot be played in the page (`{name}`: the recording). */
     tilesCannotPlay: string;
     tilesNothingShown: string;
-    tilesSlots: string;
-    tilesSlotPlay: string;
-    tilesSlotStop: string;
     tilesLarge: string;
     tilesLargeClose: string;
     tilesLargeBase: string;
@@ -880,7 +1036,6 @@ export interface UiStrings {
     tileTooShort: string;
     tileNoPicture: string;
     trendOpen: string;
-    hintTrend: string;
     trendLabel: string;
     trendBandsName: string;
     trendUpdate: string;
@@ -922,6 +1077,7 @@ export interface UiStrings {
     trendDiffTitle: string;
     trendDiffLabel: string;
     trendExample: string;
+    trendExamples: string;
     trendSeconds: string;
     trendMinutes: string;
     trendHours: string;
@@ -978,6 +1134,8 @@ export interface UiStrings {
     announceExportPngFailed: string;
     announceExportCsvStarted: string;
     announceExportCsvFailed: string;
+    /** VS Code: the title of the dialog that asks where an exported image or table goes. */
+    saveFileTitle: string;
     exportPngBusy: string;
     exportPngDone: string;
     exportPngPartial: string;
@@ -1002,13 +1160,11 @@ export interface UiStrings {
     rangeAxisY: string;
     rangeAxisColor: string;
     helpRowWaveRectZoom: string;
-    hintContentWaveform: string;
     hintTrackSplit: string;
     trackSplitLabel: string;
     hintZoomOut: string;
     hintZoomIn: string;
     hintZoomReset: string;
-    hintMenuExport: string;
     hintOpenRecipe: string;
     hintSaveRecipe: string;
     hintSpecZoomOut: string;
@@ -1020,6 +1176,16 @@ export interface UiStrings {
     hintRemoveTrack: string;
     hintOffsetUp: string;
     trackMoreHint: string;
+    /** The track menu's two for the row's place, and what a press at either end says. */
+    trackUp: string;
+    trackDown: string;
+    trackFirst: string;
+    trackLast: string;
+    /** The side panel's width, in the table's "…" menu. */
+    entryListWidth: string;
+    entryListNarrow: string;
+    entryListUsual: string;
+    entryListWide: string;
     offsetStepUp: string;
     offsetStepDown: string;
     offsetEdit: string;
@@ -1028,6 +1194,8 @@ export interface UiStrings {
     hintTrackHeightResizer: string;
     hintSpectrumHeightResizer: string;
     hintTreeResizer: string;
+    /** The button that shows the folded list, with how many recordings it lists. */
+    selectionListButton: string;
     hintCollapseSidebar: string;
     hintExpandSidebar: string;
     hintCollapseSpectrum: string;
@@ -1038,7 +1206,8 @@ export interface UiStrings {
     hintOpenFolder: string;
     hintWheelGestures: string;
     hintDoubleClickResetZoom: string;
-    hintRectZoomDrag: string;
+    /** The footer over a track's row: what its drags do. */
+    hintRowDrag: string;
     hintSpectrumPlot: string;
     hintWaveformAmplitudeAxis: string;
     hintSpectrogramFrequencyAxis: string;
@@ -1165,13 +1334,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleInspectLook: 'Sorted by score, highest first: fan-09. Compare overlays it on fan-01, a normal fan; the extra peak near 3.5 kHz is the fault.',
         sampleRunUpLook: 'Slanted lines on the track rise with the speed. In the spectrum below (at 4.6 s), the lines marked 2×, 3×… are multiples of the 500 Hz peak (▼); click another ▼ to move them.',
         sampleShakerLook: 'input.wav is the reference (◎). Below, beside the spectrum, the transfer function and coherence show two resonances (strong peaks): 800 Hz and 2.6 kHz.',
-        sampleMonitorLook: 'Run Calibrate all (calibrator-1kHz-94dB.wav is the 94 dB reference), then Trend: high-pitched noise rises from mid-September and drops after the bearing is replaced on 26 October.',
+        sampleMonitorLook: 'Run Calibrate all (in the table\'s … menu; calibrator-1kHz-94dB.wav is the 94 dB reference), then Trend: high-pitched noise rises from mid-September and drops after the bearing is replaced on 26 October.',
         sampleNoteLabel: 'In this sample', sampleNoteClose: 'Close',
         sampleFolderName: 'samples',
         emptyNoTracks: 'Click ☐ on a row of the table to show its file here as a track; click ☑ to remove it',
         selectionEmptyHint: 'Open a folder to list every file here',
         btnOpenFile: '＋ Add files',
-        browserEmptyPrompt: 'Drop audio or CSV files here, or open files or a folder, to start comparing',
+        browserEmptyPrompt: 'Add recordings. Audio and CSV files can also be dropped here',
+        emptyAdd: 'Choose recordings',
         browserAbout: 'ⓘ About the browser version',
         browserAboutPrivacy: 'Audio is processed in this browser and never uploaded.',
         browserAboutFileLimits: 'Each file: up to 80 MiB.',
@@ -1240,43 +1410,40 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnOpenFolder: 'Open Folder',
         selectionNoSupported: 'No supported audio files found.',
         spectrumSectionTitle: 'Power spectrum at cursor (all tracks overlaid)',
-        toolbarTrackLabel: 'View:',
-        btnWaveform: 'Tracks',
         btnStage: 'Compare',
         stageLayoutSide: 'One lane per track',
+        stageViewMenu: 'View',
         roleChipHint: 'Role: base 0 or compare 1–3 (0–3 while focused)',
         roleNone: 'None',
         roleChoose: 'Role',
         stageChooseRoles: 'Choose recordings to compare: their chips in the legend',
         stageLayoutOverlay: 'Overlay',
-        hintContentStage: 'Compare the tracks through an analysis: build it from wandas steps and see every track at any step, overlaid',
         btnSpectrogramSettingsTitle: 'Frequency analysis settings (the spectrograms and the cursor spectrum)',
         btnSpectrumSettingsTitle: 'Frequency analysis settings (the spectrograms and the cursor spectrum)',
-        toolbarZoomLabel: 'Time:',
+        toolbarZoomLabel: 'Time',
         btnZoomReset: 'All',
         toolbarExportLabel: 'Export',
         heightTrackLabel: 'Track',
         heightSpectrumLabel: 'Spectrum',
         btnOpenRecipe: 'Open recipe…',
         recipeOpened: 'Opened {name} in the step bar',
+        recipeOpenedRegion: 'Opened {name} in the step bar, its region {range} with it (↶ takes both back)',
         recipeOpenNotRecipe: '{name} is not a wandas recipe',
+        recipeOpenRegions: '{name} cuts out a region in more than one step, and the app has one region, so it cannot open',
         recipeOpenInputs: '{name} has {count} inputs and cannot open in the step bar: it takes a recipe with one input, or two (a reference and a response)',
         recipeOpenNotChain: '{name} branches or leaves steps unused, and the step bar runs one line of steps, so it cannot open',
         recipeOpenPair: '{name} cannot open in the step bar: its two inputs must take the same single channel, through the same steps, into one cross-channel step (the response over the reference)',
         btnSaveRecipe: 'Save as recipe',
         toolbarCursorLabel: 'Cursor',
-        cursorDisplayHint: 'Cursor time: click a waveform, then fine-tune with ← → (Shift: 100 ms)',
+        cursorDisplayHint: 'Cursor time: click a track, then fine-tune with ← → (Shift: 100 ms)',
         loopBadge: '🔁 Looping',
-        trackPlayTitle: 'Play / pause (to hear only part of the sound: Pick what to hear in the toolbar)',
+        trackPlayTitle: 'Play / pause (to hear only part of the sound: drag a box on the spectrogram)',
         trackStopTitle: 'Stop',
         trackOffsetResetHint: 'Click: type an offset in ms / Double-click: reset to 0',
         offsetEditPlaceholder: 'ms',
         offsetEditAriaLabel: 'Track offset in milliseconds',
         analysisFailed: 'Analysis failed: ',
         cursorHelpKeys: '← →: move cursor   Shift+←→: 100 ms step   Space: play/pause',
-        tooltipLoopResize: 'Alt+Drag to resize loop region',
-        tooltipLoopClear: 'Click to clear loop',
-        tooltipLoopOrShift: 'Alt+Drag: set loop region (a box on the spectrogram: also the band ▶ plays) / Shift+Drag: shift track in time',
         canvasOutOfRange: 'Cursor is outside this track',
         spectrumNoData: 'No track has data at the cursor position',
         spectrumAnalysisWindow: 'window',
@@ -1306,13 +1473,26 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'move the focused lane\'s cursor, even with the pointer on it  (Shift: fast)',
         helpRowWheel: 'scroll tracks  (Shift, or a sideways swipe: scroll in time)',
         helpRowCtrlWheel: 'zoom in time',
-        helpRowDrag: 'create / resize loop (lanes); a box on a spectrogram also picks the only band ▶ plays (as on the cursor spectrum)',
+        helpRowDrag: 'on a track: box zoom (also one plain drag after a press on Box zoom); across the cursor spectrum: the only band ▶ plays',
         helpRowShiftDrag: 'adjust track offset',
         helpRowDoubleClickEdge: 'collapse the file list; collapse or expand the spectrum',
         helpRowQuestion: 'toggle this help',
         helpRowPlotStep: 'step the readout of the plot under the pointer one point at a time (on the focused lane they move its cursor)',
         helpRowPlotZoom: 'zoom the horizontal axis of the plot under the pointer about its middle / show all of it',
-        helpRowEsc: 'close popover / help, restore a maximized spectrum',
+        helpRowArrange: 'go to the arrangement on the left / right in the row of buttons at the top (Trend … Compare); the chosen one can be dragged sideways, the recordings go with it',
+        arrangeLabel: 'Arrangement',
+        arrangeDistribution: 'Distribution',
+        hintArrangeDistribution: 'Distribution: how a CSV column\'s values spread over the recordings, by group, on its own; Alt+drag across it to narrow the recordings ( [ and ] go to the next arrangement)',
+        arrangeTracks: 'Tracks',
+        arrangeCompare: 'Compare',
+        hintArrangeTrend: 'Trend: the levels of the folder\'s recordings over the time each was made ( [ and ] go to the next arrangement)',
+        hintArrangeTable: 'Table: every recording of the folder as a row ( [ and ] go to the next arrangement)',
+        hintArrangeTiles: 'Tiles: the same recordings as small spectrograms, in the table\'s order ( [ and ] go to the next arrangement)',
+        hintArrangeTracks: 'Tracks: each recording shown as its waveform over its spectrogram, on one time axis ( [ and ] go to the next arrangement)',
+        hintArrangeCompare: 'Compare: the recordings overlaid at any step of the analysis ( [ and ] go to the next arrangement)',
+        arrangeNeedsFolder: 'Open a folder to arrange its recordings this way.',
+        arrangeNothingToCompare: 'Nothing to compare yet: show a recording as a track, or give one the role Compare 1 on the table (1–3 on a row).',
+        helpRowEsc: 'close popover / help, take back a play whose sound is still being made (…), restore a maximized spectrum',
         entryColFile: 'File',
         entryColCondition: 'Cond. {n}',
         entryColLeq: 'Leq A-weighted',
@@ -1337,11 +1517,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportCsv: 'report',
         reportRegionStart: 'Start s',
         reportRegionEnd: 'End s',
+        reportOffset: 'Time offset s',
         reportDefinitions: 'definitions',
         reportFigure: 'figure',
         reportGroupFiles: 'Base group files',
         reportSaved: 'Report saved: ',
-        reportReady: 'Report made: ',
         stepRegion: 'Region',
         stepAll: 'all',
         stepMetrics: 'Metrics',
@@ -1369,11 +1549,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         presetRoughnessName: 'Roughness',
         presetRoughnessGraph: 'Roughness [asper]',
         stepHoldHint: 'Hold to see what this step does',
-        stepHintNoHold: 'Nothing to compare on this screen; ⚙ changes its settings',
+        stepHintNoHold: 'Nothing to compare on this screen; … changes its settings',
         stepAdd: 'Add a step',
         stepMenuTitle: 'Add a step here',
         stepMenuFilter: 'Filter operations',
         stepOffFrame: 'Cannot take the result here',
+        stepOffMetric: 'Measures a sound: the result here is a metric\'s values already',
         stepOffRequired: 'Needs {params}, which the app cannot set yet',
         stepOffRefuses: 'Does not run on a {frame} ({reason})',
         stepOffUnavailable: 'Not available in the Web version (no {packages})',
@@ -1397,7 +1578,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepLowpass: 'LPF',
         stepBandpass: 'BPF',
         stepAverageFft: '{name} {n}',
-        stepNeedChannels: 'Needs two channels, and a file here has only one. Set its reference to the base recording (⚙), or remove it.',
+        stepNeedChannels: 'Needs two channels, and a file here has only one. Set its reference to the base recording (…), or remove it.',
         stepNeedChannelsRemove: 'Needs two channels, and a file here has only one. Remove it.',
         stepNarrowedChannels: '{op} leaves one channel: this step needs two. Move it before {op}, or remove one of them.',
         stepOffChannels: 'Needs two channels: a file here has only one',
@@ -1411,7 +1592,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageVsBase: 'Measured against the base: {file}',
         stageBaseLane: 'Base (compared against): {file}',
         entryBatchEvents: 'A Recipe must end with a Frame, not with the trigger\'s events. Add their mean, transfer function or coherence (＋) to export it.',
-        entryBatchNoBase: 'A step here compares each file with the base recording, so it cannot be exported for many files. Set its reference to a channel (⚙) first.',
+        entryBatchNoBase: 'A step here compares each file with the base recording, so it cannot be exported for many files. Set its reference to a channel (…) first.',
         stageNeedBaseFile: 'This step compares each recording with the base recording: choose one recording as Base (a group cannot be Base)',
         stepPairSelf: 'Choose two different channels: a channel with itself always gives the same',
         stepNeedChannel: 'Channel 1 to {n}',
@@ -1419,15 +1600,21 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepPairOutput: 'Channel',
         stepPairInput: 'Reference channel',
         stepTrigger: 'Trigger',
+        stepLoudness: 'Loudness',
+        stepRoughness: 'Roughness',
+        stepRoughnessBands: 'Roughness by band',
+        stepSharpness: 'Sharpness',
         stepTriggerChannel: 'Trigger channel',
         stepRemove: 'Remove',
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
+        stepNeedSound: '{op} measures a sound, and the result before it is a metric\'s values. Remove one of the two.',
         stepFailedOn: 'Failed on a file ({reason}). Change the step or remove it.',
+        stepNeedOverlap: 'its overlap must be 0 or 0.5: with another the time of each value is unknown',
         stepAfterBroken: 'The step before ({op}) cannot run, so this one cannot either.',
         stepOctaveBroken: "The steps cannot run, so the table's 1/3-octave values cannot be computed.",
         entryChainBroken: "The steps cannot run · the table keeps the previous chain's values",
-        stepTapHint: "Press: see this step's result · bypass: see it without this step · hold: the same while held",
-        stepAdded: 'Added {op}. The files on screen are measured again; Scan all updates the table.',
+        stepTapHint: "Press: see this step's result · hold: see it without this step while held · …: settings, skip, move, remove",
+        stepAdded: 'Added {op}. The files on screen are measured again.',
         stepPeakUnread: 'Added {op}. The tracks\' peak is not read yet, so its level starts at the step\'s own default, not at half the peak: set the level yourself.',
         stepPeakTooMany: 'Added {op}. Its level starts at the step\'s own default: the peak was not read because more than {limit} recordings are compared. Choose the recordings to compare, or set the level yourself.',
         stepRemoved: 'Removed {op}. Every file is measured again.',
@@ -1440,8 +1627,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsPeak: 'Peak frequency [Hz]',
         dsCrest: 'Crest factor [–]',
         dsBand: '{band} band{uncal} [{label}]',
-        dsNotComputed: 'Not computed: press 「Compute」 first',
+        dsNotComputed: 'Not computed: press “Compute” first',
         dsRows: '{n} rows',
+        condsLabel: 'Conditions of this arrangement',
+        condSort: 'Sort',
+        condTileSize: 'Size',
+        condCount: '{n} recordings',
+        condCountOf: '{n} of {total} recordings',
+        condFilters: 'Filters {n}',
+        condDistribution: 'Distribution',
+        hintCondDistribution: 'The distribution beside the tiles: Alt+drag across it narrows the tiles to a range. Off, the tiles have the whole width',
+        condPictures: 'Pictures',
+        hintCondPictures: 'A small spectrogram at the left of each row. Reads the recordings of the rows in view (30 at a time at most); off, the table reads none',
+        hintCondPicturesNoRoom: 'The table is too narrow for the pictures beside the file names: widen the window, or show fewer columns',
+        hintCondPicturesDist: 'Each recording as a small spectrogram at its value, where 60 or fewer are in view (reads those). Off: dots and bars',
+        thumbHead: 'Spectrogram',
+        hintThumbHead: 'Each recording\'s spectrogram, small, on the one colour range the tiles use. Tiles shows them larger, with what the colours mean',
+        entryMore: 'More conditions and actions',
+        hintEntryMore: 'The conditions that have no room in this row, the CSV, calibration and exports',
+        entryMoreData: 'Recordings',
         dsPickCsv: 'Pick a CSV',
         dsCsvSource: '{name} · {matched}/{total}',
         hintPickCsv: 'Pick one attribute CSV/TSV for these recordings (UTF-8, up to 20 MB and 128 columns)',
@@ -1471,20 +1675,23 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvRow: 'CSV row {n}',
         dsReason: 'Reason',
         dsComputing: 'Computing {done} / {n}',
+        figureAnalysing: 'analysing {left} of {n} recordings',
+        figureDrawing: 'drawing',
+        figureBefore: 'Conditions before · {doing}',
         dsUncomputed: 'Not computed {n} ch',
-        dsRowSlot: 'Role: 0 base, 1–3 compare (keys 0–3)',
+        dsRowSlot: 'Role: 0 base, 1–3 compare (keys 0–3); memo, exclude',
         dsSlotCompare: 'Compare {n}',
         dsSlotOut: 'Take its role off',
         dsSlotPair: 'ch1 as Base, ch2 as Compare 1',
         dsRowMemo: 'Memo (M)',
-        dsRowExclude: 'Take out of the table (restore it from 「Excluded」)',
+        dsRowExclude: 'Take out of the table (restore it from “Excluded”)',
         dsRowExcludeShort: 'Exclude',
         dsRowRestore: 'Restore',
         dsMemoPlaceholder: 'What you noticed',
         dsMemoClose: 'Save and close',
         dsSortAsc: 'Ascending',
         dsSortDesc: 'Descending',
-        dsFilterClear: 'Clear the filter from 「{col}」',
+        dsFilterClear: 'Clear the filter from “{col}”',
         dsFilterSearch: 'Search',
         dsFilterAll: '(Select all)',
         dsFilterAllFound: '(Select all found)',
@@ -1521,8 +1728,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistCountAxis: 'Count per group [{unit}]',
         dsDistCsvAxis: '{col} (CSV column) [{unit}]',
         dsDistDrag: 'Alt+drag on the distribution to pick a range',
+        dsDistPictures: 'One picture is one recording, at its value',
+        dsDistDots: 'A dot is a recording: press to choose',
+        dsDistMany: '{n} recordings in view are too many for pictures: shown as counts. Zoom in for pictures',
+        dsDistNoteJoin: '. ',
         dsDistNotComputed: '{value} is not computed yet: it is computed per channel.',
         dsDistEmpty: 'No recording has this value under the filters.',
+        dsNoneLeft: 'No recording matches',
+        dsFiltersClear: 'Clear the filters',
+        hintFiltersClear: 'Takes every filter off: all the recordings are listed again',
         dsDistGroups: '{n} groups',
         dsDistApart: '{n} on another reference, not drawn',
         dsDistAll: 'All',
@@ -1547,7 +1761,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFigureTooLarge: '— too large to draw: {n}',
         stageLeftOtherReference: ' (not drawn: another unit or reference)',
         stageLeftFailed: ' (not drawn: could not be computed)',
-        stageNothingComputed: 'No recording could be computed here (for example, the region is past the end of the files)',
+        stageNothingComputed: 'No recording could be computed here',
+        stageNothingComputedWhy: 'No recording could be computed here: {why}',
+        stageRegionEnd: 'the region is past the end of the recording',
+        stageTooShort: 'too short for this step (the first and last 0.15 s of a recording are not used)',
+        stageRegionOutside: 'at its time offset the recording has no part of the region',
+        stageNoOverlap: 'at their time offsets the recording and the base have no time in common',
+        hintStageOffset: 'Time offset set in Tracks. The recording is drawn, compared and played at that place on the tracks\' time axis; what has no time axis (the average spectrum of a whole recording) does not change',
+        stageOffsetCount: '{n} with a time offset',
+        stageOrder: 'the average spectrum has to come after the steps that work on the sound (such as a filter). Drag it after them, or press ↶',
         tracksReading: 'Reading the recordings {done} / {n}',
         dsBaseMissing: ' · {n} not computed yet',
         dsBasePending: ' · {n} still computing',
@@ -1561,12 +1783,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportBaseDefinition: 'Base definition',
         dsExportNotes: 'Memos and exclusions as CSV',
         dsExportTable: 'The table as CSV',
-        toolbarMore: 'More zoom tools: zoom to the loop selection, follow the cursor (box zoom: drag on a plot)',
+        toolbarMore: 'More: Zoom to frame, every export, and the conditions this row has no room for',
         hintEntryExport: 'The table\'s exports: the Recipe for many files, the table and its memos as CSV',
         dsBatch: 'Export the Recipe for many files',
         stageBaseScan: "Analyse the base group's {n} recordings with the same steps · about {time}",
         stageBaseNoLine: ' (not analysed: no line yet)',
-        stepRegionImported: "Region set from the tracks' selection (× or ↶ takes it off)",
+        stepRegionImported: 'The region as set in Tracks (its …, Remove: the whole file again; ↶: the region before)',
         hintBatch: 'The Recipe, the list of recordings and a script that runs it with wandas, as one folder: nothing runs in the app',
         dsBatchFiltered: 'Filtered: {n} recordings ({m} ch)',
         dsBatchAll: 'All: {n} recordings ({m} ch)',
@@ -1576,7 +1798,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintExportNotes: 'The picked CSV as it was, with a memo and an excluded column added, to give back to whoever made it',
         dsDistLabel: 'Distribution by group',
         dsDistBack: '← Back to the distribution',
-        dsDistBackHint: 'Close the comparison and choose again from the distribution (⤢)',
         dsDistPicked: 'Narrowed to {n} rows: × on the chip takes it off',
         dsComputeRest: 'Compute the rest · about {time}',
         dsLegendBaseMedian: 'Base (median of {group})',
@@ -1589,8 +1810,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepUndone: 'Undone',
         stepRedone: 'Redone',
         stepBypass: 'Bypass: compute without this step (M)',
+        stepBypassStart: 'Skip',
+        stepBypassEnd: 'Stop skipping',
+        stepEarlier: 'Earlier',
+        stepEarlierHint: 'Move this step one place earlier',
+        stepLater: 'Later',
+        stepLaterHint: 'Move this step one place later',
+        stepInsertAfter: 'Add a step after this',
+        stepList: 'Steps: {n}',
+        stepListHint: 'Every step, in the order they run',
+        stepPresetBrief: 'Recipe',
         stepBypassOff: 'Turn the bypass off (M)',
-        stepBypassed: 'Computing without {op}. Press bypass again to bring it back.',
+        stepBypassed: 'Computing without {op}. Stop skipping it in its … to bring it back.',
         stepUnbypassed: '{op} is back in the chain',
         stepBypassing: ' ({ops} bypassed)',
         stepMenuEarlier: 'Goes in earlier',
@@ -1599,13 +1830,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepRegionStart: 'Start s',
         stepRegionEnd: 'End s',
         stepRegionPurpose: 'Cut a time range',
-        stepRegionAdded: 'Added a region. ⚙ changes its range.',
+        stepRegionAdded: 'Added a region. … changes its range.',
         stepRegionCleared: 'Back to the whole file',
         stepRegionClear: 'Remove the region: the whole file again',
         stepRegionOrder: 'Enter the region as start < end, within the file',
-        stepRegionThere: 'There is a region already (change it with its ⚙)',
+        stepRegionThere: 'There is a region already (change it with its …)',
         stepCannotShow: 'This step cannot be shown: {why}',
-        stepCannotShowFix: 'Drag the ⚠ step to a place it fits, or remove it with ×',
+        stepCannotShowFix: 'Drag the ⚠ step to a place it fits, or remove it from its …',
         stepInputHint: "Press: the files' waveforms as they come in",
         entryScanCancel: 'Cancel',
         entryMinutes: '{n} min',
@@ -1645,7 +1876,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageNoDeltaRate: '— (no sample-by-sample Δ between recordings at different sample rates)',
         stageNoDeltaUnit: '— (no Δ between recordings in different units or calibrations)',
         stageEventCounts: '{base} events in the base, {compare} in the compared',
-        stageNoEvents: 'No event crossed the trigger level · lower it in ⚙',
+        stageNoEvents: 'No event crossed the trigger level · lower it in …',
         stageEventOut: '{name} #{n} left out',
         stageEventIn: '{name} #{n} put back',
         stageEventClickOut: 'click to leave out',
@@ -1658,6 +1889,37 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageEventsUsed: 'Used {used}/{total}',
         stageEventsNoAnswer: 'No events answer',
         stageMaxDelta: 'largest Δ ({pair}) {at} {delta}',
+        stageMaxDeltaBand: ' · ▶ {band}',
+        hintStageDeltaListen: 'Click, or Enter: play the compared recording from its start through this band only (where the Δ stays at least half its largest, and 3 dB) / again: stop. Every ▶ then plays this band; the band chip beside it plays the whole sound again',
+        hintStageDeltaNoBand: 'No band to listen through here: this Δ is not over frequency',
+        stageStackShow: 'Overlay spectrograms',
+        stageStackHide: 'Hide the overlay',
+        hintStageStack: 'Puts the compared recording\'s spectrogram over the base\'s and draws faint the heights where the Δ of their spectra (the Δ below) is small, so the heights that differ stand out. Drawing only: no value changes',
+        stageStackRule: '{base} under, {compare} over · |Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · {n} of {rows} heights differ · Faint is not silent: a brief difference can hide there',
+        stageStackRuleShort: '{n}/{rows} heights differ | Over {compare} · under {base} | Faint is not silent',
+        stageStackHow: 'How to read',
+        stageStackLevels: '|Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · A brief difference can hide where it is faint',
+        stageStackMissing: 'Not in the spectrogram: {names}',
+        stageStackMore: '{names} and {n} more',
+        stageStackAnd: ', ',
+        stageStackWith: 'Overlay this recording',
+        stageStackChoose: 'Choose one to overlay',
+        stageStackReplace: 'In place of compare {n}: {name}',
+        stageStackWaiting: 'Computing the two spectrograms…',
+        stageStackApart: 'Not laid over one another: {why}. Shown one above the other, as they are.',
+        stageStackNone: 'Nothing to lay over one another: {why}.',
+        stageStackWhyLength: 'the two recordings are of different lengths (a region compares the same stretch of both)',
+        stageStackWhyNoOverlap: 'at their time offsets the two recordings have no time in common',
+        stageStackWhyRate: 'their sampling rates (their frequency points) differ',
+        stageStackWhyReference: 'their unit, reference or channel count differs',
+        stageStackWhyDelta: 'there is no Δ of the two to fade them by',
+        stageStackWhyGroup: 'the base is a group of recordings, which has no one spectrogram',
+        stageStackWhyRoles: 'choose a base and a recording to compare',
+        hintStageStackPlot: 'Click a height that stays: play the compared recording through its band / Drag: zoom into the box / Double-click: reset zoom',
+        stageStackFaint: 'This height is drawn faint (its Δ is within {gone} dB, or there is none): no band to listen through here',
+        ariaStageStackCanvas: 'Compare: the base\'s and the compared recording\'s spectrograms, one over the other',
+        stageStackPngTitle: 'Save this picture as a PNG',
+        stageStackPngRule: '|Δ| ≤ {gone} dB: faint grey / ≥ {full} dB: full strength, in the louder one\'s colour (faint is not silent)',
         compareHintPlot: 'Drag: zoom into the box / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll / + −: zoom / Double-click: reset zoom',
         compareHintAxis: 'Double-click: set the range of this axis',
         compareDiffShow: 'Show Δ (compare − base)',
@@ -1667,8 +1929,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         outsideDelta: 'Δ',
         outsideOutliers: 'outliers',
         stepOutsideHeading: 'Outside the Recipe (computed by the app)',
-        stepOpen: 'Details: each step\'s Frame, and ＋ between steps',
-        stepClose: 'Hide details',
         stepOctave: '1/3 oct',
         stepFrameHint: 'wandas {op}',
         axisFrequency: 'Frequency [Hz]',
@@ -1692,11 +1952,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'Help',
         helpOpen: '? Help',
         hintHelpOpen: 'How to use, keys and symbols (? / F1)',
-        helpFlow: 'Open files or a folder; listen and look on the tracks\nCompare: pick the base and the recordings to compare (legend chips, keys 0–3)\nClick a step to see its result; ＋ adds a wandas step; then Export',
-        screenHelpSymbols: '☐ / ☑ (first column)\ta row\'s file off / on a track (T, or Enter / Space on it); the head\'s ⊟: some of them\n● ■ ◆ (on a step)\ta step\'s output: a time signal / an image / a spectrum\ndistribution\tthe chosen value per group: bars, a dot per recording when a group has few, a tick per recording below them\ndrag on it\ta range of the value: a chip that narrows the table (× or Esc takes it off)\n┃ (coloured)\ta row with a role, in the role\'s colour\n0–3\tthe roles: 0 the base, 1–3 the recordings to compare (keys 0–3 on a row, or the legend chips in Compare)\nblue\tbase\nyellow / purple / magenta\tcompare 1 / 2 / 3 (badge and line)\ngreen\tΔ (compare − base), not good or bad\norange\ta step that cannot run, or a recording that could not be read',
+        helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (legend chips, keys 0–3)\nClick a step to see its result; ＋ adds a wandas step; then Export',
+        screenHelpSymbols: '☐ / ☑ (first column)\ta row\'s file off / on a track (T, or Enter / Space on it); the head\'s ⊟: some of them\n● ■ ◆ (on a step)\ta step\'s output: a time signal / an image / a spectrum\ndistribution\tthe chosen value per group: bars, a dot per recording when a group has few, a tick per recording below them\nAlt+drag on it\ta range of the value: a chip that narrows the table (× or Esc takes it off)\n┃ (coloured)\ta row with a role, in the role\'s colour\n0–3\tthe roles: 0 the base, 1–3 the recordings to compare (keys 0–3 on a row, or the legend chips in Compare)\nblue\tbase\nyellow / purple / magenta\tcompare 1 / 2 / 3 (badge and line)\ngreen\tΔ (compare − base), not good or bad\norange\ta step that cannot run, or a recording that could not be read',
         hintRegionMark: 'The comparison uses another region than the table; click to go back to it',
-        hintStepChip: 'A step of the scan Recipe; ⚙ changes its settings',
-        hintEntryMaximize: 'Widen the table to the whole window (⤢) or back into the side panel (⤡); a double click on this bar, or dragging the panel\'s edge past 60 % of the window, does the same. Esc shrinks it',
+        hintStepChip: 'A step of the scan Recipe; … changes its settings',
+        hintEntryMaximize: 'Double-click an empty part of this row to widen the table over the whole window, or to put it back beside the tracks (Esc puts it back too; dragging the panel\'s edge past 60 % of the window widens it). The row of buttons at the top goes between the arrangements',
         hintRowPlay: 'Play this file alone (shown as a track)',
         hintRowStop: 'Stop',
         helpRowStepKeys: 'step bar: press a step to see its Frame in the comparison, hold it to see what it does, ＋ adds a wandas operation, Delete on a step removes it',
@@ -1706,7 +1966,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareEvent: 'leave that event of the recording out of the steps after the trigger, or put it back',
         helpSectionGeneral: 'Everywhere',
         helpSectionLanes: 'Tracks',
-        helpSectionEntry: 'Table',
+        helpSectionEntry: 'Table and Tiles',
         helpSectionCompare: 'Compare',
         helpSectionSteps: 'Step bar',
         helpSectionSymbols: 'Symbols and colours',
@@ -1728,7 +1988,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareBase: 'switch the base between the base file (0) and the group median',
         helpCompareZoom: 'zoom the horizontal axis in / out / back to all of it',
         helpComparePlay: 'play the compared recording (▶ in the legend: any of them)',
-        helpCompareEsc: 'close a setting, then go back to where Compare was opened from (the tracks or the table)',
+        helpCompareEsc: 'close a setting, then go back to where Compare was opened from (Table, Tiles or Tracks)',
         helpCompareLayoutKey: 'Overlay / One lane per track',
         helpCompareLayout: 'the tracks as a step of the Recipe, drawn over one another or each in its lane',
         helpCompareDiff: 'show the difference (compare − base) under the overlay',
@@ -1762,14 +2022,69 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationOverlayIncompatible: 'Spectrum overlay is unavailable because visible channels use more than two level references. Show tracks with at most two level references.',
         stageTooManyReferences: 'These recordings use more than two level references, so they are not overlaid on one plot. Show one lane per track, or tracks with at most two references.',
         loopTimeDisplayTitle: 'Click to copy loop range',
-        btnFollowCursor: 'Follow',
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
+        btnZoomDrag: 'Box zoom',
+        hintZoomDrag: 'Then drag a box on a track: the view zooms into it, once. Alt+drag does the same at any time. Esc or this button again: cancel. (A plain drag on a track places the frame that is listened to.)',
+        zoomDragTip: 'Drag a box on a track: the view zooms into it. Esc cancels.',
+        hintZoomDragRows: 'Drag a box: zoom into it / Esc: cancel',
+        frameControlsLabel: 'Frame',
+        frameHandle: 'Frame: move it by a drag or the arrow keys',
+        hintFrameHandle: 'Drag: move the frame / With the focus here: ← → ↑ ↓ move the frame / Shift+arrows: its right end, its top / Ctrl+arrows (or Alt): its left end, its foot / Delete: take the frame away',
+        btnFrameZoom: '⇔ Zoom to frame',
+        hintFrameZoom: 'Zoom to the frame: its time, and on the spectrograms its band (L)',
+        btnFrameWholeSound: 'Whole sound',
+        hintFrameWholeSound: 'Take the band away: ▶ plays every frequency again (the loop stays)',
+        btnFrameWholeTime: 'Whole time',
+        hintFrameWholeTime: 'Take the loop away: ▶ plays on from the cursor (the band stays)',
+        helpRowFrameKeys: 'move the frame; Shift: its right end / top; Ctrl or Alt: its left end / foot; Delete: take it away (Tab reaches the handle ✥ beside the frame, and its Zoom to frame, Whole sound, Whole time)',
+        btnTouchPlays: 'Touch plays',
+        hintTouchPlays: 'On: a click on a track (its waveform or spectrogram) puts the cursor there and plays from there; a click inside the frame plays the frame, again stops it; a click on a tile plays it. Press to turn it off: a click then only puts the cursor (▶ and Space play). It stays as you leave it.',
+        touchPlaysOn: 'Touch plays: on. A click on a track or a tile plays it from there.',
+        touchPlaysOff: 'Touch plays: off. A click only puts the cursor; ▶ and Space play.',
+        bottomControlsLabel: 'Playback and roles',
+        playBarPlay: 'Play',
+        playBarStop: 'Stop',
+        hintPlayBar: 'Play or stop (Space). Trend, Distribution, Table and Tiles: the picked recording, from its start (where it was paused, on from there); Tracks: the track last played, from the cursor, or the frame where one is placed; Compare: the recording compared',
+        playBarNothing: 'Pick a recording first: none is chosen to play.',
+        playModesLabel: 'How it plays',
+        playModeRepeat: 'Repeat',
+        playModeThrough: 'Play through',
+        playModeFollow: 'Follow',
+        hintPlayModeRepeat: 'Repeat: playback goes round the frame\'s width (the loop). A drag on a track places the frame; pressed here, the loop last taken away comes back',
+        hintPlayModeThrough: 'Play through: from the cursor to the end, with no loop. Pressed while a loop is set, the loop is taken away (Repeat brings it back; the band stays)',
+        playModeNoLoop: 'No loop to repeat yet: drag on a track to place the frame (its width is the loop).',
+        playModeTiles: 'A tile plays once, over the time shown: Repeat and Play through are for the tracks. "Play the next one after" is under Details.',
+        playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
+        roleBarLabel: 'Roles',
+        roleBarCompare: 'Compare',
+        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
+        hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
+        roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
+        playBarDetails: 'Details',
+        hintPlayBarDetails: 'Playback controls used less often, and those this bar has no room for',
+        playBarStopBack: 'Stop and go back to where it started',
+        typedRegion: 'Region',
+        typedBand: 'Band heard',
+        typedFrom: 'start',
+        typedTo: 'end',
+        typedLow: 'low',
+        typedHigh: 'high',
+        typedSet: 'Set',
+        typedRegionClear: 'Whole recording',
+        typedBandClear: 'Whole sound',
+        typedInvalid: 'Type two numbers of {least} or more, the second larger',
+        hintTypedRegion: 'Plays, compares and exports only this part of the recordings',
+        hintTypedBand: 'Plays only the sound in this band; its level is not raised',
+        hintTypedRegionClear: 'Takes the region off: the whole recordings again',
+        hintTypedBandClear: 'Takes the band off: the whole sound again',
+        typedOutside: 'The recordings end at {end}',
+        soundAsRecorded: 'Sounds play at the level they were recorded at',
+        hintPlayBarStopBack: 'Stops the track and puts the cursor back where playback started (as a track\'s ■)',
+        helpRowTouch: 'put the cursor there and play from there; inside the frame: play the frame, again stops it (Touch plays, in the bar at the bottom, turns the sound off: the click then only puts the cursor). Double-click: undo the zoom, and take that click back',
+        helpEntryTouch: 'pick the tile and play it; again stops it (off with Touch plays in the bar at the bottom). Double-click: the larger view',
+        hintRowClickPlays: 'Click: play from there (inside the frame: play the frame, again stops)',
+        hintRowClickPlaces: 'Click: put the cursor there',
         btnLinkScales: 'Link axes',
-        btnListenPick: 'Pick what to hear',
-        hintListenPick: 'Then box an area on a track\'s spectrogram: its width is the loop, its height the frequency band ▶ plays (top to bottom: the loop only). On the spectrum below, drag across for a band only. Nothing plays until ▶. Esc or this button again: cancel. (Alt+drag does the same at any time.)',
-        listenPickTip: 'Drag a box on a spectrogram, or across the spectrum below: ▶ then plays only that. Esc cancels.',
-        hintListenPickRows: 'Box an area on the spectrogram: width = loop, height = the band ▶ plays (top to bottom: loop only) / Esc: cancel',
-        hintListenPickSpectrum: 'Drag across: ▶ plays only that frequency band / Esc: cancel',
         hintLinkScales: 'Same amplitude, colour (dB) and frequency scale on every track, per unit (not the cursor spectrum below)',
         btnFrequencyLog: 'Hz log',
         btnFrequencyLinear: 'Hz linear',
@@ -1785,7 +2100,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnListenBandClear: '✕ Whole sound',
         hintListenBandClear: 'Play the recordings as they are again (Alt+drag on the spectrum picks another band)',
         trackListenBand: '▶ {band}',
-        hintTrackListenBand: '▶ plays only this frequency band (picked by Alt+drag on the spectrum below, or a box on a spectrogram). Click: play the whole sound again',
+        hintTrackListenBand: '▶ plays only this frequency band (picked by Alt+drag on the spectrum below, a box on a spectrogram, or Compare\'s largest Δ). Click: play the whole sound again',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
         rangeScaleLog: 'Log',
@@ -1809,10 +2124,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnExportPngTitle: 'Export visible tracks as PNG',
         btnExportCsv: 'Export CSV',
         btnExportCsvTitle: 'Export spectrum data as CSV',
-        btnZoomToSelection: '⇔ Selection',
-        btnZoomToSelectionTitle: 'Zoom to loop selection (L)',
+        btnZoomToSelection: '⇔ Zoom to frame',
+        btnZoomToSelectionTitle: 'Zoom to the frame: its loop, and on the spectrograms its band (L)',
         helpRowFollowCursor: 'toggle follow-cursor (auto-scroll during playback)',
-        helpRowZoomToSelection: 'zoom to loop selection',
+        helpRowZoomToSelection: 'zoom to the frame (its loop, and on the spectrograms its band)',
         btnExportWav: 'WAV',
         btnExportWavTitle: 'Export loop region as WAV (requires loop selection)',
         exportWavNoOverlap: 'Selected time range does not overlap a visible track.',
@@ -1869,10 +2184,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calChannelLabel: 'Channel {n}: {label}',
         entryCalibrateAll: 'Calibrate all',
         hintCalibrateAll: 'Give the recordings listed one calibration of one channel (VS Code)',
-        tilesSwitch: 'How the recordings are shown',
         tilesViewTable: 'Table',
         tilesViewTiles: 'Tiles',
-        hintTiles: 'The same recordings as small spectrograms, in the table\'s order',
         tilesLabel: 'Recordings as spectrograms',
         tilesEmpty: 'No recording to show',
         tilesColourKey: 'Colour of the tiles',
@@ -1889,9 +2202,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesPlaying: 'Playing',
         tilesCannotPlay: '{name} cannot be played here',
         tilesNothingShown: '{name} has no sound in the time shown',
-        tilesSlots: 'Play by role',
-        tilesSlotPlay: 'Play {slot} ({name}) over the time shown; the picked tile stays',
-        tilesSlotStop: 'Stop {slot} ({name})',
         tilesLarge: 'Larger view (double-click a tile; ← → pick another)',
         tilesLargeClose: 'Close the larger view (Esc)',
         tilesLargeBase: 'Base: {name}',
@@ -1922,7 +2232,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tileTooShort: 'Too short for a spectrogram',
         tileNoPicture: 'No picture could be kept',
         trendOpen: 'Trend',
-        hintTrend: 'The levels of the folder\'s recordings over the time each was made (VS Code)',
         trendLabel: 'Levels over recording time',
         trendBandsName: '1/{n} oct ch{channel}',
         trendUpdate: 'Update summary',
@@ -1962,7 +2271,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendFarPick: 'Press a row: its column is marked with a line and its difference from usual is drawn band by band.',
         trendDiffTitle: '{name}: difference from usual, band by band · 0 = usual (the median of each band)',
         trendDiffLabel: 'Difference from usual, band by band',
-        trendExample: 'Time read from the name: {name} → {time}',
+        trendExample: '{name} → {time}',
+        trendExamples: 'Time read from the name: {list}',
         trendSeconds: '{n} s',
         trendMinutes: '{n} min',
         trendHours: '{n} h',
@@ -2019,6 +2329,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         announceExportPngFailed: 'PNG export failed: no visible canvases',
         announceExportCsvStarted: 'CSV export started',
         announceExportCsvFailed: 'CSV export failed: no spectrum data at cursor',
+        saveFileTitle: 'Save {name}',
         exportPngBusy: 'Exporting PNG…',
         exportPngDone: 'PNG exported: {name}',
         exportPngPartial: 'PNG exported with rows that are not drawn (each says why in the image): {name}',
@@ -2041,14 +2352,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         rangeAxisX: 'X axis',
         rangeAxisY: 'Y axis',
         rangeAxisColor: 'Color',
-        helpRowWaveRectZoom: 'box zoom (every plot)',
-        hintContentWaveform: 'Show each track as its waveform over its spectrogram (⚙ for STFT settings); from Compare, Esc comes back here',
+        helpRowWaveRectZoom: 'on a track: place the frame (its width is the loop; on a spectrogram its height is the band ▶ plays); drag inside the frame to move it (Shift pressed after the drag has begun keeps it to one direction; pressed before, it shifts the track in time), an edge to change the loop (left, right) or the band (top, foot); on every other plot: box zoom',
         hintTrackSplit: 'Drag to share the track between waveform and spectrogram (all tracks)',
         trackSplitLabel: 'Waveform / spectrogram split',
         hintZoomOut: 'Zoom out in time (key: −)',
         hintZoomIn: 'Zoom in in time (key: +)',
         hintZoomReset: 'Show the whole time range of the tracks (key: 0, or double-click a lane)',
-        hintMenuExport: 'Everything that is written out: the tracks (PNG, CSV, WAV, report), the comparison folder, the Recipe for many files, the table and its memos',
         hintOpenRecipe: 'Put a wandas .recipe.json in the step bar and run it on the compared recordings',
         hintSaveRecipe: 'Save the bottom panel analysis over whole files, with its current settings, as a recipe',
         hintSpecZoomOut: 'Zoom the spectrum out',
@@ -2060,6 +2369,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRemoveTrack: 'Remove this track from the comparison',
         hintOffsetUp: 'Offset +10 ms',
         trackMoreHint: 'Time offset',
+        trackUp: 'One row up',
+        trackDown: 'One row down',
+        trackFirst: 'This is the first row',
+        trackLast: 'This is the last row',
+        entryListWidth: 'List width',
+        entryListNarrow: 'Narrow',
+        entryListUsual: 'Usual',
+        entryListWide: 'Wide',
         offsetStepUp: '+10 ms',
         offsetStepDown: '−10 ms',
         offsetEdit: 'Type an offset…',
@@ -2068,6 +2385,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTrackHeightResizer: 'Drag to change the track height',
         hintSpectrumHeightResizer: 'Drag to change the spectrum height; double-click to collapse or expand it',
         hintTreeResizer: 'Drag to change the sidebar width; double-click to collapse it',
+        selectionListButton: 'Recordings: {n}',
         hintCollapseSidebar: 'Collapse the file list',
         hintExpandSidebar: 'Show the file list',
         hintCollapseSpectrum: 'Collapse the power spectrum',
@@ -2078,7 +2396,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintOpenFolder: 'Open another folder of audio files',
         hintWheelGestures: 'Wheel: scroll tracks / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll in time',
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
-        hintRectZoomDrag: 'Drag: zoom into the box / Alt+Drag: loop region (a box on the spectrogram: also the band ▶ plays) / Shift+Drag: shift track in time',
+        hintRowDrag: 'Drag: place the frame (width = loop; on the spectrogram, height = the band ▶ plays) / Alt+Drag: zoom into the box / Shift+Drag: shift track in time',
         hintSpectrumPlot: 'Alt+drag: ▶ plays only that frequency band / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
         hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
         hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
@@ -2098,7 +2416,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairReferenceBadge: 'Ref',
         pairAverages: '{n} avg',
         pairStep: 'Δf {step}',
-        pairStepHint: 'Δf is the step between two frequency points. γ² reads low at a resonance sharper than it: a larger FFT size (⚙) makes it finer',
+        pairStepHint: 'Δf is the step between two frequency points. γ² reads low at a resonance sharper than it: a larger FFT size (…) makes it finer',
         btnExportPairPng: 'Transfer function and coherence as PNG',
         btnExportPairCsv: 'Transfer function and coherence as CSV',
         pairExportNone: 'Nothing to write yet: the transfer function is not drawn.',
@@ -2193,16 +2511,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
         sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
         sampleStartLook: '下のスペクトルで、2.8 kHz に鋭い山があるのは fan-whine だけです (これが異音)。トラックの ▶ で聴き比べられます。',
-        sampleInspectLook: 'スコアの高い順に並べました (先頭は fan-09)。比較解析で正常な fan-01 と重ねています。3.5 kHz 付近の余分な山が異常です。',
+        sampleInspectLook: 'スコアの高い順に並べました (先頭は fan-09)。「重ねる」で正常な fan-01 と比べています。3.5 kHz 付近の余分な山が異常です。',
         sampleRunUpLook: 'トラックの斜めの線は回転とともに上がる音です。下のスペクトル (4.6 秒) の 2×, 3×… の線は 500 Hz の山 (▼) の倍数です。別の ▼ をクリックすると、線がそちらに移ります。',
         sampleShakerLook: 'input.wav を参照 (◎) にしました。下のスペクトルの横、伝達関数とコヒーレンスに、強く響く 2 つの山 (800 Hz・2.6 kHz) が出ます。',
-        sampleMonitorLook: 'まず「まとめて校正」(calibrator-1kHz-94dB.wav が 94 dB の基準) を実行し、次に「推移」を開きます。高い音が 9 月中旬から増え、10 月 26 日の軸受交換で戻ります。',
+        sampleMonitorLook: 'まず表の「…」の「まとめて校正」(calibrator-1kHz-94dB.wav が 94 dB の基準) を実行し、次に「推移」を開きます。高い音が 9 月中旬から増え、10 月 26 日の軸受交換で戻ります。',
         sampleNoteLabel: 'ポイント', sampleNoteClose: '閉じる',
         sampleFolderName: 'サンプル',
         emptyNoTracks: '表の行の ☐ をクリックすると、そのファイルをここにトラックとして表示します。☑ をクリックで消えます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',
         btnOpenFile: '＋ファイルを追加',
-        browserEmptyPrompt: '音声ファイルやCSVをここにドロップするか、ファイルまたはフォルダを開いて比較を始めます',
+        browserEmptyPrompt: '録音を追加してください。音声ファイルや CSV をここにドロップしても追加できます',
+        emptyAdd: '録音を選ぶ',
         browserAbout: 'ⓘ ブラウザ版について',
         browserAboutPrivacy: '音声はこのブラウザ内で処理され、外部には送信されません。',
         browserAboutFileLimits: '1ファイル: 80 MiBまで',
@@ -2210,16 +2529,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
         browserAboutUnsupported: '未対応: WDF・校正設定・vscode.dev',
         btnRecord: '● 録音',
-        hintRecord: 'マイクから録音。止めると一覧の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
-        hintRecordSaved: 'マイクから録音。止めると WAV として開いているフォルダ（開いていなければ選んだ場所）に保存され、一覧の「追加したファイル」に入り、すぐトラックとして表示される',
+        hintRecord: 'マイクから録音。止めると表の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
+        hintRecordSaved: 'マイクから録音。止めると WAV として開いているフォルダ（開いていなければ選んだ場所）に保存され、表の「追加したファイル」に入り、すぐトラックとして表示される',
         recordingStarting: 'マイクを開いています…',
-        recordingAdding: '録音を一覧に入れています…',
+        recordingAdding: '録音を表に入れています…',
         recordingLive: '● 録音中 {time} / 最長 {max}',
         recordingInput: '入力',
         recordingRaw: '{rate} Hz · {channels} ch · 加工なし',
         recordingProcessed: '{rate} Hz · {channels} ch · ブラウザが音を加工しています (エコー・雑音の除去、音量の自動調整)',
         recordingLevel: 'ピーク',
-        recordingStop: '■ 止めて一覧に入れる',
+        recordingStop: '■ 止めて表に入れる',
         recordingCancel: '取り消し',
         recordingAdded: '{name} ({time}) を録音し、ダウンロードに保存しました。',
         recordingSaved: '{name} ({time}) を録音し、{path} に保存しました。',
@@ -2271,43 +2590,40 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnOpenFolder: 'フォルダを開く',
         selectionNoSupported: '対応する音声ファイルは見つかりませんでした。',
         spectrumSectionTitle: 'カーソル時刻のパワースペクトル（全トラック重ね合わせ）',
-        toolbarTrackLabel: '表示:',
-        btnWaveform: 'トラック',
-        btnStage: '比較解析',
-        stageLayoutSide: 'トラックごとに並べる',
+        btnStage: '重ねる',
+        stageLayoutSide: '線を録音ごとに分ける',
+        stageViewMenu: '表示',
         roleChipHint: '役割：基準 0・比較 1〜3（フォーカス中は 0〜3 キー）',
         roleNone: 'なし',
         roleChoose: '役割',
         stageChooseRoles: '比べる録音を選ぶ：凡例のチップで',
-        stageLayoutOverlay: '重ねる',
-        hintContentStage: '比較解析：wandas の手順を組んで、どの段でもトラックどうしを重ねて比べる',
+        stageLayoutOverlay: '線を 1 段に重ねる',
         btnSpectrogramSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
         btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
-        toolbarZoomLabel: '時間:',
+        toolbarZoomLabel: '時間',
         btnZoomReset: '全域',
         toolbarExportLabel: '書き出し',
         heightTrackLabel: 'トラック',
         heightSpectrumLabel: 'スペクトル',
         btnOpenRecipe: 'レシピを開く…',
         recipeOpened: '{name} を手順バーに読み込みました',
+        recipeOpenedRegion: '{name} を手順バーに読み込み、区間も {range} に変えました（↶ で両方戻る）',
         recipeOpenNotRecipe: '{name} は wandas のレシピではありません',
+        recipeOpenRegions: '{name} は区間の手順が 2 つ以上あります。アプリの区間は 1 つだけなので開けません',
         recipeOpenInputs: '{name} は入力が {count} つあるため、手順バーでは開けません（開けるのは入力が 1 つか、基準と応答の 2 つのレシピです）',
         recipeOpenNotChain: '{name} は途中で分かれているか使われない手順があり、手順バーは一列の手順だけを扱うため開けません',
         recipeOpenPair: '{name} は手順バーで開けません（2 つの入力が同じ 1 チャンネルを同じ手順で取り、1 つの 2 チャンネル解析で応答／基準を求める形である必要があります）',
         btnSaveRecipe: 'レシピとして保存',
         toolbarCursorLabel: 'カーソル',
-        cursorDisplayHint: 'カーソル時刻: 波形をクリックし、← → で微調整（Shift: 100 ms）',
+        cursorDisplayHint: 'カーソル時刻: トラックをクリックし、← → で微調整（Shift: 100 ms）',
         loopBadge: '🔁 ループ再生中',
-        trackPlayTitle: '再生 / 一時停止（一部の音だけを聞く: 上の「範囲を選んで聴く」）',
+        trackPlayTitle: '再生 / 一時停止（一部の音だけを聞く: スペクトログラムをドラッグで囲む）',
         trackStopTitle: '停止',
         trackOffsetResetHint: 'クリック: オフセットを ms で入力 / ダブルクリック: 0 に戻す',
         offsetEditPlaceholder: 'ms',
         offsetEditAriaLabel: 'トラックオフセット（ミリ秒）',
         analysisFailed: '解析失敗: ',
         cursorHelpKeys: '← →: カーソル移動　Shift+←→: 100ms移動　Space: 再生/停止',
-        tooltipLoopResize: 'Alt+ドラッグでループ区間をリサイズ',
-        tooltipLoopClear: 'クリックでループ解除',
-        tooltipLoopOrShift: 'Alt+ドラッグ: ループ区間を設定（スペクトログラムを四角で囲むと ▶ で聞く帯も） / Shift+ドラッグ: トラックの時間をずらす',
         canvasOutOfRange: 'カーソルがこのトラックの外です',
         spectrumNoData: 'カーソル位置にデータがあるトラックがありません',
         spectrumAnalysisWindow: '解析窓',
@@ -2337,17 +2653,30 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'フォーカスしたレーンのカーソル移動。マウスが乗っていても同じ (Shift: 高速)',
         helpRowWheel: 'トラックをスクロール (Shift か横スワイプ: 時間方向にスクロール)',
         helpRowCtrlWheel: '時間方向にズーム',
-        helpRowDrag: 'ループ作成 / リサイズ（レーン）。スペクトログラムを四角で囲むと ▶ で聞く帯も選ぶ（カーソルのスペクトルでも選べる）',
+        helpRowDrag: 'トラックでは矩形ズーム（「囲んで拡大」を押したあとの 1 回のドラッグでも）。カーソルのスペクトルでは ▶ で聞く帯を選ぶ',
         helpRowShiftDrag: 'トラックのオフセット調整',
         helpRowDoubleClickEdge: 'ファイル一覧を畳む、スペクトルを畳む/戻す',
         helpRowQuestion: 'このヘルプを開閉',
         helpRowPlotStep: 'マウスの下のグラフの読み値を 1 点ずつ動かす（フォーカスしたレーンではカーソルを動かす）',
         helpRowPlotZoom: 'マウスの下のグラフの横軸を真ん中を中心にズームする / 全体に戻す',
-        helpRowEsc: 'ポップオーバー / ヘルプを閉じる、最大化を戻す',
+        helpRowArrange: '上のボタンの列で左 / 右の並べ方へ移る（推移 … 重ねる）。選ばれているボタンを横に引くと、録音が指について並び直る',
+        arrangeLabel: '並べ方',
+        arrangeDistribution: '分布',
+        hintArrangeDistribution: '分布：CSV の列の値が録音にどう散らばるかを、群ごとに大きく見ます。Alt+ドラッグで囲むと録音を絞り込めます（[ と ] で隣の並べ方へ）',
+        arrangeTracks: '並べる',
+        arrangeCompare: '重ねる',
+        hintArrangeTrend: '推移：フォルダの録音のレベルを、録音した時刻の順に並べます（[ と ] で隣の並べ方へ）',
+        hintArrangeTable: '表：フォルダの録音を 1 行ずつ並べます（[ と ] で隣の並べ方へ）',
+        hintArrangeTiles: '図一覧：同じ録音を、表の並びのまま小さいスペクトログラムで並べます（[ と ] で隣の並べ方へ）',
+        hintArrangeTracks: '並べる：録音ごとに波形とその下のスペクトログラムを、同じ時間軸で並べます（[ と ] で隣の並べ方へ）',
+        hintArrangeCompare: '重ねる：解析のどの段でも、録音どうしを重ねて比べます（[ と ] で隣の並べ方へ）',
+        arrangeNeedsFolder: 'フォルダを開くと、その録音をこの並べ方で見られます。',
+        arrangeNothingToCompare: 'まだ比べるものがありません。録音をトラックに出すか、表の行で 1–3 を押して比較 1 の役割を付けてください。',
+        helpRowEsc: 'ポップオーバー / ヘルプを閉じる、作っている途中の音（…）をやめる、最大化を戻す',
         entryColFile: 'ファイル',
         entryColCondition: '条件 {n}',
         entryColLeq: 'Leq A特性',
-        entryOpen: '比較解析を開く',
+        entryOpen: '重ねて比べる',
         entryBaseGroup: '基準群',
         entryBase: '基準',
         trackNoAudio: '再生できません: このトラックには復号済みの音声がありません',
@@ -2364,15 +2693,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseCount: '{count} 件そのまま',
         stageBaseAggregate: '集約：点ごとの中央値',
         stageBaseEach: '集約なし：各ファイルの波形をそのまま描画',
-        stageBaseList: '一覧で見る',
+        stageBaseList: '表で見る',
         reportCsv: '報告',
         reportRegionStart: '開始 s',
         reportRegionEnd: '終了 s',
+        reportOffset: '時間オフセット s',
         reportDefinitions: '定義',
         reportFigure: '図',
         reportGroupFiles: '基準群ファイル',
         reportSaved: '報告を保存しました: ',
-        reportReady: '報告を作りました: ',
         stepRegion: '区間',
         stepAll: '全体',
         stepMetrics: '指標',
@@ -2380,7 +2709,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepSettings: '設定',
         stepApply: '適用',
         stepRecipeWarning: '保存していたレシピを読めないため、標準のレシピを使います。',
-        compareNotEntry: '≠ 一覧',
+        compareNotEntry: '≠ 表',
         stepRecipeName: '標準',
         stepPresetButton: 'レシピ: {name}',
         stepPresetEdited: '{name}（変更あり）',
@@ -2400,11 +2729,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         presetRoughnessName: '音の粗さ',
         presetRoughnessGraph: 'ラフネス [asper]',
         stepHoldHint: '長押しの間、この手順あり／なしを比べる',
-        stepHintNoHold: 'この画面では比べるものが無い。⚙ で設定',
+        stepHintNoHold: 'この画面では比べるものが無い。… で設定',
         stepAdd: '手順を足す',
         stepMenuTitle: 'ここに手順を足す',
         stepMenuFilter: '操作を絞り込む',
         stepOffFrame: 'この位置の結果には使えません',
+        stepOffMetric: '音から計算する手順です。ここの結果は、もう音ではなく測った値です',
         stepOffRequired: '必須の設定 {params} を、アプリはまだ設定できません',
         stepOffRefuses: '{frame} では動きません（{reason}）',
         stepOffUnavailable: 'Web 版では使えません（{packages} が無い）',
@@ -2428,7 +2758,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepLowpass: 'ローパス',
         stepBandpass: 'バンドパス',
         stepAverageFft: '{name}（FFT {n} 点）',
-        stepNeedChannels: '2 チャンネルが必要ですが、1 チャンネルのファイルがあります。⚙ で参照を「基準の録音」にするか、外してください',
+        stepNeedChannels: '2 チャンネルが必要ですが、1 チャンネルのファイルがあります。… で参照を「基準の録音」にするか、外してください',
         stepNeedChannelsRemove: '2 チャンネルが必要ですが、1 チャンネルのファイルがあります。外してください',
         stepNarrowedChannels: '{op} で 1 チャンネルになっています。この手順には 2 チャンネルが必要です。{op} より前に動かすか、どちらかを外してください',
         stepOffChannels: '2 チャンネルが必要です（1 チャンネルのファイルあり）',
@@ -2442,7 +2772,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageVsBase: '基準 {file} と比べた値',
         stageBaseLane: '基準（比べる相手）：{file}',
         entryBatchEvents: 'Recipe はトリガーのイベントのままでは終われません。書き出すには ＋ でイベントの平均・伝達関数・コヒーレンスを足してください',
-        entryBatchNoBase: '各ファイルを基準の録音と比べる手順があるため、多数のファイル向けには書き出せません。先に ⚙ で参照を「この録音のチャンネル」にしてください',
+        entryBatchNoBase: '各ファイルを基準の録音と比べる手順があるため、多数のファイル向けには書き出せません。先に … で参照を「この録音のチャンネル」にしてください',
         stageNeedBaseFile: 'この手順は各録音を基準の録音と比べます。基準に録音を 1 本選んでください（群は基準にできません）',
         stepPairSelf: '別々のチャンネルを選んでください（同じチャンネル同士は常に同じ値）',
         stepNeedChannel: 'チャンネルは 1〜{n}',
@@ -2450,15 +2780,21 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepPairOutput: 'チャンネル',
         stepPairInput: '参照チャンネル',
         stepTrigger: 'トリガー',
+        stepLoudness: 'ラウドネス',
+        stepRoughness: 'ラフネス',
+        stepRoughnessBands: 'ラフネス（帯域ごと）',
+        stepSharpness: 'シャープネス',
         stepTriggerChannel: 'トリガーのチャンネル',
         stepRemove: '外す',
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか外してください',
+        stepNeedSound: '{op} は音から計算する手順です。前の結果は音ではなく測った値なので、どちらかを外してください',
         stepFailedOn: 'ファイルで失敗（{reason}）。設定を変えるか外してください',
+        stepNeedOverlap: '重なり（overlap）は 0 か 0.5 にしてください。ほかの値では、どの時刻の値か決められません',
         stepAfterBroken: '前の手順（{op}）が成立しないので表示できません',
         stepOctaveBroken: '手順が成立しないので、表の 1/3 oct の値を計算できません',
         entryChainBroken: '手順が成立しません · 表は前の手順の値です',
-        stepTapHint: 'クリック: この手順の結果 · バイパス: この手順を飛ばして見る · 長押し: 押している間だけ飛ばして見る',
-        stepAdded: '{op} を足しました。表示中のファイルを計算し直します。一覧は「全件を計算」で更新します。',
+        stepTapHint: 'クリック: この手順の結果 · 長押し: 押している間だけ飛ばして見る · …: 設定、飛ばす、移す、外す',
+        stepAdded: '{op} を足しました。表示中のファイルを計算し直します。',
         stepPeakUnread: '{op} を足しました。トラックのピークをまだ読めていないため、レベルはピークの半分ではなく、この処理の既定値で始めています。レベルを自分で設定してください。',
         stepPeakTooMany: '{op} を足しました。レベルはこの処理の既定値で始めています。比較する録音が {limit} 本を超えるため、ピークを読んでいません。比較する録音を選ぶか、レベルを自分で設定してください。',
         stepRemoved: '{op} を外しました。全ファイルを計算し直します。',
@@ -2473,6 +2809,23 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBand: '{band} 帯{uncal} [{label}]',
         dsNotComputed: '未計算：先に「計算」を押してください',
         dsRows: '{n} 行',
+        condsLabel: 'この並べ方の条件',
+        condSort: '並び',
+        condTileSize: '大きさ',
+        condCount: '{n} 本',
+        condCountOf: '{total} 本中 {n} 本',
+        condFilters: '絞り込み {n}',
+        condDistribution: '分布も表示',
+        hintCondDistribution: 'タイルの横に分布を出します。分布の上を Alt+ドラッグすると、その範囲のタイルに絞れます。外すと、タイルが幅いっぱいになります',
+        condPictures: '絵',
+        hintCondPictures: '各行の左に小さなスペクトログラムを出します。見えている行の録音だけを読みます（一度に 30 本まで）。外すと表は録音を読みません',
+        hintCondPicturesNoRoom: '表が狭く、ファイル名の横に絵を出す幅がありません。ウィンドウを広げるか、列を減らしてください',
+        hintCondPicturesDist: '見えている録音が 60 本までのとき、それぞれを値の所に小さなスペクトログラムで立てます（読むのはその録音だけ）。外すと点と棒になります',
+        thumbHead: 'スペクトログラム',
+        hintThumbHead: '録音ごとの小さなスペクトログラム。色の範囲はタイルと同じ 1 つです。タイルでは大きく、色の意味と一緒に見られます',
+        entryMore: 'ほかの条件と操作',
+        hintEntryMore: 'この行に入りきらない条件と、CSV・校正・書き出し',
+        entryMoreData: '録音',
         dsPickCsv: 'CSV を選ぶ',
         dsCsvSource: '{name} · {matched}/{total}',
         hintPickCsv: '録音の属性の CSV/TSV を 1 つ選ぶ（UTF-8、20 MB・128 列まで）',
@@ -2502,8 +2855,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvRow: 'CSV {n} 行目',
         dsReason: '理由',
         dsComputing: '計算中 {done} / {n}',
+        figureAnalysing: '{n} 本中 {left} 本を解析中',
+        figureDrawing: '図を描いています',
+        figureBefore: '前の条件の絵・{doing}',
         dsUncomputed: '未計算 {n} ch',
-        dsRowSlot: '役割：0 基準・1–3 比較（キー 0–3）',
+        dsRowSlot: '役割：0 基準・1–3 比較（キー 0–3）。メモと外すもここ',
         dsSlotCompare: '比較 {n}',
         dsSlotOut: '役割を外す',
         dsSlotPair: 'ch1 を基準、ch2 を比較1 に',
@@ -2529,7 +2885,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterHigh: '上限',
         dsFilterAdd: '＋ 絞り込み',
         dsTrackMark: 'トラックに表示（クリックで表示・解除）',
-        dsTracksOnly: 'トラックのみ {n}',
+        dsTracksOnly: '☑ のみ {n}',
         hintTracksOnly: 'トラックに出ているファイルの行だけを表示',
         dsTracksAll: '表の {n} ファイルをすべてトラックに出す',
         dsTracksNone: '表の {n} ファイルをすべてトラックから消す',
@@ -2551,9 +2907,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsUnitRecording: '録音',
         dsDistCountAxis: '群ごとの数 [{unit}]',
         dsDistCsvAxis: '{col}（CSV の列） [{unit}]',
-        dsDistDrag: '分布を Alt+ドラッグで範囲を囲む',
+        dsDistDrag: '分布の上の Alt+ドラッグで範囲を囲む',
+        dsDistPictures: '絵 1 枚が録音 1 本で、値の所に立っています',
+        dsDistDots: '点 = 録音 1 本。押すと選びます',
+        dsDistMany: '見えている {n} 録音は絵にするには多いため、数で示しています。拡大すると絵になります',
+        dsDistNoteJoin: '。',
         dsDistNotComputed: '{value} はまだ計算していません。チャンネルごとに計算します。',
         dsDistEmpty: '絞り込みに当たる録音がありません。',
+        dsNoneLeft: '該当する録音はありません',
+        dsFiltersClear: '絞り込みを解除',
+        hintFiltersClear: '絞り込みを全部外し、すべての録音を出します',
         dsDistGroups: '{n} 群',
         dsDistApart: '{n} 件は別の基準のため描かない',
         dsDistAll: '全体',
@@ -2578,7 +2941,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFigureTooLarge: '— 大きすぎて描けない録音：{n} 本',
         stageLeftOtherReference: '（単位か基準が違うので描いていません）',
         stageLeftFailed: '（計算できなかったので描いていません）',
-        stageNothingComputed: 'ここで計算できた録音がありません（区間がファイルの終わりより後ろなど）',
+        stageNothingComputed: 'ここで計算できた録音がありません',
+        stageNothingComputedWhy: 'ここで計算できた録音がありません：{why}',
+        stageRegionEnd: '区間が録音の終わりより後ろです',
+        stageTooShort: 'この手順には短すぎます（録音の始めと終わりの 0.15 秒は使いません）',
+        stageRegionOutside: '時間オフセットを入れると、この録音は区間に入りません',
+        stageNoOverlap: '時間オフセットを入れると、録音と基準に同じ時刻の部分がありません',
+        hintStageOffset: '並べるで入れた時間オフセットです。並べると同じ時間の位置で、描き、比べ、鳴らします。時間の軸がないもの（録音全体の平均スペクトルなど）は変わりません',
+        stageOffsetCount: '時間オフセット {n} 本',
+        stageOrder: '平均スペクトルは、音を処理する手順（フィルターなど）の後ろに置く必要があります。ドラッグで後ろへ動かすか、↶ で戻してください',
         tracksReading: '録音を読み込み中 {done} / {n}',
         dsBaseMissing: ' · 未計算 {n} 本',
         dsBasePending: ' · 計算中 {n} 本',
@@ -2592,12 +2963,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportBaseDefinition: '基準の定義',
         dsExportNotes: 'メモと除外を CSV に書き出す',
         dsExportTable: '表を CSV に書き出す',
-        toolbarMore: 'ほかのズーム：ループ選択範囲にズーム、追従（矩形ズームは図の上でドラッグ）',
+        toolbarMore: 'その他: 枠へ寄る、書き出し、この行に入りきらない条件',
         hintEntryExport: '表の書き出し：レシピのまとめ、表とメモの CSV',
         dsBatch: 'レシピをまとめて書き出す',
         stageBaseScan: '基準群 {n} 本も同じ手順で解析・約 {time}',
         stageBaseNoLine: '（未解析・線なし）',
-        stepRegionImported: 'トラックの選択を区間にしました（× か ↶ で外す）',
+        stepRegionImported: '並べるで変えた区間です（「…」の「外す」で全体に戻す、↶ で前の区間に戻す）',
         hintBatch: 'Recipe と録音の一覧、それを wandas で実行するスクリプトを 1 つのフォルダに書き出します。アプリの中では実行しません',
         dsBatchFiltered: '絞り込んだ {n} 本 ({m} ch)',
         dsBatchAll: 'すべて {n} 本 ({m} ch)',
@@ -2607,7 +2978,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintExportNotes: '選んだ CSV をそのまま、メモと除外の列を足して書き出します。CSV を作った人に返せます',
         dsDistLabel: '群ごとの分布',
         dsDistBack: '← 分布に戻る',
-        dsDistBackHint: '比較を閉じて、分布から選び直す（⤢）',
         dsDistPicked: '{n} 行に絞りました。チップの × で外せます',
         dsComputeRest: '残りを計算 · 約 {time}',
         dsLegendBaseMedian: '基準（{group} の中央値）',
@@ -2619,24 +2989,34 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepRedo: 'やり直す（Ctrl+Shift+Z）',
         stepUndone: '元に戻しました',
         stepRedone: 'やり直しました',
-        stepBypass: 'バイパス：この手順を飛ばして計算する（M）',
-        stepBypassOff: 'バイパスを外す（M）',
-        stepBypassed: '{op} を飛ばして計算しています。もう一度バイパスを押すと戻ります',
+        stepBypass: 'この手順を残したまま、飛ばして計算する（M）',
+        stepBypassStart: '飛ばす',
+        stepBypassEnd: '飛ばすのをやめる',
+        stepEarlier: '前へ',
+        stepEarlierHint: 'この手順を 1 つ前へ移す',
+        stepLater: '後へ',
+        stepLaterHint: 'この手順を 1 つ後へ移す',
+        stepInsertAfter: 'この後に手順を足す',
+        stepList: '手順 {n}',
+        stepListHint: 'すべての手順を、計算する順に並べます',
+        stepPresetBrief: 'レシピ',
+        stepBypassOff: 'この手順をまた計算に入れる（M）',
+        stepBypassed: '{op} を飛ばして計算しています。その手順の「…」の「飛ばすのをやめる」で戻ります',
         stepUnbypassed: '{op} を戻しました',
-        stepBypassing: '（{ops} をバイパス中）',
+        stepBypassing: '（{ops} を飛ばしています）',
         stepMenuEarlier: '前の段に入る手順',
         stepGoesBefore: '{step} の前に入ります',
         stepMenuOff: 'ここでは使えない手順',
         stepRegionStart: '始め s',
         stepRegionEnd: '終わり s',
         stepRegionPurpose: '時間の範囲を切り出す',
-        stepRegionAdded: '区間を足しました。⚙ で範囲を変えられます',
+        stepRegionAdded: '区間を足しました。… で範囲を変えられます',
         stepRegionCleared: 'ファイル全体に戻しました',
         stepRegionClear: '区間を外してファイル全体に戻す',
-        stepRegionOrder: '区間は 0 ≤ 始め < 終わり で入れてください',
-        stepRegionThere: 'もう区間があります（区間のチップの ⚙ で変更）',
+        stepRegionOrder: '区間は {from} ≤ 始め < 終わり で入れてください',
+        stepRegionThere: 'もう区間があります（区間のチップの … で変更）',
         stepCannotShow: 'この手順は表示できません：{why}',
-        stepCannotShowFix: '⚠ の手順をドラッグで正しい位置へ動かすか、× で外してください',
+        stepCannotShowFix: '⚠ の手順をドラッグで正しい位置へ動かすか、「…」の「外す」で外してください',
         stepInputHint: 'クリック: 入力のファイルの波形',
         entryScanCancel: '中止',
         entryMinutes: '{n} 分',
@@ -2676,7 +3056,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageNoDeltaRate: '— サンプリング周波数が違う録音どうしは、サンプルごとの差を出せません',
         stageNoDeltaUnit: '— 単位や校正が違う録音どうしは、差を出せません',
         stageEventCounts: 'イベント 基準 {base} 個・比較 {compare} 個',
-        stageNoEvents: 'トリガーのレベルを超えたところがありません · ⚙ で下げてください',
+        stageNoEvents: 'トリガーのレベルを超えたところがありません · … で下げてください',
         stageEventOut: '{name} #{n} を外しました',
         stageEventIn: '{name} #{n} を戻しました',
         stageEventClickOut: 'クリックで外す',
@@ -2689,6 +3069,37 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageEventsUsed: '使用 {used}/{total}',
         stageEventsNoAnswer: 'イベントの答えなし',
         stageMaxDelta: '最大 Δ（{pair}）{at} {delta}',
+        stageMaxDeltaBand: '・▶ {band}',
+        hintStageDeltaListen: 'クリックか Enter: 比較の録音を始めから、この帯だけで再生（Δ が最大の半分以上、かつ 3 dB 以上の範囲）/ もう一度: 停止。以後どの ▶ もこの帯で再生します。横の帯の印を押すと元の音に戻ります',
+        hintStageDeltaNoBand: 'ここには聞く帯がありません：この Δ は周波数の上の差ではありません',
+        stageStackShow: 'スペクトログラムを重ねる',
+        stageStackHide: '重ねた絵を隠す',
+        hintStageStack: '比較の録音のスペクトログラムを基準の上に重ね、スペクトルの Δ（下の Δ）が小さい高さを薄く描いて、違う高さを残します。描き方だけで、値は何も変わりません',
+        stageStackRule: '下：{base}、上：{compare} · |Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 高さ {rows} 段のうち {n} 段に差あり · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります',
+        stageStackRuleShort: '差 {n}/{rows} 段｜上 {compare}・下 {base}｜薄くても無音ではない',
+        stageStackHow: '見方',
+        stageStackLevels: '|Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 薄い所には、一瞬だけの違いが隠れることがあります',
+        stageStackMissing: 'スペクトログラムにない録音: {names}',
+        stageStackMore: '{names} ほか {n} 本',
+        stageStackAnd: '、',
+        stageStackWith: 'この録音と重ねる',
+        stageStackChoose: '重ねる録音を選ぶ',
+        stageStackReplace: '比較 {n} の {name} と替える',
+        stageStackWaiting: '2 つのスペクトログラムを計算中…',
+        stageStackApart: '重ねていません：{why}。そのまま上下に並べています。',
+        stageStackNone: '重ねるものがありません：{why}。',
+        stageStackWhyLength: '2 つの録音の長さが違います（区間を決めると、同じ範囲どうしを比べられます）',
+        stageStackWhyNoOverlap: '時間オフセットを入れると、2 つの録音に同じ時刻の部分がありません',
+        stageStackWhyRate: 'サンプリング周波数（周波数の点）が違います',
+        stageStackWhyReference: '単位、基準、またはチャンネル数が違います',
+        stageStackWhyDelta: '薄さを決める Δ がありません',
+        stageStackWhyGroup: '基準が録音の群で、1 枚のスペクトログラムがありません',
+        stageStackWhyRoles: '基準と比較の録音を選んでください',
+        hintStageStackPlot: '残った高さをクリック: 比較の録音をその帯で再生 / ドラッグ: 囲んだ範囲に拡大 / ダブルクリック: 拡大を戻す',
+        stageStackFaint: 'この高さは薄く描いています（Δ が {gone} dB 以内、または Δ がありません）：ここには聞く帯がありません',
+        ariaStageStackCanvas: '重ねる: 基準と比較の録音のスペクトログラムを重ねた図',
+        stageStackPngTitle: 'この絵を PNG で保存',
+        stageStackPngRule: '|Δ| ≤ {gone} dB：薄い灰色 / ≥ {full} dB：元の濃さ、大きいほうの色（薄い所も無音ではない）',
         compareHintPlot: 'ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 横にスクロール / + −: ズーム / ダブルクリック: ズームをリセット',
         compareHintAxis: 'ダブルクリック: この軸の範囲を設定',
         compareDiffShow: '差も表示（比較 − 基準）',
@@ -2698,8 +3109,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         outsideDelta: 'Δ',
         outsideOutliers: '外れ値',
         stepOutsideHeading: 'Recipe の外（アプリで計算）',
-        stepOpen: '詳しく：各手順の結果の種類と、手順の間に足す＋',
-        stepClose: '詳しくを閉じる',
         stepOctave: '1/3 oct',
         stepFrameHint: 'wandas {op}',
         axisFrequency: '周波数 [Hz]',
@@ -2718,39 +3127,39 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedInteger: '整数にしてください',
         stepNeedValue: '値を入れてください（欄が空）',
         hintSpectrogram: '平均スペクトルの設定（FFT 長・窓）。長押しでスペクトログラム',
-        compareRefuseSlot: '比較 {n} の役割のファイルがありません。一覧の行で 1–3 を押して付けてください',
+        compareRefuseSlot: '比較 {n} の役割のファイルがありません。表の行で 1–3 を押して付けてください',
         hintSpectrogramGroup: '長押しでスペクトログラム。基準が群のときは 1 本のファイルが無いので、ファイルに基準の役割（0）を付ける',
         screenHelpTitle: 'ヘルプ',
         helpOpen: '? ヘルプ',
         hintHelpOpen: '使い方・キー・記号（? / F1）',
-        helpFlow: 'ファイルかフォルダを開き、トラックで聴いて見る\n比較解析：基準と比べる録音を選ぶ（凡例のチップ、キー 0–3）\n手順を押すとその段の結果。＋ で wandas の処理を足し、書き出す',
-        screenHelpSymbols: '☐ / ☑（先頭の列）\t行のファイルがトラックにない / ある（T、またはそこで Enter / Space）。見出しの ⊟ は一部だけ\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布のドラッグ\t値の範囲。表を絞るチップになる（× か Esc で外す）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または比較解析の凡例のチップ）\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',
-        hintRegionMark: '比較の区間が一覧と違う。押すと一覧の区間に戻す',
-        hintStepChip: '一覧の計算に使う手順。⚙ で設定',
-        hintEntryMaximize: '表をウィンドウ全体に広げる（⤢）／左パネルに戻す（⤡）。このバーのダブルクリック、パネルの端をウィンドウの 6 割より先までドラッグしても同じ。Esc で縮める',
+        helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例のチップ、キー 0–3）\n手順を押すとその段の結果。＋ で wandas の処理を足し、書き出す',
+        screenHelpSymbols: '☐ / ☑（先頭の列）\t行のファイルがトラックにない / ある（T、またはそこで Enter / Space）。見出しの ⊟ は一部だけ\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布の Alt+ドラッグ\t値の範囲。表を絞るチップになる（× か Esc で外す）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または「重ねる」の凡例のチップ）\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',
+        hintRegionMark: '比較の区間が表と違う。押すと表の区間に戻す',
+        hintStepChip: '一覧の計算に使う手順。… で設定',
+        hintEntryMaximize: 'この行の空いた所をダブルクリックすると、表をウィンドウ全体に広げます。もう一度でトラックの横に戻します（Esc でも戻ります。パネルの端をウィンドウの 6 割より先までドラッグしても広がります）。並べ方は上のボタンの列で行き来します',
         hintRowPlay: 'このファイルだけを再生（トラックにも表示）',
         hintRowStop: '止める',
         helpRowStepKeys: '手順バー: 手順を押すとその結果、長押しでその手順あり／なし、＋ で wandas の操作を足す、手順で Delete で外す',
-        helpRowStepBypass: '手順バー: 手順で M を押すとバイパス（残したまま飛ばす）、もう一度で戻す',
+        helpRowStepBypass: '手順バー: 手順で M を押すと残したまま飛ばす、もう一度で戻す',
         helpRowStepUndo: '手順バー: 編集を元に戻す／やり直す（↶ ↷）',
         helpCompareEventKey: 'イベントの線をクリック',
         helpCompareEvent: 'その録音のそのイベントを、トリガーより後の手順から外す／戻す',
         helpSectionGeneral: 'どこでも',
-        helpSectionLanes: 'トラック',
-        helpSectionEntry: 'ファイル一覧',
-        helpSectionCompare: '比較解析',
+        helpSectionLanes: '並べる',
+        helpSectionEntry: '表と図一覧',
+        helpSectionCompare: '重ねる',
         helpSectionSteps: '手順バー',
         helpSectionSymbols: '記号と色',
         helpRowResizeKeys: 'フォーカスした境界で: 動かす（Shift: 大きく、Home / End: 最小 / 最大）',
         helpRowHarmonicsKey: 'カーソル位置スペクトルの線をクリック',
         helpRowHarmonics: 'そばのピーク（なければクリックした所）から高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える（▼ ピークがオンのとき）',
         helpRowStepMenuEnter: '＋ の絞り込みで: 先頭の操作を足す',
-        helpEntryRows: '行を移動（タイルでは上下の段へ）',
+        helpEntryRows: '行を移動（図一覧では上下の段へ）',
         helpEntryTiles: 'タイルで前後のタイルへ',
         helpEntryExclude: '行を外して次へ進む',
         helpEntrySlot: '行に役割を付ける',
         helpEntryBase: 'マウスがグラフの上にないとき: 行を基準にする。基準の行でもう一度押すと群の中央値へ。グラフの上では 0 はそのグラフを全体に戻す',
-        helpEntryOpen: '役割のある行を比較解析で開く',
+        helpEntryOpen: '役割のある行を「重ねる」で開く',
         helpEntryPlay: '行の録音を再生',
         helpEntryTrack: '行のファイルをトラックに表示・解除（行の ☐ / ☑ と同じ）',
         helpEntryMemo: '行にメモを書く',
@@ -2759,16 +3168,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareBase: '基準を役割 0 のファイル ⇄ 群の中央値で切り替え',
         helpCompareZoom: '横軸をズームイン / アウト / 全体に戻す',
         helpComparePlay: '比べている録音を再生（凡例の ▶ でどれでも）',
-        helpCompareEsc: '設定を閉じる → 比較解析を開いた画面（トラックか一覧）へ',
-        helpCompareLayoutKey: '重ねる / トラックごとに並べる',
+        helpCompareEsc: '設定を閉じる → 「重ねる」に来る前の「表」「図一覧」「並べる」へ',
+        helpCompareLayoutKey: '線を 1 段に重ねる / 録音ごとに分ける',
         helpCompareLayout: 'トラックを手順の段で描く。1 枚に重ねるか、トラックのレーンに並べる',
         helpCompareDiff: '重ね描きの下に差（比較 − 基準）を出す',
         ariaWaveformCanvas: '{file} · {channel} · 波形',
         ariaSpectrogramCanvas: '{file} · {channel} · スペクトログラム',
         ariaRowCanvas: '{file} · {channel} · 波形とスペクトログラム',
-        ariaStageOverlayCanvas: '比較解析: 表示中の手順でのトラック',
-        ariaStageDiffCanvas: '比較解析: 差（比較 − 基準）',
-        ariaStageLaneCanvas: '比較解析: {file}',
+        ariaStageOverlayCanvas: '重ねる: 表示中の手順でのトラック',
+        ariaStageDiffCanvas: '重ねる: 差（比較 − 基準）',
+        ariaStageLaneCanvas: '重ねる: {file}',
         ariaResizeTrackHeight: 'トラックの高さ',
         ariaResizeSpectrumHeight: 'スペクトル欄の高さ',
         ariaResizeSidebar: 'ファイル一覧の幅',
@@ -2793,14 +3202,69 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationOverlayIncompatible: '表示中のチャンネルのレベル基準が 3 種類以上あるため、スペクトルの重ね表示は使用できません。表示するトラックのレベル基準を 2 種類までにしてください。',
         stageTooManyReferences: 'この録音はレベルの基準が 3 つ以上あるので、1 つのグラフには重ねません。トラックごとのレーンで見るか、基準が 2 つまでのトラックにしてください。',
         loopTimeDisplayTitle: 'クリックでループ範囲をコピー',
-        btnFollowCursor: '追従',
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
+        btnZoomDrag: '囲んで拡大',
+        hintZoomDrag: '押してから、トラックを四角く囲むと、その範囲に拡大します（1 回）。Alt+ドラッグならいつでも同じです。Esc かもう一度押すとやめます。（押していないときのドラッグは、聞く範囲の枠を置きます。）',
+        zoomDragTip: 'トラックを四角く囲むと、その範囲に拡大します。Esc でやめます。',
+        hintZoomDragRows: '四角く囲む: その範囲に拡大 / Esc: やめる',
+        frameControlsLabel: '枠',
+        frameHandle: '枠: ドラッグか矢印キーで動かす',
+        hintFrameHandle: 'ドラッグ: 枠を動かす / ここにフォーカスを置いて: ← → ↑ ↓ で枠を動かす / Shift+矢印: 右端・上端 / Ctrl+矢印（または Alt）: 左端・下端 / Delete: 枠を外す',
+        btnFrameZoom: '⇔ 枠へ寄る',
+        hintFrameZoom: '枠へ寄る: 枠の時間と、スペクトログラムでは枠の帯まで拡大 (L)',
+        btnFrameWholeSound: '音ぜんぶ',
+        hintFrameWholeSound: '帯を外す: ▶ はすべての周波数を鳴らす（ループは残る）',
+        btnFrameWholeTime: '時間ぜんぶ',
+        hintFrameWholeTime: 'ループを外す: ▶ はカーソルから先を鳴らす（帯は残る）',
+        helpRowFrameKeys: '枠を動かす。Shift: 右端 / 上端、Ctrl か Alt: 左端 / 下端、Delete: 枠を外す（枠のそばの ✥ へは Tab で。隣に「枠へ寄る」「音ぜんぶ」「時間ぜんぶ」）',
+        btnTouchPlays: '触れると鳴る',
+        hintTouchPlays: 'オン: トラック（波形・スペクトログラム）をクリックすると、そこへカーソルを置いて、そこから鳴らします。枠の中をクリックすると枠を鳴らし、もう一度で止めます。タイルはクリックで鳴ります。押すとオフ: クリックはカーソルを置くだけ（鳴らすのは ▶ と Space）。次に開いたときも同じ設定です。',
+        touchPlaysOn: '触れると鳴る: オン。トラックやタイルをクリックすると、そこから鳴ります。',
+        touchPlaysOff: '触れると鳴る: オフ。クリックはカーソルを置くだけです。鳴らすのは ▶ と Space です。',
+        bottomControlsLabel: '再生と役割',
+        playBarPlay: '鳴らす',
+        playBarStop: '止める',
+        hintPlayBar: '鳴らす・止める（Space）。推移・分布・表・図一覧: 選んだ録音を始めから（一時停止した録音は続きから）。並べる: 最後に鳴らしたトラックをカーソルから（枠があれば枠）。重ねる: 比べている録音',
+        playBarNothing: '先に録音を選んでください（鳴らす録音が選ばれていません）。',
+        playModesLabel: '鳴らし方',
+        playModeRepeat: 'くり返す',
+        playModeThrough: '通して聴く',
+        playModeFollow: '追いかける',
+        hintPlayModeRepeat: 'くり返す: 枠の横幅（ループ）をくり返し鳴らします。枠はトラックをドラッグして置きます。ここを押すと、最後に外したループが戻ります',
+        hintPlayModeThrough: '通して聴く: カーソルから終わりまで、ループなしで鳴らします。ループがあるときに押すと、ループを外します（「くり返す」で戻ります。帯は残ります）',
+        playModeNoLoop: 'くり返すループがまだありません。トラックをドラッグして枠を置いてください（横幅がループになります）。',
+        playModeTiles: 'タイルは表示中の時間を 1 回鳴らします。「くり返す」「通して聴く」はトラックの鳴らし方です。「続けて再生する」は「詳しく」にあります。',
+        playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
+        roleBarLabel: '役割',
+        roleBarCompare: '比較',
+        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
+        hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
+        roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
+        playBarDetails: '詳しく',
+        hintPlayBarDetails: 'あまり使わない再生の操作と、この行に入りきらないもの',
+        playBarStopBack: '止めて、鳴らし始めに戻る',
+        typedRegion: '区間を指定',
+        typedBand: '帯を指定',
+        typedFrom: '始まり',
+        typedTo: '終わり',
+        typedLow: '下',
+        typedHigh: '上',
+        typedSet: '決める',
+        typedRegionClear: '録音全体',
+        typedBandClear: '帯を外す',
+        typedInvalid: '{least} 以上の数を、小さい順に 2 つ入れてください',
+        hintTypedRegion: '録音のこの部分だけを鳴らし、比べ、書き出します',
+        hintTypedBand: 'この帯の音だけを鳴らします。音量は上げません',
+        hintTypedRegionClear: '区間を外し、録音全体に戻します',
+        hintTypedBandClear: '帯を外し、元の音全部に戻します',
+        typedOutside: '録音は {end} までです',
+        soundAsRecorded: '音は録音したままの大きさ',
+        hintPlayBarStopBack: 'トラックを止めて、カーソルを鳴らし始めの位置に戻します（トラックの ■ と同じ）',
+        helpRowTouch: 'そこへカーソルを置いて、そこから鳴らす。枠の中なら枠を鳴らし、もう一度で止める（下のバーの「触れると鳴る」をオフにすると、カーソルを置くだけ）。ダブルクリック: 拡大を戻し、そのクリックは無かったことにする',
+        helpEntryTouch: 'タイルを選んで鳴らす。もう一度で止める（下のバーの「触れると鳴る」をオフにすると選ぶだけ）。ダブルクリック: 大きく見る',
+        hintRowClickPlays: 'クリック: そこから鳴らす（枠の中: 枠を鳴らす、もう一度で止める）',
+        hintRowClickPlaces: 'クリック: そこへカーソルを置く',
         btnLinkScales: '軸をそろえる',
-        btnListenPick: '範囲を選んで聴く',
-        hintListenPick: '押してから、トラックのスペクトログラムを四角く囲みます。横の幅がループ、縦の幅が ▶ で聞く周波数の帯です（上から下まで囲むとループだけ）。下のスペクトルを横にドラッグすると帯だけを選びます。▶ を押すまで鳴りません。Esc かもう一度押すとやめます（Alt+ドラッグでもいつでも同じことができます）',
-        listenPickTip: 'スペクトログラムを四角く囲むか、下のスペクトルを横にドラッグすると、▶ がそこだけを鳴らします。Esc でやめます。',
-        hintListenPickRows: 'スペクトログラムを四角く囲む: 横の幅＝ループ、縦の幅＝▶ で聞く帯（上から下まではループだけ） / Esc: やめる',
-        hintListenPickSpectrum: '横にドラッグ: ▶ はその周波数の帯だけを再生 / Esc: やめる',
         hintLinkScales: '全トラックで振幅・カラー (dB)・周波数のスケールを揃える（単位ごと。下のカーソルスペクトルは別）',
         btnFrequencyLog: 'Hz 対数',
         btnFrequencyLinear: 'Hz リニア',
@@ -2816,7 +3280,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnListenBandClear: '✕ 元の音',
         hintListenBandClear: '元の音で再生するように戻す（スペクトルを Alt+ドラッグすると別の帯を選べる）',
         trackListenBand: '▶ {band}',
-        hintTrackListenBand: '▶ はこの周波数の帯だけを再生します（下のスペクトルを Alt+ドラッグ、またはスペクトログラムを四角で囲んで選んだ帯）。クリック: 元の音に戻す',
+        hintTrackListenBand: '▶ はこの周波数の帯だけを再生します（下のスペクトルを Alt+ドラッグ、スペクトログラムを四角で囲む、または重ねるの最大 Δ を押して選んだ帯）。クリック: 元の音に戻す',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',
         rangeScaleLog: '対数',
@@ -2840,10 +3304,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnExportPngTitle: '表示中のトラックを PNG として出力',
         btnExportCsv: 'CSV 出力',
         btnExportCsvTitle: 'スペクトルデータを CSV として出力',
-        btnZoomToSelection: '⇔ 選択範囲',
-        btnZoomToSelectionTitle: 'ループ選択範囲にズーム (L)',
+        btnZoomToSelection: '⇔ 枠へ寄る',
+        btnZoomToSelectionTitle: '枠へ寄る: ループの時間と、スペクトログラムでは帯まで拡大 (L)',
         helpRowFollowCursor: 'フォロー追従のオン/オフ（再生中にカーソルを追従）',
-        helpRowZoomToSelection: 'ループ選択範囲にズーム',
+        helpRowZoomToSelection: '枠へ寄る（ループの時間と、スペクトログラムでは帯）',
         btnExportWav: 'WAV',
         btnExportWavTitle: 'ループ区間を WAV として書き出す（ループ選択が必要）',
         exportWavNoOverlap: '選択した時間区間に重なる表示トラックがありません。',
@@ -2900,10 +3364,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calChannelLabel: 'チャンネル {n}: {label}',
         entryCalibrateAll: 'まとめて校正',
         hintCalibrateAll: '一覧の録音に、1 つのチャンネルの校正をまとめて入れます (VS Code)',
-        tilesSwitch: '録音の見せ方',
         tilesViewTable: '表',
-        tilesViewTiles: 'タイル',
-        hintTiles: '同じ録音を、表の並びのまま小さいスペクトログラムで並べます',
+        tilesViewTiles: '図一覧',
         tilesLabel: '録音のスペクトログラム',
         tilesEmpty: '表示する録音がありません',
         tilesColourKey: 'タイルの色',
@@ -2920,9 +3382,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesPlaying: '再生中',
         tilesCannotPlay: '{name} はここでは再生できません',
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
-        tilesSlots: '役割ごとに再生',
-        tilesSlotPlay: '{slot}（{name}）を表示中の時間だけ再生します。選んだタイルはそのままです',
-        tilesSlotStop: '{slot}（{name}）を止める',
         tilesLarge: '大きく見る（タイルをダブルクリック、← → でほかのタイル）',
         tilesLargeClose: '大きく見るを閉じる（Esc）',
         tilesLargeBase: '基準: {name}',
@@ -2953,7 +3412,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tileTooShort: '短すぎてスペクトログラムを作れません',
         tileNoPicture: '絵を保存できませんでした',
         trendOpen: '推移',
-        hintTrend: 'フォルダの録音のレベルを、録音した時刻の順に並べます (VS Code)',
         trendLabel: '録音時刻ごとのレベル',
         trendBandsName: '1/{n} オクターブ ch{channel}',
         trendUpdate: '要約を更新',
@@ -2962,30 +3420,30 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendReading: '要約を読んでいます…',
         trendNoSummary: 'まだ要約がありません。「要約を更新」で録音を読み、録音ごとのレベルを保存します。',
         trendNoLine: '描ける線がありません。線には、名前に時刻のある録音が 2 件要ります。',
-        trendCurrent: '要約は最新です（{n} 件）',
-        trendToRead: '未要約 {n} 件（新規 {new}、変更 {changed}）',
+        trendCurrent: '要約は最新です（{n} 本）',
+        trendToRead: '未要約 {n} 本（新規 {new}、変更 {changed}）',
         trendEstimate: '約 {time}',
         trendProgress: '読み込み中 {done} / {total}',
         trendStopped: '{done} / {total} で止めました。読んだ分は保存されています。',
         trendUnavailable: '推移は VS Code 版で使えます。',
-        trendNoteNarrowed: '表の絞り込みどおり {n} 件',
-        trendNoteUntimed: '名前に時刻がない {n} 件',
-        trendNoteSilent: '無音のチャンネルあり {n} 件',
-        trendNoteFailed: '失敗 {n} 件',
-        trendNoteSourceChanged: '校正が別の音のもの {n} 件',
-        trendNoteInvalid: '校正を使えない {n} 件',
-        trendNoteBandsDiffer: '1/3 オクターブの帯がそろわない {n} 件 (帯の図は描いていません)',
+        trendNoteNarrowed: '表の絞り込みどおり {n} 本',
+        trendNoteUntimed: '名前に時刻がない {n} 本',
+        trendNoteSilent: '無音のチャンネルあり {n} 本',
+        trendNoteFailed: '失敗 {n} 本',
+        trendNoteSourceChanged: '校正が別の音のもの {n} 本',
+        trendNoteInvalid: '校正を使えない {n} 本',
+        trendNoteBandsDiffer: '1/3 オクターブの帯がそろわない {n} 本 (帯の図は描いていません)',
         trendNoteSingle: '録音 1 件だけの線 {n} 本は描いていません',
-        trendNoteAbsent: '見つからないファイル {n} 件',
+        trendNoteAbsent: '見つからないファイル {n} 本',
         trendBandsSwitch: '帯の図',
         trendBandsLevel: 'レベル',
         trendBandsSpread: 'ふだんとの差',
         hintTrendBandsSpread: '録音の帯ごとに、ふだんからどれだけ離れているかを色で示し、ふだんから遠い録音を並べます',
         trendSpreadName: '{name} ふだんとの差',
         trendSpreadPair: '録音 − ふだん',
-        trendUsual: 'ふだん = 表示中の録音 {n} 件の、帯ごとの中央値（その帯の値がある録音だけ）。赤 = ふだんより大きい、青 = 小さい。',
+        trendUsual: 'ふだん = 表示中の録音 {n} 本の、帯ごとの中央値（その帯の値がある録音だけ）。赤 = ふだんより大きい、青 = 小さい。',
         trendFarTitle: 'ふだんから遠い順',
-        trendFarHow: '遠さ = 帯ごとのふだんとの差の二乗平均平方根 (RMS) · {n} 件の上位 {shown}',
+        trendFarHow: '遠さ = 帯ごとのふだんとの差の二乗平均平方根 (RMS) · {n} 本の上位 {shown}',
         trendFarRecording: '録音',
         trendFarTime: '時刻',
         trendFarDistance: '遠さ',
@@ -2993,7 +3451,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendFarPick: '行を押すと、その録音の列に縦線を引き、帯ごとの差を図に出します。',
         trendDiffTitle: '{name} の帯ごとの差 · 0 = ふだん（帯ごとの中央値）',
         trendDiffLabel: '帯ごとのふだんとの差',
-        trendExample: '名前から読んだ時刻: {name} → {time}',
+        trendExample: '{name} → {time}',
+        trendExamples: '名前から読んだ時刻: {list}',
         trendSeconds: '{n} 秒',
         trendMinutes: '{n} 分',
         trendHours: '{n} 時間',
@@ -3050,6 +3509,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         announceExportPngFailed: 'PNG 出力失敗：表示中のキャンバスがありません',
         announceExportCsvStarted: 'CSV 出力を開始しました',
         announceExportCsvFailed: 'CSV 出力失敗：カーソル位置にスペクトルデータがありません',
+        saveFileTitle: '{name} を保存',
         exportPngBusy: 'PNG を書き出し中…',
         exportPngDone: 'PNG を書き出しました: {name}',
         exportPngPartial: '描けていない行を含む PNG を書き出しました（理由は画像の中に書いてあります）: {name}',
@@ -3072,14 +3532,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         rangeAxisX: 'X 軸',
         rangeAxisY: 'Y 軸',
         rangeAxisColor: 'カラー',
-        helpRowWaveRectZoom: '矩形ズーム（すべてのグラフ）',
-        hintContentWaveform: 'トラックごとに波形とその下のスペクトログラムを表示（⚙ で STFT 設定）。比較解析からは Esc でも戻る',
+        helpRowWaveRectZoom: 'トラックでは枠を置く（横の幅がループ、スペクトログラムでは縦の幅が ▶ で聞く帯）。枠の中をつかむと動かし（ドラッグを始めてから Shift を押すと縦か横だけ。先に Shift を押すとトラックの時間ずらし）、左右の辺でループ、上下の辺で帯を変える。ほかのグラフでは矩形ズーム',
         hintTrackSplit: 'ドラッグで波形とスペクトログラムの高さの配分を変更（全トラック共通）',
         trackSplitLabel: '波形とスペクトログラムの境目',
         hintZoomOut: '時間方向にズームアウト（キー: −）',
         hintZoomIn: '時間方向にズームイン（キー: +）',
         hintZoomReset: 'トラックの時間を全体に戻す（キー: 0、またはレーンをダブルクリック）',
-        hintMenuExport: '書き出しはすべてここ：トラック（PNG・CSV・WAV・レポート）、比較フォルダ、レシピのまとめ、表とメモ',
         hintOpenRecipe: '手元の wandas .recipe.json を手順バーに読み込み、比較中の録音に適用する',
         hintSaveRecipe: '下のパネルの解析を、今の設定でファイル全体を計算するレシピとして保存',
         hintSpecZoomOut: 'スペクトルをズームアウト',
@@ -3091,6 +3549,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRemoveTrack: 'このトラックを比較から外す',
         hintOffsetUp: 'オフセット +10 ms',
         trackMoreHint: '時間オフセット',
+        trackUp: '1 つ上の行へ',
+        trackDown: '1 つ下の行へ',
+        trackFirst: 'いちばん上の行です',
+        trackLast: 'いちばん下の行です',
+        entryListWidth: '一覧の幅',
+        entryListNarrow: '狭い',
+        entryListUsual: '普通',
+        entryListWide: '広い',
         offsetStepUp: '+10 ms',
         offsetStepDown: '−10 ms',
         offsetEdit: '値を入力…',
@@ -3099,17 +3565,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTrackHeightResizer: 'ドラッグでトラックの高さを変更',
         hintSpectrumHeightResizer: 'ドラッグでスペクトルの高さを変更、ダブルクリックで畳む/戻す',
         hintTreeResizer: 'ドラッグでサイドバーの幅を変更、ダブルクリックで畳む',
+        selectionListButton: '録音 {n} 本',
         hintCollapseSidebar: 'ファイル一覧を畳む',
         hintExpandSidebar: 'ファイル一覧を表示',
         hintCollapseSpectrum: 'パワースペクトルを畳む',
         hintExpandSpectrum: 'パワースペクトルを表示',
         hintMaximizeSpectrum: 'パワースペクトルを最大化（Esc で戻す）',
         hintRestoreSpectrum: '元の配置に戻す（Esc）',
-        hintOpenFile: 'どこからでも音声ファイルを追加。一覧の「追加したファイル」に入り、すぐトラックとして表示される',
+        hintOpenFile: 'どこからでも音声ファイルを追加。表の「追加したファイル」に入り、すぐトラックとして表示される',
         hintOpenFolder: '別の音声フォルダを開く',
         hintWheelGestures: 'ホイール: トラックをスクロール / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 時間方向にスクロール',
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
-        hintRectZoomDrag: 'ドラッグ: 囲んだ範囲にズーム / Alt+ドラッグ: ループ区間（スペクトログラムを四角く囲むと ▶ で聞く帯も） / Shift+ドラッグ: トラックの時間をずらす',
+        hintRowDrag: 'ドラッグ: 枠を置く（横の幅＝ループ、スペクトログラムでは縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Shift+ドラッグ: トラックの時間をずらす',
         hintSpectrumPlot: 'Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
         hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
@@ -3122,14 +3589,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpecDisplay: '表示範囲。すぐに反映されます（空欄は自動）',
         hintSpecReset: '既定の設定に戻す',
         hintSpecApply: 'この STFT 設定でスペクトログラムと下のスペクトルを再計算',
-        hintBrowserOpenFolder: 'フォルダを開き、一覧で選ぶ',
+        hintBrowserOpenFolder: 'フォルダを開き、表で選ぶ',
         hintBrowserAbout: '制限・未対応機能・音声の扱いを表示',
         pairReferenceHint: '伝達関数の参照',
         pairReferenceClearHint: '参照を解除',
         pairReferenceBadge: '参照',
         pairAverages: '{n}平均',
         pairStep: 'Δf {step}',
-        pairStepHint: 'Δf は周波数の刻み幅です。これより鋭い共振では γ² が低めに出ます。⚙ で FFT サイズを上げると細かくなります',
+        pairStepHint: 'Δf は周波数の刻み幅です。これより鋭い共振では γ² が低めに出ます。… で FFT サイズを上げると細かくなります',
         btnExportPairPng: '伝達関数・コヒーレンスを PNG で',
         btnExportPairCsv: '伝達関数・コヒーレンスを CSV で',
         pairExportNone: 'まだ書き出せません。伝達関数の図が描かれていません。',

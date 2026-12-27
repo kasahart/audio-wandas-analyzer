@@ -187,6 +187,35 @@ def _taken(values: Any) -> np.ndarray:
     return array.astype(np.complex128 if np.iscomplexobj(array) else np.float64, copy=False)
 
 
+class ValueCountError(ValueError):
+    """A step gave another number of values than its Frame says: the time of each is unknown, so none is drawn."""
+
+
+def _as_declared(frame: Any, computed: int, declared: int) -> None:
+    """Refuses a metric that came out with another number of values than its Frame says: which time each value is of
+    is then unknown. wandas' roughness does so for an overlap other than 0 and 0.5 (MoSQITo takes the overlap for the
+    hop), and its settings are what the user can change (services/backend_errors.py says so of it)."""
+    if computed != declared:
+        raise ValueCountError(
+            f"{metric_operation(frame) or type(frame).__name__} gave {computed} values where {declared} were expected"
+            " with these settings (roughness: use an overlap of 0 or 0.5)"
+        )
+
+
+def computed_once(frame: Any) -> Any:
+    """``frame.cache()``, a metric that came out with another number of values than its Frame says refused as
+    ``_as_declared`` refuses it: the steps of a chain are computed once, before any of them is read."""
+    try:
+        return frame.cache()
+    except ValueError as error:
+        if "do not add up to shape" not in str(error):
+            raise
+        raise ValueCountError(
+            "A step gave another number of values than expected with these settings"
+            " (roughness: use an overlap of 0 or 0.5)"
+        ) from error
+
+
 def _plane(values: Any) -> np.ndarray:
     """An image Frame's values (channel x row x column) as planes, taken as the reading holds them (``_taken``)."""
     data = _taken(values)
@@ -281,6 +310,7 @@ def _read_frame(frame: object, signal_s: float | None = None) -> FrameReading | 
             return FrameReading("series", times, _power_mean(data))
         if metric_operation(frame) is not None:
             # A metric (loudness, ...) is its own values however long or short the region.
+            _as_declared(frame, data.shape[1], frame.n_samples)
             return FrameReading("series", times, np.mean(data, axis=0))
         # The sound itself, however few samples it has: every sample, channels averaged. The comparison makes no
         # level of it (a level is a wandas step's), and a difference is compare - base sample by sample.
@@ -316,6 +346,7 @@ def _read_frame(frame: object, signal_s: float | None = None) -> FrameReading | 
         )
     if isinstance(frame, RoughnessFrame):
         plane = np.mean(_plane(frame.data), axis=0)  # (Bark band, time)
+        _as_declared(frame, plane.shape[1], frame.n_time_points)
         times = _taken(frame.time)[: plane.shape[1]] + _offset(frame)
         return FrameReading("roughness", times, plane, _taken(frame.bark_axis)[: plane.shape[0]])
     return None

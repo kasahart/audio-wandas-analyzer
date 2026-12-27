@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analysisWindowWeight, CURSOR_LINE_STYLE, drawAnalysisWindowBand, drawDashedTimeLine, waveformCursorLineStyle } from '../webview/runtime/canvasOverlays';
+import { useLightLevelColors } from '../webview/shell/levelColours';
+import { analysisWindowWeight, CURSOR_LINE_STYLE, drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintLoopRegion, waveformCursorLineStyle } from '../webview/runtime/canvasOverlays';
 
 function recordingContext() {
     const calls: Array<[string, unknown[]]> = [];
@@ -33,6 +34,45 @@ test('drawDashedTimeLine draws only when the time is inside the view', () => {
 test('the waveform cursor takes the theme text colour and falls back to white without one', () => {
     assert.deepEqual(waveformCursorLineStyle('#1e1e1e'), { color: '#1e1e1e', alpha: CURSOR_LINE_STYLE.alpha });
     assert.equal(waveformCursorLineStyle(''), CURSOR_LINE_STYLE);
+});
+
+test('the cursor over a spectrogram is the theme\'s ink on a halo, and the loop\'s outside is darkened on the dark palette and faded on the light one (R5)', () => {
+    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の上の線は縁取りで読める). Fix: src/webview/runtime/canvasOverlays.ts levelCursorLineStyle / levelLoopOutside.';
+    try {
+        const seen = [false, true].map(light => {
+            useLightLevelColors(light);
+            const style = levelCursorLineStyle();
+            const line = recordingContext();
+            drawDashedTimeLine(line.ctx, 0.5, { start: 0, end: 1 }, 200, 40, style);
+            const strokes = line.calls.filter(([name]) => name === 'set:strokeStyle').map(([, args]) => args[0]);
+            assert.deepEqual(strokes, [style.halo, style.color], `the halo is stroked under the line. ${fix}`);
+            assert.deepEqual(line.calls.filter(([name]) => name === 'set:lineWidth').map(([, args]) => args[0]), [3, 1], fix);
+            const loop = recordingContext();
+            paintLoopRegion(loop.ctx, 200, 40, 0.25, 0.5, 0, 1, levelLoopOutside());
+            return { ink: style.color, halo: style.halo, outside: loop.calls.find(([name]) => name === 'set:fillStyle')?.[1][0] };
+        });
+        assert.notEqual(seen[0].ink, seen[1].ink, fix);
+        assert.notEqual(seen[0].halo, seen[1].halo, fix);
+        assert.match(String(seen[0].outside), /^rgba\(0, 0, 0,/u, fix);
+        assert.match(String(seen[1].outside), /^rgba\(255, 255, 255,/u, fix);
+    } finally { useLightLevelColors(false); }
+});
+
+test('the frame over a spectrogram is outlined in the theme\'s ink on its halo; a frame with no width or height draws nothing (R5)', () => {
+    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の上の線は縁取りで読める). Fix: src/webview/runtime/canvasOverlays.ts paintFrameOutline.';
+    try {
+        for (const light of [false, true]) {
+            useLightLevelColors(light);
+            const style = levelCursorLineStyle();
+            const frame = recordingContext();
+            paintFrameOutline(frame.ctx, { left: 20, right: 80, top: 10, bottom: 30 });
+            assert.deepEqual(frame.calls.filter(([name]) => name === 'set:strokeStyle').map(([, args]) => args[0]), [style.halo, style.color], fix);
+            assert.deepEqual(frame.calls.filter(([name]) => name === 'strokeRect').map(([, args]) => args), [[20, 10, 60, 20], [20, 10, 60, 20]], fix);
+        }
+        const none = recordingContext();
+        paintFrameOutline(none.ctx, { left: 20, right: 20, top: 10, bottom: 30 });
+        assert.equal(none.calls.length, 0);
+    } finally { useLightLevelColors(false); }
 });
 
 test('analysisWindowWeight follows the named window and treats boxcar as flat', () => {

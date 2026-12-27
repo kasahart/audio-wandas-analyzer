@@ -39,13 +39,22 @@ test('persisted state store merges patches through the host boundary', () => {
 
 test('the saved view state comes back whole, with values of another type left out', () => {
     const saved: PersistedWebviewState = {
-        waveShare: 0.3, spectrumBandsPerOctave: 3, sidebarCollapsed: true, spectrumCollapsed: false, linkScales: true, frequencyScale: 'linear', frequencyScaleOwn: { compare: 'log', 'track-rows': 'linear' }, peakMarks: false,
+        waveShare: 0.3, spectrumBandsPerOctave: 3, sidebarCollapsed: true, spectrumCollapsed: false, touchPlays: false, stackSpectrograms: false, linkScales: true, frequencyScale: 'linear', frequencyScaleOwn: { compare: 'log', 'track-rows': 'linear' }, peakMarks: false,
         entrySlots: ['/a.wav', null], entryRecipe: { nodes: [] }, entryCsv: { name: 'meta.csv', text: 'file\na.wav\n' },
     };
     // Every field the runtime keeps survives a reload: an opened spectrum stays open, the bands and the CSV stay.
     assert.deepEqual(sanitizePersistedState(JSON.parse(JSON.stringify(saved))), saved);
-    assert.deepEqual(sanitizePersistedState({ contentType: 'spectrogram', waveShare: 'half', spectrumBandsPerOctave: 2, entrySlots: [1], entryCsv: { name: 'x' }, linkScales: 'yes', frequencyScale: 'mel', frequencyScaleOwn: { compare: 'mel' }, peakMarks: 'off' }), {});
+    assert.deepEqual(sanitizePersistedState({ contentType: 'spectrogram', waveShare: 'half', spectrumBandsPerOctave: 2, entrySlots: [1], entryCsv: { name: 'x' }, linkScales: 'yes', touchPlays: 'no', frequencyScale: 'mel', frequencyScaleOwn: { compare: 'mel' }, peakMarks: 'off' }), {});
     assert.deepEqual(sanitizePersistedState(null), {});
+});
+
+test('the settings the host kept beyond the panel start a page with no state of its own; a page drawn again keeps its own', () => {
+    const host = (page: PersistedWebviewState | undefined): WebviewHostApi => ({ postMessage: () => undefined, getState: () => page, setState: () => undefined });
+    const kept = { touchPlays: false, frequencyScale: 'log' as const };
+    assert.deepEqual(new PersistedStateStore(host(undefined), kept).snapshot, kept);
+    // A hidden panel is drawn again from the document it was opened with: what was set since is in the page's own state.
+    assert.deepEqual(new PersistedStateStore(host({ touchPlays: true, waveShare: 0.3 }), kept).snapshot, { touchPlays: true, waveShare: 0.3 });
+    assert.deepEqual(new PersistedStateStore(host(undefined), { touchPlays: 'no' } as never).snapshot, {});
 });
 
 test('host message validation rejects unknown and incomplete payloads', () => {

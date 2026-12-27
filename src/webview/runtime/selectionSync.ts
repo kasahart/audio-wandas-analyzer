@@ -1,3 +1,4 @@
+import { isMetadataCandidate } from '../../shared/analysis/entryMetadata';
 import { OrderedSelection } from '../../shared/utils/directorySelection';
 
 export interface SelectionSyncInit {
@@ -15,9 +16,12 @@ export interface SelectedFilesRequest {
     clearAll?: true;
 }
 
+/** The recordings among the files the host lists: a table of conditions (CSV) beside them is read, not counted. */
+const rowsOf = (filePaths: readonly string[]): number => filePaths.filter(path => !isMetadataCandidate(path)).length;
+
 /**
  * The files the comparison shows as tracks and what it last agreed with the host about them: the folder label,
- * how many files the host lists, the host's last reported selection, and a ▶ waiting for its file's track.
+ * how many recordings the host lists, the host's last reported selection, and a ▶ waiting for its file's track.
  */
 export class SelectionSync {
     readonly listedFilePaths: string[];
@@ -33,7 +37,7 @@ export class SelectionSync {
     constructor(init: SelectionSyncInit) {
         this.rootLabelValue = init.rootLabel;
         this.listedFilePaths = init.listedFilePaths.slice();
-        this.listedCountValue = init.listsFiles ? this.listedFilePaths.length : 0;
+        this.listedCountValue = init.listsFiles ? rowsOf(this.listedFilePaths) : 0;
         init.selectedFilePaths.forEach(filePath => {
             if (typeof filePath === 'string') this.selection.add(filePath);
         });
@@ -42,7 +46,7 @@ export class SelectionSync {
     /** The files shown as tracks, in the order they were chosen. */
     get paths(): readonly string[] { return this.selection.paths; }
     get rootLabel(): string { return this.rootLabelValue; }
-    /** How many files the host lists: the entry table's rows. */
+    /** How many recordings the host lists: the entry table's rows. */
     get listedCount(): number { return this.listedCountValue; }
 
     has(filePath: string): boolean { return this.selection.has(filePath); }
@@ -50,11 +54,11 @@ export class SelectionSync {
     remove(filePath: string): void { this.selection.remove(filePath); }
     clear(): void { this.selection.clear(); }
 
-    /** The host listed `listedCount` files under `rootLabel`; a new folder starts with no tracks. */
-    showListing(rootLabel: string, listedCount: number, newFolder: boolean): void {
+    /** The host listed `filePaths` under `rootLabel`; a new folder starts with no tracks. */
+    showListing(rootLabel: string, filePaths: readonly string[], newFolder: boolean): void {
         this.rootLabelValue = rootLabel;
         if (newFolder) this.selection.clear();
-        this.listedCountValue = listedCount;
+        this.listedCountValue = rowsOf(filePaths);
     }
 
     /**

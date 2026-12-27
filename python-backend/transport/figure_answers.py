@@ -33,7 +33,9 @@ def axis_key(data: StageData) -> str:
     view = data.view
     xs = data.xs
     if view.get("x") == "time" and xs.size > 1:
-        ends = f"from|{float(xs[0]):.9g}|{float(xs[1] - xs[0]):.9g}"
+        # (With time offsets: where a recording with none starts, which this one's points are among.)
+        first = xs[0] if data.axis_start is None else data.axis_start
+        ends = f"from|{float(first):.9g}|{float(xs[1] - xs[0]):.9g}"
     else:
         ends = f"{xs.size}|{float(xs[0]):.9g}|{float(xs[-1]):.9g}" if xs.size else "0"
     return "|".join(
@@ -176,6 +178,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         y_scale=data.y_scale,
         cell_px=TRACK_CELL_PX,
         extent=data.extent,
+        spread=data.spread,
         x_kind=data.x_kind,
         x_edges=data.x_edges,
         log_extent=data.log_extent,
@@ -222,6 +225,7 @@ def image_answer_of(key: str, data: StageData) -> ImageAnswer | None:
         channels=data.channels or None,
         y_kind=y_kind,
         unit=str(unit) if unit else None,
+        on_timeline=data.axis_start is not None,
     )
 
 
@@ -232,6 +236,7 @@ def signal_answer_of(key: str, data: StageData) -> SignalAnswer | None:
         return None
     view = data.view
     unit = str(view.get("unit", ""))
+    first = data.start if data.axis_start is None else data.axis_start
     return SignalAnswer(
         key=key,
         version=key,
@@ -240,8 +245,8 @@ def signal_answer_of(key: str, data: StageData) -> SignalAnswer | None:
         values=data.values,
         identity=data.calibration,
         # Signals are on one axis when they are sample for sample: one unit, one rate, and starts within half a
-        # sample (of other lengths, their Δ is over the samples both have).
-        axis=f"signal|{unit}|{float(data.rate):.9g}|{round(float(data.start) * float(data.rate))}",
+        # sample (of other lengths, or moved by time offsets, their Δ is over the samples both have).
+        axis=f"signal|{unit}|{float(data.rate):.9g}|{round(float(first) * float(data.rate))}",
         quantity=str(view.get("quantity", "value")),
         unit=unit,
         nbytes=data.nbytes,

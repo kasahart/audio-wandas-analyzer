@@ -38,6 +38,7 @@ interface Kind {
     /** A place across and a value, as the readout writes them. */
     at: RegExp;
     value: RegExp;
+    /** The Δ's headline; over frequency, with the band its point stands in after it. */
     headline: RegExp;
 }
 const KINDS: Kind[] = [
@@ -68,28 +69,28 @@ const KINDS: Kind[] = [
         step: { operation: 'wandas.audio.noct_spectrum', version: 1, entries: [['fmax', 4000], ['fmin', 50], ['n', 3]] },
         axes: { x: 'Band centre [Hz]', y: /^Level.* \[dBFS\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^[\d.]+ k?Hz$/u, value: /^[−-]?\d+\.\d dBFS$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) [\d.]+ k?Hz [+−]\d+\.\d dB$/u,
+        headline: /^largest Δ \(Compare 1 − Base\) [\d.]+ k?Hz [+−]\d+\.\d dB · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
     },
     {
         name: 'a coherence of two channels', shot: 'coherence', pair: true,
         step: { operation: 'wandas.audio.coherence', version: 2, entries: [['n_fft', 1024]] },
         axes: { x: 'Frequency [Hz]', y: /^Coherence γ² · ch2 \/ ch1 \[–\]$/u, delta: /^Δ Coherence γ² · ch2 \/ ch1 = Compare 1 − Base \[–\]$/u },
         at: /^\d+(\.\d+)? k?Hz$/u, value: /^\d\.\d+(e[−-]\d+)?$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d\.\d+(e[−-]\d+)?$/u,
+        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d\.\d+(e[−-]\d+)? · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
     },
     {
         name: 'a transfer function of two channels', shot: 'transfer', pair: true,
         step: { operation: 'wandas.audio.transfer_function', version: 2, entries: [['n_fft', 1024]] },
         axes: { x: 'Frequency [Hz]', y: /^Gain.* · ch2 \/ ch1 \[dB\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^\d+(\.\d+)? k?Hz$/u, value: /^[+−-]?\d+\.\d dB$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d+\.\d dB$/u,
+        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d+\.\d dB · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
     },
     {
         name: 'a cross spectrum of two channels', shot: 'csd', pair: true,
         step: { operation: 'wandas.audio.csd', version: 2, entries: [['n_fft', 1024]] },
         axes: { x: 'Frequency [Hz]', y: /^Level.* · ch2 \/ ch1 \[dB re 1 FS\^2\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^\d+(\.\d+)? k?Hz$/u, value: /^[−-]?\d+\.\d dB re 1 FS\^2$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d+\.\d dB$/u,
+        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d+\.\d dB · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
     },
     {
         name: 'a cross-correlation of two channels', shot: 'correlation', pair: true,

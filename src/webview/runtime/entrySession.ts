@@ -18,6 +18,10 @@ export interface StoredSession {
     filters?: DatasetFilter[];
     sort?: DatasetScreenView['sort'];
     baseGroup: string | null;
+    /** The table's small pictures were turned off. */
+    pictures?: boolean;
+    /** The distribution stands beside the tiles. */
+    distBeside?: boolean;
     slots?: Slots;
     memo: Array<[string, string]>;
     excluded: string[];
@@ -55,6 +59,8 @@ export function readStoredSession(session: Record<string, unknown> | undefined, 
     if (Array.isArray(session['memo'])) for (const item of session['memo'] as unknown[]) if (Array.isArray(item) && keyOk(item[0]) && typeof item[1] === 'string') stored.memo.push([item[0], item[1]]);
     if (Array.isArray(session['excluded'])) for (const key of session['excluded'] as unknown[]) if (keyOk(key)) stored.excluded.push(key);
     if (isRecipeChain(session['recipe'])) stored.recipe = session['recipe'];
+    if (typeof session['pictures'] === 'boolean') stored.pictures = session['pictures'];
+    if (session['distBeside'] === true) stored.distBeside = true;
     return stored;
 }
 

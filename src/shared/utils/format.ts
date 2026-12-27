@@ -47,11 +47,12 @@ export function formatMeasuredLevel(linearValue: unknown, levelValue: unknown, m
     return formatMeasurementNumber(linearValue) + ' ' + measurement.linearUnit + ' / ' + level;
 }
 
-/** Timeline clock: "m:ss.ss". */
+/** Timeline clock: "m:ss.ss", and before the start "−0:00.10" (a recording moved earlier starts the timeline there). */
 export function formatClockTime(seconds: number): string {
-    const m = Math.floor(seconds / 60);
-    const s = withMinus((seconds % 60).toFixed(2));
-    return m + ':' + (parseFloat(s) < 10 ? '0' : '') + s;
+    // Rounded before it is split, so 59.996 s is "1:00.00" and what rounds to zero has no sign.
+    const hundredths = Math.round(Math.abs(seconds) * 100);
+    const s = withMinus(((hundredths % 6000) / 100).toFixed(2)).padStart(5, '0');
+    return withMinus((seconds < 0 && hundredths > 0 ? '-' : '') + Math.floor(hundredths / 6000) + ':' + s);
 }
 
 /** Report durations: "1m 2.500s" / "2.500s". */

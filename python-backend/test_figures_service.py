@@ -133,7 +133,16 @@ def test_a_known_overlay_draws_the_median_compare_and_delta_with_its_range_headl
     assert next(lane for lane in picture["lanes"] if lane["id"] == "delta")["range"]["y"] == [-40.0, 40.0]
     # 計算オ: the Δ's largest magnitude, unrounded, with its step of the data.
     assert picture["headlines"] == [
-        {"lane": "delta", "line": "delta1", "index": PEAK, "x": XS[PEAK], "xStep": 7.8125, "value": 35.0}
+        {
+            "lane": "delta",
+            "line": "delta1",
+            "index": PEAK,
+            "x": XS[PEAK],
+            "xStep": 7.8125,
+            "value": 35.0,
+            # Its neighbours' Δ (15 dB) is under half its height: the band is the peak's own bin, edge to edge.
+            "band": {"low": XS[PEAK] - 7.8125 / 2, "high": XS[PEAK] + 7.8125 / 2},
+        }
     ]
     # 計算ア: four shown, four combined, n = 3 for the median.
     members = picture["members"]
@@ -652,6 +661,124 @@ def test_every_no_picture_answer_logs_its_reason_on_stderr(capsys: pytest.Captur
         f"[figure] no-picture: the data id changed (an answer's version) asked=not-this-one now={first['dataId']}",
         f"[figure] no-picture: its holding was let go over the budget figure=one picture={one['pictureId']}",
     ]
+
+
+# --- 計算オ: the band the Δ's peak stands in (headline.peak_band) ------------------------------------------------
+
+
+def _hump(heights: dict[int, float], rest: float = 0.0) -> np.ndarray:
+    """A Δ over XS of ``rest`` everywhere but at the bins of ``heights``."""
+    values = np.full(XS.size, float(rest))
+    for at, height in heights.items():
+        values[at] = height
+    return values
+
+
+STEP = 7.8125
+
+
+def test_the_peaks_band_runs_out_to_where_the_delta_falls_under_half_its_height() -> None:
+    from figures.headline import BAND_FLOOR_DB, peak_band
+
+    # 20 dB at the peak: 12 and 10 dB are in (≥ 10), 9.9 dB is out, and what lies past it is not looked at.
+    delta = _hump({397: 14.0, 398: 9.9, 399: 12.0, 400: 20.0, 401: 10.0, 402: 9.0, 403: 19.0})
+    assert peak_band(XS, delta, 400, log_cells=False, floor=BAND_FLOOR_DB) == (
+        XS[399] - STEP / 2,
+        XS[401] + STEP / 2,
+    )
+    # A negative peak: the points of its sign at least half as deep; one of the other sign ends it.
+    dip = _hump({399: 15.0, 400: -20.0, 401: -11.0, 402: -10.0, 403: -4.0})
+    assert peak_band(XS, dip, 400, log_cells=False, floor=BAND_FLOOR_DB) == (XS[400] - STEP / 2, XS[402] + STEP / 2)
+
+
+def test_the_peaks_band_never_takes_in_a_delta_under_three_decibels() -> None:
+    from figures.headline import BAND_FLOOR_DB, peak_band
+
+    # 5 dB at the peak: half is 2.5 dB, but a point under 3 dB is not part of the band.
+    delta = _hump({399: 2.9, 400: 5.0, 401: 3.0, 402: 2.6})
+    assert peak_band(XS, delta, 400, log_cells=False, floor=BAND_FLOOR_DB) == (XS[400] - STEP / 2, XS[401] + STEP / 2)
+    # A plain value's Δ (a coherence's) has no such floor: half the height alone.
+    assert peak_band(XS, delta, 400, log_cells=False, floor=None) == (XS[399] - STEP / 2, XS[402] + STEP / 2)
+    # A peak itself under 3 dB: only the points as high as it.
+    small = _hump({399: 1.9, 400: 2.0, 401: 2.0})
+    assert peak_band(XS, small, 400, log_cells=False, floor=BAND_FLOOR_DB) == (XS[400] - STEP / 2, XS[401] + STEP / 2)
+
+
+def test_the_peaks_band_ends_at_a_point_with_no_value_and_above_zero_hertz_and_is_none_without_a_height() -> None:
+    from figures.headline import BAND_FLOOR_DB, peak_band
+
+    gap = _hump({398: 18.0, 399: np.nan, 400: 20.0, 401: 18.0})
+    assert peak_band(XS, gap, 400, log_cells=False, floor=BAND_FLOOR_DB) == (XS[400] - STEP / 2, XS[401] + STEP / 2)
+    # Down to the first bin above 0 Hz: the 0 Hz bin is no part of a band, and no band starts under 0 Hz.
+    low = _hump({0: 20.0, 1: 20.0, 2: 20.0, 3: 1.0})
+    assert peak_band(XS, low, 2, log_cells=False, floor=BAND_FLOOR_DB) == (STEP / 2, XS[2] + STEP / 2)
+    assert peak_band(XS, low, 0, log_cells=False, floor=BAND_FLOOR_DB) == (0.0, XS[2] + STEP / 2)
+    assert peak_band(XS, _hump({}), 400, log_cells=False, floor=BAND_FLOOR_DB) is None
+    assert peak_band(XS, _hump({400: np.nan}), 400, log_cells=False, floor=BAND_FLOOR_DB) is None
+
+
+def test_the_peaks_band_of_octave_bands_ends_at_the_bands_own_edges_as_their_bars_are_drawn() -> None:
+    from figures.headline import BAND_FLOOR_DB, peak_band
+    from figures.thinning import cell_edges
+
+    centres = 1000.0 * 2.0 ** (np.arange(-15, 10) / 3)  # 1/3-octave bands, 31.5 Hz … 8 kHz
+    delta = np.zeros(centres.size)
+    delta[[14, 15, 16, 17]] = [7.0, 12.0, 6.0, 5.9]
+    low, high = peak_band(centres, delta, 15, log_cells=True, floor=BAND_FLOOR_DB)  # type: ignore[misc]
+    edges = cell_edges(centres, True)
+    assert (low, high) == (float(edges[14]), float(edges[17]))
+    # A 1/3-octave band's own edges: a sixth of an octave either side of its centre.
+    assert low == pytest.approx(centres[14] / 2 ** (1 / 6)) and high == pytest.approx(centres[16] * 2 ** (1 / 6))
+
+
+def test_every_point_of_the_peaks_band_keeps_the_height_and_the_point_past_each_end_does_not() -> None:
+    from figures.headline import BAND_FLOOR_DB, delta_peak, peak_band
+
+    rng = np.random.default_rng(1090)
+    for _ in range(200):
+        delta = rng.normal(0.0, 6.0, XS.size)
+        delta[rng.integers(0, XS.size, 20)] = np.nan
+        peak = delta_peak("delta", XS, delta, (20.0, 8000.0), True)
+        assert peak is not None
+        band = peak_band(XS, delta, peak.index, log_cells=False, floor=BAND_FLOOR_DB)
+        assert band is not None and band[0] < peak.x < band[1]
+        inside = np.flatnonzero((band[0] < XS) & (band[1] > XS))
+        least = max(abs(peak.value) / 2, min(BAND_FLOOR_DB, abs(peak.value)))
+        assert np.all(delta[inside] * np.sign(peak.value) >= least)
+        # The band is whole bins: its ends are half a bin outside its first and last point.
+        assert band == (max(XS[inside[0]] - STEP / 2, 0.0), XS[inside[-1]] + STEP / 2)
+        for past in (inside[0] - 1, inside[-1] + 1):
+            if 0 < past < XS.size:
+                assert not delta[past] * np.sign(peak.value) >= least
+
+
+def test_the_headline_of_a_delta_over_frequency_carries_its_band_and_one_over_time_carries_none() -> None:
+    answers = _known()
+    wide = _flat(-30.0)
+    wide[PEAK - 2 : PEAK + 3] = [-14.0, -12.0, -10.0, -12.0, -28.0]  # Δ 31, 33, 35, 33, 17 dB over the base's −45
+    answers["d"] = _answer("d", wide)
+    service = FigureService(Source(answers), CombineOps())
+    picture = _draw(service, _spec(["a", "b", "c"], ["d"]))
+    (headline,) = picture["headlines"]
+    assert (headline["index"], headline["value"]) == (PEAK, 35.0)
+    assert headline["band"] == {"low": XS[PEAK - 2] - STEP / 2, "high": XS[PEAK + 1] + STEP / 2}
+    assert result_violation("figure-draw", picture) is None
+    # Zoomed onto another part, the headline is that part's peak (計算オ) and the band is that peak's.
+    zoomed = _draw(service, _spec(["a", "b", "c"], ["d"]), generation=2, view={"x": [100.0, 1000.0]})
+    (other,) = zoomed["headlines"]
+    assert other["value"] == 15.0 and other["band"]["low"] == STEP / 2 and other["band"]["high"] > 1000.0
+    # A Δ over time (a level series): a point in time stands in no frequency band.
+    times = np.arange(64) / 8.0
+
+    def series(key: str, level: float) -> Answer:
+        values = np.full(times.size, level)
+        return replace(
+            _answer(key, values, axis="time", xs=times), x_kind="time", x_scale="linear", x_limits=(0.0, 8.0)
+        )
+
+    timed = FigureService(Source({"a": series("a", -40.0), "d": series("d", -30.0)}), CombineOps())
+    (over_time,) = _draw(timed, _spec(["a"], ["d"]))["headlines"]
+    assert "band" not in over_time and over_time["value"] == 10.0
 
 
 def test_the_headline_is_the_point_a_read_of_it_gives_in_the_reads_own_form() -> None:

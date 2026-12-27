@@ -1,0 +1,74 @@
+"""The timeline the tracks share. A recording's place on it is its Frame's ``source_time_offset``: the scan puts the
+track's time offset there once (``with_source_time_offset``), wandas carries it through every step, and every time read
+of a result is the Frame's own source time. Here is only what wandas leaves to its caller, all in seconds."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Mapping
+from typing import Any, NamedTuple
+
+import wandas as wd
+
+
+def span_of(frame: wd.ChannelFrame, guard_s: float = 0.0) -> tuple[float, float]:
+    """The source times a recording covers, ``guard_s`` of each of its ends left out."""
+    start = float(frame.source_time_offset[0])
+    return start + guard_s, start + frame.n_samples / float(frame.sampling_rate) - guard_s
+
+
+def common_span(
+    spans: Iterable[tuple[float, float]], start: float | None = None, end: float | None = None
+) -> tuple[float, float]:
+    """The part of ``[start, end)`` (None: open) every one of ``spans`` has; it ends before it starts where none."""
+    starts, ends = zip(*spans, strict=True)
+    return max(*starts, -math.inf if start is None else start), min(*ends, math.inf if end is None else end)
+
+
+def source_slice(start: float, end: float, offset: float | None) -> dict[str, Any]:
+    """The parameters of a ``trim`` to source times ``[start, end)`` of a Frame that starts at ``offset`` (None: to
+    seconds from its start). wandas takes no time below 0, not even a source time: such a range is given from the
+    Frame's own start, as wandas itself computes it."""
+    if offset is None:
+        return {"end": end, "start": start}
+    if start < 0:
+        return {"end": end - offset, "start": start - offset}
+    return {"end": end, "reference": "source", "start": start}
+
+
+def sample_time(seconds: float, rate: float) -> float:
+    """The time of the sample a ``trim`` at ``seconds`` starts at, of a recording with no offset (wandas' rounding)."""
+    return math.floor(round(seconds * rate, 6) + 0.5) / rate
+
+
+def at_base_sample(start: float, base_at: float, rate: float) -> float:
+    """The time of the base recording's first sample from ``start`` on (the base begins at ``base_at``). A pair starts
+    there: the other recording's nearest sample is then as far from it wherever the region is, and has begun."""
+    return base_at + math.ceil(round((start - base_at) * rate, 6)) / rate
+
+
+def column_start(start: float, grid: float, step: float, rate: float) -> float:
+    """Where to cut a recording that has sound from ``start`` on for its columns, ``step`` apart, to be at the times of
+    one cut at ``grid``: the first of those times from ``start`` on (half a sample before it counts)."""
+    return grid + math.ceil((start - grid) / step - 0.5 / (step * rate)) * step
+
+
+class Cut(NamedTuple):
+    """How the sound a step is made of was cut on the timeline: where it starts, where one with no offset would start
+    (``still``), and its sampling rate."""
+
+    at: float
+    still: float
+    rate: float
+
+    def axis_start(self, first: float, step: float) -> float:
+        """Where the points of the recording with no offset start, given this one's first and how far apart they are:
+        what says two recordings' points are at the same times. ``first`` itself where they are not to half a sample
+        (a step before the slice made columns of its own)."""
+        apart = (self.at - self.still) / step
+        met = abs(apart - round(apart)) * step * self.rate <= 0.5 + 1e-6
+        return self.still + (first - self.at) if met else first
+
+
+def region_ends(region: Mapping[str, float] | None) -> tuple[float | None, float | None]:
+    return (None, None) if region is None else (float(region["start"]), float(region["end"]))

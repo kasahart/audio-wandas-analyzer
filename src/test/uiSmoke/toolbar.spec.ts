@@ -7,10 +7,11 @@ import { buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, hoverLane, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
 import { LIGHT_OWN_COLORS, LIGHT_ROLE_COLORS } from '../../shared/gui/roleColors';
+import { showView, toggleTableSize, viewSwitch } from './viewSwitch';
 
 
 
-/** An opened folder starts with the entry table in the side panel beside the tracks (⤢ widens it). */
+/** An opened folder starts with the entry table in the side panel beside the tracks (the switch's Table widens it). */
 async function leaveEntryTable(page: Page) {
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
@@ -76,7 +77,7 @@ test('static page CSP allows the page and calibration clicks report unsupported 
     await page.keyboard.press('Escape');
     await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/staticFooter.ts).').toHaveCount(0);
     // Tiles works in the browser too (#993): not greyed, no "VS Code" tag, named Tiles.
-    const tiles = page.locator('[data-action="entry-view-tiles"]');
+    const tiles = viewSwitch(page, 'tiles');
     expect(await tiles.evaluate(el => getComputedStyle(el, '::after').content), 'Rule: Tiles works in the browser build, so it carries no VS Code tag. Fix: UNAVAILABLE_ACTIONS (runtime/staticFooter.ts).').not.toContain('VS Code');
     expect(await tiles.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
     await calibration.focus();
@@ -202,7 +203,7 @@ test('static page: a sample set opened from the comparison\'s view goes back to 
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="start"]').click();
     await expect(page.locator('.track-row')).toHaveCount(2);
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
     const menu = page.locator('#sample-sets-menu');
     await menu.locator('summary').click();
@@ -215,7 +216,7 @@ test('static page: a sample set just opened says in one line what it shows; its 
     await openStaticPage(page);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const note = page.locator('#sample-note');
-    const fix = 'Fix: comparisonRuntime.ts showSampleNote, filled from sampleSetText(set).look when the host\'s sample-opening comes';
+    const fix = 'Fix: comparisonRuntime.ts showSampleNote, filled from sampleSetText(set).look once sampleOpening.ts showed what it says';
     await expect(note, 'no note before a sample set is opened').toBeHidden();
     await page.locator('#empty-state [data-sample-set="start"]').click();
     await expect(note, `the set's line shows. ${fix}`).toBeVisible();
@@ -230,8 +231,8 @@ test('static page: a sample set just opened says in one line what it shows; its 
     await expect(note, `✕ takes it off. ${fix}`).toBeHidden();
     // A folder of one's own is not a sample set: no line, and the one before does not come back.
     await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="run-up"]').click();
-    await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleRunUpLook);
+    await menu.locator('[data-sample-set="start"]').click();
+    await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleStartLook);
     await page.locator('[data-action="browser-open-wav"]').setInputFiles({ name: 'mine.wav', mimeType: 'audio/wav', buffer: tinyWav() });
     await expect(note, `another folder or file takes it off. ${fix}`).toBeHidden();
 });
@@ -253,6 +254,15 @@ test('static page: the inspection set opens sorted by score, its top fan compare
     const slotOf = (name: string) => page.locator(`#entry-dock tr.entry-row[data-file-path$="${name}"] [data-action="entry-row-slotmenu"]`);
     await expect(slotOf('fan-01.wav')).toHaveText('0');
     await expect(slotOf('fan-09.wav')).toHaveText('1');
+    await expect(page.locator('#sample-note .sample-note-text'), 'the line says the order now on screen').toContainText('fan-09');
+});
+
+test('static page: while Python starts, the line on a sample set is not there yet: the table is still in the files\' order', async ({ page }) => {
+    await openStaticPage(page, 'window.__pythonStarting = true;');
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    await expect(page.locator('#entry-screen')).toContainText('scores.csv · 12/12');
+    await expect(page.locator('#entry-dock tr.entry-row[data-file-path]').first()).toHaveAttribute('data-file-path', /fan-01\.wav$/);
+    await expect(page.locator('#sample-note'), 'Rule: the line says what is on screen. Fix: comparisonRuntime.ts createSampleOpening shown (sampleOpening.ts end)').toBeHidden();
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {
@@ -267,13 +277,12 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     await expect(page.getByRole('button', { name: strings.btnOpenFile, exact: true })).toHaveCount(1);
     const indicator = page.locator('[data-python-indicator]');
     await expect(indicator).toHaveAttribute('data-hint', strings.browserPythonStarting);
-    // The page has no header row: the status line, About, the Python dot and the version sit in the footer row.
+    // The page has no header row: the status line, About and the Python dot sit in the footer row; the version is in the help.
     const footerBox = (await page.locator('#app-footer').boundingBox())!;
-    await expect(page.locator('#app-version')).toHaveText('v0.0.0');
-    await expect(page.locator('#toolbar #app-version')).toHaveCount(0);
-    const versionBox = (await page.locator('#app-version').boundingBox())!;
-    expect(versionBox.x + versionBox.width).toBeCloseTo(footerBox.x + footerBox.width, 0);
-    for (const part of ['span[role="status"]', '[data-action="browser-about"]', '#app-version']) {
+    await page.locator('#help-open-btn').click();
+    await expect(page.locator('[data-screen-help-version]'), 'Rule: the version is in the help. Fix: helpOverlay.ts open()').toHaveText('v0.0.0');
+    await page.locator('#help-close-btn').click();
+    for (const part of ['span[role="status"]', '[data-action="browser-about"]']) {
         const partBox = (await page.locator(part).boundingBox())!;
         expect(partBox.y).toBeGreaterThanOrEqual(footerBox.y);
     }
@@ -344,7 +353,6 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(page.locator('#directory-selection-layout')).toBeInViewport({ ratio: 1 });
     await showRow(page, '/sources/rec/first.wav');
     await expect(page.locator('.track-row')).toHaveCount(1);
-    await expect(page.locator('#selection-rail-count')).toHaveText('1/2');
     await showRow(page, '/sources/rec/day2/second.wav');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
@@ -391,7 +399,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(page.locator('.track-row.is-linked')).toHaveCount(1);
     await page.locator('.track-row .track-header').first().hover();
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-linked/);
-    // 「トラックのみ」 narrows the table to the rows on a track, and follows the tracks.
+    // 「☑ のみ」 narrows the table to the rows on a track, and follows the tracks.
     const tracksOnly = page.locator('[data-action="entry-tracks-only"]');
     await expect(tracksOnly).toHaveText(getStrings('en').dsTracksOnly.replace('{n}', '1'));
     await tracksOnly.click();
@@ -423,7 +431,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await headMark.click();
     await expect(page.locator('.track-row')).toHaveCount(0);
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
-    await page.locator('#entry-screen [data-action="entry-maximize"]').click();
+    await toggleTableSize(page);
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').click();
     await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
@@ -432,7 +440,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
     await page.keyboard.press('Escape');
     await leaveEntryTable(page);
-    // 「トラックのみ」 left on does not hide the next folder's recordings.
+    // 「☑ のみ」 left on does not hide the next folder's recordings.
     await showRow(page, '/sources/rec/first.wav');
     await tracksOnly.click();
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(1);
@@ -543,8 +551,8 @@ test('the table shows where a recording goes, keeps its exports reachable by key
     await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-slotmenu"]')).toHaveClass(/is-flash/, { timeout: 300 });
 
     // The maximized table's 書き出し opens from the keyboard; Esc closes the menu before it shrinks the table.
-    await page.locator('#entry-screen [data-action="entry-maximize"]').click();
-    const menu = page.locator('#entry-export-menu');
+    await toggleTableSize(page);
+    const menu = page.locator('#entry-more');
     await menu.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(menu).toHaveAttribute('open', '');
@@ -567,14 +575,14 @@ test('the table shows where a recording goes, keeps its exports reachable by key
     await expect(menu).toHaveAttribute('open', '');
     await page.locator('[data-entry-table]').click({ position: { x: 5, y: 5 } });
     await expect(menu).not.toHaveAttribute('open', '');
-    await page.locator('#entry-screen [data-action="entry-maximize"]').click();
+    await toggleTableSize(page);
 
     // With the side panel folded, the table's exports leave the toolbar's 書き出し too.
-    await page.locator('#tb-export-menu > summary').click();
+    await page.locator('#tb-more-menu > summary').click();
     await expect(page.locator('#toolbar [data-action="entry-batch"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.locator('#selection-sidebar [data-action="toggle-selection-sidebar"]').click();
-    await page.locator('#tb-export-menu > summary').click();
+    await page.locator('#tb-more-menu > summary').click();
     await expect(page.locator('#toolbar [data-action="entry-batch"]')).toBeHidden();
 });
 
@@ -636,9 +644,9 @@ async function getPostedActionTypes(page: Page): Promise<string[]> {
     });
 }
 
-/** Opens one of the toolbar's menus: 'tb-export-menu' (every export) or 'tb-more-menu' (the other zoom tools). */
-async function openToolbarMenu(page: Page, id: 'tb-export-menu' | 'tb-more-menu'): Promise<void> {
-    const menu = page.locator(`#toolbar #${id}`);
+/** Opens the toolbar's one menu ("…": the zoom to the frame, every export, the conditions the row has no room for). */
+async function openToolbarMenu(page: Page): Promise<void> {
+    const menu = page.locator('#toolbar #tb-more-menu');
     await menu.locator('summary').evaluate((element) => {
         (element as HTMLElement).click();
     });
@@ -656,7 +664,7 @@ test('toolbar message assertions ignore initial panel bootstrap messages', async
         ];
     });
 
-    await openToolbarMenu(page, 'tb-export-menu');
+    await openToolbarMenu(page);
     await page.locator('[data-action="export-report"]').click({ force: true });
 
     expect(await getPostedActionTypes(page)).toEqual(['export-report-options']);
@@ -717,11 +725,11 @@ test('a row shows the waveform over its spectrogram on one time axis, split by a
     const clicked = await page.locator('#cursor-display').textContent();
     await page.keyboard.press('Shift+ArrowRight');
     await expect(page.locator('#cursor-display')).not.toHaveText(clicked ?? '');
-    // A drag zooms into its box on both lanes, as on every plot: the hint says so over each (R13).
+    // What a drag does on a row is said over both lanes (R13).
     await hoverLane(page, row, ROW_WAVE, 1 / 3);
-    await expect(page.locator('#hint-footer')).toContainText(getStrings('en').hintRectZoomDrag);
+    await expect(page.locator('#hint-footer')).toContainText(getStrings('en').hintRowDrag);
     await hoverLane(page, row, ROW_SPECTROGRAM, 1 / 3);
-    await expect(page.locator('#hint-footer')).toContainText(getStrings('en').hintRectZoomDrag);
+    await expect(page.locator('#hint-footer')).toContainText(getStrings('en').hintRowDrag);
 
     const split = page.locator('.track-split').first();
     const handle = (await split.boundingBox())!;
@@ -741,11 +749,11 @@ test('a row shows the waveform over its spectrogram on one time axis, split by a
     await expect.poll(async () => (await lanes()).wave.height).toBeLessThan(after.wave.height);
     expect((await lanes()).wave.height).toBeGreaterThanOrEqual(39);
 
-    // 比較解析 gives the row to its plot: the row's Figure and the split hide.
-    await page.locator('#toolbar [data-action="content-stage"]').click();
+    // 重ねる gives the row to its plot: the row's Figure and the split hide.
+    await showView(page, 'compare');
     await expect(page.locator('#track-row-figure-0')).toBeHidden();
     await expect(split).toBeHidden();
-    await page.locator('#toolbar [data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(page.locator('#track-row-figure-0')).toBeVisible();
 });
 
@@ -796,11 +804,13 @@ test('after a box zoom the cursor readout is the time under the pointer in the z
     const from = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.2, 0.8), to = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.6, 0.2);
     const readout = page.locator('#cursor-display');
     await page.mouse.move(from.x, from.y);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 6 });
     await settled(page);
     const dragged = await readout.textContent();
     await page.mouse.up();
+    await page.keyboard.up('Alt');
     await expect(readout).not.toHaveText(dragged ?? '');
     await settled(page);
     const released = await readout.textContent();
@@ -897,4 +907,125 @@ test('a track without decoded audio shows ▶ ■ as unavailable and says why', 
         await button.hover({ force: true });
         await expect(page.locator('#hint-footer')).toHaveText(STR.trackNoAudio);
     }
+});
+
+const ROW_RULE = 'Rule: the Tracks\' and Compare\'s toolbar is one row of the conditions that apply to the arrangement on screen, with the lanes\' readouts at its end: one line from 900 px of its own width, two at most below, three in a narrow panel; what has no room waits in its one "…" menu, never out of reach (docs/display-rules.md R13).';
+const ROW_FIX = 'Fix: src/webview/runtime/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and comparisonDocument.ts (#toolbar, .tb-conds)';
+/** The row as a person sees it: the conditions in it and in the menu, the lines its controls and readouts stand on, and any of them cut by the row's edge or lying over another. */
+const rowSeen = (page: Page) => page.evaluate(() => {
+    const bar = document.getElementById('toolbar')!;
+    const items = bar.querySelector<HTMLElement>('[data-cond-items]')!;
+    const shown = (element: Element): boolean => element.getClientRects().length > 0;
+    const edge = bar.getBoundingClientRect();
+    const controls = [...bar.querySelectorAll<HTMLElement>('[data-cond-items] :is(button, #cursor-display, #plot-readout), #tb-more-menu > summary')]
+        .filter(shown).map(element => ({ name: element.getAttribute('data-action') ?? element.id ?? element.tagName.toLowerCase(), box: element.getBoundingClientRect(), inRow: items.contains(element) }));
+    const overlaps: string[] = [];
+    controls.forEach((a, at) => controls.slice(at + 1).forEach(b => {
+        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left), down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+        if (across > 1 && down > 1) overlaps.push(`${a.name} / ${b.name}`);
+    }));
+    return {
+        stop: bar.dataset.stop ?? '', width: Math.round(edge.width), height: Math.round(edge.height),
+        row: [...items.querySelectorAll<HTMLElement>(':scope > [data-cond]')].filter(shown).map(item => item.dataset.cond ?? ''),
+        more: [...bar.querySelectorAll<HTMLElement>('[data-cond-over] > [data-cond]')].map(item => item.dataset.cond ?? ''),
+        lines: new Set(controls.filter(control => control.inRow).map(control => Math.round((control.box.top + control.box.height / 2) / 8))).size,
+        outside: controls.filter(control => control.box.right > edge.right + 0.5 || control.box.left < edge.left - 0.5).map(control => control.name),
+        overlaps,
+    };
+});
+
+for (const language of ['en', 'ja'] as const) {
+    test(`the Tracks' row of conditions is one line with its readouts at 1400 px, also beside the docked folder panel, two at most at the 900 px window's width; narrower its conditions wait in the "…" menu and work from there (${language})`, async ({ page }) => {
+        const STR = getStrings(language);
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await page.setContent(buildUiSmokeHtml(language), { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('#toolbar [data-action="zoom-drag"]')).toHaveText(STR.btnZoomDrag);
+        await drawnRow(page);
+        const every = ['zoom', 'link', 'frequency', 'analysis', 'cursor', 'readout'];
+        // 1400 px: the whole window; 1056 px: the toolbar's width beside the docked folder panel at 1400 px.
+        for (const width of [1400, 1056]) {
+            await page.setViewportSize({ width, height: 900 });
+            await hoverLane(page, rowFigure(0), ROW_SPECTROGRAM, 0.5);
+            await expect(page.locator('#plot-readout'), 'the lanes\' readout is written in the row').toBeVisible();
+            await expect.poll(async () => (await rowSeen(page)).lines, { message: `${ROW_RULE} (${width} px, ${language}) ${ROW_FIX}` }).toBe(1);
+            const now = await rowSeen(page);
+            expect(now.row, `every condition is in the row at ${width} px (${language})`).toEqual(every);
+            expect(now.more).toEqual([]);
+            expect(now.height, 'one line: 28 px of controls and the row\'s own padding').toBeLessThanOrEqual(42);
+            expect(now.outside, `Rule: nothing of the row is cut by its edge (${width} px, ${language}). ${ROW_FIX}`).toEqual([]);
+            expect(now.overlaps, `Rule: nothing of the row lies over another (${width} px, ${language}). ${ROW_FIX}`).toEqual([]);
+            const values = await page.locator('#plot-readout .plot-readout-values').evaluate(element => { const box = element.getBoundingClientRect(), bar = document.getElementById('toolbar')!.getBoundingClientRect(); return box.width > 0 && box.right <= bar.right; });
+            expect(values, 'Rule: the readout\'s values are whole (its name gives way first, R7).').toBe(true);
+        }
+        // A hover coming and going never changes the row's height: the plots under it do not move (R7).
+        const before = (await rowSeen(page)).height;
+        await page.mouse.move(2, 2);
+        await expect(page.locator('#plot-readout')).toBeHidden();
+        expect((await rowSeen(page)).height).toBe(before);
+
+        // 556 px: the toolbar beside the docked panel in a 900 px window. Two lines at most: the conditions, then the readouts.
+        await page.setViewportSize({ width: 556, height: 700 });
+        await expect.poll(async () => (await rowSeen(page)).lines, { message: `${ROW_RULE} (556 px, ${language}) ${ROW_FIX}` }).toBeLessThanOrEqual(2);
+        let now = await rowSeen(page);
+        expect([...now.row, ...now.more].sort(), 'no condition is lost').toEqual([...every].sort());
+        expect(now.row, 'the readouts never leave the row').toEqual(expect.arrayContaining(['cursor', 'readout']));
+        expect(now.outside).toEqual([]);
+        expect(now.overlaps).toEqual([]);
+
+        // 340 px: a narrow panel. The conditions that have no room wait in the menu, the least needed first, and are used there.
+        await page.setViewportSize({ width: 340, height: 700 });
+        await expect.poll(async () => (await rowSeen(page)).more.length, { message: 'at 340 px some conditions wait in the menu' }).toBeGreaterThan(0);
+        now = await rowSeen(page);
+        expect(now.lines, `${ROW_RULE} (340 px, ${language})`).toBeLessThanOrEqual(3);
+        expect([...now.row, ...now.more].sort(), `${ROW_RULE} No condition is lost.`).toEqual([...every].sort());
+        expect(now.more[0] === 'link' || !now.more.includes('zoom') || now.more.includes('link'), 'the linked axes go before the time zoom').toBe(true);
+        expect(now.outside).toEqual([]);
+        const menu = page.locator('#tb-more-menu');
+        await expect(menu.locator('> summary'), 'the "…" says it holds conditions of this arrangement').toHaveClass(/is-holding/);
+        await menu.locator('> summary').click();
+        const link = menu.locator('[data-cond-over] [data-action="link-scales"]');
+        await expect(link, `${ROW_RULE} A condition in the menu is in reach.`).toBeVisible();
+        await link.click();
+        await expect(link, 'used from the menu, its state is written on it').toHaveAttribute('aria-pressed', 'true');
+        await expect(menu, 'the menu stays open for a condition used in it').toHaveAttribute('open', '');
+        await page.keyboard.press('Escape');
+        await expect(menu).not.toHaveAttribute('open', '');
+        await expect(menu.locator('> summary'), 'a switch that is on in the menu shows on the "…"').toHaveCSS('background-color', await page.locator('[data-action="zoom-drag"]').evaluate(() => { const probe = document.createElement('button'); probe.className = 'tb-btn is-active'; document.body.append(probe); const colour = getComputedStyle(probe).backgroundColor; probe.remove(); return colour; }));
+        // Wide again: every condition is back in the row, in its order.
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await expect.poll(async () => (await rowSeen(page)).row).toEqual(every);
+        await expect(page.locator('#toolbar [data-cond-items] [data-action="link-scales"]')).toHaveAttribute('aria-pressed', 'true');
+    });
+}
+
+test('in Compare the row lies in the comparison\'s own line of controls: only what applies there, the exports in its "…" menu; back in Tracks it is the bar above the lanes', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await loadUi(page);
+    await expect(page.locator('#toolbar')).toHaveAttribute('data-stop', 'tracks');
+    const home = await page.locator('#toolbar').evaluate(element => element.parentElement?.id ?? element.parentElement?.tagName);
+    await showView(page, 'compare');
+    await expect(page.locator('.track-stage')).toBeVisible();
+    await expect(page.locator('#toolbar'), `${ROW_RULE} ${ROW_FIX}`).toHaveAttribute('data-stop', 'compare');
+    expect(await page.locator('#toolbar').evaluate(element => element.parentElement?.className), 'Rule: Compare has one line of conditions: its own controls and the row together. Fix: comparisonRuntime.ts placeToolbar').toBe('track-stage-controls');
+    const frequency = page.locator('#toolbar [data-action="frequency-scale"]');
+    await expect(frequency).toBeVisible();
+    for (const action of ['zoom-in', 'zoom-drag', 'link-scales', 'spectrogram-settings']) await expect(page.locator(`#toolbar [data-action="${action}"]`), `${action} does not apply to Compare: it is not offered there`).toBeHidden();
+    await expect(page.locator('#toolbar #cursor-display')).toBeHidden();
+    const centre = (selector: string): Promise<number> => page.locator(selector).evaluate(element => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
+    expect(Math.abs(await centre('#toolbar [data-action="frequency-scale"]') - await centre('.track-stage-controls [data-action="stage-layout"]')), 'one line at 1400 px').toBeLessThan(2);
+    expect(Math.abs(await centre('#tb-more-menu > summary') - await centre('.track-stage-controls [data-action="stage-layout"]'))).toBeLessThan(2);
+    // The frequency axis is every figure's one setting: used here, it says so.
+    const scale = await frequency.getAttribute('data-frequency-scale');
+    await frequency.click();
+    await expect(frequency).not.toHaveAttribute('data-frequency-scale', scale ?? '');
+    await frequency.click();
+    await page.locator('#tb-more-menu > summary').click();
+    await expect(page.locator('#tb-more-menu [data-action="stage-png"]'), 'the comparison\'s exports are in the menu').toBeVisible();
+    await expect(page.locator('#tb-more-menu [data-action="export-png"]'), 'the lanes\' exports are not offered in Compare').toBeHidden();
+    await page.keyboard.press('Escape');
+    await showView(page, 'tracks');
+    await expect(page.locator('#toolbar')).toHaveAttribute('data-stop', 'tracks');
+    expect(await page.locator('#toolbar').evaluate(element => element.parentElement?.id ?? element.parentElement?.tagName), 'back in Tracks the row is the bar above the lanes').toBe(home);
+    expect(await page.locator('#toolbar').evaluate(element => element.getBoundingClientRect().bottom <= document.getElementById('tracks-wrapper')!.getBoundingClientRect().top + 1)).toBe(true);
+    await expect(page.locator('#toolbar [data-action="zoom-in"]')).toBeVisible();
 });

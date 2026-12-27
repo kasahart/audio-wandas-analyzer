@@ -28,9 +28,9 @@ test('pickLocale: undefined / 空文字 / 非文字列は en', () => {
 test('getStrings: ja で日本語、en で英語の対応キーを返す', () => {
     const ja = getStrings('ja');
     const en = getStrings('en-US');
-    assert.equal(ja.btnWaveform, 'トラック');
-    assert.equal(en.btnWaveform, 'Tracks');
-    assert.equal(ja.btnStage, '比較解析');
+    assert.equal(ja.arrangeTracks, '並べる');
+    assert.equal(en.arrangeTracks, 'Tracks');
+    assert.equal(ja.btnStage, '重ねる');
     assert.equal(en.btnStage, 'Compare');
 });
 

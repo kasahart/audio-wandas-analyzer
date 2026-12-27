@@ -39,11 +39,12 @@ export const trackHeader: ChartContract = {
             exception: { rule: 'R7', quote: 'クリックで決めるカーソル（カーソルスペクトルの時刻と解析窓）はこれとは別です。' },
         },
         {
-            id: 'track-header.offset', value: 'label', what: 'トラックのずらし（+0.000s）',
-            computedIn: [`${RT}:updateOffsetDisplays`],
+            id: 'track-header.offset', value: 'label', what: 'トラックのずらし（+0.000s。重ねるでは録音の名前の後ろの −0.100 s）',
+            computedIn: [`${RT}:updateOffsetDisplays`, 'src/webview/runtime/trackStageMode.ts:named', 'src/webview/runtime/trackStageMode.ts:offsetNote'],
             from: 'input', trace: '利用者が入れたずらし。',
             tests: [
                 t('src/test/renderScript.integration.test.ts', 'renderScript: Enter commits inline offset edit'),
+                t('src/test/trackStagePainter.test.ts', 'a recording with a time offset says so beside its name, a group how many of its have one; with none, the legend is as it was'),
             ],
         },
         {

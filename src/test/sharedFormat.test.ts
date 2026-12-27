@@ -21,6 +21,8 @@ test('measurement formatting keeps the calibration panel and report wording', ()
 
 test('time and channel labels share one implementation', () => {
     assert.equal(formatClockTime(65.5), '1:05.50');
+    // Before the start (a recording moved 100 ms earlier): the sign leads, and the minutes are the time's own.
+    assert.deepEqual([-0.1, -65.5, -0.001, 0, 59.996, 9.999].map(formatClockTime), ['−0:00.10', '−1:05.50', '0:00.00', '0:00.00', '1:00.00', '0:10.00']);
     assert.equal(formatReportDuration(65.5), '1m 5.500s');
     assert.equal(formatReportDuration(2.5), '2.500s');
     assert.equal(channelLabel({ channels: [{ label: 'Channel 1' }, { label: 'Mic B' }] }, 1), 'Channel 2 / 2 (Mic B)');

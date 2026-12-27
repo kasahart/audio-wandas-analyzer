@@ -135,7 +135,9 @@ python3 -m http.server 8080 --directory browser-dist
 2. Webview の実行時挙動に関わる変更なら `npm run test:ui`
 3. extension host 全体の導線に関わる変更なら `npm run verify:e2e`
 4. 生成物や read-only 扱いの場所を変更していないこと
-5. 挙動やワークフローが変わったならドキュメントも更新したこと
+5. 挙動やワークフローが変わったならドキュメントも更新したこと（画面の言葉や操作が変わったら [通しシナリオ](./e2e-scenarios.ja.md) の手順と期待も）
+
+リリースの前には、[通しシナリオ](./e2e-scenarios.ja.md) を本物の VS Code で行い、結果を記録します。機能ごとの細かい手動確認は [手動確認の手順](./manual-check.ja.md) にあります。
 
 ## 10. どこから読めばよいか迷ったら
 

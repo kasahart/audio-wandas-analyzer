@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import * as path from 'path';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
+import { isMetadataCandidate } from '../shared/analysis/entryMetadata';
 import type { SummaryRequestMessage, SummaryValues } from '../shared/protocol/summaryMessages';
 
 /**
@@ -16,7 +17,7 @@ export interface SummaryHostDeps {
     backend: Pick<AnalysisClient, 'summary'>;
     /** The folder the panel lists, if it lists one. */
     folder(): string | undefined;
-    /** Every recording the panel lists (absolute paths). */
+    /** Every file the panel lists (absolute paths). */
     files(): string[];
     /** Where summary tables are kept (the workspace's storage), made if it is not there; none when there is no storage. */
     storage(): Promise<string | undefined>;
@@ -62,7 +63,7 @@ export class SummaryHost {
                 // `only` (the folder table's filters) narrows the listed recordings; it never adds one.
                 const { indexPath, root } = await this.target();
                 const only = message.only ? new Map(message.only.map((item) => [item.file, item.channels])) : null;
-                const listed = this.deps.files().filter((filePath) => !only || only.has(filePath));
+                const listed = this.recordings().filter((filePath) => !only || only.has(filePath));
                 const files = listed.flatMap((filePath) => nameBelow(root, filePath) ?? []);
                 const channels = listed.flatMap((filePath) => {
                     const name = nameBelow(root, filePath);
@@ -90,13 +91,18 @@ export class SummaryHost {
         if (buildId) await this.deps.backend.summary('summary-stop', { buildId });
     }
 
+    /** The recordings listed, as the folder's table lists them: a CSV beside them is a table of their attributes, not one of them. */
+    private recordings(): string[] {
+        return this.deps.files().filter((filePath) => !isMetadataCandidate(filePath));
+    }
+
     /** The folder's recordings and its table's file. */
     private async target(): Promise<{ indexPath: string; root: string; files: string[] }> {
         const root = this.deps.folder();
         if (!root) throw new Error(this.deps.words().noFolder);
         const storage = await this.deps.storage();
         if (!storage) throw new Error(this.deps.words().noStorage);
-        const files = this.deps.files().flatMap((filePath) => nameBelow(root, filePath) ?? []);
+        const files = this.recordings().flatMap((filePath) => nameBelow(root, filePath) ?? []);
         return { indexPath: path.join(storage, summaryIndexName(root)), root, files };
     }
 }

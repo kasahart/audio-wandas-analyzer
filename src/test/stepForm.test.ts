@@ -48,6 +48,11 @@ test('the region chip\'s form gives a region within the files, start before end'
     assert.equal(regionFormDraft(form, undefined), null);
     type('[data-step-region-param="end"]', '');
     assert.equal(regionFormDraft(form, undefined), null);
+    // The fields are in hundredths: a file's end or a start that is not is written past it, and is that end or start.
+    type('[data-step-region-param="start"]', '-0.26');
+    type('[data-step-region-param="end"]', '1.24');
+    assert.deepEqual(regionFormDraft(form, 1.236, -0.256), { start: -0.256, end: 1.236 });
+    assert.equal(regionFormDraft(form, 1.2, -0.256), null);
     assert.equal(regionLength({ shortestSamples: 32000, sampleRate: 16000, lengthS: 9 }), 2);
     assert.equal(regionLength({ lengthS: 9 }), 9);
 });
@@ -111,6 +116,20 @@ test('the region form keeps Apply off and says why while its values are not a re
     assert.equal(form.querySelector<HTMLButtonElement>('[data-action="step-apply"]')?.disabled, true);
     assert.deepEqual(said, [strings.stepRegionOrder]);
     assert.ok(Array.from(form.querySelectorAll('.step-field')).every(label => label.classList.contains('is-invalid')));
+});
+
+test('a region starts at 0 or later, or where a time offset has put a recording\'s start before 0', () => {
+    const [, slice] = recipeSteps(entry, 16000);
+    for (const [earliestS, start, accepted] of [[undefined, '-0.05', false], [-0.1, '-0.05', true], [-0.1, '-0.2', false]] as const) {
+        const moved = { ...state, ...(earliestS !== undefined ? { earliestS } : {}) };
+        const { form, type } = formFor(stepFormHtml(slice, { ...moved, regionRange: { start: 0.5, end: 1.5 } }, strings));
+        assert.equal(form.querySelector('[data-step-region-param="start"]')?.getAttribute('min'), earliestS === undefined ? '0' : '-0.100');
+        type('[data-step-region-param="start"]', start);
+        const said: string[] = [];
+        checkStepForm(form, { recipe: entry, state: moved, strings: getStrings('ja'), footer: text => said.push(text) });
+        assert.equal(form.querySelector<HTMLButtonElement>('[data-action="step-apply"]')?.disabled, !accepted);
+        assert.deepEqual(said, accepted ? [] : [`区間は ${earliestS ?? 0} ≤ 始め < 終わり で入れてください`]);
+    }
 });
 
 test('in the form Esc closes it and Enter applies it from a field', () => {

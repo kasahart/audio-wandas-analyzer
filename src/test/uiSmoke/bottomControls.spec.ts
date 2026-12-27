@@ -1,0 +1,331 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Locator, type Page } from './canvasAudit';
+import { buildUiSmokeHtml } from './buildHtml';
+import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { getStrings } from '../../shared/i18n/strings';
+
+/**
+ * The bar of controls at hand over the footer (runtime/bottomControls.ts): play and stop, how it plays, "touch
+ * plays", the roles 0–3 and Details, the same in every arrangement. It shows what the screens hold and hands its
+ * presses to them (comparisonRuntime.ts bottomState, bottomAct).
+ */
+const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
+const FIX = 'Fix: src/webview/runtime/bottomControls.ts and its wiring in comparisonRuntime.ts (bottomState, bottomAct, playAtHand, roleAtHand)';
+const STR = getStrings('en');
+
+let scanned: ScannedFile[] | undefined;
+test.beforeAll(() => { scanned = entry100Results(); });
+
+const bar = (page: Page): Locator => page.locator('#bottom-controls');
+const play = (page: Page): Locator => bar(page).locator('[data-action="play-chosen"]');
+const mode = (page: Page, name: 'repeat' | 'through' | 'follow'): Locator => bar(page).locator(`[data-action="play-mode"][data-mode="${name}"]`);
+const touch = (page: Page): Locator => bar(page).locator('[data-action="touch-plays"]');
+const role = (page: Page, slot: number): Locator => bar(page).locator(`[data-action="role-chip"][data-slot="${slot}"]`);
+const stop = (page: Page, name: string): Locator => page.locator(`#arrange-switch [data-stop="${name}"]`);
+const onStop = (page: Page, name: string): Promise<void> => expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', name);
+type Rendered = { entry: { slots: Array<string | null>; focused: string | null }; comparison: { comparing: string | null } | null };
+const rendered = (page: Page): Promise<Rendered> => page.evaluate(() => {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'bottom-snapshot', actions: [] } }));
+    const messages = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; renderedUi: unknown }> }).__uiSmokePostedMessages;
+    return messages.filter(message => message.type === 'comparison-panel-test-snapshot').at(-1)!.renderedUi as never;
+});
+/** Where the bar's parts are: in its row or under Details, and how the bar lies on the page. */
+const laid = (page: Page) => page.evaluate(() => {
+    const element = document.getElementById('bottom-controls')!;
+    const box = element.getBoundingClientRect(), footer = document.getElementById('app-footer')!.getBoundingClientRect();
+    const row = element.querySelector<HTMLElement>('[data-bc-items]')!;
+    const parts = [...element.querySelectorAll<HTMLElement>('[data-bc]')];
+    const inRow = parts.filter(part => part.parentElement === row);
+    return {
+        height: box.height, above: Math.abs(box.bottom - footer.top) < 1,
+        row: inRow.map(part => part.dataset.bc), more: parts.filter(part => part.closest('[data-bc-over]')).map(part => part.dataset.bc),
+        // Every part of the row on the row's one line, inside the bar.
+        oneLine: inRow.filter(part => part.getClientRects().length).every(part => { const at = part.getBoundingClientRect(); return at.top >= box.top && at.bottom <= box.bottom && at.right <= box.right + 0.5; }),
+        actions: [...element.querySelectorAll('[data-action]')].map(control => `${control.getAttribute('data-action')}${control.getAttribute('data-mode') ?? control.getAttribute('data-slot') ?? ''}`),
+    };
+});
+/** The first track's sound element as a stand-in that remembers whether it plays (this page has no sound to play). */
+async function soundsWatched(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const audio = document.createElement('audio');
+        audio.id = 'track-audio-0';
+        let paused = true;
+        Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused });
+        audio.play = async function () { paused = false; };
+        audio.pause = function () { paused = true; };
+        document.getElementById('audio-host')!.appendChild(audio);
+    });
+}
+const EVERY = ['play-chosen', 'play-moderepeat', 'play-modethrough', 'play-modefollow', 'touch-plays', 'role-chip0', 'role-chip1', 'role-chip2', 'role-chip3', 'entry-tiles-chain', 'play-stop-back',
+    'play-region-set', 'play-region-clear', 'play-band-set', 'play-band-clear'];
+
+test('the bar is one line right above the footer, 40 px high, at 1400 and 900 px in Tracks and Compare; narrower, what has no room waits under Details and nothing is lost', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.track-row').first()).toBeVisible();
+    await expect(bar(page), `${RULE} ${FIX}`).toBeVisible();
+    for (const gone of ['[data-action="touch-plays"]', '[data-action="toggle-follow-cursor"]', '#playback-display', '#loop-time-display']) {
+        await expect(page.locator(`#toolbar ${gone}`), `${RULE} The top toolbar holds none of them (${gone}). Fix: toolbarHtml.ts`).toHaveCount(0);
+    }
+    for (const arrangement of ['tracks', 'compare']) {
+        await stop(page, arrangement).click();
+        await onStop(page, arrangement);
+        for (const width of [1400, 900]) {
+            await page.setViewportSize({ width, height: width === 1400 ? 900 : 700 });
+            await expect.poll(async () => (await laid(page)).more, { message: `${RULE} At ${width} px every part is in the row (${arrangement}). Fix: comparisonDocument.ts .bottom-controls / .bc-items` }).toEqual([]);
+            const seen = await laid(page);
+            expect(seen.row).toEqual(['play', 'modes', 'touch', 'roles', 'loop', 'time']);
+            expect(seen.oneLine, `${RULE} One line at ${width} px (${arrangement}).`).toBe(true);
+            expect(seen.height, 'the bar is 40 px high').toBe(40);
+            expect(seen.above, 'the bar stands right above the footer').toBe(true);
+            expect(seen.actions.sort()).toEqual([...EVERY].sort());
+        }
+    }
+    // A narrow side panel: Play / Stop and the roles stay; the rest waits under Details, each once, and comes back when there is room.
+    await page.setViewportSize({ width: 320, height: 600 });
+    await expect.poll(async () => (await laid(page)).more.length, { message: 'at 320 px some parts wait under Details' }).toBeGreaterThan(0);
+    const narrow = await laid(page);
+    expect(narrow.row.slice(0, 1).concat(narrow.row.filter(name => name === 'roles')), `${RULE} Play / Stop and the roles never leave the row.`).toEqual(['play', 'roles']);
+    expect([...narrow.row, ...narrow.more].sort(), 'no part is lost').toEqual(['loop', 'modes', 'play', 'roles', 'time', 'touch']);
+    expect(narrow.oneLine, 'what stays is on one line inside the bar').toBe(true);
+    expect(narrow.actions.sort(), 'every control is there, once').toEqual([...EVERY].sort());
+    await expect(bar(page).locator('[data-bc-more] > summary'), 'Details says it holds parts of the row').toHaveClass(/is-holding/);
+    if (narrow.more.includes('modes')) {
+        await bar(page).locator('[data-bc-more] > summary').click();
+        await expect(mode(page, 'follow'), 'a part under Details is reached by opening it').toBeVisible();
+        await mode(page, 'follow').click();
+        await expect(mode(page, 'follow')).toHaveAttribute('aria-pressed', 'true');
+        await page.keyboard.press('Escape');
+        await expect(bar(page).locator('[data-bc-more]')).not.toHaveAttribute('open', '');
+    }
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect.poll(async () => (await laid(page)).more, { message: 'with room again every part is back in the row' }).toEqual([]);
+});
+
+test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, Play through takes it away and Repeat brings it back; Follow is F; Touch plays is the setting', async ({ page }) => {
+    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.track-row').first()).toBeVisible();
+    await soundsWatched(page);
+    await expect(play(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(play(page).locator('.bc-play-word')).toHaveText(STR.playBarPlay);
+
+    await play(page).click();
+    await expect(play(page), `${RULE} ${FIX} playAtHand`).toHaveAttribute('aria-pressed', 'true');
+    await expect(play(page).locator('.bc-play-word')).toHaveText(STR.playBarStop);
+    await expect(page.locator('.track-btn.is-playing'), 'the track playing is the one Space plays: the first').toHaveCount(1);
+    await expect(page.locator('#playback-display'), 'the playing position is written in the bar').toBeVisible();
+    expect(await page.locator('#playback-display').evaluate(element => !!element.closest('#bottom-controls'))).toBe(true);
+    // Space stops what the bar started, and the bar says so; the bar stops what Space started.
+    await page.locator('body').press('Space');
+    await expect(play(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('body').press('Space');
+    await expect(play(page)).toHaveAttribute('aria-pressed', 'true');
+    await play(page).click();
+    await expect(play(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.track-btn.is-playing')).toHaveCount(0);
+
+    // No loop: playback runs on, and Repeat has nothing to repeat yet.
+    await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'true');
+    await expect(mode(page, 'repeat')).toHaveAttribute('aria-pressed', 'false');
+    await mode(page, 'repeat').click();
+    await expect(page.locator('#hint-footer'), `Rule: a choice that cannot be made says why. ${FIX} bottomAct`).toHaveText(STR.playModeNoLoop);
+    await expect(mode(page, 'repeat')).toHaveAttribute('aria-pressed', 'false');
+    // A loop (the frame's width): Repeat is the one pressed, and its times are in the bar.
+    await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actions: [{ action: 'set-loop-region', payload: { start: .25, end: .5 } }] } })));
+    await expect(mode(page, 'repeat'), `${RULE} ${FIX} bottomState (loop)`).toHaveAttribute('aria-pressed', 'true');
+    await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'false');
+    const times = await page.locator('#loop-time-display').textContent();
+    expect(times).toBeTruthy();
+    expect(await page.locator('#loop-time-display').evaluate(element => !!element.closest('#bottom-controls'))).toBe(true);
+    await mode(page, 'through').click();
+    await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#loop-time-display'), 'Play through takes the loop away').toBeHidden();
+    await mode(page, 'repeat').click();
+    await expect(mode(page, 'repeat'), `Rule: Repeat brings the loop last taken away back. ${FIX} bottomAct (loopTakenAway)`).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#loop-time-display')).toHaveText(times!);
+
+    // Follow is the F key's.
+    await expect(mode(page, 'follow')).toHaveAttribute('aria-pressed', 'false');
+    await mode(page, 'follow').click();
+    await expect(mode(page, 'follow')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('body').press('f');
+    await expect(mode(page, 'follow'), 'F and the button are one setting').toHaveAttribute('aria-pressed', 'false');
+
+    // Touch plays: on at first; the switch shows the setting and a press says what it now does.
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await touch(page).click();
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#a11y-announce')).toHaveText(STR.touchPlaysOff);
+    await touch(page).click();
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+
+    // Stop and go back (Details): the cursor is where playback started, as a track's ■ puts it.
+    await bar(page).locator('[data-bc-more] > summary').click();
+    await expect(bar(page).locator('[data-action="play-stop-back"]'), 'nothing holds the playback after a stop… the paused track does').toBeEnabled();
+    await bar(page).locator('[data-action="play-stop-back"]').click();
+    await expect(bar(page).locator('[data-bc-more]'), 'a choice of Details closes it').not.toHaveAttribute('open', '');
+});
+
+test('Touch plays off is handed to the extension to keep, and a new panel opens with it off', async ({ page }) => {
+    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await touch(page).click();
+    const kept = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; settings?: unknown }> }).__uiSmokePostedMessages.filter(message => message.type === 'update-view-settings').at(-1)?.settings);
+    expect(kept, 'Rule: docs/display-rules.md R1 (触れると鳴る is remembered). Fix: persistWebviewState in src/webview/runtime/comparisonRuntime.ts').toEqual({ touchPlays: false });
+    // The next panel is another page: its own state is empty, the document carries what the extension kept.
+    const html = buildUiSmokeHtml(), at = '"spectrogramSettings":';
+    expect(html).toContain(at);
+    await page.goto('about:blank');
+    await page.setContent(html.replace('<head>', '<head><script>window.__uiSmokeViewState = null;</script>').replace(at, () => `"viewSettings":${JSON.stringify(kept)},${at}`), { waitUntil: 'domcontentloaded' });
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('in the table, which shows no cursor, a row\'s ▶ plays the recording from its start; in Tracks ▶ plays from the cursor', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!, { recipe: null });
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    const [first, second] = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
+    for (const at of [0, 2]) await rows.nth(at).locator('[data-action="entry-row-track"]').click();
+    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    })) } })), [first, second]);
+    const FROM = 'Rule: docs/display-rules.md R1, from a list a recording is heard from its start. Fix: playListed in src/webview/runtime/comparisonRuntime.ts';
+    await page.evaluate(() => {
+        for (const id of ['track-audio-0', 'track-audio-1']) {
+            const audio = document.createElement('audio');
+            audio.id = id;
+            document.getElementById('audio-host')!.appendChild(audio);
+            let paused = true, at = 0;
+            Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused });
+            Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => at, set: (next: number) => { at = next; } });
+            audio.play = async () => { paused = false; audio.dataset.from ??= String(at); };
+            audio.pause = () => { paused = true; };
+        }
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actions: [{ action: 'set-cursor', payload: { cursorNorm: 0.9 } }] } }));
+    });
+    const startedAt = (): Promise<string[]> => page.locator('#audio-host audio').evaluateAll(all => all.flatMap(audio => { const from = (audio as HTMLElement).dataset.from; delete (audio as HTMLElement).dataset.from; return from === undefined ? [] : [Number(from).toFixed(1)]; }));
+    await stop(page, 'table').click();
+    await onStop(page, 'table');
+    const listed = page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${first}"]`).first();
+    await listed.hover();
+    await listed.locator('[data-action="entry-row-play"]').click();
+    expect(await startedAt(), FROM).toEqual(['0.0']);
+    await stop(page, 'tracks').click();
+    await onStop(page, 'tracks');
+    await page.locator(`.track-row[data-file-path="${first}"] [data-action="stop-playback"]`).click();
+    await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actions: [{ action: 'set-cursor', payload: { cursorNorm: 0.9 } }] } })));
+    await page.locator('body').press('Space');
+    expect(await startedAt(), 'in Tracks, from the cursor').toEqual(['1.8']);
+});
+
+test('an empty role\'s chip gives the role to the picked recording; a filled one goes to its recording in every arrangement; Touch plays and the roles are reachable over the maximized table and the tiles', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    await openEntry(page, scanned!, { recipe });
+    await onStop(page, 'table');
+    await expect(bar(page), `${RULE} Over the maximized table too. ${FIX}`).toBeVisible();
+    expect(await bar(page).evaluate(element => { const at = element.getBoundingClientRect(); return document.elementFromPoint(at.left + 30, at.top + 20)?.closest('#bottom-controls') !== null; }), 'the maximized table does not cover the bar').toBe(true);
+    await expect(touch(page), 'Rule: "touch plays" is reachable from the maximized table.').toBeVisible();
+    for (const slot of [0, 1, 2, 3]) await expect(role(page, slot)).toHaveClass(/is-empty/);
+
+    // No row picked: an empty role has no recording to go to, and says so.
+    await role(page, 1).click();
+    await expect(page.locator('#hint-footer'), `${FIX} roleAtHand`).toHaveText(STR.roleBarNoChosen);
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    const [first, second] = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
+    await rows.nth(0).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+    await role(page, 1).click();
+    await expect.poll(async () => ((await rendered(page)).entry.slots[1] ?? '').split('#')[0], { message: `Rule: an empty role's chip gives the role to the recording chosen. ${FIX} roleAtHand` }).toBe(first);
+    await expect(role(page, 1)).not.toHaveClass(/is-empty/);
+    await expect(role(page, 1)).toHaveAttribute('aria-label', new RegExp(`^1 ${STR.dsSlotCompare.replace('{n}', '1')}: `, 'u'));
+    await rows.nth(2).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+    await role(page, 2).click();
+    await expect.poll(async () => ((await rendered(page)).entry.slots[2] ?? '').split('#')[0]).toBe(second);
+    const picked = async (): Promise<string | null> => ((await rendered(page)).entry.focused ?? '').split('#')[0] || null;
+    expect(await picked()).toBe(second);
+
+    // A filled role's chip goes to its recording: the table's picked row.
+    await role(page, 1).click();
+    await expect.poll(picked, { message: `Rule: a filled role's chip goes to its recording. ${FIX} roleAtHand (chooseRecording)` }).toBe(first);
+    expect(((await rendered(page)).entry.slots[1] ?? '').split('#')[0], 'a press on a filled role changes no role').toBe(first);
+
+    // Tiles: a tile plays once over the time shown, so Repeat and Play through are dimmed and say why; the chain is under Details.
+    await stop(page, 'tiles').click();
+    await onStop(page, 'tiles');
+    await expect(touch(page), 'Rule: "touch plays" is reachable from the tiles.').toBeVisible();
+    await expect(mode(page, 'repeat')).toHaveAttribute('aria-disabled', 'true');
+    await mode(page, 'repeat').click({ force: true });
+    await expect(page.locator('#hint-footer')).toHaveText(STR.playModeTiles);
+    await bar(page).locator('[data-bc-more] > summary').click();
+    const chain = bar(page).locator('[data-action="entry-tiles-chain"]');
+    await expect(chain, 'Rule: the tiles\' "play the next one after" is under Details, and only there.').toBeVisible();
+    await expect(page.locator('#entry-screen [data-action="entry-tiles-chain"]')).toHaveCount(0);
+    await expect(chain).toBeChecked();
+    await page.keyboard.press('Escape');
+    // Among the tiles a role is listened to where the person is (the picked tile stays); with "touch plays" off its chip picks its tile.
+    const pickedTile = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
+    const before = await pickedTile();
+    expect(before, 'the first recording\'s tile is the picked one').toMatch(new RegExp(`^${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u'));
+    await role(page, 2).click();
+    expect(await pickedTile(), `Rule: among the tiles a role's chip plays its recording and leaves the picked tile where it was. ${FIX} roleAtHand`).toBe(before);
+    await touch(page).click();
+    await role(page, 2).click();
+    await expect(page.locator('.entry-tile.is-picked'), 'with "touch plays" off a filled role\'s chip picks its tile').toHaveAttribute('data-key', new RegExp(`^${second.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u'));
+    await touch(page).click();
+
+    // Tracks: the two recordings with a role are tracks; a chip marks its track as the chosen one.
+    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    })) } })), [first, second]);
+    await stop(page, 'tracks').click();
+    await onStop(page, 'tracks');
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    const chosenTrack = (): Promise<Array<string | null>> => page.locator('.track-row.is-chosen').evaluateAll(found => found.map(row => row.getAttribute('data-file-path')));
+    await role(page, 1).click();
+    await expect.poll(chosenTrack, { message: `Rule: in Tracks a filled role's chip marks its track. ${FIX} roleAtHand` }).toEqual([first]);
+    await role(page, 2).click();
+    await expect.poll(chosenTrack).toEqual([second]);
+    await expect(mode(page, 'repeat'), 'in Tracks the loop\'s choices are offered').not.toHaveAttribute('aria-disabled', 'true');
+
+    // Compare: a chip shows its recording's comparison, as its number's key does; playback keeps to the comparison's range.
+    await stop(page, 'compare').click();
+    await onStop(page, 'compare');
+    const comparing = async (): Promise<string | null> => ((await rendered(page)).comparison?.comparing ?? '').split('#')[0] || null;
+    await role(page, 1).click();
+    await expect.poll(comparing, { message: `Rule: in Compare a filled role's chip shows its comparison. ${FIX} roleAtHand` }).toBe(first);
+    await role(page, 2).click();
+    await expect.poll(comparing).toBe(second);
+    await expect(mode(page, 'through')).toHaveAttribute('aria-disabled', 'true');
+    await mode(page, 'through').click({ force: true });
+    await expect(page.locator('#hint-footer')).toHaveText(STR.playModeCompare);
+
+    // At the narrowest width a filled role still names its recording: the playing position gives its room first.
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const slot of [1, 2]) {
+        const tail = role(page, slot).locator('.bc-role-tail');
+        await expect(tail, `Rule: at 390 px a filled role shows the end of its recording's name, not only its number. ${FIX} --bc-filled, comparisonDocument.ts .bc-roles`).toBeVisible();
+        expect((await tail.boundingBox())!.width).toBeGreaterThan(30);
+    }
+    const ends = await bar(page).evaluate(element => ({ bar: element.getBoundingClientRect().right, more: element.querySelector('[data-bc-more]')!.getBoundingClientRect().right }));
+    expect(ends.more, 'Details stays inside the bar').toBeLessThanOrEqual(ends.bar);
+});
+
+test('a recording given a role from the bar in Tracks, its row not ticked, is a track then: Compare has it', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!);
+    await stop(page, 'tracks').click();
+    await onStop(page, 'tracks');
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    // Rows are channels, two to a recording: the third is the next recording's.
+    for (const [slot, row] of [[0, 0], [1, 2]]) {
+        await rows.nth(row).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+        await page.evaluate(() => { (window as unknown as { __uiSmokePostedMessages: unknown[] }).__uiSmokePostedMessages.length = 0; });
+        await role(page, slot).click();
+        const line = (await rendered(page)).entry.slots[slot];
+        expect(line, `${RULE} ${FIX}`).not.toBeNull();
+        const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; filePaths?: string[] }> }).__uiSmokePostedMessages.filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths ?? []);
+        expect(asked, 'Rule: a role given by hand shows its recording as a track, from the bar as in the table. Fix: roleAtHand in comparisonRuntime.ts').toContain(line!.split('#')[0]);
+    }
+});

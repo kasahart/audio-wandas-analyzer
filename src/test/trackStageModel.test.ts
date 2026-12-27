@@ -8,7 +8,7 @@ import { INPUT_STAGE, runnableRecipe } from '../webview/runtime/stepBarModel';
 import { FULL_PLOT_WINDOW } from '../webview/runtime/plotInteraction';
 import { pictureSummary } from '../webview/runtime/pictureSummary';
 import type { FigureInspection } from '../webview/figure/index';
-import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, liveRegion, openStageState, stageSpec, watchedChannel } from '../webview/runtime/trackStageModel';
+import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, openStageState, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel } from '../webview/runtime/trackStageModel';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const limits = { sampleRate: 16000 };
@@ -38,13 +38,6 @@ test('the compared file: the slot held, else the one tapped, else the first slot
     assert.equal(comparedPath(slots, ['base'], null, 1), null);
 });
 
-test('the region compared is the chip\'s unless it is bypassed', () => {
-    const region = { start: 0.5, end: 1 };
-    assert.deepEqual(liveRegion(entry, region), region);
-    assert.equal(liveRegion(withBypass(entry, slice.id, true), region), null);
-    assert.equal(liveRegion(undefined, null), null);
-});
-
 test('holding a step scans the chain without it, on the step before it when it is the one shown', () => {
     const recipe = { recipe: entry, runRecipe: runnableRecipe(entry, 16000) };
     const held = holdStageSpec(recipe, welch.id, hpf, limits, null);
@@ -71,12 +64,12 @@ test('the Figure is summed up by the points its first lane draws and their media
 
 test('opening the mode keeps the step shown last, the region and the base groups allowed, and forgets the rest', () => {
     const state = initialStageState();
-    Object.assign(state, { stage: 'x', compared: 3, held: 2, groupBase: true, heldStep: hpf, window: { x: { start: 0.2, end: 0.4 }, y: { start: 0, end: 1 } }, diffY: { start: 0.3, end: 0.6 }, lanesWindow: { x: { start: 0.1, end: 0.2 }, y: { start: 0.4, end: 0.5 } }, overlaid: false, pendingRegion: { start: 0, end: 1 }, regionSet: { start: 1, end: 2 }, showDiff: true });
+    Object.assign(state, { stage: 'x', compared: 3, held: 2, groupBase: true, heldStep: hpf, window: { x: { start: 0.2, end: 0.4 }, y: { start: 0, end: 1 } }, diffY: { start: 0.3, end: 0.6 }, lanesWindow: { x: { start: 0.1, end: 0.2 }, y: { start: 0.4, end: 0.5 } }, overlaid: false, regionSet: { start: 1, end: 2 }, showDiff: true });
     state.baseAllowed.add('k');
     openStageState(state, welch.id);
     assert.deepEqual({ ...state, baseAllowed: [...state.baseAllowed] }, {
         on: false, stage: welch.id, overlaid: true, showDiff: true, window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW, compared: 1, held: null, groupBase: false,
-        regionSet: { start: 1, end: 2 }, pendingRegion: null, heldStep: null, baseAllowed: ['k'], gateKey: null,
+        regionSet: { start: 1, end: 2 }, heldStep: null, baseAllowed: ['k'], gateKey: null,
     });
     openStageState(state, undefined);
     assert.equal(state.stage, welch.id, 'opened again without a step: the step shown last');
@@ -146,3 +139,52 @@ test('every scan\'s key holds its region exactly as it is sent: a region importe
     }
 });
 
+
+test('a time offset set on a track goes with the scans it bears on; with none set, every scan is asked as it was', () => {
+    const recipe = { recipe: entry, runRecipe: runnableRecipe(entry, 16000) };
+    const input = stageSpec(recipe, null, INPUT_STAGE), spectrum = stageSpec(recipe, null, welch.id), over = stageSpec(recipe, { start: 0.5, end: 1 }, welch.id);
+    const paired = { ...input, message: { ...input.message, reference: { filePath: '/d/a.wav', step: welch.id, recipe: entry } } };
+    for (const spec of [input, spectrum, over, paired]) assert.equal(placedSpec(spec, new Map(), '/d/b.wav', undefined), spec, 'no track has an offset: the very same request and key');
+    const offsets = new Map([['/d/b.wav', -0.1]]);
+    // What is drawn over time stands at the recording's place; the recordings beside it with no offset are asked as they were.
+    const moved = placedSpec(input, offsets, '/d/b.wav', 'ChannelFrame');
+    assert.equal(moved.message.offsetSeconds, -0.1);
+    assert.notEqual(moved.key, input.key);
+    assert.equal(placedSpec(input, offsets, '/d/a.wav', 'ChannelFrame'), input);
+    // One value of the whole recording is the same wherever it stands: not asked again.
+    assert.equal(placedSpec(spectrum, offsets, '/d/b.wav', 'SpectralFrame'), spectrum);
+    // A region is of the timeline: every recording is asked for its part of it, those with no offset too.
+    assert.deepEqual([placedSpec(over, offsets, '/d/b.wav', 'SpectralFrame'), placedSpec(over, offsets, '/d/a.wav', 'SpectralFrame')].map(spec => [spec.message.region, spec.message.offsetSeconds]), [[{ start: 0.5, end: 1 }, -0.1], [{ start: 0.5, end: 1 }, 0]]);
+    // Paired with the base's recording, each one's own place goes along, whichever of the two has the offset.
+    const against = placedSpec(paired, offsets, '/d/b.wav', 'CoherenceFrame');
+    assert.deepEqual([against.message.offsetSeconds, against.message.reference?.offsetSeconds], [-0.1, 0]);
+    const base = placedSpec(paired, new Map([['/d/a.wav', 0.2]]), '/d/b.wav', 'CoherenceFrame');
+    assert.deepEqual([base.message.offsetSeconds, base.message.reference?.offsetSeconds], [0, 0.2]);
+    assert.notEqual(against.key, base.key);
+});
+
+test('the spectrogram of the sound a spectrum is made of: the same chain with that step taken by wandas\' STFT, an average spectrum\'s FFT length kept', () => {
+    assert.equal(spectrumOfSound(welch), true, 'an average spectrum of the sound');
+    assert.equal(spectrumOfSound(hpf), false, 'a filter makes no spectrum');
+    assert.equal(spectrumOfSound(undefined), false);
+    assert.equal(spectrumOfSound({ ...welch, bypassed: true }), false);
+    assert.equal(spectrumOfSound({ ...welch, reference: 'slot' }), false, 'measured against the base slot: no spectrum of one sound');
+    assert.equal(spectrumOfSound({ ...welch, input: 'SpectralFrame' }), false, 'a spectrum of a spectrum');
+    const own = stageSpec({ recipe: entry, runRecipe: entry }, { start: 0.5, end: 1.5 }, welch.id);
+    const made = spectrogramSpec(own, welch.id);
+    assert.ok(made);
+    assert.notEqual(made.key, own.key);
+    assert.deepEqual([made.message.stage, made.message.region], [welch.id, { start: 0.5, end: 1.5 }], 'the same step and the same region');
+    const before = recipeChain(entry), after = recipeChain(made.message.recipe as RecipeDocument);
+    assert.deepEqual(after.map(node => node.id), before.map(node => node.id));
+    assert.deepEqual(after.slice(0, -1), before.slice(0, -1), 'every step before it is the same: the picture is of the very sound the spectrum is of');
+    assert.equal(after.at(-1)?.operation, 'wandas.audio.stft');
+    assert.deepEqual(after.at(-1)?.params.entries, [['n_fft', 1024]], 'the average spectrum\'s FFT length is the STFT\'s: their frequency points are the same');
+    assert.deepEqual(recipeChain(entry).at(-1)?.operation, 'wandas.audio.welch', 'the Recipe itself is untouched');
+    // A scan that names no Recipe is run with the entry's own: the spectrogram's is made of that.
+    const unnamed = stageSpec({ recipe: entry }, null, welch.id);
+    assert.equal(unnamed.message.recipe, undefined);
+    assert.equal(spectrogramSpec(unnamed, welch.id), undefined);
+    assert.equal(recipeChain(spectrogramSpec(unnamed, welch.id, entry)?.message.recipe as RecipeDocument).at(-1)?.operation, 'wandas.audio.stft');
+    assert.equal(spectrogramSpec(own, 'gone'), undefined, 'no such step: no scan');
+});

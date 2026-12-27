@@ -821,7 +821,7 @@ test('a report folder downloads as one zip named after the folder', async () => 
     const app = harness();
     const downloads: string[] = [];
     const anchors = app.elements.length;
-    app.host.postMessage({ type: 'save-report-folder', folder: 'entry-scan_20261022-070509', files: [{ name: 'report.csv', text: 'a,b\r\n' }, { name: 'base.png', base64: 'iVBORw0KGgo=' }] });
+    app.host.postMessage({ type: 'save-report-folder', requestId: 'save-file-1', folder: 'entry-scan_20261022-070509', files: [{ name: 'report.csv', text: 'a,b\r\n' }, { name: 'base.png', base64: 'iVBORw0KGgo=' }] });
     await flush();
     for (const element of app.elements.slice(anchors)) if (element.tag === 'a') downloads.push((element as unknown as { download: string }).download);
     assert.deepEqual(downloads, ['entry-scan_20261022-070509.zip']);

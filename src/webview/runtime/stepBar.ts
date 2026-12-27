@@ -1,25 +1,26 @@
 /**
  * The step bar: the scan Recipe as wandas runs it, a chain of wandas methods, the same on the entry table
- * and the comparison. "Steps", the input, then every step as a round chip joined by →, each with a dot in the
- * colour of the Frame it gives; the stage on screen is framed, the steps after it dimmed. … adds what the app
- * computes outside the Recipe. Pressing a chip
- * shows that step's Frame (the input chip, the files' waveforms); holding it shows what the step does; ⚙
- * opens its settings and Remove, the bypass button skips the step while keeping it in place, × removes it,
- * dragging moves it, ↶ ↷ (Ctrl+Z, Ctrl+Shift+Z) undo and redo. ＋ on every link and at the end adds an
+ * and the comparison. One row: ↶ ↷, the recipe button, the input, then every step as a round chip (its name and one
+ * value) joined by →, each with a dot in the shape of the Frame it gives; the stage on screen is framed, the steps
+ * after it dimmed. Where the row is too short, the step on screen and the one before it stay and "Steps: N" lists all.
+ * Pressing a chip shows that step's Frame (the input chip, the files' waveforms); holding it shows what the step does;
+ * its … opens its settings, with skip (bypass: the step stays in place), earlier, later, a step after it, and Remove.
+ * Dragging a chip moves it too; ↶ ↷ (Ctrl+Z, Ctrl+Shift+Z) undo and redo. ＋ at the end adds an
  * operation of wandas' registry: those that take the Frame there first, then those that fit an earlier place
  * (added there), then the rest with why. On the comparison the region is a chip of its own, only while one is
- * set: 区間 in ＋'s menu sets it, its ⚙ changes it, its × gives the whole file back. A step that cannot run
+ * set: 区間 in ＋'s menu sets it, its … changes it or gives the whole file back. A step that cannot run
  * (a value out of range, a Frame it cannot take, a failure on a file) is marked and left out of the scans.
  */
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { addableOperations, CROSS_CHANNEL, PAIRED_ON_ADD, SLOT_REFERABLE, SELECT_PAIR, movedStep, recipeNodes, recipeSteps, withStep, withoutSteps, withBypass, withSlotReference, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
+import { addableOperations, CROSS_CHANNEL, PAIRED_ON_ADD, recipeKey, SLOT_REFERABLE, SELECT_PAIR, movedStep, recipeNodes, recipeSteps, withStep, withoutSteps, withBypass, withSlotReference, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
 import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { keyRouterFor } from '../shell/keyRouter';
-import { frameAfter, INPUT_STAGE, orderedSteps, removable, startValues, stepFlow, stepLimits, type RegionRange, type StepBarState } from './stepBarModel';
-import { stepLabel } from './stepLabels';
+import { currentStepId, frameAfter, INPUT_STAGE, orderedSteps, removable, shownStep, startValues, stepFlow, stepLimits, type RegionRange, type StepBarState } from './stepBarModel';
+import { stepLabel, stepNamed } from './stepLabels';
+import { secondsSpanText } from '../shell/numberText';
 import { createStepHistory } from './stepHistory';
-import { stepChipsHtml } from './stepChips';
+import { stepChipsHtml, stepListHtml, stepListKey, type StepChipsContext } from './stepChips';
 import { attachStepDrag, attachStepHold } from './stepGestures';
 import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from './stepForm';
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext, type StepMenuState } from './stepMenu';
@@ -39,16 +40,23 @@ export interface StepBar {
     set(state: StepBarState): void;
     /** Closes an open settings form or menu; true when there was one, so Esc stops there. */
     close(): boolean;
-    /** The region chip set from outside (the tracks' selection), as an edit × and ↶ take back; false when one is there already. */
-    importRegion(range: RegionRange): boolean;
+    /** The region set or taken away (null) on another screen, as an edit ↶ takes back; false when there is nothing to change. */
+    importRegion(range: RegionRange | null): boolean;
     /**
      * An edit made on the comparison (an event left out), as ↶ takes back; `said` in the footer. Returns how to take it
      * back as if never made (no ↷ for it), while it is still the last edit: a double click's second press (R13).
      */
-    edit(recipe: RecipeDocument, said: string): () => void;
+    edit(recipe: RecipeDocument, said: string, region?: RegionRange, file?: string): () => void;
+    /** What the step on screen is of, in words (a PNG's strip): the steps that run up to it, and the region. */
+    conditions(): string;
+    /** Whether a step's settings, a menu or the list of steps is open: Esc then closes that, and is no key of the screen. */
+    opened(): boolean;
     /** Takes off its key context (keyRouter's clean-up promise), for an owner that tears the bar down. */
     dispose(): void;
 }
+
+/** What names one control of the bar, the same before and after it is drawn anew. */
+const FOCUS_ATTRIBUTE = /^data-(action|step|step-hold|after|preset|op|mode)$/u;
 
 export function createStepBar(deps: {
     document: Document;
@@ -85,14 +93,17 @@ export function createStepBar(deps: {
     element.className = 'step-bar';
     element.setAttribute('data-step-bar', deps.mode);
     let state: StepBarState = { recipe: null };
-    let expanded = false;
     let open: string | null = null;
-    /** ＋'s menu, while it is open. */
+    /** ＋'s menu, while it is open, and the step whose … opened it (null: ＋ at the end). */
     let menu: StepMenuState | null = null;
+    let menuUnder: string | null = null;
     /** The recipe button's menu, while it is open. */
     let presetOpen = false;
-    /** The preset the chain was last equal to: an edited chain is named after it. */
-    let origin: string | null = null;
+    /** The list of the steps, while it is open (the row too short for every chip). */
+    let listed = false;
+    /** The preset the chain was last equal to, or the file it was opened from (by its name, and the chain it held): an edited chain is named after it. */
+    type Origin = string | { file: string; chain: string };
+    let origin: Origin | null = null;
     const limits = (): StepLimits => stepLimits(state);
     /** The optional packages the runtime cannot import, where its host says (the Web version). */
     const lacks = (): ReadonlySet<string> => {
@@ -103,7 +114,7 @@ export function createStepBar(deps: {
 
     // ---- undo / redo: every edit from the bar keeps what was there before (the Recipe and the region).
     // The step the panes showed is kept too, so ↶ after a preset puts back the step that was on screen.
-    type Snapshot = { recipe: RecipeDocument; region: RegionRange | null; origin?: string | null; stage?: string };
+    type Snapshot = { recipe: RecipeDocument; region: RegionRange | null; origin?: Origin | null; stage?: string };
     const edits = createStepHistory<Snapshot>();
     const now = (): Snapshot | null => (state.recipe ? { recipe: state.recipe, region: state.regionRange ?? null, origin, stage: state.stage } : null);
     function applySnapshot(next: Snapshot): void {
@@ -117,6 +128,15 @@ export function createStepBar(deps: {
         if (recipeChanged) deps.onChange(next.recipe);
         if (regionChanged) deps.onRegionSet?.(next.region);
         render();
+    }
+    /**
+     * The step put on show from the bar is its state at once: the screen hands the state back at its next frame, and an
+     * edit or ↶ made before that (a busy page) would keep, or compare with, the step shown before.
+     */
+    function onShow(stage: string): void { state = { ...state, stage }; }
+    function show(stepId: string): void {
+        onShow(stepId);
+        deps.onStepShown?.(stepId);
     }
     /** How many edits, undos and redos were made: an edit is taken back only while it is the last of them (edit's take-back). */
     let emitted = 0;
@@ -137,28 +157,30 @@ export function createStepBar(deps: {
         emitted += 1;
         open = null;
         const before = state.stage;
-        const was = recipeNodes(state.recipe).find(node => node.id === before)?.operation;
         applySnapshot(target);
-        // The shown step stays the user's unless the chain went back to one where that id is another step
-        // (or none): then the step shown when the snapshot was taken comes back.
-        const still = before === undefined || before === INPUT_STAGE || (was !== undefined && recipeNodes(target.recipe).find(node => node.id === before)?.operation === was);
-        const shown = target.stage ?? (typeof target.recipe.output === 'string' ? target.recipe.output : undefined);
-        if (!still && shown !== undefined && shown !== before) {
-            state = { ...state, stage: shown };
-            deps.onStepShown?.(shown);
-        }
+        // The step on show in the state gone back to comes back with it (else its last): a view left on another step
+        // (a ⚠ one pressed to read why, say) would draw that step's result and not the picture that was there.
+        const shown = target.stage ?? (before !== undefined && typeof target.recipe.output === 'string' ? target.recipe.output : undefined);
+        if (shown !== undefined && shown !== before) show(shown);
         footer(said);
     }
     const undo = (): void => travel(edits.undo(now()), strings.stepUndone);
     const redo = (): void => travel(edits.redo(now()), strings.stepRedone);
     /** The chain's steps in the order they run. */
     const all = (recipe: RecipeDocument): RecipeStep[] => orderedSteps(stepFlow(recipe, state));
-    const chipsHtml = (): string => (state.recipe
-        ? stepChipsHtml({ recipe: state.recipe, state, strings, mode: deps.mode, expanded, open, menu, regionSettable: !!deps.onRegionSet, inputSelectable: !!deps.onInputSelect, canUndo: edits.canUndo(), canRedo: edits.canRedo(), ...(deps.presets ? { preset: { label: presetLabel(), open: presetOpen } } : {}) })
-        : '');
-    const formHtml = (step: RecipeStep): string => stepFormHtml(step, state, strings);
+    const chipsContext = (recipe: RecipeDocument): StepChipsContext => ({ recipe, state, strings, mode: deps.mode, open, menu, listed, regionSettable: !!deps.onRegionSet, inputSelectable: !!deps.onInputSelect, canUndo: edits.canUndo(), canRedo: edits.canRedo(), ...(deps.presets ? { preset: { label: presetLabel(), open: presetOpen } } : {}) });
+    const chipsHtml = (): string => (state.recipe ? stepChipsHtml(chipsContext(state.recipe)) : '');
+    /** The steps in the order they stand on the bar. */
+    const onBar = (recipe: RecipeDocument): RecipeStep[] => all(recipe).filter(step => shownStep(step, state));
+    const formHtml = (step: RecipeStep): string => {
+        const steps = state.recipe ? onBar(state.recipe) : [];
+        // A region not set is no chip, but it stands in the chain: a step added after the one before it goes after it, and
+        // so runs over the region once one is set.
+        const next = state.recipe ? all(state.recipe)[all(state.recipe).findIndex(item => item.id === step.id) + 1] : undefined;
+        return stepFormHtml(step, state, strings, { first: steps[0]?.id === step.id, last: steps[steps.length - 1]?.id === step.id, insertAfter: next && !shownStep(next, state) ? next.id : step.id });
+    };
     function menuContext(recipe: RecipeDocument): StepMenuContext {
-        return { recipe, state, strings, expanded, lacks: lacks(), regionSettable: !!deps.onRegionSet };
+        return { recipe, state, strings, lacks: lacks(), regionSettable: !!deps.onRegionSet };
     }
     const menuListHtml = (): string => (menu && state.recipe ? stepMenuListHtml(menu, menuContext(state.recipe)) : '');
     const menuHtml = (): string => (menu && state.recipe ? stepMenuHtml(menu, menuContext(state.recipe)) : '');
@@ -167,19 +189,43 @@ export function createStepBar(deps: {
     function render(): void {
         const steps = state.recipe ? recipeSteps(state.recipe, limits()) : [];
         const form = open ? steps.find(step => step.id === open) : undefined;
-        const html = chipsHtml() + (form ? formHtml(form) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks(), !!deps.openRecipe) : '');
+        const html = chipsHtml() + (form ? formHtml(form) : '') + (listed && state.recipe ? stepListHtml(chipsContext(state.recipe)) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks(), !!deps.openRecipe) : '');
         // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
         // it then would replace a step between its press and its release, and the click would be lost (#960).
         if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
+        const focused = keyboardFocus();
         element.innerHTML = html;
         drawn = { html, first: element.firstChild };
+        if (focused) element.querySelector<HTMLElement>(focused)?.focus({ preventScroll: true });
+        fit();
         if (form) place(`[data-step-id="${CSS.escape(form.id)}"]`, '[data-step-form]');
+        if (listed) place('[data-action="step-list"]', '[data-step-list-menu]');
         if (presetOpen) place('[data-action="step-preset-open"]', '[data-step-preset-menu]');
-        if (menu) place(`[data-after="${CSS.escape(menu.after ?? '')}"]`, '[data-step-menu]');
+        if (menu) place(menuUnder ? `[data-step-id="${CSS.escape(menuUnder)}"]` : '[data-action="step-add"]', '[data-step-menu]');
+    }
+    /**
+     * The row is one line at any width (D04): where every chip does not fit, the step on screen and the one before it
+     * stay with the list of all the steps, then the step on screen alone.
+     */
+    function fit(): void {
+        const row = element.querySelector<HTMLElement>('.step-row');
+        if (!row) return;
+        for (const short of ['', 'pair', 'one']) {
+            row.dataset.short = short;
+            if (row.scrollWidth <= row.clientWidth) return;
+        }
+    }
+    /** The bar's control the keyboard is on (its outline is seen), as a selector that finds it in the bar drawn anew; null with none. */
+    function keyboardFocus(): string | null {
+        const active = document.activeElement;
+        if (!active || !element.contains(active) || !active.matches(':focus-visible')) return null;
+        const named = Array.from(active.attributes).filter(item => FOCUS_ATTRIBUTE.test(item.name));
+        return named.length ? named.map(item => `[${item.name}="${CSS.escape(item.value)}"]`).join('') : null;
     }
     /** A form or menu opens under what opened it, not at the bar's start. */
     function place(anchorSelector: string, popupSelector: string): void {
-        const anchor = element.querySelector<HTMLElement>(anchorSelector);
+        // A chip the short row leaves out is in its list: what it opens stands under the list's button.
+        const anchor = Array.from(element.querySelectorAll<HTMLElement>(anchorSelector)).find(item => item.getClientRects().length > 0) ?? element.querySelector<HTMLElement>('[data-action="step-list"]');
         const popup = element.querySelector<HTMLElement>(popupSelector);
         if (!anchor || !popup) return;
         const left = anchor.getBoundingClientRect().left - element.getBoundingClientRect().left;
@@ -188,7 +234,7 @@ export function createStepBar(deps: {
     const formElement = (): HTMLElement | null => element.querySelector<HTMLElement>('[data-step-form]');
     const draft = (): RecipeDocument | null => stepFormDraft(formElement(), state.recipe, limits());
     const lengthOf = (): number | undefined => regionLength(state);
-    const regionDraft = (): RegionRange | null => regionFormDraft(element, lengthOf());
+    const regionDraft = (): RegionRange | null => regionFormDraft(element, lengthOf(), state.earliestS);
     const checkForm = (): void => checkStepForm(formElement(), { recipe: state.recipe, state, strings, footer });
     function apply(): void {
         const form = formElement();
@@ -221,7 +267,7 @@ export function createStepBar(deps: {
         // A cross-channel step takes the pair it was added with along.
         const pair = CROSS_CHANNEL.has(step.operation) ? pairAfter(stepId) : undefined;
         emit(withoutSteps(state.recipe, pair ? [stepId, pair] : [stepId]));
-        footer(strings.stepRemoved.replace('{op}', step.name));
+        footer(strings.stepRemoved.replace('{op}', stepNamed(step.name, strings)));
     }
     /** A cross-channel step's reference: the base slot's recording, or a channel of the same one (with its pair chip). */
     function setReference(stepId: string, slot: boolean): void {
@@ -229,25 +275,59 @@ export function createStepBar(deps: {
         const step = recipeSteps(state.recipe, limits()).find(item => item.id === stepId);
         if (!step || (step.reference === 'slot') === slot) return;
         emit(withSlotReference(state.recipe, stepId, slot));
-        footer(strings.stepReferenceSet.replace('{op}', step.name).replace('{reference}', slot ? strings.stepReferenceSlot : strings.stepReferenceChannel));
+        footer(strings.stepReferenceSet.replace('{op}', stepNamed(step.name, strings)).replace('{reference}', slot ? strings.stepReferenceSlot : strings.stepReferenceChannel));
         element.querySelector<HTMLElement>(`[data-action="step-reference"][data-step="${CSS.escape(stepId)}"][data-mode="${slot ? 'slot' : 'channel'}"]`)?.focus();
     }
     /** The select_pair step that reads `stepId`, if one does. */
     function pairAfter(stepId: string): string | undefined {
         return recipeNodes(state.recipe).find(node => node.operation === SELECT_PAIR && node.inputs[0] === stepId)?.id;
     }
+    /** The step a place earlier or later, as a drag of its chip does: its form stays open on it, to go on moving it. */
+    function shift(stepId: string, by: -1 | 1): void {
+        if (!state.recipe) return;
+        const steps = onBar(state.recipe);
+        const at = steps.findIndex(item => item.id === stepId);
+        if (at < 0 || !steps[at + by]) return;
+        const every = all(state.recipe);
+        const passed = steps[at + by].id;
+        // Going earlier it stands before the region without a chip too (none set): later and earlier again is where it was.
+        let before = every.findIndex(item => item.id === passed) - 1;
+        while (before >= 0 && !steps.some(item => item.id === every[before].id)) before -= 1;
+        // What was typed and not applied yet stays in the form.
+        const fields = (): Array<HTMLInputElement | HTMLSelectElement> => [...element.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-step-form] :is([data-step-param], [data-step-region-param])')];
+        const nameOf = (field: HTMLElement): string | undefined => field.dataset.stepParam ?? field.dataset.stepRegionParam;
+        const typed = new Map(fields().map(field => [nameOf(field), { value: field.value, checked: 'checked' in field && field.checked }]));
+        emit(movedStep(state.recipe, stepId, by > 0 ? passed : every[before]?.id ?? null));
+        show(stepId);
+        render();
+        for (const field of fields()) {
+            const was = typed.get(nameOf(field));
+            if (!was || (field.value === was.value && (!('checked' in field) || field.checked === was.checked))) continue;
+            field.value = was.value;
+            if ('checked' in field) field.checked = was.checked;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        footer(strings.stepMoved.replace('{op}', stepNamed(steps[at].name, strings)));
+        const press = (action: string): HTMLButtonElement | null => element.querySelector(`[data-step-form] [data-action="${action}"]`);
+        const again = press(by < 0 ? 'step-earlier' : 'step-later');
+        (again?.disabled ? press(by < 0 ? 'step-later' : 'step-earlier') : again)?.focus();
+    }
     /** Bypass on or off: the step stays in place; the chain runs without it meanwhile. */
     function bypass(stepId: string): void {
         if (!state.recipe) return;
         const step = recipeSteps(state.recipe, limits()).find(item => item.id === stepId);
-        if (!step || (!removable(step) && step.operation !== TIME_SLICE)) return;
+        // (Not the region: a figure of the whole beside a region set would be a second region. × takes it off.)
+        if (!step || !removable(step)) return;
         // A cross-channel step's pair goes with it: alone, it would have no pairs to pick from.
         const pair = CROSS_CHANNEL.has(step.operation) ? pairAfter(stepId) : undefined;
         const bypassed = withBypass(state.recipe, stepId, !step.bypassed);
+        // From the form, the keyboard goes back to its …; M on a chip leaves it on the chip.
+        const fromForm = open === stepId;
+        open = null;
         emit(pair ? withBypass(bypassed, pair, !step.bypassed) : bypassed);
-        const name = stepLabel(step, strings, state, expanded);
+        const name = stepLabel(step, strings, state);
         footer(step.bypassed ? strings.stepUnbypassed.replace('{op}', name) : strings.stepBypassed.replace('{op}', name));
-        element.querySelector<HTMLElement>(`[data-action="step-bypass"][data-step="${CSS.escape(stepId)}"]`)?.focus();
+        if (fromForm) element.querySelector<HTMLElement>(`[data-action="step-settings"][data-step="${CSS.escape(stepId)}"]`)?.focus();
     }
     /** The region chip set from ＋: the Recipe's time slice moved to `after`, a region in the middle of the files, its form open. */
     function addRegion(after: string | null): void {
@@ -261,17 +341,19 @@ export function createStepBar(deps: {
         menu = null;
         open = placed.id;
         emit(placed.recipe, range);
-        deps.onStepShown?.(placed.id);
+        show(placed.id);
         footer(strings.stepRegionAdded);
         element.querySelector<HTMLElement>('[data-step-region-param]')?.focus();
     }
-    function importRegion(range: RegionRange): boolean {
-        if (!state.recipe || state.regionRange || !deps.onRegionSet) return false;
+    function importRegion(range: RegionRange | null): boolean {
+        if (!state.recipe || !deps.onRegionSet) return false;
+        if (!range) { if (!state.regionRange) return false; clearRegion(); return true; }
         const slice = recipeSteps(state.recipe, limits()).find(step => step.operation === TIME_SLICE);
         const operation = catalogOperation(TIME_SLICE);
         const placed = slice ? { recipe: state.recipe } : operation ? withStep(state.recipe, null, operation) : null;
         if (!placed) return false;
-        emit(placed.recipe, range);
+        // A region a chain has set aside is in use again, as a new one is.
+        emit(slice?.bypassed ? withBypass(placed.recipe, slice.id, false) : placed.recipe, range);
         footer(strings.stepRegionImported);
         return true;
     }
@@ -309,18 +391,21 @@ export function createStepBar(deps: {
         else if (select) ({ recipe, id } = withStep(recipe, id, select));
         menu = null;
         emit(recipe);
-        deps.onStepShown?.(id);
+        show(id);
         // A trigger added before the tracks' peak is read (or after its read failed) starts at its own initial level,
         // not at half the peak: the footer says so instead of the usual line, so the number is not taken for the data's.
         const unread = peak?.state === 'pending' || peak?.state === 'failed';
         // And one whose peak is not read at all, because more recordings than the limit would have to be read for it.
         const said = peak?.state === 'tooMany' ? strings.stepPeakTooMany.replace('{limit}', String(peak.limit)) : unread ? strings.stepPeakUnread : strings.stepAdded;
-        footer(said.replace('{op}', entry.name));
+        footer(said.replace('{op}', stepNamed(entry.name, strings)));
     }
     function openMenu(after: string | null): void {
         if (!state.recipe) return;
         menu = menu && menu.after === after ? null : stepMenuAt(state.recipe, state, after);
+        menuUnder = open;
         open = null;
+        listed = false;
+        presetOpen = false;
         render();
         element.querySelector<HTMLElement>('[data-step-menu-filter]')?.focus();
         // The menu offers a trigger: its starting level is half the tracks' peak, so the peak is asked for now
@@ -331,13 +416,17 @@ export function createStepBar(deps: {
     function presetLabel(): string {
         const matched = presetOf(state.recipe);
         if (matched) origin = matched.id;
-        const name = matched ? presetName(matched.id, strings) : origin ? strings.stepPresetEdited.replace('{name}', presetName(origin, strings)) : strings.stepPresetCustom;
+        const edited = (of: string): string => strings.stepPresetEdited.replace('{name}', of);
+        const name = matched ? presetName(matched.id, strings) : !origin ? strings.stepPresetCustom
+            : typeof origin === 'string' ? edited(presetName(origin, strings))
+            : recipeKey(state.recipe ?? undefined) === origin.chain ? origin.file : edited(origin.file);
         return strings.stepPresetButton.replace('{name}', name);
     }
     function togglePresets(): void {
         presetOpen = !presetOpen;
         open = null;
         menu = null;
+        listed = false;
         render();
         element.querySelector<HTMLElement>(presetOpen ? '[data-step-preset-menu] [aria-checked="true"], [data-step-preset-menu] [data-preset]' : '[data-action="step-preset-open"]')?.focus();
     }
@@ -353,21 +442,39 @@ export function createStepBar(deps: {
         const recipe = presetRecipe(preset);
         emit(recipe);
         origin = id;
-        if (typeof recipe.output === 'string') {
-            state = { ...state, stage: recipe.output };
-            deps.onStepShown?.(recipe.output);
-        }
+        if (typeof recipe.output === 'string') show(recipe.output);
         render();
         element.querySelector<HTMLElement>('[data-action="step-preset-open"]')?.focus();
         footer(strings.stepPresetApplied.replace('{name}', presetName(id, strings)));
     }
     function close(): boolean {
         if (presetOpen) { presetOpen = false; render(); element.querySelector<HTMLElement>('[data-action="step-preset-open"]')?.focus(); return true; }
+        if (listed) { listed = false; render(); element.querySelector<HTMLElement>('[data-action="step-list"]')?.focus(); return true; }
         if (!open && !menu) return false;
+        // The keyboard goes back to what opened it, where the form or the menu held it.
+        const from = open ?? menuUnder;
+        const held = !!element.querySelector('[data-step-form], [data-step-menu]')?.contains(document.activeElement);
+        const back = from ? `[data-action="step-settings"][data-step="${CSS.escape(from)}"]` : '[data-action="step-add"]';
         open = null;
         menu = null;
         render();
+        if (held) element.querySelector<HTMLElement>(back)?.focus();
         return true;
+    }
+
+    function toggleList(): void {
+        listed = !listed;
+        open = null;
+        menu = null;
+        presetOpen = false;
+        render();
+        element.querySelector<HTMLElement>(listed ? '[data-step-list-menu] [aria-current], [data-step-list-menu] button' : '[data-action="step-list"]')?.focus();
+    }
+    /** A step's Frame on show: its chip pressed, or its line in the list. */
+    function pick(stepId: string | null): void {
+        if (stepId === INPUT_STAGE) { if (deps.onInputSelect) { onShow(INPUT_STAGE); deps.onInputSelect(); } return; }
+        const step = state.recipe ? all(state.recipe).find(item => item.id === stepId) : undefined;
+        if (step && deps.onStepSelect) { onShow(step.id); deps.onStepSelect(step); }
     }
 
     const view = document.defaultView;
@@ -380,23 +487,29 @@ export function createStepBar(deps: {
         const named = (attribute: string): string => target.getAttribute(attribute) ?? '';
         if (target.hasAttribute('data-step-hold')) {
             if (hold.swallowed()) return;
-            if (target.getAttribute('data-step-hold') === INPUT_STAGE) { deps.onInputSelect?.(); return; }
-            const step = state.recipe ? all(state.recipe).find(item => item.id === target.getAttribute('data-step-hold')) : undefined;
-            if (step) deps.onStepSelect?.(step);
+            const step = target.getAttribute('data-step-hold');
+            // Another step pressed is done with the form, a menu or the list: open, it would keep the bar as drawn, the step pressed unmarked.
+            if (open || menu || presetOpen || listed) { open = null; menu = null; presetOpen = false; listed = false; render(); }
+            pick(step);
         }
-        else if (action === 'step-expand') { expanded = !expanded; render(); }
+        else if (action === 'step-list') toggleList();
+        else if (action === 'step-list-pick') { listed = false; render(); pick(named('data-step')); element.querySelector<HTMLElement>('[data-action="step-list"]')?.focus(); }
         else if (action === 'step-settings') {
             open = open === target.getAttribute('data-step') ? null : target.getAttribute('data-step');
             menu = null;
+            listed = false;
+            presetOpen = false;
             render();
-            // The keyboard goes straight to the first field, or to Remove when there is none.
-            element.querySelector<HTMLElement>('[data-step-param], [data-action="step-remove"]')?.focus();
+            // The keyboard goes straight to the first field, or to the first thing done to the step when there is none.
+            element.querySelector<HTMLElement>('[data-step-param], [data-step-region-param], .step-form-tools > button')?.focus();
         }
         else if (action === 'step-apply') apply();
-        else if (action === 'step-remove' || action === 'step-delete') remove(named('data-step'));
+        else if (action === 'step-remove') remove(named('data-step'));
         else if (action === 'step-reference') setReference(named('data-step'), target.getAttribute('data-mode') === 'slot');
         else if (action === 'step-add' || action === 'step-insert') openMenu(target.getAttribute('data-after') || null);
         else if (action === 'step-add-op') add(named('data-op'), target.hasAttribute('data-after') ? target.getAttribute('data-after') || null : undefined);
+        else if (action === 'step-earlier') shift(named('data-step'), -1);
+        else if (action === 'step-later') shift(named('data-step'), 1);
         else if (action === 'step-bypass') bypass(named('data-step'));
         else if (action === 'step-region-clear') clearRegion();
         else if (action === 'step-undo') undo();
@@ -411,7 +524,7 @@ export function createStepBar(deps: {
         // In the open form or menu, the keys are theirs (stepFormKey, stepMenuKey).
         const formKey = open ? stepFormKey(event) : null;
         const menuKey = menu ? stepMenuKey(event) : null;
-        if (formKey === 'close' || menuKey === 'close' || (presetOpen && event.key === 'Escape')) { event.stopPropagation(); close(); }
+        if (formKey === 'close' || menuKey === 'close' || (listed && stepListKey(event) === 'close') || (presetOpen && event.key === 'Escape')) { event.stopPropagation(); close(); }
         // In the recipe menu ↑ ↓ Home End move between the presets (Enter and Space choose, as on any button).
         else if (presetOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
             const items = Array.from(element.querySelectorAll<HTMLElement>('[data-step-preset-menu] [data-preset], [data-step-preset-menu] [data-action="step-open-recipe"]'));
@@ -422,8 +535,8 @@ export function createStepBar(deps: {
             event.stopPropagation();
             items[next]?.focus();
         }
-        // Esc on a chip only leaves the bar; the screen's own Esc needs focus outside it.
-        else if (event.key === 'Escape') { event.stopPropagation(); (document.activeElement as HTMLElement | null)?.blur?.(); }
+        // Esc in the bar with nothing open is the screen's own (back to the table).
+        else if (event.key === 'Escape') { (document.activeElement as HTMLElement | null)?.blur?.(); }
         else if (formKey === 'apply') { event.preventDefault(); event.stopPropagation(); apply(); }
         // The menu's filter: Enter adds the first operation that can go here.
         else if (menuKey === 'add-first') {
@@ -469,7 +582,11 @@ export function createStepBar(deps: {
     });
     element.addEventListener('change', event => { if (!(event.target as HTMLElement).matches('[data-step-menu-filter]')) checkForm(); });
     // A click anywhere else drops the draft and the menu, like Esc.
-    document.addEventListener('pointerdown', event => { if ((open || menu || presetOpen) && !element.contains(event.target as Node)) close(); }, true);
+    const pressedOutside = (event: Event): void => { if ((open || menu || presetOpen || listed) && !element.contains(event.target as Node)) close(); };
+    document.addEventListener('pointerdown', pressedOutside, true);
+    // The row is fitted again as its width changes (jsdom has no layout, nor this).
+    const observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(fit) : null;
+    observer?.observe(element);
     const hold = attachStepHold(element, view, {
         stepAt: id => (state.recipe ? all(state.recipe).find(item => item.id === id) : undefined),
         canHold: step => deps.canHold?.(step) ?? false,
@@ -480,23 +597,35 @@ export function createStepBar(deps: {
         move(step, after) {
             if (!state.recipe) return;
             emit(movedStep(state.recipe, step.id, after));
-            deps.onStepShown?.(step.id);
-            footer(strings.stepMoved.replace('{op}', step.name));
+            show(step.id);
+            footer(strings.stepMoved.replace('{op}', stepNamed(step.name, strings)));
         },
     });
     return {
         element,
-        dispose: removeKeys,
+        dispose() { removeKeys(); document.removeEventListener('pointerdown', pressedOutside, true); observer?.disconnect(); },
         set(next: StepBarState): void {
             state = next;
             // Re-rendering would wipe what the user is typing into an open form or the menu's filter.
-            if (!open && !menu && !presetOpen) render();
+            if (!open && !menu && !presetOpen && !listed) render();
         },
         close,
         importRegion,
-        edit(recipe, said) {
+        opened: () => !!(open || menu || presetOpen || listed),
+        conditions() {
+            if (!state.recipe) return '';
+            const run = orderedSteps(stepFlow(state.recipe, state)), shown = currentStepId(state.recipe, state, deps.mode);
+            const done = run.slice(0, run.findIndex(step => step.id === shown) + 1).filter(step => !step.bypassed && step.invalid === undefined);
+            const names = done.filter(step => step.operation !== TIME_SLICE).map(step => stepLabel(step, strings, state));
+            // (A step before the slice, or with the slice bypassed, is of the whole recording.)
+            const range = done.some(step => step.operation === TIME_SLICE) ? state.regionReached ?? state.regionRange : undefined;
+            return `${[strings.stepInput, ...names].join(' → ')} · ${strings.stepRegion} ${range ? secondsSpanText(range.start, range.end) : strings.stepAll}`;
+        },
+        edit(recipe, said, region, file) {
             const here = now();
-            emit(recipe);
+            emit(recipe, region);
+            // No longer the chain it was: named after the file it came from.
+            if (file !== undefined) { origin = { file, chain: recipeKey(recipe) }; render(); }
             footer(said);
             const mine = emitted;
             return () => {

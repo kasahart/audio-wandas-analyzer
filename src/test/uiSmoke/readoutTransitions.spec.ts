@@ -5,6 +5,7 @@ import { buildExtensionHostPathManyTracksHtml, buildExtensionHostPathUiSmokeHtml
 import { drawnRow, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure, type Seen } from './tracksFigures';
 import { backendRequired, entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
+import { pressStepTool } from './stepTools';
 
 /**
  * R7's transitions of the readout, through the real paths of each chart in a real browser: the owner's own handlers
@@ -106,7 +107,8 @@ async function unthinnedAt(page: Page, mark: NonNullable<FigureSeen['mark']> & {
     return page.evaluate(({ line, x }) => {
         type Of = { key?: string; median?: string[]; delta?: { compare: string; base: string[] } };
         const draw = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: { spec?: { lanes: Array<{ lines: Array<{ id: string; of: Of }> }> } } }> }).__uiSmokePostedMessages
-            .filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)!.payload!.spec!;
+            // (The last one that draws the line read: the comparison's other Figure, its two spectrograms, asks for its own.)
+            .filter(message => message.type === 'figure-request' && message.command === 'figure-draw' && message.payload?.spec?.lanes.some(lane => lane.lines.some(item => item.id === line) && !('fade' in lane))).at(-1)!.payload!.spec!;
         const of = draw.lanes.flatMap(lane => lane.lines).find(item => item.id === line)!.of;
         const stages = (window as unknown as { __uiSmokeStageData: Record<string, { xs: number[]; values: Array<number | null> }> }).__uiSmokeStageData;
         const at = (key: string): number | null => { const view = stages[key]; const index = view.xs.indexOf(x); return index < 0 ? null : view.values[index]; };
@@ -177,7 +179,7 @@ async function openTrigger(page: Page, files: ScannedFile[], more = 0): Promise<
     const STR = getStrings('en');
     await openComparison(page, files, more);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('trigger');
     await bar.locator('.step-menu-item[data-op="wandas.audio.trigger"]').click();
@@ -545,6 +547,7 @@ const ROWS: Row[] = [
             // A step before it bypassed (without moving the pointer): the picture is asked for anew.
             const scans = (await stageScans(page)).length;
             await page.evaluate(() => {
+                document.querySelector<HTMLElement>('[data-action="step-settings"][data-step="node-0"]')?.click();
                 document.querySelector<HTMLElement>('[data-action="step-bypass"][data-step="node-0"]')?.click();
                 (document.activeElement as HTMLElement | null)?.blur();
             });

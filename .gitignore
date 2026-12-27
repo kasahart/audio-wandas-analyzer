@@ -23,4 +23,5 @@ browser-dist/
 
 # Output of scripts/make-manual-check-files.py
 manual-check-files/
+e2e-files/
 .skip-gate-*/

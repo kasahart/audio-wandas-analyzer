@@ -15,15 +15,14 @@ test('hints show in the footer instead of tooltips beside the pointer', async ({
 
     await page.locator('#tb-more-menu > summary').hover();
     await expect(footer).toHaveText(STR.toolbarMore);
-    await page.locator('#tb-more-menu > summary').click();
-    await page.locator('[data-action="toggle-follow-cursor"]').hover();
+    // The bar at the bottom explains its controls in the same footer.
+    await page.locator('#bottom-controls [data-action="play-mode"][data-mode="follow"]').hover();
     await expect(footer).toHaveText(STR.btnFollowCursorTitle);
-    await page.locator('#tb-more-menu > summary').click();
 
     await drawnRow(page);
     const plot = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.5);
     await page.mouse.move(plot.x, plot.y);
-    await expect(footer).toHaveText(STR.hintRectZoomDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures);
+    await expect(footer).toHaveText(STR.hintRowClickPlays + ' / ' + STR.hintRowDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures);
 
     const footerBox = await footer.boundingBox();
     const viewport = page.viewportSize();

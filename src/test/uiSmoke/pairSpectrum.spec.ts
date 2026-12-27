@@ -200,12 +200,7 @@ test('the two figures keep one range across and one place read: after a zoom on 
 test('書き出し writes the transfer function and coherence as PNG and CSV while a reference is chosen, of the picture on screen', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
-    await page.evaluate(() => {
-        const saved: Array<{ name: string; href: string }> = [];
-        (window as unknown as { __saved: typeof saved }).__saved = saved;
-        HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement): void { saved.push({ name: this.download, href: this.href }); };
-    });
-    const menu = page.locator('#tb-export-menu');
+    const menu = page.locator('#tb-more-menu');
     const item = (kind: string) => menu.locator(`[data-action="export-pair-${kind}"]`);
     await menu.locator('summary').click();
     await expect(item('png'), 'no reference: nothing of a pair to write').toBeHidden();
@@ -215,7 +210,7 @@ test('書き出し writes the transfer function and coherence as PNG and CSV whi
     await buttons.first().click();
     const laneCount = await buttons.count();
     await drawnFigure(page, PAIR_FIGURE, laneCount - 1);
-    const saved = () => page.evaluate(() => (window as unknown as { __saved: Array<{ name: string; href: string }> }).__saved);
+    const saved = () => page.evaluate(() => ((window as unknown as { __uiSmokeDownloads?: Array<{ download: string; href: string }> }).__uiSmokeDownloads ?? []).map(file => ({ name: file.download, href: file.href })));
     const id = await page.locator(PAIR_FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
     await menu.locator('summary').click();
     await item('png').click();

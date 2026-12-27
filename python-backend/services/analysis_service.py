@@ -12,6 +12,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
+from frames.level_spread import LevelSpread, level_spread
 from services.analysis_engine import AnalysisEngine, CachedAnalysis
 from services.analyzer import (
     SPECTROGRAM_TIME_BIN_LIMIT,
@@ -27,6 +28,7 @@ from services.analyzer import (
     zoom_window_spectrogram,
 )
 from services.backend_errors import AnalysisSettingsError, InputError, MemoryBudgetError, StaleSourceError
+from services.timeline import at_base_sample, common_span, sample_time
 
 if TYPE_CHECKING:
     from frames.level_identity import LevelIdentity
@@ -528,6 +530,7 @@ class AnalysisService:
                             level_extent(levels[index]),
                             identities[index],
                             level_extent_on_log_axis(levels[index], freqs),
+                            level_spread(levels[index], identities[index][1]),
                         )
                     del levels
         keys: list[str | None] = []
@@ -800,6 +803,7 @@ class AnalysisService:
                             images = [image for image in held if isinstance(image, ImageData)]
                             found_extents = [image.extent for image in images]
                             found_log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
+                            found_spreads = [image.spread for image in images]
                         else:
                             spectrogram_whole = self.engine.get_spectrogram(
                                 cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
@@ -811,10 +815,15 @@ class AnalysisService:
                             found_log_extents = [
                                 level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
                             ]
+                            found_spreads = [level_spread(whole[i], identities[i][1]) for i in range(channel_count)]
                             del whole
                         for index, key in enumerate(image_extent_keys):
                             keep_track_image_extent(
-                                key, found_extents[index], identities[index], found_log_extents[index]
+                                key,
+                                found_extents[index],
+                                identities[index],
+                                found_log_extents[index],
+                                found_spreads[index],
                             )
                 elif not all(kept(key) for key in image_keys):
                     if windowed and time_window is not None:
@@ -833,6 +842,7 @@ class AnalysisService:
                     # The colours are the whole recording's: a window's own STFT is coloured by the whole file's levels.
                     level_extents: list[tuple[float, float] | None]
                     log_extents: list[tuple[float, float] | None]
+                    spreads: list[LevelSpread | None]
                     if windowed and time_window is not None:
                         whole_hop = resolve_stft_params(count, stft_options)[1]
                         whole_keys = [
@@ -846,6 +856,7 @@ class AnalysisService:
                             images = [image for image in held if isinstance(image, ImageData)]
                             level_extents = [image.extent for image in images]
                             log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
+                            spreads = [image.spread for image in images]
                         else:
                             spectrogram_whole = self.engine.get_spectrogram(
                                 cached.path,
@@ -862,16 +873,30 @@ class AnalysisService:
                             log_extents = [
                                 level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
                             ]
+                            spreads = [level_spread(whole[i], identities[i][1]) for i in range(channel_count)]
                             del whole
                     else:
                         level_extents = [level_extent(levels[index]) for index in range(channel_count)]
                         log_extents = [level_extent_on_log_axis(levels[index], freqs) for index in range(channel_count)]
+                        spreads = [level_spread(levels[i], identities[i][1]) for i in range(channel_count)]
                     for index, key in enumerate(image_keys):
                         keep_track_image(
-                            key, centres, freqs, levels[index], identities[index], scale, duration, level_extents[index]
+                            key,
+                            centres,
+                            freqs,
+                            levels[index],
+                            identities[index],
+                            scale,
+                            duration,
+                            level_extents[index],
+                            spread=spreads[index],
                         )
                         keep_track_image_extent(
-                            image_extent_keys[index], level_extents[index], identities[index], log_extents[index]
+                            image_extent_keys[index],
+                            level_extents[index],
+                            identities[index],
+                            log_extents[index],
+                            spreads[index],
                         )
                 else:
                     if windowed and time_window is not None:
@@ -888,6 +913,7 @@ class AnalysisService:
                                     image.extent,
                                     identities[index],
                                     level_extent_on_log_axis(image.values, image.ys),
+                                    image.spread,
                                 )
             except AnalysisSettingsError:
                 no_levels = "too-short"
@@ -999,7 +1025,7 @@ class AnalysisService:
                 # Over the store's budget: made afresh, as a picture the store refuses always is.
                 return None
             if isinstance(extent_key, str) and not extent_kept(extent_key):
-                keep_track_image_extent(extent_key, picture.extent, picture.identity)
+                keep_track_image_extent(extent_key, picture.extent, picture.identity, spread=picture.spread)
         answers = cast("TileAnswersResult", {**answer, "filePath": str(file_path)})
         if isinstance(extent_key, str) and not extent_kept(extent_key):
             del answers["imageExtent"]
@@ -1250,6 +1276,7 @@ class AnalysisService:
         calibration_profile: object = None,
         stage: str,
         reference: Mapping[str, object] | None = None,
+        offset: float | None = None,
     ) -> dict[str, object]:
         from services.scan_service import scan
 
@@ -1270,11 +1297,13 @@ class AnalysisService:
                             "step": str(reference["step"]),
                             "recipe": reference["recipe"],
                             "calibration": reference.get("calibration"),
+                            **({"offsetSeconds": reference["offsetSeconds"]} if "offsetSeconds" in reference else {}),
                         },  # type: ignore[typeddict-item]
                     )
                     if reference is not None
                     else None
                 ),
+                offset=offset,
             )
         )
 
@@ -1297,12 +1326,9 @@ def pair_overlap(
     x: _PairSource, y: _PairSource, start_seconds: float | None, end_seconds: float | None
 ) -> tuple[float, float]:
     """Global seconds both channels cover inside the requested range, capped at ``MAX_PAIR_SECONDS``."""
-    start = max(x.offset, y.offset, -math.inf if start_seconds is None else start_seconds)
-    end = min(
-        x.offset + x.frame.n_samples / float(x.frame.sampling_rate),
-        y.offset + y.frame.n_samples / float(y.frame.sampling_rate),
-        math.inf if end_seconds is None else end_seconds,
-    )
+    spans = [(item.offset, item.offset + item.frame.n_samples / float(item.frame.sampling_rate)) for item in (x, y)]
+    start, end = common_span(spans, start_seconds, end_seconds)
+    start = at_base_sample(start, x.offset, float(x.frame.sampling_rate))
     return start, min(end, start + MAX_PAIR_SECONDS)
 
 
@@ -1322,17 +1348,25 @@ def _compute_pair(
     empty = np.empty((3, 0))
     if end <= start:
         return _PairSpectrum("no-overlap", start, max(start, end), 0, False, empty)
-    length = int(math.floor((end - start) * rate))
+    length = int(math.floor(round((end - start) * rate, 6)))
     if length < n_fft:
         return _PairSpectrum("too-short", start, start + length / rate, 0, y_rate != rate, empty)
-    x_start = min(int(round((start - x.offset) * rate)), x.frame.n_samples - length)
-    y_start = int(round((start - y.offset) * y_rate))
-    y_length = int(math.ceil((end - start) * y_rate))
+    # (Half a sample between the two goes the same way wherever the range is: sample_time, as Compare's own cut.)
+    x_start = min(round(sample_time(start - x.offset, rate) * rate), x.frame.n_samples - length)
     reference = x.frame.get_channel(x.channel)[:, x_start : x_start + length]
-    response = y.frame.get_channel(y.channel)[:, y_start : y_start + y_length]
     resampled = y_rate != rate
     if resampled:
-        response = response.resampling(target_sr=rate)
+        # Resampled from a sample both rates have (every y_rate / gcd samples from its start), then cut at its nearest
+        # sample at the base's rate: cut at its own rate, it would move by up to half a sample of it with the range.
+        common = math.gcd(round(rate), round(y_rate)) or 1
+        at = round(sample_time(start - y.offset, rate) * rate)
+        blocks, skip = divmod(at, round(rate) // common)
+        y_start = blocks * (round(y_rate) // common)
+        y_end = y_start + int(math.ceil(round((skip + length) * y_rate / rate, 6)))
+        response = y.frame.get_channel(y.channel)[:, y_start:y_end].resampling(target_sr=rate)[:, skip:]
+    else:
+        y_start = round(sample_time(start - y.offset, y_rate) * y_rate)
+        response = y.frame.get_channel(y.channel)[:, y_start : y_start + length]
     response = response.fix_length(length=length)
     spectrogram = (
         reference.concat_frame(response, suffix_on_dup="_y")

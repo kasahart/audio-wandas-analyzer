@@ -14,7 +14,7 @@ function harness() {
     const listeners = new Map<string, (event: Event) => void>();
     let picture: 'drawn' | 'waiting' | 'none' = 'waiting';
     let tableReady = false;
-    let short = 0;
+    const said: string[] = [];
     let now = 0;
     /** Tracks still shown from before that the page no longer asks for (they leave when the host's answer comes). */
     const before: string[] = [];
@@ -34,14 +34,14 @@ function harness() {
             removeEventListener: (type: string) => { listeners.delete(type); },
         },
         now: () => now,
-        fellShort: () => { short += 1; },
+        shown: set => { said.push(set); },
     };
     return {
         opening: createSampleOpening(deps), calls, tracks, listeners, before,
         setPicture: (next: typeof picture) => { picture = next; },
         setTableReady: (next: boolean) => { tableReady = next; },
-        /** How many times it ended short of what it set out to show (the set's note then goes). */
-        short: () => short,
+        /** The sets whose note was put up: each once all it says is on screen. */
+        said,
         later: (ms: number) => { now += ms; },
         press: (isTrusted: boolean) => listeners.get('pointerdown')?.({ isTrusted } as Event),
     };
@@ -59,12 +59,13 @@ test('the tracks are asked for at once; the view is set when their analyses are 
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/run-up.wav', 'spectrum', 'cursor 4.6']);
     assert.equal(h.opening.pending(), true, 'it waits for the cursor spectrum\'s picture');
+    assert.deepEqual(h.said, [], 'the note names what is not there yet: it waits too');
     h.setPicture('drawn');
     h.opening.progress();
     assert.deepEqual(h.calls.at(-1), 'harmonics t1 500 drawn');
     assert.equal(h.opening.pending(), false);
     assert.equal(h.listeners.size, 0, 'done, it stops listening for the user\'s input');
-    assert.equal(h.short(), 0, 'done: the set\'s note holds');
+    assert.deepEqual(h.said, ['run-up'], 'done: the set\'s note says what is on screen');
     h.opening.progress();
     assert.equal(h.calls.length, 4, 'once: nothing is set again after it is done');
 });
@@ -76,7 +77,7 @@ test('the user\'s own press ends what is left of an opening; the page\'s own eve
     assert.equal(h.opening.pending(), true);
     h.press(true);
     assert.equal(h.opening.pending(), false);
-    assert.equal(h.short(), 1, 'ended short: the set\'s note, which says what it shows, goes');
+    assert.deepEqual(h.said, [], 'ended short: no note, which would say what is not shown');
     h.tracks.set('/s/run-up.wav', { id: 't1', channels: 1 });
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/run-up.wav'], 'after the user\'s press, the view stays theirs');
@@ -89,7 +90,7 @@ test('a failed track, another folder, or a minute without getting there leaves t
     failed.tracks.set('/s/response.wav', 'failed');
     failed.opening.progress();
     assert.equal(failed.opening.pending(), false);
-    assert.equal(failed.short(), 1, 'a failed track: the note goes');
+    assert.deepEqual(failed.said, [], 'a failed track: no note');
     assert.deepEqual(failed.calls, ['show /s/input.wav,/s/response.wav']);
 
     const other = harness();
@@ -107,16 +108,18 @@ test('a failed track, another folder, or a minute without getting there leaves t
     slow.setPicture('drawn');
     slow.opening.progress();
     assert.deepEqual(slow.calls, ['show /s/run-up.wav', 'spectrum', 'cursor 4.6'], 'a picture that took over a minute must not change the view long after');
-    assert.equal(slow.short(), 1, 'a minute without the picture: the note goes');
+    assert.deepEqual(slow.said, [], 'a minute without the picture: no note');
     assert.equal(slow.opening.pending(), false);
 });
 
-test('a newer set taking the place of an opening on its way does not take the newer set\'s note off', () => {
+test('a newer set taking the place of an opening on its way is the only one whose note comes', () => {
     const h = harness();
     h.opening.begin(RUN_UP);
     h.opening.begin({ type: 'sample-opening', set: 'shaker', tracks: ['/s/input.wav'], spectrum: true, reference: '/s/input.wav' });
-    assert.equal(h.short(), 0);
     assert.equal(h.opening.pending(), true);
+    h.tracks.set('/s/input.wav', { id: 'a', channels: 1 });
+    h.opening.progress();
+    assert.deepEqual(h.said, ['shaker']);
 });
 
 test('waiting for the tracks is not cut short (Python may still be loading on a first visit), and the tracks shown before must have left', () => {
@@ -149,8 +152,8 @@ test('the reference is set on its track; no peak near the frequency draws no har
     none.setPicture('none');
     none.opening.progress();
     assert.equal(none.opening.pending(), false);
-    assert.equal(none.short(), 1, 'no harmonic lines drawn: the note that names them goes');
-    assert.equal(shaker.short(), 0, 'the shaker set is done once its reference is set');
+    assert.deepEqual(none.said, [], 'no harmonic lines drawn: no note that names them');
+    assert.deepEqual(shaker.said, ['shaker'], 'the shaker set is done once its reference is set');
 });
 
 test('the table is sorted and the comparison opened only once the table settled on the folder (its stored session would overwrite them)', () => {
@@ -160,11 +163,12 @@ test('the table is sorted and the comparison opened only once the table settled 
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/fan-01.wav'], 'nothing is set in the table before its session came back');
     assert.equal(h.opening.pending(), true);
+    assert.deepEqual(h.said, [], 'the line "highest first: fan-09" is not true of a table still in the files\' order. Fix: sampleOpening.ts end, shown');
     h.setTableReady(true);
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'sort', 'compare /s/fan-01.wav /s/fan-09.wav wandas.audio.welch']);
     assert.equal(h.opening.pending(), false);
-    assert.equal(h.short(), 0);
+    assert.deepEqual(h.said, ['inspect']);
     h.opening.progress();
     assert.equal(h.calls.length, 3, 'once');
 });

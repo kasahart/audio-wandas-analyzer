@@ -1,6 +1,7 @@
 import type { RecordingPort } from './recordingSession';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { AnalysisResultWithError, SpectrogramSettings } from '../../shared/analysis/analysisTypes';
+import type { ViewSettings } from '../../shared/analysis/savedViewSettings';
 
 declare const trackIdBrand: unique symbol;
 export type TrackId = string & { readonly [trackIdBrand]: true };
@@ -15,6 +16,8 @@ export interface ComparisonResultsState {
     mode: 'results';
     results: ComparisonTrackState[];
     spectrogramSettings: SpectrogramSettings;
+    /** The settings kept by the host beyond the panel (VS Code). */
+    viewSettings?: ViewSettings;
 }
 
 export interface DirectorySelectionState {
@@ -25,6 +28,8 @@ export interface DirectorySelectionState {
     selectedFilePaths: string[];
     pythonEnvironmentState: PythonEnvironmentState;
     spectrogramSettings: SpectrogramSettings;
+    /** The settings kept by the host beyond the panel (VS Code). */
+    viewSettings?: ViewSettings;
     /** Opens the entry table on `allFilePaths` before the lane view. */
     entry?: boolean;
     /** A CSV the folder brings (a sample set's scores): attached to this folder only, never kept as the user's CSV. */
@@ -39,18 +44,12 @@ export interface PythonEnvironmentState {
 
 export type ComparisonState = ComparisonResultsState | DirectorySelectionState;
 
-export interface PersistedWebviewState {
+export interface PersistedWebviewState extends ViewSettings {
     /** The waveform's share of a lane's height; the spectrogram under it takes the rest. */
     waveShare?: number;
     spectrumBandsPerOctave?: 0 | 1 | 3;
     /** The track lanes share one amplitude scale, colour scale and frequency range. */
     linkScales?: boolean;
-    /** How every figure draws a frequency axis (one setting for all of them); absent: linear. */
-    frequencyScale?: 'log' | 'linear';
-    /** The figures' places (track-rows, cursor-spectrum, compare) with a frequency scale of their own (#882). */
-    frequencyScaleOwn?: Record<string, 'log' | 'linear'>;
-    /** The cursor spectrum's peak marks (and the harmonic lines a click on one draws); absent: shown. */
-    peakMarks?: boolean;
     sidebarCollapsed?: boolean;
     spectrumCollapsed?: boolean;
     /** Entry table slots 0–3 by file path. */

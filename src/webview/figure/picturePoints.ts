@@ -34,6 +34,20 @@ export interface DrawnImage {
 }
 
 /**
+ * Two spectrograms laid over one another on an image lane (the figure service's `stack`): the lane's own image is the
+ * compared recording's, `under` the base's below it, and `rows` how strongly each of the image's drawn rows is drawn
+ * (配置: 0 at or under `gone` dB of |Δ|, 1 at or over `full` dB, with the Δ's sign; null: no Δ there). Drawn and
+ * nothing else. Any status but `drawn`: they are not laid over one another, and the lane draws nothing.
+ */
+export interface PictureStack {
+    readonly status: string;
+    readonly gone: number | null;
+    readonly full: number | null;
+    readonly rows: ReadonlyArray<number | null> | null;
+    readonly under: DrawnImage | null;
+}
+
+/**
  * A bins lane's picture (one group of a distribution): its placement (配置: the bins' edges, each dot's level) and
  * its counts (計算ア), as the service made them. Not drawn points: nothing of it was thinned, so a readout may write a
  * bin's ends and its count from here. `counts` null: so few rows that each is drawn as a dot.
@@ -80,6 +94,8 @@ export interface PictureLane {
     readonly whole: PictureRange | null;
     /** An image lane's drawn cells; null on a lane of lines, or with nothing to draw. */
     readonly image: DrawnImage | null;
+    /** An image lane of two spectrograms laid over one another, or why it is not drawn so; null on every other lane. */
+    readonly stack: PictureStack | null;
     /** A bins lane's placement and counts; null on every other lane, or with nothing to draw. */
     readonly bins: PictureBins | null;
     readonly lines: readonly DrawnLine[];
@@ -116,6 +132,12 @@ const rangeOf = (range: WireRange): PictureRange | null => {
     return { x: [range.x[0], range.x[1]], y: [range.y[0], range.y[1]], ...(range.colour?.length === 2 ? { colour: [range.colour[0], range.colour[1]] as const } : {}) };
 };
 
+type WireImage = NonNullable<NonNullable<FigureDrawResult['lanes']>[number]['image']>;
+const imageOf = (image: WireImage): DrawnImage => drawnImage({
+    line: image.line, ...(image.role !== undefined ? { role: image.role } : {}), key: image.key,
+    columnEdges: image.columnEdges, rowEdges: image.rowEdges, cells: image.cells.map(row => row.map(place)),
+});
+
 /** The picture a draw reply carries, or null for a reply with none (too large, superseded, failed). */
 export function pictureOf(reply: FigureDrawResult): Picture | null {
     if (reply.status !== 'picture' || !reply.pictureId || !reply.lanes) return null;
@@ -131,10 +153,8 @@ export function pictureOf(reply: FigureDrawResult): Picture | null {
             axis: lane.axis,
             range: rangeOf(lane.range),
             whole: rangeOf(lane.whole),
-            image: lane.image ? drawnImage({
-                line: lane.image.line, ...(lane.image.role !== undefined ? { role: lane.image.role } : {}), key: lane.image.key,
-                columnEdges: lane.image.columnEdges, rowEdges: lane.image.rowEdges, cells: lane.image.cells.map(row => row.map(place)),
-            }) : null,
+            image: lane.image ? imageOf(lane.image) : null,
+            stack: lane.stack ? { status: lane.stack.status, gone: lane.stack.gone ?? null, full: lane.stack.full ?? null, rows: lane.stack.rows?.map(place) ?? null, under: lane.stack.under ? imageOf(lane.stack.under) : null } : null,
             bins: lane.bins ? { ...lane.bins, counts: lane.bins.counts ?? null, countsPicked: lane.bins.countsPicked ?? null } : null,
             guides: (lane.guides ?? []).map(guide => ({ axis: guide.axis, at: guide.at, ...(guide.id !== undefined ? { id: guide.id } : {}), ...(guide.out ? { out: true } : {}), ...(guide.up !== undefined ? { up: guide.up } : {}), ...(guide.line !== undefined ? { line: guide.line } : {}) })),
             spans: lane.spans ?? null,

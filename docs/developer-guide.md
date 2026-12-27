@@ -135,7 +135,9 @@ Use this checklist:
 2. `npm run test:ui` if the change affects Webview runtime behavior
 3. `npm run verify:e2e` if the change affects full extension-host flows
 4. Confirm you did not modify generated or read-only paths
-5. Confirm docs changed if behavior or workflow changed
+5. Confirm docs changed if behavior or workflow changed (a changed word or gesture on screen also changes the steps and expected results of the [end-to-end scenarios](./e2e-scenarios.ja.md), in Japanese)
+
+Before a release, run the [end-to-end scenarios](./e2e-scenarios.ja.md) in a real VS Code and record the results. The finer manual checks, feature by feature, are in [manual-check.ja.md](./manual-check.ja.md).
 
 ## 10. If you are unsure where to start
 

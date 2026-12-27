@@ -17,13 +17,20 @@ test('a page that lists no files counts none, whatever it was opened with', () =
     assert.equal(setup({ listsFiles: false }).listedCount, 0);
 });
 
+test('a table of conditions beside the recordings is not one of them: "Recordings: N" says as many as the entry table has rows', () => {
+    const selection = setup({ listedFilePaths: ['a.wav', 'b.wav', 'scores.csv'] });
+    assert.equal(selection.listedCount, 2);
+    selection.showListing('/other', ['1.wav', 'scores.csv', 'notes.tsv'], true);
+    assert.equal(selection.listedCount, 1);
+});
+
 test('a new folder starts with no tracks; files listed beside it keep them', () => {
     const selection = setup({ selectedFilePaths: ['a.wav'] });
-    selection.showListing('more', 5, false);
+    selection.showListing('more', ['1.wav', '2.wav', '3.wav', '4.wav', '5.wav'], false);
     assert.deepEqual(selection.paths, ['a.wav']);
     assert.equal(selection.listedCount, 5);
     assert.equal(selection.rootLabel, 'more');
-    selection.showListing('/other', 2, true);
+    selection.showListing('/other', ['1.wav', '2.wav'], true);
     assert.deepEqual(selection.paths, []);
     assert.equal(selection.listedCount, 2);
 });

@@ -212,7 +212,7 @@ test('the calibration picker takes the source\'s unit and level label from the d
             showInformationMessage() {},
             showQuickPick: async (items: Array<{ label: string; description?: string }>) => {
                 picks.push(items);
-                return picks.length === 1 ? items[1] : undefined;
+                return picks.length === 1 ? items[0] : undefined;
             },
         },
     };
@@ -235,9 +235,10 @@ test('the calibration picker takes the source\'s unit and level label from the d
     await store.configureTrack(csv);
     assert.deepEqual(picks.map(items => items.map(item => [item.label, item.description])), [
         [
-            ['$(discard) Reset all channels to raw input units', 'Remove the saved calibration profile for this file'],
             ['$(settings-gear) Channel 1: acc', 'factor 2; m/s^2; dB re 1 m/s^2'],
             ['$(settings-gear) Channel 2: raw', 'Uncalibrated raw input units (dB re 1 input unit)'],
+            // Last, never the first entry, which a bare Enter takes: it drops the saved values.
+            ['$(discard) Reset all channels to raw input units', 'Remove the saved calibration profile for this file'],
         ],
         [
             ['Calibrated physical quantity', 'Convert values in raw input units to a physical quantity before analysis'],
@@ -249,10 +250,10 @@ test('the calibration picker takes the source\'s unit and level label from the d
     const audioChannel = { peakAbsolute: 1, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', waveform };
     await store.configureTrack({ ...csv, filePath: path.resolve('/tmp/picker-wording.wav'), fileName: 'picker-wording.wav', channelCount: 1, channels: [{ ...audioChannel, label: 'L' }] });
     assert.deepEqual(picks.map(items => items.map(item => item.description ?? item.label)), [
-        ['このファイルの保存済み校正プロファイルを削除します', '未校正のフルスケール (FS / dBFS)'],
+        ['未校正のフルスケール (FS / dBFS)', 'このファイルの保存済み校正プロファイルを削除します'],
         ['解析の前にフルスケールの値を物理量に換算します', 'このチャンネルはフルスケール (FS / dBFS) で扱います'],
     ]);
-    assert.equal(picks[0][0].label, '$(discard) すべてのチャンネルをフルスケールに戻す');
+    assert.equal(picks[0][1].label, '$(discard) すべてのチャンネルをフルスケールに戻す');
     assert.equal(picks[1][1].label, '未校正のフルスケール');
 });
 
@@ -266,7 +267,7 @@ test('a calibration made for other content of the file is offered for confirmati
             // The first channel, then "calibrated".
             showQuickPick: async (items: Array<{ label: string; description?: string }>) => {
                 picks.push(items);
-                return picks.length === 1 ? items[1] : items[0];
+                return items[0];
             },
             // Every value as it is offered: the stored factor, unit and reference.
             showInputBox: async (options: { value: string }) => { prefilled.push(options.value); return options.value; },
@@ -295,7 +296,7 @@ test('a calibration made for other content of the file is offered for confirmati
         channels: [{ ...channel, label: 'L' }, { ...channel, label: 'R' }],
     });
 
-    assert.deepEqual(picks[0].slice(1).map(item => item.description), [
+    assert.deepEqual(picks[0].slice(0, -1).map(item => item.description), [
         'Not applied: the file\'s content changed since it was calibrated. Confirm again (factor 20; Pa)',
         'Not applied: the file\'s content changed since it was calibrated. Confirm again (factor 20; Pa)',
     ]);
@@ -317,13 +318,12 @@ test('a 2-channel recording replaced and confirmed again on channel 1: the store
             ? { ...channel, sourceContentId: channel.sourceContentId === '<old>' ? contents.old : contents.new }
             : channel)),
     });
-    let picks = 0;
     const vscodeMock = {
         env: { language: 'en' },
         window: {
             showInformationMessage() {},
             // Channel 1, then "calibrated"; every value as offered (the stored ones).
-            showQuickPick: async (items: Array<{ label: string }>) => { picks += 1; return picks === 1 ? items[1] : items[0]; },
+            showQuickPick: async (items: Array<{ label: string }>) => items[0],
             showInputBox: async (options: { value: string }) => options.value,
         },
     };

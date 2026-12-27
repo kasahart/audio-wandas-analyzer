@@ -11,6 +11,7 @@ import type {
     ComparisonState,
     DirectorySelectionState,
 } from '../runtime/types';
+import type { ViewSettings } from '../../shared/analysis/savedViewSettings';
 import { hasPlayableAudio } from '../../shared/utils/audioTarget';
 import { renderComparisonDocument } from './comparisonDocument';
 export { renderComparisonStyles } from './comparisonDocument';
@@ -72,6 +73,8 @@ interface ComparisonPanelRenderedUi {
         viewportHeight: number;
         tracksWrapper: { top: number; bottom: number } | null;
         spectrumSection: { top: number; bottom: number } | null;
+        bottomControls: { top: number; bottom: number } | null;
+        arrangeSwitch: { top: number; bottom: number } | null;
         footer: { top: number; bottom: number } | null;
     };
     waveformRangePopover: { open: boolean; min: string | null; max: string | null } | null;
@@ -198,6 +201,7 @@ export class ComparisonPanel {
         results: AnalysisResultWithError[],
         existingPanel?: vscode.WebviewPanel,
         spectrogramSettings: SpectrogramSettings = DEFAULT_SPECTROGRAM_SETTINGS,
+        viewSettings?: ViewSettings,
     ): vscode.WebviewPanel {
         const title = results.length === 1
             ? `Audio Analyzer: ${results[0].fileName}`
@@ -241,6 +245,7 @@ export class ComparisonPanel {
                 audioSource: audioSourceFor(panel, result.filePath),
             })),
             spectrogramSettings,
+            ...(viewSettings ? { viewSettings } : {}),
         };
         const documentId = `document-${++ComparisonPanel.documentsRendered}`;
         const html = renderComparisonHtml(panel.webview, state, extensionUri, ComparisonPanel.testHooks, documentId);
@@ -266,6 +271,7 @@ export class ComparisonPanel {
         existingPanel?: vscode.WebviewPanel,
         spectrogramSettings: SpectrogramSettings = DEFAULT_SPECTROGRAM_SETTINGS,
         folderCsv?: DirectorySelectionState['folderCsv'],
+        viewSettings?: ViewSettings,
     ): vscode.WebviewPanel {
         const title = `Audio Analyzer: ${path.basename(rootPath) || rootPath}`;
         const panel = existingPanel ?? vscode.window.createWebviewPanel(
@@ -309,6 +315,7 @@ export class ComparisonPanel {
             selectedFilePaths,
             pythonEnvironmentState,
             spectrogramSettings,
+            ...(viewSettings ? { viewSettings } : {}),
             entry: true,
             ...(folderCsv ? { folderCsv } : {}),
         };

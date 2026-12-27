@@ -57,7 +57,8 @@ test('selection layout offers "another" folder only while something is listed an
 test('the file list carries its own collapse toggle that reflects the collapsed state', () => {
     const open = selectionLayoutHtml(parts, strings);
     const toolbar = open.slice(open.indexOf('id="selection-toolbar"'), open.indexOf('id="selection-body"'));
-    assert.ok(!toolbar.includes('toggle-selection-sidebar'));
+    // The way back once it is out of sight stands first in the toolbar (shown then only: comparisonDocument.ts).
+    assert.ok(toolbar.indexOf('id="selection-list-button"') < toolbar.indexOf('data-action="open-file"'));
     const sidebar = open.slice(open.indexOf('<div id="selection-sidebar">') + '<div id="selection-sidebar">'.length);
     assert.ok(sidebar.trimStart().startsWith(panelToggleHtml('sidebar', false, strings)));
     assert.ok(open.includes('data-action="toggle-selection-sidebar" aria-expanded="true" data-hint="' + strings.hintCollapseSidebar + '"'));
@@ -65,5 +66,6 @@ test('the file list carries its own collapse toggle that reflects the collapsed 
     const collapsed = selectionLayoutHtml({ ...parts, isEmpty: true, sidebarCollapsed: true }, strings);
     assert.ok(collapsed.startsWith('<div id="directory-selection-layout" class="is-empty sidebar-collapsed">'));
     assert.ok(collapsed.includes('data-action="toggle-selection-sidebar" aria-expanded="false" data-hint="' + strings.hintExpandSidebar + '"'));
-    assert.ok(collapsed.includes('<button id="selection-sidebar-rail" data-action="toggle-selection-sidebar" data-hint="' + strings.hintExpandSidebar + '"'));
+    assert.ok(collapsed.includes('id="selection-list-button" data-action="toggle-selection-sidebar" aria-controls="selection-sidebar" aria-expanded="false" data-hint="' + strings.hintExpandSidebar + '"'));
+    assert.ok(selectionLayoutHtml({ ...parts, listOver: true, sidebarCollapsed: true }, strings).startsWith('<div id="directory-selection-layout" class="sidebar-collapsed list-over">'));
 });

@@ -9,14 +9,17 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 import { uiNumber } from '../../shared/utils/format';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './hintFooter';
+import { hoverHintAttr, titledHintAttr as hintAttr } from './hintFooter';
 import { withMinus } from '../shell/numberText';
 import { summarizeAudioCandidates } from '../../shared/dataset/asdData';
 import { graphemes } from '../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, tailLength } from './nameTail';
-import { groupOf, infoNumber, middleEllipsis, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../shared/dataset/datasetTable';
+import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from './nameTail';
+import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
+
+/** The side panel's widths to press, for who does not drag its edge (docs/design-spec.md, D02 and D16). */
+export const LIST_WIDTHS = [{ px: 240, word: 'entryListNarrow' }, { px: 288, word: 'entryListUsual' }, { px: 400, word: 'entryListWide' }] as const;
 
 /** A column of the table, as its header names it. */
 export interface DatasetColumn { id: ColumnId; label: string; numeric: boolean; title?: string }
@@ -43,6 +46,8 @@ export interface DatasetScreenView {
     unmatched: readonly Unmatched[];
     /** A filter of a column shows ▼ (on) in its header. */
     filtered: ReadonlySet<ColumnId>;
+    /** A column for each row's small picture (drawn over it by rowThumbs.ts), after the mark. */
+    pictures?: boolean;
 }
 
 
@@ -51,7 +56,7 @@ export interface DatasetScreenView {
  * hover or a level's own calibration word never moves the rows under it. The CSS sets it (comparisonDocument.ts) and
  * rowWindow counts with it, so the spacers stand for exactly the rows they replace.
  */
-export const ENTRY_ROW_HEIGHT = 24;
+export const ENTRY_ROW_HEIGHT = 29;
 /**
  * Widened (where the value column shows), the head is this many lines tall from the start, whatever the value
  * column's name is (#781); beside the tracks it is one row (ENTRY_ROW_HEIGHT): the name grows when
@@ -76,36 +81,56 @@ export const tableLines = (view: Pick<DatasetScreenView, 'rows'>): readonly Data
 
 export function entryScreenHtml(strings: EntryStrings): string {
     return `<section id="entry-screen" class="entry-screen" data-entry-screen hidden aria-label="${escapeHtml(strings.entryColFile)}">
-    <div class="entry-bar">
-        <span class="entry-spacer"></span>
-        <button type="button" class="entry-filter" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
-        <button type="button" class="entry-filter" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
-        <button type="button" class="step-chip entry-csv-pick" data-action="entry-pick-csv"${hintAttr(strings.hintPickCsv)}><span data-entry-source>${escapeHtml(strings.dsPickCsv)}</span></button>
-        <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" data-entry-csv-input hidden>
-        <button type="button" class="step-chip" data-action="entry-calibrate-all"${hintAttr(strings.hintCalibrateAll)}>${escapeHtml(strings.entryCalibrateAll)}</button>
-        <button type="button" class="step-chip" data-action="entry-trend" aria-pressed="false"${hintAttr(strings.hintTrend)}>${escapeHtml(strings.trendOpen)}</button>
-        <details class="entry-export" id="entry-export-menu"><summary${hintAttr(strings.hintEntryExport)}>${escapeHtml(strings.toolbarExportLabel)} ▾</summary><div class="entry-export-pop">
-            <button type="button" data-action="entry-batch"${hintAttr(strings.hintBatch)}>${escapeHtml(strings.dsBatch)}</button>
-            <button type="button" data-action="entry-export-csv"${hintAttr(strings.dsExportTable)}>${escapeHtml(strings.dsExportTable)}</button>
-            <button type="button" data-action="entry-export-notes"${hintAttr(strings.hintExportNotes)}>${escapeHtml(strings.dsExportNotes)}</button>
-        </div></details>
-        <button type="button" class="entry-primary" data-action="entry-open">${escapeHtml(strings.entryOpen)} <kbd>Enter</kbd></button>
-        <button type="button" class="entry-size" data-action="entry-maximize" aria-pressed="false"${hintAttr(strings.hintEntryMaximize)}>⤢</button>
-    </div>
-    <div class="entry-chips" data-entry-chips></div>
-    <div class="entry-trend" data-trend hidden>
-        <div class="entry-trend-bar">
-            <span class="entry-trend-state" data-trend-state aria-live="polite"></span>
-            <button type="button" class="step-chip" data-action="trend-update"${hintAttr(strings.hintTrendUpdate)}>${escapeHtml(strings.trendUpdate)}</button>
-            <button type="button" class="step-chip" data-action="trend-stop" hidden>${escapeHtml(strings.trendStop)}</button>
+    <div class="entry-bar entry-conds" data-entry-conds role="group" aria-label="${escapeHtml(strings.condsLabel)}"${hoverHintAttr(strings.hintEntryMaximize)}>
+        <div class="entry-cond-items" data-entry-cond-items>
+            <span class="entry-cond entry-cond-count" data-cond="count" data-for="tiles distribution" data-keep="90" data-entry-count></span>
+            <span class="entry-cond entry-trend-bar" data-cond="trend-state" data-for="trend" data-keep="95">
+                <span class="entry-trend-state" data-trend-state aria-live="polite"></span>
+                <button type="button" class="step-chip" data-action="trend-update"${hintAttr(strings.hintTrendUpdate)}>${escapeHtml(strings.trendUpdate)}</button>
+                <button type="button" class="step-chip" data-action="trend-stop" hidden>${escapeHtml(strings.trendStop)}</button>
+            </span>
+            <span class="entry-cond entry-trend-bands" data-cond="trend-bands" data-for="trend" data-keep="85" data-trend-bands hidden>
+                <span class="entry-cond-name">${escapeHtml(strings.trendBandsSwitch)}</span>
+                <span class="entry-view-switch" role="group" aria-label="${escapeHtml(strings.trendBandsSwitch)}"><button type="button" data-action="trend-bands-level" aria-pressed="true">${escapeHtml(strings.trendBandsLevel)}</button><button type="button" data-action="trend-bands-spread" aria-pressed="false"${hintAttr(strings.hintTrendBandsSpread)}>${escapeHtml(strings.trendBandsSpread)}</button></span>
+            </span>
+            <label class="entry-cond entry-pick" data-cond="value" data-for="table tiles distribution" data-keep="80"><span class="entry-cond-name">${escapeHtml(strings.dsValue)}</span> <select data-action="entry-value" aria-label="${escapeHtml(strings.dsValue)}"></select></label>
+            <label class="entry-cond entry-pick" data-cond="sort" data-for="table tiles" data-keep="70"><span class="entry-cond-name">${escapeHtml(strings.condSort)}</span> <select data-action="entry-sort" aria-label="${escapeHtml(strings.condSort)}"></select></label>
+            <label class="entry-cond entry-pick" data-cond="group" data-for="table tiles distribution" data-keep="60"><span class="entry-cond-name">${escapeHtml(strings.dsGroup)}</span> <select data-action="entry-group" aria-label="${escapeHtml(strings.dsGroup)}"></select></label>
+            <label class="entry-cond entry-pick" data-cond="base" data-for="table tiles distribution" data-keep="40" data-entry-base-pick hidden><span class="entry-cond-name">${escapeHtml(strings.entryBase)}</span> <select data-action="entry-base" aria-label="${escapeHtml(strings.entryBase)}"></select></label>
+            <span class="entry-cond" data-cond="tile-size" data-for="tiles" data-keep="55" data-tiles-sizes hidden><span class="entry-cond-name">${escapeHtml(strings.condTileSize)}</span> <span class="entry-view-switch entry-tiles-sizes" role="group" aria-label="${escapeHtml(strings.tilesSizes)}">${([['small', strings.tilesSizeSmall, strings.tilesSizeSmallName], ['medium', strings.tilesSizeMedium, strings.tilesSizeMediumName], ['large', strings.tilesSizeLarge, strings.tilesSizeLargeName]] as const).map(([size, mark, name]) => `<button type="button" data-action="entry-tiles-size" data-size="${size}" aria-pressed="${size === 'medium'}" aria-label="${escapeHtml(name)}"${hintAttr(name)}>${escapeHtml(mark)}</button>`).join('')}</span></span>
+            <span class="entry-cond entry-tiles-ranges" data-cond="tile-ranges" data-for="tiles" data-keep="50" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
+            <label class="entry-cond entry-tiles-groups" data-cond="tile-groups" data-for="tiles" data-keep="35" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
+            <label class="entry-cond entry-tiles-groups" data-cond="dist-beside" data-for="tiles" data-keep="24" data-entry-dist-beside${hintAttr(strings.hintCondDistribution)}><input type="checkbox" data-action="entry-dist-beside"><span>${escapeHtml(strings.condDistribution)}</span></label>
+            <label class="entry-cond entry-tiles-groups" data-cond="pictures" data-for="table distribution" data-keep="25" data-entry-pictures${hintAttr(strings.hintCondPictures)}><input type="checkbox" data-action="entry-pictures" checked><span>${escapeHtml(strings.condPictures)}</span></label>
+            <button type="button" class="entry-cond entry-filter" data-cond="unmatched" data-for="table tiles distribution" data-keep="20" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
+            <button type="button" class="entry-cond entry-filter" data-cond="excluded" data-for="table tiles distribution" data-keep="21" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
+            <button type="button" class="entry-cond entry-filters-brief" data-cond="filters-brief" data-for="table tiles distribution" data-action="entry-filters-brief" aria-haspopup="true" hidden></button>
+            <span class="entry-cond entry-chips" data-cond="filters" data-for="table tiles distribution" data-keep="100" data-entry-chips></span>
         </div>
+        <button type="button" class="entry-primary" data-action="entry-open">${escapeHtml(strings.entryOpen)} <kbd>Enter</kbd></button>
+        <details class="entry-more" id="entry-more" data-entry-more><summary aria-label="${escapeHtml(strings.entryMore)}"${hintAttr(strings.hintEntryMore)}>…</summary><div class="entry-more-pop" data-entry-more-pop>
+            <div class="entry-more-over" data-entry-more-over></div>
+            <div class="entry-more-group" role="group" aria-label="${escapeHtml(strings.entryMoreData)}"><span class="entry-more-head">${escapeHtml(strings.entryMoreData)}</span>
+                <button type="button" class="step-chip entry-csv-pick" data-action="entry-pick-csv"${hintAttr(strings.hintPickCsv)}><span data-entry-source>${escapeHtml(strings.dsPickCsv)}</span></button>
+                <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" data-entry-csv-input hidden>
+                <button type="button" class="step-chip" data-action="entry-calibrate-all"${hintAttr(strings.hintCalibrateAll)}>${escapeHtml(strings.entryCalibrateAll)}</button>
+            </div>
+            <div class="entry-more-group entry-export" role="group" aria-label="${escapeHtml(strings.toolbarExportLabel)}"><span class="entry-more-head"${hintAttr(strings.hintEntryExport)}>${escapeHtml(strings.toolbarExportLabel)}</span>
+                <button type="button" data-action="entry-batch"${hintAttr(strings.hintBatch)}>${escapeHtml(strings.dsBatch)}</button>
+                <button type="button" data-action="entry-export-csv"${hintAttr(strings.dsExportTable)}>${escapeHtml(strings.dsExportTable)}</button>
+                <button type="button" data-action="entry-export-notes"${hintAttr(strings.hintExportNotes)}>${escapeHtml(strings.dsExportNotes)}</button>
+            </div>
+            <div class="entry-more-group entry-list-width" role="group" aria-label="${escapeHtml(strings.entryListWidth)}"><span class="entry-more-head">${escapeHtml(strings.entryListWidth)}</span>
+                ${LIST_WIDTHS.map(({ px, word }) => `<button type="button" data-action="entry-list-width" data-width="${px}">${escapeHtml(strings[word])}</button>`).join('')}
+            </div>
+        </div></details>
+    </div>
+    <div class="entry-confirm" data-entry-confirm></div>
+    <div class="entry-trend" data-trend hidden>
         <div class="entry-trend-notes" data-trend-notes></div>
+        <div class="entry-trend-usual" data-trend-usual hidden></div>
         <div class="entry-trend-empty" data-trend-empty hidden></div>
         <div class="entry-trend-readout"><span class="entry-trend-legend" data-trend-legend></span><span data-plot-readout></span></div>
-        <div class="entry-trend-bands" data-trend-bands hidden>
-            <span class="entry-view-switch" role="group" aria-label="${escapeHtml(strings.trendBandsSwitch)}"><button type="button" data-action="trend-bands-level" aria-pressed="true">${escapeHtml(strings.trendBandsLevel)}</button><button type="button" data-action="trend-bands-spread" aria-pressed="false"${hintAttr(strings.hintTrendBandsSpread)}>${escapeHtml(strings.trendBandsSpread)}</button></span>
-            <span class="entry-trend-usual" data-trend-usual hidden></span>
-        </div>
         <div class="entry-trend-figure" data-trend-figure hidden></div>
         <div class="entry-trend-diff" data-trend-diff hidden>
             <div class="entry-trend-diff-title" data-trend-diff-title></div>
@@ -114,28 +139,22 @@ export function entryScreenHtml(strings: EntryStrings): string {
         </div>
         <div class="entry-trend-far" data-trend-far hidden></div>
     </div>
+    <div class="entry-none" data-entry-none role="status" hidden><span>${escapeHtml(strings.dsNoneLeft)}</span><button type="button" class="tb-btn" data-action="entry-filters-clear"${hintAttr(strings.hintFiltersClear)}>${escapeHtml(strings.dsFiltersClear)}</button></div>
     <div class="entry-body">
         <div class="entry-main">
-            <div class="entry-view-row">
-                <span class="entry-view-switch" role="group" aria-label="${escapeHtml(strings.tilesSwitch)}"><button type="button" data-action="entry-view-table" aria-pressed="true">${escapeHtml(strings.tilesViewTable)}</button><button type="button" data-action="entry-view-tiles" aria-pressed="false"${hintAttr(strings.hintTiles)}>${escapeHtml(strings.tilesViewTiles)}</button></span>
-                <span class="entry-view-switch entry-tiles-sizes" data-tiles-sizes role="group" aria-label="${escapeHtml(strings.tilesSizes)}" hidden>${([['small', strings.tilesSizeSmall, strings.tilesSizeSmallName], ['medium', strings.tilesSizeMedium, strings.tilesSizeMediumName], ['large', strings.tilesSizeLarge, strings.tilesSizeLargeName]] as const).map(([size, mark, name]) => `<button type="button" data-action="entry-tiles-size" data-size="${size}" aria-pressed="${size === 'medium'}" aria-label="${escapeHtml(name)}"${hintAttr(name)}>${escapeHtml(mark)}</button>`).join('')}</span>
-                <label class="entry-tiles-groups" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
-                <label class="entry-tiles-groups entry-tiles-chain" data-tiles-chain hidden><input type="checkbox" data-action="entry-tiles-chain" checked><span>${escapeHtml(strings.tilesChain)}</span></label>
-                <span class="entry-tiles-slots" data-tiles-slots role="group" aria-label="${escapeHtml(strings.tilesSlots)}" hidden></span>
-                <span class="entry-tiles-ranges" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
-                <span class="entry-tiles-break" aria-hidden="true"></span>
+            <div class="entry-view-row" data-entry-view-row>
                 <span class="entry-tiles-key" data-tiles-key role="group" aria-label="${escapeHtml(strings.tilesColourKey)}" hidden></span>
                 <span class="plot-readout entry-tiles-readout" data-plot-readout data-tiles-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span>
             </div>
             <div class="entry-tiles-make" data-tiles-make hidden><span class="entry-tiles-make-state" data-tiles-make-state aria-live="polite"></span><button type="button" class="step-chip" data-action="entry-tiles-make"${hintAttr(strings.hintTilesMake)} hidden>${escapeHtml(strings.tilesMake)}</button><button type="button" class="step-chip" data-action="entry-tiles-make-stop" hidden>${escapeHtml(strings.tilesMakeStop)}</button></div>
-            <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table></div>
+            <div class="entry-table-wrap"><table class="entry-table" data-entry-table><colgroup data-entry-cols></colgroup><thead data-entry-head></thead><tbody data-entry-rows></tbody></table><div class="entry-thumbs" data-entry-thumbs aria-hidden="true" hidden></div></div>
             <div class="entry-tiles" data-entry-tiles role="listbox" aria-label="${escapeHtml(strings.tilesLabel)}" tabindex="0" hidden><div class="entry-tiles-inner" data-entry-tiles-inner></div><div class="entry-tiles-empty" data-entry-tiles-empty hidden>${escapeHtml(strings.tilesEmpty)}</div></div>
             <div class="entry-undo" data-entry-undo role="status" hidden></div>
             <div class="entry-tiles-large" data-tiles-large role="group" aria-label="${escapeHtml(strings.tilesLarge)}" hidden><div class="entry-tiles-large-head"><span class="entry-tiles-large-title">${escapeHtml(strings.tilesLarge)}</span><button type="button" class="entry-tiles-large-close" data-action="entry-tiles-large-close" aria-label="${escapeHtml(strings.tilesLargeClose)}"${hintAttr(strings.tilesLargeClose)}>×</button></div><div class="entry-tiles-large-figures" data-tiles-large-figures></div></div>
         </div>
         <aside class="entry-side">
             <div class="entry-dist-area" data-entry-dist-area>
-                ${distributionHtml(strings)}
+                ${distributionHtml()}
             </div>
         </aside>
     </div>
@@ -143,15 +162,12 @@ export function entryScreenHtml(strings: EntryStrings): string {
 }
 
 /**
- * The distribution: what it draws (value, group) and its count, the computation and its progress, the slots'
- * legend; the groups' rows (they scroll) and the axis (it stays). Above the table while a comparison is open.
+ * The distribution: its count, the computation and its progress, the slots' legend (what it draws, the value and
+ * the group, is chosen in the row of conditions); the groups' rows (they scroll) and the axis (it stays). Above the table while a comparison is open.
  */
-function distributionHtml(strings: EntryStrings): string {
+function distributionHtml(): string {
     return `<div class="entry-dist" data-entry-dist>
                     <div class="entry-dist-head">
-                        <label class="entry-pick">${escapeHtml(strings.dsValue)} <select data-action="entry-value" aria-label="${escapeHtml(strings.dsValue)}"></select></label>
-                        <label class="entry-pick">${escapeHtml(strings.dsGroup)} <select data-action="entry-group" aria-label="${escapeHtml(strings.dsGroup)}"></select></label>
-                        <label class="entry-pick" data-entry-base-pick hidden>${escapeHtml(strings.entryBase)} <select data-action="entry-base" aria-label="${escapeHtml(strings.entryBase)}"></select></label>
                         <span class="entry-dist-n" data-entry-dist-count></span>
                         <span class="entry-compute" data-entry-compute></span>
                         <span class="entry-spacer"></span>
@@ -186,21 +202,31 @@ export function infoCell(row: DatasetRow, column: InfoId): string {
     return column === 'duration' ? number.toFixed(number < 10 ? 2 : 1) : String(Math.round(number));
 }
 
+/** The orders the rows can lie in: each column up and down. The choice is `column:up` or `column:down`. */
+export function sortOptionsHtml(columns: ReadonlyArray<{ id: SortColumn; label: string }>, sort: { column: SortColumn; descending: boolean }): string {
+    return columns.flatMap(column => [false, true].map(descending => {
+        const chosen = sort.column === column.id && sort.descending === descending;
+        return `<option value="${escapeHtml(column.id)}:${descending ? 'down' : 'up'}"${chosen ? ' selected' : ''}>${escapeHtml(column.label)} ${descending ? '↓' : '↑'}</option>`;
+    })).join('');
+}
+
 export function groupOptionsHtml(options: ReadonlyArray<{ id: GroupId; label: string }>, chosen: GroupId): string {
     return options.map(option => `<option value="${escapeHtml(option.id)}"${option.id === chosen ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('');
 }
 
-/** A filter as its chip says it: "ch = 2", "score 0.30 – 0.90", "line = L1 +2 more". */
+/** A filter as its chip says it: "ch = 2", "score 0.30 – 0.90", "score ≥ 0.30" (an open end), "line = L1 +2 more". */
 export function filterChipText(filter: DatasetFilter, label: (column: ColumnId) => string, format: (column: ColumnId, value: number) => string, strings: EntryStrings): string {
     const short = (text: string): string => middleEllipsis(text || strings.dsFilterBlank, 18);
     const name = label(filter.column);
+    if (filter.kind === 'range' && filter.high === Infinity) return `${name} ≥ ${format(filter.column, filter.low)}`;
+    if (filter.kind === 'range' && filter.low === -Infinity) return `${name} ≤ ${format(filter.column, filter.high)}`;
     return filter.kind === 'range'
         ? `${name} ${format(filter.column, filter.low)} ${strings.dsFilterRangeSeparator} ${format(filter.column, filter.high)}`
         : `${name} = ${filter.values.length > 2 ? strings.dsFilterMoreValues.replace('{first}', () => short(filter.values[0])).replace('{count}', String(filter.values.length - 1)) : filter.values.map(short).join(', ')}`;
 }
 
 /** The filters as chips (× takes one off), then ＋ to filter by a column that is not on screen. */
-export function filterChipsHtml(filters: readonly DatasetFilter[], label: (column: ColumnId) => string, format: (column: ColumnId, value: number) => string, strings: EntryStrings, tracks?: { count: number; only: boolean; confirm?: number }): string {
+export function filterChipsHtml(filters: readonly DatasetFilter[], label: (column: ColumnId) => string, format: (column: ColumnId, value: number) => string, strings: EntryStrings, tracks?: { count: number; only: boolean }): string {
     const chips = filters.map(filter => {
         const text = filterChipText(filter, label, format, strings);
         return `<span class="entry-fchip" data-testid="fchip"><button type="button" class="entry-fchip-body" data-action="entry-fchip" data-column="${escapeHtml(filter.column)}"${hintAttr(strings.dsFilterOn)}>${escapeHtml(text)}</button>`
@@ -210,22 +236,25 @@ export function filterChipsHtml(filters: readonly DatasetFilter[], label: (colum
     const tracksChip = tracks && (tracks.count > 0 || tracks.only)
         ? `<button type="button" class="entry-ftracks${tracks.only ? ' is-on' : ''}" data-action="entry-tracks-only" aria-pressed="${tracks.only}"${hintAttr(strings.hintTracksOnly)}>${escapeHtml(strings.dsTracksOnly.replace('{n}', String(tracks.count)))}</button>`
         : '';
-    // Many files at once are analysed only once the count is confirmed.
-    const confirm = tracks?.confirm
-        ? `<span class="entry-tracks-confirm" role="alert">${escapeHtml(strings.dsTracksConfirm.replace('{n}', uiNumber(tracks.confirm, strings.uiLocale)))}`
+    return tracksChip + chips + `<button type="button" class="entry-fadd" data-action="entry-fadd">${escapeHtml(strings.dsFilterAdd)}</button>`;
+}
+
+/** Many files at once are analysed only once the count is confirmed: the question, under the conditions. */
+export function tracksConfirmHtml(count: number | undefined, strings: EntryStrings): string {
+    return count
+        ? `<span class="entry-tracks-confirm" role="alert">${escapeHtml(strings.dsTracksConfirm.replace('{n}', uiNumber(count, strings.uiLocale)))}`
             + `<button type="button" class="is-primary" data-action="entry-tracks-all-go">${escapeHtml(strings.dsTracksConfirmGo)}</button>`
             + `<button type="button" data-action="entry-tracks-all-cancel">${escapeHtml(strings.dsCancel)}</button></span>`
         : '';
-    return confirm + tracksChip + chips + `<button type="button" class="entry-fadd" data-action="entry-fadd">${escapeHtml(strings.dsFilterAdd)}</button>`;
 }
 
-export function datasetColsHtml(view: Pick<DatasetScreenView, 'columns' | 'mode'>): string {
+export function datasetColsHtml(view: Pick<DatasetScreenView, 'columns' | 'mode' | 'pictures'>): string {
     // The name and its four tools, then the channel, group and value right after them; spare width stays at the right end.
     const group = view.mode === 'all' && view.columns.group ? '<col class="entry-col-group-w">' : '';
     const info = view.columns.info.map(column => `<col class="entry-col-info-w entry-col-${column.id}-w">`).join('');
     return view.mode === 'unmatched'
         ? '<col class="entry-col-name-w"><col class="entry-col-reason-w"><col>'
-        : `<col class="entry-col-mark-w"><col class="entry-col-name-w"><col class="entry-col-ch-w">${info}${group}${view.columns.value ? '<col class="entry-col-value-w">' : ''}<col class="entry-col-fill-w">`;
+        : `<col class="entry-col-mark-w">${view.pictures ? '<col class="entry-col-thumb-w">' : ''}<col class="entry-col-name-w"><col class="entry-col-ch-w">${info}${group}${view.columns.value ? '<col class="entry-col-value-w">' : ''}<col class="entry-col-fill-w">`;
 }
 
 export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings): string {
@@ -239,7 +268,7 @@ export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings):
         // A press on the name sorts by it, another turns the order; a value starts at its highest (the scores to check first).
         const descending = sorted ? !view.sort.descending : sortKey === 'value';
         const labelHint = [column.title ?? (sortKey === 'value' ? column.label : ''), strings.hintSortHead].filter(Boolean).join(' / ');
-        const words = `${escapeHtml(column.label)}${extra}${arrow}`;
+        const words = `${escapeHtml(column.label)}${arrow}${extra}`;
         const name = view.mode === 'all'
             ? `<button type="button" class="entry-th-label" data-action="entry-fsort" data-sort="${sortKey}" data-descending="${descending}"${hintAttr(labelHint)}>${words}</button>`
             : `<span class="entry-th-label"${hintAttr(column.title ?? column.label)}>${words}</span>`;
@@ -247,8 +276,10 @@ export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings):
             + name
             + `<button type="button" class="entry-fbtn${on ? ' is-on' : ''}" data-action="entry-fhead" data-column="${escapeHtml(column.id)}" data-sort="${sortKey}" aria-label="${escapeHtml(`${column.label} ${strings.dsFilterHead}`)}"${hintAttr(hint)}>${on ? '▼' : '▾'}</button></span></th>`;
     };
-    const count = ` <span class="entry-th-count">${escapeHtml(strings.dsRows.replace('{n}', uiNumber(view.rows.length, strings.uiLocale)))}</span>`;
-    return `<tr>${trackHeadHtml(view, strings)}${head('name', view.columns.name, count)}${head('ch', view.columns.ch)}${view.columns.info.map(column => head(column.id, column)).join('')}${view.columns.group ? head('group', view.columns.group) : ''}${view.columns.value ? head('value', view.columns.value) : ''}<th></th></tr>`;
+    const count = ` <span class="entry-th-count" title="${escapeHtml(strings.dsRows.replace('{n}', uiNumber(view.rows.length, strings.uiLocale)))}">${uiNumber(view.rows.length, strings.uiLocale)}</span>`;
+    // The pictures' column has no name to sort or filter by: its head only says what the pictures are.
+    const pictures = view.pictures ? `<th class="entry-thumb-h" data-entry-thumb-head aria-label="${escapeHtml(strings.thumbHead)}"${hintAttr(strings.hintThumbHead)}></th>` : '';
+    return `<tr>${trackHeadHtml(view, strings)}${pictures}${head('name', view.columns.name, count)}${head('ch', view.columns.ch)}${view.columns.info.map(column => head(column.id, column)).join('')}${view.columns.group ? head('group', view.columns.group) : ''}${view.columns.value ? head('value', view.columns.value) : ''}<th></th></tr>`;
 }
 
 /** The ☐/⊟/☑ over the marks: none, some or all of the listed files on a track; a click shows them all, or takes them all off. */
@@ -271,7 +302,7 @@ export function formatValue(number: number | null): string {
 /** How many characters every name of the rows ends with (nameTail.ts), kept for the rows' list as it is (it is long). */
 let sharedLast: { rows: readonly DatasetRow[]; shared: number } | null = null;
 const sharedEndOf = (rows: readonly DatasetRow[]): number => {
-    if (sharedLast?.rows !== rows) sharedLast = { rows, shared: sharedEnd(new Set(rows.map(row => row.name))) };
+    if (sharedLast?.rows !== rows) sharedLast = { rows, shared: sharedEnd(new Set(rows.map(rowTitle))) };
     return sharedLast.shared;
 };
 
@@ -286,8 +317,9 @@ export function nameHtml(name: string, title: string, shared = 0): string {
     // Counted in characters as seen (graphemes): the halves are separate boxes, so a cut inside an emoji or between a
     // base and its combining mark (a macOS name in NFD: カ + ゙) would never join again (#845).
     const characters = graphemes(short);
-    const tail = tailLength(characters, shared);
-    if (characters.length <= tail + HEAD_LEAST) return `<span class="entry-nm" ${attrs}>${escapeHtml(short)}</span>`;
+    const long = tailLength(characters, shared);
+    const tail = characters.length > long + HEAD_LEAST ? long : shortTailLength(characters, shared);
+    if (!tail) return `<span class="entry-nm" ${attrs}>${escapeHtml(short)}</span>`;
     const cut = characters.length - tail;
     // The two halves are separate boxes, which a screen reader would read with a space between: it reads the whole name instead.
     return `<span class="entry-nm is-split" ${attrs}><span class="entry-nm-head" aria-hidden="true">${escapeHtml(characters.slice(0, cut).join(''))}</span><span class="entry-nm-tail" aria-hidden="true">${escapeHtml(characters.slice(cut).join(''))}</span><span class="entry-nm-full">${escapeHtml(name)}</span></span>`;
@@ -325,7 +357,8 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
             // ☑ on a track, ☐ not (not ●, a step's output): a click, T, or Enter / Space on it shows or takes off its track.
             // The focused row's is the one Tab reaches.
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${shown ? '☑' : '☐'}</td>`)
-            + `<td class="entry-name"><span class="entry-ncell">${nameHtml(row.name, `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
+            + `<td class="entry-name"><span class="entry-ncell">${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');
@@ -375,13 +408,18 @@ export function checkListHtml(values: ReadonlyArray<[string, number]>, checked: 
         + (hit.length ? '' : `<div class="entry-ck-more">${escapeHtml(strings.dsFilterNone)}</div>`);
 }
 
-/** A row's slot menu; a row of a file of several channels (`channels`) also puts its ch1 and ch2 side by side (#1027). */
+/**
+ * A row's menu: its slot, its memo and taking it out (beside the tracks a row has no buttons of its own for those two: the
+ * name keeps the room). A row of a file of several channels (`channels`) also puts its ch1 and ch2 side by side (#1027).
+ */
 export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1): string {
     const at = slots.indexOf(key);
     return `<div class="entry-slotmenu" role="menu" aria-label="${escapeHtml(strings.dsRowSlot)}" data-entry-slotmenu>`
         + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot)))}<kbd>${slot}</kbd></button>`).join('')
         + (at >= 0 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot" data-slot="-1" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotOut)}</button>` : '')
         + (channels > 1 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot-pair" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotPair)}</button>` : '')
+        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
+        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`
         + '</div>';
 }
 

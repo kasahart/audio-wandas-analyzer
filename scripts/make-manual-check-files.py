@@ -1,16 +1,17 @@
-"""Write the audio files used by docs/manual-check.ja.md.
+"""Write the audio files used by docs/manual-check.ja.md and docs/e2e-scenarios.ja.md.
 
 Usage (with the Python environment the extension uses):
 
-    python scripts/make-manual-check-files.py [OUTPUT_DIR]
+    python scripts/make-manual-check-files.py [--e2e] [OUTPUT_DIR]
 
-OUTPUT_DIR defaults to ./manual-check-files. Every file is synthetic, so the expected
-readings in the checklist are exact. Needs only numpy and soundfile.
+OUTPUT_DIR defaults to ./manual-check-files. --e2e adds the folders only the end-to-end scenarios
+open (one of them holds 300 recordings, too many for a folder opened by hand every time). Every file
+is synthetic, so the expected readings are exact. Needs only numpy and soundfile.
 """
 
 from __future__ import annotations
 
-import sys
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -115,8 +116,53 @@ def vibration_csv(out: Path) -> None:
     print(f"  {path}")
 
 
+def comparison_folder(out: Path) -> None:
+    # Only the pair to compare: B is A delayed 100 ms at half amplitude (as 05_B is to 05_A).
+    noise = RNG.standard_normal(10 * RATE) * 0.1
+    delay = int(0.1 * RATE)
+    write(out / "10_比較" / "A_基準.wav", noise)
+    write(out / "10_比較" / "B_100ms遅れ_半分の振幅.wav", np.concatenate([np.zeros(delay), noise[:-delay]]) * 0.5)
+
+
+def mistakes_folder(out: Path) -> None:
+    # Two recordings that work beside one shorter than the 1024-point FFT and one no reader can open.
+    folder = out / "11_間違いと戻り道"
+    write(folder / "良い_1kHz.wav", tone(1000, 5, 0.1))
+    write(folder / "良い_白色雑音.wav", RNG.standard_normal(5 * RATE) * 0.1)
+    write(folder / "短すぎる_1000サンプル.wav", tone(1000, 1000 / RATE, 0.1))
+    path = folder / "壊れたファイル.wav"
+    path.write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt " + bytes(range(64)))
+    print(f"  {path}")
+
+
+MANY = 300
+MANY_HIGHEST = 217
+
+
+def many_folder(out: Path) -> None:
+    # rec_NNN holds one tone of 200 + 5 * NNN Hz, so the heard pitch tells which recording plays.
+    # The score is highest (1.0) for rec_217 (1285 Hz); every other score is below 0.9.
+    folder = out / "12_多数_300ファイル"
+    rate = 16_000
+    t = np.arange(rate) / rate
+    lines = ["filename,score,line"]
+    for number in range(1, MANY + 1):
+        name = f"rec_{number:03d}.wav"
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(path, faded(0.2 * np.sin(2.0 * np.pi * (200 + 5 * number) * t)), rate)
+        score = 1.0 if number == MANY_HIGHEST else (number * 37 % MANY) / MANY * 0.9
+        lines.append(f"{name},{score:.3f},{'ABC'[number % 3]}")
+    (folder / "scores.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"  {folder} ({MANY} recordings and scores.csv)")
+
+
 def main() -> None:
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else "manual-check-files")
+    parser = argparse.ArgumentParser(description="Write the files of docs/manual-check.ja.md.")
+    parser.add_argument("output", nargs="?", default="manual-check-files")
+    parser.add_argument("--e2e", action="store_true", help="also write the folders of docs/e2e-scenarios.ja.md")
+    args = parser.parse_args()
+    out = Path(args.output)
     print(f"Writing manual-check files to {out.resolve()}")
     calibration(out)
     playback(out)
@@ -124,6 +170,10 @@ def main() -> None:
     errors(out)
     japanese_names(out)
     vibration_csv(out)
+    if args.e2e:
+        comparison_folder(out)
+        mistakes_folder(out)
+        many_folder(out)
 
 
 if __name__ == "__main__":

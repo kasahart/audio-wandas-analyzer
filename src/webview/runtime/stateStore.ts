@@ -1,5 +1,6 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { SpectrogramSettings } from '../../shared/analysis/analysisTypes';
+import { savedViewSettings, type ViewSettings } from '../../shared/analysis/savedViewSettings';
 import type {
     ComparisonState,
     ComparisonTrackState,
@@ -12,6 +13,7 @@ export interface RuntimeState {
     mode: ComparisonState['mode'];
     results: ComparisonTrackState[];
     spectrogramSettings: SpectrogramSettings;
+    viewSettings?: ViewSettings;
     rootPath: string;
     allFilePaths: string[];
     selectedFilePaths: string[];
@@ -27,6 +29,7 @@ export function normalizeRuntimeState(state: ComparisonState): RuntimeState {
         mode: state.mode,
         results: state.results,
         spectrogramSettings: state.spectrogramSettings,
+        ...(state.viewSettings ? { viewSettings: state.viewSettings } : {}),
         rootPath: selection?.rootPath ?? '',
         allFilePaths: selection?.allFilePaths ?? [],
         selectedFilePaths: selection?.selectedFilePaths ?? [],
@@ -40,13 +43,6 @@ export function normalizeRuntimeState(state: ComparisonState): RuntimeState {
     };
 }
 
-/** The places' own frequency scales as saved: each entry kept only when it is log or linear; none kept, undefined. */
-function ownScales(saved: unknown): Record<string, 'log' | 'linear'> | undefined {
-    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return undefined;
-    const kept = Object.entries(saved as Record<string, unknown>).filter((entry): entry is [string, 'log' | 'linear'] => entry[1] === 'log' || entry[1] === 'linear');
-    return kept.length ? Object.fromEntries(kept) : undefined;
-}
-
 /** The view state as it was saved, each field kept only when it still has its type (a newer or older build's is dropped). */
 export function sanitizePersistedState(saved: unknown): PersistedWebviewState {
     const raw = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
@@ -58,9 +54,7 @@ export function sanitizePersistedState(saved: unknown): PersistedWebviewState {
         ...(typeof raw['sidebarCollapsed'] === 'boolean' ? { sidebarCollapsed: raw['sidebarCollapsed'] } : {}),
         ...(typeof raw['spectrumCollapsed'] === 'boolean' ? { spectrumCollapsed: raw['spectrumCollapsed'] } : {}),
         ...(typeof raw['linkScales'] === 'boolean' ? { linkScales: raw['linkScales'] } : {}),
-        ...(raw['frequencyScale'] === 'log' || raw['frequencyScale'] === 'linear' ? { frequencyScale: raw['frequencyScale'] } : {}),
-        ...((own => (own ? { frequencyScaleOwn: own } : {}))(ownScales(raw['frequencyScaleOwn']))),
-        ...(typeof raw['peakMarks'] === 'boolean' ? { peakMarks: raw['peakMarks'] } : {}),
+        ...savedViewSettings(raw),
         ...(Array.isArray(slots) && slots.every(slot => slot === null || typeof slot === 'string') ? { entrySlots: slots as (string | null)[] } : {}),
         ...(raw['entryRecipe'] !== undefined && raw['entryRecipe'] !== null ? { entryRecipe: raw['entryRecipe'] } : {}),
         ...(csv && typeof csv.name === 'string' && typeof csv.text === 'string' ? { entryCsv: { name: csv.name, text: csv.text } } : {}),
@@ -70,8 +64,13 @@ export function sanitizePersistedState(saved: unknown): PersistedWebviewState {
 export class PersistedStateStore {
     private state: PersistedWebviewState;
 
-    constructor(private readonly host: WebviewHostApi) {
-        this.state = sanitizePersistedState(host.getState());
+    /**
+     * `kept`: the settings the host kept (they outlive the panel), for a page with no state of its own yet. The page's
+     * state goes first: a hidden panel is drawn again from the document it was opened with, whose `kept` is older.
+     */
+    constructor(private readonly host: WebviewHostApi, kept?: ViewSettings) {
+        const page = host.getState();
+        this.state = page && Object.keys(page).length ? sanitizePersistedState(page) : savedViewSettings(kept);
     }
 
     get snapshot(): PersistedWebviewState {

@@ -8,7 +8,10 @@ import ts from 'typescript';
  * The entry is a recording picker: putting recordings in starts no analysis,
  * and its screen makes no answer. Checked on the entry's own files: the messages they send to the host, and the
  * modules and names they reach. What the entry shows of a file is its header (entry-probe) and the picked CSV; its
- * one figure, the distribution, is the figure service's.
+ * one figure, the distribution, is the figure service's. The small picture at the left of a row in view is the tile
+ * panel's (runtime/rowThumbs.ts, runtime/tilePanel.ts): the same kept picture a tile shows, asked for by that panel for
+ * the rows in view only and never for more recordings at a time than the project reads unasked
+ * (src/test/uiSmoke/rowThumbs.spec.ts); the entry's own files send none of it and make no answer of it.
  */
 const SRC = path.resolve(__dirname, '..', '..', 'src');
 const RUNTIME = path.join(SRC, 'webview', 'runtime');

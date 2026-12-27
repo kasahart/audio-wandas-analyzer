@@ -26,8 +26,11 @@ export function alongTickValues(low: number, high: number, log: boolean): number
     return niceTicks(low, high, 8);
 }
 
-/** How tall a tick label is (PLOT_TEXT_FONT's size), and the least room left between two on one axis. */
-export const TICK_LABEL_PX = 10;
+/** What a figure's words and numbers are written in: no smaller anywhere (docs/design-spec.md, D09), but an axis name fitted to its room (R4). */
+export const PLOT_TEXT_PX = 12;
+export const PLOT_TEXT_FONT = `${PLOT_TEXT_PX}px sans-serif`;
+/** How tall a tick label is, and the least room left between two on one axis. */
+export const TICK_LABEL_PX = PLOT_TEXT_PX;
 const TICK_LABEL_GAP_PX = 2;
 
 /**

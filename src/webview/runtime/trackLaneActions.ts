@@ -5,6 +5,9 @@ export type TrackLaneAction =
     | 'toggle-playback'
     | 'stop-playback'
     | 'listen-band-clear'
+    | 'loop-clear'
+    | 'zoom-to-selection'
+    | 'frame-handle'
     | 'remove-track'
     | 'configure-calibration'
     | 'reanalyze-changed'
@@ -12,6 +15,8 @@ export type TrackLaneAction =
     | 'offset-down'
     | 'offset-edit'
     | 'offset-reset'
+    | 'track-up'
+    | 'track-down'
     | 'set-pair-reference';
 
 export interface TrackLaneContext {
@@ -43,9 +48,9 @@ export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLane
         const ctx = laneContext(e, resolver);
         if (ctx && Object.hasOwn(handlers, ctx.action)) {
             handlers[ctx.action as TrackLaneAction](ctx);
-            // An item used closes the track's time offset menu; the ±10 ms nudges keep it open for the next nudge.
+            // An item used closes the track's menu; the ±10 ms nudges and a row's step up or down keep it open for the next one.
             const menu = ctx.target.closest ? ctx.target.closest<HTMLDetailsElement>('details.track-more') : null;
-            if (menu && ctx.action !== 'offset-up' && ctx.action !== 'offset-down') menu.open = false;
+            if (menu && ctx.action !== 'offset-up' && ctx.action !== 'offset-down' && ctx.action !== 'track-up' && ctx.action !== 'track-down') menu.open = false;
         }
     });
     // A press anywhere else closes an open time offset menu, as the toolbar's menus do.

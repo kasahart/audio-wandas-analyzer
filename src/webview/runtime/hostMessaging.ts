@@ -1,16 +1,20 @@
-import type { PanelMessage } from '../../shared/protocol/panelMessages';
+import type { PanelMessage, SaveFileResultMessage } from '../../shared/protocol/panelMessages';
 import type {
     AnalysisUpdateMessage,
 } from '../../shared/analysis/analysisTypes';
 import type { BandAudioPublication, PairSpectrumPublication, RegionPeakPublication } from '../../shared/session/comparisonSessionController';
-import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication } from '../../shared/analysis/entryScan';
+import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication, type SaveReportFolderMessage } from '../../shared/analysis/entryScan';
 import { parseBackendResult } from '../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol/figureMessages';
 import type { RecordingResultMessage } from '../../shared/protocol/recordingMessages';
 import type { SummaryResultMessage } from '../../shared/protocol/summaryMessages';
 import type { TileBuildResultMessage, TileResultMessage } from '../../shared/protocol/tileMessages';
 import { isSampleOpeningMessage, type SampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
+import { triggerAnchorDownload } from './exportDownloads';
 import type { RuntimeWindow, WebviewHostApi } from './types';
+
+/** A file an export made: an image as a data URL, or a CSV's text. */
+export type ExportedFile = { name: string; dataUrl: string } | { name: string; csv: string };
 
 export type HostOutboundMessage = PanelMessage
     | { type: 'comparison-panel-test-snapshot'; actionId?: string; documentId?: string; renderedUi: Record<string, unknown> };
@@ -30,6 +34,7 @@ export interface LazyResponseIdentity {
 }
 
 export type HostInboundMessage =
+    | SaveFileResultMessage
     | (LazyResponseIdentity & { type: 'track-detail-error'; error: string })
     | (LazyResponseIdentity & { type: 'spectrum-slice-error'; error: string })
     | (LazyResponseIdentity & {
@@ -142,6 +147,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
     if (value.staleSource !== undefined && value.staleSource !== true) return false;
     if (value.stftSignature !== undefined && typeof value.stftSignature !== 'string') return false;
     switch (value.type) {
+        case 'save-file-result':
+            return hasString(value, 'requestId') && (hasString(value, 'error') || hasString(value, 'saved') || value.saved === null);
         // A recording step's reply: its value is checked by the step that asked (panelCapture.ts).
         case 'recording-result':
         // A summary step's reply: its value is the backend's own answer for that step (protocol-checked there).
@@ -269,10 +276,45 @@ export class HostMessenger {
         this.host.postMessage(message);
     }
 
-    downloadFile(content: string, name: string, mimeType: string): boolean {
-        if (!this.host.downloadFile) return false;
-        this.host.downloadFile(content, name, mimeType);
-        return true;
+    /** The files asked to be saved and not answered yet, by request. */
+    private readonly saving = new Map<string, { resolve(saved: string | null): void; reject(error: Error): void }>();
+    private saves = 0;
+
+    /**
+     * Saves an exported file: the name it was saved under, or null when the user chose no place. The browser version
+     * downloads it (the browser takes it at once); VS Code asks where and writes it, and answers when it is written.
+     */
+    saveFile(document: Document, file: ExportedFile): Promise<string | null> {
+        if (this.host.downloadFile) {
+            if ('dataUrl' in file) triggerAnchorDownload(document, file.dataUrl, file.name);
+            else this.host.downloadFile(file.csv, file.name, 'text/csv;charset=utf-8');
+            return Promise.resolve(file.name);
+        }
+        const content = 'dataUrl' in file ? { base64: file.dataUrl.slice(file.dataUrl.indexOf(',') + 1) } : { text: file.csv };
+        // (Named after a file of the person's, such as run:01.csv: the host takes no name that a disk may refuse.)
+        const name = file.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/gu, '_');
+        return this.askSaved(requestId => ({ type: 'save-file', requestId, name, ...content }));
+    }
+
+    /** Saves a report's folder: the name it was saved under, or null when the user chose no place. */
+    saveReportFolder(folder: string, files: SaveReportFolderMessage['files']): Promise<string | null> {
+        return this.askSaved(requestId => ({ type: 'save-report-folder', requestId, folder, files }));
+    }
+
+    private askSaved(message: (requestId: string) => PanelMessage): Promise<string | null> {
+        if (!this.saves) {
+            this.onMessage(message => {
+                if (message.type !== 'save-file-result') return;
+                const asked = this.saving.get(message.requestId);
+                this.saving.delete(message.requestId);
+                if ('error' in message) asked?.reject(new Error(message.error)); else asked?.resolve(message.saved);
+            });
+        }
+        const requestId = `save-file-${this.saves += 1}`;
+        return new Promise((resolve, reject) => {
+            this.saving.set(requestId, { resolve, reject });
+            this.post(message(requestId));
+        });
     }
 
     releaseSource(filePath: string): void {

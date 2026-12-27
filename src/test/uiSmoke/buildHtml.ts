@@ -7,6 +7,19 @@ import { withKnownRecordings } from './knownRecording';
 import { getStrings } from '../../shared/i18n/strings';
 import { UI_SMOKE_READS } from './fullReadStandIn';
 
+/**
+ * VS Code's answer to an exported file (`save-file`) or a report's folder (`save-report-folder`): saved under the name offered, kept in __uiSmokeDownloads as the
+ * browser's downloads are. A test sets window.__uiSmokeSaveDialog to 'open' (not answered yet) or 'cancel'.
+ */
+const UI_SMOKE_SAVES = `
+function uiSmokeSaveFile(message) {
+    const answer = window.__uiSmokeSaveDialog;
+    if (answer === 'open') return;
+    if (answer !== 'cancel' && message.type === 'save-file') (window.__uiSmokeDownloads ??= []).push({ download: message.name,
+        href: message.base64 !== undefined ? 'data:image/png;base64,' + message.base64 : 'data:text/csv;charset=utf-8,' + encodeURIComponent(message.text) });
+    window.setTimeout(function() { window.postMessage({ type: 'save-file-result', requestId: message.requestId, saved: answer === 'cancel' ? null : message.name || message.folder }, '*'); }, 0);
+}`;
+
 /** The figure service's stand-in for a page of either stub: see the comment it starts with. */
 const UI_SMOKE_FIGURES = `
 // The figure service (python-backend/figures/) for the pictures a test answers with: the real service run by the test
@@ -120,11 +133,14 @@ window.addEventListener('message', function(event) {
     describe();
 }, true);
 ${UI_SMOKE_READS}
+${UI_SMOKE_SAVES}
 ${UI_SMOKE_FIGURES}
 window.acquireVsCodeApi = function() {
     return {
         postMessage(message) {
             window.__uiSmokePostedMessages.push(message);
+            // An exported file: VS Code's dialog, answered at once by the name offered (uiSmokeSaveFile).
+            if (message && (message.type === 'save-file' || message.type === 'save-report-folder')) { uiSmokeSaveFile(message); return; }
             const read = uiSmokeReadAnswer(message);
             if (read) { window.setTimeout(function() { window.postMessage(read, '*'); }, 0); return; }
             // The cursor spectrum's answers, as the backend gives them: a key a channel, its line kept for the figure stand-in.
@@ -177,6 +193,7 @@ window.__AWA_TEST_HOOKS__ = true;
 window.__uiSmokeStageData = {};
 window.__uiSmokeStageInput = {};
 ${UI_SMOKE_READS}
+${UI_SMOKE_SAVES}
 window.__uiSmokeHostMetrics = {
     requests: [],
     responses: [],
@@ -263,6 +280,8 @@ window.acquireVsCodeApi = function() {
     return {
         postMessage(message) {
             window.__uiSmokePostedMessages.push(message);
+            // An exported file: VS Code's dialog, answered at once by the name offered (uiSmokeSaveFile).
+            if (message && (message.type === 'save-file' || message.type === 'save-report-folder')) { uiSmokeSaveFile(message); return; }
             const read = uiSmokeReadAnswer(message);
             if (read) { window.setTimeout(function() { window.postMessage(read, '*'); }, ${responseDelayMs}); return; }
             // A row's kept answers on the Figure path, after the host's delay.
@@ -433,8 +452,10 @@ function buildCalibrationStateHtml(voltTrack = false): string {
     });
 }
 
-export function buildUiSmokeHtml(): string {
-    return finalizeUiSmokeHtml(buildResultsPreviewHtml());
+/** The results preview (two tracks); `language`: the panel's words in that language. */
+export function buildUiSmokeHtml(language = 'en'): string {
+    const html = buildResultsPreviewHtml();
+    return finalizeUiSmokeHtml(language === 'en' ? html : replaceAppStrings(html, language));
 }
 
 /**
@@ -458,18 +479,19 @@ export function buildUiSmokeLouderEndHtml(fromNorm: number, riseDb: number): str
  * real file of that sample rate and length, which a real backend answers for (realBackend.ts bridgeComparison).
  * `analysis`: the backend's analysis of that file (its `analyze` reply), whose version and STFT the track then carries.
  */
-export function buildUiSmokeRowFiguresHtml(filePath: string, of: { sampleRateHz: number; durationSeconds: number; autoStft?: boolean; analysis?: { sourceVersion?: unknown; stftSignature?: unknown } }): string {
+export function buildUiSmokeRowFiguresHtml(filePath: string, of: { sampleRateHz: number; durationSeconds: number; autoStft?: boolean; analysis?: { sourceVersion?: unknown; stftSignature?: unknown }; /** The address the page plays the recording from (its track's sound element); left out, the preview's own. */ audioSource?: string; /** More recordings, a row each under the first. */ more?: ReadonlyArray<{ filePath: string; sampleRateHz: number; durationSeconds: number; audioSource?: string }> }): string {
     const html = finalizeUiSmokeHtml(replaceAppState(buildResultsPreviewHtml(), (state) => {
         const first = state.results[0];
         first.filePath = filePath;
         first.fileName = filePath.split('/').pop() ?? filePath;
         first['sampleRateHz'] = of.sampleRateHz;
         first['durationSeconds'] = of.durationSeconds;
+        if (of.audioSource !== undefined) first['audioSource'] = of.audioSource;
         // What the backend's own analysis of the file names it by, as a host hands it on: the file's version and the
         // STFT of the analysis. The page takes a row's answer only when it is of these (lazyResponses.ts isOfShownVersion).
         if (of.analysis?.sourceVersion !== undefined) first['sourceVersion'] = of.analysis.sourceVersion;
         if (of.analysis?.stftSignature !== undefined) first['stftSignature'] = of.analysis.stftSignature;
-        state.results = [first];
+        state.results = [first, ...(of.more ?? []).map(other => ({ ...(JSON.parse(JSON.stringify(first)) as PreviewResult), ...other, fileName: other.filePath.split('/').pop() ?? other.filePath }))];
         if (of.autoStft) (state['spectrogramSettings'] as { auto: boolean }).auto = true;
     }));
     const hooks = 'window.__AWA_TEST_HOOKS__ = true;';

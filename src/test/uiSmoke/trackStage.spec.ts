@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
+import { showView } from './viewSwitch';
 
 
 /** A `#rrggbb` colour as the browser computes it. */
@@ -45,7 +46,7 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
     }] } })), first!);
     await expect(page.locator('.track-row')).toHaveCount(1);
     // Steps: the step bar over the tracks, opened the first time on the chain's end.
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     const bar = page.locator('.track-stage-bar');
     const stage = page.locator('.track-stage');
     await expect(bar).toBeVisible();
@@ -89,7 +90,7 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
     });
     // The spectrum overlay and its Δ are one Figure on the new path (screens/compareOverlay.ts).
     const figure = page.locator('[data-stage-figure] canvas[data-figure]');
-    type Seen = { waiting: boolean; headline: string; lanes: Array<{ id: string; range: { x: [number, number] } | null }> };
+    type Seen = { waiting: boolean; pictureId: string | null; headline: string; lanes: Array<{ id: string; range: { x: [number, number] } | null }> };
     const seen = (): Promise<Seen> => figure.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
     await expect.poll(async () => (await figure.count()) === 1).toBe(true);
     await settled(page);
@@ -131,9 +132,14 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
     await answer(page, { frame: 'ChannelFrame', kind: 'line', x: 'time', xScale: 'linear', quantity: 'level', xs: [0.5, 1, 1.5], values: [-20, -21, -22],
         waveform: { min: [-0.3, -0.2], max: [0.3, 0.2], minT: [0.2, 1.2], maxT: [0.3, 1.3], absolutePeak: 0.3, unit: 'FS', ref: 1 } });
     await expect(bar).toHaveAttribute('data-stage', 'node-0');
+    // Some of its recordings are not in: the picture of the step before stays, said to be, and nothing is read of it.
+    await expect.poll(async () => { if ((await stage.getAttribute('data-pending')) === '') return 'all in'; return (await seen()).pictureId; }, { message: 'Rule: a picture of other conditions is not read (design-spec D19). Fix: figure.ts hold()' }).toBeNull();
+    await expect(page.locator('[data-stage-figure] canvas[data-figure]')).toHaveAttribute('data-figure-late', /^Conditions before · analysing \d+ of \d+ recordings$/);
+    await expect.poll(async () => { if ((await stage.getAttribute('data-pending')) !== '') await answer(page, { frame: 'ChannelFrame', kind: 'line', x: 'time', xScale: 'linear', quantity: 'level', xs: [0.5, 1, 1.5], values: [-20, -21, -22],
+        waveform: { min: [-0.3, -0.2], max: [0.3, 0.2], minT: [0.2, 1.2], maxT: [0.3, 1.3], absolutePeak: 0.3, unit: 'FS', ref: 1 } }); return stage.getAttribute('data-pending'); }).toBe('');
     await expect(bar).toHaveAttribute('data-drawn', '1');
     // Back to the waveform: the lanes and the ruler are as before.
-    await page.locator('[data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(stage).toBeHidden();
     await expect(page.locator('#track-row-figure-0')).toBeVisible();
     await expect(page.locator('#ruler-row')).toBeVisible();
@@ -155,7 +161,7 @@ test('a two-channel recording is one lane in the steps view: its second channel 
     // The track view: a lane per channel, each named.
     await expect(lane(1)).toBeVisible();
     await expect(page.locator('.track-row .track-channel-lane-header').first()).toBeVisible();
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     // Side by side, the step's picture is a lane a recording of the comparison's Figure, not the tracks' rows.
     await answer(page, { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] });
@@ -168,7 +174,7 @@ test('a two-channel recording is one lane in the steps view: its second channel 
     await expect.poll(async () => { const now = await drawn(); return !now.waiting && now.lanes.map(item => `${item.id.split('-')[0]}:${item.lines.length}`).join(); }).toBe('own:1');
     await expect(lane(1)).toBeHidden();
     await expect(page.locator('.track-row .track-channel-lane-header').first()).toBeHidden();
-    await page.locator('[data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(lane(1)).toBeVisible();
 });
 
@@ -224,7 +230,7 @@ for (const [source, tableInput, stepInput, standalone, axis, badge, other] of [
         }] } })), { filePath: first, fullScale });
         await expect(page.locator('.track-row')).toHaveCount(1);
         await expect(page.locator('.track-row .calibration-badge')).toHaveText(badge);
-        await page.locator('[data-action="content-stage"]').click();
+        await showView(page, 'compare');
         await page.locator('.track-stage-bar [data-step-hold="node-2"]').click();
         await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
         await page.evaluate(() => { (window as unknown as { __drawnTexts: string[] }).__drawnTexts.length = 0; });
@@ -274,7 +280,7 @@ test('a step that cannot run on these recordings says why: ＋ greys a 48 kHz-on
         filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     }] } })), first!);
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     const bar = page.locator('.track-stage-bar');
     // ＋ after the average spectrum: noct_synthesis runs on 48 kHz recordings only, and these are 16 kHz.
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
@@ -321,7 +327,7 @@ test('a two-input recipe file opened from the step bar\'s recipe menu becomes th
     }] } })), first!);
     await expect(page.locator('.track-row')).toHaveCount(1);
     // A recipe file opens from the step bar's recipe menu, its last item beside the presets (#1050).
-    await page.locator('#toolbar [data-action="content-stage"]').click();
+    await showView(page, 'compare');
     const open = async (name: string, text: string) => {
         await page.locator('.track-stage-bar [data-action="step-preset-open"]').click();
         const chooser = page.waitForEvent('filechooser');

@@ -73,6 +73,8 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
     // The check→install→warmup run for `preparedCommand`; resolves to whether its dependencies are importable.
     let preparationTask: Promise<boolean> = Promise.resolve(true);
     let preparationGeneration = 0;
+    // A page opened before the packages were installed shows nothing: it is opened again the first time Python is ready.
+    let readyOnce = false, openedWithoutPython = false;
 
     const runPythonPreparation = async (pythonCommand: string, generation: number): Promise<boolean> => {
         const isCurrent = (): boolean => generation === preparationGeneration;
@@ -93,6 +95,9 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
             if (isCurrent()) {
                 preparation = 'ready';
                 pythonEnvironment.setStatusBarNormal(pythonStatusBarItem, pythonEnvironment.interpreterLabel());
+                const again = !readyOnce && openedWithoutPython;
+                readyOnce = true;
+                if (again) { void panelController.openAgain().catch(error => { logChannel.error(`Opening again failed: ${String(error)}`); }); }
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -169,7 +174,10 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         logChannel,
         pythonEnvironment,
         vscode.window.tabGroups.onDidChangeTabs(updateStatusBarVisibility),
-        pythonEnvironment.onDidChangePythonEnvironmentState(updateStatusBarVisibility),
+        pythonEnvironment.onDidChangePythonEnvironmentState(state => {
+            if (state.status === 'warning') { openedWithoutPython = true; }
+            updateStatusBarVisibility();
+        }),
         pythonEnvironment.onDidReselectPythonCommand(() => {
             backend.dispose();
             void warmPythonBackend(pythonEnvironment.getPythonCommand());

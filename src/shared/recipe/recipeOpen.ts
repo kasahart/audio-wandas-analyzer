@@ -5,14 +5,18 @@
  * recordings. Anything else with more than one input, or that is not one chain, cannot open and says why.
  */
 import { isRecipeDocument, type RecipeDocument } from './recipeSelection';
-import { isRecipeChain, recipeChain, recipeNodes, SLOT_REFERABLE, TIME_SLICE, withSlotReference, type RecipeNode } from './recipeSteps';
+import { bypassedSteps, decodeParam, isRecipeChain, recipeChain, recipeNodes, SLOT_REFERABLE, TIME_SLICE, withBypass, withSlotReference, type RecipeNode } from './recipeSteps';
 
 const GET_CHANNEL = 'wandas.frame.get_channel';
 const CONCAT = 'wandas.channel.concat_frame';
 const RESAMPLING = 'wandas.audio.resampling';
 const SELECT_PAIR = 'wandas.frame.select_pair';
 
-export type OpenedRecipe = { recipe: RecipeDocument } | { reason: 'not-recipe' | 'not-chain' | 'inputs' | 'pair' };
+/** A time range as a Recipe writes it, in seconds; null: from the start, or to the end. */
+export interface RecipeRange { start: number | null; end: number | null }
+
+/** `range`: what the file's time slice cuts out, which the app's one region takes (null: it cuts nothing out). */
+export type OpenedRecipe = { recipe: RecipeDocument; range: RecipeRange | null } | { reason: 'not-recipe' | 'not-chain' | 'inputs' | 'pair' | 'regions' };
 
 export function openedRecipe(value: unknown): OpenedRecipe {
     if (!isRecipeDocument(value) || !isRecipeChain(value)) return { reason: 'not-recipe' };
@@ -25,7 +29,36 @@ export function openedRecipe(value: unknown): OpenedRecipe {
     const one = chain.length === recipeNodes(recipe).length && chain.length > 0
         && chain[0].inputs.length === 1 && chain[0].inputs[0] === recipe.inputs[0].id
         && chain.every((node, index) => index === 0 || (node.inputs.length === 1 && node.inputs[0] === chain[index - 1].id));
-    return one ? { recipe } : { reason: 'not-chain' };
+    if (!one) return { reason: 'not-chain' };
+    // The app has one region, so a chain is cut in one place.
+    if (chain.filter(node => node.operation === TIME_SLICE).length > 1) return { reason: 'regions' };
+    return regionTaken(recipe);
+}
+
+/**
+ * The chain with its time slice on the whole recording, and the range the slice had: the region is the app's, not the
+ * chain's, so a range left in the chain would come back in an exported Recipe after the region was taken away. A slice
+ * set aside (bypassed) cuts nothing out, and is put back in place for the region.
+ */
+function regionTaken(recipe: RecipeDocument): OpenedRecipe {
+    const slice = recipeNodes(recipe).find(node => node.operation === TIME_SLICE);
+    if (!slice) return { recipe, range: null };
+    const at = (name: string): number | null => seconds(slice.params.entries.find(([key]) => key === name)?.[1]);
+    const start = at('start'), end = at('end');
+    const bypassed = bypassedSteps(recipe).includes(slice.id);
+    if (!start && end === null) return { recipe: bypassed ? withBypass(recipe, slice.id, false) : recipe, range: null };
+    const params: RecipeNode['params'] = { $type: 'map', entries: [['end', null], ['start', 0.0]] };
+    const whole = { ...recipe, nodes: recipeNodes(recipe).map(node => (node.id === slice.id ? { ...node, params } : node)) };
+    return { recipe: bypassed ? withBypass(whole, slice.id, false) : whole, range: bypassed || (end !== null && end <= (start ?? 0)) ? null : { start, end } };
+}
+
+const UNIT_SECONDS: Readonly<Record<string, number>> = { h: 3600, min: 60, s: 1, ms: 0.001 };
+/** A time of wandas' trim in seconds: a number, or text with units ("1min30s"); null for none, or one that is not a time. */
+function seconds(written: unknown): number | null {
+    const value = decodeParam(written ?? null);
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value !== 'string' || !/^\s*(?:\d+(?:\.\d+)?\s*(?:h|min|ms|s)\s*)+$/u.test(value)) return null;
+    return [...value.matchAll(/(\d+(?:\.\d+)?)\s*(h|min|ms|s)/gu)].reduce((sum, [, number, unit]) => sum + Number(number) * UNIT_SECONDS[unit], 0);
 }
 
 /** Whether following first inputs from some node comes back to it (a malformed file; a chain walk would not end). */

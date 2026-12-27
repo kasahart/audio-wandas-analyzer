@@ -104,6 +104,33 @@ test('the count is asked again only when the tiles may be others, once for sever
     assert.deepEqual(l.posted.slice(started).map(message => message.op), ['stop'], `${FIX}: pictures of the old settings are not made on`);
 });
 
+test('the pictures of the tiles on screen, made as they are shown, are in the count: it is asked again once they have come', async () => {
+    const hint = `Rule: the line says how many tiles have a picture now, also when the count was asked before the screen's pictures were made. ${FIX} picturesCame()`;
+    const l = line();
+    await l.opened();
+    await l.answer(plan({ kept: 0, todo: 5 }));
+    assert.equal(l.making.inspect().state, 'Pictures made: 0 of 5 · 5 to make', FIX);
+    l.making.picturesCame();
+    l.making.picturesCame();
+    const before = l.posted.length;
+    l.tick();
+    assert.deepEqual(l.posted.slice(before).map(message => message.op), ['plan'], hint);
+    // Pictures that come while the count is on its way may not be in it.
+    l.making.picturesCame();
+    await l.answer(plan({ kept: 4, todo: 1 }));
+    l.tick();
+    assert.equal(l.posted.length, before + 2, hint);
+    await l.answer(plan({ kept: 5, todo: 0 }));
+    assert.deepEqual(l.making.inspect(), { shown: true, state: 'Every tile\'s picture is made (5)', canMake: false, making: false }, hint);
+
+    // Every tile has its picture: one shown again after a scroll is no reason to count a whole folder.
+    l.making.picturesCame();
+    assert.equal(l.timers.size, 0, FIX);
+    l.making.close();
+    l.making.picturesCame();
+    assert.equal(l.timers.size, 0, `${FIX}: closed, nothing is counted`);
+});
+
 test('a count that fails says why and offers nothing to make', async () => {
     const l = line();
     await l.opened();

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
+import { useLightLevelColors } from '../webview/shell/levelColours';
 import { composeTrackCanvases, fittedText, rowSays, rowSaysPlaced, triggerAnchorDownload, visibleExportCanvases } from '../webview/runtime/exportDownloads';
+import { HostMessenger } from '../webview/runtime/hostMessaging';
+import type { RuntimeWindow } from '../webview/runtime/types';
 
 test('triggerAnchorDownload clicks a temporary anchor and removes it', () => {
     const dom = new JSDOM('<body></body>');
@@ -13,6 +16,35 @@ test('triggerAnchorDownload clicks a temporary anchor and removes it', () => {
     triggerAnchorDownload(document, 'data:text/csv,a', 'spectrum-export.csv');
     assert.deepEqual(clicked, [{ href: 'data:text/csv,a', download: 'spectrum-export.csv' }]);
     assert.equal(document.querySelectorAll('a').length, 0);
+});
+
+test('an exported file goes to the browser as a download at once; in VS Code it is asked to be saved, and is saved only when the host says so', async () => {
+    const dom = new JSDOM('<body></body>');
+    const clicked: Array<{ href: string; download: string }> = [];
+    dom.window.HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) { clicked.push({ href: this.href, download: this.download }); };
+    const page = dom.window as unknown as RuntimeWindow;
+    const image = { name: 'a.png', dataUrl: 'data:image/png;base64,AQID' }, table = { name: 'a.csv', csv: 'x\r\n' };
+    const state = { getState: () => undefined, setState: () => undefined };
+    const texts: string[][] = [], posted: Array<Record<string, unknown>> = [];
+    const browser = new HostMessenger({ ...state, postMessage: message => { posted.push(message as Record<string, unknown>); }, downloadFile: (...file) => { texts.push(file); } }, page);
+    assert.deepEqual([await browser.saveFile(dom.window.document, image), await browser.saveFile(dom.window.document, table)], ['a.png', 'a.csv']);
+    assert.deepEqual([clicked, texts, posted], [[{ href: image.dataUrl, download: 'a.png' }], [['x\r\n', 'a.csv', 'text/csv;charset=utf-8']], []]);
+
+    let tell: (message: unknown) => void = () => undefined;
+    const desktop = new HostMessenger({ ...state, postMessage: message => { posted.push(message as Record<string, unknown>); }, onMessage: listener => { tell = listener; return () => undefined; } }, page);
+    const said: unknown[] = [];
+    const saves = [image, table, image].map(file => desktop.saveFile(dom.window.document, file).then(name => said.push(name), (error: Error) => said.push(error.message)));
+    assert.deepEqual(posted.map(({ type, name, base64, text }) => [type, name, base64, text]), [['save-file', 'a.png', 'AQID', undefined], ['save-file', 'a.csv', undefined, 'x\r\n'], ['save-file', 'a.png', 'AQID', undefined]]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(said, [], 'nothing is saved before the host says so');
+    const results = [{ saved: 'mine.png' }, { saved: null }, { error: 'disk full' }];
+    for (const [at, result] of results.entries()) tell({ type: 'save-file-result', requestId: posted[at]['requestId'], ...result });
+    await Promise.all(saves);
+    assert.deepEqual(said, ['mine.png', null, 'disk full']);
+    assert.equal(clicked.length, 1, 'VS Code gets no download of a data: address');
+    // Named after a file whose name a disk elsewhere refuses: asked under a name that the host takes.
+    void desktop.saveFile(dom.window.document, { name: 'run:01-notes.csv', csv: 'x' });
+    assert.equal(posted.at(-1)?.name, 'run_01-notes.csv', 'Rule: every file asked to be saved is answered. Fix: saveFile in src/webview/runtime/hostMessaging.ts');
 });
 
 test('visibleExportCanvases skips a row\'s layer of lines (laid over its Figure by the composer) and hidden canvases', () => {
@@ -80,6 +112,17 @@ test('composeTrackCanvases writes a named row\'s recording and channel on a line
     assert.equal(offscreen.width, 600);
     assert.deepEqual(draws, [['ruler', 100, 0], ['a', 0, 116], ['b', 0, 272]]);
     assert.deepEqual(texts, [['run1.wav · ch1', 16, 98], ['run2.wav', 16, 254]]);
+});
+
+test('the rows\' image stands on the ground of the theme its canvases were drawn in, so their axis words are read on it (R5)', () => {
+    const grounds: string[] = [], names: string[] = [];
+    const context = { fillStyle: '', font: '', textBaseline: '', fillRect() { grounds.push(this.fillStyle); }, fillText() { names.push(this.fillStyle); }, drawImage: () => undefined };
+    const fakeDocument = { createElement: () => ({ width: 0, height: 0, getContext: () => context }) } as unknown as Document;
+    const canvases = [{ id: 'a', width: 600, height: 120, clientWidth: 300, getBoundingClientRect: () => ({ left: 0 }) }] as unknown as HTMLCanvasElement[];
+    try {
+        for (const light of [false, true]) { useLightLevelColors(light); composeTrackCanvases(fakeDocument, canvases, () => 'run1.wav'); }
+    } finally { useLightLevelColors(false); }
+    assert.deepEqual([grounds, names], [['#1e1e1e', '#f5f5f5'], ['#cccccc', '#1e1e1e']], 'Rule: docs/display-rules.md R5. Fix: exportDownloads.ts exportGround, exportName');
 });
 
 test('composeTrackCanvases reports failure when no 2D context is available', () => {

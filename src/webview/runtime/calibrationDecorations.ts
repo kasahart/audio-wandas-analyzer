@@ -98,9 +98,9 @@ export function clipBadgeHtml(channels: Channel[], strings: ClipBadgeStrings): s
 }
 
 const CALIBRATION_STYLES = [
-    '.calibration-badge{display:inline-block;border:1px solid var(--line);border-radius:2px;padding:0 3px;margin-left:3px;font-size:8px;font-weight:700;color:var(--accent);white-space:nowrap}',
+    '.calibration-badge{display:inline-block;border:1px solid var(--line);border-radius:2px;padding:0 3px;margin-left:3px;font-size:12px;font-weight:700;color:var(--accent-text);white-space:nowrap}',
     '.calibration-badge.is-source-changed{border-style:dashed}',
-    '.calibration-overlay-warning{position:absolute;inset:6px 10px;z-index:4;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;background:var(--track-bg);color:var(--muted);font-size:11px;border:1px dashed var(--line);border-radius:4px}',
+    '.calibration-overlay-warning{position:absolute;inset:6px 10px;z-index:4;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;background:var(--track-bg);color:var(--muted);font-size:12px;border:1px dashed var(--line);border-radius:4px}',
 ].join('');
 
 export function ensureCalibrationStyles(document: Document): void {

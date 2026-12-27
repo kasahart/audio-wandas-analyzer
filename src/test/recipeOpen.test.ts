@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { openedRecipe } from '../shared/recipe/recipeOpen';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { recipeChain, recipeNodes, slotReferenced } from '../shared/recipe/recipeSteps';
+import { BYPASS_KEY, bypassedSteps, recipeChain, recipeNodes, slotReferenced, TIME_SLICE } from '../shared/recipe/recipeSteps';
 
 const bundled = (name: string) => JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', name), 'utf8')) as RecipeDocument;
 const opened = (value: unknown): RecipeDocument => {
@@ -80,4 +80,39 @@ test('what cannot be one chain on each recording says why', () => {
     const entry = bundled('entry-scan.recipe.json');
     const extra = { id: 'node-x', operation: 'wandas.audio.welch', version: 1, inputs: ['input-0'], params: { $type: 'map', entries: [] } };
     assert.deepEqual(openedRecipe({ ...entry, nodes: [...recipeNodes(entry), extra] }), { reason: 'not-chain' });
+});
+
+test('the range the time slice cuts out is given for the app\'s one region, and does not stay in the chain', () => {
+    const entry = bundled('entry-scan.recipe.json');
+    const cut = (entries: Array<[string, unknown]>, more: object = {}) => openedRecipe({ ...entry, ...more, nodes: recipeNodes(entry).map(node => (node.operation === TIME_SLICE ? { ...node, params: { $type: 'map', entries } } : node)) });
+    const slice = recipeNodes(entry).find(node => node.operation === TIME_SLICE)!;
+    const python = { $type: 'number', kind: 'python-float', data: '3ff8000000000000' };
+    for (const [entries, range] of [
+        [[['end', 1.6], ['start', 1.2]], { start: 1.2, end: 1.6 }],
+        [[['end', python], ['reference', 'source'], ['start', 0.5]], { start: 0.5, end: 1.5 }],
+        [[['end', '1min30s'], ['start', '500ms']], { start: 0.5, end: 90 }],
+        [[['end', null], ['start', 1]], { start: 1, end: null }],
+        [[['end', 2]], { start: null, end: 2 }],
+        // Nothing cut out, or nothing left.
+        [[['end', null], ['start', 0]], null],
+        [[['end', 1], ['start', 1]], null],
+    ] as Array<[Array<[string, unknown]>, unknown]>) {
+        const result = cut(entries);
+        assert.ok('recipe' in result);
+        assert.deepEqual(result.range, range, JSON.stringify(entries));
+        assert.deepEqual(result.recipe, entry, 'the chain is as with a slice on the whole recording');
+    }
+    // Set aside in the file: it cuts nothing out, and is in place for the region.
+    const aside = cut([['end', 1.6], ['start', 1.2]], { [BYPASS_KEY]: [slice.id] });
+    assert.ok('recipe' in aside);
+    assert.equal(aside.range, null);
+    assert.deepEqual(bypassedSteps(aside.recipe), []);
+});
+
+test('a chain cut in two places does not open: the app has one region', () => {
+    const entry = bundled('entry-scan.recipe.json');
+    const nodes = recipeNodes(entry), slice = nodes.find(node => node.operation === TIME_SLICE)!;
+    const second = { ...slice, id: 'node-9', inputs: [slice.id] };
+    const twice = nodes.flatMap(node => (node === slice ? [slice, second] : [{ ...node, inputs: node.inputs.map(id => (id === slice.id ? second.id : id)) }]));
+    assert.deepEqual(openedRecipe({ ...entry, nodes: twice }), { reason: 'regions' });
 });

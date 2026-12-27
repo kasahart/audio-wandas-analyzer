@@ -3,19 +3,24 @@ import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 
 export interface ToolbarSpec {
-    contentType: 'waveform' | 'stage';
     linkScales?: boolean;
     /** How every figure draws a frequency axis: the button names the one shown. */
     frequencyScale?: 'log' | 'linear';
 }
 
-/** Controls marked tb-track-only act on the track lanes (time zoom, the lanes' exports) and hide in the steps view. */
+/** At this width (of the toolbar) and wider its conditions and readouts are one line; narrower, two at most; in a narrow side panel, three. */
+export const TOOLBAR_ONE_LINE_FROM_PX = 900, TOOLBAR_TWO_LINES_FROM_PX = 420;
+export const toolbarLines = (width: number): 1 | 2 | 3 => (width >= TOOLBAR_ONE_LINE_FROM_PX ? 1 : width >= TOOLBAR_TWO_LINES_FROM_PX ? 2 : 3);
+
+/**
+ * The Tracks' and Compare's row of conditions (conditionRow.ts), with the readouts of the track lanes at its end:
+ * each condition names the arrangements it applies to (`data-for`: tracks, compare) and how much it is needed where
+ * the row is narrow (`data-keep`); the rest is in the one "…" menu: the zoom to the frame, every export, and the
+ * conditions the row has no room for. In Compare the row lies in the comparison's own line (its layout, its Δ, its
+ * readout), so the two are one line. Menu items marked tb-track-only act on the track lanes and hide in Compare.
+ * The row has no switch of arrangement: the bottom ruler goes between them.
+ */
 export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
-    function toolbarMenu(label: string, hint: string, content: string, classes: string, id: string) {
-        // The spoken name starts with the words shown (WCAG 2.5.3 Label in Name), unless the hint already says them.
-        const name = !/[\p{L}\p{N}]/u.test(label) || hint.includes(label) ? hint : label + ': ' + hint; // a symbol (⋯) is not read out
-        return '<details class="tb-menu' + classes + '" id="' + id + '"><summary class="tb-btn"' + hintAttr(hint) + ' aria-label="' + escapeHtml(name) + '">' + escapeHtml(label) + '</summary><div class="tb-menu-popover">' + content + '</div></details>';
-    }
     // Every export of the panel is here: the lanes', the comparison's (steps view), the Recipe's and the table's.
     const exportMenu = '<button class="tb-btn tb-track-only" data-action="export-png"' + hintAttr(strings.btnExportPngTitle) + '>' + escapeHtml(strings.btnExportPng) + '</button>'
         + '<button class="tb-btn tb-track-only" data-action="export-csv"' + hintAttr(strings.btnExportCsvTitle) + '>' + escapeHtml(strings.btnExportCsv) + '</button>'
@@ -35,42 +40,37 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '<div class="tb-menu-sep tb-entry-only"></div>'
         + '<button class="tb-btn tb-entry-only" data-action="entry-export-csv"' + hintAttr(strings.dsExportTable) + '>' + escapeHtml(strings.dsExportTable) + '</button>'
         + '<button class="tb-btn tb-entry-only" data-action="entry-export-notes"' + hintAttr(strings.hintExportNotes) + '>' + escapeHtml(strings.dsExportNotes) + '</button>';
-    const moreMenu = '<button class="tb-btn" id="btn-zoom-to-selection" data-action="zoom-to-selection"' + hintAttr(strings.btnZoomToSelectionTitle) + ' disabled>' + escapeHtml(strings.btnZoomToSelection) + '</button>'
-        + '<button class="tb-btn" data-action="toggle-follow-cursor"' + hintAttr(strings.btnFollowCursorTitle) + '>' + escapeHtml(strings.btnFollowCursor) + '</button>';
-    return '<span class="tb-label">' + escapeHtml(strings.toolbarTrackLabel) + '</span>'
-        + '<button class="tb-btn' + (spec.contentType === 'waveform' ? ' is-active' : '') + '" data-action="content-waveform"' + hintAttr(strings.hintContentWaveform) + '>' + escapeHtml(strings.btnWaveform) + '</button>'
-        + '<button class="tb-btn' + (spec.contentType === 'stage' ? ' is-active' : '') + '" data-action="content-stage"' + hintAttr(strings.hintContentStage) + '>' + escapeHtml(strings.btnStage) + '</button>'
-        + '<div class="tb-sep tb-track-only"></div>'
-        + '<span class="tb-label tb-track-only">' + escapeHtml(strings.toolbarZoomLabel) + '</span>'
-        + '<button class="tb-btn tb-track-only" data-action="zoom-out"' + hintAttr(strings.hintZoomOut) + ' aria-label="' + escapeHtml(strings.ariaZoomOut) + '">－</button>'
-        + '<button class="tb-btn tb-track-only" data-action="zoom-in"' + hintAttr(strings.hintZoomIn) + ' aria-label="' + escapeHtml(strings.ariaZoomIn) + '">＋</button>'
-        + '<button class="tb-btn tb-track-only" data-action="zoom-reset"' + hintAttr(strings.hintZoomReset) + ' aria-label="' + escapeHtml(strings.ariaZoomReset) + '">' + escapeHtml(strings.btnZoomReset) + '</button>'
-        // The other zoom tools beside the zoom they belong to (#14 of the 2026-12-09 control-mapping review).
-        + toolbarMenu('⋯', strings.toolbarMore, moreMenu, ' tb-track-only', 'tb-more-menu')
-        + '<button class="tb-btn tb-track-only' + (spec.linkScales ? ' is-active' : '') + '" data-action="link-scales"' + hintAttr(strings.hintLinkScales) + ' aria-pressed="' + String(!!spec.linkScales) + '">' + escapeHtml(strings.btnLinkScales) + '</button>'
-        // One setting for every figure's frequency axis (Tracks, the cursor spectrum, Compare): shown on both screens.
-        + '<button class="tb-btn" data-action="frequency-scale" data-frequency-scale="' + (spec.frequencyScale ?? 'linear') + '"' + hintAttr(strings.hintFrequencyScale) + '>' + escapeHtml(spec.frequencyScale === 'log' ? strings.btnFrequencyLog : strings.btnFrequencyLinear) + '</button>'
-        // The frequency analysis settings (the spectrograms' and the cursor spectrum's), beside the figures' other
-        // display settings: not inside the Tracks | Compare switch, where it read as a setting of the view (#990).
-        + '<button class="tb-btn" data-action="spectrogram-settings" data-hint="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '" aria-label="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '"' + (spec.contentType === 'stage' ? ' style="display:none"' : '') + '>⚙</button>'
-        + '<div class="tb-sep"></div>'
-        + toolbarMenu(strings.toolbarExportLabel, strings.hintMenuExport, exportMenu, '', 'tb-export-menu')
-        + '<div class="tb-sep tb-track-only"></div>'
-        // Arms a plain drag to pick what ▶ plays: a box on a spectrogram (the loop and the band), a drag on the spectrum.
-        + '<button class="tb-btn tb-track-only" data-action="listen-pick"' + hintAttr(strings.hintListenPick) + ' aria-pressed="false">' + escapeHtml(strings.btnListenPick) + '</button>'
-        // What to do next, in full, while it is armed (shown by body.listen-picking): the footer cuts it and a move of the pointer replaces it.
-        + '<span id="listen-pick-tip" class="tb-track-only">' + escapeHtml(strings.listenPickTip) + '</span>'
-        + '<span class="tb-label tb-track-only" aria-hidden="true">' + escapeHtml(strings.toolbarCursorLabel) + '</span>'
-        + '<span id="cursor-display" class="tb-track-only" aria-label="' + escapeHtml(strings.toolbarCursorLabel) + '"' + hintAttr(strings.cursorDisplayHint) + '>—</span>'
-        // The playing position and the loop, in a room kept whether they show or not (#656): playback starting or a
-        // loop set never wraps the toolbar and moves the plots under it. The loop while playing is its 🔁 alone (its
-        // words are its name), so the room is the same in every language.
-        + '<span class="tb-play-status">'
-        + '<span id="playback-display"' + hintAttr(strings.playbackDisplayTitle) + '></span>'
-        + '<span id="loop-badge" role="img" aria-label="' + escapeHtml(strings.loopBadge) + '"' + hintAttr(strings.loopBadge) + ' style="display:none;">🔁</span>'
-        + '<span id="loop-time-display"' + hintAttr(strings.loopTimeDisplayTitle) + ' style="display:none;"></span>'
+    const group = (name: string, content: string, classes = ''): string => '<div class="tb-menu-group' + classes + '" role="group" aria-label="' + escapeHtml(name) + '"><span class="tb-menu-head">' + escapeHtml(name) + '</span>' + content + '</div>';
+    // The zoom to the frame also stands beside the frame, and is the L key.
+    const zoomGroup = '<button class="tb-btn" id="btn-zoom-to-selection" data-action="zoom-to-selection"' + hintAttr(strings.btnZoomToSelectionTitle) + ' disabled>' + escapeHtml(strings.btnZoomToSelection) + '</button>';
+    const cond = (name: string, stops: string, keep: number | null): string => ' data-cond="' + name + '" data-for="' + stops + '"' + (keep === null ? '' : ' data-keep="' + keep + '"');
+    return '<div class="tb-conds" data-cond-items role="group" aria-label="' + escapeHtml(strings.condsLabel) + '">'
+        + '<span class="tb-cond"' + cond('zoom', 'tracks', 80) + '>'
+        + '<span class="tb-label">' + escapeHtml(strings.toolbarZoomLabel) + '</span>'
+        + '<button class="tb-btn" data-action="zoom-out"' + hintAttr(strings.hintZoomOut) + ' aria-label="' + escapeHtml(strings.ariaZoomOut) + '">－</button>'
+        + '<button class="tb-btn" data-action="zoom-in"' + hintAttr(strings.hintZoomIn) + ' aria-label="' + escapeHtml(strings.ariaZoomIn) + '">＋</button>'
+        + '<button class="tb-btn" data-action="zoom-reset"' + hintAttr(strings.hintZoomReset) + ' aria-label="' + escapeHtml(strings.ariaZoomReset) + '">' + escapeHtml(strings.btnZoomReset) + '</button>'
+        // A plain drag on a row places what is listened to; this arms the next one to zoom into its box instead.
+        + '<button class="tb-btn" data-action="zoom-drag"' + hintAttr(strings.hintZoomDrag) + ' aria-pressed="false">' + escapeHtml(strings.btnZoomDrag) + '</button>'
+        + '</span>'
+        + '<button class="tb-btn tb-cond' + (spec.linkScales ? ' is-active' : '') + '"' + cond('link', 'tracks', 40) + ' data-action="link-scales"' + hintAttr(strings.hintLinkScales) + ' aria-pressed="' + String(!!spec.linkScales) + '">' + escapeHtml(strings.btnLinkScales) + '</button>'
+        // One setting for every figure's frequency axis (Tracks, the cursor spectrum, Compare): in both arrangements.
+        + '<button class="tb-btn tb-cond"' + cond('frequency', 'tracks compare', 60) + ' data-action="frequency-scale" data-frequency-scale="' + (spec.frequencyScale ?? 'linear') + '"' + hintAttr(strings.hintFrequencyScale) + '>' + escapeHtml(spec.frequencyScale === 'log' ? strings.btnFrequencyLog : strings.btnFrequencyLinear) + '</button>'
+        // The frequency analysis settings (the spectrograms' and the cursor spectrum's), beside the figures' other display settings (#990).
+        + '<button class="tb-btn tb-cond"' + cond('analysis', 'tracks', 50) + ' data-action="spectrogram-settings" data-hint="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '" aria-label="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '">⚙</button>'
+        + '<span class="tb-cond tb-cursor"' + cond('cursor', 'tracks', null) + '>'
+        + '<span class="tb-label" aria-hidden="true">' + escapeHtml(strings.toolbarCursorLabel) + '</span>'
+        + '<span id="cursor-display" aria-label="' + escapeHtml(strings.toolbarCursorLabel) + '"' + hintAttr(strings.cursorDisplayHint) + '>—</span>'
         + '</span>'
         // The readout of a hover on the track lanes (plotHover.ts, R7): never over a plot, and its room is kept while
-        // it is empty, so a hover never wraps the toolbar. Compare's plots have their own row's.
-        + '<span id="plot-readout" class="plot-readout tb-track-only" hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span>';
+        // it is empty, so a hover never moves the row. Compare's plots have their own row's.
+        + '<span id="plot-readout" class="plot-readout tb-cond"' + cond('readout', 'tracks', null) + ' hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span>'
+        + '</div>'
+        // What to do next, in full, while Zoom is armed (shown by body.zoom-dragging): the footer cuts it and a move of the pointer replaces it.
+        + '<span id="zoom-drag-tip">' + escapeHtml(strings.zoomDragTip) + '</span>'
+        + '<details class="tb-menu tb-more" id="tb-more-menu" data-cond-more><summary class="tb-btn"' + hintAttr(strings.toolbarMore) + ' aria-label="' + escapeHtml(strings.toolbarMore) + '">…</summary><div class="tb-menu-popover">'
+        + '<div class="tb-menu-over" data-cond-over></div>'
+        + group(strings.toolbarZoomLabel, zoomGroup, ' tb-track-only')
+        + group(strings.toolbarExportLabel, exportMenu, ' tb-menu-export')
+        + '</div></details>';
 }

@@ -19,8 +19,8 @@ import { frequencyText, levelText, signedText } from '../shell/numberText';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;
-/** A lane's height, and the least width the Figure is given. */
-const LANE_PX = 150, MIN_WIDTH = 320;
+/** The least width the Figure is given (CSS px), and the panel's padding under it (.entry-trend). */
+const MIN_WIDTH = 320, UNDER = 8;
 
 export interface TrendPanelDeps {
     document: Document;
@@ -32,6 +32,10 @@ export interface TrendPanelDeps {
     strings: UiStrings;
     figures: FigureAnswers;
     post(message: SummaryRequestMessage): void;
+    /** The view was opened or closed (its chip, or the switch at the top). */
+    openChanged?(open: boolean): void;
+    /** A recording was picked in the list of the farthest (its name in the folder, its channel from 0): it is the one picked on every arrangement. */
+    picked?(name: string, channel: number): void;
     /** The files, and their channels where not all, the folder table is narrowed to (its filters and exclusions), or null for all: the trend is of these. */
     narrowed?(): SummaryNarrowing[] | null;
 }
@@ -49,6 +53,8 @@ export interface TrendPanel {
     /** The folder table is narrowed to other files: an open view reads the trend of those (no recording is read). */
     narrowedChanged(): void;
     isOpen(): boolean;
+    /** Opens the view in the table's place, or closes it, as its chip does. */
+    setOpen(open: boolean): void;
     inspect(): { state: string; notes: string; empty: string; updating: boolean; bands: TrendBands; usual: string; far: string[][]; picked: string; diffTitle: string; marked: number | null; figure: FigureInspection | null; diff: FigureInspection | null };
     dispose(): void;
 }
@@ -71,7 +77,7 @@ export function planText(strings: UiStrings, plan: SummaryPlanResult): string {
     return `${said} · ${fillTemplate(strings.trendEstimate, { time: estimateText(strings, seconds) })}`;
 }
 
-/** What the trend leaves out or reads specially, a line each, and how the first names' times were read. */
+/** What the trend leaves out or reads specially, and on a line of its own how the first names' times were read. */
 export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent: number, narrowed: number | null = null): string {
     const single = trend.lines.filter(line => line.key === undefined).length;
     const counts: Array<[string, number]> = [
@@ -81,8 +87,8 @@ export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent
     // First, and at 0 too: what is drawn is not the whole folder.
     const only = narrowed === null ? [] : [fillTemplate(strings.trendNoteNarrowed, { n: narrowed })];
     const left = [...only, ...counts.filter(([, count]) => count > 0).map(([words, count]) => fillTemplate(words, { n: count }))].join(' · ');
-    const examples = trend.examples.map(example => fillTemplate(strings.trendExample, { name: example.path, time: example.time }));
-    return [left, ...examples].filter(Boolean).join('\n');
+    const examples = trend.examples.map(example => fillTemplate(strings.trendExample, { name: example.path, time: example.time })).join(' · ');
+    return [left, examples && fillTemplate(strings.trendExamples, { list: examples })].filter(Boolean).join('\n');
 }
 
 /** A distance from usual is of level differences (a recording's dB − the usual's dB): a ratio, no reference to name. */
@@ -112,7 +118,6 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         if (!found) throw new Error(`trend panel: ${selector} is not in the folder table's screen`);
         return found;
     };
-    const chip = part<HTMLButtonElement>('[data-action="entry-trend"]');
     const box = part('[data-trend]');
     const state = part('[data-trend-state]');
     const notes = part('[data-trend-notes]');
@@ -276,16 +281,18 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         stop.hidden = !updating || starting;
     };
     const width = (): number => Math.max(MIN_WIDTH, host.clientWidth || box.clientWidth || MIN_WIDTH);
+    /** From the Figure's top to the panel's bottom: where its lanes and their dates stand in sight without scrolling (0: not laid out). */
+    const room = (): number => (box.clientHeight ? Math.max(1, box.clientHeight - UNDER - (host.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop)) : 0);
     const draw = (lines: readonly TrendLine[], images: readonly TrendImage[]): void => {
         last = { lines, images };
         showSpread(images);
-        figure.show(lines, images, width(), LANE_PX, bands);
+        figure.show(lines, images, width(), room(), bands);
         // The Figure's place was hidden until now: the width was the box's, its padding included. Shown, it has its own.
-        figure.widen(width());
+        figure.fit(width(), room());
         showPicked();
     };
-    // The box is as wide as the screen lets it be whatever is in it: its width is the room the Figure has.
-    const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => { if (open) { figure.widen(width()); diff.widen(width()); } }) : null;
+    // The box is as wide and as high as the screen lets it be whatever is in it: that is the room the Figure has.
+    const observer = deps.ResizeObserver ? new deps.ResizeObserver(() => { if (open) { figure.fit(width(), room()); diff.widen(width()); } }) : null;
     observer?.observe(box);
     const fail = (error: unknown): void => {
         say(error instanceof Error ? error.message : String(error));
@@ -354,8 +361,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     };
 
     const setOpen = (next: boolean): void => {
-        open = next;
-        chip.setAttribute('aria-pressed', String(open));
+        if (next !== open) { open = next; deps.openChanged?.(open); }
         screen.classList.toggle('is-trend', open);
         box.hidden = !open;
         if (!open) {
@@ -382,8 +388,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
 
     const onClick = (event: Event): void => {
         const action = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]')?.getAttribute('data-action');
-        if (action === 'entry-trend') setOpen(!open);
-        else if ((action === 'trend-bands-level' || action === 'trend-bands-spread') && open) {
+        if ((action === 'trend-bands-level' || action === 'trend-bands-spread') && open) {
             bands = action === 'trend-bands-spread' ? 'spread' : 'level';
             if (last) draw(last.lines, last.images);
         }
@@ -404,6 +409,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         if (!item) return;
         const same = picked?.channel === item.image.channel && picked.path === item.far.path;
         picked = same ? null : { channel: item.image.channel, path: item.far.path };
+        if (picked) deps.picked?.(picked.path, picked.channel);
         showPicked();
         // Zoomed in elsewhere, its line would be out of sight: the zoom moves to it.
         if (marked !== null) figure.bring(marked);
@@ -447,6 +453,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             diff.repaint();
         },
         isOpen: () => open,
+        setOpen: next => { if (next !== open) setOpen(next); },
         inspect: () => ({
             state: state.textContent ?? '', notes: notes.textContent ?? '', empty: empty.hidden ? '' : empty.textContent ?? '', updating, bands, usual: usual.hidden ? '' : usual.textContent ?? '',
             far: farBox.hidden ? [] : [...farBox.querySelectorAll('tr[data-trend-far-row]')].map(row => [...row.children].map(cell => cell.textContent ?? '')),

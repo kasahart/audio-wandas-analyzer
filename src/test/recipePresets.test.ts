@@ -95,8 +95,8 @@ test('an edited preset reads "(edited)" after its name until it is that preset a
     const { bar, changes, button, choose } = mountBar('en');
     bar.set({ recipe: entry, sampleRate: 16000, channels: 1 });
     choose('octave');
-    const chip = bar.element.querySelector<HTMLElement>('.step-chip:not([data-step-input]) [data-action="step-bypass"]')!;
-    chip.click();
+    bar.element.querySelector<HTMLElement>('.step-chip:not([data-step-input]) [data-action="step-settings"]')!.click();
+    bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-bypass"]')!.click();
     assert.equal(button().textContent, 'Recipe: Band levels (A-weighted) (edited)');
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
     assert.equal(button().textContent, 'Recipe: Band levels (A-weighted)');
@@ -149,4 +149,22 @@ test('the recipe menu is used from the keyboard: ↓ ↑ Home End move between p
     key('Escape');
     assert.equal(bar.element.querySelector('[data-step-preset-menu]'), null);
     assert.equal(doc.activeElement, button());
+});
+
+test('with a step\'s form open, a press on another step shows that step and puts the form away: open, it would keep the pressed step unmarked', () => {
+    const { dom, strings } = mountBar();
+    const steps = recipeSteps(entry), picked: string[] = [];
+    const bar = createStepBar({
+        document: dom.window.document, strings, mode: 'compare', onChange: () => undefined, onStepShown: () => undefined, onRegionSet: () => undefined,
+        onStepSelect: step => { picked.push(step.id); bar.set({ recipe: entry, sampleRate: 16000, channels: 1, stage: step.id }); },
+    });
+    dom.window.document.body.append(bar.element);
+    bar.set({ recipe: entry, sampleRate: 16000, channels: 1, stage: steps[0].id });
+    bar.element.querySelector<HTMLElement>('[data-action="step-settings"]')!.click();
+    assert.ok(bar.element.querySelector('[data-step-form]'));
+    const last = steps.at(-1)!.id;
+    bar.element.querySelector<HTMLElement>(`[data-step-hold="${last}"]`)!.click();
+    assert.deepEqual(picked, [last]);
+    assert.equal(bar.element.querySelector('[data-step-form]'), null, 'Fix: src/webview/runtime/stepBar.ts, the click on [data-step-hold]');
+    assert.equal(bar.element.querySelector('.step-chip.is-current')?.getAttribute('data-step-id'), last);
 });

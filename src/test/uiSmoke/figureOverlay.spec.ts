@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
+import { getStrings } from '../../shared/i18n/strings';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 
@@ -55,14 +56,24 @@ type Point = [number, number];
 interface Seen {
     waiting: boolean; held: boolean; pictureId: string | null; readout: string; headline: string; generation: number;
     lanes: Array<{ id: string; xLog?: boolean; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; axisNames: { x: string; y: string }; order: string[]; lines: Array<{ id: string; colour: string; points: Array<Point | null> }> }>;
+    names: Array<{ line: string; text: string; left: number; top: number; width: number; height: number; joined?: boolean }>;
     mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null;
 }
 const FIGURE = '[data-stage-figure] canvas[data-figure]';
+/** The last draw the overlay's own Figure asked for (another Figure of the comparison, its two spectrograms, asks for its own). */
+const lastDraw = async <T>(page: Page): Promise<T> => {
+    const { figureId } = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { figureId: string } }).__figureInspect());
+    return page.evaluate(id => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: Record<string, unknown> }> }).__uiSmokePostedMessages
+        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw' && message.payload?.figureId === id).at(-1)!.payload!, figureId) as Promise<T>;
+};
 /** What the overlay's Figure drew and reads now. */
 const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
-/** The base recording in slot 0, the compared one in slot 1, the comparison opened on the Welch spectrum, drawn. */
-async function openComparison(page: Page): Promise<() => Promise<string[]>> {
+/**
+ * The base recording in slot 0, the compared one in slot 1, the comparison opened on the Welch spectrum, drawn.
+ * `audioSource`: what each track plays (none by default: the tracks have no ▶).
+ */
+async function openComparison(page: Page, audioSource = ''): Promise<() => Promise<string[]>> {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openEntry(page, files!, { language: 'en', recipe });
     const stop = await bridgeComparison(page, backend!, recipe);
@@ -72,10 +83,10 @@ async function openComparison(page: Page): Promise<() => Promise<string[]>> {
     await page.keyboard.press('Enter');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     const paths = files!.map(file => file.filePath);
-    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
-        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+    await page.evaluate(({ paths, audioSource }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource, sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
-    })) } })), paths);
+    })) } })), { paths, audioSource });
     await expect(page.locator('.track-stage')).toBeVisible();
     const bar = page.locator('.track-stage-bar');
     const welch = bar.locator('[data-step-hold="node-2"]');
@@ -103,8 +114,7 @@ let everyValueAsked = 0;
  * the same declaration, whole: none thinned, none rounded), by line id. Asked of the backend apart from the page.
  */
 async function everyValue(page: Page): Promise<Map<string, EveryValue>> {
-    const draw = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: Record<string, unknown> }> }).__uiSmokePostedMessages
-        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)!.payload!);
+    const draw = await lastDraw<Record<string, unknown>>(page);
     // A Figure of its own each time: the backend takes no older generation of a Figure it has drawn before.
     const figureId = `every-value-${++everyValueAsked}`;
     const asked = await backend!.request({ cmd: 'figure-draw', ...draw, view: null, figureId, generation: 1, requestNumber: 1 }) as { status: string; dataId: string };
@@ -143,8 +153,7 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     // The spec carries every key its lines name, each with the state and the version the answer store gave it (the
     // version of a usable one is its kept values' key, as the backend names them): what the service counts by.
     type Spec = { lanes: Array<{ lines: Array<{ of: { key?: string; median?: string[]; delta?: { compare: string; base: string[] } } }> }>; keys: Array<{ key: string; state: string; version: string }> };
-    const spec = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: { spec?: unknown } }> }).__uiSmokePostedMessages
-        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)!.payload!.spec) as Spec;
+    const { spec } = await lastDraw<{ spec: Spec }>(page);
     const named = new Set(spec.lanes.flatMap(lane => lane.lines.flatMap(line => [line.of.key, ...(line.of.median ?? []), line.of.delta?.compare, ...(line.of.delta?.base ?? [])])).filter((key): key is string => !!key));
     expect([...named].sort()).toEqual(spec.keys.map(entry => entry.key).sort());
     for (const entry of spec.keys) {
@@ -192,8 +201,8 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     const both = await seen(page);
     expect(both.lanes[1].range!.x).toEqual(both.lanes[0].range!.x);
     expect(both.lanes[1].axisNames.y).toBe('Δ = Compare 1 − Base [dB]');
-    // The Δ headline: where the difference is largest, the narrow tone, in the readout's form.
-    await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ \(Compare 1 − Base\) 1\.5\d* kHz \+\d+\.\d dB$/u);
+    // The Δ headline: where the difference is largest, the narrow tone, in the readout's form, then the band it stands in.
+    await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ \(Compare 1 − Base\) 1\.5\d* kHz \+\d+\.\d dB · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u);
     // It stands over the Δ lane it is of, between the overlay's frame and the Δ's (R7): not over the overlay.
     const frames = (await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { top: number; height: number } }> } }).__figureInspect().lanes.map(lane => lane.frame)));
     const canvasBox = (await page.locator(FIGURE).boundingBox())!;
@@ -201,6 +210,167 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     const rule = 'Rule: the largest Δ is said at the Δ lane (R7, docs/display-rules.md). Fix: src/webview/screens/compareOverlay.ts places [data-stage-figure-head] on the Figure\'s placed lanes';
     expect(headBox.y, rule).toBeGreaterThanOrEqual(canvasBox.y + frames[0].top + frames[0].height - 1);
     expect(headBox.y + headBox.height, rule).toBeLessThanOrEqual(canvasBox.y + frames[1].top + 1);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
+test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, Tracks shows the same band; a Δ over time has no button', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    test.setTimeout(180_000);
+    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/trackStageMode.ts listenToDelta, src/webview/runtime/comparisonRuntime.ts listenThrough.';
+    // (Each track with a sound to play: a WAV of no samples stands for the recording's own, which is never played here.)
+    const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
+    await page.locator('[data-action="stage-diff"]').click();
+    const button = page.locator('[data-action="stage-delta-listen"]');
+    await expect(button, fix).toHaveText(/ · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u, { timeout: 30_000 });
+    await expect(button).toHaveAttribute('aria-disabled', 'false');
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(button).toHaveAttribute('data-hint', /compared recording from its start through this band/u);
+    // The band is the backend's own (figures/headline.py), not the page's: the same declaration asked of it apart from the page.
+    // (The last draw that declares the Δ lane: another Figure of the page may have asked for a picture since. Asked
+    // again until the backend draws it: a draw posted a moment ago may be of answers it is still taking.)
+    type Own = { status: string; dataId: string; headlines: Array<{ line: string; x: number; value: number; band?: { low: number; high: number } }> };
+    let own = {} as Own, exported = {} as { columns: Array<{ line: string } & EveryValue> };
+    await expect(async () => {
+        const draw = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: { spec: { lanes: Array<{ id: string }> }; [field: string]: unknown } }> }).__uiSmokePostedMessages
+            .filter(message => message.type === 'figure-request' && message.command === 'figure-draw' && message.payload?.spec.lanes.some(lane => lane.id === 'delta')).at(-1)!.payload!);
+        const figureId = `delta-band-${++everyValueAsked}`;
+        own = await backend!.request({ cmd: 'figure-draw', ...draw, figureId, generation: 1, requestNumber: 1 }) as Own;
+        if (own.status === 'picture') exported = await backend!.request({ cmd: 'figure-export', spec: draw.spec, view: draw.view ?? null, dataId: own.dataId, requestNumber: 1 }) as typeof exported;
+        await backend!.request({ cmd: 'figure-release', figureId });
+        expect(own.status).toBe('picture');
+        expect(own.headlines[0]?.band, 'the Δ\'s headline carries its band').toBeTruthy();
+    }).toPass({ timeout: 30_000 });
+    const band = own.headlines[0].band!;
+    expect(band.low, 'the band holds its peak').toBeLessThan(own.headlines[0].x);
+    expect(band.high).toBeGreaterThan(own.headlines[0].x);
+    expect((await seen(page) as unknown as { headlineBand: [number, number] | null }).headlineBand, fix).toEqual([band.low, band.high]);
+    // Every bin inside the band keeps half the peak's height (and 3 dB), the bin past each end does not: of every value, as the backend writes them out.
+    const delta = exported.columns.find(column => column.line === own.headlines[0].line)!;
+    const least = Math.max(Math.abs(own.headlines[0].value) / 2, 3);
+    const inside = delta.xs.map((x, at) => at).filter(at => delta.xs[at] > band.low && delta.xs[at] < band.high);
+    expect(inside.length).toBeGreaterThan(0);
+    for (const at of inside) expect(delta.values[at]! * Math.sign(own.headlines[0].value), `the bin at ${delta.xs[at]} Hz is in the band`).toBeGreaterThanOrEqual(least);
+    for (const at of [inside[0] - 1, inside.at(-1)! + 1]) expect((delta.values[at] ?? 0) * Math.sign(own.headlines[0].value) >= least, `the bin at ${delta.xs[at]} Hz is past the band`).toBe(false);
+
+    // A press: the band is the one ▶ plays through, and the compared recording is asked of the backend through it.
+    type Ask = { type: string; requestId: string; filePath: string; startNorm: number; endNorm: number; lowHz: number; highHz: number };
+    const asks = (): Promise<Ask[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Ask[] }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio'));
+    // (This page's play() is a stand-in that plays nothing (buildHtml.ts): here an element counts as playing from its
+    // play() to its pause(), which is what the page asks a browser's element.)
+    await page.evaluate(() => {
+        const playing = new WeakSet<HTMLMediaElement>();
+        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { playing.add(this); return Promise.resolve(); };
+        HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) { playing.delete(this); };
+        Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !playing.has(this); } });
+    });
+    await button.click();
+    await expect.poll(async () => (await asks()).length, { message: fix }).toBe(1);
+    const [ask] = await asks();
+    expect([ask.filePath, ask.lowHz, ask.highHz], fix).toEqual([files![1].filePath, band.low, band.high]);
+    // Beside the headline, and on every track's row, the band ▶ now plays through.
+    const chip = page.locator('[data-stage-figure-head] .stage-listen-band');
+    await expect(chip, fix).toBeVisible();
+    const chipText = await chip.textContent();
+    expect(chipText).toMatch(/^▶ 1\.\d+–1\.\d+ kHz$/u);
+    expect(await page.locator('.track-header .track-listen-band').evaluateAll(chips => chips.map(item => [(item as HTMLElement).hidden, item.textContent])), 'the same band is what Tracks shows').toEqual([[false, chipText], [false, chipText]]);
+    // The sound is wandas' own (the backend's band-audio of that stretch and band); once it plays, the button is pressed.
+    const made = await backend!.request({ cmd: 'band-audio', filePath: ask.filePath, startNorm: ask.startNorm, endNorm: ask.endNorm, lowHz: ask.lowHz, highHz: ask.highHz });
+    await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: ask.requestId });
+    await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+    await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(1);
+    // Again: it stops; the band stays until the chip gives the whole sound back.
+    await button.click();
+    await expect(button, fix).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(0);
+    await expect(chip).toBeVisible();
+    expect((await asks()).length, 'stopping asks for nothing').toBe(1);
+    // Without a mouse: Tab from the comparison's controls reaches it, the footer says what it does, Space plays the band, Enter stops it.
+    await page.locator('[data-action="stage-diff"]').focus();
+    await expect(async () => { await page.keyboard.press('Tab'); await expect(button).toBeFocused({ timeout: 50 }); }).toPass({ intervals: [0], timeout: 10_000 });
+    await expect(page.locator('#hint-footer'), 'Fix: attachFocusHint for the headline (comparisonRuntime.ts)').toHaveText(/compared recording from its start through this band/u);
+    await page.keyboard.press('Space');
+    await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+    await page.keyboard.press('Enter');
+    await expect(button, fix).toHaveAttribute('aria-pressed', 'false');
+    await chip.click();
+    await expect(chip).toBeHidden();
+    await expect(page.locator('.track-header .track-listen-band').first()).toBeHidden();
+
+    // A Δ over time (the input's samples): its headline names a time, no band, and is no button to press.
+    await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
+    await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ .* s .*$/u, { timeout: 30_000 });
+    await expect(page.locator('[data-stage-figure-headline]')).not.toHaveText(/▶/u);
+    await expect(button, fix).toHaveAttribute('aria-disabled', 'true');
+    await expect(button).toHaveAttribute('data-hint', /not over frequency/u);
+    // (Pressed all the same, as a pointer can: Playwright itself waits for a button not marked disabled.)
+    await button.click({ force: true });
+    await expect(page.locator('#hint-footer'), 'the press says why nothing plays').toHaveText(/not over frequency/u);
+    await expect(chip).toBeHidden();
+    expect((await asks()).length, 'no band: nothing is asked').toBe(1);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
+test('the largest Δ is always heard from the recording\'s start, wherever a sound was last stopped: by mouse, Enter and Space alike; the ordinary ▶ still goes on from there', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    test.setTimeout(180_000);
+    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しは、いつも録音の始めから). Fix: listenToDelta in src/webview/runtime/trackStageMode.ts, listenFromStart in playbackController.ts.';
+    const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
+    // (An element counts as playing from its play() to its pause(); its time is the test's, so a stop falls where the test says.)
+    await page.evaluate(() => {
+        const playing = new WeakSet<HTMLMediaElement>(), times = new WeakMap<HTMLMediaElement, number>();
+        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { playing.add(this); return Promise.resolve(); };
+        HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) { playing.delete(this); };
+        Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !playing.has(this); } });
+        Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get(this: HTMLMediaElement) { return times.get(this) ?? 0; }, set(this: HTMLMediaElement, value: number) { times.set(this, value); } });
+    });
+    const sound = page.locator('#track-audio-1');
+    const time = (): Promise<number> => sound.evaluate(audio => (audio as HTMLAudioElement).currentTime);
+    await page.locator('[data-action="stage-diff"]').click();
+    const button = page.locator('[data-action="stage-delta-listen"]');
+    await expect(button).toHaveAttribute('aria-disabled', 'false', { timeout: 30_000 });
+    // The compared recording listened to by its ordinary ▶ and stopped near its end.
+    const play = page.locator(`[data-stage-legend] [data-action="compare-play"][data-path="${files![1].filePath}"]`);
+    await play.click();
+    await expect(play).toHaveText('■');
+    await sound.evaluate(audio => { (audio as HTMLAudioElement).currentTime = 1.8; });
+    await play.click();
+    await expect(play).toHaveText('▶');
+    type Ask = { type: string; requestId: string; filePath: string; startNorm: number; endNorm: number; lowHz: number; highHz: number };
+    const asks = (): Promise<Ask[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Ask[] }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio'));
+    let answered = 0;
+    const answer = async (): Promise<Ask> => {
+        await expect.poll(async () => (await asks()).length, { message: fix }).toBe(answered + 1);
+        const ask = (await asks())[answered++];
+        const made = await backend!.request({ cmd: 'band-audio', filePath: ask.filePath, startNorm: ask.startNorm, endNorm: ask.endNorm, lowHz: ask.lowHz, highHz: ask.highHz });
+        await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: ask.requestId });
+        return ask;
+    };
+    const heardFromStart = async (how: string): Promise<void> => {
+        await expect(button, `${how}. ${fix}`).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+        expect(await time(), `${how}: from the start. ${fix}`).toBe(0);
+        // Stopped by the same press again, near the end.
+        await sound.evaluate(audio => { (audio as HTMLAudioElement).currentTime = 1.8; });
+    };
+    await button.click();
+    const first = await answer();
+    expect([first.filePath, first.startNorm, first.endNorm], fix).toEqual([files![1].filePath, 0, 1]);
+    await heardFromStart('a click');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    for (const key of ['Enter', 'Space']) {
+        await button.focus();
+        await page.keyboard.press(key);
+        await heardFromStart(key);
+        await page.keyboard.press(key);
+        await expect(button, `${key} again stops it`).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect((await asks()).length, 'the same stretch is made once').toBe(1);
+    // The ordinary ▶ goes on from where the sound was stopped, through the band.
+    await expect.poll(() => sound.evaluate(audio => (audio as HTMLAudioElement).paused), { message: 'the stop has faded out' }).toBe(true);
+    await play.click();
+    const resumed = await answer();
+    expect(Math.abs(resumed.startNorm - 0.9), 'the ordinary ▶ goes on from where it was stopped').toBeLessThan(0.01);
+    await expect(play).toHaveText('■', { timeout: 15_000 });
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
@@ -347,6 +517,23 @@ test('a hover reads a real bin at its exact value, the mark on it, and the arrow
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
+test('each line of the overlay has its recording\'s name beside it, which a pointer over the figure does not move (R6)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    const stop = await openComparison(page);
+    await settled(page);
+    const before = await seen(page);
+    const names = files!.map(file => file.filePath.split('/').at(-1)!);
+    expect(before.names.map(name => name.text).sort()).toEqual([`0 ${names[0]}`, `1 ${names[1]}`]);
+    const { frame } = before.lanes[0];
+    for (const name of before.names) {
+        expect(name.left).toBeGreaterThanOrEqual(frame.left);
+        expect(name.left + name.width).toBeLessThanOrEqual(frame.left + frame.width);
+    }
+    const over = await hover(page, await highest(page));
+    expect(over.names).toEqual(before.names);
+    expect(await stop()).toEqual([]);
+});
+
 test('a pointer moving over the overlay draws the marks again, not its lines: the lines are kept as drawn (a dense signal took 100 ms and more to stroke again)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
@@ -489,16 +676,68 @@ async function exportFrom(page: Page, action: 'stage-export-png' | 'stage-export
     await page.evaluate(kind => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: `export-${kind}-${Date.now()}`, actions: [{ action: 'export-figure', payload: { kind } }] } })), action === 'stage-export-csv' ? 'csv' : 'png');
 }
 
+test('a step dragged to where the next cannot run, that one pressed to read why, then Ctrl+Z: the order comes back with the spectrum\'s lines it had', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    const stop = await openComparison(page);
+    const bar = page.locator('.track-stage-bar');
+    const chips = (): Promise<Array<string | null>> => bar.locator('.step-chip:not([data-step-input])').evaluateAll(items => items.map(item => item.getAttribute('data-step-id')));
+    const order = await chips();
+    const filter = bar.locator('.step-chip', { hasText: 'HPF' });
+    await bar.locator('[data-step-id="node-2"]').dragTo(filter, { targetPosition: { x: 4, y: 8 } });
+    await expect(filter).toHaveClass(/is-invalid/);
+    await filter.locator('[data-step-hold]').click();
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'false');
+    await page.keyboard.press('Control+z');
+    await expect.poll(chips).toEqual(order);
+    await expect(bar, 'Rule: ↶ also brings back the step that was on show. Fix: stepBar.ts travel').toHaveAttribute('data-stage', 'node-2');
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true');
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[0]?.lines.length; }, { timeout: 15_000 }).toBe(2);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
+test('a step let go beside a chip, where the mark stands in the gap before it, is moved there as on the chip itself', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    const stop = await openComparison(page);
+    const bar = page.locator('.track-stage-bar');
+    const chips = (): Promise<Array<string | null>> => bar.locator('.step-chip:not([data-step-input])').evaluateAll(items => items.map(item => item.getAttribute('data-step-id')));
+    const order = await chips();
+    const moving = (await bar.locator('[data-step-id="node-2"]').first().boundingBox())!, filter = (await bar.locator('.step-chip', { hasText: 'HPF' }).boundingBox())!;
+    await page.mouse.move(moving.x + 12, moving.y + moving.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(filter.x + 10, filter.y + filter.height / 2, { steps: 6 });
+    await expect(bar.locator('.step-drop')).toBeVisible();
+    await page.mouse.move(filter.x - 3, filter.y + filter.height / 2, { steps: 2 });
+    await expect(bar.locator('.step-drop'), 'the mark still says where it lands').toBeVisible();
+    await page.mouse.up();
+    await expect.poll(chips, { message: 'Rule: a step lands where the mark stands. Fix: attachStepDrag in src/webview/runtime/stepGestures.ts (dragover between the chips).' }).toEqual(['node-2', ...order.filter(id => id !== 'node-2')]);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
 test('the 書き出し menu offers the figure as PNG beside the report folder, and writes the picture on screen', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     const stop = await openComparison(page);
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length > 0; }, { timeout: 30_000 }).toBe(true);
     const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
-    await page.locator('#tb-export-menu > summary').click();
-    const offered = await page.locator('#tb-export-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
+    await page.locator('#tb-more-menu > summary').click();
+    const offered = await page.locator('#tb-more-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
     expect(offered.filter(action => action?.startsWith('stage-')), 'Rule: the figure alone, then the folder. Fix: toolbarHtml.ts exportMenu').toEqual(['stage-png', 'stage-report']);
-    await page.locator('#tb-export-menu [data-action="stage-png"]').click();
+    // VS Code's dialog is still open: nothing is said to be saved; called off, nothing at all is said; saved, its name is.
+    const rule = 'Rule: "exported" is said once the file is saved. Fix: HostMessenger.saveFile (hostMessaging.ts), saveExport (comparisonRuntime.ts)';
+    const status = page.locator('#task-status');
+    const dialog = (state: 'open' | 'cancel' | undefined): Promise<void> => page.evaluate(next => { (window as unknown as { __uiSmokeSaveDialog?: string }).__uiSmokeSaveDialog = next; }, state);
+    const asked = (): Promise<Array<{ requestId: string; name: string }>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; name: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'save-file'));
+    const png = page.locator('#tb-more-menu [data-action="stage-png"]');
+    const press = async (): Promise<void> => { if (!await png.isVisible()) await page.locator('#tb-more-menu > summary').click(); await png.click(); };
+    await dialog('open');
+    await press();
+    await expect.poll(async () => (await asked()).map(item => item.name)).toEqual([`spectrum-overlay_${shown}.png`]);
+    await expect(status, rule).toHaveText(getStrings('en').exportPngBusy);
+    await page.evaluate(requestId => window.postMessage({ type: 'save-file-result', requestId, saved: null }, '*'), (await asked())[0].requestId);
+    await expect(status, `${rule} (called off)`).toBeHidden();
+    await dialog(undefined);
+    await press();
     await expect.poll(async () => (await downloads(page)).map(item => item.download)).toContain(`spectrum-overlay_${shown}.png`);
+    await expect(status, rule).toHaveText(getStrings('en').exportPngDone.replace('{name}', `spectrum-overlay_${shown}.png`));
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
@@ -585,7 +824,9 @@ test('「One lane per track」 shows the same lines a lane a recording on the on
     const written = await page.evaluate(() => (window as unknown as { __laneTexts: string[] }).__laneTexts);
     for (const name of ['base.wav', 'compare.wav']) expect(written.some(text => text.startsWith(name)), `a lane is named ${name}; written: ${written.join(' | ')}`).toBe(true);
     // R7: the pointer on the compared recording's lane reads its own line, by the recording's name.
-    const read = await hover(page, await highest(page, 'own-compare1'));
+    // (The peak stands on the lane's top edge: the pointer a pixel inside the lane reads it, whatever fraction of a pixel the lane's top falls on.)
+    const peak = await highest(page, 'own-compare1');
+    const read = await hover(page, [peak[0], peak[1] + 1]);
     expect(read.mark!.lane).toBe('own-compare1');
     expect(read.mark!.line).toBe('compare1');
     expect(read.readout).toMatch(/^compare\.wav \/ .+ k?Hz \/ .+ dBFS$/u);

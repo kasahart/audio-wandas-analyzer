@@ -6,9 +6,10 @@ import type {
     SpectrogramSettings,
     StftOptions,
 } from '../analysis/analysisTypes';
-import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEntryOpen, runEntryProbe, type ComparePublication, type EntryProbePublication, type EntryPublication, type EntryScanPorts } from '../analysis/entryScan';
+import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEntryOpen, runEntryProbe, type ComparePublication, type EntryProbePublication, type EntryPublication, type EntryScanPorts, type SaveReportFolderMessage } from '../analysis/entryScan';
+import type { ViewSettings } from '../analysis/savedViewSettings';
 import { BackendRequestError, backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
-import { parsePanelMessage, type PanelMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
+import { parsePanelMessage, type PanelMessage, type SaveFileMessage, type SaveFileResultMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
 import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../protocol/summaryMessages';
@@ -36,7 +37,8 @@ export type SessionPublication =
     | RecordingResultMessage
     | SummaryResultMessage
     | TileResultMessage
-    | TileBuildResultMessage;
+    | TileBuildResultMessage
+    | SaveFileResultMessage;
 
 export type PairSpectrumPublication =
     /** The pair figure's answers kept by key (asked by a `request-pair-spectrum`); a failure is a `pair-spectrum-error`. */
@@ -88,6 +90,8 @@ export interface ComparisonSessionPorts {
     scope(message: PanelMessage): SessionScope;
     publish(message: SessionPublication): void | PromiseLike<unknown>;
     saveSettings(settings: SpectrogramSettings): void | PromiseLike<void>;
+    /** Keeps what the user set for every recording beyond the panel; the browser build keeps it with its page state. */
+    saveViewSettings?(settings: ViewSettings): void | PromiseLike<void>;
     /** STFT options for lazy requests: the persisted explicit settings, or undefined in auto mode. */
     stftOptions(): StftOptions | undefined;
     client: LazyAnalysisBackend & Pick<AnalysisClient, 'buildRecipe' | 'requestBandAudio'>;
@@ -105,6 +109,11 @@ export interface ComparisonSessionPorts {
     saveReport(artifact: ReportArtifactFile, format: ReportFormat, message: ExportReportOptionsMessage): Promise<void>;
     /** Saves a `.recipe.json` built from the bottom panel; the user may still cancel the destination. */
     saveRecipe(file: ReportArtifactFile): Promise<void>;
+    /**
+     * Saves one exported file where the user chooses: the name it was saved under, or null when they chose none. The
+     * browser version downloads its files itself and never sends these.
+     */
+    saveFile?(file: { name: string; bytes: Uint8Array }): Promise<string | null>;
     selectTarget(targetKind: SelectionTargetKind): Promise<void> | void;
     showInformation(message: string): void;
     showError(message: string): void;
@@ -113,7 +122,8 @@ export interface ComparisonSessionPorts {
     panelReady?(message: ComparisonPanelReadyMessage): Promise<void>;
     selectPythonEnvironment?(): Promise<void>;
     /** Writes the comparison's report as one folder; the user may still cancel the destination. */
-    saveReportFolder?(folder: string, files: Array<{ name: string; bytes: Uint8Array }>): Promise<void>;
+    /** The name of the folder written; null: no place was chosen. */
+    saveReportFolder?(folder: string, files: Array<{ name: string; bytes: Uint8Array }>): Promise<string | null>;
     /** The entry table's scan and storage; a host without it routes entry messages to `unsupported`. */
     entry?: EntryScanPorts;
     /** A track's calibration button; the Web version has no calibration and routes it to `unsupported`. */
@@ -146,6 +156,11 @@ export interface ComparisonSessionPorts {
      * backend; the Web version, which keeps no pictures on disk, has none). Throws with a sentence for the person when the step fails.
      */
     tileBuild?(message: TileBuildRequestMessage): Promise<TileBuildValues[TileBuildRequestMessage['op']]>;
+}
+
+/** A file as the webview sent it: an image's bytes in base64, or a table's text. */
+function fileBytes(file: { base64?: string; text?: string }): Uint8Array {
+    return file.base64 !== undefined ? Uint8Array.from(atob(file.base64), char => char.charCodeAt(0)) : new TextEncoder().encode(file.text);
 }
 
 // Synchronous ports keep the message pipeline synchronous: a host that stores settings in memory and
@@ -194,6 +209,7 @@ export class ComparisonSessionController {
         try {
             switch (message.type) {
                 case 'update-spectrogram-settings': { const pending = this.ports.saveSettings(message.settings); if (thenable(pending)) await pending; } return;
+                case 'update-view-settings': await this.ports.saveViewSettings?.(message.settings); return;
                 case 'request-reanalyze': await this.reanalyze(message.settings, scope); return;
                 case 'request-track-detail': case 'request-spectrum-slice':
                     await this.lazy(message, scope); return;
@@ -213,6 +229,11 @@ export class ComparisonSessionController {
                     if (this.ports.selectPythonEnvironment) await this.ports.selectPythonEnvironment(); else this.ports.unsupported(message.type);
                     return;
                 case 'save-recipe': await this.saveRecipe(message); return;
+                case 'save-file': {
+                    const ports = this.ports;
+                    await this.answerSaved(message, ports.saveFile && (async () => await ports.saveFile?.({ name: message.name, bytes: fileBytes(message) }) ?? null));
+                    return;
+                }
                 case 'entry-open': {
                     const entry = this.ports.entry;
                     if (!entry) { this.ports.unsupported(message.type); return; }
@@ -247,13 +268,11 @@ export class ComparisonSessionController {
                     // A superseded draw is stopped by its id in the backend's own request table (VS Code; the Worker cannot).
                     this.ports.entry?.cancelFigure?.(message.requestIds);
                     return;
-                case 'save-report-folder':
-                    if (!this.ports.saveReportFolder) { this.ports.unsupported(message.type); return; }
-                    await this.ports.saveReportFolder(message.folder, message.files.map(file => ({
-                        name: file.name,
-                        bytes: file.base64 !== undefined ? Uint8Array.from(atob(file.base64), char => char.charCodeAt(0)) : new TextEncoder().encode(file.text),
-                    })));
+                case 'save-report-folder': {
+                    const ports = this.ports;
+                    await this.answerSaved(message, ports.saveReportFolder && (async () => await ports.saveReportFolder?.(message.folder, message.files.map(file => ({ name: file.name, bytes: fileBytes(file) }))) ?? null));
                     return;
+                }
                 case 'entry-save-session':
                     if (this.ports.entry) await saveSession(this.ports.entry, message);
                     else this.ports.unsupported(message.type);
@@ -274,6 +293,24 @@ export class ComparisonSessionController {
         } catch (error) {
             if (scope.isCurrent()) this.ports.showError(this.reasonOf(error));
         }
+    }
+
+    /** Answered once what the page exported is written, or not: until then the webview says nothing was saved. */
+    private async answerSaved(message: SaveFileMessage | SaveReportFolderMessage, save: (() => Promise<string | null>) | undefined): Promise<void> {
+        const { requestId } = message;
+        let reply: SaveFileResultMessage;
+        if (!save) {
+            this.ports.unsupported(message.type);
+            reply = { type: 'save-file-result', requestId, saved: null };
+        } else {
+            try {
+                reply = { type: 'save-file-result', requestId, saved: await save() };
+            } catch (error) {
+                reply = { type: 'save-file-result', requestId, error: this.reasonOf(error) };
+            }
+        }
+        const pending = this.ports.publish(reply);
+        if (thenable(pending)) await pending;
     }
 
     /** A recording step always gets its reply, so the webview's take never waits for nothing. */

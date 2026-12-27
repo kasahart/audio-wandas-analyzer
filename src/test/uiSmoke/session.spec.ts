@@ -46,6 +46,13 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     await page.keyboard.press('1');
     await rows.nth(1).hover();
     await rows.nth(1).locator('[data-action="entry-row-exclude"]').click();
+    // A region set meanwhile is not the folder's: it is not saved, and the folder opens again on the whole recordings (D20).
+    await page.locator('#bottom-controls [data-bc-more] > summary').click();
+    const typed = page.locator('#bottom-controls [data-stretch="region"] input');
+    await typed.nth(0).fill('0.1');
+    await typed.nth(1).fill('0.4');
+    await page.locator('[data-action="play-region-set"]').click();
+    await expect(page.locator('[data-action="play-region-clear"]')).toBeEnabled();
     // Saved once things settle, with the CSV (it changed).
     await expect.poll(async () => (await saves(page)).length, { timeout: 5000 }).toBeGreaterThan(0);
     await settled(page);
@@ -56,6 +63,7 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     expect(last.session).toMatchObject({ version: 1, value: 'csv:temp_c', group: 'csv:rpm', baseGroup: '1500', memo: [[first, 'ベアリングかも']], excluded: [second] });
     expect((last.session.filters as Array<{ column: string }>).map(filter => filter.column)).toEqual(['ch']);
     expect((last.session.slots as string[])[1]).toBe(first);
+    expect(Object.keys(last.session).filter(name => /region|loop/iu.test(name)), 'Rule: a region is not kept with the folder (docs/design-spec.md D20). Fix: entryRuntime.ts sessionOf()').toEqual([]);
     const csv = all.find(item => item.csv)!.csv!;
 
     // Reopened: the host gives the session back with the stored results; the table is as it was, and nothing is saved by the opening itself.
@@ -71,6 +79,7 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     await expect(page.locator('[data-entry-source]')).toContainText('motor.csv');
     await expect.poll(async () => (await snapshot(page)).value).toBe('csv:temp_c');
     const restored = await snapshot(page);
+    await expect(page.locator('[data-action="play-region-clear"]'), 'opened again: no region').toBeDisabled();
     expect(restored).toMatchObject({ group: 'csv:rpm', memo: { [first!]: 'ベアリングかも' }, excluded: [second] });
     expect((restored.filters as Array<{ column: string }>).map(filter => filter.column)).toEqual(['ch']);
     expect((restored.slots as string[])[1]).toBe(first);
@@ -83,9 +92,9 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
 
     // 「メモと除外を CSV に書き出す」: the CSV as it was, with memo and excluded after its columns.
     // The table's exports are in its 書き出し menu.
-    await page.locator('#entry-export-menu > summary').click();
-    await page.locator('#entry-export-menu [data-action="entry-export-notes"]').click();
-    await expect(page.locator('#entry-export-menu [data-action="entry-export-notes"]')).toHaveText(STR.dsExportNotes);
+    await page.locator('#entry-more > summary').click();
+    await page.locator('#entry-more [data-action="entry-export-notes"]').click();
+    await expect(page.locator('#entry-more [data-action="entry-export-notes"]')).toHaveText(STR.dsExportNotes);
     const text = await page.evaluate(async () => {
         const downloads = (window as unknown as { __uiSmokeDownloads: Array<{ download: string; href: string }> }).__uiSmokeDownloads;
         const last = downloads.at(-1)!;

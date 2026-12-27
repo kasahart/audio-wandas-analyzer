@@ -2,8 +2,14 @@ import { escapeHtml, serializeForScript } from '../../shared/utils/webviewEscapi
 import { getStrings, pickLocale } from '../../shared/i18n/strings';
 import type { ComparisonState } from '../runtime/types';
 import { createNonce } from './nonce';
+import { TRAVEL_LAYER_CLASS } from '../runtime/arrangeSwitch';
+import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrangeGeometry';
+import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/bottomControls';
+import { LINE_GAP_PX, LINE_PX } from '../runtime/entryConditions';
+import { THUMB, THUMB_COLUMN_PX } from '../runtime/rowThumbs';
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/entryTableHtml';
-import { DIFF_COLOR, FLAG_COLOR, LIGHT_DIFF_COLOR, LIGHT_ROLE_COLORS, LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS } from '../../shared/gui/roleColors';
+import { DIFF_COLOR, FLAG_COLOR, LIGHT_DIFF_COLOR, LIGHT_FLAG_COLOR, LIGHT_ROLE_COLORS, LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS } from '../../shared/gui/roleColors';
+import { DARK_LEVEL_COLORS, LIGHT_LEVEL_COLORS, levelGradient } from '../shell/levelColours';
 
 export interface ComparisonAssets {
     runtimeScriptUri: string;
@@ -39,7 +45,7 @@ export function renderComparisonDocument(state: ComparisonState, assets: Compari
     <footer id="app-footer">
         <div id="hint-footer" aria-hidden="true"></div>
         <span id="task-status" aria-hidden="true" hidden></span>
-        <span id="app-version">v${escapeHtml(assets.appVersion)}</span>
+        <span id="app-version" hidden>v${escapeHtml(assets.appVersion)}</span>
     </footer>
     <script nonce="${nonce}">
         const __AWA_NATIVE_ACQUIRE_VSCODE_API__ = window.acquireVsCodeApi;
@@ -61,27 +67,47 @@ export function renderComparisonDocument(state: ComparisonState, assets: Compari
 
 export function renderComparisonStyles(): string {
     return `
+        /* The room at the page's sides (docs/design-spec.md, D02). */
+        body { --page-side: 16px; }
+        @media (width < 840px) { body { --page-side: 8px; } }
         :root {
             color-scheme: light dark;
             /* Role colours (roleColors.ts): blue base and primary, yellow compare, green Δ, orange failure. */
             --entry-base: ${ROLE_COLORS[0]}; --entry-compare: ${ROLE_COLORS[1]}; --entry-slot-2: ${ROLE_COLORS[2]}; --entry-slot-3: ${ROLE_COLORS[3]}; --entry-delta: ${DIFF_COLOR}; --entry-flag: ${FLAG_COLOR};
+            /* The height of the row at the top (file buttons, switch of arrangement), as arrangeSwitch.ts measures it: the maximized table starts under it. */
+            --top-row-height: 45px;
+            /* The bar of a recording under way, over everything (recordingSession.ts sets it on the page's body). */
+            --recording-bar-height: 0px;
+            --bottom-controls-height: 0px;
             --font-ui: var(--vscode-font-family, "Aptos", "Segoe UI", sans-serif);
             --font-mono: var(--vscode-editor-font-family, "Cascadia Mono", "SFMono-Regular", Consolas, monospace);
             --surface: #16181c;
             --panel: #1d2025;
             --line: #343942;
-            --text: #d9dde3;
-            --muted: #8f98a3;
-            --accent: #0f7b6c;
-            --track-bg: #090b0f;
+            /* The edge of what is pressed or typed in: 3:1 or more on every ground (docs/design-spec.md, D08); --line only parts the page. */
+            --edge: #8394a7;
+            --focus: var(--vscode-focusBorder, #80caff);
+            --text: #edf3fa;
+            --muted: #b4c3d3;
+            --accent: #08766c;
+            /* The accent as words: --accent is a ground for white ones, too dark to be read on a dark panel. */
+            --accent-text: #35b39e;
+            /* What is written on the accent, and on the ground of a take being recorded: a control that is on. */
+            --accent-ink: #ffffff;
+            --recording: color-mix(in srgb, var(--vscode-errorForeground, #f14c4c) 75%, #000000);
+            --recording-ink: #ffffff;
+            --track-bg: #10151c;
             --track-header-bg: #14171c;
         }
+        /* The quiet ground under words pointed at, or on without the accent (of the body: it follows the theme's line). */
+        body { --rest: var(--line); }
         body.vscode-dark, body[data-theme-kind="dark"] {
             --surface: #1e1e1e;
             --panel: #252526;
             --line: #3c3c3c;
             --text: #cccccc;
-            --muted: #888888;
+            --muted: #9a9a9a;
+            --accent-text: #35b39e;
             --track-bg: #0b0d10;
             --track-header-bg: #171a1f;
         }
@@ -89,23 +115,41 @@ export function renderComparisonStyles(): string {
             --surface: #ffffff;
             --panel: #f3f3f3;
             --line: #d4d4d4;
+            --edge: #788693;
             --text: #1e1e1e;
-            --muted: #6e7681;
+            --muted: #5f6772;
+            --accent: #006e63;
+            --accent-text: #0c6b5e;
             --track-bg: #f5f5f5;
             --track-header-bg: #ebebeb;
         }
+        /* The browser version, which has no VS Code theme: the spec's own light colours (D06). Its dark ones are :root's. */
+        body[data-theme-kind="light"] {
+            --focus: #005db4;
+            --text: #192a39;
+            --muted: #506274;
+            --track-bg: #ffffff;
+        }
         /* The light role colours wherever the canvases take them (High Contrast Light too), so one role keeps one colour. */
         ${LIGHT_THEME_BODY_SELECTORS.map(function (selector) { return 'body' + selector; }).join(', ')} {
-            --entry-base: ${LIGHT_ROLE_COLORS[0]}; --entry-compare: ${LIGHT_ROLE_COLORS[1]}; --entry-slot-2: ${LIGHT_ROLE_COLORS[2]}; --entry-slot-3: ${LIGHT_ROLE_COLORS[3]}; --entry-delta: ${LIGHT_DIFF_COLOR};
+            --entry-base: ${LIGHT_ROLE_COLORS[0]}; --entry-compare: ${LIGHT_ROLE_COLORS[1]}; --entry-slot-2: ${LIGHT_ROLE_COLORS[2]}; --entry-slot-3: ${LIGHT_ROLE_COLORS[3]}; --entry-delta: ${LIGHT_DIFF_COLOR}; --entry-flag: ${LIGHT_FLAG_COLOR};
         }
         body.vscode-high-contrast,
         body.vscode-high-contrast-light {
             --surface:         var(--vscode-editor-background);
             --panel:           var(--vscode-sideBar-background, var(--vscode-editor-background));
             --line:            var(--vscode-contrastBorder);
+            --edge:            var(--vscode-contrastBorder);
             --text:            var(--vscode-editor-foreground);
             --muted:           var(--vscode-descriptionForeground);
             --accent:          var(--vscode-focusBorder);
+            --accent-text:     var(--vscode-focusBorder);
+            /* The theme picks its bright colours to stand out from its own ground, so that ground is the ink that reads on them (white did not on the dark one's orange). */
+            --accent-ink:      var(--surface);
+            --recording:       var(--vscode-errorForeground);
+            --recording-ink:   var(--surface);
+            /* (The line is the contrast border here, as bright as the words: no ground for them.) */
+            --rest:            color-mix(in srgb, var(--text) 20%, var(--surface));
             --track-bg:        var(--vscode-editor-background);
             --track-header-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
         }
@@ -116,6 +160,8 @@ export function renderComparisonStyles(): string {
             body.vscode-high-contrast, body.vscode-high-contrast-light,
             body[data-theme-kind] {
                 --line:            ButtonBorder;
+                --edge:            ButtonBorder;
+                --focus:           Highlight;
                 --text:            ButtonText;
                 --muted:           GrayText;
                 --surface:         Canvas;
@@ -123,7 +169,12 @@ export function renderComparisonStyles(): string {
                 --track-bg:        Canvas;
                 --track-header-bg: Canvas;
                 --accent:          Highlight;
+                --accent-text:     ButtonText;
+                --accent-ink:      HighlightText;
+                --rest:            Canvas;
             }
+            /* (A shadow is not drawn here.) */
+            :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
         }
         body.vscode-high-contrast .tb-btn,
         body.vscode-high-contrast .track-btn,
@@ -131,21 +182,44 @@ export function renderComparisonStyles(): string {
         body.vscode-high-contrast-light .track-btn {
             border-color: var(--vscode-contrastBorder) !important;
         }
+        /* A quiet ground alone is too little to say "on" where every control has the same bright border: a frame in the words' colour too. */
+        body.vscode-high-contrast :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { box-shadow: inset 0 0 0 2px var(--text); }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { background: var(--surface); color: var(--text); font-family: var(--font-ui); overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
 
         /* ── Toolbar ── */
+        /* The Tracks' and Compare's row of conditions (toolbarHtml.ts, conditionRow.ts): its conditions and readouts, each line ${LINE_PX} px, and the "…" menu at its end. */
         #toolbar {
-            display: flex; align-items: center; gap: 6px; padding: 4px 10px;
+            display: flex; align-items: flex-start; gap: 8px; padding: 6px var(--page-side);
             background: var(--panel); border-bottom: 1px solid var(--line);
-            flex-shrink: 0; flex-wrap: wrap; overflow: visible; position: relative; z-index: 25;
+            flex-shrink: 0; overflow: visible; position: relative; z-index: 25;
         }
-        .tb-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
-        /* A mode chosen inside ⋯ (box zoom, follow) stays in sight once the menu closes. */
-        #tb-more-menu:has([aria-pressed="true"], .is-active) > summary { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .tb-conds { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: ${LINE_GAP_PX}px 12px; min-height: ${LINE_PX}px; }
+        .tb-cond { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .tb-conds > .tb-cond:not(.plot-readout) { height: ${LINE_PX}px; }
+        #toolbar .tb-btn, .track-stage-controls > .tb-btn, .stage-view .tb-btn, .track-stage-gate > .tb-btn { box-sizing: border-box; height: ${LINE_PX}px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+        #toolbar .tb-cond > .tb-btn { padding: 0 8px; }
+        /* Only what applies to the arrangement on screen. */
+        #toolbar[data-stop="tracks"] [data-cond][data-for]:not([data-for~="tracks"]), #toolbar[data-stop="compare"] [data-cond][data-for]:not([data-for~="compare"]) { display: none; }
+        #toolbar .tb-more { flex: none; }
+        #toolbar .tb-more > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
+        /* It holds conditions of this arrangement that the row had no room for. */
+        #toolbar .tb-more > summary.is-holding { border-color: var(--text); }
+        .tb-menu-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+        .tb-menu-over:not(:has(> [data-cond])) { display: none; }
+        .tb-menu-popover .tb-menu-over .tb-btn, .tb-menu-popover .tb-menu-line .tb-btn { width: auto; }
+        .tb-menu-group { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+        .tb-menu-head { color: var(--muted); font-size: 12px; }
+        .tb-menu-line { display: flex; flex-wrap: wrap; gap: 6px; }
+        /* In Compare the row lies in the comparison's own line of controls: one line for both. */
+        .track-stage-controls > #toolbar, .track-stage-controls > #toolbar > .tb-conds { display: contents; }
+        .tb-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+        /* A mode chosen on a condition that waits in the menu (box zoom, linked axes) stays in sight once the menu closes. */
+        #tb-more-menu:has([data-cond-over] :is([aria-pressed="true"], .is-active)) > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        summary.tb-btn, summary.track-btn { display: inline-flex; align-items: center; }
         .tb-btn {
-            font-size: 11px; padding: 2px 8px; border-radius: 3px;
-            border: 1px solid var(--line); background: var(--surface);
+            box-sizing: border-box; min-height: 28px; min-width: 28px; font-size: 12px; padding: 2px 8px; border-radius: 3px;
+            border: 1px solid var(--edge); background: var(--surface);
             color: var(--text); cursor: pointer; white-space: nowrap;
         }
         .tb-btn.is-warning {
@@ -153,19 +227,19 @@ export function renderComparisonStyles(): string {
             color: var(--vscode-statusBarItem-warningForeground, #111111);
             border-color: transparent;
         }
-        .tb-btn.is-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .tb-btn.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
-        .tb-btn.is-recording { background: var(--vscode-errorForeground, #f14c4c); color: #fff; border-color: transparent; }
+        .tb-btn.is-recording { background: var(--recording); color: var(--recording-ink); border-color: transparent; }
         .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .tb-sep { width: 1px; height: 16px; background: var(--line); margin: 0 2px; }
         .tb-menu { position: relative; display: inline-flex; }
         .tb-menu > summary { list-style: none; }
         .tb-menu > summary::-webkit-details-marker { display: none; }
-        .tb-menu[open] > summary { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .tb-menu[open] > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .tb-menu-popover {
             position: absolute; top: calc(100% + 4px); left: 0; z-index: 30;
-            min-width: 190px; max-width: min(320px, 90vw); padding: 6px;
-            display: flex; flex-direction: column; gap: 6px;
+            min-width: 190px; max-width: min(320px, 90vw); max-height: calc(100vh - 160px); overflow-y: auto; padding: 8px;
+            display: flex; flex-direction: column; gap: 8px;
             background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
         }
@@ -174,20 +248,18 @@ export function renderComparisonStyles(): string {
         .tb-menu-row .tb-label:first-child { width: 58px; }
         .tb-menu-row .tb-btn { width: auto; }
         .tb-menu-row select {
-            flex: 1; min-width: 0; font-size: 11px; padding: 2px 4px; border-radius: 3px;
-            border: 1px solid var(--line); background: var(--surface); color: var(--text);
+            flex: 1; min-width: 0; min-height: 28px; font-size: 12px; padding: 2px 4px; border-radius: 3px;
+            border: 1px solid var(--edge); background: var(--surface); color: var(--text);
         }
-        #cursor-display { font-size: 11px; font-family: var(--font-mono); color: var(--muted); min-width: 80px; }
+        #cursor-display { font-size: 12px; font-family: var(--font-mono); color: var(--muted); min-width: 80px; }
         /* The plots' readout (R7) keeps its room in the toolbar whether shown or not (hidden only from sight), so a hover
            never wraps the toolbar and moves the plots under the pointer: the toolbar wraps by its basis, never by its
            text, so a long name does not either. Short of room, the name is cut, never the values: its least room holds the
            longest values, a spectrogram cell's ' / 12.345 s / 12.3 kHz / −123.4 dBFS', so they never run past the window. */
-        .plot-readout { display: flex; flex: 1 1 36ch; min-width: 36ch; max-width: 100%; height: 14px; line-height: 14px; font-size: 11px; font-family: var(--font-mono); white-space: nowrap; pointer-events: none; }
+        .plot-readout { display: flex; flex: 1 1 36ch; min-width: 36ch; max-width: 100%; height: 16px; line-height: 16px; font-size: 12px; font-family: var(--font-mono); white-space: nowrap; pointer-events: none; }
         .plot-readout[hidden] { visibility: hidden; }
         .plot-readout-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .plot-readout-values { flex-shrink: 0; white-space: pre; }
-        /* Room for "▶ 0:00.00", 🔁 and "0:00.00 – 0:00.00" kept while none shows (#656); a longer clock (past 10 min) widens it. */
-        .tb-play-status { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 32ch; font-size: 11px; font-family: var(--font-mono); color: #64a0ff; white-space: nowrap; }
         #playback-display { display: none; }
         #loop-badge { color: #64a0ff; }
         #loop-time-display { cursor: pointer; }
@@ -197,69 +269,101 @@ export function renderComparisonStyles(): string {
             position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface);
             color: var(--text); font-family: var(--font-ui); font-size: 13px; }
         /* Maximized, the same table covers the window; in the side panel it fills the panel. */
-        .entry-screen.is-max { position: fixed; inset: 0 0 22px 0; z-index: 50; }
+        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height)) 0 calc(28px + var(--bottom-controls-height)) 0; z-index: 50; }
         .entry-screen[hidden] { display: none; }
         #entry-dock { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         /* The side plots need the whole window; in the side panel the table is the name, channel, group and value. */
         .entry-screen:not([data-cols="6"]) .entry-side { display: none; }
         .entry-screen:is([data-cols="1"], [data-cols="2"]) .entry-col-group, .entry-screen:is([data-cols="1"], [data-cols="2"]) col.entry-col-group-w { display: none; }
-        /* In the side panel the bar keeps the filter, the progress, Open and ⤢; the chain is one chip that widens the table. */
-        .entry-screen:not(.is-max) .entry-bar { flex-wrap: wrap; row-gap: 4px; }
+        /* In the side panel the bar keeps the filter and the progress; the chain is one chip that widens the table. */
         /* Beside the tracks the slotted rows already are tracks: the table's Enter needs no button there. */
         .entry-screen:not(.is-max) [data-action="entry-open"] { display: none; }
         .entry-screen:not(.is-max) [data-step-bar] { display: none; }
-        .entry-screen .entry-size { padding: 2px 6px; }
         /* The table's own 書き出し while it covers the window; beside the tracks the toolbar's menu has the same. */
         .entry-screen:not(.is-max) .entry-export { display: none; }
-        .entry-export { position: relative; }
-        /* The same box as the bar's buttons beside it (it stood lower and smaller). */
-        .entry-export > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 28px; font-size: 12px; border: 1px solid var(--chip-line); border-radius: 6px; padding: 0 10px; }
-        .entry-export > summary::-webkit-details-marker { display: none; }
-        .entry-export-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
-        .entry-export-pop button { text-align: left; white-space: nowrap; }
+        /* The "…" menu at the row's end: the conditions that have no room in the row, then the older switches, the CSV and the exports. */
+        .entry-more { position: relative; flex: none; }
+        .entry-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: ${LINE_PX}px; border: 1px solid var(--chip-line); border-radius: 6px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; }
+        .entry-more > summary::-webkit-details-marker { display: none; }
+        .entry-more > summary:hover, .entry-more[open] > summary { background: var(--rest); }
+        /* It holds conditions of this arrangement that the row had no room for. */
+        .entry-more > summary.is-holding { border-color: var(--text); }
+        .entry-more-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 29; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+        /* Beside the tracks it is no wider than the narrowest panel, so it stays in the window. */
+        .entry-screen:not(.is-max) .entry-more-pop { max-width: 224px; }
+        .entry-more-over { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+        .entry-more-over:not(:has(> .entry-cond)) { display: none; }
+        .entry-more-over > .entry-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+        .entry-more-group { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+        .entry-more-head { color: var(--muted); font-size: 12px; }
+        .entry-more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .entry-screen .entry-more-group button { display: inline-flex; align-items: center; text-align: left; white-space: nowrap; }
+        .entry-more-group .entry-csv-pick { white-space: normal; overflow-wrap: anywhere; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */
-        /* ⤢ keeps its place beside it on the first line, however the other buttons wrap (it fell alone to a line of its own). */
-        .entry-screen:not(.is-max) .entry-bar { position: relative; padding-right: 76px; }
-        .entry-screen:not(.is-max) .entry-bar > .entry-size { position: absolute; top: 6px; right: 40px; }
+        .entry-screen:not(.is-max) .entry-bar { padding-right: 40px; }
         /* A row's own track controls: ＋ shows the file as a track, 👁 and × once it is one. */
         .entry-screen .entry-row-play { font-size: 13px; }
         /* ▶ appears only on the row under the mouse (or in hand), and then plainly, in the text colour. */
         .entry-row:not(.is-focused):not(:hover) .entry-row-play:not(.is-playing) { visibility: hidden; }
         /* A file shown as a track: ● in the first column and a bold name; a row and its lane light up together under the mouse. */
         .entry-row.is-shown .entry-name { font-weight: 600; }
-        .entry-table col.entry-col-mark-w { width: 1.8em; }
+        .entry-table col.entry-col-mark-w { width: 28px; }
         .entry-table td.entry-mark, .entry-table th.entry-mark { padding: 0; text-align: center; color: var(--muted); cursor: pointer; }
         .entry-row.is-shown td.entry-mark, .entry-table td.entry-mark:hover { color: var(--text); }
         .entry-row.is-linked td, .track-row.is-linked { background: color-mix(in srgb, var(--text) 8%, transparent); }
         /* The name gives way (ellipsis) so the numbers and the row's buttons always fit the panel. */
         .entry-table td.entry-name { overflow: hidden; text-overflow: ellipsis; }
-        .entry-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+        /* The conditions of the arrangement on screen, one row: short labelled choices, each line LINE_PX tall (entryConditions.ts). */
+        .entry-bar { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+        .entry-cond-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: ${LINE_GAP_PX}px 12px; min-height: ${LINE_PX}px; }
+        .entry-cond-items > .entry-cond, .entry-cond-items > .entry-chips > * { box-sizing: border-box; height: ${LINE_PX}px; }
+        .entry-cond { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: none; font-size: 12px; }
+        .entry-cond[hidden], .entry-screen .entry-bar [hidden] { display: none; }
+        /* Beside the tracks the choices are short, so two stand on a line of the narrow panel. */
+        .entry-screen:not(.is-max) .entry-cond-items .entry-cond select { max-width: 8.5em; }
+        .entry-screen:not(.is-max) .entry-cond-items { column-gap: 8px; }
+        /* At the panel's narrowest a choice's name gives way, then the choice, before either runs under the "…". */
+        .entry-screen:not(.is-max) .entry-cond-items > .entry-cond { max-width: 100%; }
+        .entry-screen:not(.is-max) .entry-cond-items > .entry-cond > .entry-cond-name { flex: 0 1000 auto; min-width: 0; overflow: hidden; }
+        .entry-screen:not(.is-max) .entry-cond-items > .entry-cond > select { min-width: 0; flex: 0 1 auto; }
+        .entry-cond-name { color: var(--muted); font-size: 12px; }
+        .entry-cond-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+        .entry-cond-count:empty { display: none; }
+        .entry-screen .entry-filters-brief { border-color: var(--text); border-radius: 12px; font-family: var(--font-mono); }
+        ${(['trend', 'distribution', 'table', 'tiles'] as const).map(stop => `.entry-screen[data-row="${stop}"] .entry-cond[data-for]:not([data-for~="${stop}"])`).join(', ')} { display: none; }
+        .entry-bar > .entry-primary { flex: none; height: ${LINE_PX}px; white-space: nowrap; }
+        @media (max-width: 520px) { .entry-bar > .entry-primary > kbd { display: none; } }
+        .entry-confirm:empty { display: none; }
+        .entry-confirm { padding: 4px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
         .entry-spacer { flex: 1; }
-        .entry-screen button, .entry-screen select, .track-stage-bar button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+        .entry-screen button, .entry-screen select, .track-stage-bar button { box-sizing: border-box; min-height: 28px; min-width: 28px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
         .entry-screen .entry-primary { border-color: var(--text); }
-        .entry-screen kbd { font-family: var(--font-mono); font-size: 11px; opacity: 0.8; }
+        .entry-screen kbd { font-family: var(--font-mono); font-size: 12px; opacity: 0.8; }
         .entry-filter[aria-pressed="true"] { border-color: var(--entry-flag); }
         .entry-body { flex: 1; display: flex; min-height: 0; }
         /* The trend view takes the table's place while it is open (its chip pressed). */
-        .entry-screen.is-trend .entry-body, .entry-screen.is-trend .entry-chips { display: none; }
+        .entry-screen.is-trend .entry-body { display: none; }
         .entry-trend { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 4px 10px 8px; gap: 6px; overflow: auto; }
         .entry-trend[hidden], .entry-trend [hidden] { display: none; }
-        .entry-bar [data-action="entry-trend"][aria-pressed="true"] { background: var(--accent, #3b82f6); color: #fff; border-color: transparent; }
-        .entry-trend-bar { display: flex; align-items: center; gap: 8px; }
-        .entry-trend-state { flex: 1; min-width: 0; }
-        .entry-trend-notes { color: var(--muted); font-size: 11px; white-space: pre-line; }
+        .entry-trend-bar { gap: 8px; }
+        /* In a narrow window the state's words give way, so its button is never under the row's end. */
+        .entry-cond-items > .entry-trend-bar { flex: 0 1 auto; min-width: 0; }
+        .entry-trend-state { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .entry-trend-bar > button { flex: none; }
+        .entry-trend-notes { color: var(--muted); font-size: 12px; white-space: pre-line; }
         .entry-trend-notes:empty { display: none; }
         .entry-trend-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-trend-figure { position: relative; }
-        .entry-trend-readout { min-height: 16px; font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+        .entry-trend-readout { min-height: 16px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
         .entry-trend-legend { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
         /* Many channels in a narrow pane go to a second line; a mark is never parted from its name. */
         .entry-trend-legend-item { white-space: nowrap; }
         .entry-trend-legend:empty { display: none; }
         .entry-trend-legend-mark { display: inline-block; width: 18px; margin-right: 4px; vertical-align: middle; border-top: 2px solid currentColor; }
-        .entry-trend-bands { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; }
-        .entry-trend-usual { color: var(--muted); }
-        .entry-trend-far { font-size: 11px; }
+        .entry-trend-bands { gap: 6px; }
+        /* What "usual" is and its colours: over the plots it is about, not in the row, where its length would push the switch into the "…" menu. */
+        .entry-trend-usual { color: var(--muted); font-size: 12px; }
+        .entry-trend-far { font-size: 12px; }
         .entry-trend-far h4 { margin: 6px 0 2px; font-size: 12px; font-weight: 600; }
         .entry-trend-far h4 small { margin-left: 8px; font-weight: normal; color: var(--muted); }
         .entry-trend-far table { border-collapse: collapse; }
@@ -268,81 +372,92 @@ export function renderComparisonStyles(): string {
         .entry-trend-far td.num { text-align: right; font-variant-numeric: tabular-nums; }
         /* A row is pressed to mark its recording and draw its difference band by band (#954); the one picked stays lit. */
         .entry-trend-far tr[data-trend-far-row] { cursor: pointer; }
-        .entry-trend-far tr[data-trend-far-row]:hover, .entry-trend-far tr.is-picked { background: var(--line); }
+        .entry-trend-far tr[data-trend-far-row]:hover, .entry-trend-far tr.is-picked { background: var(--rest); }
         .entry-trend-far tr.is-picked { font-weight: 600; }
         .entry-screen .entry-trend-far td button, .entry-screen .entry-trend-far td button:hover:not(:disabled):not([aria-pressed="true"]) { min-height: 0; padding: 0; border: 0; font: inherit; background: transparent; }
         .entry-trend-far p { margin: 0 0 2px; color: var(--muted); }
-        .entry-trend-diff-title { margin: 4px 0 0; font-size: 11px; }
+        .entry-trend-diff-title { margin: 4px 0 0; font-size: 12px; }
         .entry-main { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-        .entry-table-wrap { flex: 1; overflow: auto; min-width: 0; }
+        /* The recordings on their way between two arrangements (arrangeTravel.ts): over the page as far as the bar of controls, taking no input. */
+        .${TRAVEL_LAYER_CLASS} { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; }
+        .entry-table-wrap { position: relative; flex: 1; overflow: auto; min-width: 0; container: entry-table / inline-size; }
+        /* A row's small picture (rowThumbs.ts): laid over its column, under the head that stays, and not in the pointer's way.
+           Until its picture is drawn a row has a quiet frame in its place. */
+        .entry-table col.entry-col-thumb-w { width: ${THUMB_COLUMN_PX}px; }
+        .entry-table td.entry-thumb-cell, .entry-table th.entry-thumb-h { padding: 0; }
+        .entry-table thead th { z-index: 2; }
+        .entry-thumbs { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+        .entry-thumbs[hidden] { display: none; }
+        .entry-thumb { position: absolute; box-sizing: border-box; width: ${THUMB.width}px; height: ${THUMB.height}px; overflow: hidden; border-radius: 2px; }
+        .entry-thumb:not(.is-drawn) { border: 1px solid var(--line); opacity: 0.6; }
+        .entry-thumb:not(.is-drawn) canvas { visibility: hidden; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
         .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+        /* The line over the tiles: what the colours mean and the readout. The table has no such line. */
+        .entry-screen:not(.is-tiles) .entry-view-row { display: none; }
+        /* Beside the tracks the readout has a line of its own under the key: no more room than its line. */
+        .entry-screen.is-tiles:not(.is-max) .entry-view-row { row-gap: 0; padding-bottom: 2px; }
         /* A narrow side panel never breaks a switch's words letter by letter: the row wraps instead. */
         .entry-view-switch { display: inline-flex; flex: none; }
         .entry-view-switch > button { white-space: nowrap; }
         /* The tiles' readout keeps its room while the pointer is off the tiles: the row wraps once, not at each hover. */
         .is-tiles .entry-tiles-readout[hidden] { display: flex; visibility: hidden; }
-        /* The key starts a line of its own (the break before it), the readout beside it, and the
-           range buttons hold room for their numbers: before, the key went to the next line only once the numbers came, and
-           the tiles under it moved down (#1039). */
-        .entry-tiles-break { flex-basis: 100%; height: 0; }
-        .entry-view-row:not(:has(> [data-tiles-key]:not([hidden]))) > .entry-tiles-break { display: none; }
+        /* The range buttons hold room for their numbers, so the conditions after them stay where they are when the numbers come (#1039). */
         button.entry-tiles-range[data-axis="x"] { min-width: 8em; }
         button.entry-tiles-range[data-axis="y"] { min-width: 12em; }
-        .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11px; color: var(--muted); }
+        .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); }
         .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
-        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
-        button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--line); color: var(--text); }
+        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+        button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-ranges { display: inline-flex; gap: 4px; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
         /* Waiting, as tall as the key's buttons that take its place. */
         .entry-tiles-key-item[data-tiles-key-waiting] { min-height: 28px; padding: 0 5px; }
         .entry-tiles-key-end { font-variant-numeric: tabular-nums; }
-        /* The tiles' palette (figure/imageLane.ts, viridis), low to high. */
-        .entry-tiles-key-bar { width: 72px; height: 8px; border-radius: 2px; background: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725); }
+        /* The tiles' palette (shell/levelColours.ts: the theme's level colours), low to high. */
+        .entry-tiles-key-bar { width: 72px; height: 8px; border-radius: 2px; border: 1px solid var(--line); background: ${levelGradient(DARK_LEVEL_COLORS)}; }
+        ${LIGHT_THEME_BODY_SELECTORS.map(function (selector) { return 'body' + selector + ' .entry-tiles-key-bar'; }).join(', ')} { background: ${levelGradient(LIGHT_LEVEL_COLORS)}; }
         .entry-screen .entry-view-switch button { border-radius: 0; }
         .entry-screen .entry-view-switch button:first-child { border-radius: 4px 0 0 4px; }
         .entry-screen .entry-view-switch button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
-        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--accent, #3b82f6); color: #fff; border-color: transparent; }
+        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
         .entry-screen.is-tiles .entry-table-wrap { display: none; }
-        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 8px 10px; }
+        /* The tiles are as wide as their room and as high as that makes them: the scroll bar has its room always, or its coming would make the tiles lower and take it away again. */
+        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 8px 10px; scrollbar-gutter: stable; }
         .entry-tiles[hidden] { display: none; }
         .entry-tiles-inner { position: relative; }
+        .entry-screen.is-max .entry-list-width { display: none; }
+        .entry-none { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; color: var(--text); font-size: 13px; }
+        .entry-none[hidden] { display: none; }
         .entry-tiles-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-tiles-empty[hidden] { display: none; }
-        .entry-tiles-make { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 10px; font-size: 11px; color: var(--muted); }
+        .entry-tiles-make { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
         .entry-tiles-make[hidden], .entry-tiles-make [hidden] { display: none; }
         .entry-tiles-make-state { min-width: 0; overflow-wrap: anywhere; }
         /* Before the count is known the line keeps its height ("…"), so the tiles do not move down when it comes (#1039). */
         .entry-tiles-make-state:empty::before { content: "…"; }
         .entry-tiles-large { flex: none; border-top: 1px solid var(--line); padding: 4px 10px 8px; max-height: 60%; overflow-y: auto; }
         .entry-tiles-large[hidden] { display: none; }
-        .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+        .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
         .entry-tiles-large-title { flex: 1 1 auto; min-width: 0; }
         button.entry-tiles-large-close { flex: none; }
         button.entry-tiles-large-close { background: none; border: 1px solid transparent; border-radius: 3px; color: var(--muted); font: inherit; font-size: 14px; line-height: 1; padding: 1px 6px; cursor: pointer; }
-        button.entry-tiles-large-close:hover, button.entry-tiles-large-close:focus-visible { border-color: var(--line); color: var(--text); }
+        button.entry-tiles-large-close:hover, button.entry-tiles-large-close:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-large-figures { display: flex; gap: 16px; align-items: flex-start; }
         .entry-tiles-large-figures.is-stacked { flex-direction: column; gap: 8px; }
         .entry-tiles-large-part { flex: 1 1 0; min-width: 0; }
-        .entry-tiles-large-caption { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 2px 56px; }
+        .entry-tiles-large-caption { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 2px 56px; }
         /* The base's name in the text colour (the base blue on the dark ground read poorly), its role a blue mark before it. */
         .entry-tiles-large-part.slot-0 .entry-tiles-large-caption::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--entry-base); vertical-align: 0; }
-        .entry-tiles-large-note { color: var(--muted); font-size: 11px; padding: 24px 0 24px 56px; }
-        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden], .entry-tiles-chain[hidden], .entry-tiles-slots[hidden] { display: none; }
-        .entry-tiles-slots { display: inline-flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
-        button.entry-tiles-slot { background: none; border: 1px solid var(--line); border-left: 3px solid var(--entry-base); border-radius: 3px; padding: 1px 6px; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; max-width: min(16em, 100%); overflow: hidden; text-overflow: ellipsis; }
-        button.entry-tiles-slot.slot-1 { border-left-color: var(--entry-compare); }
-        button.entry-tiles-slot.slot-2 { border-left-color: var(--entry-slot-2); }
-        button.entry-tiles-slot.slot-3 { border-left-color: var(--entry-slot-3); }
-        button.entry-tiles-slot[aria-pressed="true"] { background: var(--line); }
-        .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
-        .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .entry-tiles-large-note { color: var(--muted); font-size: 12px; padding: 24px 0 24px 56px; }
+        .entry-tiles-sizes[hidden], .entry-tiles-groups[hidden] { display: none; }
+        .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+        .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
-        .entry-tile-figure { position: relative; }
-        .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 11px; border: 1px dashed var(--line); box-sizing: border-box; }
+        .entry-tile-figure { position: relative; transform-origin: 0 0; }
+        .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 12px; border: 1px dashed var(--line); box-sizing: border-box; }
         .entry-tile-note[hidden] { display: none; }
-        .entry-tile-caption { display: flex; gap: 6px; height: 20px; line-height: 20px; font-size: 11px; white-space: nowrap; border-bottom: 2px solid transparent; }
+        .entry-tile-caption { display: flex; gap: 6px; height: 20px; line-height: 20px; font-size: 12px; white-space: nowrap; border-bottom: 2px solid transparent; }
         .entry-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile-name.is-split { display: flex; }
         .entry-tile-name-head { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
@@ -352,7 +467,7 @@ export function renderComparisonStyles(): string {
         .entry-tile-playing { color: var(--text); font-weight: 600; flex: none; }
         .entry-tile-playing::before { content: '▶ '; }
         .entry-tile-caption .entry-badge { align-self: center; }
-        .entry-tile-tools { display: flex; gap: 2px; height: 22px; align-items: center; white-space: nowrap; }
+        .entry-tile-tools { display: flex; gap: 2px; height: 28px; align-items: center; white-space: nowrap; }
         .entry-tiles:focus { outline: none; }
         .entry-tiles:focus-visible .entry-tile.is-picked .entry-tile-figure { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-tile.is-picked .entry-tile-caption { border-bottom-color: var(--text); font-weight: 600; }
@@ -360,9 +475,14 @@ export function renderComparisonStyles(): string {
         @media (max-width: 960px) {
             .entry-screen.is-max .entry-body { flex-direction: column; }
             .entry-screen.is-max .entry-main { flex: 1 1 0; min-height: 120px; }
-            .entry-screen.is-max .entry-side { width: auto; height: 300px; border-left: 0; border-top: 1px solid var(--line); flex-direction: row; }
+            .entry-screen.is-max .entry-side { width: auto; height: clamp(180px, 40vh, 300px); border-left: 0; border-top: 1px solid var(--line); flex-direction: row; }
             .entry-screen.is-max .entry-side > * { flex: 1 1 0; min-width: 0; }
         }
+        /* The tiles have the whole width unless the distribution is asked for beside them (it has an arrangement of its own). */
+        .entry-screen.is-max.is-tiles:not(.is-dist-beside, .is-dist-only) .entry-side { display: none; }
+        /* The distribution on its own: the table is out of the way and the distribution takes the window (wide or narrow). */
+        .entry-screen.is-max.is-dist-only .entry-main { display: none; }
+        .entry-screen.is-max.is-dist-only .entry-side { flex: 1 1 auto; width: auto; height: auto; min-width: 0; border-left: 0; border-top: 0; }
         .entry-side { width: 420px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-left: 1px solid var(--line); background: var(--panel); }
         /* The distribution: neutral bars (lighter where a picked range takes them), the slots as ticks in their role colours. */
         .entry-dist-area { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 160px; }
@@ -375,28 +495,36 @@ export function renderComparisonStyles(): string {
         .entry-dist-swatch.slot-0 { border-left-color: var(--entry-base); }
         .entry-dist-swatch.slot-2 { border-left-color: var(--entry-slot-2); }
         .entry-dist-swatch.slot-3 { border-left-color: var(--entry-slot-3); }
-        .entry-dist-note { display: flex; gap: 8px; align-items: center; min-height: 16px; color: var(--muted); font-size: 11px; }
+        .entry-dist-note { display: flex; gap: 8px; align-items: center; min-height: 16px; color: var(--muted); font-size: 12px; }
+        /* What a drag does, on one line: it gives way to the readout while a point is read, so the plots never move. */
+        .entry-dist-note > [data-entry-dist-note] { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-dist-note > .plot-readout { justify-content: flex-end; }
+        .entry-dist-note > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
         .entry-dist-figure { position: relative; margin-top: 4px; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; flex: 0 1 auto; }
         .entry-dist-figure[hidden] { display: none; }
+        /* The distribution alone: each recording's small picture at its value, over the plot; the plot's gestures go on through them. */
+        .entry-dist-pictures { position: absolute; left: 0; top: 0; pointer-events: none; }
+        .entry-dist-picture { position: absolute; box-sizing: border-box; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+        .entry-dist-picture.has-role { box-shadow: 0 0 0 2px var(--role); }
+        .entry-dist-picture.is-chosen { box-shadow: 0 0 0 2px var(--text); }
+        .entry-dist-picture.is-chosen.has-role { box-shadow: 0 0 0 2px var(--text), 0 0 0 4px var(--role); }
+        .entry-dist-picture.is-read { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .entry-dist-picture.is-out { opacity: 0.3; }
+        .entry-dist-picture:not(.is-drawn) canvas { visibility: hidden; }
         .entry-dist-empty { display: grid; place-items: center; min-height: 120px; color: var(--muted); text-align: center; padding: 8px; }
         .entry-dist-empty[hidden] { display: none; }
         /* While a comparison is open the distribution folds into a low strip above the table, with a way back. */
         .entry-screen.is-dist-strip .entry-dist { flex: none; padding: 4px 10px 2px; border-bottom: 1px solid var(--line); background: var(--panel); }
         .entry-screen.is-dist-strip .entry-dist-empty { min-height: 0; padding: 2px; }
-        /* Folded above the table, its head is laid out the same while a folder's values arrive and once they are in
-           (#781), so the table under it never moves: the selects are one width whatever their options say, the count is
-           one line, and 計算 / its progress is one line kept even when empty (a tag gives way before its button does). */
-        .entry-screen.is-dist-strip .entry-pick select { width: 12em; max-width: none; }
-        .entry-screen.is-dist-strip .entry-pick select[data-action="entry-group"] { width: 7em; }
-        /* The base's choice on a line of its own, as wide as the strip: "比較 1 と同じ群の中央値" was cut at 12em. */
-        .entry-screen.is-dist-strip .entry-pick[data-entry-base-pick]:not([hidden]) { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; }
-        .entry-screen.is-dist-strip .entry-pick[data-entry-base-pick] select { flex: 1 1 auto; width: auto; min-width: 0; }
-        .entry-screen.is-dist-strip .entry-dist-n { flex: 1 0 100%; min-width: 0; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .entry-screen.is-dist-strip .entry-compute { flex: 1 0 100%; min-width: 0; height: 28px; flex-wrap: nowrap; overflow: hidden; }
+        /* Folded above the table, its head is one line of one height while a folder's values arrive and once they are
+           in (#781), so the table under it never moves: the count, 計算 or its progress (a tag gives way before its
+           button does), and the roles' legend at its end. */
+        .entry-screen.is-dist-strip .entry-dist-head { flex-wrap: nowrap; height: 24px; min-height: 0; overflow: hidden; }
+        .entry-screen.is-dist-strip .entry-dist-n { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .entry-screen.is-dist-strip .entry-compute { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
         .entry-screen.is-dist-strip .entry-compute > .awa-tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .entry-screen.is-dist-strip .entry-compute > button { flex: none; }
-        .entry-screen.is-dist-strip .entry-dist-head > .entry-spacer { display: none; }
+        .entry-screen.is-dist-strip .entry-dist-legend { flex: none; flex-wrap: nowrap; white-space: nowrap; }
         /* A held slot's Δ spectrum takes the distribution's frame while it is held, so nothing else moves. */
         .entry-table { border-collapse: collapse; width: 100%; outline: 1px solid transparent; outline-offset: -1px; }
         .entry-table th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -405,31 +533,60 @@ export function renderComparisonStyles(): string {
         .entry-row { cursor: pointer; }
         /* Focus is not a role, so it is drawn without a role's colour. */
         .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); outline: 1px solid color-mix(in srgb, var(--text) 55%, transparent); outline-offset: -1px; }
-        .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 11px; text-align: center; }
-        .entry-badge.entry-slot-0 { border-color: var(--entry-base); color: var(--entry-base); }
-        .entry-badge.entry-slot-1 { border-color: var(--entry-compare); color: var(--entry-compare); }
-        .entry-badge.entry-slot-2 { border-color: var(--entry-slot-2); color: var(--entry-slot-2); }
-        .entry-badge.entry-slot-3 { border-color: var(--entry-slot-3); color: var(--entry-slot-3); }
+        .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 12px; text-align: center; }
+        /* The role's colour is the badge's border; its number is in the page's own ink (a role's colour is too pale to read on a light ground). */
+        .entry-badge.entry-slot-0 { border-color: var(--entry-base); color: var(--text); }
+        .entry-badge.entry-slot-1 { border-color: var(--entry-compare); color: var(--text); }
+        .entry-badge.entry-slot-2 { border-color: var(--entry-slot-2); color: var(--text); }
+        .entry-badge.entry-slot-3 { border-color: var(--entry-slot-3); color: var(--text); }
         /* The dataset table: four fixed columns (nothing scrolls sideways); a row's tools right after its name. */
         .entry-table { table-layout: fixed; }
         /* The name takes the width the other columns leave (the filler at the right end then takes none). */
         .entry-table col.entry-col-name-w { width: auto; }
         .entry-table col.entry-col-fill-w { width: 0; }
         .entry-row > td:last-child:empty, .entry-table thead th:last-child:empty { padding: 0; }
-        .entry-table col.entry-col-ch-w { width: 3.8em; }
+        .entry-table col.entry-col-ch-w { width: 5.2em; }
         .entry-table col.entry-col-group-w { width: 8em; }
         /* Wide enough that the usual value names ("Leq A-weighted, uncalibrated [dB SPL re 20 µPa]", "1 kHz 帯 未校正 [dB SPL re 20 µPa]") take at most the head's ENTRY_HEAD_LINES lines. */
-        .entry-table col.entry-col-duration-w { width: 9em; }
+        .entry-table col.entry-col-duration-w { width: 9.7em; }
         .entry-table col.entry-col-fs-w { width: 7.6em; }
         .entry-table col.entry-col-calibration-w { width: 8.4em; }
         .entry-col-info { color: var(--muted); white-space: nowrap; }
         .entry-table col.entry-col-value-w { width: 11.5em; }
         .entry-table col.entry-col-reason-w { width: 7em; }
-        /* Beside the tracks the table is for finding a file: its name and the value picked (a CSV's score); the file's own numbers show maximized (⤢). */
+        /* Beside the tracks the table is for finding a file: its name and the value picked (a CSV's score); the file's own numbers show over the whole window. */
         .entry-screen:not(.is-max) .entry-table :is(col.entry-col-info-w, .entry-col-info) { display: none; }
-        .entry-screen:not(.is-max) .entry-table col.entry-col-value-w { width: 7em; }
+        /* A narrow window shows the same columns: with the file's own numbers beside a value and a group, its name had no width left. */
+        @media (max-width: 760px) {
+            .entry-screen.is-max .entry-table :is(col.entry-col-info-w, .entry-col-info) { display: none; }
+            .entry-screen.is-max .entry-table col.entry-col-value-w { width: 6.5em; }
+            .entry-screen.is-max .entry-table col.entry-col-group-w { width: 5.2em; }
+            .entry-screen.is-max .entry-table td.entry-name { padding-right: 2px; }
+            .entry-screen.is-max .entry-ncell { gap: 0; }
+            .entry-screen.is-max .entry-table col.entry-col-ch-w { width: 2.8em; }
+            .entry-screen.is-max th[data-column="ch"] .entry-fbtn:not(.is-on) { display: none; }
+        }
+        /* The name's column has what the others leave, so they give way by the width of the table's own box, not of the window: beside
+           the distribution a window of 970–1150 px left it nothing. First the wide columns narrow, then the file's own numbers go. */
+        @container entry-table (max-width: 1000px) {
+            .entry-screen.is-max .entry-table col.entry-col-value-w { width: 6.5em; }
+            .entry-screen.is-max .entry-table col.entry-col-group-w { width: 5.2em; }
+        }
+        @container entry-table (max-width: 880px) {
+            .entry-screen.is-max .entry-table:has(:is(col.entry-col-value-w, col.entry-col-group-w)) :is(col.entry-col-info-w, .entry-col-info) { display: none; }
+        }
+        @container entry-table (max-width: 680px) {
+            .entry-screen.is-max .entry-table :is(col.entry-col-info-w, .entry-col-info) { display: none; }
+        }
+        /* The name keeps the room of a short file name beside ▶ and the role of the row under the mouse. */
+        .entry-screen:not(.is-max) .entry-table col.entry-col-value-w { width: 6.5em; }
+        .entry-screen:not(.is-max) .entry-table td.entry-name { padding-right: 2px; }
+        .entry-screen:not(.is-max) .entry-ncell { gap: 0; }
+        /* The channel is a digit or two there: its ▾ would take the name's room (＋ in the conditions filters by it). */
+        .entry-screen:not(.is-max) .entry-table col.entry-col-ch-w { width: 2.8em; }
+        .entry-screen:not(.is-max) th[data-column="ch"] .entry-fbtn:not(.is-on) { display: none; }
         .entry-screen:not(.is-max) th.entry-num .entry-th-label { -webkit-line-clamp: 1; word-break: break-all; }
-        .entry-screen:not(.is-max) .entry-table col.entry-col-group-w { width: 6em; }
+        .entry-screen:not(.is-max) .entry-table col.entry-col-group-w { width: 5.2em; }
         /* A row's height and the head's are set before any value arrives and never change (#781, ENTRY_ROW_HEIGHT and
            ENTRY_HEAD_LINES in entryTableHtml.ts): nothing in a row is taller than it, so the rows under the pointer stay put. */
         .entry-table tr.entry-row { height: ${ENTRY_ROW_HEIGHT}px; }
@@ -437,11 +594,11 @@ export function renderComparisonStyles(): string {
         .entry-screen.is-max .entry-table thead tr { height: ${ENTRY_HEAD_LINES * ENTRY_HEAD_LINE_PX + 5}px; }
         .entry-screen:not(.is-max) .entry-table thead tr { height: ${ENTRY_ROW_HEIGHT}px; }
         .entry-table td { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
-        .entry-table th { padding: 2px 8px; line-height: ${ENTRY_HEAD_LINE_PX}px; vertical-align: bottom; }
+        .entry-table th { padding: 0 4px 0 8px; line-height: ${ENTRY_HEAD_LINE_PX}px; vertical-align: bottom; }
         .entry-th { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
         th.entry-num .entry-th { justify-content: flex-end; width: 100%; }
         .entry-th-label { overflow: hidden; text-overflow: ellipsis; }
-        .entry-screen .entry-table button.entry-th-label { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; line-height: inherit; cursor: pointer; }
+        .entry-screen .entry-table button.entry-th-label { min-height: 28px; min-width: 28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; line-height: inherit; cursor: pointer; }
         .entry-screen .entry-table button.entry-th-label:hover { text-decoration: underline; }
         /* The value's name and unit wrap between words rather than being cut: "A特性" stays whole; only a word wider than the column breaks, at its edge.
            It has the head's ENTRY_HEAD_LINES lines; a longer name is clamped there, and its hint is the whole name. */
@@ -449,13 +606,15 @@ export function renderComparisonStyles(): string {
         th.entry-num .entry-th-label { min-width: 0; word-break: keep-all; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${ENTRY_HEAD_LINES}; overflow: hidden; }
         /* The ▾ and the place it keeps while the value is not computed are one size, so the name wraps the same either way:
            the place holds an unseen ▾ in the ▾'s own font and padding. Neither is wider than its glyph, so a short head
-           ("ch" in its 3.8em column) keeps the room it had in every font. */
-        .entry-screen .entry-table .entry-fbtn, .entry-table .entry-fbtn-slot { flex: none; box-sizing: border-box; min-height: 0; height: 18px; padding: 0 3px; border: 0; font-size: 12px; line-height: 18px; }
+           ("ch" in its narrow column) keeps the room it had in every font. */
+        .entry-screen .entry-table .entry-fbtn, .entry-table .entry-fbtn-slot { flex: none; box-sizing: border-box; min-width: 28px; min-height: 0; height: 28px; padding: 0 3px; border: 0; font-size: 12px; line-height: 28px; }
         .entry-table .entry-fbtn-slot { visibility: hidden; }
         .entry-table .entry-fbtn-slot::before { content: '▾'; }
         .entry-th-count { color: var(--muted); font-weight: normal; }
+        /* A narrow window: under the name, whole, not cut beside it. */
+        @media (max-width: 480px) { .entry-th-count { display: block; } }
         .entry-screen .entry-fbtn { border: 0; padding: 0 3px; color: var(--muted); }
-        .entry-screen .entry-fbtn:hover:not(:disabled) { color: var(--text); background: var(--line); }
+        .entry-screen .entry-fbtn:hover:not(:disabled) { color: var(--text); background: var(--rest); }
         .entry-screen .entry-fbtn.is-on { color: var(--panel); background: var(--text); }
         .entry-screen .entry-fbtn:disabled { opacity: 0.4; cursor: default; }
         .entry-ncell { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -472,19 +631,24 @@ export function renderComparisonStyles(): string {
         .entry-undo[hidden] { display: none; }
         .entry-undo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .entry-undo > button { flex: none; }
-        .entry-screen .entry-rbtn { min-width: 20px; min-height: 0; height: 20px; padding: 0 3px; border-color: transparent; font-family: var(--font-mono); font-size: 11px; line-height: 1; }
+        .entry-screen .entry-rbtn { min-width: 28px; min-height: 0; height: 28px; padding: 0 4px; border-color: transparent; font-family: var(--font-mono); font-size: 12px; line-height: 1; }
         .entry-screen .entry-rbtn-exclude { font-family: var(--font-ui); }
         /* Beside the tracks the tools stand close, so the name of the row under the mouse can still be read. */
         .entry-screen:not(.is-max) .entry-rowtools { gap: 0; }
-        .entry-screen:not(.is-max) .entry-rbtn { min-width: 18px; padding: 0 1px; }
-        .entry-screen:not(.is-max) .entry-rowtools .entry-rbtn-exclude { padding: 0 3px; }
-        .entry-screen .entry-rbtn:hover { border-color: var(--line); }
-        .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { visibility: hidden; }
-        /* In the side panel a row's hidden tools take no room, so its name has it. */
-        .entry-screen:not(.is-max) .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { display: none; }
+        .entry-screen:not(.is-max) .entry-rbtn { padding: 0 1px; }
+        /* Its memo (until there is one) and taking it out are in the 0–3 menu there (slotMenuHtml). */
+        .entry-screen:not(.is-max) .entry-rowtools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none !important; }
+        .entry-screen .entry-rbtn:hover { border-color: var(--edge); }
+        /* A row's hidden tools take no room at any width, so its name has it: they left "fan-01.wav" to "fan-12.wav" all reading "f…". */
+        .entry-screen .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { display: none; }
         /* The selected row looks like the others: its tools come under the mouse, yet stay in Tab's reach and show while one has the keyboard. */
-        .entry-row.is-focused:not(:hover) .entry-rowtools:not(:focus-within) .entry-rbtn.is-hover { opacity: 0; }
-        .entry-screen:not(.is-max) .entry-row.is-focused:not(:hover) .entry-rowtools:not(:focus-within) .entry-rbtn.is-hover { position: absolute; width: 1px; min-width: 0; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+        .entry-screen .entry-row.is-focused:not(:hover) .entry-rowtools:not(:focus-within) .entry-rbtn.is-hover { position: absolute; width: 1px; min-width: 0; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+        /* Over a narrow window the row under the mouse keeps its name too: the memo and Exclude are in the 0–3 menu. */
+        @media (max-width: 760px) {
+            .entry-screen .entry-rowtools { gap: 0; }
+            .entry-screen .entry-rbtn { padding: 0 1px; }
+            .entry-screen .entry-rowtools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none !important; }
+        }
         .entry-screen .entry-rbtn-slot { color: var(--muted); }
         .entry-col-ch.is-single { color: var(--muted); }
         .entry-row.is-stale td:not(.entry-name) { color: var(--muted); }
@@ -497,16 +661,17 @@ export function renderComparisonStyles(): string {
         .entry-pick select { color: var(--text); max-width: 14em; }
         .entry-pick select[data-action="entry-base"] { max-width: 18em; }
         .entry-compute { display: inline-flex; align-items: center; gap: 6px; }
-        .entry-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 4px; background: var(--panel); }
+        /* In the row the filters are the row's own items (each chip wraps as one); in the menu they are a block. */
+        .entry-cond-items > .entry-chips { display: contents; }
         .entry-chips:empty { display: none; }
         .entry-fchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--text); border-radius: 12px; padding: 0 2px 0 8px; font-family: var(--font-mono); }
         .entry-screen .entry-fchip button { border: 0; padding: 0 4px; max-width: 26em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .entry-screen .entry-fadd { border-style: dashed; color: var(--muted); }
         .entry-screen .entry-ftracks { border-style: dashed; color: var(--muted); }
         .entry-screen .entry-ftracks.is-on { border-style: solid; border-color: var(--text); color: var(--text); }
-        .entry-table .entry-mark-all { min-height: 0; font: inherit; color: inherit; background: none; border: 0; padding: 0; width: 100%; cursor: pointer; }
+        .entry-table .entry-mark-all { min-height: 28px; font: inherit; color: inherit; background: none; border: 0; padding: 0; width: 100%; cursor: pointer; }
         .entry-table th.entry-mark.is-some, .entry-table th.entry-mark.is-all, .entry-table .entry-mark-all:hover { color: var(--text); }
-        .entry-screen .entry-tracks-confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .entry-screen .entry-tracks-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .entry-screen .entry-tracks-confirm .is-primary { border-color: var(--text); font-weight: 600; }
         .entry-pop { position: absolute; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); padding: 8px; }
         .entry-fpop, .entry-slotmenu, .entry-memo { display: grid; gap: 4px; width: 280px; }
@@ -514,19 +679,19 @@ export function renderComparisonStyles(): string {
         .entry-screen .entry-mi { display: flex; align-items: center; gap: 8px; border: 0; text-align: left; padding: 3px 6px; }
         .entry-screen .entry-mi:hover:not(:disabled) { background: var(--surface); }
         .entry-screen .entry-mi:disabled { color: var(--muted); cursor: default; }
-        .entry-mi-ic { width: 18px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+        .entry-mi-ic { width: 18px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
         .entry-mi kbd { margin-left: auto; }
         .entry-pop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
-        .entry-pop input[type=search], .entry-pop input[type=number], .entry-pop textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
+        .entry-pop input[type=search], .entry-pop input[type=number], .entry-pop textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--edge); border-radius: 4px; padding: 2px 6px; }
         .entry-pop textarea { min-height: 64px; resize: vertical; }
         .entry-frange { display: flex; align-items: center; gap: 6px; }
         .entry-frange input { width: 7em; }
         .entry-fpop-label { color: var(--muted); }
         .entry-flist { height: 170px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; padding: 4px; }
-        .entry-ck { display: flex; align-items: center; gap: 6px; height: 22px; white-space: nowrap; cursor: pointer; }
+        .entry-ck { display: flex; align-items: center; gap: 6px; height: 28px; white-space: nowrap; cursor: pointer; }
         .entry-ck-v { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-        .entry-ck-n { margin-left: auto; color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
-        .entry-ck-more { color: var(--muted); font-size: 11px; padding: 4px 2px; }
+        .entry-ck-n { margin-left: auto; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+        .entry-ck-more { color: var(--muted); font-size: 12px; padding: 4px 2px; }
         .entry-fpop-bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
         /* Step bar: the scan Recipe's chips; red = a step left out for invalid settings. */
         .step-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 12px; }
@@ -535,8 +700,12 @@ export function renderComparisonStyles(): string {
         .step-form { position: absolute; top: 100%; left: 10px; z-index: 3; display: grid; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
         .step-field.is-invalid { color: var(--entry-flag); }
         .step-form [data-action="step-apply"]:disabled { opacity: 0.4; cursor: not-allowed; }
-        .step-field input, .step-field select { width: 90px; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
-        .step-field input[type="checkbox"] { width: auto; }
+        .step-field input, .step-field select { box-sizing: border-box; min-height: 28px; width: 90px; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--edge); border-radius: 3px; }
+        .step-field input[type="checkbox"] { width: auto; min-height: 0; }
+        .step-field { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+        .step-field > :is(input, select) { margin-left: auto; }
+        .step-form summary { min-height: 28px; line-height: 28px; cursor: pointer; }
+        .step-menu [data-step-menu-filter] { box-sizing: border-box; min-height: 28px; }
         .step-field input::placeholder { color: var(--muted); }
         /* A value other than wandas' default: its name in bold (colour is the recordings' roles). */
         .step-field.is-changed { font-weight: 600; }
@@ -550,10 +719,11 @@ export function renderComparisonStyles(): string {
         .screen-help[hidden] { display: none; }
         .screen-help-box { max-width: min(900px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
         .screen-help-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
+        .screen-help-head > [data-screen-help-version] { margin-right: auto; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
         .screen-help-flow { margin: 0 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.6; }
         .screen-help-tables { display: flex; flex-wrap: wrap; gap: 24px; }
         .screen-help table { border-collapse: collapse; }
-        .screen-help th { text-align: left; padding: 2px 12px 2px 0; font-family: var(--font-mono); font-weight: normal; white-space: nowrap; color: var(--accent); }
+        .screen-help th { text-align: left; padding: 2px 12px 2px 0; font-family: var(--font-mono); font-weight: normal; white-space: nowrap; color: var(--accent-text); }
         .screen-help td { padding: 2px 0; }
         .screen-help section { flex: 1 1 300px; }
         .screen-help h3 { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
@@ -565,31 +735,38 @@ export function renderComparisonStyles(): string {
         .compare-legend-item.is-held { outline: 1px solid var(--entry-compare); border-radius: 3px; padding: 0 4px; }
         .compare-pane-head { display: flex; align-items: center; gap: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
         .compare-value { font-family: var(--font-mono); }
+        .compare-offset { font-family: var(--font-mono); white-space: nowrap; cursor: help; }
         .compare-memo { color: var(--text); cursor: help; }
         .entry-batch { display: grid; gap: 6px; max-width: 320px; }
         .track-stage-gate { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); margin-left: 8px; }
         .track-stage-gate[hidden] { display: none; }
         .entry-batch-opt { display: flex; align-items: center; gap: 6px; }
-        .compare-play { padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 4px; font-size: 10px; line-height: 16px; cursor: pointer; }
-        .compare-play:hover { border-color: var(--accent); color: var(--accent); }
+        .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
+        .compare-play:hover { border-color: var(--accent); color: var(--accent-text); }
         .compare-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; }
         .compare-zoom-box[hidden] { display: none; }
         .entry-side { position: relative; }
         .track-stage-bar[hidden], .track-stage[hidden], .track-stage-panel[hidden], .track-stage-diff[hidden] { display: none; }
         .track-stage { position: relative; z-index: 20; display: flex; flex-direction: column; flex-shrink: 0; font-family: var(--font-ui); font-size: 12px; color: var(--text); }
-        /* Short of room, the readout takes a line of its own under the buttons (still above the plots), never past the row's end. */
-        .track-stage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 2px 12px 4px; }
-        .track-stage-controls > .plot-readout { justify-content: flex-end; }
+        /* Short of room, the note and the readout take a line of their own under the buttons (still above the plots), never past the row's end; a note coming or going moves no control. */
+        .track-stage-controls:focus { outline: none; }
+        .track-stage-controls:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--text)); outline-offset: -1px; }
+        .track-stage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px var(--page-side) 4px; }
+        .track-stage-words { flex: 1 1 36ch; min-width: 36ch; max-width: 100%; height: 16px; line-height: 16px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: var(--font-mono); }
+        .track-stage-words > .plot-readout { justify-content: flex-end; }
+        .track-stage-words > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
         .track-stage.is-step-held .track-stage-panel, .track-stage.is-step-held ~ #stacked-wrap { outline: 2px solid var(--entry-delta); outline-offset: -2px; }
-        .track-stage-headline { margin-left: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 10px 8px; border: 1px solid var(--line); border-radius: 4px; position: relative; }
+        .track-stage-headline { flex: 0 1 auto; margin-left: 2px; font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .stage-view, .stage-view-choices { display: contents; }
+        .stage-view-open { display: none; }
+        .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 var(--page-side) 8px; border: 1px solid var(--line); border-radius: 4px; position: relative; }
         .stage-base-more { border: none; background: none; color: var(--muted); padding: 0 2px; cursor: pointer; }
         .track-stage-base-info { position: absolute; z-index: 5; left: 8px; top: 28px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel, var(--bg)); font-size: 12px; line-height: 1.7; }
         .track-stage-base-info[hidden] { display: none; }
         .track-stage-base-choice { display: block; margin-top: 4px; }
         .track-stage-base-choice[hidden] { display: none; }
-        .track-stage-base-choice select { max-width: 22em; }
-        .track-stage-base-info .tb-link { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; }
+        .track-stage-base-choice select { max-width: 22em; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--edge); border-radius: 4px; }
+        .track-stage-base-info .tb-link { border: none; background: none; padding: 0; color: var(--accent-text); cursor: pointer; }
         /* Overlaid, the steps view fills the height the lanes leave (the cursor spectrum is folded): both axes in sight. */
         .track-stage[data-layout="overlay"] { flex: 1 1 auto; min-height: 0; }
         /* With the tracks under it (a trigger's events), the plot keeps its own height and the tracks scroll below it. */
@@ -599,6 +776,58 @@ export function renderComparisonStyles(): string {
         .track-stage-figure { flex: 1 1 0; width: 100%; min-height: 0; position: relative; overflow: hidden; }
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .track-stage-figure[hidden], .track-stage-figure-head[hidden] { display: none; }
+        /* The two spectrograms laid over one another, above the comparison's lines: its row of words (what is drawn, and the readout, R7), then its Figure. */
+        .track-stage-stack { display: flex; flex-direction: column; flex: 1 1 auto; min-height: min-content; border-bottom: 1px solid var(--line); }
+        .track-stage-stack[hidden] { display: none; }
+        /* Both keep a height to be read at: in a low window the comparison scrolls rather than squeeze the two. */
+        .track-stage-panel:has(> .track-stage-stack:not([hidden])) { min-height: min-content; }
+        /* The spectrogram is 1 to the lines' 1.2 (docs/design-spec.md, D03), from 108 and 128 px of plot (40 px more with their axes). */
+        .track-stage-stack > .track-stage-stack-figure { flex: 1 0 148px; }
+        .track-stage-stack:not([hidden]) + .track-stage-figure { flex: 1.2 0 168px; }
+        .track-stage-stack-row { display: flex; align-items: flex-start; gap: 8px; flex: 0 0 auto; padding: 3px 8px 2px; }
+        .track-stage-stack-note { flex: 1 1 auto; min-width: 0; min-height: 2.7em; color: var(--muted); font-size: 12px; line-height: 1.35; }
+        .track-stage-stack-row > .tb-btn { flex: none; }
+        /* What is not in the picture, above it; its button, or its menu where there is a choice. */
+        .track-stage-stack-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 4px 8px 0; font-size: 12px; }
+        .track-stage-stack-missing[hidden], .track-stage-stack-how[hidden] { display: none; }
+        .stack-missing-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .stack-choose, .track-stage-stack-how { position: relative; flex: none; }
+        .stack-choose > summary, .track-stage-stack-how > summary { list-style: none; cursor: pointer; }
+        .stack-choose > summary::after { content: ' ▾'; }
+        .stack-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; max-height: 50vh; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+        .stack-menu > .role-chip-item { min-height: 28px; font-size: 12px; }
+        /* Narrow, the row is one line and the two levels are under How to read; the PNG says all of it. */
+        .track-stage-stack { container-type: inline-size; }
+        [data-stage-stack-short], .track-stage-stack-how { display: none; }
+        @container (width < 560px) {
+            [data-brief="true"] [data-stage-stack-note] { display: none; }
+            [data-brief="true"] [data-stage-stack-short] { display: inline; }
+            [data-brief="true"] .track-stage-stack-note { min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .track-stage-stack-row { align-items: center; }
+            [data-stage-stack-levels] { white-space: pre-line; }
+            .track-stage-stack-how:not([hidden]) { display: block; }
+            .track-stage-stack-how > .stack-menu { left: auto; right: 0; width: min(320px, 80cqw); }
+        }
+        /*
+         * A narrow page (docs/design-spec.md, D02 and D03): the words around the figures take as few lines as they can, so that
+         * both figures stand in the first screen. What leaves the row is one press away: the choices behind 「表示」, the
+         * file buttons with the list they fill (the list open), a recording's value in the table and in the readout.
+         */
+        @media (width < 840px) {
+            .stage-view { display: inline-block; position: relative; flex: none; }
+            .stage-view-open { display: inline-flex; align-items: center; }
+            /* The row's words after its buttons, so that the buttons are one line. */
+            .track-stage-words { order: 1; }
+            .stage-view-choices { display: none; }
+            .stage-view-open[aria-expanded="true"] + .stage-view-choices { display: flex; flex-direction: column; align-items: stretch; gap: 4px; position: absolute; z-index: 30; left: 0; top: calc(100% + 4px); padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); white-space: nowrap; }
+        }
+        @media (width < 560px) {
+            .track-stage .compare-legend-item > .compare-value { display: none; }
+            .track-stage .compare-legend { gap: 2px 8px; padding: 2px 4px; }
+            .track-stage-stack-missing { flex-wrap: nowrap; padding: 2px 4px 0; }
+            .track-stage-stack-row { padding: 2px 4px 0; }
+            #directory-selection-layout.list-over.sidebar-collapsed:not(.is-empty) #selection-toolbar > :is([data-action="open-file"], [data-action="open-folder"], .sample-sets-menu) { display: none; }
+        }
         /* Where the Figure draws nothing: the reason, in the plot's place. */
         .track-stage-message { flex: 1 1 0; min-height: 60px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; color: var(--muted); text-align: center; }
         .track-stage-message[hidden] { display: none; }
@@ -618,7 +847,16 @@ export function renderComparisonStyles(): string {
         /* A fixed height: its text comes and goes with each picture, and the Figure under it must not move (it is drawn at its box's size). */
         .track-stage-figure-head { position: absolute; z-index: 1; pointer-events: none; display: flex; align-items: center; padding: 0 2px; height: 18px; overflow: hidden; box-sizing: border-box; }
         .track-stage-figure-head:not([data-placed="true"]) { visibility: hidden; }
-        .track-stage-figure-head > [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .track-stage-figure-head [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* The headline is a button (a press listens through the band it names); the head itself lets the pointer through to the plot. */
+        .track-stage-figure-head > .stage-delta-listen { pointer-events: auto; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; height: 18px; margin: 0; padding: 0 6px; border: 1px solid var(--edge); border-radius: 9px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+        .track-stage-figure-head > .stage-delta-listen:hover, .track-stage-figure-head > .stage-delta-listen:focus-visible { border-color: var(--accent); }
+        /* Inside the button: the headline's box clips what lies past it. */
+        .track-stage-figure-head > .stage-delta-listen:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .track-stage-figure-head > .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
+        .track-stage-figure-head > .stage-delta-listen[aria-disabled="true"] { border-color: transparent; background: none; padding: 0; cursor: default; }
+        .track-stage-figure-head > .stage-delta-listen:empty, .track-stage-figure-head > .stage-delta-listen:has(> [data-stage-figure-headline]:empty) { visibility: hidden; }
+        .track-stage-figure-head > .stage-listen-band { pointer-events: auto; flex: none; margin: 0 0 0 6px; }
 
         .track-stage-diff { display: flex; flex-direction: column; flex: 0 0 35%; min-height: 0; border-top: 1px solid var(--line); }
         .track-stage-diff > canvas { flex: 1 1 0; width: 100%; min-height: 0; }
@@ -638,21 +876,21 @@ export function renderComparisonStyles(): string {
            theme's text and surface, so the light and high-contrast themes follow. */
         .entry-screen, .track-stage-bar, .spec-pop {
             --chip-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
-            --chip-line: color-mix(in srgb, var(--text) 18%, var(--surface));
+            --chip-line: var(--edge);
             --chip-hover-bg: color-mix(in srgb, var(--text) 10%, var(--surface));
-            --chip-hover-line: color-mix(in srgb, var(--text) 35%, var(--surface));
+            --chip-hover-line: var(--text);
             --dim: color-mix(in srgb, var(--text) 32%, var(--surface));
             --dim-line: color-mix(in srgb, var(--text) 10%, var(--surface));
-            --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+            --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
         }
         /* The spectrogram / spectrum ⚙: the same chips, 12 px text, a row per setting (label left, control right). */
-        .spec-pop { position: absolute; z-index: 50; width: 280px; display: grid; gap: 8px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); color: var(--text); font: 12px var(--font-ui); }
+        .spec-pop { position: absolute; z-index: 63; width: 280px; display: grid; gap: 8px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); color: var(--text); font: 12px var(--font-ui); }
         .spec-pop[hidden] { display: none; }
         .spec-pop-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
         .spec-pop-check input { accent-color: var(--text); margin: 0; }
         .spec-pop-group { border: 0; border-top: 1px solid var(--line); padding: 6px 0 0; display: grid; gap: 6px; min-width: 0; }
         .spec-pop-group:disabled .spec-pop-row { color: var(--dim); }
-        .spec-pop-group legend { padding: 0 6px 0 0; color: var(--muted); font-size: 11px; }
+        .spec-pop-group legend { padding: 0 6px 0 0; color: var(--muted); font-size: 12px; }
         .spec-pop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .spec-pop-pair { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
         .spec-pop-pair .spec-pop-field { width: 64px; }
@@ -661,36 +899,38 @@ export function renderComparisonStyles(): string {
         .spec-pop-field:focus-visible { outline: none; box-shadow: var(--ring); }
         .spec-pop-field:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
         .spec-pop-field::placeholder { color: var(--dim); }
-        .spec-pop-note { color: var(--muted); font-size: 11px; }
+        .spec-pop-note { color: var(--muted); font-size: 12px; }
         .spec-pop-bar { display: flex; gap: 6px; justify-content: flex-end; }
         .spec-pop-bar .tb-btn { min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
-        .spec-pop-bar .spec-pop-apply { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 600; }
+        .spec-pop-bar .spec-pop-apply { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
         .entry-screen button, .entry-screen select, .track-stage-bar button {
             min-height: 28px; box-sizing: border-box; font-size: 12px; border-color: var(--chip-line); border-radius: 6px; padding: 0 10px;
         }
-        /* A pressed toggle keeps its pressed look under the pointer (推移, 表 | タイル…): greyed on hover it read as off. */
+        /* A pressed toggle keeps its pressed look under the pointer: greyed on hover it read as off. */
         .entry-screen button:hover:not(:disabled):not([aria-pressed="true"]), .track-stage-bar button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--chip-hover-bg); border-color: var(--chip-hover-line); }
         .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: none; box-shadow: var(--ring); }
         .entry-screen button:disabled, .track-stage-bar button:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
-        /* The next step of a screen is white, not blue: blue is the base's colour. */
-        .entry-screen .entry-primary { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 600; }
-        .entry-screen .entry-primary:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--text) 70%, #ffffff); border-color: transparent; }
+        /* The next step of a screen is on the accent, not blue: blue is the base's colour (docs/design-spec.md, D06). */
+        .entry-screen .entry-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+        .entry-screen .entry-primary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--accent); filter: brightness(0.9); }
         .entry-screen .entry-primary[aria-disabled="true"] { background: var(--chip-hover-bg); border-color: transparent; color: var(--dim); cursor: not-allowed; }
         .entry-screen .entry-primary:disabled { background: var(--chip-hover-bg); border-color: transparent; color: var(--dim); opacity: 1; }
-        /* The key in a frame of its own, so "Open Compare Enter" reads as a button and its key (as the notes' keys and the menus'). */
-        .entry-screen .entry-primary kbd { opacity: 0.85; margin-left: 4px; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; line-height: 14px; }
+        /* The key in a frame of its own, so "Open Compare Enter" reads as a button and its key (as the notes' keys and the menus').
+           In the button's own ink: VS Code gives every kbd of a webview its keybinding colours, meant for the page's ground, not a filled button's. */
+        .entry-screen .entry-primary kbd { opacity: 1; margin-left: 4px; padding: 0 4px; color: inherit; background: transparent; box-shadow: none; border: 1px solid currentColor; border-radius: 3px; line-height: 14px; }
         /* The filters are one segmented control; on is the white inverse. */
         .entry-screen button.entry-filter[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--chip-line); }
         /* Information one cannot press. */
-        .awa-tag { display: inline-flex; align-items: center; min-height: 20px; padding: 0 6px; border-radius: 3px; background: var(--chip-bg); color: var(--muted); font-size: 11px; white-space: nowrap; }
+        .awa-tag { display: inline-flex; align-items: center; min-height: 20px; padding: 0 6px; border-radius: 3px; background: var(--chip-bg); color: var(--muted); font-size: 12px; white-space: nowrap; }
         /* Step bar = the wandas Recipe (the early plan's form): square chips joined by ">", folded to the stage
            the screen answers with (white frame). A chip's body is held to see its step's effect; ⚙ is a
            button of its own; a step that offers nothing to press is a tag. */
-        .step-bar { display: block; padding: 6px 12px; }
+        .step-bar { display: block; padding: 6px var(--page-side); }
         .step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-        .step-gap { flex: 1 0 10px; }
         .step-chip { display: inline-flex; align-items: stretch; min-height: 28px; box-sizing: border-box; border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden; }
         .entry-screen .step-chip > button, .track-stage-bar .step-chip > button { min-height: 26px; border: 0; border-radius: 0; background: transparent; color: inherit; padding: 0 10px; }
+        /* A chip that is one button (update the summary, make the rest of the tiles): its words stand in its middle. */
+        button.step-chip { align-items: center; }
         .step-chip > .step-body { display: inline-flex; align-items: center; padding: 0 10px; }
         .entry-screen .step-chip > button.step-body:hover, .track-stage-bar .step-chip > button.step-body:hover { background: var(--chip-hover-bg); }
         .step-chip.is-held > .step-body { background: color-mix(in srgb, var(--entry-delta) 18%, transparent) !important; }
@@ -704,19 +944,12 @@ export function renderComparisonStyles(): string {
         .step-chip.is-invalid .step-icon { stroke: var(--entry-flag); }
         .step-chip.is-differs { border-style: dashed; border-color: var(--text); }
         .step-reset { color: var(--muted) !important; }
-        .entry-screen .step-more, .track-stage-bar .step-more { min-height: 28px; padding: 0 10px; }
         .entry-screen .step-add, .track-stage-bar .step-add { min-height: 28px; padding: 0 10px; color: var(--muted); }
-        .step-link { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 2px; }
-        .step-outside-row { margin-top: 10px; }
-        .step-outside-heading { font-size: 13px; color: var(--muted); margin-right: 4px; }
-        .step-link { position: relative; }
-        .entry-screen .step-insert, .track-stage-bar .step-insert { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); min-height: 18px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 16px; color: var(--muted); border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); opacity: 0; }
-        .step-link:hover .step-insert, .step-insert:focus-visible, .step-insert[aria-expanded="true"] { opacity: 1; }
         .step-menu { position: absolute; top: 100%; left: 10px; z-index: 4; width: 300px; max-height: 360px; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
         .step-menu-title { font-size: 12px; color: var(--muted); }
-        .step-menu input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 2px 6px; }
+        .step-menu input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--edge); border-radius: 3px; padding: 2px 6px; }
         .step-menu-list { overflow: auto; display: flex; flex-direction: column; }
-        .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { display: flex; align-items: baseline; gap: 8px; min-height: 26px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
+        .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { display: flex; align-items: baseline; gap: 8px; min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
         .entry-screen .step-menu-item:hover, .step-menu-item:focus-visible, .track-stage-bar .step-menu-item:hover { background: var(--chip-hover-bg); }
         .step-menu-item.is-off { color: var(--dim); cursor: not-allowed; }
         .step-preset { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding: 1px 6px 1px 8px; border: 1px solid var(--chip-line); border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -725,22 +958,46 @@ export function renderComparisonStyles(): string {
         .step-preset-menu .step-menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
         .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 8px; border: 0; background: transparent; }
         .track-stage-bar .step-preset-item[aria-checked="true"] .step-preset-name::after { content: " ✓"; }
-        .step-preset-graph { font-size: 11px; color: var(--muted); white-space: nowrap; }
-        .step-menu-id { font: 11px var(--font-mono); color: var(--muted); }
-        .step-menu-tag { margin-left: auto; font-size: 11px; color: var(--muted); border: 1px solid var(--chip-line); border-radius: 4px; padding: 0 4px; }
-        .step-form-title { font: 11px var(--font-mono); color: var(--muted); }
+        .step-preset-graph { font-size: 12px; color: var(--muted); white-space: nowrap; }
+        .step-menu-id { font: 12px var(--font-mono); color: var(--muted); }
+        .step-menu-tag { margin-left: auto; font-size: 12px; color: var(--muted); border: 1px solid var(--chip-line); border-radius: 4px; padding: 0 4px; }
+        .step-form-title { font: 12px var(--font-mono); color: var(--muted); }
         .step-form-why { max-width: 280px; color: var(--entry-flag); }
         .step-form-note { max-width: 260px; color: var(--muted); }
         .step-form-bar { display: flex; gap: 6px; justify-content: flex-end; }
         /* ── The step bar as the 手順バー prototype: "Steps", the input, round chips joined by →, a dot per Frame kind ── */
         .step-bar { --step-accent: var(--text); --step-err: #ef6b6b; --kind-channel: var(--muted); --kind-spectrogram: var(--muted); --kind-spectrum: var(--muted); --kind-other: var(--muted); }
-        /* Rows apart by more than a chip's bypass and × stand above it (13 px), so a wrapped row's buttons never cover the row above. */
-        .step-bar .step-row { gap: 16px 4px; align-items: center; }
-        .step-label { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; margin-right: 6px; }
-        .step-arrow { color: var(--muted); font-size: 11px; padding: 0 1px; user-select: none; }
-        .step-input, .step-bar .step-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 15px; border: 1px solid var(--chip-line); background: var(--chip-bg); color: var(--text); font-size: 12px; white-space: nowrap; overflow: visible; transition: opacity 0.12s, background 0.12s, border-color 0.12s; }
+        /* One row at any width: what does not fit is behind "Steps: N" (stepBar.ts, fit), and the recipe's name is cut last. */
+        .step-bar .step-row { flex-wrap: nowrap; gap: 4px; align-items: center; min-width: 0; }
+        .step-bar .step-row > * { flex: none; }
+        .step-bar .step-row > .step-preset { flex: 0 1 auto; min-width: 7em; }
+        .step-preset-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .step-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        /* The step on screen alone: the recipe's button is its first word, and adding a step is in the list and in the step's …. */
+        .step-bar .step-row[data-short="one"] > .step-preset { flex: none; min-width: 0; margin: 0; }
+        .step-row[data-short="one"] > .step-preset::before { content: attr(data-brief); }
+        .step-row[data-short="one"] > .step-preset > .step-preset-label, .step-row[data-short="one"] > .step-end { display: none; }
+        .step-row[data-short="one"] > .step-history { margin: 0; padding: 0; border: 0; }
+        .step-bar .step-row[data-short="one"] > .step-chip.is-current { flex: 0 1 auto; min-width: 0; }
+        .step-row[data-short="one"] > .step-chip.is-current > .step-body { min-width: 0; }
+        .step-row[data-short="one"] > .step-chip.is-current > .step-gear { flex: none; }
+        .step-row:not([data-short="pair"]):not([data-short="one"]) > .step-list { display: none; }
+        .step-row[data-short="pair"] > .step-chip:not(.is-current):not(.is-before), .step-row[data-short="one"] > .step-chip:not(.is-current),
+        .step-row[data-short="pair"] > .step-arrow:has(+ .step-chip:not(.is-current):not(.is-before)), .step-row[data-short="one"] > .step-arrow { display: none; }
+        .step-bar .step-list { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .step-menu.step-list-menu { width: auto; min-width: 200px; gap: 2px; overflow: auto; }
+        .step-list-item { display: flex; align-items: stretch; gap: 4px; }
+        .step-bar .step-list-body { flex: 1 1 auto; text-align: left; border-color: transparent; background: transparent; white-space: nowrap; }
+        .step-bar .step-list-body[aria-current] { border-color: var(--text); font-weight: 600; }
+        .step-bar .step-list-item > .step-gear { display: inline-flex; align-items: center; justify-content: center; width: 32px; padding: 0; border-color: transparent; background: transparent; }
+        .step-icon.step-dots { fill: var(--text); stroke: none; }
+        /* What is done to a step besides its settings (stepForm.ts, toolsHtml). */
+        .step-form-tools { display: flex; flex-wrap: wrap; gap: 4px; max-width: 320px; padding-top: 6px; border-top: 1px solid var(--line); }
+        .step-label { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; margin-right: 6px; }
+        .step-arrow { color: var(--muted); font-size: 12px; padding: 0 1px; user-select: none; }
+        .step-input, .step-bar .step-chip { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; box-sizing: border-box; padding: 0 12px; border-radius: 16px; border: 1px solid var(--chip-line); background: var(--chip-bg); color: var(--text); font-size: 12px; white-space: nowrap; overflow: visible; transition: opacity 0.12s, background 0.12s, border-color 0.12s; }
         .step-bar .step-chip:hover { border-color: var(--muted); }
-        .entry-screen .step-bar .step-chip > button, .step-bar.track-stage-bar .step-chip > button { min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
+        .entry-screen .step-bar .step-chip > button, .step-bar.track-stage-bar .step-chip > button { min-height: 0; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
         .entry-screen .step-bar .step-chip > button.step-body:hover, .step-bar.track-stage-bar .step-chip > button.step-body:hover { background: transparent; }
         .step-bar .step-chip > .step-body { gap: 6px; }
         .step-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--kind-other); }
@@ -755,68 +1012,147 @@ export function renderComparisonStyles(): string {
         /* A step that cannot run stays in place: dashed in the warning colour (not a role colour), muted, its dot a ⚠. */
         .step-bar .step-chip.is-invalid { border: 1px dashed var(--entry-flag); background: transparent; color: var(--text); }
         .step-bar .step-chip.is-invalid > .step-body { color: var(--muted); }
-        .step-bar .step-dot[data-kind=""] { width: auto; height: auto; border-radius: 0; background: none; color: var(--entry-flag); font-size: 11px; line-height: 1; }
+        .step-bar .step-dot[data-kind=""] { width: auto; height: auto; border-radius: 0; background: none; color: var(--entry-flag); font-size: 12px; line-height: 1; }
         .step-bar .step-dot[data-kind=""]::before { content: '⚠'; }
         .step-bar .step-chip.is-invalid .step-icon { stroke: var(--step-err); }
         .step-bar .step-chip.is-differs { border-style: dashed; }
-        .entry-screen .step-bar .step-chip > .step-gear, .entry-screen .step-bar .step-chip > .step-reset, .step-bar.track-stage-bar .step-chip > .step-gear, .step-bar.track-stage-bar .step-chip > .step-reset { border-left: 0; padding: 0 0 0 2px; }
-        /* ⚙ shows on the chip on screen (and while a chip is pointed at or has focus); × at the top right on hover. */
+        .entry-screen .step-bar .step-chip > .step-gear, .entry-screen .step-bar .step-chip > .step-reset, .step-bar.track-stage-bar .step-chip > .step-gear, .step-bar.track-stage-bar .step-chip > .step-reset { border-left: 0; justify-content: center; width: 28px; margin-right: -8px; }
+        /* … shows on the chip on screen, and while a chip is pointed at or has focus. */
         .step-bar .step-chip > .step-gear { opacity: 0; }
         .step-bar .step-chip.is-current > .step-gear, .step-bar .step-chip.is-open > .step-gear, .step-bar .step-chip.is-invalid > .step-gear, .step-bar .step-chip:hover > .step-gear, .step-bar .step-chip:focus-within > .step-gear { opacity: 1; }
-        .entry-screen .step-bar .step-x, .step-bar.track-stage-bar .step-x { position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 9px; border: 1px solid var(--chip-line); background: var(--panel); color: var(--text); font-size: 13px; line-height: 16px; text-align: center; opacity: 0; z-index: 1; }
-        /* × shows on the chip under the pointer or with the focus, and on the chip on screen. */
-        .step-bar .step-chip:hover > .step-x, .step-bar .step-chip:focus-within > .step-x, .step-bar .step-chip.is-current > .step-x { opacity: 1; }
-        .step-bar .step-x::before { content: '×'; }
-        .step-bar .step-x:hover { color: var(--entry-flag); border-color: var(--entry-flag); }
         .step-bar .step-chip.is-dragging { opacity: 0.3; }
-        /* Room above the chips for the bypass button that sits on their top edge. */
-        .entry-screen .step-bar, .step-bar.track-stage-bar { padding-top: 14px; overflow: visible; }
         /* ↶ ↷ at the bar's start: undo and redo the bar's edits. */
         .step-bar .step-history { display: inline-flex; margin-right: 6px; padding-right: 6px; border-right: 1px solid var(--line); }
-        .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 28px; width: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
+        .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 32px; width: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
         .step-bar .step-history > button:disabled { color: var(--dim); opacity: 0.5; cursor: default; }
         .step-bar .step-history > button:not(:disabled):hover { border-color: var(--muted); }
-        /* Bypass sits beside ×: an effect pedal's bypass, shown with ×; pressed, the chip is dashed and struck through. */
-        .entry-screen .step-bar .step-chip > .step-bypass, .step-bar.track-stage-bar .step-chip > .step-bypass { position: absolute; top: -13px; right: 14px; width: 24px; height: 17px; min-height: 0; padding: 0; border-radius: 6px; border: 1px solid var(--chip-line); background: var(--panel); color: var(--text); display: grid; place-items: center; opacity: 0; z-index: 1; }
-        .step-bar .step-bypass-icon { width: 14px; height: 12px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
-        .step-bar .step-bypass-icon rect { fill: currentColor; fill-opacity: 0.35; }
-        .step-bar .step-chip:hover > .step-bypass, .step-bar .step-chip:focus-within > .step-bypass, .step-bar .step-chip.is-current > .step-bypass, .step-bar .step-chip.is-bypassed > .step-bypass { opacity: 1; }
-        .step-bar .step-bypass:hover { border-color: var(--text); }
         .step-bar .step-chip.is-bypassed { border-style: dashed; background: transparent; }
         .step-bar .step-chip.is-bypassed > .step-body { color: var(--dim); text-decoration: line-through; }
-        .entry-screen .step-bar .step-chip.is-bypassed > .step-bypass, .step-bar.track-stage-bar .step-chip.is-bypassed > .step-bypass { border-color: var(--text); background: var(--text); color: var(--panel); }
-        .step-bar .step-chip.is-bypassed > .step-bypass .step-bypass-icon rect { fill: none; stroke-dasharray: 1.2 1.2; }
         /* The input is a chip on the comparison: pressed, the files' waveforms. */
         .step-bar .step-chip.step-input > .step-body { cursor: pointer; }
         .step-menu-item.is-earlier .step-menu-hint { color: var(--text); }
         .step-drop { position: absolute; width: 3px; border-radius: 2px; background: var(--step-accent); pointer-events: none; }
-        .entry-screen .step-bar .step-add, .step-bar.track-stage-bar .step-add { height: 30px; min-height: 30px; min-width: 30px; padding: 0 10px; border-radius: 15px; border: 1px dashed var(--chip-line); background: transparent; color: var(--muted); }
+        .entry-screen .step-bar .step-add, .step-bar.track-stage-bar .step-add { height: 32px; min-height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px dashed var(--chip-line); background: transparent; color: var(--muted); }
         .step-bar .step-add:hover, .step-bar .step-add[aria-expanded="true"] { border-color: var(--step-accent); color: var(--step-accent); }
-        .step-bar .step-link { display: inline-flex; flex-direction: row; align-items: center; gap: 2px; padding: 0 2px; }
-        .entry-screen .step-bar .step-insert, .step-bar.track-stage-bar .step-insert { position: static; transform: none; opacity: 0.75; border-radius: 9px; }
-        .step-bar .step-link:hover .step-insert { opacity: 1; }
+        .step-bar .step-end { display: inline-flex; align-items: center; gap: 4px; }
         .step-menu { width: 520px; max-width: calc(100vw - 24px); max-height: 440px; }
         .step-menu-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
         .step-menu-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
         /* The list scrolls: a fade at its bottom edge says there is more, and is empty space once scrolled to the end (no item ends half cut). */
         .step-menu-list::after { content: ""; grid-column: 1 / -1; position: sticky; bottom: 0; height: 18px; margin-top: -12px; background: linear-gradient(transparent, var(--panel)); pointer-events: none; }
-        .step-menu-group-name { color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
+        .step-menu-group-name { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; }
         .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { flex-direction: column; align-items: stretch; gap: 1px; padding: 5px 8px; border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); }
         .entry-screen .step-menu-item:hover, .step-menu-item:focus-visible, .track-stage-bar .step-menu-item:hover { border-color: var(--step-accent, var(--text)); }
         .step-menu-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
         .step-menu-name { overflow-wrap: anywhere; }
         .step-menu-line .step-menu-tag { margin-left: auto; white-space: nowrap; }
-        .step-menu-hint { color: var(--muted); font-size: 11px; }
+        .step-menu-hint { color: var(--muted); font-size: 12px; }
         /* Rows of an earlier chain: greyed, their outlier marks too, until scanned again. */
         .entry-row.is-stale td { color: var(--dim); }
         .entry-filter.is-stale [data-entry-count] { color: var(--dim); }
+        /* The switch at the top (arrangeSwitch.ts): the arrangements as named segments at the right end of the file buttons' row, where nothing beside it moves it. */
+        .arrange-switch { position: relative; flex: none; margin-left: auto; user-select: none; -webkit-user-select: none; }
+        .arrange-stops { position: relative; display: flex; align-items: center; height: 32px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, var(--panel)); overflow-x: clip; touch-action: none; }
+        /* The line between looking at the recordings and setting them against one another. */
+        .arrange-line { flex: none; width: 1px; height: 18px; margin: 0 7px; background: var(--edge); }
+        /* The plate under the chosen name: grey with an edge (white is no arrangement's colour, colours are the roles'). */
+        .arrange-plate { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px; background: color-mix(in srgb, var(--text) 30%, var(--panel)); pointer-events: none; }
+        .arrange-stops > button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 96px; height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
+        .arrange-stops > button:hover { color: var(--text); }
+        .arrange-switch:not(.is-moving) .arrange-stops > button[aria-checked="true"], .arrange-stops > button.is-near { color: var(--text); }
+        .arrange-stops > button[aria-checked="true"] { cursor: grab; }
+        .arrange-switch.is-dragging .arrange-stops > button { cursor: grabbing; }
+        .arrange-stops > button[aria-disabled="true"] { opacity: 0.45; }
+        .arrange-stops > button:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--text)); outline-offset: -2px; }
+        .arrange-stops svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+        .arrange-note { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content; max-width: min(420px, calc(100vw - 8px)); padding: 4px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); font-size: 12px; white-space: normal; }
+        .arrange-note[hidden] { display: none; }
+        @media (width < 1200px) { .arrange-stops > button { min-width: 56px; padding: 0 8px; } .arrange-stops svg { display: none; } .arrange-line { margin: 0 4px; } }
+        /* No room beside the file buttons: a row of its own over them; over the maximized table it is the only one. */
+        @media (width < 840px) {
+            .arrange-switch { order: -1; flex: 1 0 100%; margin: 0; }
+            .arrange-stops > button { flex: 1 1 auto; min-width: 36px; padding: 0 2px; font-size: 12px; }
+            .arrange-line { margin: 0 3px; }
+            body:has(.entry-screen.is-max:not([hidden])) #selection-toolbar > :not(.arrange-switch) { display: none; }
+        }
+        @media (width < 360px) { .arrange-stops > button { padding: 0; } .arrange-line { margin: 0 1px; } }
+        @media (forced-colors: active) { .arrange-stops { border: 1px solid CanvasText; padding: 1px; } .arrange-plate { border: 2px solid Highlight; } }
         /* The bottom row: hints on the left, the version small at the right end. */
+        /* The controls at hand (bottomControls.ts): one line over the footer, the same in every arrangement. */
+        .bottom-controls { position: relative; z-index: 61; flex: none; display: flex; align-items: center; gap: 8px; height: var(--bottom-controls-height); padding: 0 10px; background: var(--panel); border-top: 1px solid var(--line); font-family: var(--font-ui); font-size: 12px; color: var(--text); }
+        .bottom-controls[hidden] { display: none; }
+        body.has-bottom-controls { --bottom-controls-height: ${BOTTOM_CONTROLS_HEIGHT_PX}px; }
+        .bc-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; height: 28px; overflow: hidden; }
+        .bc-items > * { flex: none; height: 28px; }
+        .bottom-controls button { box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+        .bottom-controls button:hover:not(:disabled) { border-color: var(--text); }
+        .bottom-controls button:focus-visible, .bc-more > summary:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+        .bottom-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .bottom-controls button[aria-disabled="true"] { opacity: 0.5; }
+        .bottom-controls .bc-play { display: inline-flex; align-items: center; gap: 6px; min-width: 84px; justify-content: center; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+        .bottom-controls .bc-play:hover:not(:disabled) { opacity: 0.88; }
+        .bottom-controls .bc-play[aria-pressed="true"] { background: transparent; color: var(--text); }
+        .bc-play-mark { font-size: 12px; }
+        .bc-modes { display: inline-flex; }
+        .bottom-controls .bc-modes > button { border-radius: 0; margin-left: -1px; color: var(--muted); }
+        .bottom-controls .bc-modes > button:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
+        .bottom-controls .bc-modes > button:last-child { border-radius: 0 6px 6px 0; }
+        .bottom-controls .bc-modes > button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--text); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--text); }
+        .bottom-controls .bc-touch { color: var(--muted); }
+        .bottom-controls .bc-touch::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1px solid currentColor; border-radius: 50%; vertical-align: -1px; }
+        .bottom-controls .bc-touch[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+        .bottom-controls .bc-touch[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
+        /* The roles keep their numbers whatever the width, and room for the end of each filled one's name where the window has it: the playing position goes into Details before the names do. */
+        .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0), 100vw - 134px)); max-width: 760px; display: flex; gap: 4px; }
+        /* A filled role takes the room before an empty one gives its word up; each chip shows its name while it has about 70 px for it (a container of its own). */
+        .bottom-controls .bc-role { flex: 1 1 160px; min-width: 28px; max-width: 240px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px 0 6px; border-left: 4px solid var(--entry-base); overflow: hidden; container-type: inline-size; }
+        .bottom-controls .bc-role.slot-1 { border-left-color: var(--entry-compare); }
+        .bottom-controls .bc-role.slot-2 { border-left-color: var(--entry-slot-2); }
+        .bottom-controls .bc-role.slot-3 { border-left-color: var(--entry-slot-3); }
+        .bc-role > b { flex: none; font-variant-numeric: tabular-nums; }
+        .bc-role-name { flex: 1 1 auto; min-width: 0; display: flex; overflow: hidden; }
+        /* Cut at its start, so what stays is the part next to the name's end. */
+        .bc-role-head { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; white-space: nowrap; }
+        .bc-role-head:empty { display: none; }
+        .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bottom-controls .bc-role.is-empty { flex: 0 100 88px; border-style: dashed; border-left-style: solid; color: var(--muted); }
+        .bottom-controls .bc-role[aria-pressed="true"] { background: var(--rest); font-weight: 700; }
+        /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
+        @container (max-width: 130px) { .bc-role-head { display: none; } }
+        @container (max-width: 54px) { .bc-role-name { display: none; } }
+        .bc-loop, .bc-time { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-family: var(--font-mono); color: var(--muted); white-space: nowrap; }
+        /* The loop's times take room only while there is a loop (the display writes its own style). */
+        .bc-loop:not(:has(#loop-time-display[style*="inline"])) { display: none; }
+        /* The playing position's room is kept while nothing plays, so a start never moves the roles beside it. */
+        .bc-time { min-width: 10ch; justify-content: flex-end; color: var(--text); }
+        .bc-more { position: relative; flex: none; }
+        .bc-more > summary { list-style: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+        .bc-more > summary::-webkit-details-marker { display: none; }
+        .bc-more > summary:hover, .bc-more[open] > summary { color: var(--text); border-color: var(--text); }
+        .bc-more > summary.is-holding { color: var(--text); border-color: var(--text); }
+        .bc-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 56px); overflow-y: auto; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+        .bc-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+        .bc-over:empty { display: none; }
+        .bc-over > .bc-time { min-width: 0; }
+        .bc-chain { display: inline-flex; align-items: center; gap: 6px; }
+        .bc-chain[hidden] { display: none; }
+        .bc-stretch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .bc-stretch-name { flex: 1 0 100%; color: var(--muted); }
+        .bc-stretch-ends { display: inline-flex; align-items: center; gap: 4px; }
+        .bc-stretch input { box-sizing: border-box; width: 64px; height: 28px; padding: 0 6px; border: 1px solid var(--edge); border-radius: 4px; background: var(--surface); color: var(--text); font: 12px var(--font-mono); text-align: right; }
+        .bc-stretch input[aria-invalid="true"] { border-color: var(--entry-flag); }
+        .bc-stretch-wrong { flex: 1 0 100%; color: var(--entry-flag); }
+        .bc-stretch-wrong[hidden] { display: none; }
+        .bc-loudness { margin: 0; color: var(--muted); }
+        @media (max-width: 520px) { .bottom-controls { gap: 6px; padding: 0 6px; } .bottom-controls .bc-play { min-width: 0; } .bc-play-word { display: none; } }
+
+        /* (Over the panel beside the tracks, whose parts can reach under it for the frame in which it takes its place.) */
         #app-footer {
-            display: flex; align-items: center; flex-shrink: 0; height: 22px; overflow: hidden;
-            font-size: 11px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line);
+            position: relative; z-index: 1; display: flex; align-items: center; flex-shrink: 0; height: 28px; overflow: hidden;
+            font-size: 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line);
         }
         #hint-footer {
-            flex: 1; align-self: stretch; min-width: 0; line-height: 21px; padding: 0 10px;
+            flex: 1; align-self: stretch; min-width: 0; line-height: 27px; padding: 0 10px;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         #task-status { flex: none; padding: 0 10px; white-space: nowrap; color: var(--text); }
@@ -824,44 +1160,45 @@ export function renderComparisonStyles(): string {
         #task-status[data-state="busy"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid var(--muted); border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: awa-spin 0.8s linear infinite; }
         #task-status[data-state="failed"] { color: var(--entry-flag); }
         @keyframes awa-spin { to { transform: rotate(360deg); } }
-        #help-open-btn { flex: none; height: 18px; margin: 0 4px; padding: 0 8px; font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; white-space: nowrap; }
-        #help-open-btn:hover { background: var(--line); }
-        #app-version { flex: none; padding: 0 10px; font-family: var(--font-mono); white-space: nowrap; }
+        #help-open-btn { flex: none; height: 28px; margin: 0 4px; padding: 0 8px; font: inherit; color: var(--text); background: transparent; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+        #help-open-btn:hover { background: var(--rest); }
         /* On the entry table and the comparison the footer is where symbols explain themselves, so it reads as text, not as a status line. */
         body:has(#entry-screen:not([hidden])) #hint-footer { color: var(--text); font-size: 12px; }
 
         /* ── Track layout ── */
         #tracks-wrapper { flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; background: var(--track-bg); }
         #ruler-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-        #ruler-spacer { width: 130px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--track-header-bg); }
+        #ruler-spacer { width: ${trackHeaderBeside(Infinity)}px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--track-header-bg); }
         #ruler-canvas { flex: 1; height: 20px; display: block; }
 
         .track-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; position: relative; }
+        /* The recording chosen (the table's picked row, its tile): a bar at its header's edge, in the text's colour (no role's). */
+        .track-row.is-chosen > .track-header { box-shadow: inset 3px 0 0 var(--text); }
         .track-header {
-            width: 130px; flex-shrink: 0; border-right: 1px solid var(--line);
-            padding: 5px 6px; display: flex; flex-direction: column; gap: 2px; font-size: 9px; background: var(--track-header-bg);
+            width: ${trackHeaderBeside(Infinity)}px; flex-shrink: 0; border-right: 1px solid var(--line);
+            padding: 5px 6px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; background: var(--track-header-bg);
         }
         .track-channel-lanes { flex: 1; display: flex; flex-direction: column; min-width: 0; }
         .track-channel-lane { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid rgba(128, 128, 128, 0.18); }
         .track-channel-lane:last-child { border-bottom: 0; }
         .track-channel-lane-header {
-            height: 18px; display: flex; align-items: center; gap: 10px; padding: 0 6px;
-            color: var(--muted); font-size: 9px; background: rgba(128, 128, 128, 0.06); white-space: nowrap; overflow: hidden;
+            height: 20px; display: flex; align-items: center; gap: 10px; padding: 0 6px;
+            color: var(--muted); font-size: 12px; background: rgba(128, 128, 128, 0.06); white-space: nowrap; overflow: hidden;
         }
         .track-channel-lane-body { display: flex; min-width: 0; }
         .track-channel-lane-label { color: var(--text); font-weight: 600; min-width: 92px; overflow: hidden; text-overflow: ellipsis; }
-        .track-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; }
-        .clip-badge { display: inline-block; background: #d32f2f; color: #fff; font-size: 8px; font-weight: 700; border-radius: 2px; padding: 0px 3px; margin-left: 4px; vertical-align: middle; letter-spacing: 0.5px; cursor: default; }
+        .track-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+        .clip-badge { display: inline-block; background: #d32f2f; color: #fff; font-size: 12px; font-weight: 700; border-radius: 2px; padding: 0px 3px; margin-left: 4px; vertical-align: middle; letter-spacing: 0.5px; cursor: default; }
         .clip-badge.is-unsure { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px #d32f2f; }
         .track-meta { color: var(--muted); }
         .track-btns { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; align-items: center; }
         .track-btn {
-            font-size: 9px; padding: 1px 4px; border-radius: 2px;
-            border: 1px solid var(--line); background: var(--surface);
+            box-sizing: border-box; min-width: 28px; min-height: 28px; font-size: 12px; padding: 1px 6px; border-radius: 3px;
+            border: 1px solid var(--edge); background: var(--surface);
             color: var(--muted); cursor: pointer;
         }
         .track-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .track-btn.is-playing { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .track-btn.is-playing { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .track-offset { display: none; align-items: center; gap: 2px; margin-top: 3px; }
         .track-row.is-shifted .track-offset { display: flex; }
         .track-more { position: relative; display: inline-block; }
@@ -870,8 +1207,8 @@ export function renderComparisonStyles(): string {
         .track-more-menu { position: absolute; z-index: 20; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 2px; min-width: 150px; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
         .track-more-menu .track-btn { width: 100%; text-align: left; white-space: nowrap; }
         .track-offset-val {
-            font-size: 9px; font-family: var(--font-mono);
-            background: var(--surface); border: 1px solid var(--line);
+            font-size: 12px; font-family: var(--font-mono);
+            background: var(--surface); border: 1px solid var(--edge);
             border-radius: 2px; padding: 1px 3px; width: 56px; text-align: right;
             cursor: text;
         }
@@ -880,9 +1217,9 @@ export function renderComparisonStyles(): string {
         /* A trigger's tracks: a mark per event over the lane (▶ plays it, × leaves it out), the lane's count in its corner. */
         .stage-event-marks { position: absolute; top: 0; pointer-events: none; }
         .stage-event-mark { position: absolute; top: 2px; transform: translateX(-50%); display: flex; gap: 1px; pointer-events: auto; }
-        .stage-event-mark button { font: 10px/14px sans-serif; padding: 0 3px; border: 1px solid var(--line); border-radius: 3px; background: var(--track-bg); color: var(--text); cursor: pointer; }
+        .stage-event-mark button { box-sizing: border-box; min-width: 24px; height: 24px; font: 12px/1 sans-serif; padding: 0 3px; border: 1px solid var(--edge); border-radius: 3px; background: var(--track-bg); color: var(--text); cursor: pointer; }
         .stage-event-mark.is-out [data-action="stage-event-play"] { opacity: 0.5; }
-        .stage-event-count { position: absolute; font: 10px sans-serif; color: var(--muted); }
+        .stage-event-count { position: absolute; font: 12px sans-serif; color: var(--muted); }
         .track-split { position: absolute; left: 0; right: 0; top: var(--row-wave, 60px); z-index: 2; height: 5px; cursor: row-resize; background: var(--line); opacity: 0.5; }
         /* A channel's waveform and spectrogram are one Figure in one box; the split lies over the room between its lanes. */
         .track-row-figure { position: relative; overflow: hidden; background: var(--track-bg); height: calc(var(--row-wave, 60px) + var(--row-spec, 60px) + 5px); }
@@ -890,7 +1227,7 @@ export function renderComparisonStyles(): string {
         .track-row-figure > canvas[data-figure] { display: block; width: 100%; height: 100%; outline: none; cursor: crosshair; }
         .track-row-figure > canvas[data-figure]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
         .track-row-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
-        .track-row-says { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; pointer-events: none; z-index: 1; white-space: pre-line; text-align: center; }
+        .track-row-says { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; pointer-events: none; z-index: 1; white-space: pre-line; text-align: center; }
         .track-row-says[hidden] { display: none; }
         /* The keyboard's place: a focused lane, the cursor spectrum or a resize edge has a ring in the theme's focus colour (the mouse's focus has none). */
         .tracks-figure > canvas { outline: none; }
@@ -908,7 +1245,16 @@ export function renderComparisonStyles(): string {
         .height-resizer { position: absolute; z-index: 5; cursor: row-resize; background: transparent; }
         .height-resizer:hover,
         body.is-height-resizing .height-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-        .track-height-resizer { left: 130px; right: 0; bottom: -3px; height: 6px; }
+        .track-height-resizer { left: ${trackHeaderBeside(Infinity)}px; right: 0; bottom: -3px; height: 6px; }
+        /* In a narrow window a track's name and buttons stand over its figures, not beside them: beside, 390 px left the figures 90 px. (arrangeGeometry.ts TRACK_NARROW.) */
+        @media (max-width: ${TRACK_NARROW.width}px) {
+            #ruler-spacer { display: none; }
+            .track-row { flex-direction: column; }
+            .track-header { width: auto; flex-flow: row wrap; align-items: center; gap: 2px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+            .track-header .track-btns { flex: 1 0 100%; margin-top: 0; }
+            .track-channel-lanes { flex: none; }
+            .track-height-resizer { left: 0; }
+        }
 
         /* ── Cursor power spectrum section ── */
         /* The steps view draws its own plots: the lanes' time zoom, heights, exports and cursor spectrum do nothing there. */
@@ -929,7 +1275,7 @@ export function renderComparisonStyles(): string {
         }
         #spectrum-section-header {
             display: flex; align-items: center; gap: 8px; padding: 4px 10px;
-            font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line);
+            font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line);
         }
         #spectrum-split { display: flex; align-items: stretch; }
         /* Both halves share one layout: a header row (what was analysed, then the cursor readout at its right end) over the plot. */
@@ -938,8 +1284,8 @@ export function renderComparisonStyles(): string {
             padding: 2px 10px 6px; background: var(--track-bg); position: relative; overflow: hidden;
         }
         .spectrum-pane-header {
-            display: flex; align-items: center; gap: 10px; height: 18px; flex: none;
-            font-size: 10px; font-family: var(--font-mono); color: var(--muted); white-space: nowrap; overflow: hidden;
+            display: flex; align-items: center; gap: 10px; height: 20px; flex: none;
+            font-size: 12px; font-family: var(--font-mono); color: var(--muted); white-space: nowrap; overflow: hidden;
         }
         /* The readout keeps its full width; what was analysed gives way to it. */
         .spectrum-pane-header > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -949,14 +1295,21 @@ export function renderComparisonStyles(): string {
         .spectrum-pane-header > .spectrum-harmonics[hidden] { display: none; }
         /* In a narrow pane the words give way; the ✕ and the readout stay whole. */
         .spectrum-harmonics-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .spectrum-harmonics .tb-btn { flex: none; height: 16px; padding: 0 5px; font-size: 10px; }
-        /* 「範囲を選んで聴く」 armed: a drag on a row or on the cursor spectrum picks (FigureOptions.picksRange). */
-        body.listen-picking [id^="track-row-figure-"] canvas, body.listen-picking #spectrum-overlay-plot canvas { cursor: crosshair; }
-        #listen-pick-tip { display: none; position: absolute; top: calc(100% + 4px); right: 8px; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
-        body.listen-picking:not(.is-stage-view) #listen-pick-tip { display: block; }
+        .spectrum-harmonics .tb-btn { flex: none; }
+        /* A plain drag on a row places what is listened to; with the toolbar's Zoom armed it zooms (FigureOptions.picksRange). */
+        /* The frame's controls beside it, in the row's box (frameControls.ts). */
+        .frame-controls { position: absolute; z-index: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); white-space: nowrap; }
+        .frame-controls[hidden] { display: none; }
+        .frame-controls button { min-width: 28px; min-height: 28px; font-size: 12px; line-height: 14px; padding: 1px 6px; border: none; border-radius: 3px; background: transparent; color: var(--text); cursor: pointer; }
+        .frame-controls button:hover { background: var(--surface); }
+        .frame-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+        .frame-controls .frame-handle { cursor: move; padding: 1px 4px; }
+        body.zoom-dragging [id^="track-row-figure-"] canvas[data-figure] { cursor: zoom-in; }
+        #zoom-drag-tip { display: none; position: absolute; top: calc(100% + 4px); right: 8px; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
+        body.zoom-dragging:not(.is-stage-view) #zoom-drag-tip { display: block; }
         .spectrum-listen-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #58a6ff); }
-        .track-listen-band { display: inline-block; margin-top: 2px; padding: 0 6px; border: none; border-radius: 8px; font-size: 10px; line-height: 15px; color: #fff; background: #1f6feb; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-        .track-listen-band[hidden] { display: none; }
+        .track-listen-band, .stage-listen-band { display: inline-block; margin-top: 2px; padding: 0 6px; border: none; border-radius: 8px; min-height: 28px; font-size: 12px; line-height: 15px; color: #fff; background: #1f6feb; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+        .track-listen-band[hidden], .stage-listen-band[hidden] { display: none; }
         /* The pair view against a reference lane takes the right part of the spectrum section. */
         #pair-divider, #pair-spectrum-wrap { display: none; }
         #spectrum-section.has-pair #pair-divider { display: block; flex: none; width: 6px; cursor: col-resize; background: var(--line); }
@@ -987,20 +1340,20 @@ export function renderComparisonStyles(): string {
         #pair-spectrum-figure { flex: 1 1 auto; height: auto; min-height: 0; }
         #pair-spectrum-message {
             position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-            font-size: 11px; color: var(--muted); text-align: center; padding: 0 12px; pointer-events: none;
+            font-size: 12px; color: var(--muted); text-align: center; padding: 0 12px; pointer-events: none;
         }
         .pair-ref-btn { display: inline-flex; align-items: center; gap: 2px; }
         .pair-ref-btn > * { pointer-events: none; }
-        .track-channel-lane-header .pair-ref-btn { margin-left: auto; padding: 0 3px; height: 14px; }
-        .pair-ref-badge { display: none; font-size: 9px; }
-        .pair-ref-btn.is-active { color: var(--accent); }
+        .track-channel-lane-header .pair-ref-btn { margin-left: auto; padding: 0 3px; min-height: 0; height: 20px; }
+        .pair-ref-badge { display: none; font-size: 12px; }
+        .pair-ref-btn.is-active { color: var(--accent-text); }
         .pair-ref-btn.is-active .pair-ref-badge { display: inline; }
         .spectrum-height-resizer { left: 0; right: 0; top: -3px; height: 6px; }
         /* A Figure of the bottom panel (screens/tracksFigure.ts): its canvas fills the box the panel sizes. */
         .tracks-figure { position: relative; width: 100%; height: 140px; overflow: hidden; }
         .tracks-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: crosshair; }
         .tracks-figure[hidden], .tracks-figure-empty[hidden] { display: none; }
-        .tracks-figure-empty { height: 140px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
+        .tracks-figure-empty { height: 140px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; }
         #spectrum-section-header .panel-toggle:first-of-type { margin-left: auto; }
         /* Maximized: the tracks keep a strip for moving the cursor and the plot takes the rest; flex-basis 0 lets the runtime size the canvas from the wrap. */
         .spectrum-maximized > #tracks-wrapper { flex: 0 1 auto; max-height: 30%; }
@@ -1015,18 +1368,16 @@ export function renderComparisonStyles(): string {
         #spectrum-section.is-collapsed .spectrum-height-resizer { cursor: default; }
         #spectrum-section.is-collapsed #spectrum-section-header { cursor: pointer; }
         #spectrum-section.is-collapsed #spectrum-section-header:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-        #directory-selection-layout.sidebar-collapsed #selection-sidebar,
+        /* Folded beside the tracks, the panel still holds the folder's screen: an arrangement of the folder over the window (the switch at the top) is shown. */
+        #directory-selection-layout.sidebar-collapsed #selection-sidebar:not(:has(.entry-screen.is-max)),
         #directory-selection-layout.sidebar-collapsed .tree-resizer { display: none; }
-        #selection-sidebar-rail {
-            display: none; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0;
-            width: 22px; padding: 8px 0; border: none; border-right: 1px solid var(--line);
-            background: var(--panel); color: var(--muted); font: inherit; font-size: 11px; cursor: pointer;
-        }
-        #selection-sidebar-rail > span { pointer-events: none; }
-        #selection-sidebar-rail > span:first-child { font-size: 14px; color: var(--accent); }
-        #selection-rail-count { writing-mode: vertical-rl; font-family: var(--font-mono); }
-        #selection-sidebar-rail:hover { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
-        #directory-selection-layout.sidebar-collapsed #selection-sidebar-rail { display: flex; }
+        /* The button that brings the folded list back, first in the top bar. */
+        #directory-selection-layout:not(.sidebar-collapsed) #selection-list-button, #directory-selection-layout.is-empty #selection-list-button { display: none; }
+        /* In a page too narrow for the list beside the figures it opens over them; a press beside it closes it, and does nothing else. */
+        #selection-list-scrim { display: none; }
+        .list-over:not(.sidebar-collapsed) #selection-list-scrim { display: block; position: absolute; inset: 0; z-index: 39; background: rgba(0, 0, 0, 0.35); }
+        .list-over #selection-sidebar { position: absolute; z-index: 40; left: 0; top: 0; bottom: 0; max-width: calc(100% - 32px); border-right: 1px solid var(--line); box-shadow: 0 0 16px rgba(0, 0, 0, 0.35); }
+        .list-over .tree-resizer { display: none; }
         .track-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
         .track-title-row .track-name { flex: 1 1 auto; min-width: 0; }
         /* A long name is drawn as runs (trackNameHtml): the kept parts (the run number, the parts where the names of the tracks shown differ: #943) never give way; the runs between take the ellipsis; the extension is not drawn. */
@@ -1045,16 +1396,17 @@ export function renderComparisonStyles(): string {
         .role-chip { position: relative; display: inline-block; flex-shrink: 0; }
         .role-chip > summary { list-style: none; cursor: pointer; }
         .role-chip > summary::-webkit-details-marker { display: none; }
-        .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 3px; font: 600 9px/1 var(--font-mono); color: #111; white-space: nowrap; }
-        .role-chip-face.is-none { background: var(--role-fallback, transparent); color: rgba(0, 0, 0, 0.55); }
-        .role-chip.is-named .role-chip-face { height: 18px; padding: 0 6px; font: 600 11px/1 var(--font-ui); }
+        .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; white-space: nowrap; }
+        .role-chip-face.is-none { background: var(--role-fallback, transparent); color: #000; }
+        .role-chip.is-named .role-chip-face { height: 28px; padding: 0 6px; font: 600 12px/1 var(--font-ui); }
         .role-chip.is-named .role-chip-face.is-none { background: transparent; border: 1px dashed var(--muted); color: var(--text); }
         .role-chip-face:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
         .role-chip-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; min-width: 120px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
-        .role-chip-item { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 11px; text-align: left; cursor: pointer; white-space: nowrap; }
-        .role-chip-item:hover, .role-chip-item:focus-visible, .role-chip-item.is-current { background: var(--line); }
-        .role-chip-item kbd { margin-left: auto; font: 9px var(--font-mono); color: var(--muted); }
-        .role-chip-mark { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 3px; font: 600 9px/1 var(--font-mono); color: #111; }
+        .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
+        .role-chip-item:hover, .role-chip-item:focus-visible, .role-chip-item.is-current { background: var(--rest); }
+        .role-chip-item kbd { margin-left: auto; font: 12px var(--font-mono); color: var(--muted); }
+        .role-chip-item:hover kbd, .role-chip-item:focus-visible kbd, .role-chip-item.is-current kbd { color: inherit; background: transparent; }
+        .role-chip-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; }
         .role-chip-mark.is-none { border: 1px dashed var(--muted); color: var(--muted); }
         .track-row.drag-over { outline: 2px solid var(--accent); outline-offset: -2px; }
 
@@ -1074,22 +1426,24 @@ export function renderComparisonStyles(): string {
         .sample-sets-pop button { text-align: left; white-space: nowrap; }
         #directory-selection-layout.is-empty .sample-sets-menu { display: none; }
         #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
-        #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+        #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
         #empty-state .sample-set:hover, #empty-state .sample-set:focus-visible { border-color: var(--accent); }
         #empty-state .sample-set.is-start { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-        #empty-state .sample-set-tag { font-size: 11px; color: var(--muted); }
-        #empty-state .sample-set.is-start .sample-set-tag { color: var(--accent); }
+        #empty-state .sample-set-tag { font-size: 12px; color: var(--muted); }
+        #empty-state .sample-set.is-start .sample-set-tag { color: var(--accent-text); }
         #empty-state .sample-set-title { font-size: 13px; font-weight: 600; }
         #empty-state .sample-set-text { font-size: 12px; color: var(--muted); line-height: 1.45; }
-        /* Once something is listed, the empty view no longer offers them. */
+        /* Once something is listed, the empty view no longer offers them; nor has a page without a list of its own the button. */
+        #empty-state .empty-add { display: none; }
+        #directory-selection-layout.is-empty #empty-state .empty-add { display: block; padding: 0 16px; }
         #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
         /* A sample set just opened says in one line what it shows (sampleSetText look), until its ✕ or another set or folder. */
         #sample-note { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.45; }
         #sample-note[hidden] { display: none; }
-        #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent); }
+        #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent-text); }
         #sample-note .sample-note-text { flex: 1; min-width: 0; }
-        #sample-note .sample-note-close { flex: none; padding: 0 4px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+        #sample-note .sample-note-close { flex: none; min-width: 28px; min-height: 28px; margin: -5px -6px -5px 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
         #sample-note .sample-note-close:hover, #sample-note .sample-note-close:focus-visible { color: var(--text); }
         #audio-host { display: none; }
 
@@ -1105,11 +1459,16 @@ export function renderComparisonStyles(): string {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 8px 10px;
+            padding: 6px var(--page-side);
             border-bottom: 1px solid var(--line);
             background: var(--panel);
             flex-wrap: wrap;
+            /* Its menu and the switch's reason open over the maximized table under it. */
+            position: relative;
+            z-index: 55;
         }
+        /* Over the maximized table there is no list beside the figures to open. */
+        body:has(.entry-screen.is-max:not([hidden])) #selection-list-button { display: none; }
         /* The interpreter is named only when it needs attention; the command palette chooses another any time. */
         #selection-python-environment:not(.is-warning) { display: none; }
         #selection-python-environment {
@@ -1121,6 +1480,7 @@ export function renderComparisonStyles(): string {
         }
         #selection-body {
             display: flex;
+            position: relative;
             flex-direction: row;
             flex: 1;
             min-height: 0;
@@ -1129,8 +1489,8 @@ export function renderComparisonStyles(): string {
             display: flex;
             flex-direction: column;
             min-height: 0;
-            width: 340px;
-            min-width: 160px;
+            width: 288px;
+            min-width: 240px;
             flex-shrink: 0;
             position: relative;
             background: var(--panel);
@@ -1159,37 +1519,6 @@ export function renderComparisonStyles(): string {
             background:
                 radial-gradient(circle at top right, rgba(15,123,108,0.14), transparent 34%),
                 linear-gradient(160deg, rgba(255,255,255,0.6), rgba(15,123,108,0.05));
-        }
-        @media (max-width: 900px) {
-            #selection-sidebar { max-width: 50vw; }
-        }
-        @media (max-width: 560px) {
-            #selection-sidebar { max-height: 40vh; overflow: auto; max-width: none; }
-            #selection-body {
-                flex-direction: column;
-            }
-            #selection-sidebar-rail {
-                width: 100%;
-                flex-direction: row;
-                justify-content: center;
-                padding: 2px 0;
-                border-right: none;
-                border-bottom: 1px solid var(--line);
-            }
-            #selection-rail-count {
-                writing-mode: horizontal-tb;
-            }
-            #selection-sidebar {
-                width: 100% !important;
-                min-width: 0;
-                /* Stacked and empty, the panel would have no height left for its absolutely placed toggle. */
-                min-height: 34px;
-                border-right: none;
-                border-bottom: 1px solid var(--line);
-            }
-            .tree-resizer {
-                display: none;
-            }
         }
         /* Accessibility: visible focus rings */
         .tb-btn:focus-visible,

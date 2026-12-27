@@ -51,7 +51,7 @@ from typing import Literal, cast
 
 import numpy as np
 
-from figures.answers import AnyAnswer, LevelIdentity
+from figures.answers import Answer, AnyAnswer, ImageAnswer, LevelIdentity, SignalAnswer, points_of, shared_points
 from figures.spec import FigureSpec, LaneSpec, LineSpec, keys_of
 
 Reason = Literal[
@@ -292,6 +292,18 @@ def _line_members(
     return LineMembers(line.id, drawn, ((compare, *used) if drawn else ()), excluded, compare=compare)
 
 
+def _with_shared_part(made: LineMembers, found: Mapping[str, AnyAnswer | None]) -> LineMembers:
+    """A median or a Δ over time is of the part every one of its recordings has. Moved by their time offsets they may
+    have none: it is then not drawn, and its base is counted as on another axis."""
+    used = [answer for key in made.used if isinstance(answer := found.get(key), (Answer, SignalAnswer))]
+    if len(used) < 2 or shared_points([points_of(answer) for answer in used])[1]:
+        return made
+    base = made.used[1:] if made.compare is not None else made.used
+    return replace(
+        made, drawn=False, used=(), excluded=(*made.excluded, *(Excluded(key, "other-axis") for key in base))
+    )
+
+
 def _calibration_of(keys: tuple[str, ...], spec: FigureSpec) -> Literal["calibrated", "uncalibrated", "unknown"]:
     """What recordings ``keys`` say of their calibration together: uncalibrated when any is not, calibrated when all
     are, unknown otherwise (figureModel.ts medianInputOf's rule)."""
@@ -341,7 +353,7 @@ def members(spec: FigureSpec, found: Mapping[str, AnyAnswer | None]) -> Members:
 
         apart.update({key: combined_reason(key) for key in keys if reasons[key] is None})
         made = {
-            line.id: _with_calibration(_line_members(line, reasons, apart), line, spec)
+            line.id: _with_calibration(_with_shared_part(_line_members(line, reasons, apart), found), line, spec)
             for lane in lanes
             if lane.kind != "bins"
             for line in lane.lines
@@ -361,6 +373,39 @@ def members(spec: FigureSpec, found: Mapping[str, AnyAnswer | None]) -> Members:
     # The lines in declared order, whatever group their lane is of.
     ordered = {line.id: lines[line.id] for lane in spec.lanes if lane.kind != "bins" for line in lane.lines}
     return Members(target, target_axis, shown, combined, ordered, calibration, own)
+
+
+# --- Two spectrograms laid over one another ---------------------------------------------------------------------------
+
+#: Why two recordings' spectrograms are not laid over one another, or why their heights are not faded.
+StackReason = Literal["other-reference", "other-axis", "other-length", "no-overlap", "no-delta"]
+
+
+def laid_over(base: ImageAnswer, compare: ImageAnswer) -> StackReason | None:
+    """Why ``compare``'s spectrogram is not laid over ``base``'s (計算ア: 載せるものを決める), or None when it is:
+    both are levels over frequency (``no-delta`` otherwise: nothing a level Δ over frequency says anything of),
+    against one reference (``other-reference``), on the same rows (``other-axis``: another sampling rate or STFT)
+    and of one length, starting and ending within one column of one another (``other-length``). Laid over one
+    another, a place of the picture is one time and one frequency of both; where it would not be, they are shown a
+    lane each instead. Where a recording has a time offset they are laid over one another over the columns both have,
+    whatever their lengths: with none, ``no-overlap``."""
+    for answer in (base, compare):
+        if answer.y_kind != "frequency" or answer.pooling != "level" or answer.x_kind != "time":
+            return "no-delta"
+    if base.identity != compare.identity:
+        return "other-reference"
+    rows, other = np.asarray(base.ys, dtype=np.float64), np.asarray(compare.ys, dtype=np.float64)
+    if rows.shape != other.shape or not bool(np.allclose(rows, other, rtol=1e-9, atol=0.0)):
+        return "other-axis"
+    if base.on_timeline or compare.on_timeline:
+        if base.axis != compare.axis:
+            return "other-axis"
+        return None if shared_points([points_of(base), points_of(compare)])[1] else "no-overlap"
+    columns = np.asarray(base.xs, dtype=np.float64)
+    step = float(columns[1] - columns[0]) if columns.size > 1 else 0.0
+    starts = abs(base.x_limits[0] - compare.x_limits[0])
+    ends = abs(base.x_limits[1] - compare.x_limits[1])
+    return "other-length" if max(starts, ends) > step else None
 
 
 # --- A bins lane (a distribution): the rows shown, and the rows counted per bin -------------------------------------

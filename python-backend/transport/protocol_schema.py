@@ -65,6 +65,20 @@ _BROWSER_LIMIT_KEYS = (
 )
 
 _NUMBER: Schema = {"type": "number"}
+#: What a lane of two spectrograms laid over one another says of itself (FigureLanePicture ``stack``).
+STACK_STATUSES = (
+    "drawn",
+    "waiting",
+    "failed",
+    "too-large",
+    "no-channel",
+    "other-reference",
+    "other-axis",
+    "other-channels",
+    "other-length",
+    "no-overlap",
+    "no-delta",
+)
 # Every array of numbers says which of three things it holds, so no array of thinned points can pass for data
 # (test_protocol_schema.py fails on an array that says none, or more than one):
 #
@@ -655,11 +669,13 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["name", "recipe"],
         "properties": {"name": {"type": "string"}, "recipe": {"type": "object"}},
     },
-    # Seconds into the file; ``end`` is exclusive like ``ChannelFrame.trim``.
+    # Seconds into the file, or with ``offsetSeconds`` of the timeline the recordings share, where a recording moved
+    # earlier starts before 0 (the scan refuses a start before 0 of a file's own seconds); ``end`` is exclusive like
+    # ``ChannelFrame.trim``.
     "ScanRegion": {
         "type": "object",
         "required": ["start", "end"],
-        "properties": {"start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}},
+        "properties": {"start": _NUMBER, "end": _NUMBER},
     },
     # One step (``stage``) of ``recipe`` over one file's ``region`` (null = the whole file). ``recipe`` is
     # ``RecipePlan.to_dict()``.
@@ -674,6 +690,10 @@ DEFINITIONS: dict[str, Schema] = {
             "calibration": {"$ref": "#/$defs/CalibrationProfile"},
             # The step of the Recipe (its node id) whose Frame the result carries as ``stage``.
             "stage": {"type": "string"},
+            # Where the file's first sample stands on the timeline the recordings share (its track's time offset, s).
+            # With it the region is that timeline's, of which the file gives the part it has, and the step's times are
+            # too. Absent: the file's own seconds.
+            "offsetSeconds": _NUMBER,
             # Another recording a cross-channel step (``step``) pairs this one with, and that recording's own Recipe.
             "reference": {"anyOf": [{"$ref": "#/$defs/ScanReference"}, _NULL]},
         },
@@ -687,6 +707,8 @@ DEFINITIONS: dict[str, Schema] = {
             "recipe": {"type": "object"},
             # The reference recording's own calibration, as the host keeps it for that file.
             "calibration": {"$ref": "#/$defs/CalibrationProfile"},
+            # Its own time offset (``ScanPayload.offsetSeconds``): the two are paired over what both have.
+            "offsetSeconds": _NUMBER,
         },
     },
     # What one step's result is, in words (stage_view.describe): the kind of figure, its axes, quantity and unit,
@@ -803,6 +825,8 @@ DEFINITIONS: dict[str, Schema] = {
             # A band or image lane's: the keys (listed in the spec's keys) of other figures' answers its automatic
             # scale is shared with (the Tracks rows' linked scales); the service takes those of its unit and reference.
             "scaleWith": {"type": "array", "items": {"type": "string"}},
+            # false (an image lane with ``scaleWith``): the scale is of those answers alone, not of the lane's own too.
+            "scaleOwn": {"type": "boolean"},
             # A bins lane's column (its key, listed in the spec's keys) and its group's table rows.
             "column": {"type": "string"},
             "rows": {"type": "array", "items": {"type": "string"}},
@@ -836,6 +860,18 @@ DEFINITIONS: dict[str, Schema] = {
                 "type": "object",
                 "required": ["low", "high"],
                 "properties": {"low": _NUMBER, "high": _NUMBER},
+            },
+            # An image lane of two recordings' spectrograms laid over one another (two lines of a key: the base's
+            # below, the compared one's over it): the answers of the Δ its heights are faded by, as a Δ line names
+            # them (the compared recording's, the base's recordings'; lines over frequency, listed in the spec's
+            # keys). The figure service fades the heights where that Δ is small (figures/spec.py FadeSpec).
+            "fade": {
+                "type": "object",
+                "required": ["compare", "base"],
+                "properties": {
+                    "compare": {"type": "string"},
+                    "base": {"type": "array", "items": {"type": "string"}},
+                },
             },
         },
     },
@@ -989,6 +1025,12 @@ DEFINITIONS: dict[str, Schema] = {
             "x": _NUMBER,
             "xStep": _NUMBER,
             "value": _NUMBER,
+            # The frequency band the point stands in (figures/headline.py peak_band); none for a Δ not over frequency.
+            "band": {
+                "type": "object",
+                "required": ["low", "high"],
+                "properties": {"low": _NUMBER, "high": _NUMBER},
+            },
         },
     },
     "FigureDrawnLine": {
@@ -1087,6 +1129,24 @@ DEFINITIONS: dict[str, Schema] = {
                 "properties": {"x": _PLACES, "y": _PLACES, "colour": _PLACES},
             },
             "image": {"$ref": "#/$defs/FigureDrawnImage"},
+            # A lane of two spectrograms laid over one another (the spec's ``fade``). ``drawn``: ``image`` is the
+            # compared recording's, ``under`` the base's under it, and ``rows`` says how strongly each of
+            # ``image``'s drawn rows is drawn (配置: 0 at or under ``gone`` dB of |Δ|, 1 at or over ``full`` dB, in
+            # proportion between, with the Δ's sign: above 0 the compared recording has more at that height, under
+            # 0 the base; null: no Δ there). Any other status: they are not laid over one another and the lane
+            # draws nothing; ``waiting`` while an answer is on its way, else why (計算ア's reason, or
+            # ``other-length``: of other lengths; ``no-delta``: no level Δ over frequency to fade them by).
+            "stack": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                    "status": {"type": "string", "enum": [*STACK_STATUSES]},
+                    "gone": _NUMBER,
+                    "full": _NUMBER,
+                    "rows": _DRAWN_GAPPED,
+                    "under": {"$ref": "#/$defs/FigureDrawnImage"},
+                },
+            },
             "bins": {"$ref": "#/$defs/FigureBins"},
             # The confirmed range with nothing specified (these answers' whole axes): what a typed range or a zoom is
             # a part of, the picture's own (never an earlier picture's, whose answers may be others).
@@ -1221,6 +1281,9 @@ DEFINITIONS: dict[str, Schema] = {
             "y": _NUMBER,
             "yStep": _NUMBER,
             "key": {"type": "string"},
+            # A cell of two spectrograms laid over one another, at a height that is not faded: the frequency band
+            # (Hz, low then high) the Δ stands out in there (figures/headline.py height_band).
+            "band": {"type": "object", "required": ["low", "high"], "properties": {"low": _NUMBER, "high": _NUMBER}},
         },
     },
     # ``point``: the one point read (never its neighbours: the arrow keys ask a step each time), with its line's
@@ -1395,6 +1458,13 @@ DEFINITIONS: dict[str, Schema] = {
             # With ``ok: false``: the request does not fit this file (region, channels, Recipe); asking again for
             # the same file version, calibration, Recipe and region fails the same way, so it is not asked again.
             "lasting": {"type": "boolean"},
+            # With ``lasting``: the region ends after the file, too little of it is left for the step, or the average
+            # spectrum stands before the steps that need the sound; or, at the time offsets, the region does not reach
+            # the file, or the file and the base recording have no common part. The screen has words for each.
+            "misfit": {
+                "type": "string",
+                "enum": ["region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap"],
+            },
         },
     },
     # Codes and kinds from backend_errors.py; hosts branch on the code and word the user's summary from the

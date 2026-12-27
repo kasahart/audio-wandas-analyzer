@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { ComparisonPanel } from '../../webview/panels/ComparisonPanel';
 import { isSupportedAudioFile } from '../../shared/utils/audioTarget';
 import { isMetadataCandidate } from '../../shared/analysis/entryMetadata';
+import { pressKeyInVsCode } from '../xInput';
 
 const EXTENSION_ID = 'audio-wandas-analyzer.audio-wandas-analyzer';
 // The workspace is an empty temporary folder (runVscodeE2E.ts); the files come from the repository.
@@ -68,6 +69,8 @@ interface TestSnapshot {
             viewportHeight: number;
             tracksWrapper: VerticalExtent | null;
             spectrumSection: VerticalExtent | null;
+            bottomControls: VerticalExtent | null;
+            arrangeSwitch: VerticalExtent | null;
             footer: VerticalExtent | null;
         };
         waveformRangePopover: { open: boolean; min: string | null; max: string | null } | null;
@@ -240,7 +243,8 @@ export async function run(): Promise<void> {
     assert.ok(extension, `Extension ${EXTENSION_ID} must be available`);
 
     await extension.activate();
-
+    // The checks read English words: a VS Code that follows the machine's language fails here, by name.
+    assert.equal(vscode.env.language, 'en', 'VS Code runs in the pinned display language (runnerHelpers.ts), not the machine\'s');
 
     const config = vscode.workspace.getConfiguration('audioWandasAnalyzer');
     const pythonCommand = path.join(REPO_ROOT, '.venv', 'bin', 'python');
@@ -265,25 +269,24 @@ export async function run(): Promise<void> {
                 const errored = snapshot.renderedUi.tracks.filter((t) => t.resultError);
                 assert.equal(errored.length, 0, `Tracks should not have analysis errors: ${errored.map((t) => `${t.trackIndex}=${t.resultError}`).join(', ')}`);
                 assert.deepEqual(snapshot.renderedUi.toolbarActions, [
-                    'content-waveform',
-                    'content-stage',
                     'zoom-out',
                     'zoom-in',
                     'zoom-reset',
-                    // The other zoom tools (⋯) beside the zoom they belong to (#1046).
-                    'zoom-to-selection',
-                    'toggle-follow-cursor',
+                    // Arms the next plain drag on a track to zoom into its box (a plain drag there places the frame).
+                    'zoom-drag',
                     'link-scales',
                     // One setting for every figure's frequency axis (log or linear, display rule R18).
                     'frequency-scale',
                     // The frequency analysis settings, beside the figures' display settings (#990).
                     'spectrogram-settings',
+                    // What the bar has no room for is in its menu (…): zoom to the selection, then the exports.
+                    'zoom-to-selection',
                     // Track and spectrum heights are set by dragging their edges; there is no spec-copy button.
                     'export-png',
                     'export-csv',
                     'export-wav',
                     'export-report',
-                    // Shown while a reference channel is chosen, and in 比較解析.
+                    // Shown while a reference channel is chosen, and in 重ねる.
                     'export-pair-png',
                     'export-pair-csv',
                     'stage-png',
@@ -293,8 +296,6 @@ export async function run(): Promise<void> {
                     'entry-batch',
                     'entry-export-csv',
                     'entry-export-notes',
-                    // 範囲を選んで聴く: arms a plain drag to pick what ▶ plays (#1066).
-                    'listen-pick',
                 ]);
                 assert.deepEqual(
                     snapshot.renderedUi.displayOrder,
@@ -533,18 +534,19 @@ export async function run(): Promise<void> {
                         const comparison = snapshot.renderedUi?.comparison;
                         return comparison?.stage === id && comparison.frame !== null && comparison.stageValues > 0;
                     }, COMMAND_TIMEOUT_MS);
+                    assert.equal(shown.renderedUi?.comparison?.stage, id, `step ${id} is not on show: ${JSON.stringify(shown.renderedUi?.comparison)}`);
                     return shown.renderedUi?.comparison;
                 };
-                // ＋ on the link after the region adds each HPSS step there (node-3, then node-4 between the region and it).
+                // 「この後に手順を足す」 in the … of the step before the region adds each HPSS step there (node-3, then node-4 between the region and it).
                 for (const operation of ['wandas.audio.hpss_harmonic', 'wandas.audio.hpss_percussive']) {
                     await postActionsAndWait(`hpss-add-${operation}-${Date.now()}`, [
-                        click('.track-stage-bar [data-action="step-expand"]'),
+                        click('.track-stage-bar [data-action="step-settings"][data-step="node-0"]'),
                         click('.track-stage-bar [data-action="step-insert"][data-after="node-1"]'),
                         click(`.track-stage-bar .step-menu-item[data-op="${operation}"]`),
-                        click('.track-stage-bar [data-action="step-expand"]'),
                     ]);
                 }
-                const region = await showStep('node-1');
+                // The whole recording, before any step (a region over all of it has no chip).
+                const whole = await showStep('node-input');
                 const harmonic = await showStep('node-3');
                 const percussive = await showStep('node-4');
                 for (const [name, comparison] of [['harmonic', harmonic], ['percussive', percussive]] as const) {
@@ -553,7 +555,7 @@ export async function run(): Promise<void> {
                     assert.equal(comparison?.kind, 'line');
                     // A part of the signal: it has a level, and no more than the whole signal's.
                     assert.ok(comparison.stageMedian! > -200, `${name} is silent: ${JSON.stringify(comparison)}`);
-                    assert.ok(comparison.stageMedian! <= region!.stageMedian! + 1, `${name} ${comparison.stageMedian} dB is louder than the signal ${region!.stageMedian} dB`);
+                    assert.ok(comparison.stageMedian! <= whole!.stageMedian! + 1, `${name} ${comparison.stageMedian} dB is louder than the signal ${whole!.stageMedian} dB`);
                 }
                 invalidateFixtureCache();
             },
@@ -586,7 +588,6 @@ export async function run(): Promise<void> {
                     click(`.track-stage-bar .step-menu-item[data-op="${operation}"]`),
                 ]);
                 // The chain ends at the region (a time signal) without the average spectrum; a cepstrum follows it.
-                await postActionsAndWait(`cepstrum-expand-${Date.now()}`, [click('.track-stage-bar [data-action="step-expand"]')]);
                 await remove('node-2');
                 await add('wandas.audio.cepstrum');
                 const cepstrum = await drawn('CepstralFrame');
@@ -616,10 +617,9 @@ export async function run(): Promise<void> {
                 const key = (name: string) => ({ action: 'press-key', payload: { key: name } });
                 // The first row in the base slot, the next one compared.
                 await postActionsAndWait(`correlation-open-${Date.now()}`, [
-                    ...(scanned.renderedUi?.entry?.open ? [] : [click('#entry-screen [data-action="entry-maximize"]')]),
+                    ...(scanned.renderedUi?.entry?.open ? [] : [click('#arrange-switch [data-stop="table"]')]),
                     key('0'), key('ArrowDown'), key('1'), key('Enter'),
                 ]);
-                await postActionsAndWait(`correlation-expand-${Date.now()}`, [click('.track-stage-bar [data-action="step-expand"]')]);
                 await postActionsAndWait(`correlation-add-${Date.now()}`, [
                     click('.track-stage-bar [data-action="step-add"]'),
                     click('.track-stage-bar .step-menu-item[data-op="wandas.audio.cross_correlation"]'),
@@ -782,14 +782,16 @@ export async function run(): Promise<void> {
             },
         },
         {
-            name: 'power spectrum is docked between the tracks and the hint footer',
+            name: 'power spectrum is docked under the tracks, over the play bar and the hint footer, the switch of arrangement at the top',
             run: async () => {
                 const snapshot = await analyzeSingleTrackInWaveformMode();
                 const layout = snapshot.renderedUi?.layout;
-                assert.ok(layout?.tracksWrapper && layout.spectrumSection && layout.footer, `layout boxes missing: ${JSON.stringify(layout)}`);
+                assert.ok(layout?.tracksWrapper && layout.spectrumSection && layout.bottomControls && layout.arrangeSwitch && layout.footer, `layout boxes missing: ${JSON.stringify(layout)}`);
                 const diag = JSON.stringify(layout);
                 assert.ok(layout.tracksWrapper.bottom <= layout.spectrumSection.top + 1, `tracks overlap the spectrum: ${diag}`);
-                assert.equal(Math.round(layout.spectrumSection.bottom), Math.round(layout.footer.top), `spectrum is not docked on the footer: ${diag}`);
+                assert.equal(Math.round(layout.spectrumSection.bottom), Math.round(layout.bottomControls.top), `spectrum is not docked on the play bar: ${diag}`);
+                assert.equal(Math.round(layout.bottomControls.bottom), Math.round(layout.footer.top), `play bar is not on the footer: ${diag}`);
+                assert.ok(layout.arrangeSwitch.bottom <= layout.tracksWrapper.top, `the switch is not over the tracks: ${diag}`);
                 assert.ok(Math.abs(layout.footer.bottom - layout.viewportHeight) <= 1, `footer is not at the bottom: ${diag}`);
             },
         },
@@ -936,14 +938,11 @@ async function pollSnapshot(label: string, predicate: (snapshot: TestSnapshot) =
     return latest;
 }
 
-/**
- * The webview only lets a trusted input start playback, so the key goes through X (xdotool) rather than a test action.
- * Without a window manager, windowfocus is what routes the key to VS Code.
- */
+/** The webview only lets a trusted input start playback, so the key goes through X (xdotool) rather than a test action. */
 async function pressSpaceInPanel(): Promise<void> {
     await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
     await delay(200);
-    execFileSync('xdotool', ['search', '--onlyvisible', '--class', 'code', 'windowfocus', '--sync', 'key', 'space']);
+    await pressKeyInVsCode('space');
 }
 
 function canSendXInput(): boolean {
@@ -1015,13 +1014,23 @@ async function runMultiTrackOffsetScenario(): Promise<TestSnapshot> {
  */
 async function openComparison(label: string, scanned: TestSnapshot): Promise<TestSnapshot> {
     const slotted = !!scanned.renderedUi?.entry?.slots?.[1];
-    // Docked beside the tracks, the table takes keys only with the focus in it: maximized, it takes them all.
-    const docked = !scanned.renderedUi?.entry?.open;
-    return postActionsAndWait(`${label}-open-${Date.now()}`, [
-        ...(docked ? [{ action: 'mouse-event', payload: { type: 'click', selector: '#entry-screen [data-action="entry-maximize"]' } }] : []),
+    if (!scanned.renderedUi?.entry?.open) {
+        // The switch opens the table once the pictures on screen have left (about 0.1 s), and the keys then go to it.
+        const table = await postActionsAndWait(`${label}-table-${Date.now()}`, [
+            { action: 'mouse-event', payload: { type: 'click', selector: '#arrange-switch [data-stop="table"]' } },
+        ]);
+        const opened = table.renderedUi?.entry?.open ? table
+            : await pollSnapshot(`${label}-table-open`, snapshot => snapshot.renderedUi?.entry?.open === true);
+        assert.equal(opened.renderedUi?.entry?.open, true, `the switch's Table did not open the table: ${JSON.stringify(opened.renderedUi?.entry)}`);
+    }
+    const compared = await postActionsAndWait(`${label}-open-${Date.now()}`, [
         ...(slotted ? [] : [{ action: 'press-key', payload: { key: '1' } }]),
         { action: 'press-key', payload: { key: 'Enter' } },
     ]);
+    const shown = compared.renderedUi?.comparison?.open ? compared
+        : await pollSnapshot(`${label}-compare-open`, snapshot => snapshot.renderedUi?.comparison?.open === true);
+    assert.equal(shown.renderedUi?.comparison?.open, true, `Enter on the table did not open the comparison: ${JSON.stringify(shown.renderedUi?.entry)}`);
+    return shown;
 }
 
 type TestAction = string | { action: string; trackId?: string; trackIndex?: number; payload?: Record<string, unknown> };

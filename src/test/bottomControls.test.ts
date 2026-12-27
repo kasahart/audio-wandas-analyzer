@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { getStrings } from '../shared/i18n/strings';
+import { bottomControlsHtml, createBottomControls, roleName, roleNameParts, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/bottomControls';
+import { keyRouterFor } from '../webview/shell/keyRouter';
+
+const STR = getStrings('en');
+const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
+const FIX = 'Fix: src/webview/runtime/bottomControls.ts';
+
+const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, earliest: 0, held: false };
+
+function page(start: Partial<BottomControlsState> = {}) {
+    const dom = new JSDOM('<!doctype html><body><div id="app"></div><footer id="app-footer"></footer></body>');
+    const { window } = dom;
+    const at: { state: BottomControlsState; acts: BottomControlsAction[]; behind: string[] } = { state: { ...IDLE, ...start }, acts: [], behind: [] };
+    // A screen behind the bar that would take Space as its playback key.
+    keyRouterFor(window).add({ layer: 'lanes', keydown: event => { at.behind.push(event.key); return true; } });
+    const controls = createBottomControls({
+        document: window.document, strings: STR, keys: keyRouterFor(window), before: window.document.getElementById('app-footer'),
+        state: () => at.state, act: action => at.acts.push(action),
+    });
+    const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => controls.element.querySelector<T>(selector)!;
+    const set = (next: Partial<BottomControlsState>): void => { at.state = { ...at.state, ...next }; controls.sync(); };
+    const key = (name: string, target: Element = window.document.body): boolean => {
+        const event = new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    return { window, at, controls, $, set, key };
+}
+
+test('the bar says how it plays in words, in both languages, and holds the four roles by their numbers', () => {
+    const words = (language: string): string[] => {
+        const dom = new JSDOM(`<div>${bottomControlsHtml(getStrings(language))}</div>`);
+        return [...dom.window.document.querySelectorAll('[data-action="play-mode"]')].map(button => button.textContent ?? '');
+    };
+    assert.deepEqual(words('en'), ['Repeat', 'Play through', 'Follow'], `${RULE} ${FIX} bottomControlsHtml`);
+    assert.deepEqual(words('ja'), ['くり返す', '通して聴く', '追いかける']);
+    const p = page();
+    assert.deepEqual([...p.controls.element.querySelectorAll('[data-action="role-chip"] > b')].map(mark => mark.textContent), ['0', '1', '2', '3']);
+    assert.equal(roleName(0, STR), 'Base');
+    assert.equal(roleName(2, STR), 'Compare 2');
+});
+
+test('the bar stands right above the footer as a toolbar, and is not shown while there is no recording', () => {
+    const p = page({ shown: false });
+    assert.equal(p.controls.element.nextElementSibling?.id, 'app-footer', `${RULE} ${FIX} createBottomControls`);
+    assert.equal(p.controls.element.getAttribute('role'), 'toolbar');
+    assert.equal(p.controls.element.getAttribute('aria-label'), 'Playback and roles');
+    assert.equal(p.controls.element.hidden, true, 'no folder and no track: nothing to play, no bar');
+    assert.equal(p.window.document.body.classList.contains('has-bottom-controls'), false);
+    p.set({ shown: true });
+    assert.equal(p.controls.element.hidden, false);
+    assert.equal(p.window.document.body.classList.contains('has-bottom-controls'), true, 'the page leaves the bar its room (comparisonDocument.ts --bottom-controls-height)');
+});
+
+test('the bar shows what the screens say: what plays, the loop, follow, touch plays, who has a role', () => {
+    const p = page();
+    assert.equal(p.$('.bc-play-word').textContent, 'Play');
+    assert.equal(p.$('[data-action="play-chosen"]').getAttribute('aria-pressed'), 'false');
+    assert.deepEqual(p.controls.inspect().modes, { repeat: false, through: true, follow: false }, 'without a loop playback runs on: Play through is the one pressed');
+    p.set({ playing: true, loop: true, follow: true, touchPlays: false });
+    assert.equal(p.$('.bc-play-word').textContent, 'Stop', `${RULE} While something sounds the button stops it and says so. ${FIX} sync`);
+    assert.equal(p.$('.bc-play-mark').textContent, '■');
+    assert.deepEqual(p.controls.inspect().modes, { repeat: true, through: false, follow: true });
+    assert.equal(p.controls.inspect().touchPlays, false);
+    p.set({ playing: false, waiting: true });
+    assert.equal(p.$('.bc-play-mark').textContent, '…', 'a press waiting for its sound (made by the backend) says so');
+    // The roles: a filled one names its recording (the end that tells it from the others kept whole), an empty one its role.
+    p.set({ waiting: false, roles: [{ name: 'fan_1500rpm_20260901_080000.wav', playing: false }, { name: 'fan_1500rpm_20260902_080000.wav', playing: true }, null, null] });
+    assert.deepEqual(p.controls.inspect().roles, ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', null, null]);
+    assert.equal(p.$('[data-slot="0"] .bc-role-tail').textContent, '20260901_080000.wav', 'the date, where the two names differ, stays in sight');
+    assert.equal(p.$('[data-slot="0"]').getAttribute('aria-label'), '0 Base: fan_1500rpm_20260901_080000.wav');
+    assert.equal(p.$('[data-slot="0"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(p.$('[data-slot="1"]').getAttribute('aria-pressed'), 'true', 'the role whose recording plays says so');
+    assert.equal(p.$('[data-slot="2"]').classList.contains('is-empty'), true);
+    assert.equal(p.$('[data-slot="2"] .bc-role-name').textContent, 'Compare');
+    assert.equal(p.$('[data-slot="2"]').getAttribute('aria-label'), '2 Compare 2');
+    assert.match(p.$('[data-slot="2"]').dataset.hint ?? '', /Role 2 \(Compare 2\) is empty/u);
+    assert.match(p.$('[data-slot="1"]').dataset.hint ?? '', /Role 1 \(Compare 1\): fan_1500rpm_20260902_080000\.wav/u);
+});
+
+test('a choice the arrangement does not offer is dimmed, keeps showing its state, and its hint says why', () => {
+    const p = page({ loop: false, loopRefused: STR.playModeTiles });
+    for (const mode of ['repeat', 'through']) {
+        const button = p.$(`[data-mode="${mode}"]`);
+        assert.equal(button.getAttribute('aria-disabled'), 'true', `${RULE} ${FIX} sync (loopRefused)`);
+        assert.equal(button.dataset.hint, STR.playModeTiles);
+        assert.equal(button.hasAttribute('disabled'), false, 'it still takes the press, which says why (never a dead control)');
+    }
+    assert.equal(p.$('[data-mode="through"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(p.$('[data-mode="follow"]').hasAttribute('aria-disabled'), false);
+    p.set({ loopRefused: null });
+    assert.equal(p.$('[data-mode="repeat"]').hasAttribute('aria-disabled'), false);
+    assert.equal(p.$('[data-mode="repeat"]').dataset.hint, STR.hintPlayModeRepeat);
+});
+
+test('every press is handed to the screens, once, as what it is; the bar keeps nothing itself', () => {
+    const p = page({ chain: true, held: true });
+    p.$('[data-action="play-chosen"]').click();
+    for (const mode of ['repeat', 'through', 'follow']) p.$(`[data-mode="${mode}"]`).click();
+    p.$('[data-action="touch-plays"]').click();
+    p.$('[data-slot="3"]').click();
+    p.$('[data-action="play-stop-back"]').click();
+    const chain = p.$<HTMLInputElement>('[data-action="entry-tiles-chain"]');
+    chain.checked = false;
+    chain.dispatchEvent(new p.window.Event('change', { bubbles: true }));
+    assert.deepEqual(p.at.acts, [
+        { kind: 'play' }, { kind: 'mode', mode: 'repeat' }, { kind: 'mode', mode: 'through' }, { kind: 'mode', mode: 'follow' },
+        { kind: 'touch' }, { kind: 'role', slot: 3 }, { kind: 'stop-back' }, { kind: 'chain', on: false },
+    ], `${RULE} ${FIX} onClick / onChange`);
+    assert.equal(p.controls.inspect().touchPlays, true, 'the switch shows the setting the screens hold, not the press');
+});
+
+test('Details holds what is used less: stopping back to the start while a track holds the playback, and the tiles\' chain only in Tiles', () => {
+    const p = page();
+    assert.equal(p.$('[data-bc-chain]').hidden, true, 'no tiles on screen: no chain to choose');
+    assert.equal(p.$<HTMLButtonElement>('[data-action="play-stop-back"]').disabled, true, 'nothing to stop');
+    p.set({ chain: false, held: true });
+    assert.equal(p.$('[data-bc-chain]').hidden, false);
+    assert.equal(p.$<HTMLInputElement>('[data-action="entry-tiles-chain"]').checked, false);
+    assert.equal(p.$<HTMLButtonElement>('[data-action="play-stop-back"]').disabled, false);
+    assert.equal(p.$('[data-bc-more] > summary').textContent, 'Details');
+});
+
+test('every control of the bar carries a footer hint, and each part that may leave the row for Details says how much it is needed', () => {
+    for (const language of ['en', 'ja']) {
+        const html = bottomControlsHtml(getStrings(language));
+        const controls = html.match(/<(button|summary)\b[^>]*>/gu) ?? [];
+        assert.ok(controls.length >= 10);
+        // The roles' hints name their recording: written when the bar first follows the screens.
+        for (const control of controls.filter(found => !found.includes('data-action="role-chip"'))) assert.match(control, / data-hint="[^"]+"/u, `${control} (${language}). ${FIX} bottomControlsHtml`);
+    }
+    const p = page();
+    for (const slot of [0, 1, 2, 3]) assert.ok(p.$(`[data-slot="${slot}"]`).dataset.hint, 'a role\'s chip says what a press does');
+    const keep = Object.fromEntries([...p.controls.element.querySelectorAll<HTMLElement>('[data-bc]')].map(item => [item.dataset.bc, item.dataset.keep]));
+    assert.deepEqual(keep, { play: undefined, modes: '20', touch: '10', roles: undefined, loop: '15', time: '30' }, `Rule: Play / Stop and the roles never leave the row; the others go to Details the least needed first. ${FIX} bottomControlsHtml (data-keep)`);
+});
+
+test('Esc closes Details; Space and Enter on a focused control of the bar are that control\'s press, not the playback key of the screen behind', () => {
+    const p = page();
+    const more = p.$<HTMLDetailsElement>('[data-bc-more]');
+    assert.equal(p.key('Escape'), false, 'closed: Esc is not the bar\'s');
+    assert.deepEqual(p.at.behind, ['Escape']);
+    more.open = true;
+    assert.equal(p.key('Escape'), true);
+    assert.equal(more.open, false, `${FIX} keydown`);
+    assert.deepEqual(p.at.behind, ['Escape'], 'the Esc that closed Details did nothing else');
+    const repeat = p.$('[data-mode="repeat"]');
+    assert.equal(p.key(' ', repeat), false, 'left to the button (the browser presses it)');
+    assert.equal(p.key('Enter', repeat), false);
+    assert.deepEqual(p.at.behind, ['Escape'], `Rule: a focused button of the bar takes Space as its own press. ${FIX} keydown`);
+    assert.equal(p.key(' '), false);
+    assert.deepEqual(p.at.behind, ['Escape', ' '], 'elsewhere Space is the screen\'s, as before');
+    p.controls.dispose();
+    assert.equal(p.window.document.getElementById('bottom-controls'), null);
+});
+
+test('a role\'s recording is named by the end that tells it from the others, the head cut first', () => {
+    assert.deepEqual(roleNameParts('fan_1500rpm_20260901_080000.wav', ['fan_1500rpm_20260902_080000.wav']), { head: 'fan_1500rpm_', tail: '20260901_080000.wav' });
+    assert.deepEqual(roleNameParts('a.wav', []), { head: '', tail: 'a.wav' });
+});
+
+test('under Details the region and the band are typed as two numbers, set by the button or Enter, and taken off (D16)', () => {
+    const p = page();
+    const ends = (of: string): HTMLInputElement[] => [...p.controls.element.querySelectorAll<HTMLInputElement>(`[data-stretch="${of}"] input`)];
+    const type = (of: string, from: string, to: string): void => { const [low, high] = ends(of); low.value = from; high.value = to; };
+    type('region', '0.50', '1.50');
+    p.$('[data-action="play-region-set"]').click();
+    type('band', '2500', '4500');
+    p.key('Enter', ends('band')[1]);
+    assert.deepEqual(p.at.acts, [
+        { kind: 'stretch', of: 'region', ends: { from: 0.5, to: 1.5 } }, { kind: 'stretch', of: 'band', ends: { from: 2500, to: 4500 } },
+    ], `Rule: a region of 0.50 to 1.50 s and a band of 2500 to 4500 Hz are set without a drag (docs/design-spec.md D16). ${FIX} setStretch`);
+    assert.deepEqual(p.at.behind, [], 'the keys typed there are not the screens\'');
+    // What a drag on a plot set is in the fields; none is taken off where none is set.
+    p.set({ region: null, band: { from: 50.1, to: 50.4 } });
+    assert.deepEqual(ends('band').map(field => field.value), ['50.1', '50.4'], `Rule: a field says the band that is set, however narrow. ${FIX} writeStretch`);
+    p.set({ region: { from: 1.23456, to: 2 }, band: null });
+    assert.deepEqual(ends('region').map(field => field.value), ['1.235', '2']);
+    assert.equal(p.$<HTMLButtonElement>('[data-action="play-band-clear"]').disabled, true);
+    // Set again as it stands, an end is the one that is set, not its rounding; ends closer together are written finer.
+    p.at.acts.length = 0;
+    p.$('[data-action="play-region-set"]').click();
+    assert.deepEqual(p.at.acts, [{ kind: 'stretch', of: 'region', ends: { from: 1.23456, to: 2 } }], `${FIX} setStretch`);
+    p.set({ region: { from: 3500.0001, to: 3500.0004 } });
+    assert.deepEqual(ends('region').map(field => Number(field.value)), [3500.0001, 3500.0004], `${FIX} shownEnd`);
+    p.at.acts.length = 0;
+    p.$('[data-action="play-region-clear"]').click();
+    assert.deepEqual(p.at.acts, [{ kind: 'stretch', of: 'region', ends: null }]);
+    // Two numbers that are no stretch are said to be, and nothing is set.
+    p.at.acts.length = 0;
+    type('region', '2', '1');
+    p.$('[data-action="play-region-set"]').click();
+    assert.deepEqual(p.at.acts, []);
+    assert.equal(p.$('[data-stretch="region"] .bc-stretch-wrong').hidden, false);
+    for (const [from, to] of [['', '1'], ['a', '1'], ['-1', '1'], ['1', '1']]) assert.equal(typedStretch(from, to), null, `${from} to ${to}`);
+    assert.deepEqual(typedStretch(' 0,5', '1'), { from: 0.5, to: 1 });
+    assert.equal(p.$('[data-stretch="region"] .bc-stretch-wrong').textContent, STR.typedInvalid.replace('{least}', '0'));
+    // With a track moved to before 0 s, a region may begin there; a band has no frequency below 0.
+    p.set({ region: { from: -0.55, to: 3.5 }, earliest: -1 });
+    p.at.acts.length = 0;
+    type('region', '-0.55', '2');
+    p.$('[data-action="play-region-set"]').click();
+    assert.deepEqual(p.at.acts, [{ kind: 'stretch', of: 'region', ends: { from: -0.55, to: 2 } }], `${FIX} leastOf`);
+    type('band', '-5', '100');
+    p.$('[data-action="play-band-set"]').click();
+    assert.equal(p.at.acts.length, 1, `${FIX} leastOf`);
+});
+
+test('what was typed under Details and not set is gone when it is opened again: it says what is set', () => {
+    const p = page({ region: { from: 1, to: 2 } });
+    const more = p.$<HTMLDetailsElement>('.bc-more'), field = p.$<HTMLInputElement>('[data-stretch="region"] [data-stretch-end="from"]');
+    more.open = true;
+    field.value = '1.5';
+    more.open = false;
+    more.dispatchEvent(new p.window.Event('toggle'));
+    assert.equal(field.value, '1', `${FIX} onToggle`);
+});
+
+test('Details says that sounds play at the level they were recorded at (D22)', () => {
+    assert.equal(page().$('[data-bc-pop] .bc-loudness').textContent, STR.soundAsRecorded);
+});

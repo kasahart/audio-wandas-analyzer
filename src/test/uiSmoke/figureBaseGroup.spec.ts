@@ -3,6 +3,8 @@ import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { VIEW_SWITCH } from './viewSwitch';
+import { pressStepTool } from './stepTools';
 
 /**
  * The spectrum overlay's base group is declared whole: the
@@ -163,17 +165,19 @@ test('an export of the spectrum overlay superseded or left by its Figure is hand
     page.on('console', message => { if (message.type() === 'error' && /Uncaught|unhandled|FigureExportDropped/iu.test(message.text())) errors.push(message.text()); });
     await open(page, () => SPECTRUM);
     const saved = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __uiSmokeDownloads: Array<{ download: string }> }).__uiSmokeDownloads.map(item => item.download));
-    const exports = (kinds: string[], thenHide = false): Promise<void> => page.evaluate(({ kinds, thenHide }) => {
+    const exports = (kinds: string[], thenHide = false): Promise<void> => page.evaluate(({ kinds, thenHide, tracks }) => {
         kinds.forEach((kind, at) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: `dropped-${kind}-${at}-${Date.now()}`, actions: [{ action: 'export-figure', payload: { kind } }] } })));
         // The comparison left for the waveforms at once: its Figure is disposed before any export is answered. (Laid
         // out as lanes it is the same Figure still, and the export is written.)
-        if (thenHide) (document.querySelector('[data-action="content-waveform"]') as HTMLElement).click();
-    }, { kinds, thenHide });
+        if (thenHide) (document.querySelector(tracks) as HTMLElement).click();
+    }, { kinds, thenHide, tracks: VIEW_SWITCH.tracks });
     // Three of each at once: the ones a newer took the place of are dropped as superseded; the last ones are written.
     await exports(['csv', 'csv', 'csv', 'png', 'png', 'png']);
     await expect.poll(async () => (await saved()).filter(name => name.startsWith('spectrum-overlay_')).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
     await settled(page);
     // One of each, then the overlay left: its Figure disposed before the answers came.
+    // (With motion the overlay fades for a tenth of a second before it is left, and the answers come in time: without, it is left at once.)
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await exports(['csv', 'png'], true);
     await expect(page.locator('#task-status')).toContainText(STR.stageExportNone.split(':')[0], { timeout: 15_000 });
     // Every request answered (the dropped ones' replies too), the page settled: nothing was left unhandled.
@@ -195,7 +199,7 @@ test('a region past the end of the compared recording, the base a group of rows 
     const bar = page.locator('.track-stage-bar');
     const before = (await stageScans(page)).length;
     // 区間 from ＋, then the average spectrum over it.
-    await bar.locator('[data-action="step-insert"][data-after="node-1"]').click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('.step-menu-item[data-op="wandas.frame.time_slice"]').click();
     await bar.locator('[data-step-region-param="start"]').fill('0.5');
     await bar.locator('[data-step-region-param="end"]').fill('1.5');

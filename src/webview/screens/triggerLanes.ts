@@ -150,7 +150,7 @@ export function createTriggerLanesScreen(deps: TriggerLanesDeps): TriggerLanesSc
 
     const make = (): Figure => {
         const made = createFigure({
-            document: deps.document, host: deps.host, readout: deps.readout, requests: deps.answers.figure(), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
+            document: deps.document, host: deps.host, readout: deps.readout, requests: deps.answers.figure(), words: deps.words, waitingWords: true, label: deps.label, size: sizeOf(), fill: true,
             ...(deps.hint ? { hint: deps.hint } : {}),
             lineLabel: line => laneOf(line.id.replace(/-signal$/u, ''))?.name ?? line.id,
             lineStyle: line => ({ colour: laneOf(line.id.replace(/-signal$/u, ''))?.colour ?? '#7f7f7f', width: 1.5 }),

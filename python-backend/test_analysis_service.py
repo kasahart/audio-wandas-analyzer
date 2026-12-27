@@ -420,6 +420,83 @@ def test_pair_spectrum_resamples_responses_to_the_reference_rate(tmp_path: Path)
     assert np.median(coherence[: len(coherence) // 2]) > 0.99
 
 
+def test_a_pair_starts_where_both_recordings_have_begun_and_keeps_its_whole_length(tmp_path: Path) -> None:
+    noise = np.random.default_rng(5).standard_normal(96000 * 2) * 0.1
+    paths = {rate: tmp_path / f"{rate}.wav" for rate in (44100, 48000, 96000)}
+    for rate, path in paths.items():
+        _write_pair_wav(path, [noise[: rate * 2]], rate)
+    service = AnalysisService(AnalysisEngine())
+    fix = "Fix: pair_overlap and _compute_pair in python-backend/services/analysis_service.py"
+
+    # The response begins between two samples of the reference: the pair starts at the later one.
+    late = pair_lines(
+        service,
+        _pair_source(paths[44100], 0),
+        [_pair_source(paths[96000], 0, offset=0.004)],
+        stft_options=_PAIR_OPTIONS,
+    )["responses"][0]
+    assert late["status"] == "ok" and late["startSeconds"] >= 0.004, fix
+
+    # From sample 48001 to 50049: one whole FFT.
+    exact = pair_lines(
+        service,
+        _pair_source(paths[48000], 0),
+        [_pair_source(paths[48000], 0)],
+        start_seconds=48000.96 / 48000,
+        end_seconds=50049 / 48000,
+        stft_options={"n_fft": 2048, "overlap_percent": 50.0, "window": "hann"},
+    )["responses"][0]
+    assert (exact["status"], exact["averages"]) == ("ok", 1), fix
+
+
+def test_a_pair_half_a_sample_apart_is_cut_the_same_wherever_the_range_starts(tmp_path: Path) -> None:
+    rate = 44100
+    noise = np.random.default_rng(6).standard_normal(rate * 4) * 0.1
+    reference, response = tmp_path / "reference.wav", tmp_path / "response.wav"
+    _write_pair_wav(reference, [noise], rate)
+    _write_pair_wav(response, [noise[220:]], rate)
+    service = AnalysisService(AnalysisEngine())
+    slopes = set()
+    for start in np.arange(1.0, 1.02, 0.0007):
+        _, _, [(_, pair, _)] = service.pair_rows(
+            _pair_source(reference, 0),
+            [_pair_source(response, 0, offset=0.005)],
+            start_seconds=float(start),
+            end_seconds=3.0,
+            stft_options=_PAIR_OPTIONS,
+        )
+        assert pair.status == "ok"
+        # A sample between the two turns the phase over the frequencies.
+        slopes.add(float(np.median(np.abs(pair.rows[1][10:-10]))) > 0.5)
+    assert len(slopes) == 1, (
+        f"{slopes}. Fix: _compute_pair in python-backend/services/analysis_service.py (sample_time)"
+    )
+
+
+def test_a_pair_of_two_rates_keeps_its_delay_wherever_the_range_starts(tmp_path: Path) -> None:
+    from scipy.signal import resample_poly
+
+    sound = resample_poly(np.random.default_rng(7).standard_normal(8000 * 4) * 0.1, 6, 1)
+    reference, response = tmp_path / "reference.wav", tmp_path / "response.wav"
+    _write_pair_wav(reference, [sound], 48000)
+    _write_pair_wav(response, [resample_poly(sound, 1, 6)], 8000)
+    service = AnalysisService(AnalysisEngine())
+    turned = []
+    for start in (1.0, 1.00004, 1.00006, 1.0001):
+        _, (n_fft, _, _), [(_, pair, _)] = service.pair_rows(
+            _pair_source(reference, 0),
+            [_pair_source(response, 0)],
+            start_seconds=start,
+            end_seconds=3.0,
+            stft_options=_PAIR_OPTIONS,
+        )
+        turned.append(float(pair.rows[1][round(3000 * n_fft / 48000)]))
+    assert np.max(np.abs(turned)) < np.deg2rad(2), (
+        f"phase {np.rad2deg(turned)} deg at 3 kHz of one and the same sound. "
+        "Fix: _compute_pair in python-backend/services/analysis_service.py"
+    )
+
+
 def test_pair_spectrum_reuses_cached_pairs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from services import analysis_service
 

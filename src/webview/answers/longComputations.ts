@@ -19,7 +19,7 @@ export interface LongComputationWatch {
 }
 
 /** The asker of a comparison scan: its request id without its number ("track-stage-12" → "track-stage"). */
-const askerOf = (requestId: string): string => requestId.replace(/-\d+$/u, '');
+export const askerOf = (requestId: string): string => requestId.replace(/-\d+$/u, '');
 
 export function watchLongComputations(computations: LongComputations): LongComputationWatch {
     /** What is under way, by what ends it: the asker of a comparison scan, or the kind of the others. */

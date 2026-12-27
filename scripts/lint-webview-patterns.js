@@ -143,6 +143,9 @@ const CANVAS_DRAWING_FILES = [
     // The time ruler over the Tracks rows: the ticks and the name of the time axis the rows share. It draws no
     // measured value: only the window on screen (docs/figure-list.md).
     'src/webview/runtime/timeRuler.ts',
+    // The way from one arrangement to the next: copies of the pictures already on the page, moving between the places
+    // they stand at. It draws no value, axis or readout, and is gone once the arrangement stands.
+    'src/webview/runtime/arrangeTravel.ts',
     // The Figure: the one painter of the new path (figure-design.md 第 2 節 C).
     'src/webview/figure/figure.ts',
     // The Figure's image lane: its cells and colour bar, called by figure.ts only.

@@ -21,6 +21,13 @@
  * in the order they are drawn (仕様 5): each recording's events by their number, a line each; a base group is one
  * line, the median of its recordings' events' means. No Δ lane: two recordings' events are not one another's.
  *
+ * Two recordings' spectrograms laid over one another (`compareStack`: the comparison's choice beside its lines): one
+ * image lane of two lines, the base's recording below and the compared one over it, and the answers of the Δ its
+ * heights are faded by, named as the Δ lane names them (the compared recording's, the base's recordings'). The figure
+ * service lays them over one another only where a place of the picture is one time and one frequency of both, fades
+ * the heights by that Δ (a drawing rule, python-backend/figures/thinning.py fade_rows) and says why where it does not.
+ * No Δ is made of the images.
+ *
  * A lane a recording (`apart`: 「One lane per track」): the same lines, sounds or events not overlaid, each recording
  * on screen in a lane of its own, in the order the screen lists them (the tracks' own order, as the lanes always
  * were). No median and no Δ: every lane is one recording's own. The figure service looks at the lanes together (the
@@ -157,3 +164,28 @@ export const compareOverlay = (s: CompareOverlayInputs): FigureSpec => {
         keys: [...s.keys],
     };
 };
+
+/** Two recordings' spectrograms laid over one another: their images' keys and the keys of the Δ their heights are faded by. */
+export interface CompareStackInputs {
+    /** The base's one recording's image (below) and the compared recording's (over it). */
+    readonly base: string;
+    readonly compare: string;
+    /** The Δ the heights are faded by, as the Δ lane declares it: the compared recording's answer and the base's recordings'. */
+    readonly fade: { readonly compare: string; readonly base: readonly string[] };
+    readonly keys: readonly FigureKey[];
+}
+
+export const STACK_LANE = 'stack';
+
+export const compareStack = (s: CompareStackInputs): FigureSpec => ({
+    lanes: [{
+        id: STACK_LANE,
+        kind: 'image',
+        lines: [
+            { id: OVERLAY_LINE.baseEach(1), of: { key: s.base }, role: 'base' },
+            { id: OVERLAY_LINE.compare(1), of: { key: s.compare }, role: 'compare1' },
+        ],
+        fade: { compare: s.fade.compare, base: [...s.fade.base] },
+    }],
+    keys: [...s.keys],
+});

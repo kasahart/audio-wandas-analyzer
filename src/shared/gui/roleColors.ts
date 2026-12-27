@@ -10,7 +10,9 @@ export const roleColorOf = (role: string | undefined): string | undefined => {
     const slot = role === 'base' ? 0 : /^compare([1-3])$/u.exec(role ?? '')?.[1];
     return slot === undefined ? undefined : ROLE_COLORS[Number(slot)];
 };
+/** A failure and an outlier, as words too: on a light ground #e8833a is 2.7:1, so the light theme has its own (at least 4.5:1 on each of its grounds). */
 export const FLAG_COLOR = '#e8833a';
+export const LIGHT_FLAG_COLOR = '#a84400';
 /** A recording without a role: a colour of its own (teal, brown, olive, sand), none of them a role's, the difference's or the failure's. */
 const DARK_OWN_COLORS: readonly string[] = ['#2bb3a3', '#b08968', '#8a9a5b', '#c8b79c'];
 /** The same, darkened for a light background. */

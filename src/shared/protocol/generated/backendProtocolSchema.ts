@@ -1123,12 +1123,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             ],
             "properties": {
                 "start": {
-                    "type": "number",
-                    "minimum": 0
+                    "type": "number"
                 },
                 "end": {
-                    "type": "number",
-                    "minimum": 0
+                    "type": "number"
                 }
             },
             "additionalProperties": false
@@ -1177,6 +1175,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "stage": {
                     "type": "string"
                 },
+                "offsetSeconds": {
+                    "type": "number"
+                },
                 "reference": {
                     "anyOf": [
                         {
@@ -1209,6 +1210,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "calibration": {
                     "$ref": "#/$defs/CalibrationProfile"
+                },
+                "offsetSeconds": {
+                    "type": "number"
                 }
             },
             "additionalProperties": false
@@ -1488,6 +1492,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "type": "string"
                     }
                 },
+                "scaleOwn": {
+                    "type": "boolean"
+                },
                 "column": {
                     "type": "string"
                 },
@@ -1559,6 +1566,25 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         },
                         "high": {
                             "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "fade": {
+                    "type": "object",
+                    "required": [
+                        "compare",
+                        "base"
+                    ],
+                    "properties": {
+                        "compare": {
+                            "type": "string"
+                        },
+                        "base": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     },
                     "additionalProperties": false
@@ -2062,6 +2088,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "value": {
                     "type": "number"
+                },
+                "band": {
+                    "type": "object",
+                    "required": [
+                        "low",
+                        "high"
+                    ],
+                    "properties": {
+                        "low": {
+                            "type": "number"
+                        },
+                        "high": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -2336,6 +2378,54 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "image": {
                     "$ref": "#/$defs/FigureDrawnImage"
+                },
+                "stack": {
+                    "type": "object",
+                    "required": [
+                        "status"
+                    ],
+                    "properties": {
+                        "status": {
+                            "type": "string",
+                            "enum": [
+                                "drawn",
+                                "waiting",
+                                "failed",
+                                "too-large",
+                                "no-channel",
+                                "other-reference",
+                                "other-axis",
+                                "other-channels",
+                                "other-length",
+                                "no-overlap",
+                                "no-delta"
+                            ]
+                        },
+                        "gone": {
+                            "type": "number"
+                        },
+                        "full": {
+                            "type": "number"
+                        },
+                        "rows": {
+                            "type": "array",
+                            "items": {
+                                "anyOf": [
+                                    {
+                                        "type": "number",
+                                        "x-drawn": true
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            }
+                        },
+                        "under": {
+                            "$ref": "#/$defs/FigureDrawnImage"
+                        }
+                    },
+                    "additionalProperties": false
                 },
                 "bins": {
                     "$ref": "#/$defs/FigureBins"
@@ -2676,6 +2766,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "key": {
                     "type": "string"
+                },
+                "band": {
+                    "type": "object",
+                    "required": [
+                        "low",
+                        "high"
+                    ],
+                    "properties": {
+                        "low": {
+                            "type": "number"
+                        },
+                        "high": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -3194,6 +3300,17 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "lasting": {
                     "type": "boolean"
+                },
+                "misfit": {
+                    "type": "string",
+                    "enum": [
+                        "region-end",
+                        "too-short",
+                        "order",
+                        "region-outside",
+                        "no-overlap",
+                        "window-overlap"
+                    ]
                 }
             },
             "additionalProperties": false
@@ -4797,6 +4914,7 @@ export interface ScanPayload {
     channels?: number[] | null;
     calibration?: CalibrationProfile;
     stage: string;
+    offsetSeconds?: number;
     reference?: ScanReference | null;
 }
 
@@ -4805,6 +4923,7 @@ export interface ScanReference {
     step: string;
     recipe: Record<string, unknown>;
     calibration?: CalibrationProfile;
+    offsetSeconds?: number;
 }
 
 export interface StageView {
@@ -4867,6 +4986,7 @@ export interface FigureLane {
     lines: FigureLine[];
     axis?: "own";
     scaleWith?: string[];
+    scaleOwn?: boolean;
     column?: string;
     rows?: string[];
     trigger?: {
@@ -4884,6 +5004,10 @@ export interface FigureLane {
     listen?: {
     low: number;
     high: number;
+};
+    fade?: {
+    compare: string;
+    base: string[];
 };
 }
 
@@ -4979,6 +5103,10 @@ export interface FigureHeadline {
     x: number;
     xStep?: number;
     value: number;
+    band?: {
+    low: number;
+    high: number;
+};
 }
 
 export interface FigureDrawnLine {
@@ -5034,6 +5162,13 @@ export interface FigureLanePicture {
     colour?: number[];
 };
     image?: FigureDrawnImage;
+    stack?: {
+    status: "drawn" | "waiting" | "failed" | "too-large" | "no-channel" | "other-reference" | "other-axis" | "other-channels" | "other-length" | "no-overlap" | "no-delta";
+    gone?: number;
+    full?: number;
+    rows?: (FigureDrawn | null)[];
+    under?: FigureDrawnImage;
+};
     bins?: FigureBins;
     whole?: {
     x: number[];
@@ -5115,6 +5250,10 @@ export interface FigurePoint {
     y?: number;
     yStep?: number;
     key?: string;
+    band?: {
+    low: number;
+    high: number;
+};
 }
 
 export interface FigureReadResult {
@@ -5227,6 +5366,7 @@ export interface ScanResult {
     stageDataTooLarge?: boolean;
     failedStep?: string;
     lasting?: boolean;
+    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap";
 }
 
 export interface BackendErrorPayload {

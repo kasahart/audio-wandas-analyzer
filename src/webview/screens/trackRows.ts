@@ -22,7 +22,7 @@
  */
 import type { FigureAnswers } from '../answers/figureRequests';
 import { trackRow, TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE, type TrackRowAnswers, type TrackRowLinked } from '../charts/trackRow';
-import type { FigureInspection, FigurePlacedLane, FigureSpec, FigureTypedAxis,FigureView, FigureWords } from '../figure/index';
+import type { FigureFrame, FigureFramePart, FigureInspection, FigurePlacedLane, FigureSpec, FigureTypedAxis,FigureView, FigureWords } from '../figure/index';
 import { createTrackRowFigure, type TrackRowFigureScreen } from './trackRowFigure';
 
 type Ends = readonly [number | null, number | null];
@@ -132,8 +132,10 @@ export interface TrackRowsDeps {
     linked?(): readonly TrackRowsLinkedTrack[] | null;
     /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
     listen?(): { low: number; high: number } | null;
-    /** A plain drag on a row picks as an Alt+drag does while this says so (「範囲を選んで聴く」 armed). */
+    /** A plain drag on a row picks its stretch and an Alt+drag zooms while this says so; no: the other way round (Zoom armed). */
     picksRange?(): boolean;
+    /** A plain drag zoomed into its box while `picksRange` said no. */
+    dragZoomed?(): void;
     /**
      * What a row says where it draws nothing: on its way, or why not. `lane`: one lane alone draws nothing (the other
      * is drawn), and the words go in its place; without it they are the whole row's.
@@ -143,9 +145,11 @@ export interface TrackRowsDeps {
     placed(track: TrackRowsTrack, seconds: number): (() => void) | void;
     /** `band`: the spectrogram boxed, the frequencies (Hz, low to high) the box took too. */
     ranged(track: TrackRowsTrack, from: number, to: number, band?: [number, number]): (() => void) | void;
-    /** An Alt+drag under way on a row (from the press to the pointer, s), or null when it ends picking nothing. */
-    /** Returns false where the drag moves an end of the loop: it picks no band (FigureSignals.ranging). */
+    /** A picking drag under way on a row (from the press to the pointer, s), or null when it ends picking nothing (FigureSignals.ranging). */
     ranging?(track: TrackRowsTrack, drag: { from: number; to: number } | null): boolean | void;
+    /** The frame the screen shows on a row's lane (the recording's own seconds; Hz), and a drag begun on it (FigureOptions.frame, FigureSignals.framing). */
+    frame?(track: TrackRowsTrack, lane: string): FigureFrame | null;
+    framing?(track: TrackRowsTrack, drag: { part: FigureFramePart; x: [number, number] | null; y: [number, number] | null; done: boolean } | null): void;
     shifted(track: TrackRowsTrack, by: number | null, done: boolean): void;
     read(track: TrackRowsTrack, channel: number, seconds: number | null): void;
     reset(): void;
@@ -183,6 +187,10 @@ export interface TrackRows {
     busy(): boolean;
     /** What a channel's Figure drew, for tests; null without one. */
     inspect(trackId: string, channel: number): FigureInspection | null;
+    /** Where the screen's frame is on a row's lane as drawn (Figure.frameBox). */
+    frameBox(trackId: string, channel: number, lane: string): { left: number | null; right: number | null; top: number | null; bottom: number | null } | null;
+    /** A press on the handle beside the frame, whose drag moves the frame (Figure.grabFrame). */
+    grabFrame(trackId: string, channel: number, lane: string, event: MouseEvent): boolean;
     /** What a recording's rows are drawn from now, for tests. */
     held(trackId: string): { whole: TrackRowsReply | null; zoom: TrackRowsReply | null; pending: number } | null;
 }
@@ -356,8 +364,9 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
             viewed: (view, typed) => deps.viewed(now(), channel, view, typed),
             placed: seconds => deps.placed(now(), seconds),
             ranged: (from, to, band) => deps.ranged(now(), from, to, band),
-            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true } : {}),
+            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true, dragZoomed: () => deps.dragZoomed?.() } : {}),
             ...(deps.ranging ? { ranging: (drag: { from: number; to: number } | null) => deps.ranging?.(now(), drag) } : {}),
+            ...(deps.frame && deps.framing ? { frame: (lane: string) => deps.frame?.(now(), lane) ?? null, framing: (drag: { part: FigureFramePart; x: [number, number] | null; y: [number, number] | null; done: boolean } | null) => deps.framing?.(now(), drag) } : {}),
             shifted: (by, done) => deps.shifted(now(), by, done),
             read: seconds => deps.read(now(), channel, seconds),
             reset: () => deps.reset(),
@@ -524,6 +533,8 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         },
         busy: () => shown.some(track => (held.get(track.id)?.asking.length ?? 0) > 0) || [...scales.values()].some(scale => scale.asking !== null) || [...figures.values()].some(entry => entry.screen.inspect()?.waiting === true),
         inspect: (trackId, channel) => figures.get(rowKey(trackId, channel))?.screen.inspect() ?? null,
+        frameBox: (trackId, channel, lane) => figures.get(rowKey(trackId, channel))?.screen.frameBox(lane) ?? null,
+        grabFrame: (trackId, channel, lane, event) => figures.get(rowKey(trackId, channel))?.screen.grabFrame(lane, event) ?? false,
         held(trackId) {
             const state = held.get(trackId);
             return state ? { whole: state.whole, zoom: state.zoom, pending: state.asking.length } : null;

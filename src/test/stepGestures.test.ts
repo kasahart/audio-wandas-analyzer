@@ -116,6 +116,14 @@ test('a chip dropped on the right half of another goes after it, on the left hal
     assert.deepEqual(moves, [['a', 'c'], ['c', 'a'], ['b', null]]);
     drag('dragend', chip('b'));
     assert.equal(element.querySelector('.is-dragging'), null);
+    // Off the chips but in the bar: taken at the mark while one is shown, refused while none is.
+    drag('dragstart', chip('c'));
+    assert.equal(drag('dragover', element).defaultPrevented, false);
+    drag('dragover', chip('a'), 20);
+    assert.equal(drag('dragover', element).defaultPrevented, true);
+    drag('drop', element);
+    drag('dragend', chip('c'));
+    assert.deepEqual(moves.at(-1), ['c', null]);
 });
 
 test('without a Recipe nothing is dragged', () => {

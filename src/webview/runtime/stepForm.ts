@@ -13,14 +13,32 @@ import { channelText, fieldNumber, fromShown, invalidReason } from './stepLabels
 /** The fields a long form shows before its "more" (with every changed one). */
 const FORM_FIELDS = 4;
 
+/** Where a step stands on the bar: nothing before or after it to pass, and the step a new one goes after. */
+export interface StepPlace { first: boolean; last: boolean; insertAfter: string }
+
+/**
+ * What else is done to a step, under its settings: skipped, moved a place earlier or later (what a drag of its chip
+ * does), and a step added after it. They stand here rather than on the chip, where they were small and easy to miss
+ * (docs/design-spec.md, D04).
+ */
+function toolsHtml(step: RecipeStep, place: StepPlace, strings: StepBarStrings): string {
+    const tool = (action: string, text: string, hint: string, extra = ''): string => `<button type="button" ${action} data-step="${escapeHtml(step.id)}"${extra} ${hintAttr(hint)}>${escapeHtml(text)}</button>`;
+    const own = removable(step)
+        ? tool('data-action="step-bypass"', step.bypassed ? strings.stepBypassEnd : strings.stepBypassStart, step.bypassed ? strings.stepBypassOff : strings.stepBypass)
+            + tool('data-action="step-earlier"', strings.stepEarlier, strings.stepEarlierHint, place.first ? ' disabled' : '') + tool('data-action="step-later"', strings.stepLater, strings.stepLaterHint, place.last ? ' disabled' : '')
+        : '';
+    return `<div class="step-form-tools">${own}${tool('data-action="step-insert"', strings.stepInsertAfter, strings.stepMenuTitle, ` data-after="${escapeHtml(place.insertAfter)}"`)}</div>`;
+}
+
 /** The form of `step`: the region chip's (start, end), or the step's fields, its reference and Remove / Apply. */
-export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: StepBarStrings): string {
+export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: StepBarStrings, place: StepPlace = { first: true, last: true, insertAfter: step.id }): string {
+    const tools = toolsHtml(step, place, strings);
     // The region chip's form: where the region starts and ends; Remove gives the whole file back.
     if (step.operation === TIME_SLICE) {
         const range = state.regionRange ?? { start: 0, end: 1 };
-        const field = (name: 'start' | 'end', label: string, value: number): string => `<label class="step-field">${escapeHtml(label)} <input type="number" data-step-region-param="${name}" value="${value.toFixed(2)}" step="0.01" min="0"></label>`;
+        const field = (name: 'start' | 'end', label: string, value: number): string => `<label class="step-field">${escapeHtml(label)} <input type="number" data-step-region-param="${name}" value="${value.toFixed(2)}" step="0.01" min="${(state.earliestS ?? 0).toFixed(state.earliestS ? 3 : 0)}"></label>`;
         return `<div class="step-form" role="dialog" aria-label="${escapeHtml(strings.stepRegion)}" data-step-form="${escapeHtml(step.id)}" data-step-form-region><div class="step-form-title">${escapeHtml(strings.stepRegion)}</div>`
-            + field('start', strings.stepRegionStart, range.start) + field('end', strings.stepRegionEnd, range.end)
+            + field('start', strings.stepRegionStart, range.start) + field('end', strings.stepRegionEnd, range.end) + tools
             + `<div class="step-form-bar"><button type="button" data-action="step-region-clear">${escapeHtml(strings.stepRemove)}</button><button type="button" class="entry-primary" data-action="step-apply">${escapeHtml(strings.stepApply)}</button></div></div>`;
     }
     // The channels at this step (a selection before it may leave fewer than the files have).
@@ -72,7 +90,7 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
     const fields = reference + (step.editable.length ? shown.map(field).join('') + more : reference ? '' : `<div class="step-form-note">${escapeHtml(strings.stepNoSettings)}</div>`);
     const apply = step.editable.length ? `<button type="button" class="entry-primary" data-action="step-apply"${step.invalid ? ' disabled' : ''}>${escapeHtml(strings.stepApply)}</button>` : '';
     const remove = removable(step) ? `<button type="button" data-action="step-remove" data-step="${escapeHtml(step.id)}">${escapeHtml(strings.stepRemove)}</button>` : '';
-    return `<div class="step-form" role="dialog" aria-label="${escapeHtml(step.name)}" data-step-form="${escapeHtml(step.id)}">${title}${why}${fields}<div class="step-form-bar">${remove}${apply}</div></div>`;
+    return `<div class="step-form" role="dialog" aria-label="${escapeHtml(step.name)}" data-step-form="${escapeHtml(step.id)}">${title}${why}${fields}${tools}<div class="step-form-bar">${remove}${apply}</div></div>`;
 }
 
 /**
@@ -124,10 +142,15 @@ export function stepFormDraft(form: HTMLElement | null, recipe: RecipeDocument |
 /** The files' length (s): a region must end within it. */
 export const regionLength = (state: Pick<StepBarState, 'shortestSamples' | 'sampleRate' | 'lengthS'>): number | undefined => (state.shortestSamples && state.sampleRate ? state.shortestSamples / state.sampleRate : state.lengthS);
 
-/** The region the region chip's form would give, or null when it is not one (start < end, within the file). */
-export function regionFormDraft(root: ParentNode, length: number | undefined): RegionRange | null {
-    const [start, end] = ['start', 'end'].map(name => root.querySelector<HTMLInputElement>(`[data-step-region-param="${name}"]`)?.value.trim() ?? '').map(text => (text === '' ? NaN : Math.round(Number(text) * 100) / 100));
-    return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start && (length === undefined || end <= length) ? { start, end } : null;
+/** The fields are in hundredths of a second: an end of the file's that is not may be written that much past it, and is meant. */
+const HUNDREDTH = 0.01;
+
+/** The region the region chip's form would give, or null when it is not one (start < end, within the file; from `earliest`). */
+export function regionFormDraft(root: ParentNode, length: number | undefined, earliest = 0): RegionRange | null {
+    const typed = ['start', 'end'].map(name => root.querySelector<HTMLInputElement>(`[data-step-region-param="${name}"]`)?.value.trim() ?? '').map(text => (text === '' ? NaN : Math.round(Number(text) * 100) / 100));
+    const within = (at: number): number => (at < earliest && at > earliest - HUNDREDTH ? earliest : length !== undefined && at > length && at < length + HUNDREDTH ? length : at);
+    const [start, end] = typed.map(within);
+    return Number.isFinite(start) && Number.isFinite(end) && start >= earliest && end > start && (length === undefined || end <= length) ? { start, end } : null;
 }
 
 /** Marks the field that the typed values break, with its reason, and keeps Apply off until it is fixed. */
@@ -135,11 +158,11 @@ export function checkStepForm(form: HTMLElement | null, context: { recipe: Recip
     const { state, strings, footer } = context;
     const limits = stepLimits(state);
     if (form?.hasAttribute('data-step-form-region')) {
-        const ok = !!regionFormDraft(form, regionLength(state));
+        const ok = !!regionFormDraft(form, regionLength(state), state.earliestS);
         form.querySelectorAll('.step-field').forEach(label => label.classList.toggle('is-invalid', !ok));
         const regionApply = form.querySelector<HTMLButtonElement>('[data-action="step-apply"]');
         if (regionApply) regionApply.disabled = !ok;
-        if (!ok) footer(strings.stepRegionOrder);
+        if (!ok) footer(strings.stepRegionOrder.replace('{from}', String(state.earliestS ?? 0)));
         return;
     }
     const next = stepFormDraft(form, context.recipe, limits);

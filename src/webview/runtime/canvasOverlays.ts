@@ -1,11 +1,20 @@
+import { levelColorsAreLight, levelInk } from '../shell/levelColours';
 import { type NormalizedRange } from './waveformInteraction';
 
 interface DashedLineStyle {
     color: string;
     alpha: number;
+    /** A solid line under the dashes, two pixels wider: over a level picture, which is as light as any one colour somewhere. */
+    halo?: string;
 }
 
 export const CURSOR_LINE_STYLE: DashedLineStyle = { color: '#ffffff', alpha: 0.7 };
+
+/** The cursor over a spectrogram lane: the theme's ink for a level picture, on its halo (R5). */
+export function levelCursorLineStyle(): DashedLineStyle {
+    const { ink, halo } = levelInk();
+    return { color: ink, alpha: 1, halo };
+}
 
 /** The cursor over a waveform lane takes the theme's text colour: white vanishes on a light lane. */
 export function waveformCursorLineStyle(textColor: string): DashedLineStyle {
@@ -31,11 +40,22 @@ export function drawDashedTimeLine(
     if (span <= 0) {
         return;
     }
-    const x = (norm - view.start) / span * width;
-    if (x < 0 || x > width) {
+    const at = (norm - view.start) / span * width;
+    if (at < 0 || at > width) {
         return;
     }
+    // With a halo, on a pixel's middle: a line one pixel wide between two pixels is two pixels of half its colour, and
+    // over its halo no longer the ink.
+    const x = style.halo ? Math.min(Math.max(0.5, Math.floor(at) + 0.5), Math.max(0.5, Math.ceil(width) - 0.5)) : at;
     ctx.save();
+    if (style.halo) {
+        ctx.strokeStyle = style.halo;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+    }
     ctx.strokeStyle = style.color;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
@@ -157,6 +177,13 @@ export function paintOverPlots(
     }
 }
 
+const LOOP_OUTSIDE_DARK = 'rgba(0, 0, 0, 0.35)';
+/**
+ * What is outside the loop over a spectrogram lane: darkened on the dark theme's palette; on the light theme's, whose
+ * quiet end is pale, faded towards white (darkened there it would read as louder).
+ */
+export const levelLoopOutside = (): string => (levelColorsAreLight() ? 'rgba(255, 255, 255, 0.55)' : LOOP_OUTSIDE_DARK);
+
 /**
  * The loop region over a row: what is outside it dimmed, the region tinted, a grip line and a corner mark at each
  * end. `loopStart`/`loopEnd` and the window shown (`zoomStart`..`zoomEnd`) are fractions of the timeline.
@@ -169,6 +196,7 @@ export function paintLoopRegion(
     loopEnd: number,
     zoomStart: number,
     zoomEnd: number,
+    outside = LOOP_OUTSIDE_DARK,
 ): void {
     if (loopStart >= loopEnd) { return; }
     const span = zoomEnd - zoomStart;
@@ -184,7 +212,7 @@ export function paintLoopRegion(
     ctx.setLineDash([]);
 
     // 区間外を暗く
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillStyle = outside;
     ctx.fillRect(0, 0, left, H);
     ctx.fillRect(right, 0, W - right, H);
 
@@ -218,5 +246,23 @@ export function paintLoopRegion(
     ctx.closePath();
     ctx.fill();
 
+    ctx.restore();
+}
+
+/**
+ * The frame over a spectrogram lane: the box where the loop and the band listened to cross, outlined in the theme's
+ * ink for a level picture on its halo (R5), so the frame reads as one thing a press can grab. `box`: its edges in the
+ * lane's own pixels (they may lie outside the lane, whose clip cuts them).
+ */
+export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number }): void {
+    if (!(box.right > box.left) || !(box.bottom > box.top)) return;
+    const { ink, halo } = levelInk();
+    ctx.save();
+    ctx.setLineDash([]);
+    for (const [colour, width] of [[halo, 3.5], [ink, 1.5]] as const) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        ctx.strokeRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+    }
     ctx.restore();
 }

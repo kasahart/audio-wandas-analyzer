@@ -41,8 +41,11 @@ const PREFIX = 'band-audio';
 
 export const bandText = (band: ListenBand): string => {
     const kHz = band.high >= 1000;
-    const of = (hz: number): string => (kHz ? (hz / 1000).toFixed(hz < 10000 ? 2 : 1).replace(/\.?0+$/, '') : String(Math.round(hz)));
-    return `${of(band.low)}–${of(band.high)} ${kHz ? 'kHz' : 'Hz'}`;
+    const of = (hz: number, more: number): string => (kHz ? (hz / 1000).toFixed((hz < 10000 ? 2 : 1) + more).replace(/\.?0+$/, '') : more ? hz.toFixed(more).replace(/\.?0+$/, '') : String(Math.round(hz)));
+    // A band a few hertz wide (the band of a narrow Δ peak): as many more decimals as tell its two ends apart.
+    let more = 0;
+    while (more < 3 && of(band.low, more) === of(band.high, more)) more += 1;
+    return `${of(band.low, more)}–${of(band.high, more)} ${kHz ? 'kHz' : 'Hz'}`;
 };
 
 export function createBandAudio(

@@ -230,16 +230,17 @@ export class CalibrationStore {
         const resetAll = Symbol('reset-all');
         const picked = await vscode.window.showQuickPick(
             [
-                {
-                    label: `$(discard) ${wording.calResetAllLabel}`,
-                    description: strings.calResetAllDescription,
-                    value: resetAll,
-                },
                 ...channels.map((channel) => ({
                     label: `$(settings-gear) ${channelName(channel.channelIndex, channel.label)}`,
                     description: describeChannelCalibration(strings, wording, current.channels[channel.channelIndex], channel.measurement),
                     value: channel.channelIndex,
                 })),
+                // Last: the first entry is the one a bare Enter takes, and this one drops the saved values.
+                {
+                    label: `$(discard) ${wording.calResetAllLabel}`,
+                    description: strings.calResetAllDescription,
+                    value: resetAll,
+                },
             ],
             {
                 placeHolder: fillTemplate(strings.calConfigurePlaceholder, { file: path.basename(filePath) }),

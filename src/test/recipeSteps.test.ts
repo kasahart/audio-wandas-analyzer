@@ -271,6 +271,20 @@ test("after a metric, a filter or an FFT is judged at the metric's series rate a
     assert.equal(recipeSteps(loud, 48000).find(step => step.id === loudness)!.sampleRate, 500);
 });
 
+test('a metric after a metric is refused: it would take sones or aspers for a sound (R8)', async () => {
+    const { catalogOperation } = await import('../shared/recipe/recipeCatalog');
+    const { recipe: loud, id: loudness } = withStep(entry, 'node-0', catalogOperation('wandas.audio.loudness_zwtv')!);
+    const series = recipeSteps(loud, 48000).find(step => step.id === loudness)!.series;
+    const metrics = ['loudness_zwtv', 'roughness_dw', 'roughness_dw_spec', 'sharpness_din', 'rms_trend', 'sound_level'];
+    const off = (after?: string) => metrics.map(name => addableOperations('ChannelFrame', undefined, undefined, undefined, after).find(item => item.operation.id === `wandas.audio.${name}`)?.off);
+    assert.deepEqual(off(series), metrics.map(() => 'metric'), 'Rule: ＋ offers what gives a meaningful result (docs/display-rules.md R8). Fix: measuresSound (recipeSteps.ts).');
+    assert.deepEqual(off(), metrics.map(() => undefined), 'a sound takes each');
+    // One in a Recipe file is marked, and so never drawn; with the loudness skipped it takes the sound.
+    const { recipe: both, id: sharp } = withStep(loud, loudness, catalogOperation('wandas.audio.sharpness_din')!);
+    assert.equal(recipeSteps(both, 48000).find(step => step.id === sharp)!.reason?.kind, 'metric');
+    assert.equal(recipeSteps(withBypass(both, loudness, true), 48000).find(step => step.id === sharp)!.reason, undefined);
+});
+
 test('a step moved by dragging keeps its parameters and the chain stays one chain', () => {
     const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
     const { recipe, id } = withStep(entry, 'node-1', catalogOperation('wandas.audio.a_weighting')!);

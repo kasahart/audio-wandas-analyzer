@@ -30,6 +30,8 @@ function pinLocale(browser) {
 }
 // The exports read back by the reader of what the Analyzer writes (RFC 4180): an English header has commas in it.
 const { csvRecords } = require(path.join(root, 'dist/shared/utils/csv.js'));
+// Views are switched through the UI tests' one helper (src/test/uiSmoke/viewSwitch.ts).
+const { showView } = require(path.join(root, 'dist/test/uiSmoke/viewSwitch.js'));
 const fixtureNames = ['short-stereo.wav', 'changing-stereo.wav'];
 const fixtures = fixtureNames.map(name => ({ name, bytes: fs.readFileSync(path.join(root, 'src/test/fixtures', name)) }));
 const toneRate = 16000, toneBytes = Buffer.alloc(44 + toneRate * 4);
@@ -249,7 +251,8 @@ const server = http.createServer((req,res) => {
     let browser;
     try {
         browser=pinLocale(await chromium.launch({headless:true,executablePath:process.env.AWA_CHROMIUM_EXECUTABLE||undefined,args:['--mute-audio']}));
-        const page=await browser.newPage();
+        // In the dark theme: the page follows the browser's (docs/design-spec.md, D06), and the loudest cell is found below by the dark palette, whose green rises with the level.
+        const page=await browser.newPage({colorScheme:'dark'});
         const errors=[]; page.on('pageerror',error=>errors.push(error.message));
         const origin=`http://127.0.0.1:${server.address().port}`;
         await page.goto(origin+'/analyzer/index.html');
@@ -407,21 +410,22 @@ const server = http.createServer((req,res) => {
             && window.__testInbound.some(message => message.type === 'track-answers-result'
                 && message.windowSize === 256 && message.hopSize === 64));
         assert.equal(await page.locator('#reanalyze-overlay').isVisible(), false);
-        await page.locator('[data-action="content-waveform"]').click();
+        await showView(page, 'tracks');
         await page.waitForTimeout(300);
         const box = await laneBox(page, await rowFigure(), 'wave');
         assert.ok(box);
+        // "Touch plays" off: the clicks below put the cursor and are checked against its answers, with nothing playing on under them.
+        await page.locator('#bottom-controls [data-action="touch-plays"]').click();
+        assert.equal(await page.locator('#bottom-controls [data-action="touch-plays"]').getAttribute('aria-pressed'), 'false');
         await page.evaluate(() => { window.__testInbound = []; });
         await page.mouse.click(box.x + box.width * .437, box.y + box.height * .5);
         await page.waitForFunction(() => window.__testInbound.some(message => message.type === 'cursor-answers-result' && Math.abs(message.cursorNorm - .437) < .01));
-        // Alt+drag sets the loop (a plain drag is the box zoom).
+        // A plain drag on a track sets the loop (Alt+drag is the box zoom there).
         await page.mouse.move(box.x + box.width * .21, box.y + box.height * .5);
-        await page.keyboard.down('Alt');
         await page.mouse.down();
         await page.mouse.move(box.x + box.width * .63, box.y + box.height * .5, { steps: 4 });
         await page.mouse.up();
-        await page.keyboard.up('Alt');
-        await page.locator('#tb-export-menu > summary').click();
+        await page.locator('#tb-more-menu > summary').click();
         const [download] = await Promise.all([
             page.waitForEvent('download', {timeout:15000}),
             page.locator('[data-action="export-wav"]').click(),

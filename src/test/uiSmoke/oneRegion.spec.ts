@@ -1,0 +1,189 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Page } from './canvasAudit';
+import { getStrings } from '../../shared/i18n/strings';
+import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { showView } from './viewSwitch';
+
+/**
+ * The app has one region (docs/display-rules.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
+ * frame's width in Tracks, the region chip in Compare, what plays and what is computed.
+ */
+const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/runtime/comparisonRuntime.ts';
+const STR = getStrings('en');
+let scanned: ScannedFile[] | undefined;
+test.beforeAll(() => { scanned = entry100Results(); });
+
+type Posted = { type: string; requestId?: string; filePaths?: string[]; region?: { start: number; end: number }; fileRegions?: unknown[] };
+const posted = (page: Page): Promise<Posted[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages);
+const recipeFile = (): { nodes: Array<{ operation: string; params: { entries: Array<[string, unknown]> } }> } => JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as never;
+const act = (page: Page, actions: unknown[]): Promise<void> => page.evaluate(list => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actions: list } })); }, actions);
+/** The frame placed on the tracks, 0–2 s in all. */
+const frame = (page: Page, start: number, end: number): Promise<void> => act(page, [{ action: 'set-loop-region', payload: { start: start / 2, end: end / 2 } }]);
+const bar = (page: Page) => page.locator('.track-stage-bar');
+const chip = (page: Page) => bar(page).locator('.step-chip', { hasText: STR.stepRegion });
+
+/** Two recordings of 2 s as tracks, the first compared, in Tracks. */
+async function twoTracks(page: Page, seconds: readonly [number, number] = [2, 2]): Promise<string[]> {
+    await openEntry(page, scanned!, { recipe: recipeFile(), docked: true });
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    const paths = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
+    await rows.nth(0).locator('[data-action="entry-row-track"]').click();
+    await rows.nth(2).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toEqual(paths);
+    await page.evaluate(({ paths, seconds }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, at) => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: seconds[at], channelCount: 1, sampleCount: 16000 * seconds[at],
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    })) } })), { paths, seconds });
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    const role = page.locator(`.track-header details.role-chip[data-file-path="${paths[0]}"]`);
+    await role.locator('summary').click();
+    await role.locator('[data-action="track-role-set"][data-slot="1"]').click();
+    await showView(page, 'tracks');
+    return paths;
+}
+/** The region on both screens, ending in Compare: the time shown, the chip, and what the last scan was asked over. */
+async function regionIs(page: Page, start: number | null, end = 0): Promise<void> {
+    const clock = (seconds: number): string => `0:0${seconds.toFixed(2)}`;
+    const shown = page.locator('#loop-time-display');
+    for (const view of ['tracks', 'compare'] as const) {
+        await showView(page, view);
+        if (start === null) await expect(shown, `${RULE} (${view})`).toBeHidden();
+        else await expect(shown, `${RULE} (${view})`).toHaveText(`${clock(start)} – ${clock(end)}`);
+        await expect(page.locator('#bottom-controls [data-mode="repeat"]'), `${RULE} (${view})`).toHaveAttribute('aria-pressed', String(start !== null));
+    }
+    await expect(page.locator('.track-stage'), RULE).toHaveAttribute('data-region', start === null ? 'all' : `${start.toFixed(2)}–${end.toFixed(2)}`);
+    await expect(chip(page), RULE).toHaveCount(start === null ? 0 : 1);
+    await expect.poll(async () => {
+        const region = (await posted(page)).filter(message => message.type === 'compare-scan').at(-1)?.region;
+        return region ? [Number(region.start.toFixed(6)), Number(region.end.toFixed(6))] : null;
+    }, RULE).toEqual(start === null ? null : [start, end]);
+}
+async function endInCompare(page: Page, end: string): Promise<void> {
+    await chip(page).hover();
+    await chip(page).locator('[data-action="step-settings"]').click();
+    await bar(page).locator('[data-step-region-param="end"]').fill(end);
+    await bar(page).locator('[data-step-region-param="end"]').press('Enter');
+}
+const tracksBar = (page: Page, mode: 'repeat' | 'through') => page.locator(`#bottom-controls [data-mode="${mode}"]`);
+
+test('a region made, changed or taken away in Tracks is so in Compare', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await regionIs(page, null);
+    await showView(page, 'tracks');
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    await showView(page, 'tracks');
+    await frame(page, 1, 1.5);
+    await regionIs(page, 1, 1.5);
+    // Taken away with the frame's own control, and brought back with Repeat.
+    await showView(page, 'tracks');
+    await page.locator('[data-action="loop-clear"]').first().dispatchEvent('click');
+    await regionIs(page, null);
+    await showView(page, 'tracks');
+    await tracksBar(page, 'repeat').click();
+    await regionIs(page, 1, 1.5);
+});
+
+test('a region made, changed or taken away in Compare is so in Tracks, and nothing sets it aside there', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await showView(page, 'compare');
+    await bar(page).locator('[data-action="step-add"]').click();
+    await bar(page).locator('.step-menu-item[data-op="wandas.frame.time_slice"]').click();
+    await bar(page).locator('[data-step-region-param="end"]').press('Enter');
+    await regionIs(page, 0.5, 1.5);
+    await endInCompare(page, '0.9');
+    await regionIs(page, 0.5, 0.9);
+    await expect(chip(page).locator('[data-action="step-bypass"]'), 'Rule: the region is on or off for the app, not for Compare alone. Fix: stepChips.ts').toHaveCount(0);
+    await chip(page).locator('[data-action="step-settings"]').click();
+    await bar(page).locator('[data-step-form] [data-action="step-region-clear"]').click();
+    await regionIs(page, null);
+    await regionIs(page, null);
+});
+
+test('↶ and ↷ in Compare put the region back for every screen, one set in Tracks too', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    await showView(page, 'tracks');
+    await frame(page, 1, 1.4);
+    await regionIs(page, 1, 1.4);
+    await bar(page).locator('[data-action="step-undo"]').click();
+    await regionIs(page, 0.5, 1);
+    await bar(page).locator('[data-action="step-redo"]').click();
+    await regionIs(page, 1, 1.4);
+});
+
+test('the region compared ends with the recording being compared, not with a shorter one in slot 1', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const paths = await twoTracks(page, [1, 2]);
+    const role = page.locator(`.track-header details.role-chip[data-file-path="${paths[1]}"]`);
+    await role.locator('summary').click();
+    await role.locator('[data-action="track-role-set"][data-slot="2"]').click();
+    await frame(page, 0.5, 1.5);
+    await showView(page, 'compare');
+    const stage = page.locator('.track-stage');
+    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules.md, 区間は一つ). Fix: regionReached in src/webview/runtime/comparisonRuntime.ts';
+    // (The one just given a role is the one compared.)
+    await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
+    await page.keyboard.press('1');
+    await expect(stage, why).toHaveAttribute('data-region', '0.50–1.00');
+    await page.keyboard.press('2');
+    await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
+});
+
+test('the region keeps its seconds when a track is moved in time', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await act(page, [{ action: 'set-track-offset', trackIndex: 1, payload: { offsetSeconds: 1 } }]);
+    await regionIs(page, 0.5, 1);
+});
+
+/** Opens a Recipe file from the step bar's recipe menu. */
+async function openFile(page: Page, name: string, recipe: unknown): Promise<void> {
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-action="step-open-recipe"]').click()]);
+    await chooser.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(recipe)) });
+}
+
+test('a Recipe opened with a range makes it the region on every screen, ↶ takes it back; one without leaves the region', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    const recipe = recipeFile();
+    await openFile(page, 'whole.recipe.json', recipe);
+    await expect(page.locator('body')).toContainText(STR.recipeOpened.replace('{name}', 'whole.recipe.json'));
+    await regionIs(page, 0.5, 1);
+    const slice = recipe.nodes.find(node => node.operation === 'wandas.frame.time_slice')!;
+    slice.params.entries = [['end', 1.6], ['start', 1.2]];
+    await openFile(page, 'cut.recipe.json', recipe);
+    await expect(page.locator('body')).toContainText('cut.recipe.json');
+    await regionIs(page, 1.2, 1.6);
+    await bar(page).locator('[data-action="step-undo"]').click();
+    await regionIs(page, 0.5, 1);
+    slice.params.entries = [['end', 6], ['start', 5]];
+    await openFile(page, 'late.recipe.json', recipe);
+    await expect(page.locator('body'), 'Rule: a Recipe whose range begins past the recordings\' end does not open and says where they end. Fix: openRecipe in src/webview/runtime/comparisonRuntime.ts').toContainText(STR.typedOutside.split('{end}')[0].trim());
+    await regionIs(page, 0.5, 1);
+});
+
+test('a Recipe with two regions does not open and says why: the chain and the region stay', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    const recipe = recipeFile() as unknown as { nodes: Array<{ id: string; operation: string; inputs: string[] }> };
+    const at = recipe.nodes.findIndex(node => node.operation === 'wandas.frame.time_slice'), slice = recipe.nodes[at];
+    for (const node of recipe.nodes) node.inputs = node.inputs.map(id => (id === slice.id ? 'node-9' : id));
+    recipe.nodes.splice(at + 1, 0, { ...slice, id: 'node-9', inputs: [slice.id] });
+    const chips = await bar(page).locator('.step-chip').allTextContents();
+    await openFile(page, 'two.recipe.json', recipe);
+    await expect(page.locator('body')).toContainText(STR.recipeOpenRegions.replace('{name}', 'two.recipe.json'));
+    expect(await bar(page).locator('.step-chip').allTextContents()).toEqual(chips);
+    await regionIs(page, 0.5, 1);
+});

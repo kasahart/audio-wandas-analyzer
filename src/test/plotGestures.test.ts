@@ -34,9 +34,14 @@ const SHARED: Record<string, string> = {
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'shell/rangePopover.ts': { sites: ['element:click', 'element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), its choice buttons (the tiles\' time fit, #962), Apply, Auto and close buttons' },
     'runtime/comparisonRuntime.ts': {
-        sites: ['btn:click', 'document.getElementById(\'spectrum-section-header\')?:click', 'document:dblclick', 'loopTimeDisplayEl:click', 'tracksWrapper:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel', 'document:pointerdown', 'document:keydown', 'selectionLayout:click', 'resizer:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'],
-        why: 'the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), the loop time copied, the waveform/spectrogram split (.track-split) and the side panel\'s edge dragged, the folder selection\'s buttons, and a press outside the Samples ▾ menu or Esc closing it',
+        sites: ['frameControlsBox:mousedown', 'btn:click', 'document.getElementById(\'spectrum-section-header\')?:click', 'document:dblclick', 'loopTimeDisplayEl:click', 'tracksWrapper:focusin', 'tracksWrapper:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel', 'document:pointerdown', 'document:keydown', 'selectionLayout:click', 'resizer:pointerdown', 'document:pointermove', 'document:pointerup', 'document:pointercancel'],
+        why: 'the handle beside the frame pressed (a button; the drag from there is the row\'s Figure\'s: grabFrame), the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), the loop time copied, a track pressed or focused being the recording chosen (its row is picked in the table; no gesture of a plot is taken), the waveform/spectrogram split (.track-split) and the side panel\'s edge dragged, the folder selection\'s buttons, and a press outside the Samples ▾ menu or Esc closing it',
     },
+    'runtime/arrangeTravel.ts': { sites: ['window:pointerdown', '*:wheel'], why: 'the recordings on their way between two arrangements: a press or the wheel ends the motion at once and goes on to what it was meant for, and a press on a button is remembered as what may have changed the arrangement (no plot: the layer takes no input)' },
+    'runtime/aheadPictures.ts': { sites: ['*:pointerdown', '*:pointerup', '*:wheel'], why: 'the small pictures drawn while the page is at rest: a press, a key or the wheel anywhere only puts that off; it acts on nothing and takes no event from a plot' },
+    'runtime/stageStack.ts': { sites: ['document:pointerdown', 'section:keydown'], why: 'the small menus of the row over the two spectrograms laid over one another (which recording to lay over, how to read it): a press outside one, or Esc in it, closes it (the picture itself is a Figure\'s)' },
+    'runtime/bottomControls.ts': { sites: ['element:click', 'document:pointerdown'], why: 'the bar of controls over the footer: a press on one of its buttons, and a press outside its Details menu closes the menu (no plot: it draws no data)' },
+    'runtime/arrangeSwitch.ts': { sites: ['element:mousedown', 'element:click', 'group:pointerdown', 'group:pointermove', 'group:pointerup', 'group:pointercancel'], why: 'the switch at the top: a press on a stop\'s name (it keeps the focus where it was, so Space plays), and the plate under the chosen one dragged sideways to a stop (no plot: it draws no data)' },
     'runtime/tilePanel.ts': { sites: ['screen:click', 'box:pointerdown', 'box:dblclick', 'largeBox?:dblclick', 'largeBox?:pointerdown'], why: 'the [Table | Tiles] switch, a double click on a tile\'s frequency axis (or the larger view\'s axes) opening the screen\'s range field (a tile\'s own knows only its own picture), a double click on a tile\'s picture opening the larger view, a press in the larger view giving the keys back to the tiles\' list, and a press on a tile picking it as the table picks a row and giving the tiles\' list the keyboard focus, whose keys are the table\'s for the picked tile (a tile\'s picture itself is a Figure\'s, with the Figure\'s own pointer gestures and no keys: FigureOptions.keys)' },
     'runtime/tileMaking.ts': { sites: ['box:click'], why: 'the tile view\'s line of making the rest: its Make the rest and Stop buttons (no plot)' },
     'runtime/trendPanel.ts': { sites: ['screen:click'], why: 'the trend view\'s chip, its Update and Stop buttons, its band switch and the rows of its list (the lanes themselves are a Figure\'s)' },
@@ -61,7 +66,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     },
     'runtime/trackLaneActions.ts': { sites: ['wrapper:click', 'wrapper.ownerDocument:pointerdown'], why: 'a lane\'s buttons and time offset menu; a press outside the menu closes it' },
     'runtime/trackReorderDrag.ts': { sites: ['wrap:dragstart', 'wrap:dragover', 'wrap:drop', 'wrap:dragend'], why: 'a lane\'s header dragged to reorder the tracks' },
-    'runtime/trackStageMode.ts': { sites: ['root:click', 'document:click'], why: 'the comparison\'s buttons (layout, Δ, play, the base group\'s scan and info) and a lane\'s event marks (▶, ×, ↺)' },
+    'runtime/trackStageMode.ts': { sites: ['document:pointerdown', 'root:click', 'document:click'], why: 'the comparison\'s buttons (layout, Δ, play, the base group\'s scan and info) and a lane\'s event marks (▶, ×, ↺); a press outside the open 「表示」 choices closes them' },
 };
 
 /**
@@ -72,7 +77,10 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
  */
 const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; offPlots?: string }> = {
     'shell/rangePopover.ts': { layers: ['popover'], why: 'Esc closes the axis range popover' },
-    'runtime/comparisonRuntime.ts': { layers: ['lanes'], why: 'Esc leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here', offPlots: 'zoomIn / zoomOut / resetZoom: the lanes\' time axis, and the toolbar\'s zoom buttons' },
+    'runtime/comparisonRuntime.ts': { layers: ['entry', 'lanes', 'step-bar', 'widget'], why: 'Esc closes the recordings\' list open over the figures, and leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here; the arrow keys and Delete on the focused handle beside the frame (a button, no plot) move the frame or take it away; Esc takes back a sound being made before it closes the table or the comparison', offPlots: 'zoomIn / zoomOut / resetZoom: the lanes\' time axis, and the toolbar\'s zoom buttons' },
+    'runtime/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
+    'runtime/arrangeTravel.ts': { layers: ['help'], why: 'sees every key first and takes none: a key ends a motion between two arrangements, and Enter or Esc may start one' },
+    'runtime/arrangeSwitch.ts': { layers: ['widget'], why: 'the switch at the top: [ and ] go to the neighbouring arrangement, and the arrow keys choose on a focused stop' },
     'runtime/entryRuntime.ts': { layers: ['entry'], why: 'the entry table\'s keys (Esc closes its innermost popover, form or list)' },
     'runtime/globalKeyboardEvents.ts': { layers: ['lanes'], why: 'the lanes\' cursor, playback and shortcut keys' },
     'runtime/helpOverlay.ts': { layers: ['help'], why: '? / F1 opens or closes the help; while open it keeps Tab and scrolls itself' },
@@ -82,7 +90,7 @@ const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; off
     'runtime/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },
     'runtime/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
     'runtime/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
-    'runtime/trackStageMode.ts': { layers: ['stage'], why: 'the comparison\'s keys: 1–3, B, D, Esc', offPlots: 'the comparison\'s shared window' },
+    'runtime/trackStageMode.ts': { layers: ['stage', 'step-bar'], why: 'the comparison\'s keys: 1–3, B, D, Esc; Esc closes the open 「表示」 choices first', offPlots: 'the comparison\'s shared window' },
 };
 
 const EVENT_NAMES = '(?:(?:mouse|pointer|touch|gesture)[a-z]+|drag[a-z]*|drop|wheel|click|dblclick|auxclick|contextmenu|key(?:down|up|press)|focus(?:in|out)?|blur)';

@@ -143,7 +143,7 @@ function channelsAfter(node: RecipeNode, channels: number | undefined, frame: st
  */
 export const APP_SET_PARAMS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'wandas.frame.get_channel': { validate_query_keys: 'goes with query, which the step bar does not use: it picks channels by index' },
-    'wandas.frame.time_slice': { reference: "the region chip's start and end are the file's own seconds" },
+    'wandas.frame.time_slice': { reference: "the region chip's start and end are seconds of the axis on screen; the scan cuts each file at its own" },
 };
 
 /** A parameter's field from wandas' description of it alone: its kind, and whether None is a value of it. */
@@ -280,7 +280,7 @@ export interface RecipeStep {
      * at one sampling rate only (`rate`: `limit`, the rate there in `text`); or a step before it cannot run
      * (`after`, that step's id in `text`), so nothing after it can either.
      */
-    reason?: { kind: 'below' | 'above' | 'pow2' | 'integer' | 'frame' | 'failed' | 'after' | 'channels' | 'pair' | 'rate'; limit: number; text?: string };
+    reason?: { kind: 'below' | 'above' | 'pow2' | 'integer' | 'frame' | 'failed' | 'after' | 'channels' | 'pair' | 'rate' | 'metric'; limit: number; text?: string };
 }
 
 export interface StepLimits {
@@ -309,6 +309,12 @@ export const FIXED_RATE: Readonly<Record<string, number>> = { 'wandas.spectral.n
 export const METRIC_RATE: Readonly<Record<string, number>> = {
     'wandas.audio.loudness_zwtv': 500, 'wandas.audio.sharpness_din': 500, 'wandas.audio.roughness_dw': 10,
 };
+
+/**
+ * Whether an operation measures a sound over time (loudness, roughness, sharpness, a level). After another metric it
+ * would run, taking that metric's values (sone, asper) for a sound: numbers that mean nothing, so it is refused there (R8).
+ */
+export const measuresSound = (operation: string): boolean => operationGroup(operation) === 'time' && !['wandas.audio.trigger', 'wandas.segments.average'].includes(operation);
 
 /**
  * The sampling rate after a step: a resampling step's target; a metric's series' rate (METRIC_RATE, or the input's
@@ -430,6 +436,7 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
         const invalid: Invalid = broken !== undefined ? { param: '', reason: { kind: 'after', limit: 0, text: broken } }
             // A bypassed step does not run, so the Frame before it is not its to take (a pair after a bypassed coherence).
             : output === undefined && !skipped.has(node.id) ? { param: '', reason: { kind: 'frame', limit: 0, text: frame } }
+            : metric !== undefined && frame === INPUT_FRAME && measuresSound(node.operation) && !skipped.has(node.id) ? { param: '', reason: { kind: 'metric', limit: 0 } }
             : failed !== undefined ? { param: '', reason: { kind: 'failed', limit: 0, text: failed } }
             : !skipped.has(node.id) && wrongRate(node.operation, rate) !== undefined ? { param: '', reason: { kind: 'rate', limit: wrongRate(node.operation, rate) ?? 0, text: String(rate) } }
             // One channel has nothing to be compared with: its only pair is itself (a channel difference is all zeros). A bypassed step does not run,
@@ -501,11 +508,12 @@ export interface AddableOperation {
     operation: CatalogOperation;
     name: string;
     /**
-     * Set when it cannot be added here: it does not take this Frame, it fails on it whatever the file
+     * Set when it cannot be added here: it does not take this Frame, it measures a sound where the chain has a
+     * metric's values already (`metric`), it fails on it whatever the file
      * (`refuses`, with wandas' reason in `why`), it runs at another sampling rate only (`rate`, the rate it
      * needs in `why`), or it needs a value the app cannot set.
      */
-    off?: 'frame' | 'refuses' | 'unavailable' | 'required' | 'channels' | 'rate';
+    off?: 'frame' | 'metric' | 'refuses' | 'unavailable' | 'required' | 'channels' | 'rate';
     why?: string;
     /** Whether the step bar can set its parameters (STEP_PARAMS), or it has none; without, it runs with wandas' defaults. */
     settable: boolean;
@@ -534,7 +542,7 @@ export function addableOperations(frame: string, lacks?: ReadonlySet<string>, ch
         // A package the operation needs that the runtime reports it cannot import (the Web version's).
         const lacking = (operation.needs ?? []).filter(name => lacks?.has(name));
         const required = wrongRate(operation.id, sampleRate);
-        const off: AddableOperation['off'] = outputOf(operation, frame) === undefined ? 'frame' : refused !== undefined ? 'refuses'
+        const off: AddableOperation['off'] = outputOf(operation, frame) === undefined ? 'frame' : series !== undefined && measuresSound(operation.id) ? 'metric' : refused !== undefined ? 'refuses'
             // One channel: a step that needs two is greyed, except a cross-channel one that can go against the base slot's recording.
             : lacking.length ? 'unavailable' : required !== undefined ? 'rate' : NEEDS_TWO_CHANNELS.has(operation.id) && !SLOT_REFERABLE.has(operation.id) && channels !== undefined && channels < 2 ? 'channels' : needs.length ? 'required' : undefined;
         const why = refused ?? (lacking.length ? lacking.join(', ') : required !== undefined ? String(required) : undefined);

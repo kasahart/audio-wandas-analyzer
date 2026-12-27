@@ -103,9 +103,9 @@ async function domClick(page: Page, selector: string): Promise<void> {
     });
 }
 
-/** Opens one of the toolbar's menus: 'tb-export-menu' (every export) or 'tb-more-menu' (the other zoom tools). */
-async function openToolbarMenu(page: Page, id: 'tb-export-menu' | 'tb-more-menu'): Promise<void> {
-    const menu = page.locator(`#toolbar #${id}`);
+/** Opens the toolbar's one menu ("…": the zoom to the frame, every export, the conditions the row has no room for). */
+async function openToolbarMenu(page: Page): Promise<void> {
+    const menu = page.locator('#toolbar #tb-more-menu');
     await menu.locator('summary').evaluate((element) => {
         (element as HTMLElement).click();
     });
@@ -114,12 +114,12 @@ async function openToolbarMenu(page: Page, id: 'tb-export-menu' | 'tb-more-menu'
 
 test('a toolbar menu opens whole inside a window its button stands at the right edge of', async ({ page }) => {
     await loadResultsUi(page);
-    const button = page.locator('#tb-export-menu > summary');
+    const button = page.locator('#tb-more-menu > summary');
     // The window ends just past the button: opened rightwards, the items would run out of it.
     const box = (await button.boundingBox())!;
     await page.setViewportSize({ width: Math.ceil(box.x + box.width + 30), height: 700 });
-    await openToolbarMenu(page, 'tb-export-menu');
-    const { left, right, width } = await page.locator('#tb-export-menu .tb-menu-popover').evaluate(element => {
+    await openToolbarMenu(page);
+    const { left, right, width } = await page.locator('#tb-more-menu .tb-menu-popover').evaluate(element => {
         const { left, right } = element.getBoundingClientRect();
         return { left, right, width: document.documentElement.clientWidth };
     });
@@ -136,8 +136,8 @@ test('results-toolbar buttons either change UI state or emit a VS Code side effe
     await toolbar.locator('[data-action="zoom-out"]').click({ force: true });
     await toolbar.locator('[data-action="zoom-reset"]').click({ force: true });
 
-    // Zoom to the selection and follow sit in the ⋯ menu; there is no box zoom mode: a drag on a lane zooms into its box.
-    await openToolbarMenu(page, 'tb-more-menu');
+    // Zoom to the frame sits in the "…" menu; there is no box zoom mode: a drag on a lane zooms into its box.
+    await openToolbarMenu(page);
     await expect(toolbar.locator('[data-action="wave-mode-rect-zoom"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -166,10 +166,10 @@ test('results-toolbar buttons either change UI state or emit a VS Code side effe
 
     await expect(toolbar.locator('[data-action="zoom-to-selection"]')).toBeDisabled();
 
-    // Two menus: the other zoom tools (⋯) and Export, which also saves the cursor spectrum's analysis as a Recipe
+    // One menu ("…"), whose Export also saves the cursor spectrum's analysis as a Recipe
     // (a Recipe file is opened from the step bar's recipe menu, #1050).
-    await expect(page.locator('#toolbar details.tb-menu')).toHaveCount(2);
-    await openToolbarMenu(page, 'tb-export-menu');
+    await expect(page.locator('#toolbar details.tb-menu')).toHaveCount(1);
+    await openToolbarMenu(page);
     await expect(page.locator('#toolbar [data-action="open-recipe"]')).toHaveCount(0);
     await domClick(page, '#toolbar [data-action="save-recipe"]');
     await domClick(page, '#toolbar [data-action="export-png"]');
@@ -185,7 +185,7 @@ test('results-toolbar buttons either change UI state or emit a VS Code side effe
     ]));
 });
 
-test('a drag on a row\'s waveform shows a rubber band and zooms time plus amplitude, as on every plot (R13)', async ({ page }) => {
+test('an Alt+drag on a row\'s waveform shows a rubber band and zooms time plus amplitude, as a drag does on every other plot (R13)', async ({ page }) => {
     await loadResultsUi(page);
     const toolbar = page.locator('#toolbar');
     await drawnRow(page);
@@ -193,6 +193,7 @@ test('a drag on a row\'s waveform shows a rubber band and zooms time plus amplit
     const end = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.75, 0.2);
 
     await page.mouse.move(start.x, start.y);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 4 });
     // The rubber band is the Figure's own box.
@@ -200,6 +201,7 @@ test('a drag on a row\'s waveform shows a rubber band and zooms time plus amplit
     await expect(toolbar.locator('[data-action="zoom-to-selection"]')).toBeDisabled();
 
     await page.mouse.up();
+    await page.keyboard.up('Alt');
     await settled(page);
     expect((await seenFigure(page, rowFigure(0))).box).toBeNull();
     const zoomed = await getUiSmokeState(page);
@@ -209,16 +211,18 @@ test('a drag on a row\'s waveform shows a rubber band and zooms time plus amplit
     expect(zoomed.amplitudeZoomMaxNorm).toBeLessThan(1);
 });
 
-test('a drag on a row\'s spectrogram zooms into its time and frequencies; a double-click shows the whole again (R13)', async ({ page }) => {
+test('an Alt+drag on a row\'s spectrogram zooms into its time and frequencies; a double-click shows the whole again (R13)', async ({ page }) => {
     await loadResultsUi(page);
     await drawnRow(page);
     const start = await pointOnLane(page, rowFigure(0), ROW_SPECTROGRAM, 0.25, 0.8);
     const end = await pointOnLane(page, rowFigure(0), ROW_SPECTROGRAM, 0.75, 0.4);
     await page.mouse.move(start.x, start.y);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 4 });
     expect((await seenFigure(page, rowFigure(0))).box).not.toBeNull();
     await page.mouse.up();
+    await page.keyboard.up('Alt');
     await settled(page);
     const zoomed = await getUiSmokeState(page);
     expect(zoomed.zoomStart).toBeGreaterThan(0.2);
@@ -244,9 +248,11 @@ test('a spectrogram box zoom shows the same frequencies in Hz on rows of differe
     const start = await pointOnLane(page, rowFigure(0), ROW_SPECTROGRAM, 0.25, 0.1);
     const end = await pointOnLane(page, rowFigure(0), ROW_SPECTROGRAM, 0.75, 0.4);
     await page.mouse.move(start.x, start.y);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 4 });
     await page.mouse.up();
+    await page.keyboard.up('Alt');
     await expect.poll(async () => (await shownHz(0))[1]).toBeLessThan(tops[0] * 0.5);
     const [low0, high0] = await shownHz(0);
     await expect.poll(async () => Math.abs((await shownHz(1))[1] - high0)).toBeLessThan(tops[0] * 0.002);
@@ -262,18 +268,16 @@ test('a spectrogram box zoom shows the same frequencies in Hz on rows of differe
     await expect.poll(async () => (await shownHz(0)).map(Math.round)).toEqual(typed);
 });
 
-test('Alt+drag on a row sets the loop region; a plain drag does not', async ({ page }) => {
+test('a drag on a row sets the loop region and zooms nothing', async ({ page }) => {
     await loadResultsUi(page);
     const toolbar = page.locator('#toolbar');
     await drawnRow(page);
     const start = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.3);
     const end = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.6);
-    await page.keyboard.down('Alt');
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 4 });
     await page.mouse.up();
-    await page.keyboard.up('Alt');
     await expect(toolbar.locator('[data-action="zoom-to-selection"]')).toBeEnabled();
     const looped = await getUiSmokeState(page);
     expect(looped.rectZoomSelection ?? null).toBeNull();
@@ -284,7 +288,7 @@ test('export-wav without a loop posts a visible info message', async ({ page }) 
     await loadResultsUi(page);
     await clearPostedMessages(page);
 
-    await openToolbarMenu(page, 'tb-export-menu');
+    await openToolbarMenu(page);
     await page.locator('#toolbar [data-action="export-wav"]').click({ force: true });
 
     const messages = await getPostedMessages(page);
@@ -300,7 +304,7 @@ test('export-png / export-csv ボタンが #a11y-announce を更新する', asyn
     await loadResultsUi(page);
     const toolbar = page.locator('#toolbar');
 
-    await openToolbarMenu(page, 'tb-export-menu');
+    await openToolbarMenu(page);
 
     // export-png: クリック後に announce が更新される
     await page.evaluate(() => {
@@ -316,7 +320,7 @@ test('export-png / export-csv ボタンが #a11y-announce を更新する', asyn
         if (el) { el.textContent = ''; }
     });
     // A used item closes its menu: open it again for the next one.
-    await openToolbarMenu(page, 'tb-export-menu');
+    await openToolbarMenu(page);
     await toolbar.locator('[data-action="export-csv"]').click({ force: true });
     await expect(page.locator('#a11y-announce')).not.toBeEmpty();
 });

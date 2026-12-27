@@ -21,6 +21,8 @@ export interface LegendItem {
     path?: string;
     active?: boolean;
     held?: boolean;
+    /** Its time offset, where it has one, after its name. */
+    offset?: { text: string; hint: string };
     /** The file's memo: ✎, with the memo as its hint. */
     memo?: string;
     /** The file's role chip (roleChip.ts), before its line. */
@@ -38,8 +40,9 @@ export function legendHtml(items: readonly LegendItem[], strings: Pick<UiStrings
         const mark = `<svg width="18" height="10" aria-hidden="true"><line x1="0" y1="5" x2="18" y2="5" stroke="${item.color}" stroke-width="${item.active ? 3 : 2}"/></svg>`;
         const play = item.path ? `<button type="button" class="compare-play" data-action="compare-play" data-path="${escapeHtml(item.path)}" aria-label="${escapeHtml(strings.comparePlay + ': ' + item.label)}" aria-pressed="${item.playing ? 'true' : 'false'}">${item.playing ? '■' : '▶'}</button>` : '';
         const value = item.value ? ` <span class="compare-value">${escapeHtml(item.value)}</span>` : '';
+        const offset = item.offset ? ` <span class="compare-offset" title="${escapeHtml(item.offset.hint)}" data-hint="${escapeHtml(item.offset.hint)}">${escapeHtml(item.offset.text)}</span>` : '';
         const memo = item.memo ? ` <span class="compare-memo" data-memo title="${escapeHtml(item.memo)}" data-hint="${escapeHtml(item.memo)}">✎</span>` : '';
-        return `<span class="compare-legend-item${item.active ? ' is-active' : ''}${item.held ? ' is-held' : ''}">${item.chipHtml ?? ''}${mark}<span class="compare-legend-label"${item.hint ? ` title="${escapeHtml(item.hint)}" data-hint="${escapeHtml(item.hint)}"` : ''}>${escapeHtml(item.label)}</span>${value}${memo}${play}${item.trailingHtml ?? ''}</span>`;
+        return `<span class="compare-legend-item${item.active ? ' is-active' : ''}${item.held ? ' is-held' : ''}">${item.chipHtml ?? ''}${mark}<span class="compare-legend-label"${item.hint ? ` title="${escapeHtml(item.hint)}" data-hint="${escapeHtml(item.hint)}"` : ''}>${escapeHtml(item.label)}</span>${offset}${value}${memo}${play}${item.trailingHtml ?? ''}</span>`;
     }).join('');
 }
 

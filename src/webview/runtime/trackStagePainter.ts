@@ -68,7 +68,7 @@ export function paintBaseGate(dom: StageDom, strings: Pick<UiStrings, 'entryMinu
 }
 
 /** How a recording is named in the legend and the readout. */
-type Named = (path: string, slot: number | undefined) => Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml'>;
+type Named = (path: string, slot: number | undefined) => Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml' | 'offset'>;
 
 /**
  * The notes in the row over the plots (its numbers are the pointer's readout, R7; a Δ's headline is the Figure's own):
@@ -79,7 +79,7 @@ export function stageModeHeadline(frame: { strings: Pick<UiStrings, 'stageVsBase
     const { strings, waiting, referencePath, comparePath } = frame;
     // While computing, the plots say so (with the files in): the headline waits for the levels.
     let text = waiting ? ''
-        : referencePath ? strings.stageVsBase.replace('{file}', frame.named(referencePath, 0).label)
+        : referencePath ? strings.stageVsBase.replace('{file}', () => { const base = frame.named(referencePath, 0); return base.offset ? `${base.label} (${base.offset.text})` : base.label; })
         // No compare role yet: the lines are there, but nothing to measure against a base; the legend's chips set one.
         : comparePath ? '' : strings.stageChooseRoles;
     // The steps bypassed are named: what is drawn is the chain without them.
@@ -104,6 +104,8 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
     recordingTitle?: string;
     /** What the ▾ says (the median, or each waveform as is); the median without it. */
     aggregate?: string;
+    /** How many of a group's recordings stand at a time offset. */
+    offset?: LegendItem['offset'];
     gated: boolean;
     count: number;
     held: boolean;
@@ -114,7 +116,7 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
     return [
         // A base group not analysed is not drawn, as its entry says. (Measured against the base slot's recording, the base has no line.)
         ...(comparePath && !referencePath && !base.group && base.recording ? [{ color: ROLE_COLORS[0], ...frame.named(base.recording, 0), ...(base.recordingTitle ? { label: base.recordingTitle } : {}), ...base.playable(base.recording) }] : []),
-        ...(comparePath && !referencePath && !(!base.group && base.recording) ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''),
+        ...(comparePath && !referencePath && !(!base.group && base.recording) ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''), ...(base.offset ? { offset: base.offset } : {}),
             ...(base.group ? { trailingHtml: `<button type="button" class="tb-link stage-base-more" data-action="stage-base-info" aria-label="${escapeHtml(base.aggregate ?? strings.stageBaseAggregate)}">▾</button>` } : {}) }] : []),
         ...(comparePath ? [{ color: roleColor(comparePath, ROLE_COLORS[1]), ...frame.named(comparePath, frame.role(comparePath)), active: true, held: base.held, ...base.playable(comparePath) }] : []),
         ...others.map(track => ({ color: roleColor(track.key, track.color), ...frame.named(track.key, frame.role(track.key)), ...base.playable(track.key) })),
@@ -138,7 +140,21 @@ export function writeStageLegend(legend: HTMLElement, html: string, written: str
     return html;
 }
 
-/** What the comparison says with no figure to show: a trigger that found no event says so (and what to do), else that the step is not drawn. */
-export function emptyStageText(strings: Pick<UiStrings, 'stepNotDrawable' | 'stageNoEvents'>, picture: StageView | null | undefined): string {
-    return picture?.events ? strings.stageNoEvents : strings.stepNotDrawable.replace('{frame}', picture?.frame ?? '');
+/** What a plot says while its picture is waited for: how many recordings are still analysed, and that what is drawn meanwhile is of the conditions before. */
+export function waitingText(strings: Pick<UiStrings, 'figureAnalysing' | 'figureDrawing' | 'figureBefore'>, before: boolean, left: number, of: number): string {
+    const doing = left > 0 ? strings.figureAnalysing.replace('{n}', String(of)).replace('{left}', String(left)) : strings.figureDrawing;
+    return before ? strings.figureBefore.replace('{doing}', doing) : doing;
+}
+/** What the comparison says when no recording could be computed: why, in the app's words where it has them (ScanResult.misfit), else the host's reason. */
+export function nothingComputedText(strings: Pick<UiStrings, 'stageNothingComputed' | 'stageNothingComputedWhy' | 'stageRegionEnd' | 'stageTooShort' | 'stageRegionOutside' | 'stageNoOverlap' | 'stepCannotShow' | 'stageOrder'>, why: string | undefined): string {
+    if (why === 'order') return strings.stepCannotShow.replace('{why}', () => strings.stageOrder);
+    const said = why === 'region-end' ? strings.stageRegionEnd : why === 'too-short' ? strings.stageTooShort
+        : why === 'region-outside' ? strings.stageRegionOutside : why === 'no-overlap' ? strings.stageNoOverlap : why;
+    return said ? strings.stageNothingComputedWhy.replace('{why}', () => said) : strings.stageNothingComputed;
+}
+
+/** What the comparison says with no figure to show: with no recording to compare, how to choose one; a trigger that found no event says so (and what to do); else that the step is not drawn. */
+export function emptyStageText(strings: Pick<UiStrings, 'stepNotDrawable' | 'stageNoEvents' | 'stepOpenCompare'>, picture: StageView | null | undefined): string {
+    if (!picture) return strings.stepOpenCompare;
+    return picture.events ? strings.stageNoEvents : strings.stepNotDrawable.replace('{frame}', picture.frame);
 }

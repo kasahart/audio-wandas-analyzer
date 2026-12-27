@@ -4,9 +4,9 @@
  * button makes them, and while it runs the line counts and a Stop ends it (the pictures made are kept).
  *
  * Nothing is made without the button (the tiles on screen are made as they are shown). The count is asked again when
- * the tiles open, when other recordings are listed or shown, and when a making ends; a making stops when the tiles
- * close, another folder is opened or what the pictures are made from changes (its pictures would be of the old
- * settings).
+ * the tiles open, when other recordings are listed or shown, when the pictures of the tiles on screen have come (they
+ * are kept too), and when a making ends; a making stops when the tiles close, another folder is opened or what the
+ * pictures are made from changes (its pictures would be of the old settings).
  */
 import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
 import type { TileBuildStatus, TilePlanResult } from '../../shared/protocol/generated/backendProtocolSchema';
@@ -37,6 +37,8 @@ export interface TileMaking {
     close(): void;
     /** The tiles may be others (the table drawn again): counted again where they are. */
     tilesChanged(): void;
+    /** The pictures the screen asked for have come: counted again, unless every tile had its picture at the last count. */
+    picturesCame(): void;
     /** What the pictures are made from changed, or another folder is open: a making stops, and the count is asked again. */
     settingsChanged(): void;
     receive(message: TileBuildResultMessage): void;
@@ -67,7 +69,8 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
     const stop = part<HTMLButtonElement>('[data-action="entry-tiles-make-stop"]');
 
     let open = false;
-    let todo = 0;
+    /** How many the last count left to make: 0, every tile has its picture; null, not counted (or no more true). */
+    let todo: number | null = null;
     /** A making this view started runs (or is being started). */
     let making = false;
     /** Opened and asking whether a making of this panel runs: one that does is this page's to stop meanwhile. */
@@ -88,13 +91,13 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
 
     const say = (text: string): void => { if (state.textContent !== text) state.textContent = text; };
     const buttons = (): void => {
-        make.hidden = making || todo === 0;
+        make.hidden = making || !todo;
         stop.hidden = !making;
     };
     /** A count that failed offers nothing to make; a start that failed keeps what was counted, to be pressed again. */
     const fail = (error: unknown, keepCount = false): void => {
         making = false;
-        if (!keepCount) todo = 0;
+        if (!keepCount) todo = null;
         say(error instanceof Error ? error.message : String(error));
         buttons();
     };
@@ -109,6 +112,8 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
         // While the opening status is asked, the count waits for it (it counts the tiles of that moment then).
         if (!open || making || resuming) return;
         const mine = ++round;
+        // Pictures that come while this count is on its way may not be in it.
+        if (todo === 0) todo = null;
         counted = signature();
         void ask('plan').then(plan => {
             if (mine !== round || !open || making) return;
@@ -140,7 +145,7 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
             return;
         }
         making = false;
-        todo = 0;
+        todo = null;
         buttons();
         const said = build.failure ? build.failure
             : build.stopped ? fillTemplate(strings.tilesMakeStopped, { done: build.done, total: build.total })
@@ -162,7 +167,7 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
         if (!making && !resuming) return;
         making = false;
         resuming = false;
-        todo = 0;
+        todo = null;
         buttons();
         round += 1;
         void ask('stop').catch(() => undefined);
@@ -184,14 +189,14 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
     /** The host knows no making of this view's any more (the panel was opened again): count afresh. */
     const ended = (): void => {
         making = false;
-        todo = 0;
+        todo = null;
         buttons();
         count();
     };
 
     const onClick = (event: Event): void => {
         const action = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]')?.getAttribute('data-action');
-        if (action === 'entry-tiles-make' && open && !making && todo > 0) {
+        if (action === 'entry-tiles-make' && open && !making && todo) {
             making = true;
             const mine = ++round;
             buttons();
@@ -213,7 +218,7 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
             if (open) return;
             open = true;
             box.hidden = false;
-            todo = 0;
+            todo = null;
             say('');
             buttons();
             resume();
@@ -228,6 +233,9 @@ export function createTileMaking(deps: TileMakingDeps): TileMaking {
         },
         tilesChanged() {
             if (open && !making && signature() !== counted) countSoon();
+        },
+        picturesCame() {
+            if (open && !making && todo !== 0) countSoon();
         },
         settingsChanged() {
             stopMaking();
