@@ -132,7 +132,7 @@ test('every region shown on screen or in a report is written by secondsSpanText 
     const fixedSpan = /toFixed\(\d\)\}\s*–\s*\$\{[^}]*toFixed\(\d\)/u;
     const found = files(webview).filter(file => fixedSpan.test(readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, '')));
     // compareBasics.regionLabel is a key (the comparison's region as its root's data-region says it), never shown as a span.
-    assert.deepEqual(found.map(file => path.relative(webview, file)), [path.join('runtime', 'compareBasics.ts')]);
+    assert.deepEqual(found.map(file => path.relative(webview, file)), [path.join('runtime', 'compare', 'compareBasics.ts')]);
     assert.equal(secondsSpanText(0.5, 0.503), '0.5000–0.5030 s', 'a short region to a tenth of its length');
 });
 

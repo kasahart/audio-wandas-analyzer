@@ -173,7 +173,7 @@ test('定義.json says what the comparison leaves out at a recording\'s ends, wh
 });
 
 test('the module that writes a report makes no number: it reaches no answer, no figure and no canvas', () => {
-    const source = readFileSync(path.join(repoRoot, 'src', 'webview', 'runtime', 'compareReport.ts'), 'utf8');
+    const source = readFileSync(path.join(repoRoot, 'src', 'webview', 'runtime', 'compare', 'compareReport.ts'), 'utf8');
     const imported = [...source.matchAll(/from '([^']+)'/g)].map(match => path.basename(match[1]));
     assert.deepEqual(imported.filter(name => /answer|figure|stage|scan|pane|levels|canvas/i.test(name) && name !== 'entryScan'), []);
     assert.doesNotMatch(source, /leqDb|thirdOct|spectrumDb|toDataURL|getContext|Math\.|parseFloat|Number\(/);
