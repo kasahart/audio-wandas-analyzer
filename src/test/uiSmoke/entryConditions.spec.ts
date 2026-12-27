@@ -272,6 +272,12 @@ test('the recordings come first: the distribution is beside a wide table alone u
     await showView(page, 'tracks');
     await expect(page.locator('[data-entry-tiles]'), rule).toBeHidden();
     await expect(page.locator('#entry-dock tr.entry-row').first(), rule).toBeVisible();
+    // Back by the list's own bar (a double click makes it fill the window), and by the row at the top.
+    await page.locator('#entry-screen .entry-bar').dispatchEvent('dblclick');
+    await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
+    await expect(page.locator('[data-entry-tiles]'), rule).toBeVisible();
+    await showView(page, 'tracks');
+    await expect(page.locator('[data-entry-tiles]'), rule).toBeHidden();
     await goTo(page, 'tiles');
     await expect(page.locator('[data-entry-tiles]')).toBeVisible();
 });

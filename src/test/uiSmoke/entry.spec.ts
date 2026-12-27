@@ -172,6 +172,13 @@ test('the files\' headers split rows by channel; the reading can be stopped', as
     await openEntry(page, scanned!, { language: 'ja', headers: null });
     // The headers are being read: said with a count, and it can be stopped.
     await expect(page.locator('[data-entry-probing]')).toHaveText(STR.dsProbing.replace('{done}', '0').replace('{n}', '100'));
+    // The last row can be scrolled out from under what says so.
+    const clear = await page.locator('.entry-table-wrap').evaluate(wrap => {
+        wrap.scrollTop = wrap.scrollHeight;
+        const rows = wrap.querySelectorAll('tr.entry-row');
+        return document.querySelector('.entry-probe')!.getBoundingClientRect().top - rows[rows.length - 1].getBoundingClientRect().bottom;
+    });
+    expect(clear, 'Rule: nothing covers the last row for good (docs/display-rules.md R10). Fix: comparisonDocument.ts .entry-probe').toBeGreaterThanOrEqual(0);
     await page.locator('[data-action="entry-probe-cancel"]').click();
     expect((await posted(page)).filter(message => message.type === 'entry-probe-cancel').length).toBe(1);
     await expect(page.locator('[data-entry-probing]')).toHaveCount(0);

@@ -1214,6 +1214,19 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         stretch();
     };
 
+    /**
+     * The recording playing is no longer among the rows (excluded, filtered out): its sound stops. Still there under
+     * another row (its first listed channel changed), it plays on, as that one. (A slot played by its button plays on
+     * while the slot still holds its recording, by whichever row of it.)
+     */
+    const soundKept = (): void => {
+        if (playingKey === null || tiles.some(row => row.key === playingKey) || (alone && slotRows.some(row => row?.key === playingKey))) return;
+        const now = (alone ? slotRows.find((row): row is TileRow => row?.filePath === playingFile) : undefined) ?? tiles.find(row => row.filePath === playingFile);
+        if (!now) { stopSound(); return; }
+        if (awaiting === playingKey) awaiting = now.key;
+        playingKey = now.key;
+    };
+
     const read = (): void => {
         const now = deps.rows();
         sharedScale.listChanged();
@@ -1221,18 +1234,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         slotRows = now.slots ?? [];
         // No tile left (all filtered out or excluded): the range field has nothing to act on.
         if (!tiles.length) popover.close();
-        // The recording playing is no longer among the tiles (excluded, filtered out): its sound stops. Still there
-        // under another row (its first listed channel changed), it plays on, as that tile.
-        // (A slot played by its button plays on while its row is still in that slot.)
-        if (playingKey !== null && !tiles.some(row => row.key === playingKey) && !(alone && slotRows.some(row => row?.key === playingKey))) {
-            // (A slot's sound goes on where the slot still holds its recording, by another row of it.)
-            const now = (alone ? slotRows.find((row): row is TileRow => row?.filePath === playingFile) : undefined) ?? tiles.find(row => row.filePath === playingFile);
-            if (!now) stopSound();
-            else {
-                if (awaiting === playingKey) awaiting = now.key;
-                playingKey = now.key;
-            }
-        }
+        soundKept();
         grouping = now.grouping;
         const moved = now.picked !== picked;
         picked = now.picked;
@@ -1697,7 +1699,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             for (const part of largeParts.values()) part.figure?.marks();
         },
         rowsChanged() {
-            if (open) { read(); mark(); } else sharedScale.listChanged();
+            if (open) { read(); mark(); }
+            else {
+                sharedScale.listChanged();
+                // A tile left sounding (left()) is held to the same list from the names beside the tracks.
+                if (playingKey !== null && alone && !beside) { const now = deps.rows(); tiles = now.tiles; slotRows = now.slots ?? []; soundKept(); }
+            }
             making?.tilesChanged();
         },
         refresh() {

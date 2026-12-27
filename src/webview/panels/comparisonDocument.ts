@@ -663,6 +663,8 @@ export function renderComparisonStyles(): string {
         .entry-probe { position: absolute; left: 8px; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
         .entry-probe:empty { display: none; }
         .entry-main:has(.entry-undo:not([hidden])) ~ .entry-probe { bottom: 48px; }
+        /* The last rows can be scrolled out from under it. */
+        .entry-main:has(~ .entry-probe:not(:empty)) :is(.entry-table-wrap, .entry-tiles) { padding-bottom: 48px; }
         /* In the row the filters are the row's own items (each chip wraps as one); in the menu they are a block. */
         .entry-cond-items > .entry-chips { display: contents; }
         .entry-chips:empty { display: none; }
@@ -713,7 +715,7 @@ export function renderComparisonStyles(): string {
         .step-field input::placeholder { color: var(--muted); }
         /* A value other than wandas' default: its name in bold (colour is the recordings' roles). */
         .step-field.is-changed { font-weight: 600; }
-        .step-field-name { font: 11px var(--font-mono); color: var(--muted); }
+        .step-field-name { font: 12px var(--font-mono); color: var(--muted); }
         .step-more { display: grid; gap: 6px; }
         .step-more > summary { cursor: pointer; color: var(--muted); max-width: 340px; }
         /* A refused key or a new card lights up once. */
