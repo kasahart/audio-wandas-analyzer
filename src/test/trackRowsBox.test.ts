@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import type { ComparisonTrackState, TrackRuntimeState } from '../webview/runtime/common/types';
+import type { ComparisonTrackState } from '../webview/runtime/common/types';
 import { createTrackRowsBox } from '../webview/runtime/tracks/trackRowsBox';
 import { TrackStore } from '../webview/runtime/tracks/trackStore';
 

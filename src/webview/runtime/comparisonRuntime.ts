@@ -17,6 +17,8 @@ import { createListenedFrame } from './tracks/listenedFrame';
 import { watchTheme } from './common/themeWatch';
 import { createPageLayout } from './common/pageLayout';
 import { createSampleNote } from './common/sampleNote';
+import { createLinkedScales } from './tracks/linkedScales';
+import { createRowsWindow } from './tracks/rowsWindow';
 import { createTrackRowsBox } from './tracks/trackRowsBox';
 import { attachPanelEdges } from './common/panelEdges';
 import { attachClosingKeys, attachTrackKeys } from './tracks/pageKeys';
@@ -37,7 +39,7 @@ import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
 import { createTracksFigureScreen, type SettingsRange, type TracksFigureDeps, type TracksFigureScreen } from '../screens/tracksFigure';
 import { spectrogramWindowServes, spectrogramZoomWindow, type SpectrogramWindow, type SpectrogramZoomSource } from '../spectrum/spectrogramZoom';
-import { audioById, buttonById, buttonMatching, canvasById, eventTarget, requiredElementById } from './common/domAdapter';
+import { audioById, buttonById, buttonMatching, eventTarget, requiredElementById } from './common/domAdapter';
 import { HostMessenger } from './common/hostMessaging';
 import {
     createTrackTimeMapping,
@@ -53,20 +55,18 @@ import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
 import { createHeightResize, type HeightKind } from './common/heightResize';
 import { LayoutSettings } from './common/layoutSettings';
-import { installRangePopover, linearAxis, openAxisPart } from '../shell/rangePopover';
+import { installRangePopover } from '../shell/rangePopover';
 import { rangePopoverStrings } from '../../shared/i18n/strings';
 import { installHelpOverlay } from './common/helpOverlay';
 import { type GlobalShortcutAction } from './common/shortcuts';
-import { syncCanvasSize } from './common/canvasSizing';
 import { trackRowFigureId } from './tracks/trackCanvasIds';
 import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
-import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotHit, type PlotWindow } from './common/plotInteraction';
+import { attachPlotInteraction, FULL_PLOT_WINDOW } from './common/plotInteraction';
 import { attachHoverHints, createHintFooter, createTaskStatus, setHint, attachFocusHint } from './common/hintFooter';
 import { keyRouterFor } from '../shell/keyRouter';
 import { createPlaybackDisplay } from './playback/playbackDisplay';
 import { installLayoutResizeHandling } from './common/layoutResize';
 import { WaveformView } from './tracks/waveformView';
-import { linearWindowEnds, paintTimeRuler, timeRulerTicks } from './tracks/timeRuler';
 import { referenceButtonHtml } from './compare/pairSpectrum';
 import { PAIR_SPLIT_MAX, PAIR_SPLIT_MIN, PairSpectrumPanel } from './compare/pairSpectrumPanel';
 import { toolbarHtml, toolbarLines } from './common/toolbarHtml';
@@ -77,7 +77,7 @@ import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './co
 import { createFailureHold } from './common/answerStore';
 import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
 import { calibrationRequest, ensureCalibrationStyles } from './tracks/calibrationDecorations';
-import { laneAmplitudeRange, levelKeyOf } from './common/figureModel';
+import { levelKeyOf } from './common/figureModel';
 import { normalizeRuntimeState, PersistedStateStore } from './common/stateStore';
 import { changesViewSettings, savedViewSettings } from '../../shared/analysis/savedViewSettings';
 import { ComparisonTestBridge } from './common/testBridge';
@@ -104,7 +104,6 @@ import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from './common/unaskedLimit';
 import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './entry/roleChip';
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
-import { ZOOM_IN_FACTOR } from './common/waveformInteraction';
 import { createPanelCapture } from './recording/panelCapture';
 import { createAheadPictures, type AheadPictures } from './compare/aheadPictures';
 import type { ThumbRow } from './common/rowThumbs';
@@ -390,52 +389,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let contentType: 'waveform' | 'stage' = 'waveform';
     /** Left the comparison, which does not draw the spectra it hides: they are drawn on the next frame. */
     let spectraHidden = false;
-    // Linked, the rows of every recording displayed share their scales: the figure service decides them (tracks_answers.py).
-    // What is kept here is the peak a zoom up the waveform is in parts of: the largest among the rows of one unit.
-    let scalesLinked = persistedWebviewState.linkScales === true;
-    let linkedPeaksMemo: Map<string, number> | null = null;
-    /** The unit of the row a colour range was typed on (null: none typed on a row; the display's range is every row's). */
-    let colourGivenLevel: string | null = null;
     /** What a channel's levels are of (unit, reference, the reference's name): channels of another are on another scale (R4). */
     const levelOf = (ch: ChannelSummary | undefined): string => levelKeyOf(trackLevelInput([ch], undefined));
-    const amplitudeUnitKey = (ch: ChannelSummary | undefined) => (ch && typeof ch.unit === 'string' ? ch.unit.trim() : '');
-    /** The largest peak of each unit among the rows displayed, while linked; worked out once per render. */
-    function linkedPeaks(): Map<string, number> | null {
-        if (!scalesLinked) {
-            return null;
-        }
-        if (!linkedPeaksMemo) {
-            const peaks = new Map<string, number>();
-            trackStore.displayOrder.forEach(function (trackId) {
-                const record = trackStore.require(trackId);
-                if (record.runtime.hidden || record.result.error) return;
-                channelsForResult(record.result).forEach(function (ch) {
-                    const peak = ch.peakAbsolute;
-                    const unit = amplitudeUnitKey(ch);
-                    if (Number.isFinite(peak) && peak > (peaks.get(unit) ?? 0)) peaks.set(unit, peak);
-                });
-            });
-            linkedPeaksMemo = peaks;
-        }
-        return linkedPeaksMemo;
-    }
-    /** The value drawn at ±1 of the amplitude view: the lane's own peak, or the largest one in its unit while linked. */
-    function amplitudeScaleFor(ch: ChannelSummary | undefined): number {
-        const linked = linkedPeaks()?.get(amplitudeUnitKey(ch));
-        if (linked) {
-            return linked;
-        }
-        const rawPeak = ch ? ch.peakAbsolute : NaN;
-        return typeof rawPeak === 'number' && Number.isFinite(rawPeak) && rawPeak > 0 ? rawPeak : 1;
-    }
-    function toggleLinkedScales(): void {
-        scalesLinked = !scalesLinked;
-        linkedPeaksMemo = null;
-        persistWebviewState({ linkScales: scalesLinked });
-        syncLinkScalesButton();
-        scheduleRender();
-        cursorAnswers.schedule('immediate');
-    }
+    const trackStore = new TrackStore(state.results, createTrackRuntime);
+    const linkedScales = createLinkedScales({
+        document, trackStore, on: persistedWebviewState.linkScales === true,
+        changed(on) { persistWebviewState({ linkScales: on }); scheduleRender(); cursorAnswers.schedule('immediate'); },
+    });
     /** Every figure's frequency axis to the other scale: each Figure draws again on it, and the setting is kept. */
     function toggleFrequencyScale(): void {
         const next = figures.frequencyScale() === 'log' ? 'linear' : 'log';
@@ -446,13 +406,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="frequency-scale"]'))) {
             button.setAttribute('data-frequency-scale', next);
             button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
-        }
-    }
-    function syncLinkScalesButton(): void {
-        const button = buttonMatching(document, '[data-action="link-scales"]');
-        if (button) {
-            button.classList.toggle('is-active', scalesLinked);
-            button.setAttribute('aria-pressed', String(scalesLinked));
         }
     }
     /** The waveform's and the spectrogram's heights; the steps view gives the whole lane to its plot. */
@@ -472,7 +425,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         showTime: updateCursorDisplay,
         loopChanged() {
             bottom.controls?.sync();
-            updateZoomToSelectionBtn();
+            rowsWindow.syncSelectionButton();
             // The frame's controls follow at the next painting of the rows.
             scheduleRender();
         },
@@ -554,6 +507,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function syncTouchPlays(): void {
         bottom.controls?.sync();
     }
+    const rowsWindow = createRowsWindow({
+        document, window, strings: STR, view: waveformView, trackStore, levelOf, axisWidth: AXIS_W,
+        resultAt: index => state.results[index],
+        peakFor: linkedScales.peakFor,
+        display: () => spectrogramSettings.display,
+        setDisplay: setSpectrogramDisplay,
+        loop: () => viewState.loop,
+        band: () => listenBand.now(),
+        topFrequency,
+        headerWidth: () => trackHeaderBeside(window.innerWidth),
+        plotWidth: () => rowsScreen.plotWidth(),
+        timePopover: () => waveformRangePopover,
+        away: () => contentType === 'stage',
+        stopFollowing: disableFollowCursor,
+        said: emitWaveformZoom,
+        redraw: scheduleRender,
+    });
     /** A row's failed asking is asked again by the store's rule: the rows are shown again once its pause is over. */
     const rowFailures = createFailureHold(() => Date.now(), () => scheduleRender());
     const rowsScreen = createTrackRowsScreen({
@@ -561,8 +531,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, answers: figures, words: { ...STR, stageTooLarge: STR.rowTooLarge, stageCombineFailed: STR.rowDrawFailed, range: rangePopoverStrings(STR) },
         ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
         axisWidth: AXIS_W, laneGap: ROW_SPLIT_PX,
-        // The ruler's ticks (timeRuler.ts), down every row.
-        grid: () => { const seconds = laneVisibleSeconds(); return timeRulerTicks(seconds.start, seconds.end, 1).map(tick => tick.x); },
         // A box with no layout (its row hidden, the rows not on screen) holds no Figure: one drawn there would be drawn at no size.
         host: (trackIndex, channel) => { const box = document.getElementById(trackRowFigureId(trackIndex, channel)); return box && box.clientWidth > 0 && box.clientHeight > 0 ? box : null; },
         readout: () => document.getElementById(PLOT_READOUT_ID),
@@ -582,66 +550,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (!source) return true;
             return asked ? spectrogramWindowServes(source, asked, rowFileWindow(track), width) : !spectrogramZoomWindow(source, rowFileWindow(track), width);
         },
-        time: () => waveformView.timeRange(),
-        // Up the waveform: the automatic range is the figure service's, the one shared while linked too; a zoom is this screen's.
-        amplitude: (row, channel) => {
-            const result = state.results[row.index];
-            if (!result || !waveformView.isAmplitudeZoomed()) return [null, null];
-            // A range given on a row is every row's of that unit, as given (the numbers typed, never a ratio of each
-            // row's own peak); a row of another unit keeps its automatic range.
-            const given = waveformView.amplitudeGiven();
-            if (given) return amplitudeUnitKey(channelsForResult(result)[channel]) === given.unit ? [given.min, given.max] : [null, null];
-            const range = zoomedAmplitude(result, channel);
-            return [range.min, range.max];
-        },
-        frequency: () => spectrogramFrequencyView
-            ? [spectrogramFrequencyView.lowHz, spectrogramFrequencyView.highHz]
-            : [spectrogramSettings.display.minFrequencyHz ?? null, spectrogramSettings.display.maxFrequencyHz ?? null],
-        // A colour range typed on a row's bar is the rows' of that row's unit and reference (a level of another unit or
-        // reference is another scale); one set in the settings is every row's.
-        colour: (row, channel) => {
-            const result = state.results[row.index];
-            if (colourGivenLevel !== null && result && levelOf(channelsForResult(result)[channel]) !== colourGivenLevel) return [null, null];
-            return [spectrogramSettings.display.dbMin ?? null, spectrogramSettings.display.dbMax ?? null];
-        },
-        // Linked, the rows of every recording displayed (in view or not) share their scales: the figure service decides them.
-        linked: () => (scalesLinked
-            ? trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error && record.result.durationSeconds > 0)
-                .map(record => ({ id: record.id, index: record.protocolIndex, filePath: record.result.filePath, sourceVersion: record.result.sourceVersion }))
-            : null),
-        setTime: range => { disableFollowCursor(); waveformView.setTimeRange(range); emitWaveformZoom(); scheduleRender(); },
-        setAmplitude: (row, channel, ends) => {
-            const result = state.results[row.index];
-            if (!ends || !result) waveformView.resetAmplitude();
-            else {
-                // Kept as given, with the row's unit (the rows of that unit show these numbers). The window in parts of
-                // the lane's peak is kept too, for the state the panel reports.
-                const of = channelsForResult(result)[channel];
-                const peak = amplitudeScaleFor(of);
-                waveformView.setAmplitudeRange(ends[0] === null ? null : ends[0] / peak, ends[1] === null ? null : ends[1] / peak);
-                waveformView.setAmplitudeGiven(amplitudeUnitKey(of), ends[0], ends[1]);
-            }
-            emitWaveformZoom();
-            scheduleRender();
-        },
-        setFrequency: (row, ends, typed) => {
-            // A band typed on the axis is the display's setting (every row's, kept by a new analysis); Auto takes it off.
-            if (typed) {
-                spectrogramFrequencyView = null;
-                const low = ends?.[0] ?? null;
-                setSpectrogramDisplay({ ...spectrogramSettings.display, minFrequencyHz: low !== null && low > 0 ? low : null, maxFrequencyHz: ends?.[1] ?? null });
-                return;
-            }
-            // A band zoomed into. Blank ends are the band's own: from 0 Hz, up to the recording's Nyquist.
-            spectrogramFrequencyView = ends ? { lowHz: ends[0] ?? 0, highHz: ends[1] ?? (state.results[row.index]?.sampleRateHz ?? 0) / 2 } : null;
-            scheduleRender();
-        },
-        setColour: (row, channel, ends) => {
-            const result = state.results[row.index];
-            colourGivenLevel = ends && result ? levelOf(channelsForResult(result)[channel]) : null;
-            setSpectrogramDisplay({ ...spectrogramSettings.display, dbMin: ends ? ends[0] : null, dbMax: ends ? ends[1] : null });
-        },
-        resetZoom,
+        ...rowsWindow.axes,
+        linked: linkedScales.linked,
         seek: (norm, row) => pictureTouch.touched(norm, row.id as TrackId),
         loop: (start, end) => {
             const before = comparison.region();
@@ -663,7 +573,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             : said === 'failed' ? spectrogramFailureText(STR, reason ?? '') : said === 'too-large' ? STR.rowTooLarge : said === 'too-short' ? STR.rowTooShort : STR.spectrogramLoading,
         hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : zoomDragging ? STR.hintZoomDragRows : (layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces) + ' / ' + STR.hintRowDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
         drawn: () => testBridge.publishAfterFrame(),
-        widthChanged: () => { if (contentType !== 'stage') renderRuler(); },
+        widthChanged: () => { if (contentType !== 'stage') rowsWindow.drawRuler(); },
         failures: rowFailures,
     });
     /** Shows the rows' Figures on the lanes' heights (the split lies over the room between a row's two lanes). */
@@ -720,14 +630,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             playback.bandChanged();
             tilesFrame?.();
             bottom.controls?.sync();
-            updateZoomToSelectionBtn();
+            rowsWindow.syncSelectionButton();
             spectrumPanel.draw();
             // Every row's spectrogram draws the band's edges across it.
             scheduleRender();
         },
     });
     /** The highest frequency any track has (Hz). */
-    const topFrequency = (): number => Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2));
+    function topFrequency(): number { return Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)); }
     const listenedFrame = createListenedFrame({
         window, band: listenBand, playback, trackStore: { get: id => trackStore.get(id), require: id => trackStore.require(id) },
         loop: () => viewState.loop,
@@ -756,7 +666,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * The spectrogram lanes' frequency zoom, in Hz (null: the band the display settings show). Held in Hz, not as a
      * fraction of a lane's band, so lanes of different sample rates (different Nyquist tops) show the same frequencies.
      */
-    let spectrogramFrequencyView: { lowHz: number; highHz: number } | null = null;
     /** What is compared, for every screen, playback and the report (state/comparison.ts). */
     const comparison = createComparisonState();
     /** The steps they are analysed by, the same for every one (state/steps.ts). */
@@ -764,8 +673,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function createTrackRuntime(): TrackRuntimeState {
         return { offsetSeconds: 0, hidden: false };
     }
-    // A lane's failed answer is asked again once its pause is over: drawn again then, its requests made anew.
-    const trackStore = new TrackStore(state.results, createTrackRuntime);
     /** Where a recording begins on the tracks' shared time (s): 0 for one that is no track. */
     function tileOffset(filePath: string): number { return trackRecordForPath(filePath)?.runtime.offsetSeconds ?? 0; }
     const regionInView = createRegionInView({
@@ -1590,19 +1497,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         });
     });
 
-    /** A row's waveform amplitude as zoomed into: what it shows from bottom to top, at the range field's numbers (R9). */
-    function zoomedAmplitude(result: ComparisonTrackState, channelIndex: number) {
-        return laneAmplitudeRange(amplitudeScaleFor(channelsForResult(result)[channelIndex]), { minNorm: waveformView.amplitudeMin, maxNorm: waveformView.amplitudeMax });
-    }
-    /**
-     * The lanes' visible time span in seconds (the ruler's and every lane's time axis): the ends each lane is painted
-     * with (the range field's numbers, R9), which the time range popover writes.
-     */
-    function laneVisibleSeconds() {
-        const gs = trackStore.globalSpan();
-        const ends = linearWindowEnds(gs.startSec, gs.startSec + gs.spanSec, waveformView.timeRange());
-        return { start: ends.min, end: ends.max };
-    }
     function buildLayout() {
         if (isSelectionMode) {
             return sources.layoutHtml(buildResultsPane(sources.emptyText()));
@@ -1653,7 +1547,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function buildToolbar() {
         return toolbarHtml({
             exports: !isSelectionMode,
-            linkScales: scalesLinked,
+            linkScales: linkedScales.on(),
             frequencyScale: figures.frequencyScale(),
         }, STR);
     }
@@ -1661,9 +1555,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function renderAll() {
         pairPanel.sync();
         emitSpectrumZoom();
-        resizeAllCanvases();
+        rowsWindow.sizeRuler();
         // The comparison hides the ruler (and the spectra, below): what is not on screen is not drawn.
-        if (contentType !== 'stage') renderRuler();
+        if (contentType !== 'stage') rowsWindow.drawRuler();
         renderStackedTracks();
         // Back from the comparison: the spectra are drawn from what is held, and the cursor's slices asked for if missing.
         if (spectraHidden && contentType !== 'stage') { spectraHidden = false; refreshSpectrumViews(); cursorAnswers.schedule('interactive'); }
@@ -1676,40 +1570,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         arrangementSeen();
         bottom.controls?.sync();
     }
-    /** The ruler's canvas at its row's width (the rows' Figures size themselves). */
-    function resizeAllCanvases() {
-        const rulerCanvas = canvasById(document, 'ruler-canvas');
-        const rulerRow = rulerCanvas ? document.getElementById('ruler-row') : null;
-        if (!rulerCanvas || !rulerRow) return;
-        // Shown at the row's width in CSS pixels; its bitmap at the device's pixels, as the rows' Figures are (a
-        // bitmap of CSS pixels is blurred on a screen of two device pixels a point, and half the rows' size in the PNG).
-        const width = Math.max(1, rulerRow.clientWidth - trackHeaderBeside(window.innerWidth) - AXIS_W), ratio = window.devicePixelRatio || 1;
-        if (rulerCanvas.style.width !== width + 'px') rulerCanvas.style.width = width + 'px';
-        if (rulerCanvas.style.height !== '20px') rulerCanvas.style.height = '20px';
-        syncCanvasSize(rulerCanvas, width * ratio, 20 * ratio, { syncStyle: false });
-    }
-    function renderRuler() {
-        const canvas = canvasById(document, 'ruler-canvas');
-        const ctx = canvas?.getContext('2d');
-        if (!canvas || !ctx) {
-            return;
-        }
-        const ratio = window.devicePixelRatio || 1;
-        const W = canvas.width / ratio;
-        // The ticks follow the rows' time span: the width the rows' Figures drew their plots at, in the ruler's own pixels.
-        const rowsW = rowsScreen.plotWidth();
-        const timeW = rowsW === null ? W : Math.min(W, Math.round(rowsW * (W / (canvas.clientWidth || W))));
-        const seconds = laneVisibleSeconds();
-        const style = getComputedStyle(document.body);
-        // The rows' time axis: its ticks, their numbers and its name (timeRuler.ts).
-        paintTimeRuler(canvas, timeRulerTicks(seconds.start, seconds.end, timeW), STR.axisTime, timeW, {
-            muted: style.getPropertyValue('--muted').trim() || '#888',
-            line: style.getPropertyValue('--line').trim() || '#444',
-            text: style.getPropertyValue('--text').trim() || '#ddd',
-        }, ratio);
-    }
     function renderStackedTracks() {
-        linkedPeaksMemo = null;
+        linkedScales.forgetPeaks();
         const tracksWrapperEl = document.getElementById('tracks-wrapper');
         if (tracksWrapperEl && stageMode && !tracksWrapperEl.contains(stageMode.root)) tracksWrapperEl.prepend(stageMode.root);
         const ruler = document.getElementById('ruler-row');
@@ -1921,7 +1783,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             choose: filePath => chooseRecording(filePath, 'tracks'),
             clearBand: () => listenBand.set(null),
             clearLoop: () => { regionInView.setLoop(null); scheduleRender(); },
-            zoomToLoop: zoomToSelection,
+            zoomToLoop: rowsWindow.toSelection,
             // Every track is analysed again (unchanged ones keep their version).
             readChanged: () => reanalyzeSpectrogram(STR.reanalyzingChanged),
             calibrate: (trackId, index) => { vscode.postMessage(calibrationRequest(index, trackStore.require(trackId).result)); },
@@ -1940,14 +1802,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             locate: () => null,
             pointOn: () => ({ fx: 0.5, fy: 0.5 }),
             window: () => ({ x: waveformView.timeRange(), y: FULL_PLOT_WINDOW.y }),
-            setWindow: (_plot, next) => setTimeWindow(next),
-            wheelAt: timeWheelAt,
+            setWindow: (_plot, next) => rowsWindow.setTime(next),
+            wheelAt: rowsWindow.wheelAt,
             hover: () => undefined,
             clearHover: () => undefined,
             stepFrom: () => null,
             showBox: () => undefined,
             hideBox: () => undefined,
-            openAxisRange: (_hit, clientX, clientY) => openTimeRangePopup(clientX, clientY),
+            openAxisRange: (_hit, clientX, clientY) => rowsWindow.openTimeRange(clientX, clientY),
             axes: {
                 selector: '#ruler-canvas',
                 locate: axis => (contentType === 'stage' ? null : { plot: axis, point: { fx: 0.5, fy: 0.5 }, axis: 'x' }),
@@ -2088,9 +1950,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 }
                 setContentType('stage');
             },
-            'zoom-in': zoomIn,
-            'zoom-out': zoomOut,
-            'zoom-reset': resetZoom,
+            'zoom-in': rowsWindow.zoomIn,
+            'zoom-out': rowsWindow.zoomOut,
+            'zoom-reset': rowsWindow.reset,
             'spec-zoom-in': specZoomIn,
             'spec-zoom-out': specZoomOut,
             'spec-zoom-reset': specZoomReset,
@@ -2100,7 +1962,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'toggle-spectrum-panel': () => setSpectrumCollapsed(!layout.spectrumCollapsed),
             'toggle-spectrum-maximize': () => setSpectrumMaximized(!layout.spectrumMaximized),
             'toggle-follow-cursor': toggleFollowCursor,
-            'link-scales': toggleLinkedScales,
+            'link-scales': linkedScales.toggle,
             'frequency-scale': toggleFrequencyScale,
             'peak-marks': () => spectrumPanel.togglePeakMarks(),
             'harmonics-clear': () => spectrumPanel.clearHarmonics(),
@@ -2108,7 +1970,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'zoom-drag': () => setZoomDragging(!zoomDragging),
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
             'sample-note-close': () => sampleNote.show(null),
-            'zoom-to-selection': zoomToSelection,
+            'zoom-to-selection': rowsWindow.toSelection,
             'save-recipe': () => recipeFiles.save(),
             'export-png': () => exports.png(),
             'export-csv': () => exports.csv(),
@@ -2136,28 +1998,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     function disableFollowCursor() {
         playback.setFollow(false);
-    }
-    /** Zooms to the frame: the time on screen to its loop, and the spectrograms' frequencies to its band (each with a little room around). */
-    function zoomToSelection() {
-        const heard = listenBand.now();
-        if (!viewState.loop && !heard) return;
-        if (viewState.loop) {
-            disableFollowCursor();
-            waveformView.showRegion(viewState.loop, 0.05);
-        }
-        if (heard) {
-            const room = (heard.high - heard.low) * 0.05;
-            const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2));
-            spectrogramFrequencyView = { lowHz: Math.max(0, heard.low - room), highHz: Math.min(top || Infinity, heard.high + room) };
-        }
-        emitWaveformZoom();
-        scheduleRender();
-    }
-    function updateZoomToSelectionBtn() {
-        const btn = buttonById(document, 'btn-zoom-to-selection');
-        if (btn) {
-            btn.disabled = !viewState.loop && !listenBand.now();
-        }
     }
     function renderEveryLane() {
         drawEveryLane = true;
@@ -2192,22 +2032,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else { steps.edit(recipe); if (region) comparison.setRegion(region); }
         },
     });
-    function zoomIn() {
-        disableFollowCursor();
-        waveformView.zoomBy(ZOOM_IN_FACTOR);
-        scheduleRender();
-    }
-    function zoomOut() {
-        disableFollowCursor();
-        waveformView.zoomBy(1 / ZOOM_IN_FACTOR);
-        scheduleRender();
-    }
-    function resetZoom() {
-        disableFollowCursor();
-        waveformView.reset();
-        spectrogramFrequencyView = null;
-        scheduleRender();
-    }
     function specZoomIn() {
         spectrumPanel.screen()?.zoomKey('in');
     }
@@ -2224,41 +2048,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         strings: rangePopoverStrings(STR),
         position: positionPopover,
     });
-    // The lanes' time axis: the part of the tracks' time they show, typed in seconds (blank: that end of it).
-    function openTimeRangePopup(clientX: number, clientY: number): boolean {
-        const gs = trackStore.globalSpan();
-        if (!(gs.spanSec > 0)) return false;
-        const seconds = laneVisibleSeconds();
-        openAxisPart(waveformRangePopover, {
-            mapping: linearAxis(gs.startSec, gs.startSec + gs.spanSec, STR.axisTime), horizontal: true,
-            current: waveformView.timeRange(), shown: { min: seconds.start, max: seconds.end }, clientX, clientY, invalid: STR.specRangeErrorMinMax, outside: STR.specRangeErrorOutside,
-            set: part => setTimeWindow(part.start <= 0 && part.end >= 1 ? null : { x: part, y: FULL_PLOT_WINDOW.y }),
-        });
-        return true;
-    }
-    function setTimeWindow(next: PlotWindow | null): void {
-        if (!next) {
-            resetZoom();
-            return;
-        }
-        disableFollowCursor();
-        waveformView.setTimeRange(next.x);
-        scheduleRender();
-    }
-    /**
-     * Where a wheel zooms or pans the rows' time outside their Figures (which take the wheel on them themselves): on the
-     * ruler about the middle, as on every axis; beside the rows (their headers) at the pointer's place across them, the
-     * middle off it.
-     */
-    function timeWheelAt(target: EventTarget | null, clientX: number): PlotHit | null {
-        const element = target as Partial<Element> | null;
-        const wrapper = document.getElementById('tracks-wrapper'), ruler = canvasById(document, 'ruler-canvas');
-        if (contentType === 'stage' || !wrapper || !ruler || typeof element?.closest !== 'function' || element.closest('.track-row-figure')) return null;
-        if (element.closest('#ruler-canvas')) return { plot: ruler, point: { fx: 0.5, fy: 0.5 }, axis: 'x' };
-        const rect = wrapper.getBoundingClientRect();
-        const header = trackHeaderBeside(window.innerWidth), plotX = clientX - rect.left - header, width = rect.width - header;
-        return { plot: ruler, point: { fx: width > 0 && plotX >= 0 && plotX <= width ? plotX / width : 0.5, fy: 0.5 }, axis: null };
-    }
     function updateCursorDisplay(norm: number) {
         const gs = trackStore.globalSpan();
         const t = gs.startSec + norm * gs.spanSec;
@@ -2331,7 +2120,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The typed dB ends are every row's: no level identity is kept with them (a saved one is let go).
         const display: SpectrogramDisplaySettings = { ...given, dbLevelKey: null };
         // A frequency range set (here, the axis' popover or ⚙) replaces the box zoom's band; a level range keeps it.
-        if (display.minFrequencyHz !== before.minFrequencyHz || display.maxFrequencyHz !== before.maxFrequencyHz) spectrogramFrequencyView = null;
+        if (display.minFrequencyHz !== before.minFrequencyHz || display.maxFrequencyHz !== before.maxFrequencyHz) rowsWindow.forgetBand();
         spectrogramSettings.setDisplay(display);
         messaging.post({ type: 'update-spectrogram-settings', settings: spectrogramSettings.settings });
         // Touching the settings is the user's way to try a failed row again.
@@ -2358,9 +2147,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         onDisplayChange: setSpectrogramDisplay,
         onReset() {
             const before = spectrogramSettings.display;
-            if (spectrogramSettings.reset()) { spectrogramFrequencyView = null; reanalyzeSpectrogram(); return; }
+            if (spectrogramSettings.reset()) { rowsWindow.forgetBand(); reanalyzeSpectrogram(); return; }
             // The STFT is as it was: only the display range goes back (the box zoom's band with a frequency range).
-            if (before.minFrequencyHz !== spectrogramSettings.display.minFrequencyHz || before.maxFrequencyHz !== spectrogramSettings.display.maxFrequencyHz) spectrogramFrequencyView = null;
+            if (before.minFrequencyHz !== spectrogramSettings.display.minFrequencyHz || before.maxFrequencyHz !== spectrogramSettings.display.maxFrequencyHz) rowsWindow.forgetBand();
             messaging.post({ type: 'update-spectrogram-settings', settings: spectrogramSettings.settings });
             scheduleRender();
             cursorAnswers.schedule('immediate');
@@ -2395,7 +2184,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         audioContext: () => audioFader.contextState(),
         screens: () => ({
             spectrumBandsPerOctave,
-            spectrogramFrequencyView: spectrogramFrequencyView ? { ...spectrogramFrequencyView } : null,
+            spectrogramFrequencyView: rowsWindow.band(),
             entry: entryScreen.snapshot(),
             comparison: stageMode?.snapshot() ?? null,
             lastPlayRejection: playback.lastPlayRejection,
