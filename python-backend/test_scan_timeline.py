@@ -389,6 +389,63 @@ def test_a_step_before_the_slice_starts_with_the_recording_where_that_is_at_a_co
     np.testing.assert_array_equal(moved.values, plain.values)
 
 
+def _with_a_click(folder: Path, at: float) -> tuple[str, str]:
+    """A recording of a faint noise with a click ``at`` s from its start, and the same with 1 ms of silence before it:
+    what that recording is on the timeline with an offset of 1 ms."""
+    sound = 1e-4 * np.random.default_rng(0).standard_normal(RATE)
+    first, count = round(at * RATE), round(0.003 * RATE)
+    sound[first : first + count] += 0.8 * np.sin(2 * np.pi * 6000 * np.arange(count) / RATE) * np.hanning(count)
+    paths = str(folder / "click.wav"), str(folder / "later.wav")
+    for path, samples in zip(paths, (sound, np.concatenate([np.zeros(48), sound])), strict=True):
+        sf.write(path, samples, RATE, subtype="FLOAT")
+    return paths
+
+
+@pytest.mark.parametrize("filtered", [False, True], ids=["alone", "after a filter"])
+@pytest.mark.parametrize("at", [0.002, 0.009])
+def test_an_offset_loses_no_sound_at_the_start_of_the_recording(tmp_path, service, at, filtered) -> None:
+    """A level over time before the slice is of the whole recording: the click at its start is in it at any offset, and
+    a filter before it runs from the recording's first sample, not from a later one."""
+    path, later = _with_a_click(tmp_path, at)
+    steps = [_node("wandas.audio.highpass_filter", 1, "node-7", "input-0", cutoff=100.0, order=4)] if filtered else []
+    before = _node("wandas.audio.rms_trend", 3, "node-0", "node-7" if filtered else "input-0", dB=True)
+    recipe = {**SOUND, "nodes": [*steps, before, {**SOUND["nodes"][0], "inputs": ["node-0"]}]}
+    moved = _kept(_scan(service, path, recipe, "node-0", offsetSeconds=0.001))
+    expected = _kept(_scan(service, later, recipe, "node-0"))
+    plain = _kept(_scan(service, path, recipe, "node-0"))
+    np.testing.assert_allclose(moved.xs, expected.xs, atol=1e-9)
+    # (The filter meets the added silence in the file and not at the offset: its own ends, far under the click.)
+    np.testing.assert_allclose(moved.values, expected.values, atol=0.05 if filtered else 1e-4)
+    assert moved.values.max() == pytest.approx(plain.values.max(), abs=1.0) and plain.values.max() > -30
+
+
+def test_a_spectrogram_has_the_sound_its_average_spectrum_is_made_of(tmp_path, service) -> None:
+    """Of the part analysed too (from 0.15 s on): a click 2.5 ms into it is in the picture and in the spectrum."""
+    path, _ = _with_a_click(tmp_path, 0.1525)
+    row = round(6000 / (RATE / 1024))
+    levels = {}
+    for offset in (0.0, 0.001):
+        levels[offset] = [
+            float(np.max(_kept(_scan(service, path, recipe, offsetSeconds=offset)).values.reshape(513, -1)[row]))
+            for recipe in (STFT, WELCH)
+        ]
+    np.testing.assert_allclose(levels[0.001], levels[0.0], atol=1.5)
+
+
+def test_every_step_in_columns_after_another_is_at_the_columns_of_a_recording_with_no_offset(files, service) -> None:
+    """Columns of columns: a spectrogram of a level over time is moved by whole columns of its own."""
+    recipe = _recipe(
+        _node("wandas.audio.rms_trend", 3, "node-8", "node-1", frame_length=256, hop_length=64),
+        _node("wandas.audio.stft", 2, "node-9", "node-8", n_fft=128),
+    )
+    base = _kept(_scan(service, files["a"], recipe))
+    step = base.xs[1] - base.xs[0]
+    for offset in (0.0377, 0.0877, -0.0377):
+        moved = _kept(_scan(service, files["a"], recipe, offsetSeconds=offset))
+        apart = moved.xs[0] - base.xs[0]
+        assert apart == pytest.approx(np.floor(offset / step) * step, abs=0.5 / RATE + 1e-9)  # (to half a sample)
+
+
 def test_a_part_of_one_point_is_none(files, service) -> None:
     """Moved so far that the last point of one is the first of the other: a line and a picture need two points."""
     trend, picture = (_kept(_scan(service, files["a"], recipe)) for recipe in (TREND, STFT))
@@ -505,6 +562,11 @@ def _between(frame: wd.ChannelFrame, start: float, end: float) -> wd.ChannelFram
     return frame.trim(start, end, reference="source") if start >= 0 else frame.trim(start - at, end - at)
 
 
+def _after_silence(frame: wd.ChannelFrame, count: int) -> wd.ChannelFrame:
+    sound = np.pad(np.asarray(frame.data, dtype=np.float32).reshape(1, -1), ((0, 0), (count, 0)))
+    return wd.from_numpy(sound, RATE).with_source_time_offset(frame.source_time[0, 0] - count / RATE)
+
+
 def _ends(frame: wd.ChannelFrame, region: dict[str, float] | None) -> tuple[float, float]:
     times = frame.source_time[0]
     ends = region or {"start": -np.inf, "end": np.inf}
@@ -524,11 +586,13 @@ def test_a_scan_is_plain_wandas_on_the_frame_with_the_offset(files, service, bas
     spectrum = _kept(_scan(service, files["b"], WELCH, **over))
     np.testing.assert_allclose(spectrum.values, np.asarray(cut.welch(n_fft=1024).dB).reshape(-1), atol=1e-9)
 
-    # A step in columns: cut at the first of the times a recording with no offset has its columns at.
+    # A step in columns: with silence before it, from the last of the times a recording with no offset has columns at.
     still = wd.from_numpy(np.zeros((1, 10 * RATE)), RATE).trim(max(GUARD, region["start"] if region else GUARD))
     for recipe, hop, step in ((STFT, 256, "stft"), (TREND, 512, "rms_trend")):
         grid = still.source_time[0, 0] + np.arange(-400, 1200) * hop / RATE
-        columns = _between(own, float(grid[grid >= start - 0.5 / RATE][0]), end)
+        first = float(grid[grid <= start + 0.5 / RATE][-1])
+        begun = _between(own, first, end) if abs(start - first) <= 0.5 / RATE else cut
+        columns = _after_silence(begun, max(0, round((begun.source_time[0, 0] - first) * RATE)))
         plain = columns.stft(n_fft=1024) if step == "stft" else columns.rms_trend(dB=True)
         kept = _kept(_scan(service, files["b"], recipe, **over))
         levels = np.asarray(plain.dB if step == "stft" else plain.data).reshape(kept.values.shape)

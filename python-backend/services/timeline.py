@@ -8,6 +8,7 @@ import math
 from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 
+import numpy as np
 import wandas as wd
 
 
@@ -47,15 +48,26 @@ def at_base_sample(start: float, base_at: float, rate: float) -> float:
     return base_at + math.ceil(round((start - base_at) * rate, 6)) / rate
 
 
-def column_start(start: float, grid: float, step: float, rate: float) -> float:
-    """Where to cut a recording that has sound from ``start`` on for its columns, ``step`` apart, to be at the times of
-    one cut at ``grid``: the first of those times from ``start`` on (half a sample before it counts)."""
-    return grid + math.ceil((start - grid) / step - 0.5 / (step * rate)) * step
+def after_silence(frame: wd.ChannelFrame, grid: float, step: float) -> wd.ChannelFrame:
+    """``frame`` with silence before its first sample, so that its columns, ``step`` apart, are at the times of a
+    recording that starts at ``grid``: it begins at the last of those times that is not after its start (half a sample
+    counts as the same time, and adds nothing). Every sample of ``frame`` stays, at its own time."""
+    rate, start = float(frame.sampling_rate), span_of(frame)[0]
+    first = grid + math.floor((start - grid) / step + (0.5 + 1e-6) / (step * rate)) * step
+    count = round((start - first) * rate)
+    if count <= 0:
+        return frame
+    padded = frame.apply(_silence_before, output_shape_func=lambda shape: (*shape[:-1], shape[-1] + count), count=count)
+    return padded.with_source_time_offset(start - count / rate)
+
+
+def _silence_before(samples: np.ndarray, count: int) -> np.ndarray:
+    return np.pad(samples, ((0, 0), (count, 0)))
 
 
 class Cut(NamedTuple):
-    """How the sound a step is made of was cut on the timeline: where it starts, where one with no offset would start
-    (``still``), and its sampling rate."""
+    """Where the sound a step is made of starts on the timeline, where one with no offset would start (``still``), and
+    its sampling rate."""
 
     at: float
     still: float
