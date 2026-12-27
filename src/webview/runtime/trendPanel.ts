@@ -16,6 +16,7 @@ import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
 import { DIFF_COLOR } from '../../shared/gui/roleColors';
 import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../screens/trendFigure';
 import { frequencyText, levelText, signedText } from '../../shared/utils/numberText';
+import { estimateText } from './common/estimateText';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;
@@ -61,13 +62,6 @@ export interface TrendPanel {
     setOpen(open: boolean): void;
     inspect(): { state: string; notes: string; empty: string; updating: boolean; bands: TrendBands; usual: string; far: string[][]; picked: string; diffTitle: string; marked: number | null; figure: FigureInspection | null; diff: FigureInspection | null };
     dispose(): void;
-}
-
-/** A length of time for an estimate, in the largest unit that keeps it a small number ("40 s", "12 min", "3 h"). */
-export function estimateText(strings: Pick<UiStrings, 'trendSeconds' | 'trendMinutes' | 'trendHours'>, seconds: number): string {
-    if (seconds < 90) return fillTemplate(strings.trendSeconds, { n: Math.max(1, Math.round(seconds)) });
-    if (seconds < 90 * 60) return fillTemplate(strings.trendMinutes, { n: Math.round(seconds / 60) });
-    return fillTemplate(strings.trendHours, { n: Math.round(seconds / 3600) });
 }
 
 /** What an update would read, in words, with how long it would take where the last update timed a row. */
