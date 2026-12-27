@@ -32,8 +32,6 @@ export interface TrackStageState {
     lanesWindow: PlotWindow;
     /** The slot held to compare it for a moment, over the one the comparison is on (state/comparison.ts). */
     held: number | null;
-    /** The app's one region as the step bar last had it (s; null: the whole recordings). */
-    regionSet: EntryRegion | null;
     /** The step held to see the chain without it. */
     heldStep: RecipeStep | null;
     /** Large base groups the user asked to scan, and the one on screen. */
@@ -45,7 +43,7 @@ export interface TrackStageState {
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };
 
 export function initialStageState(): TrackStageState {
-    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, held: null, regionSet: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
+    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, held: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
 }
 
 /**

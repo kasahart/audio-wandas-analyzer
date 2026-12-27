@@ -62,14 +62,14 @@ test('the Figure is summed up by the points its first lane draws and their media
     assert.deepEqual(pictureSummary(null), { stageValues: 0, stageMedian: null });
 });
 
-test('opening the mode keeps the step shown last, the region and the base groups allowed, and forgets the rest', () => {
+test('opening the mode keeps the step shown last and the base groups allowed, and forgets the rest', () => {
     const state = initialStageState();
-    Object.assign(state, { stage: 'x', held: 2, heldStep: hpf, window: { x: { start: 0.2, end: 0.4 }, y: { start: 0, end: 1 } }, diffY: { start: 0.3, end: 0.6 }, lanesWindow: { x: { start: 0.1, end: 0.2 }, y: { start: 0.4, end: 0.5 } }, overlaid: false, regionSet: { start: 1, end: 2 }, showDiff: true });
+    Object.assign(state, { stage: 'x', held: 2, heldStep: hpf, window: { x: { start: 0.2, end: 0.4 }, y: { start: 0, end: 1 } }, diffY: { start: 0.3, end: 0.6 }, lanesWindow: { x: { start: 0.1, end: 0.2 }, y: { start: 0.4, end: 0.5 } }, overlaid: false, showDiff: true });
     state.baseAllowed.add('k');
     openStageState(state, welch.id);
     assert.deepEqual({ ...state, baseAllowed: [...state.baseAllowed] }, {
         on: false, stage: welch.id, overlaid: true, showDiff: true, window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW, held: null,
-        regionSet: { start: 1, end: 2 }, heldStep: null, baseAllowed: ['k'], gateKey: null,
+        heldStep: null, baseAllowed: ['k'], gateKey: null,
     });
     openStageState(state, undefined);
     assert.equal(state.stage, welch.id, 'opened again without a step: the step shown last');

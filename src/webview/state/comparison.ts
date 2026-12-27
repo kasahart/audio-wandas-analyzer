@@ -11,6 +11,9 @@ export const SLOT_COUNT = 4;
 
 export const emptySlots = (): Slots => Array.from({ length: SLOT_COUNT }, () => null);
 
+/** A stretch of the tracks' shared time axis (s). */
+export interface Region { start: number; end: number }
+
 export interface ComparisonState {
     /** The recordings in their roles; slot 0 null: the base is a group's median. */
     readonly slots: () => readonly (string | null)[];
@@ -24,6 +27,20 @@ export interface ComparisonState {
     /** The slot compared now (1–3): the one whose difference, base and spectrogram the comparison shows. */
     readonly compared: () => number;
     setCompared(slot: number): void;
+    /**
+     * The app's one region (docs/display-rules.md, 区間は一つ), in seconds of the tracks' shared time axis; null: the
+     * whole recordings. It is the frame's width in Tracks, the region chip in Compare, what plays, what is computed and
+     * what is written out.
+     */
+    readonly region: () => Region | null;
+    /** The region set, or taken away (null), whichever screen it is done on. */
+    setRegion(next: Region | null): void;
+    /** The region last taken away (a press outside the frame, ×, Play through): Repeat brings it back. */
+    readonly regionTakenAway: () => Region | null;
+    /** No region, and none to bring back: the recordings it was of are gone. */
+    forgetRegion(): void;
+    /** Told each time the region is set, to the same one too, or taken away. */
+    onRegionSet(listener: () => void): void;
     /** The comparison opened: it begins on slot 1, against slot 0 where it is set. */
     opened(): void;
 }
@@ -33,6 +50,10 @@ export function createComparisonState(): ComparisonState {
     let baseGroup: string | null = null;
     let groupBase = false;
     let compared = 1;
+    let region: Region | null = null;
+    let regionTakenAway: Region | null = null;
+    const regionListeners: Array<() => void> = [];
+    const tellRegion = (): void => { for (const listener of regionListeners) listener(); };
     return {
         slots: () => slots,
         // (A copy: a caller that goes on with its own list changes nothing here.)
@@ -43,6 +64,19 @@ export function createComparisonState(): ComparisonState {
         setGroupBase(on) { groupBase = on; },
         compared: () => compared,
         setCompared(slot) { compared = slot; },
+        region: () => region,
+        setRegion(next) {
+            if (!next && region) regionTakenAway = region;
+            region = next;
+            tellRegion();
+        },
+        regionTakenAway: () => regionTakenAway,
+        forgetRegion() {
+            region = null;
+            regionTakenAway = null;
+            tellRegion();
+        },
+        onRegionSet(listener) { regionListeners.push(listener); },
         opened() { compared = 1; groupBase = false; },
     };
 }
