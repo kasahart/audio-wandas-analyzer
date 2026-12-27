@@ -7,12 +7,12 @@ import { setCondition } from './viewSwitch';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
 import { ENTRY_ROW_HEIGHT } from '../../webview/runtime/entryTableHtml';
-import { THUMB_NAME_LEAST_PX } from '../../webview/runtime/rowThumbs';
+import { THUMB_NAME_LEAST_PX } from '../../webview/runtime/common/rowThumbs';
 import { SESSION_VERSION } from '../../webview/runtime/entrySession';
 import { LARGE_BASE } from '../../webview/runtime/trackStageMode';
 
 /**
- * The small spectrogram at the left of each row of the folder table (runtime/rowThumbs.ts), through the REAL backend
+ * The small spectrogram at the left of each row of the folder table (runtime/common/rowThumbs.ts), through the REAL backend
  * and the extension's own tile host: the rows in view get the picture the tile view keeps, the table reads no
  * recording that is not in view and never more than the project reads unasked, and Pictures takes them off.
  */
@@ -20,7 +20,7 @@ const STR = getStrings('en');
 const RATE = 8000;
 const COUNT = 60;
 const RULE = 'Rule: the table\'s small pictures are asked for only for the rows in view, once the table rests, and for no more recordings at a time than the project reads unasked (docs/display-rules.md R1, LARGE_BASE).';
-const FIX = 'Fix: src/webview/runtime/rowThumbs.ts (rowsInView, thumbsToAsk), entryRuntime.ts placeThumbs() and tilePanel.ts askMore()';
+const FIX = 'Fix: src/webview/runtime/common/rowThumbs.ts (rowsInView, thumbsToAsk), entryRuntime.ts placeThumbs() and tilePanel.ts askMore()';
 let folder = '';
 let backend: RealBackend | undefined;
 let backendError = '';

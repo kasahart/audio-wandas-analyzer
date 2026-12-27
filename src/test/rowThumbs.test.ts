@@ -4,12 +4,12 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, ENTRY_ROW_HEIGHT, type DatasetScreenView } from '../webview/runtime/entryTableHtml';
 import { readStoredSession, SESSION_VERSION } from '../webview/runtime/entrySession';
-import { rowsInView, THUMB, THUMB_COLUMN_PX, thumbsToAsk } from '../webview/runtime/rowThumbs';
+import { rowsInView, THUMB, THUMB_COLUMN_PX, thumbsToAsk } from '../webview/runtime/common/rowThumbs';
 import { LARGE_BASE } from '../webview/runtime/trackStageMode';
 
 const STR = getStrings('en');
 const RULE = 'Rule: a row\'s small picture is asked for only while the row is in view, never more recordings at a time than the project reads unasked (docs/display-rules.md R1, LARGE_BASE).';
-const FIX = 'Fix: src/webview/runtime/rowThumbs.ts';
+const FIX = 'Fix: src/webview/runtime/common/rowThumbs.ts';
 
 test('the rows in view are those under the head for the scroll position; a table with no height has none', () => {
     assert.deepEqual(rowsInView(0, 50 + 24 * 10, 50, 24, 100), { first: 0, last: 10 });

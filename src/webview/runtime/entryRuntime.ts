@@ -19,7 +19,7 @@ import type { FigureAnswers } from '../answers/figureRequests';
 import { BINS_LANE_ID, createDistributionFigure, distributionHeight, distributionLane, type RowsShown } from '../screens/distributionFigure';
 import { createFilterPopover } from './entryFilterPopover';
 import { createEntryConditions, folderStopOf, type FolderStop } from './entryConditions';
-import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from './rowThumbs';
+import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from './common/rowThumbs';
 import { channelOfRow, createEntryBase } from './entryBase';
 import { HostRequests } from './hostRequests';
 import { LARGE_BASE } from './trackStageMode';

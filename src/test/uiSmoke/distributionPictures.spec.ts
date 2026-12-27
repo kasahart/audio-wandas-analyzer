@@ -134,7 +134,7 @@ test('each recording stands on the value axis as its picture: the pointer names 
     await expect.poll(playing).not.toBe('');
     await page.locator('#arrange-switch [data-stop="tiles"]').click();
     await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'tiles');
-    await expect.poll(playing, { message: 'Rule: a recording played by its picture stops as that arrangement goes. Fix: setOpen in src/webview/runtime/tilePanel.ts' }).toBe('');
+    await expect.poll(playing, { message: 'Rule: a recording played by its picture stops as that arrangement goes. Fix: setOpen in src/webview/runtime/tiles/tilePanel.ts' }).toBe('');
     await done();
 });
 

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSharedScale, SCALE_MOST } from '../webview/runtime/sharedScale';
-import { filledEnds, inOrder, longestOf, TILE, TILE_SIZES, tileAcross, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileRow } from '../webview/runtime/tilePanel';
+import { filledEnds, inOrder, longestOf, tileAcross, type TileRow } from '../webview/runtime/tiles/tilePanel';
+import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/common/tileLayout';
 import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
-const FIX = 'Fix: src/webview/runtime/tilePanel.ts';
+const FIX = 'Fix: src/webview/runtime/tiles/tilePanel.ts';
 /** The room `columns` tiles lie in at the size's least width: the axis, the pictures and the gaps between them. */
 const roomOf = (columns: number, width: number = TILE.width): number => TILE.axis + columns * width + (columns - 1) * TILE.gap;
 
@@ -84,7 +85,7 @@ test('by group, each group begins a line of its own under its heading; ↑ ↓ g
     assert.deepEqual(tileHeads(TILE.head + H, H + TILE.head, layout).map(head => head.label), ['b']);
     // A group's first line is followed with its heading.
     assert.equal(tileFollow(5, 0, H, layout), TILE.head + 2 * H, `${FIX} tileFollow(): the heading comes with the group's first line`);
-    const beside = 'Rule: ↓ ↑ pick the tile under or above as the tiles lie; under a short line, that line\'s last. Fix: src/webview/runtime/tilePanel.ts tileBeside()';
+    const beside = 'Rule: ↓ ↑ pick the tile under or above as the tiles lie; under a short line, that line\'s last. Fix: src/webview/runtime/common/tileLayout.ts tileBeside()';
     assert.equal(tileBeside(2, 1, layout), 4, beside);
     assert.equal(tileBeside(4, 1, layout), 5, beside);
     assert.equal(tileBeside(6, 1, layout), 8, beside);

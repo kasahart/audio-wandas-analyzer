@@ -5,8 +5,8 @@
  * the last ten characters showed the same for each. The tail starts at the word (between separators) of the last
  * character where the names differ, so the date stays in sight; the head gives way first.
  */
-import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
-import { graphemes } from '../../shared/utils/graphemes';
+import { FOLDER_JOIN } from '../../../shared/dataset/recordingTitles';
+import { graphemes } from '../../../shared/utils/graphemes';
 
 /** The least of a name kept at its end: the run number and the extension. */
 export const NAME_TAIL = 10;
