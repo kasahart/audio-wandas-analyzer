@@ -10,6 +10,11 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare finishes with 49 or more recordings that each have a time offset of their own; it kept computing and never drew them all (#1119).
 - Compare: a region that has only the first or last 0.15 s of a recording with a time offset is said to be too short, as those are not used; it was said to have no part of the recording (#1121).
 - Compare: a filter's frequency is held to the lowest sampling rate of the recordings compared as it is typed. With a 48 kHz recording first and an 8 kHz one second, one above 4 kHz was accepted and then failed (#1121).
+- A click in the last 50 ms of a recording plays what is left of it; it moved the cursor and played nothing. ▶ there still begins again from the start (#1122).
+- The report of a region that begins before 0 s has a second Recipe (`….from0.recipe.json`) that runs in wandas, which refuses the first one's negative time. The definitions file says by how much to move the offsets (#1122).
+- A recording added from outside the folder and unticked while Python was starting stays unticked (#1122).
+- A folder whose first recording has a low sampling rate is handed over with a filter the others can run; the whole folder was refused (#1122).
+- In a very low window the top of Details is no longer cut off (#1122).
 
 ## 0.3.0
 

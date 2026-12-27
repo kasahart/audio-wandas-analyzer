@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
+import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
+import { recipeSteps, withParam } from '../../shared/recipe/recipeSteps';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 
 /** 「レシピをまとめて書き出す」: its rows follow the table's filters (or all), and the folder it hands the host. */
@@ -59,4 +61,18 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     const all = (await folders(page)).at(-1)!;
     expect(all.files.map(file => file.name)[0]).toBe(`${STR.stepRecipeName}.recipe.json`);
     expect(all.files.find(file => file.name === 'targets.csv')!.text!.trimEnd().split('\r\n').length - 1).toBe(99);
+});
+
+test('one recording of a low rate, listed first, does not keep a folder from being handed over with a filter the others can run', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+    const filter = recipeSteps(standard).find(step => step.name === 'highpass_filter')!;
+    const recipe = withParam(standard, filter.id, filter.editable.find(param => param.name === 'cutoff')!, 5000);
+    const headers = Object.fromEntries(scanned!.map((file, index) => [file.filePath, { channels: 1, durationS: 2, sampleRate: index ? 48000 : 8000, calibrated: [] }]));
+    await openEntry(page, scanned!, { recipe, headers });
+    await expect(page.locator('.entry-row .entry-col-info').first()).toHaveText('2.00');
+    await page.locator('#export-menu > summary').click();
+    await page.locator('#export-menu [data-action="entry-batch"]').click();
+    await page.locator('[data-action="entry-batch-go"]').click();
+    await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: sampleRate in src/webview/runtime/entryRuntime.ts').toBe(1);
 });
