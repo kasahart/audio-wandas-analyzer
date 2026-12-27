@@ -20,7 +20,7 @@ import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './tracks/offsetInlineEditor';
 import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSettingsForm, heightDragFromPayload, loopRegionFromPayload, setTestInputValue, testActionTrackId } from './common/testActionForms';
 import { nextRequestId } from './common/hostRequests';
-import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
+import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
 import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
 import { markShown, type FigurePick } from '../figure/index';
 import type { PictureGestures } from '../screens/pictureFrame';
@@ -38,7 +38,7 @@ import {
 } from './playback/playback';
 import { createAudioFader } from './playback/audioFade';
 import { PlaybackController } from './playback/playbackController';
-import { SpectrumRequestScheduler } from './tracks/spectrumRequestScheduler';
+import { createCursorAnswers } from './tracks/cursorAnswers';
 import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
@@ -76,9 +76,9 @@ import { LINE_GAP_PX, LINE_PX } from './entry/entryConditions';
 import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from './common/toolbarEvents';
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
 import { selectionFolderButton, selectionLayoutHtml } from './common/selectionLayoutHtml';
-import { ShownSpectrumCursor, SpectrumCommitHold } from './tracks/spectrumCommitHold';
-import { createFailureHold, createLatestAnswers, UNANSWERED_RETRY_MS } from './common/answerStore';
-import { type AnalysisWindowBand, drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintListened, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
+import { ShownSpectrumCursor } from './tracks/spectrumCommitHold';
+import { createFailureHold } from './common/answerStore';
+import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintListened, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
 import { calibrationRequest, channelMetricSummaryHtml, ensureCalibrationStyles } from './tracks/calibrationDecorations';
 import { laneAmplitudeRange, levelKeyOf } from './common/figureModel';
 import { normalizeRuntimeState, PersistedStateStore } from './common/stateStore';
@@ -120,7 +120,7 @@ import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
 import { SAMPLE_SET_IDS } from '../../shared/samples/sampleSet';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
-import type { ComparisonBootstrap, ComparisonTrackState, CursorAnswers, LazyRequestState, LoopRegion, PersistedWebviewState, TestAction, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
+import type { ComparisonBootstrap, ComparisonTrackState, LoopRegion, PersistedWebviewState, TestAction, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
     const state = normalizeRuntimeState(injectedState);
@@ -143,7 +143,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     testBridge.provide({ build: buildTestSnapshot, fallback: fallbackTestSnapshot });
     const requestAnimationFrame = window.requestAnimationFrame.bind(window);
     const cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-    const clearTimeout = (timeoutId: number) => window.clearTimeout(timeoutId);
     const performance = window.performance;
     const ResizeObserver = window.ResizeObserver;
     const getComputedStyle = window.getComputedStyle.bind(window);
@@ -266,9 +265,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         moveCursor,
         centerOn: norm => waveformView.centerOn(norm),
         // Playback's (a pause, a seek, the loop's wrap) move the cursor: a cursor action, whose answers are held together.
-        invalidateSpectrumRequests: () => invalidateDesiredSpectrumSliceRequests(true),
+        invalidateSpectrumRequests: () => cursorAnswers.invalidate(true),
         scheduleRender,
-        refreshSpectrum: scheduleSpectrumRefresh,
+        refreshSpectrum: mode => cursorAnswers.schedule(mode),
         showTime: seconds => updatePlaybackDisplay(seconds),
         syncLoopBadge: () => bottom.controls?.sync(),
         requestAnimationFrame,
@@ -315,7 +314,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let entryPlaying: string | null = null;
     /** Set once the tile view exists (below): a tile's sound, which is no track's. */
     let tileSound: Pick<TilePanel, 'isOpen' | 'play' | 'playing' | 'stopSound'> | undefined;
-    let spectrumCursorNorm = 0;
     /** What the next frame draws: everything, or only the cursor (a playback frame where nothing else moved). */
     let pendingRender: 'all' | 'cursor' | null = null;
     function requestRenderFrame(kind: 'all' | 'cursor') {
@@ -366,68 +364,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
             ? performance.now()
             : Date.now();
-    }
-    interface DesiredSpectrumSliceRequest extends LazyRequestState {
-        trackIndex: number;
-        bandsPerOctave: SpectrumBandsSetting;
-        filePath: string;
-        generation: number;
-        cursorNorm: number;
-        globalCursorNorm: number;
-        requestedAt: number;
-    }
-    const spectrumRequests = new SpectrumRequestScheduler<DesiredSpectrumSliceRequest>({
-        now: spectrumNow,
-        setTimeout: (handler, ms) => window.setTimeout(handler, ms),
-        clearTimeout,
-        requestAnimationFrame,
-        refresh(advanceCursor) {
-            emitSpectrumZoom();
-            if (advanceCursor) {
-                spectrumCursorNorm = viewState.cursor;
-            }
-            refreshSpectrumViews();
-        },
-        isCurrent(request) {
-            const record = trackStore.get(request.trackId);
-            const currentTrackIndex = record ? trackStore.protocolIndexForId(record.id) : null;
-            return !!record && currentTrackIndex !== null && currentTrackIndex === request.trackIndex
-                && request.analysisId === analysisId
-                && request.settingsSignature === currentSpectrumDataSignature()
-                && !record.runtime.hidden && !record.result.error && !record.sourceChanged;
-        },
-        send(request) {
-            trackStore.require(request.trackId).requests.ask('slice', request.requestId, String(request.cursorNorm), request);
-            messaging.post({
-                type: 'request-spectrum-slice',
-                requestId: request.requestId,
-                analysisId: request.analysisId,
-                settingsSignature: request.settingsSignature,
-                trackIndex: request.trackIndex,
-                filePath: request.filePath,
-                sourceVersion: trackStore.require(request.trackId).result.sourceVersion,
-                cursorNorm: request.cursorNorm,
-                ...(request.bandsPerOctave ? { bandsPerOctave: request.bandsPerOctave } : {}),
-                // The answers are kept by key for the figure service (charts/cursorSpectrum.ts): the reply names them.
-                answers: CURSOR_AXIS,
-            });
-        },
-    });
-    function flushSpectrumRefresh() {
-        spectrumRequests.runFrame(true, true);
-    }
-    function scheduleSpectrumRefresh(mode: string) {
-        emitSpectrumZoom();
-        const kind = mode || 'interactive';
-        if (kind === 'immediate') {
-            flushSpectrumRefresh();
-            return;
-        }
-        if (kind === 'playback') {
-            queuePlaybackSpectrumRequests(viewState.cursor);
-            return;
-        }
-        spectrumRequests.scheduleFrame(kind !== 'hover', true);
     }
     // 'stage': every lane draws one step of the scan Recipe (trackStageMode.ts); it is not kept across sessions.
     /** The steps mode (created once the entry table it reads its Recipe from exists). */
@@ -484,7 +420,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         persistWebviewState({ linkScales: scalesLinked });
         syncLinkScalesButton();
         scheduleRender();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
     }
     /** Every figure's frequency axis to the other scale: each Figure draws again on it, and the setting is kept. */
     function toggleFrequencyScale(): void {
@@ -543,7 +479,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * place are stale, except while playing, whose own requests keep up with it.
      */
     function moveCursor(norm: number, playing = false): void {
-        if (!playing) invalidateDesiredSpectrumSliceRequests(true);
+        if (!playing) cursorAnswers.invalidate(true);
         viewState.setCursor(norm, playing ? 'cursor' : 'all');
         timesHeld.cursor = secondsAt(viewState.cursor);
         // Where the cursor is on the lanes' time axis (s), for the test that a lane's click moves it to the time read (R7, R13).
@@ -553,11 +489,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** The steps view's full data, which the peak of what it compares is read from (R7): never what is drawn. */
     const regionPeaks = createRegionPeaks(message => messaging.post(message));
-    /**
-     * How a spectrum's frequency axis is drawn, which its kept answers are of: linear from 0 Hz (1/N-octave bands are
-     * on a log axis whatever is asked: tracks_answers.py).
-     */
-    const CURSOR_AXIS = 'linear' as const;
     /** What every Figure of the bottom panel is made with: the page's answers and words. */
     const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'banded' | 'guideLabel'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
         createTracksFigureScreen({
@@ -660,12 +591,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });
         moveCursor(norm);
         if (inside) clickedLoop = { ...loopBefore }; else setLoopRegion(null);
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
         if (layout.touchPlays && sounds) { playback.playFrom(trackId); started = true; }
         return () => {
             if (started && (playback.trackId === trackId || playback.waitingTrackId === trackId)) playback.stop(trackId, { keepCursor: true });
             clickedLoop = clickedBefore;
-            moveCursor(cursorBefore); comparison.setRegion(regionBefore); scheduleSpectrumRefresh('immediate');
+            moveCursor(cursorBefore); comparison.setRegion(regionBefore); cursorAnswers.schedule('immediate');
         };
     }
     /** What the mouse does on a spectrogram outside the rows, for the hint line. */
@@ -981,18 +912,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * The backend let these kept cursor lines go (its store made room): the tracks' replies naming them are of
      * nothing, so they are forgotten and asked again at the cursor.
      */
-    function forgetCursorAnswers(keys: readonly string[]): void {
-        const gone = new Set(keys);
-        let any = false;
-        trackStore.activeIds().forEach(function (trackId) {
-            const record = trackStore.get(trackId);
-            if (record?.cursorAnswers.get()?.channels.some(channel => channel.key !== undefined && gone.has(channel.key))) {
-                record.cursorAnswers.clear();
-                any = true;
-            }
-        });
-        if (any) spectrumRequests.scheduleFrame(true, false);
-    }
     /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
     let cursorFigure: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
@@ -1119,7 +1038,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     ranged: x => { pairPanel.across(x); emitSpectrumZoom(); },
                     read: hz => pairPanel.follow(hz),
                     drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); pendingSampleOpening?.progress(); },
-                    letGo: forgetCursorAnswers,
+                    letGo: keys => cursorAnswers.forget(keys),
                     picked: spectrumPointClicked,
                     banded: x => spectrumBanded(x),
                     guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
@@ -1325,33 +1244,31 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 setSpectrumBands(0);
             }
             syncSpectrumBandsAvailability(reference !== null);
-            scheduleSpectrumRefresh('immediate');
+            cursorAnswers.schedule('immediate');
         },
         onLayoutChange() {
-            scheduleSpectrumRefresh('immediate');
+            cursorAnswers.schedule('immediate');
         },
     }, STR);
     /** The cursor the cursor spectrum's picture is of, which its header names. */
     const shownSpectrumCursor = new ShownSpectrumCursor();
+    const cursorAnswers = createCursorAnswers({
+        window, now: spectrumNow, messaging, events: runtimeEvents, trackStore,
+        cursor: () => viewState.cursor,
+        analysisId: () => analysisId,
+        settings: () => ({ signature: currentSettingsSignature(), bandsPerOctave: spectrumBandsPerOctave }),
+        playing: () => playback.isRunning(),
+        hidden: () => contentType === 'stage',
+        folded: () => layout.spectrumCollapsed,
+        laneInView,
+        trackOf: trackIdAtProtocolBoundary,
+        zoomed: emitSpectrumZoom,
+        refresh: refreshSpectrumViews,
+        drawLanes: requestRenderFrame,
+        answered: () => testBridge.publishAfterFrame(),
+    });
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
-    }
-    function currentSpectrumDataSignature() {
-        const signature = currentSettingsSignature();
-        return spectrumBandsPerOctave ? signature + '|bands=' + spectrumBandsPerOctave : signature;
-    }
-    function spectrumSliceRequestKey(trackId: TrackId) {
-        return trackId;
-    }
-    /**
-     * The generation whose spectra may not hold the last picture: one started by a change of what the spectra are
-     * (the STFT, the bands, an offset, a new analysis), not by a cursor action. Holding there would keep a picture of
-     * the old conditions on screen (SpectrumCommitHold is for one cursor action's answers arriving together).
-     */
-    let unheldSpectrumGeneration: number | null = null;
-    function invalidateDesiredSpectrumSliceRequests(cursorAction = false) {
-        spectrumRequests.invalidate();
-        unheldSpectrumGeneration = cursorAction ? null : spectrumRequests.generation;
     }
     /** The entry's name for a file, once the entry is made (the first tracks are drawn before it, and named again after: refreshTrackNames). */
     let entryTitle: (path: string) => string = () => '';
@@ -1366,23 +1283,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const name = result ? titleOf(result) : '';
         return channels.length > 1 ? name + ' ' + channelLabel(result, channelIndex) : name;
     }
-    function trackLocalCursorNorm(i: number, cursorNormValue: number) {
-        const result = state.results[i];
-        if (!result || result.error) {
-            return null;
-        }
-        const dur = result.durationSeconds || 0;
-        if (dur <= 0) {
-            return null;
-        }
-        const gs = trackStore.globalSpan();
-        const cursorSec = gs.startSec + cursorNormValue * gs.spanSec;
-        const local = (cursorSec - trackRuntimeAt(i).offsetSeconds) / dur;
-        if (local < 0 || local > 1) {
-            return null;
-        }
-        return local;
-    }
     /** A track taken off the screen: its cursor answers are forgotten and the backend lets go of what it kept of the file. */
     function releaseTrackDetail(i: number) {
         const result = state.results[i];
@@ -1390,108 +1290,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (!result || !record) {
             return;
         }
-        spectrumRequests.drop(spectrumSliceRequestKey(record.id));
-        record.requests.drop('slice');
-        record.cursorAnswers.clear();
+        cursorAnswers.release(record);
         messaging.post({ type: 'release-track-detail', analysisId: analysisId, settingsSignature: currentSettingsSignature(), trackIndex: i, filePath: result.filePath });
-    }
-    function spectrumCursorTolerance(result: ComparisonTrackState) {
-        const dur = result && result.durationSeconds ? result.durationSeconds : 0;
-        if (dur <= 0) {
-            return 0.002;
-        }
-        return Math.min(0.002, 0.01 / dur);
-    }
-    /** The track's kept answers when they are this cursor's: of the current settings, transformed at this cursor. */
-    function cursorAnswersAt(i: number, cursorNormValue: number): CursorAnswers | null {
-        const result = state.results[i];
-        const held = trackRecordAtIndex(i)?.cursorAnswers.get() ?? null;
-        const localNorm = trackLocalCursorNorm(i, cursorNormValue);
-        return held && result && localNorm !== null && held.settingsSignature === currentSpectrumDataSignature()
-            && Math.abs(held.cursorNorm - localNorm) < spectrumCursorTolerance(result) ? held : null;
-    }
-    /** The slice wanted or in flight for a track, unless a cursor move since has made its answer stale (it would be dropped). */
-    function currentSpectrumSliceRequest(record: NonNullable<ReturnType<typeof trackRecordAtIndex>>) {
-        const inFlight = record.requests.pending('slice')?.meta;
-        const pending = spectrumRequests.desiredFor(spectrumSliceRequestKey(record.id))
-            || (inFlight && 'generation' in inFlight ? inFlight as DesiredSpectrumSliceRequest : undefined);
-        return pending && pending.generation === spectrumRequests.generation ? pending : undefined;
-    }
-    function isSpectrumSliceRequestPendingForCursor(i: number, cursorNormValue: number) {
-        const record = trackRecordAtIndex(i);
-        const pending = record ? currentSpectrumSliceRequest(record) : undefined;
-        if (!pending) {
-            return false;
-        }
-        const result = state.results[i];
-        const localNorm = trackLocalCursorNorm(i, cursorNormValue);
-        if (localNorm === null) {
-            return false;
-        }
-        return pending.settingsSignature === currentSpectrumDataSignature()
-            && Math.abs((pending.cursorNorm ?? -1) - localNorm) < spectrumCursorTolerance(result);
-    }
-    /**
-     * A recording's cursor answers that failed, at that cursor under those settings: not asked again while the
-     * store's pause stands, then asked by themselves (stopped: the spectra are drawn again, which asks; playing, the
-     * next time asked at is another cursor anyway).
-     */
-    const failedCursorAnswers = createFailureHold(spectrumNow, () => { if (!playback.isRunning()) scheduleSpectrumRefresh('interactive'); });
-    const cursorAnswersAsked = (settingsSignature: string, localNorm: number): string => settingsSignature + '@' + localNorm;
-    /** Asks for track i's kept answers at the cursor, unless they are held, already on their way or failed a moment ago. */
-    function requestSpectrumSlice(i: number, cursorNormValue: number): void {
-        // With the cursor-spectrum panel folded, only the analysis window band on lanes near the view needs a slice.
-        // Nor while the comparison hides every spectrum (playing there would ask for slices nobody sees).
-        if (!spectrumRequests.allowsSliceRequests || contentType === 'stage' || (layout.spectrumCollapsed && !laneInView(i))) {
-            return;
-        }
-        const result = state.results[i];
-        const record = trackRecordAtIndex(i);
-        if (!record || !result || result.error || record.runtime.hidden) {
-            return;
-        }
-        const localNorm = trackLocalCursorNorm(i, cursorNormValue);
-        // At the track's very end there is no window to transform (the cursor is past its last sample).
-        if (localNorm === null || localNorm >= 1 || cursorAnswersAt(i, cursorNormValue)) {
-            return;
-        }
-        const settingsSignature = currentSpectrumDataSignature();
-        const pending = currentSpectrumSliceRequest(record);
-        if (pending && pending.settingsSignature === settingsSignature && Math.abs((pending.cursorNorm ?? -1) - localNorm) < spectrumCursorTolerance(result)) {
-            return;
-        }
-        if (failedCursorAnswers.holds(record.id, cursorAnswersAsked(settingsSignature, localNorm))) {
-            return;
-        }
-        spectrumRequests.want(spectrumSliceRequestKey(record.id), {
-            trackId: record.id,
-            requestId: nextRequestId('slice', i),
-            analysisId: analysisId,
-            settingsSignature: settingsSignature,
-            cursorNorm: localNorm,
-            globalCursorNorm: cursorNormValue,
-            trackIndex: i,
-            bandsPerOctave: spectrumBandsPerOctave,
-            filePath: result.filePath,
-            generation: spectrumRequests.generation,
-            requestedAt: spectrumNow(),
-        });
-    }
-    /**
-     * While playing, the one time every recording's answers are asked at. The answers are asked one recording after
-     * another while the cursor runs on: asked each at the cursor of its turn, the lines of one picture would be of as
-     * many times as there are recordings. So a time is taken, every recording is asked at it, and the next time is
-     * taken only once none of them is on its way (or, one never answered, after UNANSWERED_RETRY_MS).
-     */
-    let playbackSpectrumRound: { norm: number; startedAt: number } | null = null;
-    function queuePlaybackSpectrumRequests(cursorNormValue: number) {
-        const indices = trackStore.activeIds().map(trackId => trackStore.protocolIndexForId(trackId)).filter((index): index is number => index !== null);
-        const round = playbackSpectrumRound;
-        const underWay = round !== null && spectrumNow() - round.startedAt < UNANSWERED_RETRY_MS
-            && indices.some(index => isSpectrumSliceRequestPendingForCursor(index, round.norm));
-        const at = underWay ? round.norm : cursorNormValue;
-        if (!underWay) playbackSpectrumRound = { norm: at, startedAt: spectrumNow() };
-        indices.forEach(index => requestSpectrumSlice(index, at));
     }
     /** The range the spectrogram's display settings give the spectra too: a typed dB range (the first level's), a top frequency. */
     function spectrumSettingsRange(): SettingsRange {
@@ -1527,7 +1327,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             chip.outerHTML = roleChipHtml(filePath, role, index !== null ? trackOwnColor(index) : ownColor(0), STR);
         });
         // The cursor spectra are drawn in each track's role colour: repaint them (without asking for slices) when a role changes.
-        if (roleChanged && !spectraHidden) spectrumRequests.scheduleFrame(false, false);
+        if (roleChanged && !spectraHidden) cursorAnswers.repaint();
     }
     const hintFooter = createHintFooter(document);
     const taskStatus = createTaskStatus(document, window, announce);
@@ -1542,59 +1342,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (msg && bandAudio.handle(msg)) testBridge.publishAfterFrame();
     });
     messaging.onMessage(function (msg) {
-        if (!msg || (msg.type !== 'cursor-answers-result' && msg.type !== 'spectrum-slice-error')) {
-            return;
-        }
-        const active = spectrumRequests.settle(msg.requestId);
-        if (!active) {
-            return;
-        }
-        const i = msg.trackIndex;
-        const trackId = trackIdAtProtocolBoundary(i, msg);
-        const record = trackId ? trackStore.get(trackId) : undefined;
-        if (!trackId || !record) {
-            spectrumRequests.pump();
-            return;
-        }
-        const pending = record.requests.answering('slice', msg.requestId)?.meta;
-        if (!isResponseToLazyRequest(pending, trackId, msg)) {
-            spectrumRequests.pump();
-            return;
-        }
-        record.requests.settle(msg.requestId);
-        const isCurrent = active.generation === spectrumRequests.generation
-            && pending.analysisId === analysisId
-            && pending.settingsSignature === currentSpectrumDataSignature();
-        if (msg.type === 'cursor-answers-result' && isCurrent) {
-            record.cursorAnswers.set({
-                settingsSignature: msg.settingsSignature, cursorNorm: pending.cursorNorm ?? msg.cursorNorm, channels: msg.channels,
-                windowStartNorm: msg.windowStartNorm, windowEndNorm: msg.windowEndNorm, window: msg.window,
-            });
-            spectrumCursorNorm = active.globalCursorNorm;
-            runtimeEvents.emit(() => ({
-                type: 'spectrum-slice-timing',
-                timing: {
-                    requestId: msg.requestId,
-                    cursorNorm: active.cursorNorm,
-                    // The answers are kept, not sent: the backend's time is not in their reply.
-                    backendComputeMs: undefined,
-                    cursorToResponseMs: Math.max(0, spectrumNow() - active.requestedAt),
-                    responseAt: spectrumNow(),
-                    inFlight: 0,
-                    desiredCount: spectrumRequests.desiredCount,
-                },
-            }));
-        }
-        if (msg.type === 'spectrum-slice-error' && isCurrent) {
-            failedCursorAnswers.fail(trackId, cursorAnswersAsked(pending.settingsSignature, active.cursorNorm));
-        }
-        spectrumRequests.scheduleFrame(false, false);
-        // A slice moves the lanes' analysis window band, drawn on the waveform; while playing none is drawn and the
-        // answers keep coming, so they need no more than a playback frame's redraw.
-        if (playback.isRunning()) scheduleCursorRender();
-        else scheduleRender();
-        testBridge.publishAfterFrame();
-        spectrumRequests.pump();
+        if (msg) cursorAnswers.handle(msg);
     });
     // A track's file was written on disk (the host's watcher): its lanes are of the old version, so they stop and
     // offer to analyse again, as when a lazy answer comes back stale-source. A `current` notice came after the
@@ -1685,7 +1433,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             },
             'set-cursor': p => {
                 moveCursor(Number(p.cursorNorm));
-                scheduleSpectrumRefresh('immediate');
+                cursorAnswers.schedule('immediate');
             },
             // A listed file shown as a track or taken off, as the entry table's slots and ＋ do.
             'set-file-selected': p => setFilesShown([String(p.filePath)], !!p.selected),
@@ -1945,7 +1693,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (hidden && (record.id === playback.trackId || record.id === playback.waitingTrackId)) playback.stop(record.id);
             updateVisibility();
             scheduleRender();
-            scheduleSpectrumRefresh('immediate');
+            cursorAnswers.schedule('immediate');
             entryScreen.tracksChanged();
         },
         post: message => messaging.post(message),
@@ -2468,7 +2216,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // Defer first render so the browser has time to calculate flex layout
     requestAnimationFrame(function () {
         renderAll();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
         testBridge.publish();
         messaging.post({
             type: 'comparison-panel-ready',
@@ -2779,7 +2527,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (contentType !== 'stage') renderRuler();
         renderStackedTracks();
         // Back from the comparison: the spectra are drawn from what is held, and the cursor's slices asked for if missing.
-        if (spectraHidden && contentType !== 'stage') { spectraHidden = false; refreshSpectrumViews(); scheduleSpectrumRefresh('interactive'); }
+        if (spectraHidden && contentType !== 'stage') { spectraHidden = false; refreshSpectrumViews(); cursorAnswers.schedule('interactive'); }
         syncRoleChips();
         syncSourceChanged();
         updateVisibility();
@@ -2894,87 +2642,18 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         drawCursorOnCanvas(ctx, W, H, waveformCursorLineStyle(getComputedStyle(document.body).getPropertyValue('--text').trim()));
     }
     /** The span behind the spectrum currently shown for this track, in global timeline norms; null when that spectrum is not a backend slice. */
-    function analysisWindowBand(trackIndex: number): AnalysisWindowBand | null {
-        const result = state.results[trackIndex];
-        const record = trackRecordAtIndex(trackIndex);
-        const localNorm = trackLocalCursorNorm(trackIndex, spectrumCursorNorm);
-        // At the exact track end there is no window to transform.
-        if (!result || !record || record.runtime.hidden || localNorm === null || localNorm >= 1) {
-            return null;
-        }
-        // Answers of another cursor (this one's still on their way after playback or a move) would put the band elsewhere.
-        const slice = cursorAnswersAt(trackIndex, spectrumCursorNorm);
-        if (!slice) {
-            return null;
-        }
-        const placement = trackTimelinePlacement(trackRuntimeAt(trackIndex).offsetSeconds, result.durationSeconds, trackStore.globalSpan());
-        return {
-            startNorm: placement.offsetNorm + slice.windowStartNorm * placement.trackDurRatio,
-            endNorm: placement.offsetNorm + slice.windowEndNorm * placement.trackDurRatio,
-            window: slice.window,
-        };
-    }
-    /** The bands last drawn, kept while one action's cursor spectra are still arriving so every track's band moves together. */
-    const shownWindowBands = createLatestAnswers<AnalysisWindowBand | null>();
-    const spectrumCommitHold = new SpectrumCommitHold({
-        now: spectrumNow,
-        setTimeout: (handler, ms) => window.setTimeout(handler, ms),
-        clearTimeout: (id) => window.clearTimeout(id),
-        onExpired() {
-            scheduleRender();
-            spectrumRequests.scheduleFrame(false, false);
-        },
-    });
-    /** Whether a shown track's spectrum at the cursor is still on its way (and the hold has not run out); one answer per drawing pass. */
-    let holdingThisPass: boolean | null = null;
-    function holdingSpectrumCommit() {
-        if (holdingThisPass !== null) {
-            return holdingThisPass;
-        }
-        const pending = trackStore.displayOrder.some(function (trackId) {
-            const record = trackStore.require(trackId);
-            return !record.runtime.hidden && isSpectrumSliceRequestPendingForCursor(record.protocolIndex, spectrumCursorNorm);
-        });
-        holdingThisPass = spectrumCommitHold.holds(pending && spectrumRequests.generation !== unheldSpectrumGeneration, spectrumRequests.generation);
-        // Every lane drawn in this pass sees the same answer, so the cap never splits a frame.
-        queueMicrotask(function () { holdingThisPass = null; });
-        return holdingThisPass;
-    }
-    function displayedWindowBand(trackIndex: number, channelIndex: number, holding: boolean): AnalysisWindowBand | null {
-        const record = trackRecordAtIndex(trackIndex);
-        if (!record) {
-            return null;
-        }
-        const key = record.id + ':' + channelIndex;
-        // A hidden track keeps no band to show again when it comes back.
-        if (record.runtime.hidden) {
-            shownWindowBands.delete(key);
-            return null;
-        }
-        // While playing no band is drawn: the header's caption reads the live one and nothing is kept for after.
-        if (playback.isRunning()) {
-            return analysisWindowBand(trackIndex);
-        }
-        if (holding) {
-            // A track with nothing shown yet (after playback, or just shown again) waits for the others too.
-            return shownWindowBands.get(key) ?? null;
-        }
-        const band = analysisWindowBand(trackIndex);
-        shownWindowBands.set(key, band);
-        return band;
-    }
     function drawAnalysisWindowOnCanvas(ctx: CanvasRenderingContext2D, W: number, H: number, trackIndex: number, channelIndex: number) {
         // The band marks the window of the cursor spectrum below: with that panel folded there is no spectrum it is of.
         if (layout.spectrumCollapsed) {
-            shownWindowBands.clear();
+            cursorAnswers.forgetWindowBands();
             return;
         }
         if (playback.isRunning()) {
             // The bands from before playback are not shown again when it stops.
-            shownWindowBands.clear();
+            cursorAnswers.forgetWindowBands();
             return;
         }
-        const band = displayedWindowBand(trackIndex, channelIndex, holdingSpectrumCommit());
+        const band = cursorAnswers.windowBand(trackIndex, channelIndex);
         if (band) {
             drawAnalysisWindowBand(ctx, band, waveformView.timeRange(), W, H, isLightTheme());
         }
@@ -3123,7 +2802,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         const tracksWrapper = requiredElementById(document, 'tracks-wrapper');
         // Lanes scrolled into view are drawn then.
-        tracksWrapper.addEventListener('scroll', function () { scheduleRender(); scheduleSpectrumRefresh('scroll'); }, { passive: true });
+        tracksWrapper.addEventListener('scroll', function () { scheduleRender(); cursorAnswers.schedule('scroll'); }, { passive: true });
         const toolbarHandlers = { onAction: handleToolbarAction };
         attachToolbarActions(document.getElementById('toolbar'), toolbarHandlers);
         const toolbarElement = document.getElementById('toolbar');
@@ -3378,7 +3057,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 setSpectrumHeight(layout.spectrumOverlayHeight);
             }
             scheduleRender();
-            scheduleSpectrumRefresh('interactive');
+            cursorAnswers.schedule('interactive');
         }, typeof ResizeObserver === 'function' ? ResizeObserver : undefined);
         // A theme switched while open (VS Code changes the body's class): the canvases repaint in its colours.
         if (typeof MutationObserver === 'function') {
@@ -3395,7 +3074,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 arrange.travel?.forget();
                 arrange.ahead?.forget();
                 scheduleRender();
-                scheduleSpectrumRefresh('interactive');
+                cursorAnswers.schedule('interactive');
             }).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme-kind'] });
         }
         attachAudioEvents();
@@ -3429,7 +3108,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 const step = arrowCursorStep(shiftKey, trackStore.globalSpan().spanSec, waveformView.start, waveformView.end, (active as HTMLCanvasElement).width || 800);
                 moveCursor(viewState.cursor + direction * step);
             },
-            arrowReleased: () => scheduleSpectrumRefresh('immediate'),
+            arrowReleased: () => cursorAnswers.schedule('immediate'),
         }));
         // カーソル時刻のパワースペクトルのホバーとキーボード
         (function attachSpectrumCursorEvents() {
@@ -3606,8 +3285,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         });
         // A zoom on the linear FFT axis means a different range on the log band axis, so start from the whole range.
         cursorFigureScreen()?.whole();
-        invalidateDesiredSpectrumSliceRequests();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.invalidate();
+        cursorAnswers.schedule('immediate');
     }
     function setSpectrumCollapsed(next: boolean) {
         layout.setSpectrumCollapsed(next);
@@ -3622,12 +3301,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 emitSpectrumZoom();
                 updatePlaybackButtons();
                 scheduleRender();
-                scheduleSpectrumRefresh('immediate');
+                cursorAnswers.schedule('immediate');
                 return;
             case 'spectrum-height':
                 emitSpectrumZoom();
                 syncSpectrumCanvasCssHeight();
-                scheduleSpectrumRefresh('immediate');
+                cursorAnswers.schedule('immediate');
                 return;
             case 'wave-share':
                 scheduleRender();
@@ -3664,7 +3343,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 // lines that follow the cursor are drawn again.
                 rowsScreen.marks();
                 if (!next) {
-                    scheduleSpectrumRefresh('immediate');
+                    cursorAnswers.schedule('immediate');
                 }
                 return;
             }
@@ -3680,7 +3359,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 // Leaving maximize puts back the height the user set before.
                 syncSpectrumCanvasCssHeight();
                 scheduleRender();
-                scheduleSpectrumRefresh('immediate');
+                cursorAnswers.schedule('immediate');
                 return;
             }
         }
@@ -3845,27 +3524,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         drawEveryLane = true;
         try { renderStackedTracks(); } finally { drawEveryLane = false; }
         // The analysis window band drawn on each lane comes from its cursor spectrum: lanes out of view ask for theirs too.
-        if (contentType !== 'stage') requestEveryCursorSpectrum(spectrumCursorNorm);
-    }
-    /** The open cursor-spectrum requests. */
-    function openDetailRequestIds(): Set<string> {
-        const ids = new Set<string>();
-        state.results.forEach(function (_: ComparisonTrackState, i: number) {
-            const pending = trackRecordAtIndex(i)?.requests.pending('slice');
-            if (pending) ids.add(pending.requestId);
-        });
-        spectrumRequests.openRequestIds().forEach(function (id) { ids.add(id); });
-        return ids;
-    }
-    /** Asks for the cursor spectrum of every shown track, whether or not its lane is on screen. */
-    function requestEveryCursorSpectrum(cursorNorm = viewState.cursor) {
-        drawEveryLane = true;
-        try {
-            trackStore.activeIds().forEach(function (trackId) {
-                const record = trackStore.require(trackId);
-                if (!record.runtime.hidden) requestSpectrumSlice(record.protocolIndex, cursorNorm);
-            });
-        } finally { drawEveryLane = false; }
+        if (contentType !== 'stage') cursorAnswers.askEvery();
     }
     const exports = createTrackExports({
         document, window, strings: STR, messaging, saving, announce, taskStatus, trackStore, titleOf,
@@ -3873,15 +3532,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         loop: () => viewState.loop,
         drawEveryRow: renderEveryLane,
         rowsBusy: () => rowsScreen.busy(),
-        openRequestIds: openDetailRequestIds,
+        openRequestIds: () => cursorAnswers.openRequestIds(),
         cursorFigure: cursorFigureScreen,
         askCursorSpectra() {
-            spectrumCursorNorm = viewState.cursor;
-            requestEveryCursorSpectrum(spectrumCursorNorm);
-            return trackStore.activeIds().some(trackId => {
-                const record = trackStore.require(trackId), i = record.protocolIndex;
-                return !record.runtime.hidden && !cursorAnswersAt(i, spectrumCursorNorm) && isSpectrumSliceRequestPendingForCursor(i, spectrumCursorNorm);
-            });
+            cursorAnswers.askEvery(viewState.cursor);
+            return cursorAnswers.waiting();
         },
         drawCursorSpectrum: renderOverlaySpectrum,
     });
@@ -4033,20 +3688,19 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         syncSpectrumCanvasCssHeight();
-        const playing = playback.isRunning();
+        const playing = playback.isRunning(), cursor = cursorAnswers.cursor();
         const lines: CursorSpectrumLine[] = [];
         let pending = false;
         trackStore.displayOrder.forEach(function (trackId) {
             const record = trackStore.require(trackId);
-            const i = record.protocolIndex;
-            const localNorm = trackLocalCursorNorm(i, spectrumCursorNorm);
+            const localNorm = cursorAnswers.localNorm(record, cursor);
             if (record.runtime.hidden || record.result.error || localNorm === null || localNorm >= 1) {
                 return;
             }
-            requestSpectrumSlice(i, spectrumCursorNorm);
-            const held = cursorAnswersAt(i, spectrumCursorNorm);
+            cursorAnswers.ask(record, cursor);
+            const held = cursorAnswers.heldAt(record, cursor);
             if (!held) {
-                pending = pending || isSpectrumSliceRequestPendingForCursor(i, spectrumCursorNorm);
+                pending = pending || cursorAnswers.onTheWay(record, cursor);
                 return;
             }
             const channels = channelsForResult(record.result);
@@ -4060,7 +3714,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     ...(channel.extent !== undefined ? { extent: channel.extent } : {}) });
             });
         });
-        if (pending && screen.shown() && (playing || holdingSpectrumCommit())) {
+        if (pending && screen.shown() && (playing || cursorAnswers.holding())) {
             // The last picture stays: its header keeps that picture's time (ShownSpectrumCursor).
             shownSpectrumCursor.keep();
             return;
@@ -4072,11 +3726,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // The picture of these lines is on its way and the one before stays on show: the header's time and the
             // legend stay that picture's until this one arrives (spectrumPictureArrived).
             shownSpectrumCursor.keep();
-            spectrumToShow = { norm: spectrumCursorNorm, lines };
+            spectrumToShow = { norm: cursor, lines };
             return;
         }
         spectrumToShow = null;
-        shownSpectrumCursor.drawn(spectrumCursorNorm);
+        shownSpectrumCursor.drawn(cursor);
         writeSpectrumLegend(lines);
     }
     /** The cursor and the lines of the picture on its way, said beside the figure once it is on show. */
@@ -4087,7 +3741,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         spectrumToShow = null;
         shownSpectrumCursor.drawn(next.norm);
         // The cursor went on meanwhile: this picture is a kept one already.
-        if (next.norm !== spectrumCursorNorm) shownSpectrumCursor.keep();
+        if (next.norm !== cursorAnswers.cursor()) shownSpectrumCursor.keep();
         writeSpectrumLegend(next.lines);
         writeSpectrumCursorTime();
     }
@@ -4105,16 +3759,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (el) {
             const gs = trackStore.globalSpan();
             // While the last picture is kept, its time: the lines, readouts and window caption are of that picture.
-            const shownNorm = contentType !== 'stage' ? shownSpectrumCursor.at(spectrumCursorNorm) : spectrumCursorNorm;
+            const shownNorm = contentType !== 'stage' ? shownSpectrumCursor.at(cursorAnswers.cursor()) : cursorAnswers.cursor();
             el.textContent = '@ ' + formatClockTime(gs.startSec + shownNorm * gs.spanSec) + analysisWindowCaption();
         }
     }
     function analysisWindowCaption() {
         const gs = trackStore.globalSpan();
         const captions = new Set<string>();
-        const holding = holdingSpectrumCommit();
         for (const trackId of trackStore.displayOrder) {
-            const band = displayedWindowBand(trackStore.require(trackId).protocolIndex, 0, holding);
+            const band = cursorAnswers.windowBand(trackStore.require(trackId).protocolIndex, 0);
             if (band) {
                 const ms = (band.endNorm - band.startNorm) * gs.spanSec * 1000;
                 // Written by the plots' own number text (a true minus): "−0.012–0.010 s (21.33 ms)".
@@ -4160,7 +3813,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         announce((STR.announceTrackRemoved || 'Track {n} removed').replace('{n}', String(n)));
         updateVisibility();
         scheduleRender();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
     }
     function adjustOffset(idx: number, deltaSeconds: number) {
         setTrackOffset(idx, trackRuntimeAt(idx).offsetSeconds + deltaSeconds);
@@ -4169,10 +3822,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function setTrackOffset(idx: number, seconds: number, refreshSpectrum = true): void {
         trackRuntimeAt(idx).offsetSeconds = seconds;
         keepTimes(true);
-        invalidateDesiredSpectrumSliceRequests();
+        cursorAnswers.invalidate();
         updateOffsetDisplays();
         scheduleRender();
-        if (refreshSpectrum) scheduleSpectrumRefresh('immediate');
+        if (refreshSpectrum) cursorAnswers.schedule('immediate');
     }
     // ── Spectrogram settings popover ──
     function setSpectrogramDisplay(given: SpectrogramDisplaySettings): void {
@@ -4186,7 +3839,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // Touching the settings is the user's way to try a failed row again.
         rowFailures.clear();
         scheduleRender();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
         testBridge.publishAfterFrame();
     }
     /**
@@ -4196,7 +3849,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * analysed is analysed again the same way (its "analyse again" button).
      */
     function reanalyzeSpectrogram(busy: string = STR.reanalyzingStft): void {
-        invalidateDesiredSpectrumSliceRequests();
+        cursorAnswers.invalidate();
         regionPeaks.clear();
         setReanalyzeBusy(true, busy);
         messaging.post({ type: 'request-reanalyze', settings: spectrogramSettings.settings });
@@ -4212,7 +3865,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (before.minFrequencyHz !== spectrogramSettings.display.minFrequencyHz || before.maxFrequencyHz !== spectrogramSettings.display.maxFrequencyHz) spectrogramFrequencyView = null;
             messaging.post({ type: 'update-spectrogram-settings', settings: spectrogramSettings.settings });
             scheduleRender();
-            scheduleSpectrumRefresh('immediate');
+            cursorAnswers.schedule('immediate');
         },
         onApply(settings) {
             spectrogramSettings.applyStft(settings);
@@ -4278,7 +3931,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const span = trackStore.globalSpan();
             if (!(span.spanSec > 0)) return;
             moveCursor(Math.min(1, Math.max(0, (seconds - span.startSec) / span.spanSec)));
-            scheduleSpectrumRefresh('immediate');
+            cursorAnswers.schedule('immediate');
         },
         harmonicsNear: (trackId, nearHz) => {
             const lineId = cursorLineId(trackId, 0);
@@ -4364,9 +4017,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             syncSelectionSummary();
         }
         setReanalyzeBusy(false);
-        invalidateDesiredSpectrumSliceRequests();
+        cursorAnswers.invalidate();
         // A host drops a request whose source was cleared, so waiting for its answer would block every later cursor spectrum.
-        spectrumRequests.abandonActive();
+        cursorAnswers.abandon();
         const update = trackStore.applyAnalysisUpdate(results);
         analysisId = createAnalysisId();
         regionPeaks.clear();
@@ -4388,7 +4041,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         announce((STR.announceAnalysisDone || 'Analysis complete: {count} tracks').replace('{count}', String(state.results.length)));
         entryScreen.tracksChanged();
         scheduleRender();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
         testBridge.publishAfterFrame();
     }
     // ── Track drag reorder ──
@@ -4415,7 +4068,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
         }
         scheduleRender();
-        scheduleSpectrumRefresh('immediate');
+        cursorAnswers.schedule('immediate');
     }
     ensureCalibrationStyles(document);
 }

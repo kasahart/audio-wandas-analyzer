@@ -199,7 +199,7 @@ export const FILELESS_KEYS: Record<string, Listed> = {
 
 /** createLatestAnswers outside the store, each with what keys its subjects and what makes a value no longer current. */
 export const LATEST_ANSWERS: Record<string, Listed> = {
-    'src/webview/runtime/comparisonRuntime.ts#shownWindowBands': notAnswer('per track, the band last drawn while one action\'s spectra arrive; made again on each commit'),
+    'src/webview/runtime/tracks/cursorAnswers.ts#shownBands': notAnswer('per track, the band last drawn while one action\'s spectra arrive; made again on each commit'),
     'src/webview/runtime/entry/entryRuntime.ts#calibrations': notAnswer('per file, how many calibration changes the host told of: the epoch in every scan\'s key (fileEpoch)'),
     'src/webview/runtime/entry/entryRuntime.ts#sources': notAnswer('per file, how many changes on disk the watcher told of: the epoch in every scan\'s key (fileEpoch)'),
     'src/webview/runtime/entry/entryHeaders.ts#channelAnswers': unmigrated('per file, its header\'s channels; read again when the file changes on disk (entry-source-changed: the earlier header shows until the new one is in) and failures held by createFailureHold'),
