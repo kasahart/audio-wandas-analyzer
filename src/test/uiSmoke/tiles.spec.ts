@@ -1034,7 +1034,7 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         // The third recording (0.5 s) has nothing in the frame, and says so.
         await page.mouse.click(...await at(2, 0.2, 500));
         await expect(playingTiles).toHaveCount(0);
-        await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? '')).toContain(STR.tilesNothingInFrame.replace('{name}', '').trim());
+        await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? '')).toContain(STR.nothingInFrame.replace('{name}', '').trim());
 
         // The fourth has no picture and no length in the list: its length is read first, never the whole of it played.
         const before = (await asks()).length;

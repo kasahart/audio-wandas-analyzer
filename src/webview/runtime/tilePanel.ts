@@ -1411,7 +1411,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     };
     /** What a tile's sound is of, as set: neither a recording's length found out later nor another tile's picture changes it. */
     const shownKey = (row: TileRow): string => JSON.stringify([deps.frame?.region(row.filePath) ?? typedDrawn('x'), bandOf(row)]);
-    const nothingShown = (row: TileRow): string => (deps.frame?.region(row.filePath) ? strings.tilesNothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
+    const nothingShown = (row: TileRow): string => (deps.frame?.region(row.filePath) ? strings.nothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown, or from the second `at` in it: its address known, at once; else once the host has said it. */
     const startSound = (key: string, byChain = false, slot = false, at: number | null = null): void => {

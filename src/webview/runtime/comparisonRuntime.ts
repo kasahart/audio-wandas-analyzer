@@ -29,6 +29,7 @@ import { HostMessenger, type ExportedFile } from './hostMessaging';
 import {
     createTrackTimeMapping,
     globalNormFromTrackTime as mapGlobalNormFromTrackTime,
+    endMargin,
 } from './playback';
 import { createAudioFader } from './audioFade';
 import { PlaybackController } from './playbackController';
@@ -278,6 +279,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band: listenBand });
         },
         holdsLoop: () => frameDrag !== null || frameKeys !== null,
+        outsideRegion(idx) {
+            const result = state.results[idx], region = eventHeard ? null : timesHeld.region;
+            if (!result || !region) return false;
+            const start = tileOffset(result.filePath), seconds = result.durationSeconds || 0;
+            if (region.end > start && region.start < start + seconds - endMargin(seconds)) return false;
+            sayHere(STR.nothingInFrame.replace('{name}', () => result.fileName));
+            return true;
+        },
         bandState: (now, _trackId, why) => {
             listenBandState = now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) };
             writeListenBand();
@@ -1836,6 +1845,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** Set once the trend view exists (below): the folder table tells it when its filters leave other files. */
     let trendNarrowed: (() => void) | undefined;
+    /** Set with it: the recording picked on another arrangement is the one its lists show as picked. */
+    let trendPicked: ((filePath: string) => void) | undefined;
     /**
      * The recording chosen: one for every arrangement. A row picked in the table (or its tile), a track pressed or
      * focused, a comparison shown by its number each choose it, and the others follow: the table's picked row, the
@@ -1867,6 +1878,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const pick = entryScreen.pickedFile();
         if (pick === chosenRecording.entryPick) return;
         chosenRecording.entryPick = pick;
+        if (pick) trendPicked?.(pick);
         if (pick) chooseRecording(pick, 'entry');
     }
     /** The arrangement on screen may be another one: the switch shows it, and the recordings travel to one a key or a button went to. */
@@ -1996,6 +2008,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         : undefined;
     if (trendPanel) {
         trendNarrowed = () => trendPanel.narrowedChanged();
+        trendPicked = filePath => trendPanel.pickedElsewhere(filePath);
         messaging.onMessage(message => {
             if (message.type === 'summary-result') trendPanel.receive(message);
             // A calibration written (one track's, or Calibrate all) changes the lines' levels and their lanes.
@@ -2193,7 +2206,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function roleAtHand(slot: number) {
         const line = entryScreen.slotKeys()[slot];
         if (!line) {
-            const chosen = entryScreen.pickedLine() ?? chosenRecording.file ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null);
+            // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
+            const chosen = entryScreen.pickedLine() ?? (entryScreen.pickHidden() ? null : chosenRecording.file) ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null);
             if (!chosen) { sayHere(STR.roleBarNoChosen); return; }
             entryScreen.setTrackRole(chosen, slot);
             // As a role given in the table: Compare draws the recordings that are tracks.

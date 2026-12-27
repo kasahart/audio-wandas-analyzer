@@ -48,6 +48,8 @@ export interface TrendPanel {
      * update, which reads it when it ends). `reset`: another folder is listed, so what is drawn is taken off first.
      */
     refresh(reset?: boolean): void;
+    /** Another recording is the one picked now, on any arrangement: the lists show that one, or none where they have it not. */
+    pickedElsewhere(filePath: string): void;
     /** The theme went light or dark (the own colours were switched): the legend and the lines take the new ones, nothing is read. */
     themeChanged(): void;
     /** The folder table is narrowed to other files: an open view reads the trend of those (no recording is read). */
@@ -402,6 +404,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             void ask('stop').catch(fail);
         }
     };
+    /** Whether a recording of the lists (named by its path in the folder) is that file. */
+    const isFile = (name: string, filePath: string): boolean => filePath === name || filePath.replace(/\\/gu, '/').endsWith(`/${name}`);
     /** A row of a list pressed: its recording is picked, or let go of when it was. */
     const pick = (event: Event): void => {
         const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('tr[data-trend-far-row]');
@@ -423,6 +427,12 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             waiting.delete(message.requestId);
             if ('error' in message) pending.reject(new Error(message.error));
             else pending.resolve(message.value);
+        },
+        pickedElsewhere(filePath) {
+            if (picked && isFile(picked.path, filePath)) return;
+            const item = [...rows.values()].find(({ far }) => isFile(far.path, filePath));
+            picked = item ? { channel: item.image.channel, path: item.far.path } : null;
+            if (open) showPicked();
         },
         refresh(reset = false) {
             if (!open) return;

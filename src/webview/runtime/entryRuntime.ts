@@ -217,6 +217,8 @@ export interface EntryScreen {
     pickNamed(name: string, channel: number): void;
     /** The picked row's line (its key: a recording, or one channel of it), or null while none is picked. */
     pickedLine(): string | null;
+    /** Whether a recording is picked that no row listed now shows (a filter hides it): nothing on screen says it is the one. */
+    pickHidden(): boolean;
     /** Plays the picked row's recording as Space on the table does (again stops it); false, and nothing done, while no row is picked. */
     playPicked(): boolean;
     /** The name of the recording in each role 0–3 as its row shows it (null: the role is empty). */
@@ -621,6 +623,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             tableWrap.scrollTop = before.scrollTop;
         };
     }
+    /** The row the keys and the bar act on, only while it is listed: one a filter hides plays nothing and takes no role. */
+    const listedFocus = (): string | null => (focus.key && shownRows.some(row => row.key === focus.key) ? focus.key : null);
     /** A row the user picked takes the focus. */
     function focusOn(key: string | null): void {
         focus.key = key;
@@ -1774,9 +1778,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // In the tile view a tile is a recording, shown by its first listed row: the keys act on that row, the one the
             // tile's caption and tools are of (the table may have left the focus on another channel's row).
             if (action && columns !== null) { const tile = tileRows().picked; if (tile !== null) focus.key = tile; }
-            if (action === 'slot') { if (!event.repeat && focus.key && rows.some(row => row.key === focus.key)) setSlot(Number(event.key), focus.key); }
+            if (action === 'slot') { const key = listedFocus(); if (!event.repeat && key) setSlot(Number(event.key), key); }
             else if (action === 'open') openSlotted();
-            else if (action === 'play') { if (focus.key) deps.play?.(fileOfKey(focus.key)); }
+            else if (action === 'play') { const key = listedFocus(); if (key) deps.play?.(fileOfKey(key)); }
             else if (action === 'memo') { if (focus.key) openMemo(focus.key); }
             else if (action === 'track') { if (focus.key && chosen.mode === 'all') { toggleTrack(focus.key); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
@@ -1840,7 +1844,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         },
         isOpen: () => !screen.hidden && maximized,
         isListed: () => !screen.hidden,
-        pickedFile: () => (!screen.hidden && focus.picked && focus.key ? byKey.get(focus.key)?.filePath ?? null : null),
+        pickedFile: () => { const key = focus.picked ? listedFocus() : null; return !screen.hidden && key !== null ? byKey.get(key)?.filePath ?? null : null; },
         pickFile(filePath, line) {
             if (screen.hidden) return;
             if (focus.picked && focus.key && byKey.get(focus.key)?.filePath === filePath && (!line || line === focus.key || !shownRows.some(row => row.key === line))) return;
@@ -1856,11 +1860,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const row = of.find(item => item.ch === channel + 1) ?? of[0];
             if (row) focusOn(row.key);
         },
-        pickedLine: () => (!screen.hidden && focus.picked && focus.key && byKey.has(focus.key) ? focus.key : null),
+        pickedLine: () => (!screen.hidden && focus.picked ? listedFocus() : null),
+        pickHidden: () => !screen.hidden && focus.picked && listedFocus() === null,
         playPicked() {
             // In the tile view the picked tile's row, as the keys there take it.
-            const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? focus.key : focus.key;
-            if (screen.hidden || !key || !byKey.has(key)) return false;
+            const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? listedFocus() : listedFocus();
+            if (screen.hidden || !key) return false;
             deps.play?.(fileOfKey(key));
             return true;
         },

@@ -245,6 +245,21 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     const picked = async (): Promise<string | null> => ((await rendered(page)).entry.focused ?? '').split('#')[0] || null;
     expect(await picked()).toBe(second);
 
+    // The picked recording hidden (the list of excluded ones holds another): ▶ and an empty role do not act on it unseen.
+    const unseen = `Rule: ▶ and an empty role act on the recording picked only while a row shows it. Fix: listedFocus in src/webview/runtime/entryRuntime.ts`;
+    await rows.nth(3).hover();
+    await rows.nth(3).locator('[data-action="entry-row-exclude"]').click();
+    const excluded = page.locator('[data-action="entry-view-excluded"]');
+    await excluded.click();
+    await expect(rows).toHaveCount(1);
+    await role(page, 3).click();
+    await expect(page.locator('#hint-footer'), unseen).toHaveText(STR.roleBarNoChosen);
+    await expect(role(page, 3), unseen).toHaveClass(/is-empty/);
+    await bar(page).locator('[data-action="play-chosen"]').click();
+    await expect(page.locator('#hint-footer'), unseen).toHaveText(STR.playBarNothing);
+    await excluded.click();
+    expect(await picked(), 'shown again, it is still the one picked').toBe(second);
+
     // A filled role's chip goes to its recording: the table's picked row.
     await role(page, 1).click();
     await expect.poll(picked, { message: `Rule: a filled role's chip goes to its recording. ${FIX} roleAtHand (chooseRecording)` }).toBe(first);

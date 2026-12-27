@@ -380,6 +380,12 @@ test('pressing a recording of the list marks its column on the trend and draws i
     rows()[1].dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
     seen = p.trend.inspect();
     assert.deepEqual([seen.picked, seen.marked, seen.diffTitle], ['', null, ''], 'pressed again: let go of');
+    // Another recording picked elsewhere (the table, the tiles) is the one picked here too: ▶ plays that one.
+    const one = 'Rule: the recording chosen is one on every arrangement. Fix: pickedElsewhere in src/webview/runtime/trendPanel.ts';
+    p.trend.pickedElsewhere('/plant/line1/m_20260306.wav');
+    assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['m_20260306.wav', 1772776800], one);
+    p.trend.pickedElsewhere('/plant/line1/m_20260305.wav');
+    assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['', null], `${one}: one the list has not leaves none lit`);
     // A recording whose levels were not kept is marked, with no bars.
     rows()[2].dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
     seen = p.trend.inspect();
