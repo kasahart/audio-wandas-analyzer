@@ -15,6 +15,8 @@ import { createSpectrogramControls } from './tracks/spectrogramControls';
 import { createSpectrumBands } from './tracks/spectrumBands';
 import { createTrackActions } from './tracks/trackActions';
 import { createTrackLookup } from './tracks/trackLookup';
+import { createPressedPlay } from './tracks/pressedPlay';
+import { createComparisonView } from './compare/comparisonView';
 import { createTrackSounds } from './tracks/trackSounds';
 import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
@@ -189,11 +191,27 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const conditionBar = createConditionBar({
         document, linePx: LINE_PX, gapPx: LINE_GAP_PX,
         ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
-        compared: () => (contentType === 'stage' ? stageMode?.root ?? null : null),
+        compared: () => (compareView.shown() ? stageMode?.root ?? null : null),
     });
     /** The bar of controls at the bottom, made once the screens it speaks for are. */
     const bottom: { controls?: BottomControls } = {};
     const spectrogramSettings = new SpectrogramSettingsStore(state.spectrogramSettings);
+    /** What is compared, for every screen, playback and the report (state/comparison.ts). */
+    const comparison = createComparisonState();
+    /** The steps they are analysed by, the same for every one (state/steps.ts). */
+    const steps = createStepsState<RecipeDocument>();
+    const compareView = createComparisonView({
+        document, comparison, layout, stage: () => stageMode, entry: () => entryScreen,
+        chosen: () => chosenRecording.file(),
+        shownFiles: () => [...new Set(trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error).map(record => record.result.filePath))],
+        addTracks: filePaths => trackActions.select(filePaths),
+        revealRow(filePath) {
+            const record = tracks.ofFile(filePath);
+            if (record) requestAnimationFrame(() => document.querySelector(`.track-row[data-track-id="${record.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+        },
+        endEvent() { if (regionInView.event()) regionInView.show(); },
+        changed() { conditionBar.place(); arrange.travel?.noticed(); scheduleRender(); },
+    });
     const sources = createSourcesPanel({
         window, document, strings: STR, layout, selection,
         python: hasPythonEnvironmentPicker ? shownPython : null,
@@ -305,14 +323,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // 'stage': every lane draws one step of the scan Recipe (trackStageMode.ts); it is not kept across sessions.
     /** The steps mode (created once the entry table it reads its Recipe from exists). */
     let stageMode: TrackStageMode | null = null;
-    /** Where the steps view was opened from, where Esc goes back to: the tracks' 重ねる, or the entry table. */
-    let stageEntrance: 'tracks' | 'table' = 'tracks';
     /** A track's role from the entry table's slots (set once the table exists; tracks drawn before it have none). */
     let trackRole: (filePath: string) => RoleChipRole | undefined = () => undefined;
-    // 'waveform': the lanes show each channel's waveform with its spectrogram under it.
-    let contentType: 'waveform' | 'stage' = 'waveform';
-    /** Left the comparison, which does not draw the spectra it hides: they are drawn on the next frame. */
-    let spectraHidden = false;
     /** What a channel's levels are of (unit, reference, the reference's name): channels of another are on another scale (R4). */
     const levelOf = (ch: ChannelSummary | undefined): string => levelKeyOf(trackLevelInput([ch], undefined));
     const linkedScales = createLinkedScales({
@@ -380,7 +392,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const ROW_SPLIT_PX = 5;
     const shownRows = createShownRows({
         document, strings: STR, trackStore, titleOf, seriesName: spectrumSeriesLabel, colourOf: trackColor, zoom: waveformView, layout,
-        away: () => contentType === 'stage',
+        away: compareView.shown,
         autoStft: () => spectrogramSettings.settings.auto,
     });
     /** The bottom bar's "touch plays" as the setting is (layoutSettings.ts): pressed while a press on a picture plays it. */
@@ -399,7 +411,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         headerWidth: () => trackHeaderBeside(window.innerWidth),
         plotWidth: () => rowsScreen.plotWidth(),
         timePopover: () => waveformRangePopover,
-        away: () => contentType === 'stage',
+        away: compareView.shown,
         stopFollowing: disableFollowCursor,
         said: emitWaveformZoom,
         redraw: scheduleRender,
@@ -444,7 +456,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             : said === 'failed' ? spectrogramFailureText(STR, reason ?? '') : said === 'too-large' ? STR.rowTooLarge : said === 'too-short' ? STR.rowTooShort : STR.spectrogramLoading,
         hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : zoomDragging ? STR.hintZoomDragRows : (layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces) + ' / ' + STR.hintRowDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
         drawn: () => testBridge.publishAfterFrame(),
-        widthChanged: () => { if (contentType !== 'stage') rowsWindow.drawRuler(); },
+        widthChanged: () => { if (!compareView.shown()) rowsWindow.drawRuler(); },
         failures: rowFailures,
     });
     /** Shows the rows' Figures on the lanes' heights (the split lies over the room between a row's two lanes). */
@@ -540,10 +552,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setHeight,
         onActiveChange: active => document.body.classList.toggle('is-height-resizing', active),
     });
-    /** What is compared, for every screen, playback and the report (state/comparison.ts). */
-    const comparison = createComparisonState();
-    /** The steps they are analysed by, the same for every one (state/steps.ts). */
-    const steps = createStepsState<RecipeDocument>();
     const regionInView = createRegionInView({
         view: viewState, comparison, tracks: trackStore, recordOf: tracks.ofFile,
         shown() { tilePanel?.frameChanged(); bottom.controls?.sync(); },
@@ -617,7 +625,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         analysisId: () => analysisId,
         settings: () => ({ signature: currentSettingsSignature(), bandsPerOctave: spectrumBands.now() }),
         playing: () => playback.isRunning(),
-        hidden: () => contentType === 'stage',
+        hidden: compareView.shown,
         folded: () => layout.spectrumCollapsed,
         laneInView: shownRows.inView,
         trackOf: tracks.ofAnswer,
@@ -630,7 +638,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, strings: STR, trackStore, answers: cursorAnswers,
         figure: given => tracksFigure(given, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
         playing: () => playback.isRunning(),
-        hidden: () => contentType === 'stage',
+        hidden: compareView.shown,
         listenBand: () => listenBand.now(),
         banded: x => listenBand.pick(x),
         fitHeight: pageLayout.fitSpectrum,
@@ -685,7 +693,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             shown(filePath) { const role = trackRole(filePath); return { slot: String(role?.slot ?? ''), text: roleChipText(role) }; },
         },
         // The cursor spectra are drawn in each track's role colour: repaint them (without asking for slices) when a role changes.
-        rolesChanged() { if (!spectraHidden) cursorAnswers.repaint(); },
+        rolesChanged() { if (!compareView.spectraHeld()) cursorAnswers.repaint(); },
         pairReferenceButton: (trackId, channelIndex) => referenceButtonHtml(trackId, channelIndex, STR),
         audioHtml: trackAudioHtml,
         emptyText: () => (isSelectionMode ? sources.emptyText() : STR.emptyAllExcluded),
@@ -761,10 +769,17 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (entryScreen.isOpen() || entryScreen.hasFocus()) return 'entry';
         return stageMode?.active() ? 'compare' : 'lanes';
     });
-    /** A row's ▶: beside the tracks, as the track's own (from the cursor); where no cursor is seen, from the recording's start. */
-    function playListed(trackId: TrackId) {
-        if (entryScreen.isOpen()) playback.toggleFromStart(trackId); else playback.toggle(trackId);
-    }
+    const pressedPlay = createPressedPlay({
+        sounds, tracks, region: regionInView, band: listenBand, redraw: scheduleRender,
+        tableOpen: () => entryScreen.isOpen(),
+        tiles() {
+            const panel = tilePanel;
+            return panel && {
+                shown: arrangements.now() === 'tiles', playing: () => panel.playing(), play: filePath => panel.play(filePath), stopSound: () => panel.stopSound(),
+                playPicture(filePath) { const row = entryScreen.tileRows().tiles.find(tile => tile.filePath === filePath); if (row) panel.playPicture(row); },
+            };
+        },
+    });
     const chosenRecording = createChosenRecording({
         document, table: { pickedFile: () => entryScreen.pickedFile(), pickFile: (filePath, line) => entryScreen.pickFile(filePath, line) },
         showCompared: (filePath, line) => stageMode?.showCompared(filePath, line),
@@ -818,26 +833,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         setShown: (filePath, shown) => trackActions.setShown([filePath], shown),
         setShownMany: (filePaths, shown) => trackActions.setShown(filePaths, shown),
-        play(filePath) {
-            // In the tile view a row's ▶ (and Space) plays its tile, without making the recording a track.
-            if (tilePanel && arrangements.now() === 'tiles') {
-                // A track still playing from before the tiles opened shows ■ on its row: the press stops it.
-                const trackId = playback.playingTrackId();
-                if (tilePanel.playing() === null && trackId !== null && sounds.playingFile() === filePath) { playback.stop(trackId, { keepCursor: true }); return; }
-                tilePanel.play(filePath);
-                return;
-            }
-            // Played by its picture, and made a track since: its ■ stops that sound, and starts none.
-            if (tilePanel?.playing() === filePath) { tilePanel.stopSound(); return; }
-            const record = tracks.ofFile(filePath);
-            if (record && !record.runtime.hidden) { playListed(record.id); return; }
-            // No track of its own (or hidden): it is only listened to. What is drawn and compared stays as it is (R1).
-            const row = entryScreen.tileRows().tiles.find(tile => tile.filePath === filePath);
-            if (row) tilePanel?.playPicture(row);
-        },
-        playing() {
-            return sounds.soundingFile();
-        },
+        play: pressedPlay.listed,
+        playing: sounds.soundingFile,
         recordingColor(filePath) {
             // As its track is drawn: its role's colour, else its own (undefined for a file not shown as a track).
             const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
@@ -863,17 +860,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         saveRecipe: recipe => persistWebviewState({ entryRecipe: recipe }),
         // New results or conditions: the compared tracks' pictures follow.
         compareChanged() { scheduleRender(); },
-        openFiles(filePaths, comparison) {
-            // The slotted files are compared in the track view, beside the tracks already shown, as a step of the Recipe.
-            trackActions.select(filePaths);
-            stageEntrance = 'table';
-            stageMode?.open(comparison.stage);
-            setContentType('stage');
-            // The table it was opened from is beside it now and gave the focus away: it goes to the comparison's row of
-            // controls. A control elsewhere that opened it (the switch at the top) keeps the focus.
-            const at = document.activeElement;
-            if (!at || at === document.body || at.closest('[data-entry-screen]')) stageMode?.root.querySelector<HTMLElement>('.track-stage-controls')?.focus({ preventScroll: true });
-        },
+        openFiles: (filePaths, { stage }) => compareView.openFromTable(filePaths, stage),
         announce(text) {
             announce(text);
             hintFooter.show(text);
@@ -929,10 +916,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
 
     const arrangements = createArrangements({
         strings: STR, comparison, tracks: trackStore, isTrack: filePath => tracks.isTrack(filePath), entry: entryScreen, trend: trendPanel, tiles: tilePanel,
-        comparing: () => contentType === 'stage',
-        openComparison: () => handleToolbarAction('content-stage'),
-        showTracks: () => setContentType('waveform'),
-        openedFrom(from) { stageEntrance = from; },
+        comparing: compareView.shown,
+        openComparison: compareView.openFromTracks,
+        showTracks: compareView.showTracks,
+        openedFrom: compareView.openedFrom,
         forgetTilesLeft() { tilesLeft = false; },
     });
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
@@ -1049,46 +1036,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         failed: text => taskStatus(text, 'failed'),
         saveFile: saving.save,
         inFront: () => !entryScreen.isOpen(),
-        // Esc goes back to where the comparison was opened: the entry table, or the tracks (playback, zoom and
-        // selection as they were, the compared recording's lane in sight).
-        back() {
-            if (stageEntrance === 'table') { entryScreen.show(); return; }
-            const line = stageMode?.snapshot().comparing;
-            const path = line ? fileOfKey(line) : null;
-            setContentType('waveform');
-            const record = path ? tracks.ofFile(path) : null;
-            if (record) requestAnimationFrame(function () { document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' }); });
-        },
+        back: compareView.back,
         regionReached: regionInView.reached,
-        play(line, event, fromStart = false) {
-            // A line plays its file (every channel of it).
-            const path = fileOfKey(line);
-            const record = tracks.ofFile(path);
-            if (!record || record.runtime.hidden) return;
-            // Playback keeps to the region (the whole file without one), as in Tracks: the app has the one. A trigger's event is
-            // heard over its own stretch, which is no region: the region is as it was, and what plays next keeps to it.
-            // Pressed again while it sounds (or its band is being made), a recording or an event stops; an event of the recording sounding is played instead.
-            const heard = regionInView.event(), sounding = sounds.playingFile() === path || playback.waitingTrackId === record.id, stops = sounding && !(fromStart && heard) && (!event || (heard?.path === path && heard.start === event.start && heard.end === event.end));
-            if (!stops && (event || heard)) {
-                if (sounding) playback.stop(record.id, { keepCursor: true });
-                regionInView.show();
-                const at = tracks.offsets().get(path) ?? 0, i = tracks.indexOf(record.id);
-                const start = event ? sounds.globalNorm(i, event.start - at) : null, end = event ? sounds.globalNorm(i, event.end - at) : null;
-                if (event && start !== null && end !== null && end > start) regionInView.hear({ path, start: event.start, end: event.end }, { start, end });
-            }
-            if (fromStart) playback.listenFromStart(record.id); else playback.toggle(record.id);
-            scheduleRender();
-        },
+        play: pressedPlay.line,
         playing: sounds.playingFile,
         stopSound: bottomBar.stopWhatSounds,
         gestures: pictureTouch.gestures, pictureHint: pictureTouch.pictureHint,
-        listenThrough(line, band, fromStart) {
-            // Pressed again while the compared recording plays through that band: it stops (play toggles). Else the
-            // band becomes the one every ▶ plays through (what plays stops: listenBand.ts) and the recording starts.
-            const heard = listenBand.now();
-            if (!(sounds.playingFile() === fileOfKey(line) && heard?.low === band.low && heard.high === band.high)) listenBand.set(band);
-            this.play?.(line, null, fromStart);
-        },
+        listenThrough: pressedPlay.lineThrough,
         listenBand: () => listenBand.now(),
         report: createComparisonReport({
             strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
@@ -1183,10 +1137,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         emitSpectrumZoom();
         rowsWindow.sizeRuler();
         // The comparison hides the ruler (and the spectra, below): what is not on screen is not drawn.
-        if (contentType !== 'stage') rowsWindow.drawRuler();
+        if (!compareView.shown()) rowsWindow.drawRuler();
         renderStackedTracks();
         // Back from the comparison: the spectra are drawn from what is held, and the cursor's slices asked for if missing.
-        if (spectraHidden && contentType !== 'stage') { spectraHidden = false; refreshSpectrumViews(); cursorAnswers.schedule('interactive'); }
+        if (compareView.takeSpectra()) { refreshSpectrumViews(); cursorAnswers.schedule('interactive'); }
         rowsBox.syncRoleChips();
         rowsBox.syncSourceChanged();
         updateVisibility();
@@ -1201,8 +1155,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const tracksWrapperEl = document.getElementById('tracks-wrapper');
         if (tracksWrapperEl && stageMode && !tracksWrapperEl.contains(stageMode.root)) tracksWrapperEl.prepend(stageMode.root);
         const ruler = document.getElementById('ruler-row');
-        if (ruler) ruler.style.display = contentType === 'stage' ? 'none' : '';
-        if (contentType === 'stage') {
+        if (ruler) ruler.style.display = compareView.shown() ? 'none' : '';
+        if (compareView.shown()) {
             // The lanes draw the chosen step's Frames; their spectrograms are hidden (CSS).
             stageMode?.paint();
             showRowFigures();
@@ -1214,7 +1168,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** scheduleCursorRender's pass: the lanes renderStackedTracks would draw, with only their cursor-following layers. */
     function renderCursorLayers() {
         // The steps view draws its own plots; a pass that also has to show the spectra again is a full one.
-        if (contentType === 'stage' || spectraHidden) {
+        if (compareView.shown() || compareView.spectraHeld()) {
             renderAll();
             return;
         }
@@ -1303,7 +1257,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             openAxisRange: (_hit, clientX, clientY) => rowsWindow.openTimeRange(clientX, clientY),
             axes: {
                 selector: '#ruler-canvas',
-                locate: axis => (contentType === 'stage' ? null : { plot: axis, point: { fx: 0.5, fy: 0.5 }, axis: 'x' }),
+                locate: axis => (compareView.shown() ? null : { plot: axis, point: { fx: 0.5, fy: 0.5 }, axis: 'x' }),
             },
         }));
         attachPanelEdges({
@@ -1349,34 +1303,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             pairPanel.attach();
         })();
     }
-    /** The cursor spectrum's state before the steps view folded it (it belongs to the waveform view): restored on leaving. */
-    let spectrumBeforeStage: boolean | null = null;
-    function setContentType(next: 'waveform' | 'stage') {
-        // The steps view takes the height for its plots, so both their axes stay in sight.
-        if (next === 'stage' && contentType !== 'stage') {
-            spectrumBeforeStage = layout.spectrumCollapsed;
-            if (!layout.spectrumCollapsed) setSpectrumCollapsed(true);
-        } else if (next !== 'stage' && contentType === 'stage' && spectrumBeforeStage !== null) {
-            if (layout.spectrumCollapsed !== spectrumBeforeStage) setSpectrumCollapsed(spectrumBeforeStage);
-            spectrumBeforeStage = null;
-        }
-        if (next !== 'stage' && regionInView.event()) regionInView.show();
-        // Not drawn while the comparison showed: the spectra are drawn again, from what is held, with the next frame.
-        if (contentType === 'stage' && next !== 'stage') spectraHidden = true;
-        contentType = next;
-        stageMode?.setActive(next === 'stage');
-        document.body.classList.toggle('is-stage-view', next === 'stage');
-        // The track lanes, on one time axis, share the toolbar's readout above them (R7); the steps view reads in its own row.
-        layout.invalidateCanvasSizes();
-        // The comparison opens on the chosen recording's, where it holds one of the roles Compare 1–3.
-        // (Of two channels of one recording in two roles, the row picked.)
-        const line = entryScreen.pickedLine();
-        const chosen = chosenRecording.file();
-        if (next === 'stage' && chosen) stageMode?.showCompared(chosen, line && fileOfKey(line) === chosen ? line : undefined);
-        conditionBar.place();
-        arrange.travel?.noticed();
-        scheduleRender();
-    }
     function setSpectrumCollapsed(next: boolean) {
         layout.setSpectrumCollapsed(next);
     }
@@ -1392,24 +1318,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'open-file': () => messaging.post({ type: 'select-target', targetKind: 'file' }),
             'open-folder': () => messaging.post({ type: 'select-target', targetKind: 'directory' }),
             'select-python-environment': () => messaging.post({ type: 'select-python-environment' }),
-            'content-waveform': () => setContentType('waveform'),
-            'content-stage': () => {
-                stageEntrance = 'tracks';
-                // Opened with no role at all (no slot holds a file, shown as a track or not), the comparison would draw
-                // every line grey: the first two recordings shown start as the base and compare 1, so it opens on
-                // something compared. With the rows grouped, the group's median is the base already: only compare 1 is set.
-                // The legend's chips change them.
-                const shownFiles = [...new Set(trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error).map(record => record.result.filePath))];
-                const grouped = entryScreen.grouped();
-                if (contentType !== 'stage' && shownFiles.length >= (grouped ? 1 : 2) && comparison.slots().every(line => !line)) {
-                    if (grouped) entryScreen.setTrackRole(shownFiles[0], 1);
-                    else {
-                        entryScreen.setTrackRole(shownFiles[0], 0);
-                        entryScreen.setTrackRole(shownFiles[1], 1);
-                    }
-                }
-                setContentType('stage');
-            },
+            'content-waveform': compareView.showTracks,
+            'content-stage': compareView.openFromTracks,
             'zoom-in': rowsWindow.zoomIn,
             'zoom-out': rowsWindow.zoomOut,
             'zoom-reset': rowsWindow.reset,
@@ -1462,7 +1372,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function renderEveryLane() {
         shownRows.every(renderStackedTracks);
         // The analysis window band drawn on each lane comes from its cursor spectrum: lanes out of view ask for theirs too.
-        if (contentType !== 'stage') cursorAnswers.askEvery();
+        if (!compareView.shown()) cursorAnswers.askEvery();
     }
     const exports = createTrackExports({
         document, window, strings: STR, messaging, saving, announce, taskStatus, trackStore, titleOf,
@@ -1485,7 +1395,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         timeline: () => ({ ...trackStore.globalSpan(), empty: !trackStore.activeIds().length }),
         pair: () => pairPanel.sources(),
         bandsPerOctave: spectrumBands.now,
-        showComparison() { if (contentType !== 'stage') handleToolbarAction('content-stage'); },
+        showComparison() { if (!compareView.shown()) compareView.openFromTracks(); },
         use(recipe, said, region, name) {
             if (stageMode) stageMode.openRecipe(recipe, said, region, name);
             else { steps.edit(recipe); if (region) comparison.setRegion(region); }
@@ -1520,7 +1430,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     function refreshSpectrumViews() {
         // The comparison hides the spectrum panel; it is drawn again on leaving it.
-        if (contentType !== 'stage') {
+        if (!compareView.shown()) {
             spectrumPanel.draw();
         }
         pairPanel.render();
@@ -1557,7 +1467,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const testSnapshots = createTestSnapshots({
         document, trackStore, firstTrack: () => tracks.idAt(0), waveformView, spectrumPanel, rowsScreen, spectrogramSettings, layout,
         cursor: () => viewState.cursor,
-        contentType: () => contentType,
+        contentType: () => compareView.shown() ? 'stage' : 'waveform',
         audioContext: sounds.contextState,
         screens: () => ({
             spectrumBandsPerOctave: spectrumBands.now(),
@@ -1571,7 +1481,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const sampleOpening = createSampleOpening({
         // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
         // tracks view: the comparison's view hides the cursor spectrum.
-        showFiles: filePaths => { if (contentType === 'stage') setContentType('waveform'); trackActions.select(filePaths, true); entryScreen.tracksChanged(); },
+        showFiles: filePaths => { if (compareView.shown()) compareView.showTracks(); trackActions.select(filePaths, true); entryScreen.tracksChanged(); },
         oldTracksShown: () => trackStore.activeIds().some(id => !selection.has(trackStore.require(id).result.filePath)),
         track: filePath => {
             const record = tracks.ofFile(filePath);

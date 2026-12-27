@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPressedPlay, type PressedPlayDeps } from '../webview/runtime/tracks/pressedPlay';
+
+type Heard = { path: string; start: number; end: number };
+
+/** One track, /a.wav, 2 s into the shared 10 s; /b.wav is none. */
+function mount(withTiles = true) {
+    const calls: string[] = [];
+    const page = { sounds: null as string | null, heard: null as Heard | null, band: null as { low: number; high: number } | null, tableOpen: false, tiles: false, tile: null as string | null, hidden: false };
+    const say = (what: string) => (id: unknown) => { calls.push(`${what} ${String(id)}`); };
+    const play = createPressedPlay({
+        sounds: { player: { waitingTrackId: null, playingTrackId: () => (page.sounds ? 'one' : null), toggle: say('toggle'), toggleFromStart: say('start'), listenFromStart: say('listen'), stop: say('stop') }, playingFile: () => page.sounds, globalNorm: (_index: number, seconds: number) => seconds / 10 },
+        tracks: { ofFile: (path: string) => (path === '/a.wav' ? { id: 'one', runtime: { hidden: page.hidden } } : undefined), indexOf: () => 0, offsets: () => new Map([['/a.wav', 2]]) },
+        region: { event: () => page.heard, show: () => { calls.push('region'); }, hear: (event: Heard, at: { start: number; end: number }) => { calls.push(`hear ${at.start}-${at.end}`); } },
+        band: { now: () => page.band, set: (band: { low: number }) => { calls.push(`band ${band.low}`); } },
+        tableOpen: () => page.tableOpen, redraw: () => undefined,
+        tiles: () => (withTiles ? { shown: page.tiles, playing: () => page.tile, play: say('tile'), stopSound: () => { calls.push('tile stops'); }, playPicture: say('picture') } : undefined),
+    } as unknown as PressedPlayDeps);
+    return { play, page, calls };
+}
+
+test('a line plays its file; an event of it is heard over its own stretch, on the tracks\' time', () => {
+    const { play, page, calls } = mount();
+    play.line('/a.wav', null);
+    assert.deepEqual(calls.splice(0), ['toggle one']);
+    play.line('/a.wav', { start: 5, end: 6 });
+    assert.deepEqual(calls.splice(0), ['region', 'hear 0.3-0.4', 'toggle one']);
+    page.sounds = '/a.wav';
+    page.heard = { path: '/a.wav', start: 5, end: 6 };
+    play.line('/a.wav', { start: 5, end: 6 });
+    assert.deepEqual(calls.splice(0), ['toggle one'], 'the same event again stops');
+    play.line('/a.wav', { start: 7, end: 8 });
+    assert.deepEqual(calls.splice(0), ['stop one', 'region', 'hear 0.5-0.6', 'toggle one'], 'another is played instead');
+    page.hidden = true;
+    play.line('/a.wav', null);
+    play.line('/b.wav', null);
+    assert.deepEqual(calls, []);
+});
+
+test('a line through a band sets it, unless it plays through that band already', () => {
+    const { play, page, calls } = mount();
+    play.lineThrough('/a.wav', { low: 100, high: 200 }, true);
+    assert.deepEqual(calls.splice(0), ['band 100', 'listen one']);
+    page.sounds = '/a.wav';
+    page.band = { low: 100, high: 200 };
+    play.lineThrough('/a.wav', { low: 100, high: 200 });
+    assert.deepEqual(calls, ['toggle one']);
+});
+
+test('a recording of the table plays as its track, by its tile in the tiles, and by its picture where it is no track', () => {
+    const { play, page, calls } = mount();
+    play.listed('/a.wav');
+    page.tableOpen = true;
+    play.listed('/a.wav');
+    play.listed('/b.wav');
+    assert.deepEqual(calls.splice(0), ['toggle one', 'start one', 'picture /b.wav']);
+    page.tile = '/a.wav';
+    play.listed('/a.wav');
+    assert.deepEqual(calls.splice(0), ['tile stops'], 'its picture sounds: its ■ starts nothing');
+    page.tiles = true;
+    page.tile = null;
+    play.listed('/a.wav');
+    page.sounds = '/a.wav';
+    play.listed('/a.wav');
+    assert.deepEqual(calls.splice(0), ['tile /a.wav', 'stop one'], 'a track sounding from before the tiles stops');
+    const web = mount(false);
+    web.play.listed('/b.wav');
+    assert.deepEqual(web.calls, []);
+});
