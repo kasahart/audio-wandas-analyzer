@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, TypeVar, cast
 
 #: A float64 array of answers or of their axis (a numpy array, held as the answer gives it).
 Values = Any
@@ -67,6 +67,11 @@ class Answer:
     #: The points layer 1 found as peaks (a spectrum's: their places in ``xs``), lowest first: marked on the line,
     #: and where the screen lets a click start a lane's harmonic lines (spec.py HarmonicsSpec). None is found here.
     peaks: tuple[int, ...] = ()
+    #: Where the sound its points over time are of begins (None: over no time), and how many of its first and of its
+    #: last points hear the silence outside it: what a median, a Δ and an overlay leave out where recordings begin
+    #: apart (``whole_points``).
+    begins: float | None = None
+    partial: tuple[int, int] = (0, 0)
 
 
 #: The image quantities of signed values, pooled by the cell of largest magnitude and coloured about 0: a
@@ -128,6 +133,11 @@ class ImageAnswer:
     #: Whether it was asked for on the timeline the recordings share, one of them having a time offset: two are then
     #: laid over one another over the columns both have, whatever their lengths.
     on_timeline: bool = False
+    #: Where the sound its points over time are of begins (None: over no time), and how many of its first and of its
+    #: last points hear the silence outside it: what a median, a Δ and an overlay leave out where recordings begin
+    #: apart (``whole_points``).
+    begins: float | None = None
+    partial: tuple[int, int] = (0, 0)
 
     @property
     def y_log(self) -> bool:
@@ -218,10 +228,45 @@ AnyAnswer = Answer | ImageAnswer | SignalAnswer | ColumnAnswer | EventsAnswer
 
 
 def points_of(answer: Answer | ImageAnswer | SignalAnswer) -> tuple[float, float, int]:
-    """Where an answer's points across are: the first, how far apart they are, and how many."""
+    """Where the points across an answer is compared by are: the first, how far apart they are, and how many."""
     if isinstance(answer, SignalAnswer):
         return answer.start, 1 / answer.rate, len(answer.values)
     return float(answer.xs[0]), float(answer.xs[1] - answer.xs[0]), len(answer.xs)
+
+
+def begin_apart(answers: Sequence[AnyAnswer]) -> bool:
+    """Whether recordings begin at other times (a time offset): by over 1/50 of the distance between two points, which
+    two sampling rates' nearest samples do not reach."""
+    over_time = [
+        answer for answer in answers if isinstance(answer, (Answer, ImageAnswer)) and answer.begins is not None
+    ]
+    begins = [cast(float, answer.begins) for answer in over_time]
+    if len(begins) < 2:
+        return False
+    return max(begins) - min(begins) > float(over_time[0].xs[1] - over_time[0].xs[0]) / 50
+
+
+_Compared = TypeVar("_Compared", bound=AnyAnswer)
+
+
+def whole_points(answers: Sequence[_Compared]) -> list[_Compared]:
+    """``answers`` over the points they are compared by. The few first and last points of a recording hear the silence
+    outside it in part. Where all begin at one time that is left as it is; where they begin apart, those points are of
+    less sound than another recording's at that time, and each keeps the ones that hear sound alone."""
+    if not begin_apart(answers):
+        return list(answers)
+    return [_whole_points_of(answer) for answer in answers]
+
+
+def _whole_points_of(answer: _Compared) -> _Compared:
+    if not isinstance(answer, (Answer, ImageAnswer)):
+        return answer
+    early, late = answer.partial
+    kept = slice(early, len(answer.xs) - late)
+    # (Fewer than two points are no axis: a part too short to hold a whole window keeps them all.)
+    if kept.stop - kept.start < 2:
+        return answer
+    return cast(_Compared, replace(answer, xs=answer.xs[kept], values=answer.values[..., kept], partial=(0, 0)))
 
 
 def shared_points(points: Sequence[tuple[float, float, int]]) -> tuple[list[int], int]:

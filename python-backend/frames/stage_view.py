@@ -11,7 +11,8 @@ figure to ask for from it. Nothing here thins or draws a point: every picture is
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+import inspect
+from dataclasses import dataclass, fields, replace
 from typing import Any, Literal, NotRequired, TypedDict
 
 import numpy as np
@@ -222,14 +223,15 @@ def _plane(values: Any) -> np.ndarray:
     return data.reshape(-1, data.shape[-2], data.shape[-1])
 
 
-def _stft_whole(frame: Any, columns: int, signal_s: float | None) -> np.ndarray | None:
-    """Per STFT column, whether its window is inside the signal it was taken of (``signal_s`` long)."""
+def _stft_whole(frame: Any, columns: int, signal_s: float | None, silence_s: float) -> np.ndarray | None:
+    """Per STFT column, whether its window is inside the sound it was taken of: the signal, ``signal_s`` long, less
+    the ``silence_s`` put before the sound."""
     if signal_s is None:
         return None
     # Frame centres are in the file's time: measured from the start of the signal the STFT was taken of.
     centres = np.atleast_2d(_taken(frame.frame_center_times))[0][:columns] - _offset(frame)
     half = float(frame.n_fft) / 2 / float(frame.sampling_rate)
-    return (centres >= half - 1e-9) & (centres <= signal_s - half + 1e-9)
+    return (centres >= silence_s + half - 1e-9) & (centres <= signal_s - half + 1e-9)
 
 
 #: The FrameReading array fields that hold flags, not numbers. Every other array field holds numbers.
@@ -238,14 +240,14 @@ READING_FLAG_FIELDS = ("whole",)
 READING_DTYPES = (np.dtype(np.float64), np.dtype(np.complex128))
 
 
-def read_frame(frame: object, signal_s: float | None = None) -> FrameReading | None:
+def read_frame(frame: object, signal_s: float | None = None, silence_s: float = 0.0) -> FrameReading | None:
     """``frame``'s values and axes (``_read_frame``), every number of them float64 (complex128 for complex values)
     whatever dtype the Frame's data has.
 
     A recording read as float32 is converted once, as its data is taken (``_taken``), before any channel is averaged,
     and every array of the reading (values, axes, a trigger's event rows, and any field added later) is checked here:
     nothing after this computes in float32 (docs/display-rules.md R1)."""
-    reading = _read_frame(frame, signal_s)
+    reading = _read_frame(frame, signal_s, silence_s)
     if reading is None:
         return None
     for item in fields(reading):
@@ -261,7 +263,38 @@ def read_frame(frame: object, signal_s: float | None = None) -> FrameReading | N
     return reading
 
 
-def _read_frame(frame: object, signal_s: float | None = None) -> FrameReading | None:
+def half_window_s(frame: object) -> float:
+    """How far (s) a column of ``frame``, as the step that made its columns gives it, hears on each side of its time:
+    half of the STFT's or the RMS trend's window, which stand centred there. 0.0 where wandas does not say it."""
+    if isinstance(frame, (SpectrogramFrame, CepstrogramFrame)):
+        return float(getattr(frame, "win_length", None) or frame.n_fft) / 2 / float(frame.sampling_rate)
+    last = next(reversed(list(getattr(frame, "operation_history", None) or [])), {})
+    if last.get("operation") != "wandas.audio.rms_trend" or not isinstance(frame, ChannelFrame):
+        return 0.0
+    given = {name: item.default for name, item in inspect.signature(ChannelFrame.rms_trend).parameters.items()}
+    given.update(last.get("params", {}))
+    return float(given["frame_length"]) / 2 / float(given["hop_length"]) / float(frame.sampling_rate)
+
+
+#: What wandas gives a column of silence alone as a level (rms_trend: 20·log10 of 1e-12), and anything under it.
+SILENCE_DB = -240.0
+
+
+def first_is_silence(frame: object, reading: FrameReading) -> bool:
+    """Whether the first of a reading's columns has the values of silence: 0, or in dB (where 0 is the reference
+    level) the floor."""
+    first = reading.values[..., 0]
+    in_db = isinstance(frame, SpectrogramFrame) or (isinstance(frame, ChannelFrame) and _in_db(frame))
+    return bool(np.all(first <= SILENCE_DB + 1e-6 if in_db else first == 0))
+
+
+def without_first(reading: FrameReading) -> FrameReading:
+    """A reading without its first column."""
+    whole = None if reading.whole is None else reading.whole[1:]
+    return replace(reading, xs=reading.xs[1:], values=reading.values[..., 1:], whole=whole)
+
+
+def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> FrameReading | None:
     """``frame``'s values and axes, per Frame kind: the only place the comparison interprets a wandas Frame's data.
 
     Channels are combined as the entry table combines them (levels power-averaged, values averaged), a
@@ -270,14 +303,15 @@ def _read_frame(frame: object, signal_s: float | None = None) -> FrameReading | 
 
     To support a new Frame kind, add its branch here, taking its data with ``_taken`` first, and its words in
     ``describe``. Its full-resolution values (stage_combine.stage_data) are this reading.
-    ``signal_s``: the length (s) of the time signal before the step, which an STFT's columns are checked against.
+    ``signal_s``: the length (s) of the time signal before the step, which an STFT's columns are checked against,
+    and ``silence_s`` how much of its start is silence put before the sound (services/timeline.py ``after_silence``).
     """
     if isinstance(frame, CepstralFrame):
         return FrameReading("cepstrum", _taken(frame.quefrencies), np.mean(_rows(frame.data, frame.n_channels), axis=0))
     if isinstance(frame, CepstrogramFrame):
         plane = np.mean(_plane(frame.data), axis=0)  # (quefrency, time)
         times = _taken(frame.times)[: plane.shape[1]] + _offset(frame)
-        whole = _stft_whole(frame, plane.shape[1], signal_s)
+        whole = _stft_whole(frame, plane.shape[1], signal_s, silence_s)
         return FrameReading("cepstrogram", times, plane, _taken(frame.quefrencies), whole)
     if isinstance(frame, CrossCorrelationFrame):
         row = _cross_pair(frame)
@@ -340,7 +374,7 @@ def _read_frame(frame: object, signal_s: float | None = None) -> FrameReading | 
     if isinstance(frame, SpectrogramFrame):
         plane = _power_mean(floored_db(_plane(frame.dB)))  # (frequency, time)
         times = _taken(frame.times)[: plane.shape[1]] + _offset(frame)
-        whole = _stft_whole(frame, plane.shape[1], signal_s)
+        whole = _stft_whole(frame, plane.shape[1], signal_s, silence_s)
         return FrameReading(
             "spectrogram", times, plane, _taken(frame.freqs), whole, nyquist=float(frame.sampling_rate) / 2
         )

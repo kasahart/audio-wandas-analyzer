@@ -357,7 +357,7 @@
 
 **時間オフセット。** 比較台の時間は、並べる（Tracks）が見せている共通の時間軸です。トラックに時間オフセットがあれば、その録音は比較台でも同じ位置にあります（符号も同じ）。オフセットは、scan が録音の Frame に 1 回だけ付ける wandas の `source_time_offset` です（`with_source_time_offset`）。区間の切り出し（`trim(reference="source")`。一番近いサンプルに丸める）も、結果の時刻も、wandas が運ぶこの値から出します。アプリが持つのは、wandas に無い、重なる範囲の求め方と列の刻みのそろえ方だけです（`python-backend/services/timeline.py`）。オフセットがどれも 0 なら、頼む内容も答えもオフセットのないときと 1 バイトも違いません（`trackStageModel.ts` の `placedSpec`）。
 
-- **時間が横軸の図**（入力、フィルター後の波形、スペクトログラム、時間変化のレベル、トリガーの時刻）は、録音をそれぞれの位置に描きます。STFT のように列で計算する手順は、録音の切り始めを 1 列より短い分だけ後ろへずらして計算し、列の時刻をオフセット 0 の録音の列にそろえます。値を動かしたり補間したりはしません。中央値、Δ、重ねたスペクトログラムは、結果の時刻がいちばん近い列（サンプル）どうしで、どの録音にもある部分だけから作ります（`figures/answers.py` の `shared_points`。時刻の差は半サンプルまでです）。共通の部分がなければ描かず、理由を言います。
+- **時間が横軸の図**（入力、フィルター後の波形、スペクトログラム、時間変化のレベル、トリガーの時刻）は、録音をそれぞれの位置に描きます。STFT のように列で計算する手順は、音の前に 1 列より短い無音を足して計算し、列の時刻をオフセット 0 の録音の列にそろえます（`timeline.py` の `after_silence`）。音は 1 サンプルも捨てません。切り始めを後ろへずらしてそろえると、録音の先頭の数ミリ秒にある打音が消えるからです。無音を足すのは列を作る手順の直前なので、その前のフィルターは録音の先頭のサンプルから計算します。そのため先頭の 1 列は、録音の始まりより前の時刻に立つことがあり、その録音の図に描きます。録音の始めと終わりの数列は、窓の一部が録音の外にかかり、音が少なくなります。始まりが同じ録音どうしならどれも同じだけ少ないのでそのまま比べますが、オフセットで始まりが違う録音どうしでは、同じ音でも 10 dB 以上の差に見えます。そこで始まりが違うときの中央値、Δ、重ねたスペクトログラムは、どの録音でも窓の全部が音の中にある列だけから作ります（`figures/answers.py` の `whole_points`）。0.5 秒くらいまでの短い録音で、そのような列が 2 つより少ないときは外せないので、端の列も入れて比べます（端では差が数 dB ずれます）。粗さのように無音から音への変わり目を値にする量では、先頭の値が大きく出ることがあります。列の間が窓より広く、その列に音が 1 つも入らないときは、描きもしません。値を動かしたり補間したりはしません。中央値、Δ、重ねたスペクトログラムは、結果の時刻がいちばん近い列（サンプル）どうしで、どの録音にもある部分だけから作ります（`figures/answers.py` の `shared_points`。時刻の差は半サンプルまでです）。共通の部分がなければ描かず、理由を言います。
 - **2 本を使う手順**（基準スロットに対する相互相関、コヒーレンス、クロススペクトル、伝達関数）は、共通の時間軸で重なる部分で計算します。範囲の求め方は、並べるの下のペアの図と同じ関数です（`timeline.py` の `common_span`）。始まりは、区間の始まり以後で最初の、基準の録音のサンプルの時刻にそろえます（`at_base_sample`。区間の前の手順がサンプルレートや始まりを変えていれば（リサンプル、レベルの推移、トリム）、そのあとの音のサンプルで、2 本ともまだ音がある所からです）。区間をどこに置いても、2 本のずれが 1 サンプル変わったりしないためです。サンプルへの丸めは、ここは wandas の規則（始めも終わりも一番近いサンプル）、ペアの図は長さを切り捨てる前からの規則なので、終わりが 1 サンプル違うことがあります。B を A にそろえるオフセットを入れると、相互相関の山はラグ 0 に来ます。
 - **時間の軸がない 1 本の手順**（平均スペクトル、1/N オクターブ）は、録音全体の値なので、オフセットでは変わりません。同じ値なので計算もし直しません。
 - **区間**は共通の時間軸の秒です。録音はそれぞれ自分の部分（区間からオフセットを引いた範囲のうち、録音にある所）を出します。区間はアプリ全体で 1 つです（下の「区間は一つ」）。手順の設定にある時刻（trim など）は、録音の中の秒のままです。カーソルも、オフセットを変えたときは同じ秒のままです（`comparisonRuntime.ts` の `keepTimes`）。トラックを足したり外したりして時間軸の長さが変わるときは、カーソルは軸の中の位置（割合）を保ち、区間は秒のままです。テスト: `src/test/uiSmoke/compareOffset.spec.ts` › the frame and the cursor stay at the times they were set at when a track's offset changes, there and back。`src/test/uiSmoke/trackIdentity.spec.ts` › span-changing selection keeps the region's seconds, and refreshes cursor labels while retaining normalized cursor and zoom
@@ -381,11 +381,16 @@
   - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › a Recipe opened with a range makes it the region on every screen, ↶ takes it back; one without leaves the region
   - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › a Recipe with two regions does not open and says why: the chain and the region stay
 - 基準の群の録音は、トラックになっていればそのオフセット、なっていなければ 0 です。▶、Δ の帯、区間の再生も、描いた位置と同じ時刻から鳴ります。
-- 凡例は、オフセットのある録音の名前の後ろに「−0.100 s」と書きます。0 なら何も書きません。読み値、録音ごとの段、PNG と CSV の線の名前にも入れます。レポートは、報告.csv の列と 定義.json の `timeOffsets` に書きます（オフセットのある録音がないときは、列も項目もありません）。レポートの Recipe は全部の録音に 1 つなので、オフセットを持ちません。区間があるときは、手順の区間を元の時刻（`reference: source`）で切るように書くので、各ファイルの Frame に `timeOffsets` の値を `with_source_time_offset` で付けてから Recipe をかけると、比較台と同じ数字になります。
+- 凡例は、オフセットのある録音の名前の後ろに「−0.100 s」と書きます。0 なら何も書きません。読み値、録音ごとの段、PNG と CSV の線の名前にも入れます。レポートは、報告.csv の列と 定義.json の `timeOffsets` に書きます（オフセットのある録音がないときは、列も項目もありません）。レポートの Recipe は全部の録音に 1 つなので、オフセットを持ちません。区間があるときは、手順の区間を元の時刻（`reference: source`）で切るように書くので、各ファイルの Frame に `timeOffsets` の値を `with_source_time_offset` で付けてから Recipe をかけると、比較台と同じ数字になります。ただし録音の始まりが区間の中にあるときは、比較台が列を作る手順の前に足す無音と、始まりの違う録音どうしの比較で端の列を外すことは、Recipe に入っていません。
 - テスト: `python-backend/test_scan_timeline.py` › test_with_no_offset_a_scan_on_the_timeline_is_the_scan_of_the_files_own_seconds
 - テスト: `python-backend/test_scan_timeline.py` › test_an_offset_that_aligns_two_recordings_moves_their_correlation_peak_to_lag_0
 - テスト: `python-backend/test_scan_timeline.py` › test_a_recording_over_the_base_gives_the_numbers_of_the_pair_view_under_the_tracks
 - テスト: `python-backend/test_scan_timeline.py` › test_a_step_in_columns_is_computed_at_the_columns_of_a_recording_with_no_offset
+- テスト: `python-backend/test_scan_timeline.py` › test_an_offset_loses_no_sound_at_the_start_of_the_recording
+- テスト: `python-backend/test_scan_timeline.py` › test_a_spectrogram_has_the_sound_its_average_spectrum_is_made_of
+- テスト: `python-backend/test_scan_timeline.py` › test_columns_that_hear_the_silence_before_a_recording_are_in_no_comparison
+- テスト: `python-backend/test_scan_timeline.py` › test_recordings_that_begin_at_one_time_are_compared_from_their_first_column
+- テスト: `python-backend/test_scan_timeline.py` › test_a_column_of_silence_alone_is_not_drawn
 - テスト: `python-backend/test_scan_timeline.py` › test_the_sound_and_its_events_stand_at_the_recordings_place
 - テスト: `python-backend/test_scan_timeline.py` › test_a_step_with_no_time_axis_is_of_the_whole_recording_whatever_its_offset
 - テスト: `python-backend/test_scan_timeline.py` › test_a_region_is_of_the_timeline_and_each_recording_gives_its_own_part

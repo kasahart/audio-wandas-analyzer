@@ -46,15 +46,27 @@ from wandas.processing.semantic import thaw_params
 
 from frames import analysis_spec as spec
 from frames.level_identity import level_identity
-from frames.stage_view import StageView, ValueCountError, channel_unit, computed_once, describe, read_frame
+from frames.stage_view import (
+    FrameReading,
+    StageView,
+    ValueCountError,
+    channel_unit,
+    computed_once,
+    describe,
+    first_is_silence,
+    half_window_s,
+    read_frame,
+    without_first,
+)
 from services.analyzer import has_full_scale
 from services.backend_errors import InputError, lasting_failure
 from services.calibration_profile import CalibrationStatus, resolve_calibration_profile
 from services.stage_combine import STORE, stage_data
 from services.timeline import (
     Cut,
+    Heard,
+    Place,
     at_base_sample,
-    column_start,
     common_span,
     region_ends,
     sample_time,
@@ -263,17 +275,21 @@ def _chain(full: Mapping[str, object]) -> list[Mapping[str, object]]:
     return chain
 
 
+def _path(recipe: Mapping[str, object], stage: str) -> list[Mapping[str, object]]:
+    """The nodes from the input to ``stage``, in order."""
+    return _chain({**RecipePlan.from_dict(dict(recipe)).to_dict(), "output": stage})
+
+
+def _steps_until(recipe: Mapping[str, object], stage: str, input_name: str) -> list[tuple[str, RecipePlan]]:
+    """The steps from the input to ``stage``, each as a plan of its own."""
+    return [(str(node["id"]), _single_node_plan(node, input_name)) for node in _path(recipe, stage)]
+
+
 def _upstream_step(recipe: Mapping[str, object], stage: str, input_name: str, picked: object) -> Any:
     """A step before the slice over the whole file. A trigger there gives segments, which a Recipe cannot output:
     up to the first step giving segments the chain runs as a plan, and from it each step as the scan runs a step
     after the slice (apply_step), so the trigger and what takes its segments (select, drop, average) are drawn."""
-    full = RecipePlan.from_dict(dict(recipe)).to_dict()
-    by_id = {node["id"]: node for node in full["nodes"]}
-    path: list[Mapping[str, object]] = []
-    node_id: object = stage
-    while node_id in by_id:
-        path.insert(0, by_id[node_id])
-        node_id = by_id[node_id]["inputs"][0]  # type: ignore[index]
+    path = _path(recipe, stage)
     first = next(
         (index for index, node in enumerate(path) if _gives_segments(str(node["operation"]), int(node["version"]))),  # type: ignore[call-overload]
         None,
@@ -282,7 +298,7 @@ def _upstream_step(recipe: Mapping[str, object], stage: str, input_name: str, pi
         return upstream_plan(recipe, stage).apply({input_name: picked})
     before = path[first]["inputs"][0]  # type: ignore[index]
     current: Any = (
-        picked if before not in by_id else computed_once(upstream_plan(recipe, str(before)).apply({input_name: picked}))
+        picked if first == 0 else computed_once(upstream_plan(recipe, str(before)).apply({input_name: picked}))
     )
     for node in path[first:]:
         current = apply_step(_single_node_plan(node, input_name), current)
@@ -535,11 +551,16 @@ def scan_cached(
     grid = sample_time(common_span([(spec.EDGE_GUARD_S, math.inf)], *region_ends(region))[0], sampling_rate)
     # (Not of a pair, whose result is over no time, nor after a trigger, whose events are counted from their own.)
     after_events = offset is not None and _after_events(recipe, stage)
+    # A step that makes columns gets silence before the sound, so that they are at the times of a recording with no
+    # offset. (After a step before the slice that made columns of its own, none: the slice cannot move those.)
+    spacings: dict[str, float] = {}
     if offset is not None and reference is None and not after_events:
-        spacing = _step_spacing(plans, picked, stage)
-        if spacing is not None:
-            start = column_start(start, grid, spacing, sampling_rate)
-            plans = scan_plans(recipe, start, end, sampling_rate, begins)
+        spacings = _column_spacings([(plans["region"].output, plans["region"]), *plans["steps"]], picked, stage)
+        if plans["region"].output in spacings:
+            spacings = {}
+        elif spacings and abs(start - grid) <= 0.5 / sampling_rate:
+            # The sample nearest that recording's, not nearest the region's start between two samples.
+            start, plans = grid, scan_plans(recipe, grid, end, sampling_rate, begins)
     if not whole_file:
         # The shortest region is one FFT of the average spectrum at or before the step; without one, one sample. A
         # step after the one asked for says nothing of it: the step's result is the same with and without them.
@@ -599,21 +620,27 @@ def scan_cached(
         # A step before the slice runs over the whole file; nothing after it is needed.
         paired_here = paired_upstream and reference is not None and _on_path(recipe, stage, reference[1]["step"])
         try:
-            upstream = (
-                _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
-                if paired_here and reference is not None
-                else _upstream_step(recipe, stage, input_name, picked)
-            )
             alone = not (paired_here or after_events)
-            spacing = _column_spacing(upstream, sampling_rate) if offset is not None and alone else None
-            if offset is not None and spacing is not None:
-                first = column_start(offset, 0.0, spacing, sampling_rate)
-                # (Not after its first sample: the recording starts at one of those times, to half a sample, as it is.)
-                if first > offset:
-                    picked = picked.trim(**source_slice(first, offset + duration, offset))
-                    upstream = _upstream_step(recipe, stage, input_name, picked)
-            cut = cut_of(picked, 0.0 if alone else None)
-            return _stage_result(described, upstream, _length_s(picked), data_key, vs_base=paired_here, cut=cut)
+            steps = _steps_until(recipe, stage, input_name) if offset is not None and alone else []
+            made = _column_spacings(steps, picked, stage)
+            cut, heard = cut_of(picked, 0.0 if alone else None), None
+            if made:
+                upstream, place = picked, Place(span_of(picked)[0], 0.0, sampling_rate)
+                for step, plan in steps:
+                    given = upstream
+                    if step in made:
+                        picked, cut = place.on_columns(upstream, made[step])
+                        given = picked
+                    upstream = plan.apply({input_name: given})
+                    heard = _heard_after(heard, given, upstream, cut.silence if cut and step in made else 0.0)
+                    place.after(given, upstream)
+            elif paired_here and reference is not None:
+                upstream = _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
+            else:
+                upstream = _upstream_step(recipe, stage, input_name, picked)
+                heard = _heard_until(recipe, stage, input_name, picked) if alone else None
+            length = _length_s(picked)
+            return _stage_result(described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard)
         except Exception as error:  # noqa: BLE001 - a step that fails on this file is named, whatever it raised.
             if paired_here and isinstance(error, InputError):
                 # The base's own failures (another rate, shorter than the pair needs) are not this recording's step.
@@ -630,9 +657,11 @@ def scan_cached(
         raise
     if not isinstance(region_frame, wd.ChannelFrame):
         raise InputError(f"The Recipe must give a time signal before its slice, not a {type(region_frame).__name__}")
+    # The columns a step before the slice made.
+    heard = _heard_until(recipe, plans["region"].output, input_name, picked) if plans["upstream"] else None
     if stage == plans["region"].output:
         cut = cut_of(region_frame, grid if reference is None else None)
-        return _stage_result(described, region_frame, None, data_key, cut=cut)
+        return _stage_result(described, region_frame, None, data_key, cut=cut, heard=heard)
     current = region_frame
     # The last time signal in the chain: what an STFT after it was taken of, for its columns' windows.
     timed = region_frame
@@ -648,6 +677,8 @@ def scan_cached(
         if reference is not None
         else (None, {})
     )
+    cut = cut_of(region_frame, grid if reference is None and not after_events else None)
+    place = Place(span_of(region_frame)[0], grid, sampling_rate)
     vs_base = False
     # A CSD keeps its auto-spectra for the cross-spectral steps after it; its picture draws the recording over the
     # base (ch2 / ch1) all the same.
@@ -669,12 +700,17 @@ def scan_cached(
                 short_base = _length_s(ref_current)
             current = _paired(ref_current, current)
         try:
+            if step in spacings and isinstance(current, wd.ChannelFrame):
+                timed, cut = place.on_columns(current, spacings[step])
+                current = timed
+            given = current
             parts = (
                 welch_in_parts(plan, current, _node_params(recipe, step))
                 if step in welch_steps and isinstance(current, wd.ChannelFrame)
                 else None
             )
             current = parts.cache() if parts is not None else apply_step(plan, current)
+            heard = _heard_after(heard, given, current, cut.silence if cut and step in spacings else 0.0)
             if step == paired_at:
                 # The scanned recording over the reference: the pair's one row.
                 if not paired_csd:
@@ -686,14 +722,22 @@ def scan_cached(
                 ref_current = _reference_step(ref_steps, step, ref_current)
             # A step's picture needs nothing after it.
             if step == stage:
-                cut = cut_of(region_frame, grid if reference is None and not after_events else None)
                 return _stage_result(
-                    described, current, _length_s(timed), data_key, watched=timed, vs_base=vs_base, cut=cut
+                    described,
+                    current,
+                    _length_s(timed),
+                    data_key,
+                    watched=timed,
+                    vs_base=vs_base,
+                    cut=cut,
+                    heard=None if reference is not None or after_events else heard,
                 )
         except Exception as error:  # noqa: BLE001 - as above.
             if step == paired_at and short_base is not None:
                 raise InputError(f"The base recording gives only {short_base:.2f} s of this region: {error}") from error
             raise StepFailure(step, error) from error
+        if spacings:
+            place.after(given, current)
         if isinstance(current, wd.ChannelFrame):
             timed = current
     raise InputError(f"The Recipe has no step {stage!r}")
@@ -731,21 +775,58 @@ def _column_spacing(frame: object, sampling_rate: float) -> float | None:
     return None
 
 
-def _step_spacing(plans: ScanPlans, picked: wd.ChannelFrame, stage: str) -> float | None:
-    """``_column_spacing`` of the result of ``stage`` (a step after the slice), from the lazy Frames alone: no value is
-    computed. None for any other stage, and where a step before the slice made columns of its own: the slice cannot
-    move those."""
+def _column_spacings(steps: Sequence[tuple[str, RecipePlan]], frame: Any, stage: str) -> dict[str, float]:
+    """The steps up to ``stage`` that make columns of the sound they are given, each with how far apart (s) its columns
+    are: what a time offset is kept to. From the lazy Frames alone: no value is computed. {} where the result of
+    ``stage`` is not over columns: it is then of the sound as it is."""
+    spacings: dict[str, float] = {}
+    rate = float(frame.sampling_rate)
     try:
-        frame: Any = plans["region"].apply({plans["region"].inputs[0].name: picked})
-        if float(frame.sampling_rate) != float(picked.sampling_rate):
-            return None
-        for step, plan in plans["steps"]:
-            frame = plan.apply({plan.inputs[0].name: frame})
+        for step, plan in steps:
+            given, frame = frame, plan.apply({plan.inputs[0].name: frame})
+            spacing = _column_spacing(frame, float(given.sampling_rate))
+            if spacing is not None and isinstance(given, wd.ChannelFrame):
+                spacings[step] = spacing
             if step == stage:
-                return _column_spacing(frame, float(picked.sampling_rate))
+                return spacings if _column_spacing(frame, rate) is not None else {}
     except Exception:  # noqa: BLE001 - a step that fails on this file is named where the scan runs it.
         pass
-    return None
+    return {}
+
+
+def _heard_after(heard: Heard | None, given: object, result: object, silence: float = 0.0) -> Heard | None:
+    """The sound the columns of ``result`` are of, made of ``given`` (``silence`` s of it put before the sound), of
+    whose own columns ``heard`` says that. Columns of columns hear as far as both windows."""
+    if not isinstance(given, wd.ChannelFrame) or _column_spacing(result, float(given.sampling_rate)) is None:
+        return heard
+    half = half_window_s(result)
+    if heard is not None and heard.half:
+        return heard._replace(half=heard.half + half)
+    start, end = span_of(given)
+    return Heard(start + silence, end, half)
+
+
+def _heard_until(recipe: Mapping[str, object], stage: str, input_name: str, frame: Any) -> Heard | None:
+    """The sound the columns of ``stage``, a step before the slice, are of. From the lazy Frames alone."""
+    heard: Heard | None = None
+    try:
+        for _, plan in _steps_until(recipe, stage, input_name):
+            given, frame = frame, plan.apply({input_name: frame})
+            heard = _heard_after(heard, given, frame)
+    except Exception:  # noqa: BLE001 - a step that fails on this file is named where the scan runs it.
+        return None
+    return heard
+
+
+def _hears_nothing(frame: object, reading: FrameReading, heard: Heard) -> bool:
+    """Whether the first of a step's columns stands before the sound and has none of it: by its window, or where that
+    is not known by its values."""
+    if reading.xs.size < 3:
+        return False
+    before = heard.start - float(reading.xs[0])
+    if before <= float(reading.xs[1] - reading.xs[0]) / 1000:
+        return False
+    return heard.half <= before if heard.half else first_is_silence(frame, reading)
 
 
 def _no_overlap() -> MisfitError:
@@ -778,16 +859,10 @@ def _paired_upstream_step(
     time both have on the tracks' timeline."""
     described = reference[1]
     paired_at = described["step"]
-    full = RecipePlan.from_dict(dict(recipe)).to_dict()
-    by_id = {node["id"]: node for node in full["nodes"]}
-    path: list[Mapping[str, object]] = []
-    node_id: object = stage
-    while node_id in by_id:
-        path.insert(0, by_id[node_id])
-        node_id = by_id[node_id]["inputs"][0]  # type: ignore[index]
+    path = _path(recipe, stage)
     at = next(index for index, node in enumerate(path) if node["id"] == paired_at)
     before = str(path[at]["inputs"][0])  # type: ignore[index]
-    own = picked if before not in by_id else computed_once(upstream_plan(recipe, before).apply({input_name: picked}))
+    own = picked if at == 0 else computed_once(upstream_plan(recipe, before).apply({input_name: picked}))
     calibrated = _reference_frame(reference, float(picked.sampling_rate), placed)
     # The base runs its own Recipe up to the step: its steps before it may differ (its row's channel selection).
     theirs_recipe = described["recipe"]
@@ -947,6 +1022,7 @@ def _stage_result(
     watched: object = None,
     vs_base: bool = False,
     cut: Cut | None = None,
+    heard: Heard | None = None,
 ) -> ScanResult:
     """What a step's result is (stage_view.describe), as the comparison asks for it per step. The Frame is read once:
     its description and its kept values are of that one reading.
@@ -957,9 +1033,18 @@ def _stage_result(
 
     ``watched``: the time signal a trigger watched, which names the unit when no event was found. ``vs_base``: the
     step's pair is the recording over the base slot's. ``cut``: how the recording was cut on the tracks' timeline.
+    ``heard``: the sound its columns are of.
     """
-    reading = read_frame(frame, signal_s)
+    reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
     view = describe(frame, reading)
+    if reading is None or view.get("x") != "time":
+        # What is made of columns over time and is over no time itself (a spectrum of a trend) has none to leave out.
+        heard = None
+    elif cut is not None and heard is not None and _hears_nothing(frame, reading, heard):
+        # Columns further apart than they are long: the one that stands before the recording has none of its sound.
+        cut = cut._replace(at=cut.at + float(reading.xs[1] - reading.xs[0]), silence=0.0)
+        reading = without_first(reading)
+        view = describe(frame, reading)
     # A trigger that found no event has no segment to name its unit: the signal it watched does.
     if watched is not None and view.get("events") == [] and not view.get("unit"):
         view["unit"] = channel_unit(watched)
@@ -968,7 +1053,7 @@ def _stage_result(
     if STORE.has(data_key):
         view["data"] = data_key
     else:
-        data = stage_data(frame, view, signal_s, reading, cut=cut)
+        data = stage_data(frame, view, signal_s, reading, cut=cut, heard=heard)
         if data is not None:
             STORE.put(data_key, data)
             if STORE.has(data_key):

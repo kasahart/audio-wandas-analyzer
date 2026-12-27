@@ -91,6 +91,8 @@ def answer_of(key: str, data: StageData) -> Answer | None:
         measure=view.get("measure"),
         measure_exponent=float(exponent) if exponent is not None else None,
         pair=dict(view["pair"]) if "pair" in view else None,
+        begins=data.begins,
+        partial=data.partial,
     )
 
 
@@ -226,6 +228,8 @@ def image_answer_of(key: str, data: StageData) -> ImageAnswer | None:
         y_kind=y_kind,
         unit=str(unit) if unit else None,
         on_timeline=data.axis_start is not None,
+        begins=data.begins,
+        partial=data.partial,
     )
 
 

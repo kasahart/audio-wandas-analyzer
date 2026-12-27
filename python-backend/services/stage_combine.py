@@ -20,7 +20,7 @@ from frames.stage_view import FrameReading, StageView
 from services.answer_store import STAGE_DATA_BUDGET_BYTES as STAGE_DATA_BUDGET_BYTES
 from services.answer_store import STORE as _KEPT
 from services.answer_store import AnswerStore
-from services.timeline import Cut
+from services.timeline import Cut, Heard
 
 #: How much of the Frames' values the backend keeps for the comparison's medians and differences. The least
 #: recently used go first; a picture asked for again (zooming, another compared recording) uses what is kept.
@@ -55,6 +55,10 @@ class StageData(FrameReading):
     #: Over time, asked for on the tracks' timeline (a recording has a time offset): where the points of a recording
     #: with no offset start, which this one's are among (timeline.Cut). None: asked for in the file's own seconds.
     axis_start: float | None = field(default=None, kw_only=True)
+    #: Over time: where the sound it is of begins (None: over no time), and how many of its first and of its last
+    #: columns hear the silence outside it. Recordings that begin apart are compared by the columns between those.
+    begins: float | None = field(default=None, kw_only=True)
+    partial: tuple[int, int] = field(default=(0, 0), kw_only=True)
 
     @property
     def nbytes(self) -> int:
@@ -131,6 +135,7 @@ def stage_data(
     reading: FrameReading | None = None,
     *,
     cut: Cut | None = None,
+    heard: Heard | None = None,
 ) -> StageData | None:
     """The full-resolution values of ``frame``, with ``view`` (stage_view.describe of it); None for a Frame not
     drawn.
@@ -143,6 +148,8 @@ def stage_data(
         reading = sv.read_frame(frame, signal_s)
     if reading is None:
         return None
+    if reading.mode == "signal" or view.get("x") != "time" or reading.xs.size < 2:
+        heard = None
     return StageData(
         mode=reading.mode,
         xs=reading.xs,
@@ -163,4 +170,6 @@ def stage_data(
         calibration=_calibration(frame),
         channels=int(getattr(frame, "n_channels", 0) or 0),
         axis_start=_axis_start(reading, view, cut),
+        begins=None if heard is None else heard.start,
+        partial=(0, 0) if heard is None else heard.partial(reading.xs),
     )
