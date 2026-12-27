@@ -11,8 +11,9 @@ import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionP
 import { followSystemTheme } from './common/systemTheme';
 import { bandText, createBandAudio, wavUrl } from './playback/bandAudio';
 import { createListenBand } from './playback/listenBand';
-import { frameControlsHtml, frameControlsPlace } from './common/frameControls';
-import { frameAfterKey, loopAfterDrag, loopAfterGrip, type FrameKey } from '../screens/loopDrag';
+import { createListenedFrame } from './tracks/listenedFrame';
+import { createFrameControlsBox } from './tracks/frameControlsBox';
+import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';
 import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
 import { frequencyText, secondsText, secondsSpanText } from '../../shared/utils/numberText';
@@ -279,7 +280,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (!band || !result) return null;
             return bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band });
         },
-        holdsLoop: () => frameDrag !== null || frameKeys !== null,
+        holdsLoop: () => listenedFrame.moving(),
         outsideRegion(idx) {
             const result = state.results[idx], region = eventHeard ? null : comparison.region();
             if (!result || !region) return false;
@@ -547,7 +548,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const ratio = window.devicePixelRatio || 1;
         // Where the loop and the band cross on the spectrogram: the frame (not while the Figure draws the box dragged itself;
         // an end moved across draws none there, and the frame goes along here).
-        const boxed = !!frameDrag && !!rowsScreen.inspect(row.id, channel)?.box;
+        const boxed = listenedFrame.dragged() && !!rowsScreen.inspect(row.id, channel)?.box;
         const box = boxed ? null : rowsScreen.frameBox(row.id, channel, TRACK_SPECTROGRAM_LANE);
         const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, ratio, lanes, (ctx, width, height, lane) => {
@@ -556,7 +557,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else if (!boxed || !listenBand.now()) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
             drawCursorOnCanvas(ctx, width, height);
         });
-        if (channel === 0 && row.id === frameControlsRow) placeFrameControls(row, host, lanes);
+        if (channel === 0 && row.id === frameControls.row()) frameControls.place(row, host, lanes);
     }
     /** The loop a click was made in last, and so put the cursor in: while the loop is that one, it plays from the cursor. */
     let clickedLoop: { start: number; end: number } | null = null;
@@ -609,14 +610,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         cursor: () => secondsAt(viewState.cursor),
         framed(region, band) {
             const next = loopAfterDrag(normAt(region.start), normAt(region.end));
-            if (next) framePlaced(next, band);
+            if (next) listenedFrame.placed(next, band);
         },
         moved(region, band, part) {
             const held = viewState.loop, heard = listenBand.now();
             const next = region && loopAfterGrip({ start: normAt(region.start), end: normAt(region.end) }, part, held ? held.end - held.start : undefined);
             // (An edge across alone moves no band, and one up or down no region.)
             const across = part.left || part.right, up = part.top || part.bottom;
-            framePlaced(up && !across ? null : next, band && (up || !across) && !(heard && heard.low === band[0] && heard.high === band[1]) ? band : null);
+            listenedFrame.placed(up && !across ? null : next, band && (up || !across) && !(heard && heard.low === band[0] && heard.high === band[1]) ? band : null);
         },
         touched(recording, seconds) {
             const record = trackRecordForPath(fileOfKey(recording));
@@ -641,126 +642,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
         },
     };
-    /** The frame put here by a drag outside the rows; what sounded through the old one goes on through it. */
-    function framePlaced(loop: { start: number; end: number } | null, band: readonly [number, number] | null): void {
-        frameAdjusting(true, null);
-        if (loop) { disableFollowCursor(); setLoopRegion(loop); }
-        if (band) listenBand.pick(band);
-        frameAdjusting(false, null);
-    }
     /** The bottom bar's "touch plays" as the setting is (layoutSettings.ts): pressed while a press on a picture plays it. */
     function syncTouchPlays(): void {
         bottom.controls?.sync();
-    }
-    /**
-     * The frame's controls (frameControls.ts): one set, in the box of the row the frame was last placed or moved on
-     * (the first row shown, when that one is not), beside the frame as that row's Figure draws it.
-     */
-    let frameRow: TrackId | null = null;
-    let frameControlsRow: string | null = null;
-    let frameControlsSaid = '';
-    let frameControlsAt = '';
-    const frameControlsBox = document.createElement('div');
-    frameControlsBox.className = 'frame-controls';
-    frameControlsBox.setAttribute('role', 'group');
-    frameControlsBox.setAttribute('aria-label', STR.frameControlsLabel);
-    frameControlsBox.hidden = true;
-    /** The lane the controls stand beside, as last placed. */
-    let frameControlsLane: string | null = null;
-    // A drag from the handle is the frame's, moved by the row's Figure as from its inside; a click stays the handle's own.
-    frameControlsBox.addEventListener('mousedown', event => {
-        const handle = eventTarget(event)?.closest<HTMLElement>('[data-action="frame-handle"]');
-        const row = handle?.getAttribute('data-track-id');
-        if (row && frameControlsLane !== null && rowsScreen.grabFrame(row, 0, frameControlsLane, event)) event.preventDefault();
-    });
-    function placeFrameControls(row: ScreenRow, host: HTMLElement, lanes: ReadonlyArray<{ id: string; frame: { left: number; top: number; width: number; height: number } }>): void {
-        const loop = viewState.loop, band = listenBand.now();
-        const lane = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE && item.frame.height > 0) ?? lanes.find(item => item.id === TRACK_WAVE_LANE && item.frame.height > 0);
-        // Not while the frame is dragged: the controls would lie under the pointer, and they follow at the release.
-        if ((!loop && !band) || !lane || frameDrag) {
-            // The control pressed goes with the frame: the row's Figure takes the focus, not the page.
-            if (frameControlsBox.contains(document.activeElement)) host.querySelector<HTMLElement>('canvas[data-figure]')?.focus({ preventScroll: true });
-            frameControlsBox.hidden = true; frameControlsAt = ''; return;
-        }
-        const waiting = listenBand.making();
-        const said = JSON.stringify([row.id, !!loop, !!band, waiting]);
-        if (said !== frameControlsSaid) {
-            const focused = document.activeElement instanceof HTMLElement && frameControlsBox.contains(document.activeElement) ? document.activeElement.getAttribute('data-action') : null;
-            frameControlsSaid = said;
-            frameControlsBox.innerHTML = frameControlsHtml(STR, { trackId: row.id, loop: !!loop, band: !!band, waiting });
-            // A control with the focus keeps it across the rewrite (the handle, while the keys move the frame).
-            if (focused) (frameControlsBox.querySelector<HTMLElement>('[data-action="' + focused + '"]') ?? frameControlsBox.querySelector<HTMLElement>('[data-action="frame-handle"]'))?.focus({ preventScroll: true });
-        }
-        if (frameControlsBox.parentElement !== host) { host.appendChild(frameControlsBox); frameControlsAt = ''; }
-        frameControlsBox.hidden = false;
-        frameControlsLane = lane.id;
-        const box = rowsScreen.frameBox(row.id, 0, lane.id) ?? { left: null, right: null, top: null, bottom: null };
-        const at = JSON.stringify([lane.frame, box, frameControlsSaid]);
-        if (at === frameControlsAt) return;
-        frameControlsAt = at;
-        const place = frameControlsPlace(lane.frame, box, { width: frameControlsBox.offsetWidth, height: frameControlsBox.offsetHeight }, Math.min(...lanes.map(item => item.frame.top)));
-        frameControlsBox.style.left = place.left + 'px';
-        frameControlsBox.style.top = place.top + 'px';
-    }
-    /**
-     * The frame is being placed or moved: by a drag (trackRowsScreen.ts `adjusting`), or by a run of arrow keys on its
-     * handle. While that goes on, a loop's stretch playing through the band is kept (playbackController.ts
-     * `holdsLoop`); a new band stops what plays (listenBand.ts, whose `changing` notes it in `resume`). At its end the frame's
-     * sound is asked for once, unless something else was started or the sound was stopped meanwhile.
-     */
-    let frameDrag: { resume: TrackId | null } | null = null;
-    let frameKeys: { resume: TrackId | null; timer: number } | null = null;
-    /** A run of arrow keys has ended this long after its last key was let go (a key whose release is never seen: the longer). */
-    const FRAME_KEYS_REST_MS = 200, FRAME_KEYS_LOST_MS = 1500;
-    /** The track that sounds, or whose sound is being made. */
-    function soundingTrackId(): TrackId | null { return playback.playingTrackId() ?? playback.waitingTrackId; }
-    function soundFrame(resume: TrackId | null): void {
-        if (resume === null || soundingTrackId() !== null || tileSound?.playing()) return;
-        if (!trackStore.get(resume)?.active || trackStore.require(resume).runtime.hidden) return;
-        const loop = viewState.loop;
-        if (!loop || playback.soundsFrom(resume, loop.start)) playback.toggle(resume);
-    }
-    function frameAdjusting(on: boolean, trackId: TrackId | null): void {
-        if (on) {
-            frameDrag = { resume: null };
-            if (trackId) frameRow = trackId;
-            return;
-        }
-        const resume = frameDrag?.resume ?? null;
-        frameDrag = null;
-        soundFrame(resume);
-        scheduleRender();
-    }
-    /** The run of arrow keys goes on (`ms`: how long it waits for another), or a first key begins one. */
-    function frameKeysRun(ms: number): void {
-        if (frameKeys) window.clearTimeout(frameKeys.timer);
-        const timer = window.setTimeout(() => {
-            const resume = frameKeys?.resume ?? null;
-            frameKeys = null;
-            soundFrame(resume);
-        }, ms);
-        frameKeys = { resume: frameKeys?.resume ?? null, timer };
-    }
-    /** The frame after an arrow key on its handle (loopDrag.ts frameAfterKey), on what the frame's row shows now. */
-    function frameKey(key: FrameKey, edge: 'whole' | 'far' | 'near'): boolean {
-        const lane = frameControlsRow ? rowsScreen.inspect(frameControlsRow, 0)?.lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE) : undefined;
-        const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2));
-        const heard = listenBand.now();
-        const shown = lane?.range ? { low: lane.range.y[0], high: lane.range.y[1] } : { low: 0, high: top };
-        const next = frameAfterKey({ loop: viewState.loop, band: heard }, key, edge, { viewSpan: waveformView.span(), shown, foot: lane?.wholeY ? Math.min(...lane.wholeY) : shown.low, log: lane?.yLog === true, top });
-        if (!next) return false;
-        // What played through the frame plays on through it as it is once the keys rest.
-        frameKeysRun(FRAME_KEYS_LOST_MS);
-        if (next.loop && (next.loop.start !== viewState.loop?.start || next.loop.end !== viewState.loop.end)) { disableFollowCursor(); setLoopRegion(next.loop); }
-        if (next.band && (next.band.low !== heard?.low || next.band.high !== heard.high)) listenBand.set(next.band);
-        scheduleRender();
-        return true;
-    }
-    /** The frame is taken away: no loop and no band (the handle's Delete). */
-    function clearFrame(): void {
-        setLoopRegion(null);
-        listenBand.set(null);
-        scheduleRender();
     }
     /** A row's failed asking is asked again by the store's rule: the rows are shown again once its pause is over. */
     const rowFailures = createFailureHold(() => Date.now(), () => scheduleRender());
@@ -862,7 +746,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         picksRange: () => !zoomDragging,
         dragZoomed: () => setZoomDragging(false),
         loopNow: () => viewState.loop,
-        adjusting: (on, row) => frameAdjusting(on, row ? row.id as TrackId : null),
+        adjusting: (on, row) => listenedFrame.adjusting(on, row ? row.id as TrackId : null),
         offset: row => trackRuntimeAt(row.index).offsetSeconds,
         setOffset: (row, seconds, done) => { disableFollowCursor(); setTrackOffset(row.index, seconds, done); },
         reads: norm => updateCursorDisplay(norm ?? viewState.cursor),
@@ -881,14 +765,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         wrapper?.style.setProperty('--row-wave', heights.wave + 'px');
         wrapper?.style.setProperty('--row-spec', heights.spec + 'px');
         const shown = screenRows();
-        frameControlsRow = (shown.find(row => row.id === frameRow) ?? shown[0])?.id ?? null;
-        if (!frameControlsRow) frameControlsBox.hidden = true;
+        frameControls.choose(shown);
         rowsScreen.show();
         // A row not drawn now (scrolled out of view, failed) keeps no line on its layer, which stays the box's size.
         wrapper?.querySelectorAll<HTMLElement>('.track-row-figure').forEach(function (host) {
             const layer = host.querySelector<HTMLCanvasElement>('canvas.track-row-layer');
             // (Nor the frame's controls: they would stand over the words in its place.)
-            if (!host.querySelector('canvas[data-figure]') && host.contains(frameControlsBox)) { frameControlsBox.hidden = true; frameControlsAt = ''; }
+            if (!host.querySelector('canvas[data-figure]')) frameControls.leave(host);
             if (layer && host.clientWidth > 0 && !host.querySelector('canvas[data-figure]')) paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, window.devicePixelRatio || 1, [], () => undefined);
         });
     }
@@ -924,12 +807,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (next) hintFooter.show(STR.hintZoomDragRows); else hintFooter.clearIfShowing(STR.hintZoomDragRows);
     }
     const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
+    /** The track that sounds, or whose sound is being made. */
+    function soundingTrackId(): TrackId | null { return playback.playingTrackId() ?? playback.waitingTrackId; }
     const listenBand = createListenBand({
         audio: bandAudio,
-        changing(next) {
-            const moving = frameDrag ?? frameKeys;
-            if (moving) moving.resume = next === null ? null : soundingTrackId() ?? moving.resume;
-        },
+        changing: next => listenedFrame.bandChanging(next),
         changed() {
             playback.bandChanged();
             tilesFrame?.();
@@ -939,6 +821,24 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // Every row's spectrogram draws the band's edges across it.
             scheduleRender();
         },
+    });
+    const listenedFrame = createListenedFrame({
+        window, band: listenBand, playback, trackStore: { get: id => trackStore.get(id), require: id => trackStore.require(id) },
+        loop: () => viewState.loop,
+        setLoop(loop) { if (loop) disableFollowCursor(); setLoopRegion(loop); },
+        sounding: soundingTrackId,
+        tileSounds: () => !!tileSound?.playing(),
+        viewSpan: () => waveformView.span(),
+        shownLane() {
+            const row = frameControls.row();
+            return row === null ? undefined : rowsScreen.inspect(row, 0)?.lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE);
+        },
+        topFrequency: () => Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)),
+        movedOn: trackId => frameControls.movedOn(trackId),
+        redraw: scheduleRender,
+    });
+    const frameControls = createFrameControlsBox({
+        document, strings: STR, rows: rowsScreen, band: listenBand, loop: () => viewState.loop, dragged: () => listenedFrame.dragged(),
     });
     const heightResize = createHeightResize({
         currentHeight: kind => kind === 'track' ? layout.trackHeight : layout.spectrumOverlayHeight,
@@ -2739,15 +2639,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             keydown(e) {
                 if (!eventTarget(e)?.closest?.('[data-action="frame-handle"]') || hasOpenOverlay() || e.metaKey) return false;
                 if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                    frameKey(e.key, e.shiftKey ? 'far' : e.ctrlKey || e.altKey ? 'near' : 'whole');
+                    listenedFrame.key(e.key, e.shiftKey ? 'far' : e.ctrlKey || e.altKey ? 'near' : 'whole');
                     e.preventDefault();
                     return true;
                 }
-                if (e.key === 'Delete' || e.key === 'Backspace') { clearFrame(); e.preventDefault(); return true; }
+                if (e.key === 'Delete' || e.key === 'Backspace') { listenedFrame.clear(); e.preventDefault(); return true; }
                 return false;
             },
             keyup(e) {
-                if (frameKeys && e.key.startsWith('Arrow')) frameKeysRun(FRAME_KEYS_REST_MS);
+                if (e.key.startsWith('Arrow')) listenedFrame.keyReleased();
                 return false;
             },
         }));
