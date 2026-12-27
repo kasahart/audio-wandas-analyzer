@@ -6,8 +6,8 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { recipeSteps, withBypass, withParam } from '../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { INPUT_STAGE } from '../webview/runtime/stepBarModel';
-import { stepChipsHtml, stepListHtml, type StepChipsContext } from '../webview/runtime/stepChips';
+import { INPUT_STAGE } from '../webview/runtime/steps/stepBarModel';
+import { stepChipsHtml, stepListHtml, type StepChipsContext } from '../webview/runtime/steps/stepChips';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');

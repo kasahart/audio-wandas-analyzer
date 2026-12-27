@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import type { RecipeStep } from '../shared/recipe/recipeSteps';
-import { attachStepDrag, attachStepHold, STEP_TAP_MS } from '../webview/runtime/stepGestures';
+import { attachStepDrag, attachStepHold, STEP_TAP_MS } from '../webview/runtime/steps/stepGestures';
 
 const step = (id: string): RecipeStep => ({ id, operation: `wandas.x.${id}`, name: id, params: {}, editable: [], input: 'ChannelFrame', output: 'ChannelFrame' });
 const chipsHtml = (ids: string[]): string => `<span data-step-input></span>`

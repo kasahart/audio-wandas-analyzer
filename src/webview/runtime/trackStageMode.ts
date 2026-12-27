@@ -29,7 +29,7 @@ import { settledStep, settles, SETTLING_S } from '../../shared/recipe/settledSta
 import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../screens/pictureFrame';
-import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
+import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './steps/stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from './common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';

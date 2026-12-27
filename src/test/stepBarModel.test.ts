@@ -5,7 +5,7 @@ import test from 'node:test';
 import { recipeSteps, withBypass, withParam } from '../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { INPUT_FRAME } from '../shared/recipe/recipeCatalog';
-import { currentStepId, earlierPlaces, frameAfter, lastRunningStep, orderedSteps, removable, shownStep, startValues, stepFlow, type StepBarState } from '../webview/runtime/stepBarModel';
+import { currentStepId, earlierPlaces, frameAfter, lastRunningStep, orderedSteps, removable, shownStep, startValues, stepFlow, type StepBarState } from '../webview/runtime/steps/stepBarModel';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const state: StepBarState = { recipe: entry, sampleRate: 16000 };

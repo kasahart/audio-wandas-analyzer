@@ -7,7 +7,7 @@ import { operationGroup, operationHint } from '../shared/recipe/operationGuide';
 import { catalogOperation, takes } from '../shared/recipe/recipeCatalog';
 import { WANDAS_OPERATIONS } from '../shared/recipe/generated/wandasOperations';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { recipeWithout, runnableRecipe, unpairedRecipe } from '../webview/runtime/stepBar';
+import { recipeWithout, runnableRecipe, unpairedRecipe } from '../webview/runtime/steps/stepBar';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 

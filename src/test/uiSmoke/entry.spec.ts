@@ -6,7 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
 import { answerProbe, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
 import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
-import { paramWords } from '../../webview/runtime/stepLabels';
+import { paramWords } from '../../webview/runtime/steps/stepLabels';
 import { pressStepTool } from './stepTools';
 
 const SPECTRUM_VIEW = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] };

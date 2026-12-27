@@ -714,7 +714,7 @@ test('a step let go beside a chip, where the mark stands in the gap before it, i
     await page.mouse.move(filter.x - 3, filter.y + filter.height / 2, { steps: 2 });
     await expect(bar.locator('.step-drop'), 'the mark still says where it lands').toBeVisible();
     await page.mouse.up();
-    await expect.poll(chips, { message: 'Rule: a step lands where the mark stands. Fix: attachStepDrag in src/webview/runtime/stepGestures.ts (dragover between the chips).' }).toEqual(['node-2', ...order.filter(id => id !== 'node-2')]);
+    await expect.poll(chips, { message: 'Rule: a step lands where the mark stands. Fix: attachStepDrag in src/webview/runtime/steps/stepGestures.ts (dragover between the chips).' }).toEqual(['node-2', ...order.filter(id => id !== 'node-2')]);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 

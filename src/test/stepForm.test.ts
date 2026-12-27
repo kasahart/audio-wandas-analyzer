@@ -7,9 +7,9 @@ import { getStrings } from '../shared/i18n/strings';
 import { recipeSteps, STEP_PARAMS, withParam, withStep } from '../shared/recipe/recipeSteps';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import type { StepBarState } from '../webview/runtime/stepBarModel';
-import { paramWords } from '../webview/runtime/stepLabels';
-import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/stepForm';
+import type { StepBarState } from '../webview/runtime/steps/stepBarModel';
+import { paramWords } from '../webview/runtime/steps/stepLabels';
+import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/steps/stepForm';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');

@@ -3,12 +3,12 @@
  * fit an earlier place, which go there ("goes in before …"); then the rest, greyed, with why. The filter narrows
  * the list; only the list is drawn again as it is typed into (stepMenuListHtml), so the field keeps its IME.
  */
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, wrongRate, type AddableOperation, type RecipeStep } from '../../shared/recipe/recipeSteps';
-import { OPERATION_GROUPS, operationGroup, operationHint, type OperationGroup } from '../../shared/recipe/operationGuide';
-import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './common/hintFooter';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, wrongRate, type AddableOperation, type RecipeStep } from '../../../shared/recipe/recipeSteps';
+import { OPERATION_GROUPS, operationGroup, operationHint, type OperationGroup } from '../../../shared/recipe/operationGuide';
+import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { titledHintAttr as hintAttr } from '../common/hintFooter';
 import { earlierPlaces, frameAfter, stepLimits, type StepBarState, type StepBarStrings } from './stepBarModel';
 import { hzLabel, stepLabel, stepShortName } from './stepLabels';
 

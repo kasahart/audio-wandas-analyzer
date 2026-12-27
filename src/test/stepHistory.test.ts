@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStepHistory } from '../webview/runtime/stepHistory';
+import { createStepHistory } from '../webview/runtime/steps/stepHistory';
 
 test('undo goes back to what was there before an edit, and redo forward again', () => {
     const history = createStepHistory<string>();

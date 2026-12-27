@@ -8,7 +8,7 @@ import { activeSlotReferenced, recipeKey, recipeNodes, recipeSteps, slotReferenc
 import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { withChannel } from '../../shared/recipe/channelSelection';
 import { withSettledStart } from '../../shared/recipe/settledStart';
-import { INPUT_STAGE, recipeWithout } from './stepBarModel';
+import { INPUT_STAGE, recipeWithout } from './steps/stepBarModel';
 import type { StageSpec } from './stageSource';
 import { FULL_PLOT_WINDOW, type PlotWindow } from './common/plotInteraction';
 import type { NormalizedRange } from './common/waveformInteraction';

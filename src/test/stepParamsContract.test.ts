@@ -14,8 +14,8 @@ import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import { WANDAS_OPERATIONS } from '../shared/recipe/generated/wandasOperations';
 import { addableOperations, recipeSteps, withStep, type RecipeStep, type StepLimits, type StepParam } from '../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import type { StepBarState } from '../webview/runtime/stepBarModel';
-import { stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/stepForm';
+import type { StepBarState } from '../webview/runtime/steps/stepBarModel';
+import { stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/steps/stepForm';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');

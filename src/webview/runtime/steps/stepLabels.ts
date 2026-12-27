@@ -1,6 +1,6 @@
 /** The step bar's words: a chip's label, a value as a field shows it, and why a step cannot run. */
-import { secondsSpanText } from '../../shared/utils/numberText';
-import { SLOT_REFERABLE, type RecipeStep, type StepParam } from '../../shared/recipe/recipeSteps';
+import { secondsSpanText } from '../../../shared/utils/numberText';
+import { SLOT_REFERABLE, type RecipeStep, type StepParam } from '../../../shared/recipe/recipeSteps';
 import { type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
 
 /**
