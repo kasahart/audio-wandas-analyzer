@@ -16,6 +16,7 @@
 import type { ExportedFile } from './hostMessaging';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { roleSlot } from './entrySlots';
+import { LARGE_BASE, LARGE_BASE_S } from './common/unaskedLimit';
 import { offsetText, secondsSpanText } from '../../shared/utils/numberText';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { CompareScanMessage } from '../../shared/analysis/entryScan';
@@ -276,16 +277,6 @@ export interface TrackStageSnapshot {
 
 /** A press shorter than this is a tap (compare that slot); longer is a hold (compare it until released), as on the entry table. */
 const TAP_MS = 250;
-
-/** A base group of more recordings than this, or more audio (s), is not scanned for the comparison's pictures until the user asks. */
-export const LARGE_BASE = 30;
-export const LARGE_BASE_S = 30 * 60;
-/** The first of `rows` that may be read unasked: at most LARGE_BASE recordings, and no more audio than LARGE_BASE_S. */
-export function withinUnasked<T extends { seconds?: number }>(rows: readonly T[]): T[] {
-    let seconds = 0;
-    const past = rows.slice(0, LARGE_BASE).findIndex(row => (seconds += row.seconds ?? 0) > LARGE_BASE_S);
-    return rows.slice(0, past < 0 ? LARGE_BASE : past);
-}
 
 /** The Frames drawn as images (stage_view.py's heatmaps): they are not overlaid, each stays in its track's lane. */
 const IMAGE_FRAMES = new Set(['SpectrogramFrame', 'CepstrogramFrame', 'RoughnessFrame']);

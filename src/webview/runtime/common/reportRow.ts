@@ -1,0 +1,46 @@
+/**
+ * What the comparison's report is handed of a compared recording and its base (the folder table gives them in its own
+ * words, entryBase.ts), and how a region is written there: the report itself (compareReport.ts) makes no number.
+ */
+import { csvNumber } from '../../../shared/utils/csv';
+import { spacingDecimals } from '../../../shared/utils/numberText';
+
+/** What a base is, in the table's words (the report's 基準の定義 and 定義.json). */
+export interface BaseDefinition {
+    kind: 'file' | 'group';
+    /** The slot-0 recording ("name ch2"), for a file base. */
+    file?: string;
+    /** The grouping column and the group's value, for a group base ('' when not grouped). */
+    group?: { column: string; name: string };
+    channel: number | null;
+    /** The filters applied, as their chips say them. */
+    filters: string[];
+    /** The base's recordings, by name. */
+    files: string[];
+}
+
+
+/** A compared recording as the entry table has it. */
+export interface ReportRow {
+    /** Its name with its channel ("run018 ch2"). */
+    label: string;
+    /** The value on show in the table (a CSV column's), as text. */
+    value: string;
+    memo: string;
+    /** The channel it is compared as (null: its channels together). */
+    channel: number | null;
+    /** What it is compared against, and that base's recordings. */
+    base: BaseDefinition;
+    /** Its cells of the condition columns, in their order. */
+    cells: readonly string[];
+}
+
+/**
+ * A region as two cells, start and end in seconds; both empty for the whole file. To 10 ms, finer where the region
+ * is so short its ends would read alike (to a tenth of its length, as secondsSpanText writes it).
+ */
+export function regionCells(region: { start: number; end: number } | null | undefined): [string, string] {
+    if (!region) return ['', ''];
+    const digits = spacingDecimals(Math.abs(region.end - region.start) / 10, 2, 6);
+    return [csvNumber(region.start, digits), csvNumber(region.end, digits)];
+}

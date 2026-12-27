@@ -9,35 +9,10 @@ import type { UiStrings } from '../../shared/i18n/strings';
 import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } from '../../shared/dataset/datasetTable';
 import { comparedKeys, roleKey } from './entrySlots';
 import { setCountText, setExclusionText, type FigureSet } from './figureModel';
-import { csvNumber } from '../../shared/utils/csv';
-import { spacingDecimals } from '../../shared/utils/numberText';
+import type { BaseDefinition } from './common/reportRow';
 
 /** A channel row of a recording of several channels is compared as that channel; otherwise the channels together. */
 export const channelOfRow = (row: DatasetRow | undefined): number | null => (row && (row.channels ?? 1) > 1 ? row.ch : null);
-
-/** What a base is, in the table's words (the report's 基準の定義 and 定義.json). */
-export interface BaseDefinition {
-    kind: 'file' | 'group';
-    /** The slot-0 recording ("name ch2"), for a file base. */
-    file?: string;
-    /** The grouping column and the group's value, for a group base ('' when not grouped). */
-    group?: { column: string; name: string };
-    channel: number | null;
-    /** The filters applied, as their chips say them. */
-    filters: string[];
-    /** The base's recordings, by name. */
-    files: string[];
-}
-
-/**
- * A region as two cells, start and end in seconds; both empty for the whole file. To 10 ms, finer where the region
- * is so short its ends would read alike (to a tenth of its length, as secondsSpanText writes it).
- */
-export function regionCells(region: { start: number; end: number } | null | undefined): [string, string] {
-    if (!region) return ['', ''];
-    const digits = spacingDecimals(Math.abs(region.end - region.start) / 10, 2, 6);
-    return [csvNumber(region.start, digits), csvNumber(region.end, digits)];
-}
 
 export interface EntryBaseOf {
     /** The recordings the base asks for and draws with its channel. */

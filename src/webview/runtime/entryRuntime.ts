@@ -22,9 +22,9 @@ import { createEntryConditions, folderStopOf, type FolderStop } from './entryCon
 import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from './common/rowThumbs';
 import { channelOfRow, createEntryBase } from './entryBase';
 import { HostRequests } from './hostRequests';
-import { LARGE_BASE } from './trackStageMode';
+import { LARGE_BASE } from './common/unaskedLimit';
 import { runnableRecipe, stepLimits } from './stepBar';
-import type { ReportRow } from './compareReport';
+import type { ReportRow } from './common/reportRow';
 import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../shared/analysis/entryMetadata';

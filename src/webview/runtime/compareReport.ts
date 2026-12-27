@@ -14,7 +14,7 @@ import type { EntryRegion } from '../../shared/analysis/entryScan';
 import { baseName } from '../../shared/analysis/entryMetadata';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { csvFile } from '../../shared/utils/csv';
-import { regionCells, type BaseDefinition } from './entryBase';
+import { regionCells, type BaseDefinition, type ReportRow } from './common/reportRow';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
 export type ReportFile = { name: string; text: string } | { name: string; base64: string };
@@ -31,21 +31,6 @@ export interface ReportFigure {
 export type ReportStrings = Pick<UiStrings,
     | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd' | 'reportOffset'
     | 'reportDefinitions' | 'reportMemo' | 'reportShownValue' | 'dsCh' | 'reportBaseDefinition' | 'reportFigure'>;
-
-/** A compared recording as the entry table has it. */
-export interface ReportRow {
-    /** Its name with its channel ("run018 ch2"). */
-    label: string;
-    /** The value on show in the table (a CSV column's), as text. */
-    value: string;
-    memo: string;
-    /** The channel it is compared as (null: its channels together). */
-    channel: number | null;
-    /** What it is compared against, and that base's recordings. */
-    base: BaseDefinition;
-    /** Its cells of the condition columns, in their order. */
-    cells: readonly string[];
-}
 
 export interface ReportInput {
     /** The slots' rows (a channel row's key, a file of one channel its path, #1027): 0 the base (or null for a group), 1–3 the compared. */
