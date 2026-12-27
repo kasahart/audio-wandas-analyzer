@@ -1525,16 +1525,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** Where the press of the click now ending began (a press dragged away is no touch), and the tile whose sound the last touch started. */
     let pressedAt: { key: string; x: number; y: number } | null = null;
     let touchStarted: string | null = null;
-    /** Whether a click is one its picture tells with its place (mouse(), touched): on the plot of a picture that is there. */
-    const placeTold = (figure: TileFigure | null, event: MouseEvent): boolean => {
-        const canvas = (event.target as Element | null)?.closest('canvas[data-figure]');
-        if (!figure || !canvas) return false;
-        const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
-        return figure.inspect().lanes.some(({ image, frame }) => !!image && x >= frame.left && x <= frame.left + frame.width && y >= frame.top && y <= frame.top + frame.height);
-    };
     /**
      * A tile touched (a press let go on its picture, with "touch plays" on): it plays, or stops when
-     * it is the one playing. With the frame placed its picture tells the click, with its place (mouse()); a tile whose
+     * it is the one playing. With the frame placed its picture tells the click, with its place (mouse()), by where the press began; a tile whose
      * picture is not there (on its way, or none can be drawn) is played from here. The second press of a double
      * click (which opens the larger view) takes back what the first did and starts nothing: one touch never sounds twice.
      */
@@ -1543,7 +1536,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         pressedAt = null;
         if (deps.touchPlays?.() !== true) return;
         const file = rowOf(key)?.filePath;
-        if (file !== undefined && deps.frame?.region(file) && placeTold(figure, event)) { touchStarted = null; return; }
+        if (file !== undefined && deps.frame?.region(file) && pressed && figure?.pictureUnder({ clientX: pressed.x, clientY: pressed.y })) { touchStarted = null; return; }
         if (event.detail > 1) { if (touchStarted === key && playingKey === key) stopSound(); touchStarted = null; return; }
         if (!pressed || pressed.key !== key || Math.abs(event.clientX - pressed.x) > TOUCH_SLACK_PX || Math.abs(event.clientY - pressed.y) > TOUCH_SLACK_PX) return;
         if (playingKey === key) { stopSound(); touchStarted = null; return; }

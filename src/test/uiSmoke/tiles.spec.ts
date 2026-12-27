@@ -993,6 +993,14 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect.poll(source, { message: `${rule}: a click in the frame plays from there` }).toMatch(/^blob:.*#t=0\.[34]/);
         await expect(playingTiles).toHaveCount(1);
         expect((await asks()).length, rule).toBe(2);
+        // The same click let go just over the picture's edge is still one click of the picture: it goes on sounding, from there.
+        const [edgeX, edgeY] = await at(1, 1, 4000);
+        await page.mouse.move(edgeX, edgeY + 1);
+        await page.mouse.down();
+        await page.mouse.move(edgeX, edgeY - 1);
+        await page.mouse.up();
+        await expect.poll(source, { message: `${rule}: a click is where its press began` }).toMatch(/^blob:.*#t=0\.(?:09|1)/);
+        await expect(playingTiles, `${rule}: one click sounds once`).toHaveCount(1);
 
         // The larger view is the same picture: the frame is on it, and a click plays the recording through it.
         await page.mouse.dblclick(...await at(1, 0.1, 200));
