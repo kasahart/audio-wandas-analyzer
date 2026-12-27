@@ -140,14 +140,17 @@ test('a report says the time offset of each recording that has one, and its Reci
     const definitions = reportDefinitions(reportInput({ offsets }));
     assert.deepEqual(definitions['timeOffsets'], [{ file: 'run3.wav', path: '/d/run3.wav', offsetS: -0.1 }]);
     assert.match(Object.values(definitions['recipes'] as Record<string, string>)[0], /it holds no time offset/u);
-    // A region that starts before 0 s: wandas takes no such time, so the slice is moved to 0 and the words say to move the offsets as much.
-    const sliceOf = (region: { start: number; end: number }): Record<string, unknown> => recipeSteps(reportRecipe(entry, region, true)).find(step => step.name === 'time_slice')!.params;
-    const rule = 'Rule: the Recipe of a report is one wandas runs as it is (docs/display-rules.md). Fix: laterBy in src/webview/runtime/compareReport.ts';
-    assert.deepEqual([sliceOf({ start: -1.5, end: 3 })['start'], sliceOf({ start: -1.5, end: 3 })['end']], [0, 4.5], rule);
-    assert.deepEqual([sliceOf({ start: 0.5, end: 3 })['start'], sliceOf({ start: 0.5, end: 3 })['end']], [0.5, 3], rule);
-    const words = (region: { start: number; end: number }): string => Object.values(reportDefinitions(reportInput({ offsets: [{ path: '/d/run3.wav', seconds: -2 }], region }))['recipes'] as Record<string, string>)[0];
-    assert.match(words({ start: -1.5, end: 3 }), /start and end are 1\.5 s later than the region, so add 1\.5 s to the offsetS of every file/u);
-    assert.doesNotMatch(words({ start: 0, end: 3 }), /before 0/u);
+    // A region that starts before 0 s, where wandas does not cut: the Recipe keeps it for the app, and a second one starts at 0 for wandas.
+    const rule = 'Rule: a report\'s Recipe opened again is the region compared, and one of them runs in wandas (docs/display-rules.md). Fix: laterBy in src/webview/runtime/compareReport.ts';
+    const early = reportFiles(reportInput({ offsets: [{ path: '/d/run3.wav', seconds: -2 }], region: { start: -1.5, end: 3 } }), strings).files;
+    const recipes = early.filter(file => file.name.endsWith('.recipe.json') && !file.name.includes('.ch2'));
+    assert.deepEqual(recipes.map(file => file.name), ['entry-scan.recipe.json', 'entry-scan.from0.recipe.json'], rule);
+    assert.deepEqual(recipes.map(file => { const again = openedRecipe(JSON.parse(textOf(file))); return 'range' in again && again.range; }), [{ start: -1.5, end: 3 }, { start: 0, end: 4.5 }], rule);
+    const words = (JSON.parse(textOf(early.find(file => file.name === 'definitions.json')!)) as { recipes: Record<string, string> }).recipes;
+    assert.match(words['entry-scan.recipe.json'], /open in the app again.*take the file entry-scan\.from0\.recipe\.json/u);
+    assert.match(words['entry-scan.from0.recipe.json'], /start and end are 1\.5 s later than the region, so add 1\.5 s to the offsetS of every file/u);
+    // Any other region: one Recipe, and no word of it.
+    assert.doesNotMatch(Object.values(definitions['recipes'] as Record<string, string>).join(), /before 0|from0/u);
     // One Recipe for every recording: opened again it is the same chain, and carries no file's offset to another.
     const written = JSON.parse(textOf(reportFiles(reportInput({ offsets }), strings).files.find(file => file.name.endsWith('.recipe.json'))!)) as RecipeDocument;
     const opened = openedRecipe(written);

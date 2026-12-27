@@ -93,13 +93,12 @@ export function reportFolderName(recipeName: string, now: Date): string {
  * The chain with the region compared as its time slice and every default written out, so wandas replays it as asked.
  * `placed`: a recording has a time offset, and the region is of the tracks' timeline. One Recipe is for every recording,
  * so it holds none of theirs: its slice is of source time, which a Frame given its own offset is cut by at its own part.
- * wandas cuts at no time before 0: where the region starts there, the slice is as much later (`laterBy`), and so is each offset.
+ * `later`: how much later (s) than the region its slice is (`laterBy`).
  */
-export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null, placed = false): RecipeDocument {
+export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null, placed = false, later = 0): RecipeDocument {
     const full = withDefaults(recipe);
     const slice = recipeSteps(full).find(step => step.operation === TIME_SLICE);
     if (!slice || !region) return full;
-    const later = placed ? laterBy(region) : 0;
     const cut = withParam(withParam(full, slice.id, { name: 'start', kind: 'float' }, region.start + later), slice.id, { name: 'end', kind: 'float' }, region.end + later);
     if (!placed) return cut;
     const sourced = withParam(cut, slice.id, { name: 'reference', kind: 'str' }, 'source');
@@ -107,8 +106,13 @@ export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null,
     return { ...sourced, nodes: recipeNodes(sourced).map(node => (node.id === slice.id ? { ...node, version: 2 } : node)) };
 }
 
-/** How much later (s) than the tracks' timeline a Recipe's slice is, for a region that starts before its 0. */
-const laterBy = (region: EntryRegion): number => (region.start < 0 ? -region.start : 0);
+/**
+ * wandas cuts at no time before 0, where a region of tracks with time offsets may start. The report then holds a second
+ * Recipe whose slice is later by this much (s), to start at 0, which wandas runs. The first keeps the region as compared:
+ * opened again in the app, it gives that region back (wandas takes no other key in a Recipe to say the difference in).
+ */
+const laterBy = (input: ReportInput): number => (input.offsets?.length && input.region && input.region.start < 0 ? -input.region.start : 0);
+const FROM_0 = '.from0';
 
 const compared = (input: ReportInput): Array<{ slot: number; path: string }> => [1, 2, 3].flatMap(slot => { const path = input.slots[slot]; return path ? [{ slot, path }] : []; });
 
@@ -135,9 +139,13 @@ export function reportCsv(input: ReportInput, strings: ReportStrings): string {
 /** A recording's time offset (s) as the comparison took it. */
 const offsetIn = (input: ReportInput, line: string): number => input.offsets?.find(item => item.path === fileOfKey(line))?.seconds ?? 0;
 
+const from0Note = (input: ReportInput, name: string): string => (!laterBy(input) ? ''
+    : name.endsWith(`${FROM_0}.recipe.json`) ? `; this file is the one to run in wandas, which cuts at no time before 0, where the region starts: its time slice's start and end are ${laterBy(input)} s later than the region, so add ${laterBy(input)} s to the offsetS of every file (0 for a file not in timeOffsets)`
+    : `; this file is the one to open in the app again: its region starts before 0, where wandas does not cut. To run it in wandas take the file ${name.replace(/\.recipe\.json$/u, `${FROM_0}.recipe.json`)}`);
+
 /** What the Recipe files' words add when recordings have time offsets: what a reader who runs them in wandas gives each file. */
-const offsetsNote = (input: ReportInput): string => (input.offsets?.length
-    ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on${input.region && laterBy(input.region) ? `; wandas cuts at no time before 0, where this region starts: the time slice's start and end are ${laterBy(input.region)} s later than the region, so add ${laterBy(input.region)} s to the offsetS of every file (0 for a file not in timeOffsets)` : ''}`
+const offsetsNote = (input: ReportInput, name: string): string => (input.offsets?.length
+    ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on${from0Note(input, name)}`
     : '');
 
 /** 定義.json: what the comparison was of, in words and decimals (the Recipe file's own floats are hex). */
@@ -148,8 +156,8 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         region: input.region ? { startS: input.region.start, endS: input.region.end } : null,
         // Where a recording stands on the tracks' timeline (absent: 0), which the region above is then of.
         ...(input.offsets?.length ? { timeOffsets: input.offsets.map(({ path, seconds }) => ({ file: baseName(path), path, offsetS: seconds })) } : {}),
-        // The Recipe files of this folder (one a channel when the slots compare different channels).
-        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${offsetsNote(input)}`])),
+        // The Recipe files of this folder (one a channel when the slots compare different channels; a second for wandas where the region starts before 0).
+        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${offsetsNote(input, name)}`])),
         // Which step's result the comparison showed (the figure is of it): the chain's steps after it were not run for it.
         ...(input.stage !== undefined ? { shownStep: input.stage } : {}),
         steps: input.recipe ? recipeSteps(reportRecipe(input.recipe, input.region, !!input.offsets?.length)).map(step => ({ operation: step.operation, params: step.params })) : [],
@@ -175,8 +183,10 @@ export function reportFiles(input: ReportInput, strings: ReportStrings): { folde
         const baseChannel = input.slots[0] ? input.row(input.slots[0]).channel : null;
         for (const { suffix, ch } of variants) {
             const recipe = ch ? withChannel(input.recipe, ch, slotted.length > 0) : input.recipe;
-            const written = slotted.reduce((paired, id) => withBaseInput(paired, id, { channel: baseChannel }), reportRecipe(recipe, input.region, !!input.offsets?.length));
-            files.push({ name: `${input.recipeName}${suffix}.recipe.json`, text: JSON.stringify(written, null, 2) + '\n' });
+            for (const later of laterBy(input) ? [0, laterBy(input)] : [0]) {
+                const written = slotted.reduce((paired, id) => withBaseInput(paired, id, { channel: baseChannel }), reportRecipe(recipe, input.region, !!input.offsets?.length, later));
+                files.push({ name: `${input.recipeName}${suffix}${later ? FROM_0 : ''}.recipe.json`, text: JSON.stringify(written, null, 2) + '\n' });
+            }
         }
     }
     const figureFiles: ReportFile[] = input.figure

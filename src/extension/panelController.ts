@@ -396,6 +396,7 @@ export class PanelController implements vscode.Disposable {
             else this.pendingSampleOpenings.delete(session);
             this.openings.set(session, async () => {
                 const before = session.directorySelection, added = before?.extraFilePaths ?? [];
+                // (Of the cancelled, the added ones only: the folder's own stay unticked, as after any cancel, until ticked again.)
                 const ticked = [...before?.selectedFilePaths ?? [], ...(before?.cancelledFilePaths ?? []).filter((filePath) => added.includes(filePath))];
                 await this.analyzeTarget(targetUri, panel, options);
                 const now = session.directorySelection;
