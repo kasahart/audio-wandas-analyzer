@@ -616,6 +616,7 @@ class FigureService:
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
             confirmed = whole = None
+            spans = ((lane.listen.low, lane.listen.high),) if lane.listen is not None else ()
             if target is not None:
                 answered = [(plan.xs, plan.values) for plan in lines]
                 limits = target.x_limits
@@ -634,6 +635,9 @@ class FigureService:
                 elif lines:
                     # Any other axis: from the first to the last point of any line drawn.
                     limits = (min(float(plan.xs[0]) for plan in lines), max(float(plan.xs[-1]) for plan in lines))
+                    if lane.settling is not None and target.x_kind == "time":
+                        spans = ((limits[0] - lane.settling, limits[0]),)
+                        limits = (spans[0][0], limits[1])
                 log = target.x_scale == "log"
                 nothing = Ends(None, None)
                 # The whole recordings' level extents the lane's scale is shared with (``scaleWith``: the cursor
@@ -697,9 +701,7 @@ class FigureService:
                     guides=_line_guides(lane, lines, answers) if confirmed is not None else (),
                     whole=whole,
                     named=target,
-                    spans=((lane.listen.low, lane.listen.high),)
-                    if lane.listen is not None and confirmed is not None
-                    else (),
+                    spans=spans if confirmed is not None else (),
                 )
             )
         plans = _recording_lanes_together(plans, spec, ups)

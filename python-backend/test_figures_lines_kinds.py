@@ -25,6 +25,7 @@ import pytest
 
 from figures.ranges import nice_range
 from figures.service import FigureService
+from figures.spec import SpecError, parse_spec
 from figures.thinning import LINE_BUCKETS_PER_PX
 from test_figure_bench_cases import FIXTURE, RECORDED_REL, _data
 from test_figure_heatmap_cases import numbers
@@ -337,3 +338,33 @@ def test_bands_are_drawn_as_every_bar_between_its_bands_edges_at_any_width(width
     other = next(case for case in TABLE["combine"] if case["id"] == "rms_group")["input"]
     _, _, _, lines = _drawn(other, other["base"], other["compare"])
     assert all("edges" not in line for line in _lane(lines, "overlay")["lines"])
+
+
+def test_a_start_left_out_is_on_the_axis_shaded_in_every_lane_and_only_over_time() -> None:
+    def drawn(step: str) -> list[dict[str, Any]]:
+        given = next(case["input"] for case in _cases("view") if case["input"]["step"] == step)
+        spec = _spec(["base1"], "compare")
+        for lane in spec["lanes"]:
+            lane["settling"] = 0.3
+        request = {
+            "figureId": "settling",
+            "generation": 1,
+            "requestNumber": 1,
+            "spec": spec,
+            "width": 600,
+            "height": 300,
+        }
+        return _service(given, ["base1", "compare"]).draw(request)["lanes"]
+
+    for lane in drawn("rms"):
+        first = min(line["xs"][0] for line in lane["lines"])
+        assert lane["spans"] == [{"start": pytest.approx(first - 0.3), "end": pytest.approx(first)}]
+        assert lane["range"]["x"][0] == lane["whole"]["x"][0] == pytest.approx(first - 0.3)
+    assert all("spans" not in lane for lane in drawn("transfer"))
+
+
+def test_a_start_left_out_is_only_of_a_lines_lane_and_over_0_s() -> None:
+    lines, keys = [{"id": "a", "of": {"key": "k"}}], [{"key": "k", "state": "usable", "version": "k"}]
+    for kind, settling in (("band", 0.3), ("lines", 0.0), ("lines", "0.3")):
+        with pytest.raises(SpecError, match="settling"):
+            parse_spec({"lanes": [{"id": "s", "kind": kind, "lines": lines, "settling": settling}], "keys": keys})

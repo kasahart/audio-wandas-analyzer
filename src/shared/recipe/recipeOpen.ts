@@ -5,6 +5,7 @@
  * recordings. Anything else with more than one input, or that is not one chain, cannot open and says why.
  */
 import { isRecipeDocument, type RecipeDocument } from './recipeSelection';
+import { withoutSettledStart } from './settledStart';
 import { bypassedSteps, decodeParam, isRecipeChain, recipeChain, recipeNodes, SLOT_REFERABLE, TIME_SLICE, withBypass, withSlotReference, type RecipeNode } from './recipeSteps';
 
 const GET_CHANNEL = 'wandas.frame.get_channel';
@@ -23,7 +24,7 @@ export function openedRecipe(value: unknown): OpenedRecipe {
     if (cyclic(recipeNodes(value))) return { reason: 'not-chain' };
     const paired = value.inputs.length === 2 ? pairedAsSlot(value) : value.inputs.length === 1 ? value : undefined;
     if (!paired) return { reason: value.inputs.length === 2 ? 'pair' : 'inputs' };
-    const recipe = withRegion(paired);
+    const recipe = withRegion(withoutSettledStart(paired));
     const chain = recipeChain(recipe);
     // One chain from the input to the output, every node on it.
     const one = chain.length === recipeNodes(recipe).length && chain.length > 0

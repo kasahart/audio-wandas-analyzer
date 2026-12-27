@@ -58,6 +58,8 @@ export interface CompareOverlayInputs {
      * recordings' keys in the lanes' order, top to bottom (events: the lines are declared in that order already).
      */
     readonly apart?: readonly string[];
+    /** How much of the start the step's values leave out (s; shared/recipe/settledStart.ts): every lane of lines shades it. */
+    readonly settling?: number;
     /** Every key the lines name, each once, with the state and version answers/ gave it. */
     readonly keys: readonly FigureKey[];
 }
@@ -143,6 +145,11 @@ const eventLanes = (lines: readonly FigureLine[], keys: readonly FigureKey[]): F
 export const eventKey = (key: string, event: number | 'mean'): string => `${key}#event:${event}`;
 
 export const compareOverlay = (s: CompareOverlayInputs): FigureSpec => {
+    const spec = overlaySpec(s);
+    return s.settling === undefined ? spec : { ...spec, lanes: spec.lanes.map(lane => (lane.kind === 'lines' ? { ...lane, settling: s.settling } : lane)) };
+};
+
+const overlaySpec = (s: CompareOverlayInputs): FigureSpec => {
     if (s.events) return s.apart && s.events.length ? eventLanes(s.events, s.keys) : { lanes: [{ id: OVERLAY_LANE, kind: 'band', lines: [...s.events] }], keys: [...s.keys] };
     if (s.images) return imageLanes(s);
     if (s.apart) return ownLanes(s, s.apart, !!s.signals);

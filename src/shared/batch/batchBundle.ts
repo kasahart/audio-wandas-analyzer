@@ -7,6 +7,8 @@
 import type { RecipeDocument } from '../recipe/recipeSelection';
 import { withChannel } from '../recipe/channelSelection';
 import { SKIPPED_ENDS_S } from '../recipe/eventExclusion';
+import { recipeNodes } from '../recipe/recipeSteps';
+import { SETTLING_S, settles, withSettledStart } from '../recipe/settledStart';
 import { recordingKey, type DatasetRow } from '../dataset/datasetTable';
 import { RUN_RECIPE_PY } from './runRecipeScript';
 import { csvFile } from '../utils/csv';
@@ -77,7 +79,7 @@ export function batchBundle(input: BatchInput): { folder: string; files: BatchFi
     const channels = [...new Set(targets.map(target => target.channel))];
     const recipes = channels.map(channel => ({
         name: recipeFile(input.recipeName, channel),
-        text: JSON.stringify(channel ? withChannel(input.recipe, channel) : input.recipe, null, 2) + '\n',
+        text: JSON.stringify(withSettledStart(channel ? withChannel(input.recipe, channel) : input.recipe), null, 2) + '\n',
     }));
     const header = [...TARGET_COLUMNS, ...(input.idColumn ? [idHeader(input.idColumn)] : [])];
     const targetsCsv = csvFile(header, targets.map(target => [target.path, target.channel ? String(target.channel) : '', target.recipe, ...(input.idColumn ? [target.id] : [])]));
@@ -104,6 +106,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
     const known = input.runRoot ?? input.rootPath;
     const root = known || '<録音のフォルダ>';
     const wandas = scriptWandasRange();
+    const settling = recipeNodes(input.recipe).some(node => settles(node.operation));
     const install = `pip install -U "wandas[io]>=${wandas.from},<${wandas.before}"`;
     return `レシピをまとめて実行する（WaveGaze Audio Analyzer で書き出し）
 ==============================================================
@@ -121,7 +124,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
 結果
 - outputs/ に録音ごとの出力（WDF。wandas.load で読み戻せます）。
 - outputs/results_index.csv に、録音ごとの成否とエラー。失敗があっても残りは続けます。
-- 録音の始めから終わりまでを計算した値です。アプリの図は始めと終わりの ${SKIPPED_ENDS_S} 秒を使わないので、値が少し違います。
+- 録音の始めから終わりまでを計算した値です。アプリの図は始めと終わりの ${SKIPPED_ENDS_S} 秒を使わないので、値が少し違います。${settling ? `\n- シャープネスは、アプリの図と同じく、計算が立ち上がる始めの ${SETTLING_S} 秒を Recipe の trim で除きます。それより短い録音は値が残らず、エラーになります。` : ''}
 
 ------------------------------------------------------------------
 
@@ -140,6 +143,6 @@ Run (wandas ${wandas.from} or later, before ${wandas.before}, with wandas[io] fo
 Results
 - outputs/: one output per recording (WDF; read it back with wandas.load).
 - outputs/results_index.csv: per recording, whether it ran and the error if not. A failure does not stop the rest.
-- The values are of each recording whole. The app's plots leave out the first and last ${SKIPPED_ENDS_S} s, so theirs differ a little.
+- The values are of each recording whole. The app's plots leave out the first and last ${SKIPPED_ENDS_S} s, so theirs differ a little.${settling ? `\n- A sharpness leaves out its first ${SETTLING_S} s, where the calculation is still settling, by the Recipe's trim, as the app's plots do. A recording no longer than that has no value left and is an error.` : ''}
 `;
 }

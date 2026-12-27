@@ -7,6 +7,7 @@
  */
 import type { UiStrings } from '../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
+import { SETTLING_S, settles, settlesBeforeSlice, withSettledStart } from '../../shared/recipe/settledStart';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { recipeNodes, recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../shared/recipe/recipeSteps';
 import { withBaseInput, withChannel } from '../../shared/recipe/channelSelection';
@@ -93,13 +94,14 @@ export function reportFolderName(recipeName: string, now: Date): string {
  * The chain with the region compared as its time slice and every default written out, so wandas replays it as asked.
  * `placed`: a recording has a time offset, and the region is of the tracks' timeline. One Recipe is for every recording,
  * so it holds none of theirs: its slice is of source time, which a Frame given its own offset is cut by at its own part.
+ * The start of a sharpness is trimmed as on screen; after one, the region is of source time too.
  */
 export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null, placed = false): RecipeDocument {
-    const full = withDefaults(recipe);
+    const full = withSettledStart(withDefaults(recipe));
     const slice = recipeSteps(full).find(step => step.operation === TIME_SLICE);
     if (!slice || !region) return full;
     const cut = withParam(withParam(full, slice.id, { name: 'start', kind: 'float' }, region.start), slice.id, { name: 'end', kind: 'float' }, region.end);
-    if (!placed) return cut;
+    if (!placed && !settlesBeforeSlice(recipe)) return cut;
     const sourced = withParam(cut, slice.id, { name: 'reference', kind: 'str' }, 'source');
     // (A slice of source times is version 2's.)
     return { ...sourced, nodes: recipeNodes(sourced).map(node => (node.id === slice.id ? { ...node, version: 2 } : node)) };
@@ -135,6 +137,10 @@ const offsetsNote = (input: ReportInput): string => (input.offsets?.length
     ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on${input.region && input.region.start < 0 ? `; wandas cuts at no time before 0, where this region starts: add ${-input.region.start} s to the time slice's start and end and to the offsetS of every file (0 for a file not in timeOffsets)` : ''}`
     : '');
 
+/** What they add of a sharpness: the trim the reader finds after it, which the user did not add. */
+const settlingNote = (input: ReportInput): string => (input.recipe && recipeNodes(input.recipe).some(node => settles(node.operation))
+    ? `; the trim after a sharpness leaves out its first ${SETTLING_S} s, where the calculation is still settling, as the comparison does` : '');
+
 /** 定義.json: what the comparison was of, in words and decimals (the Recipe file's own floats are hex). */
 export function reportDefinitions(input: ReportInput, figureFiles: readonly string[] = [], recipeFiles: readonly string[] = [`${input.recipeName}.recipe.json`]): Record<string, unknown> {
     return {
@@ -144,7 +150,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         // Where a recording stands on the tracks' timeline (absent: 0), which the region above is then of.
         ...(input.offsets?.length ? { timeOffsets: input.offsets.map(({ path, seconds }) => ({ file: baseName(path), path, offsetS: seconds })) } : {}),
         // The Recipe files of this folder (one a channel when the slots compare different channels).
-        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${offsetsNote(input)}`])),
+        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${settlingNote(input)}${offsetsNote(input)}`])),
         // Which step's result the comparison showed (the figure is of it): the chain's steps after it were not run for it.
         ...(input.stage !== undefined ? { shownStep: input.stage } : {}),
         steps: input.recipe ? recipeSteps(reportRecipe(input.recipe, input.region, !!input.offsets?.length)).map(step => ({ operation: step.operation, params: step.params })) : [],

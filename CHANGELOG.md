@@ -2,6 +2,10 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+- Compare: a **sharpness leaves out its first 0.3 s**, where the calculation is still settling and gives values many times the sound's. The lines, the readings, the largest Δ and the exported values are without it, so **they differ from 0.3.0's**; the figure shades that stretch and says why. Recordings and regions too short to leave a value say so. An exported recipe has the same cut as a trim step (#1129).
+
 ## 0.3.0
 
 **New ways to work**

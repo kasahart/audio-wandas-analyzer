@@ -4,6 +4,7 @@
  * here.
  */
 import { secondsSpanText } from '../shell/numberText';
+import { SETTLING_S } from '../../shared/recipe/settledStart';
 import type { UiStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { ROLE_COLORS } from '../../shared/gui/roleColors';
@@ -146,10 +147,11 @@ export function waitingText(strings: Pick<UiStrings, 'figureAnalysing' | 'figure
     return before ? strings.figureBefore.replace('{doing}', doing) : doing;
 }
 /** What the comparison says when no recording could be computed: why, in the app's words where it has them (ScanResult.misfit), else the host's reason. */
-export function nothingComputedText(strings: Pick<UiStrings, 'stageNothingComputed' | 'stageNothingComputedWhy' | 'stageRegionEnd' | 'stageTooShort' | 'stageRegionOutside' | 'stageNoOverlap' | 'stepCannotShow' | 'stageOrder'>, why: string | undefined): string {
+export function nothingComputedText(strings: Pick<UiStrings, 'stageNothingComputed' | 'stageNothingComputedWhy' | 'stageRegionEnd' | 'stageTooShort' | 'stageRegionOutside' | 'stageNoOverlap' | 'stageUnsettled' | 'stepCannotShow' | 'stageOrder'>, why: string | undefined): string {
     if (why === 'order') return strings.stepCannotShow.replace('{why}', () => strings.stageOrder);
     const said = why === 'region-end' ? strings.stageRegionEnd : why === 'too-short' ? strings.stageTooShort
-        : why === 'region-outside' ? strings.stageRegionOutside : why === 'no-overlap' ? strings.stageNoOverlap : why;
+        : why === 'region-outside' ? strings.stageRegionOutside : why === 'no-overlap' ? strings.stageNoOverlap
+        : why === 'unsettled' ? strings.stageUnsettled.replace('{s}', String(SETTLING_S)) : why;
     return said ? strings.stageNothingComputedWhy.replace('{why}', () => said) : strings.stageNothingComputed;
 }
 

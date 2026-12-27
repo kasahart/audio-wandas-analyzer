@@ -24,6 +24,7 @@ import type { StageView } from '../../shared/protocol/backendProtocol';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
 import type { ReportFigure } from './compareReport';
 import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
+import { settledStep, settles, SETTLING_S } from '../../shared/recipe/settledStart';
 import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../screens/pictureFrame';
@@ -907,7 +908,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (!held_) for (const { spec: wanted, paths } of byChannel.values()) {
             for (const path of paths) {
                 const scanned = source.result(wanted, path);
-                if (scanned && !scanned.ok && scanned.failedStep && deps.recipe()?.failed?.[scanned.failedStep] === undefined) deps.stepFailed?.(scanned.failedStep, scanned.misfit ?? scanned.reason ?? '');
+                if (scanned && !scanned.ok && scanned.failedStep && deps.recipe()?.failed?.[settledStep(scanned.failedStep)] === undefined) deps.stepFailed?.(settledStep(scanned.failedStep), scanned.misfit ?? scanned.reason ?? '');
             }
         }
         const region = liveRegion();
@@ -1049,7 +1050,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // (A recording too large to keep has no event line: its notice stays in place of the counts.)
             // (The counts are the trigger step's own answer's: its events by number, as the scan describes them.)
             if (eventLines && !tooLarge) headline(strings.stageEventCounts.replace('{base}', allowed.length === 1 && coarse(allowed[0])?.events ? String(coarse(allowed[0])?.events?.length) : '—').replace('{compare}', comparePath && coarse(comparePath)?.events ? String(coarse(comparePath)?.events?.length) : '—'));
-            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
+            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, settling: settles(steps.find(step => step.id === (heldStep?.id === id ? undefined : id))?.operation), ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
                 left: files.filter(path => comesIn(path)).length, of: files.length });
         } else {
             // Nothing the Figure draws yet: the files on their way (how many are in), or why there is no picture (a
@@ -1103,7 +1104,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
      * one's key with the state and version the answer store gives it (answers/figureKeys.ts), its name and colour as the
      * legend has them, and the legend written from what the figure service counted (計算ア), never counted here.
      */
-    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
+    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; settling: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
         /** How many recordings' answers are not in yet, of how many asked for. */ left: number; of: number }): void {
         const screen = overlayScreen;
         const { tracks, comparePath, allowed } = at;
@@ -1133,6 +1134,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             ...(at.images ? { images: true } : {}),
             ...(at.apart ? { apart: tracks.map(track => track.key) } : {}),
             ...(at.events ? { events: at.events } : {}),
+            ...(at.settling ? { settling: { seconds: SETTLING_S, words: strings.stageSettling.replace('{s}', String(SETTLING_S)) } } : {}),
         };
         const paint: OverlayPaint & { keyOf(path: string, specOf?: (path: string) => StageSpec): FigureKey } = {
             pending: at.left > 0,

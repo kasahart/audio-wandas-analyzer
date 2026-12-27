@@ -142,8 +142,13 @@ class ScanResult(TypedDict):
 #: The region ends after the file; less than the average spectrum's FFT is left of the file or region; the average
 #: spectrum stands before the steps that need the sound (nothing cuts the region before it); at its time offset the
 #: recording has no part of the region; at theirs, it and the base recording have no common part. With ``failedStep``:
-#: the step's overlap of its windows leaves the time of its values unknown (a roughness takes 0 or 0.5).
-Misfit = Literal["region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap"]
+#: the step's overlap of its windows leaves the time of its values unknown (a roughness takes 0 or 0.5). The sound ends
+#: before the step's calculation settles (SETTLING_MARK), so no value of it is left.
+Misfit = Literal["region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap", "unsettled"]
+
+#: A step whose first values are of a calculation still settling comes as two nodes: the calculation, named by the
+#: step's id and this mark, and wandas' trim of its start, which has the step's id (src/shared/recipe/settledStart.ts).
+SETTLING_MARK = "-settling"
 
 
 class MisfitError(InputError):
@@ -152,6 +157,28 @@ class MisfitError(InputError):
     def __init__(self, misfit: Misfit, message: str) -> None:
         super().__init__(message)
         self.misfit: Misfit = misfit
+
+
+def _unsettled() -> MisfitError:
+    return MisfitError("unsettled", "The sound ends before the calculation settles: no value is left")
+
+
+def _check_settled(frame: object) -> None:
+    """A line needs two values: a sound that ends before, or as, the calculation settles leaves none to show."""
+    if isinstance(frame, wd.ChannelFrame) and frame.n_samples < 2:
+        raise _unsettled()
+
+
+def _named_node(error: BaseException) -> str:
+    """The Recipe node wandas names in ``error`` ("" for none)."""
+    named = re.search(r"Node: '([^']+)'", str(error))
+    return named.group(1) if named else ""
+
+
+def _settled_steps(recipe: Mapping[str, object]) -> set[str]:
+    """The steps that trim the start of a calculation still settling (SETTLING_MARK)."""
+    nodes = RecipePlan.from_dict(dict(recipe)).to_dict()["nodes"]
+    return {str(node["id"]) for node in nodes if node["inputs"] and node["inputs"][0] == f"{node['id']}{SETTLING_MARK}"}
 
 
 class StepFailure(InputError):
@@ -447,8 +474,18 @@ def _welch_until(recipe: Mapping[str, object], stage: str) -> bool:
 
 
 def _slice_begins(recipe: Mapping[str, object], picked: wd.ChannelFrame, placed: bool) -> float | None:
-    """`scan_plans`' ``offset``: where the sound the time slice cuts starts, later than the recording after a trim."""
-    return span_of(_at_slice(recipe, picked))[0] if placed else None
+    """`scan_plans`' ``offset``: where the sound the time slice cuts starts, later than the recording after a trim. Also
+    where the start of a calculation before it is left out: the region stays of the recording's own times."""
+    return span_of(_at_slice(recipe, picked))[0] if placed or _settles_before_slice(recipe) else None
+
+
+def _settles_before_slice(recipe: Mapping[str, object]) -> bool:
+    ids = [
+        TIME_SLICE_OPERATION if node["operation"] == TIME_SLICE_OPERATION else str(node["id"])
+        for node in _chain(RecipePlan.from_dict(dict(recipe)).to_dict())
+    ]
+    before = ids[: ids.index(TIME_SLICE_OPERATION)] if TIME_SLICE_OPERATION in ids else []
+    return not _settled_steps(recipe).isdisjoint(before)
 
 
 def _at_slice(recipe: Mapping[str, object], picked: wd.ChannelFrame) -> wd.ChannelFrame:
@@ -614,6 +651,7 @@ def scan_cached(
         raise InputError(f"The Recipe has no step {stage!r}")
     # A step paired with the base slot's recording before the slice: the pair is made over both whole files there.
     paired_upstream = reference is not None and reference[1]["step"] in plans["upstream"]
+    settled = _settled_steps(recipe)
     if paired_upstream and stage not in plans["upstream"]:
         raise InputError("A step paired with the base recording before the time slice gives no time signal to slice")
     if stage in plans["upstream"]:
@@ -639,24 +677,34 @@ def scan_cached(
             else:
                 upstream = _upstream_step(recipe, stage, input_name, picked)
                 heard = _heard_until(recipe, stage, input_name, picked) if alone else None
+            if stage in settled:
+                _check_settled(upstream)
             length = _length_s(picked)
             return _stage_result(described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard)
         except Exception as error:  # noqa: BLE001 - a step that fails on this file is named, whatever it raised.
             if paired_here and isinstance(error, InputError):
                 # The base's own failures (another rate, shorter than the pair needs) are not this recording's step.
                 raise
+            if isinstance(error, MisfitError):
+                raise
+            if _named_node(error) in settled:
+                raise _unsettled() from None
             raise StepFailure(stage, error) from error
     try:
         result = plans["region"].apply({input_name: picked})
         # Computed once: every later step and branch reads it, and a lazy frame would rerun the steps before.
         region_frame = computed_once(result)
     except (RecipeExecutionError, ValueError) as error:
-        named = re.search(r"Node: '([^']+)'", str(error))
-        if named and named.group(1) in {*plans["upstream"], plans["region"].output}:
-            raise StepFailure(named.group(1), error) from error
+        named = _named_node(error)
+        if named in settled:
+            raise _unsettled() from None
+        if named in {*plans["upstream"], plans["region"].output}:
+            raise StepFailure(named, error) from error
         raise
     if not isinstance(region_frame, wd.ChannelFrame):
         raise InputError(f"The Recipe must give a time signal before its slice, not a {type(region_frame).__name__}")
+    if not settled.isdisjoint(plans["upstream"]):
+        _check_settled(region_frame)
     # The columns a step before the slice made.
     heard = _heard_until(recipe, plans["region"].output, input_name, picked) if plans["upstream"] else None
     if stage == plans["region"].output:
@@ -710,6 +758,8 @@ def scan_cached(
                 else None
             )
             current = parts.cache() if parts is not None else apply_step(plan, current)
+            if step in settled:
+                _check_settled(current)
             heard = _heard_after(heard, given, current, cut.silence if cut and step in spacings else 0.0)
             if step == paired_at:
                 # The scanned recording over the reference: the pair's one row.
@@ -735,6 +785,8 @@ def scan_cached(
         except Exception as error:  # noqa: BLE001 - as above.
             if step == paired_at and short_base is not None:
                 raise InputError(f"The base recording gives only {short_base:.2f} s of this region: {error}") from error
+            if step in settled:
+                raise _unsettled() from None
             raise StepFailure(step, error) from error
         if spacings:
             place.after(given, current)
