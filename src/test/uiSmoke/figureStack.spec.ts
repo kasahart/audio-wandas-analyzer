@@ -104,7 +104,7 @@ const shot = async (page: Page, name: string): Promise<void> => {
     await page.screenshot({ path: path.join(process.env.AWA_SHOT_DIR, `${name}.png`) });
 };
 
-test('a pair of which two heights differ: both spectrograms in one lane, the heights the Δ shows stay, a click on one plays its band, the PNG is written', async ({ page }) => {
+test('a pair of which two heights differ: both spectrograms in one lane, the heights the Δ shows stay, the mouse on it is a track\'s, the PNG is written', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the stackPair fixture: ${fixtureError}`);
     test.setTimeout(180_000);
     const stop = await openComparison(page, 'differs');
@@ -143,33 +143,43 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     expect(after.lanes.map(lane => lane.lines.map(line => line.id))).toEqual(before.lanes.map(lane => lane.lines.map(line => line.id)));
     await shot(page, 'differs');
 
-    // A click on a height that stays (inside the band of the largest Δ): the compared recording is asked of the backend
-    // through the band the Δ stands out in there, which every ▶ then plays through.
-    type Ask = { type: string; filePath: string; lowHz: number; highHz: number };
-    const asks = (): Promise<Ask[]> => posted(page, 'request-band-audio') as unknown as Promise<Ask[]>;
+    // The mouse is a track's (R13): a drag places the frame, its stretch across and its band up, and the comparison is
+    // of that region, one step; a click is heard from there; an Alt+drag zooms the picture and touches nothing else.
+    const rule = 'Rule: every spectrogram answers the same mouse (docs/display-rules.md R13). Fix: src/webview/screens/pictureFrame.ts, pictureGestures (comparisonRuntime.ts)';
     const [lane] = stack.lanes;
     const box = (await page.locator(STACK).boundingBox())!;
-    const band = before.headlineBand!;
-    const middle = (band[0] + band[1]) / 2;
-    const [low, high] = lane.range!.y;
-    const up = lane.yLog ? Math.log(middle / low) / Math.log(high / low) : (middle - low) / (high - low);
-    const at = { x: box.x + lane.frame.left + lane.frame.width * 0.5, y: box.y + lane.frame.top + lane.frame.height * (1 - up) };
-    await page.mouse.move(at.x, at.y);
+    const [low, high] = lane.range!.y, [from, to] = lane.range!.x;
+    const up = (hz: number): number => (lane.yLog ? Math.log(hz / low) / Math.log(high / low) : (hz - low) / (high - low));
+    const spot = (seconds: number, hz: number): [number, number] => [box.x + lane.frame.left + lane.frame.width * ((seconds - from) / (to - from)), box.y + lane.frame.top + lane.frame.height * (1 - up(hz))];
+    const drag = async (from: [number, number], to: [number, number]): Promise<void> => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(...to, { steps: 5 });
+        await page.mouse.up();
+    };
+    await page.mouse.move(...spot(1.5, 3000));
     // (The cell read is the compared recording's own: its name, a time, a frequency, a level.)
     await expect.poll(async () => (await seen(page, STACK)).readout, { timeout: 15_000 }).toMatch(/differs\.wav.* s \/ [\d.]+ k?Hz \/ −?[\d.]+ dB/u);
-    await page.mouse.click(at.x, at.y);
-    await expect.poll(async () => (await asks()).length, { timeout: 15_000 }).toBe(1);
-    const [ask] = await asks();
-    expect(ask.filePath).toBe(files![ROW.differs].filePath);
-    expect([ask.lowHz, ask.highHz], 'the band of that height is the one the largest Δ stands in (one flat band)').toEqual(band);
-    await expect(page.locator('[data-stage-figure-head] .stage-listen-band')).toBeVisible();
-    // A click on a faint height: no band to listen through there, said in the footer; nothing more is asked.
-    const faint = { x: at.x, y: box.y + lane.frame.top + lane.frame.height * 0.08 };
-    await page.mouse.move(faint.x, faint.y);
-    await expect.poll(async () => (await seen(page, STACK)).readout, { timeout: 15_000 }).toMatch(/[67]\.\d+ kHz/u);
-    await page.mouse.click(faint.x, faint.y);
-    await expect(page.locator('#hint-footer')).toContainText('drawn faint (its Δ is within 3 dB');
-    expect((await asks()).length).toBe(1);
+    await expect(page.locator('#hint-footer')).toContainText('Drag: place the frame');
+    const dataBefore = stack.dataId;
+    await drag(spot(1.5, 1000), spot(2.5, 5000));
+    await expect(page.locator('[data-stage-figure-head] .stage-listen-band'), rule).toHaveText(/^▶ [\d.]+–[\d.]+ kHz$/);
+    // The comparison is of the region now: what is laid over one another covers it alone, with the frame drawn on it.
+    await expect.poll(async () => { const now = await seen(page, STACK); return !now.waiting && now.dataId !== dataBefore && now.lanes[0]?.range ? now.lanes[0].range.x.map(at => Math.round(at * 10) / 10) : null; }, { timeout: 60_000, message: rule }).toEqual([1.5, 2.5]);
+    await settled(page);
+    await shot(page, 'framed');
+    await expect(page.locator('[data-stage-stack-figure] .picture-frame-layer'), rule).toHaveCount(1);
+    // An Alt+drag is the box zoom: the picture alone, nothing asked of the comparison.
+    const region = await page.locator('.track-stage').getAttribute('data-region');
+    await page.keyboard.down('Alt');
+    await drag(spot(1, 3000), spot(2, 6000));
+    await page.keyboard.up('Alt');
+    await expect.poll(async () => { const now = await seen(page, STACK); return !now.waiting && !!now.lanes[0]?.range && now.lanes[0].range.y[0] > 2500; }, { timeout: 15_000, message: rule }).toBe(true);
+    expect(await page.locator('.track-stage').getAttribute('data-region'), rule).toBe(region);
+    // One step takes the region back.
+    await page.locator('[data-action="step-undo"]').click();
+    await expect.poll(async () => { const now = await seen(page, STACK); return !now.waiting && now.dataId === dataBefore; }, { timeout: 60_000, message: `${rule}: one ↶ takes the region back` }).toBe(true);
+    await settled(page);
 
     // The picture's PNG, named by the data id of the picture on screen.
     const dataId = (await seen(page, STACK)).dataId;

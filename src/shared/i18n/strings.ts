@@ -676,8 +676,6 @@ export interface UiStrings {
     stageStackWhyDelta: string;
     stageStackWhyGroup: string;
     stageStackWhyRoles: string;
-    hintStageStackPlot: string;
-    stageStackFaint: string;
     ariaStageStackCanvas: string;
     stageStackPngTitle: string;
     stageStackPngRule: string;
@@ -1000,6 +998,15 @@ export interface UiStrings {
     /** Said when a tile's recording cannot be played in the page (`{name}`: the recording). */
     tilesCannotPlay: string;
     tilesNothingShown: string;
+    tilesNothingInFrame: string;
+    tileLengthUnknown: string;
+    /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
+    tilesFrame: string;
+    hintTilesFrame: string;
+    /** What the mouse does on a tile, beside hintPictureDrag. */
+    hintTileClick: string;
+    hintTileClickPlays: string;
+    hintTileDoubleClick: string;
     tilesLarge: string;
     tilesLargeClose: string;
     tilesLargeBase: string;
@@ -1208,6 +1215,7 @@ export interface UiStrings {
     hintDoubleClickResetZoom: string;
     /** The footer over a track's row: what its drags do. */
     hintRowDrag: string;
+    hintPictureDrag: string;
     hintSpectrumPlot: string;
     hintWaveformAmplitudeAxis: string;
     hintSpectrogramFrequencyAxis: string;
@@ -1473,7 +1481,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'move the focused lane\'s cursor, even with the pointer on it  (Shift: fast)',
         helpRowWheel: 'scroll tracks  (Shift, or a sideways swipe: scroll in time)',
         helpRowCtrlWheel: 'zoom in time',
-        helpRowDrag: 'on a track: box zoom (also one plain drag after a press on Box zoom); across the cursor spectrum: the only band ▶ plays',
+        helpRowDrag: 'on a track or a spectrogram: box zoom (on a track, also one plain drag after a press on Box zoom); across the cursor spectrum: the only band ▶ plays',
         helpRowShiftDrag: 'adjust track offset',
         helpRowDoubleClickEdge: 'collapse the file list; collapse or expand the spectrum',
         helpRowQuestion: 'toggle this help',
@@ -1788,7 +1796,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBatch: 'Export the Recipe for many files',
         stageBaseScan: "Analyse the base group's {n} recordings with the same steps · about {time}",
         stageBaseNoLine: ' (not analysed: no line yet)',
-        stepRegionImported: 'The region as set in Tracks (its …, Remove: the whole file again; ↶: the region before)',
+        stepRegionImported: 'The region as the frame has it (its …, Remove: the whole file again; ↶: the region before)',
         hintBatch: 'The Recipe, the list of recordings and a script that runs it with wandas, as one folder: nothing runs in the app',
         dsBatchFiltered: 'Filtered: {n} recordings ({m} ch)',
         dsBatchAll: 'All: {n} recordings ({m} ch)',
@@ -1915,8 +1923,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackWhyDelta: 'there is no Δ of the two to fade them by',
         stageStackWhyGroup: 'the base is a group of recordings, which has no one spectrogram',
         stageStackWhyRoles: 'choose a base and a recording to compare',
-        hintStageStackPlot: 'Click a height that stays: play the compared recording through its band / Drag: zoom into the box / Double-click: reset zoom',
-        stageStackFaint: 'This height is drawn faint (its Δ is within {gone} dB, or there is none): no band to listen through here',
         ariaStageStackCanvas: 'Compare: the base\'s and the compared recording\'s spectrograms, one over the other',
         stageStackPngTitle: 'Save this picture as a PNG',
         stageStackPngRule: '|Δ| ≤ {gone} dB: faint grey / ≥ {full} dB: full strength, in the louder one\'s colour (faint is not silent)',
@@ -2202,6 +2208,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesPlaying: 'Playing',
         tilesCannotPlay: '{name} cannot be played here',
         tilesNothingShown: '{name} has no sound in the time shown',
+        tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
+        tilesNothingInFrame: '{name} has no sound in the frame\'s time',
+        tilesFrame: 'Frame {frame} ✕',
+        hintTilesFrame: '▶ plays every tile through this frame alone. Press to take it away: whole recordings again',
+        hintTileClick: 'Click: pick the recording',
+        hintTileClickPlays: 'Click: pick the recording and play it (the frame alone, where there is one), again stops it',
+        hintTileDoubleClick: 'Double-click: larger view',
         tilesLarge: 'Larger view (double-click a tile; ← → pick another)',
         tilesLargeClose: 'Close the larger view (Esc)',
         tilesLargeBase: 'Base: {name}',
@@ -2352,7 +2365,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         rangeAxisX: 'X axis',
         rangeAxisY: 'Y axis',
         rangeAxisColor: 'Color',
-        helpRowWaveRectZoom: 'on a track: place the frame (its width is the loop; on a spectrogram its height is the band ▶ plays); drag inside the frame to move it (Shift pressed after the drag has begun keeps it to one direction; pressed before, it shifts the track in time), an edge to change the loop (left, right) or the band (top, foot); on every other plot: box zoom',
+        helpRowWaveRectZoom: 'on a track or a spectrogram: place the frame (its width is the loop; on a spectrogram its height is the band ▶ plays); drag inside the frame to move it (Shift pressed after the drag has begun keeps it to one direction; pressed before, it shifts the track in time), an edge to change the loop (left, right) or the band (top, foot); on every other plot: box zoom',
         hintTrackSplit: 'Drag to share the track between waveform and spectrogram (all tracks)',
         trackSplitLabel: 'Waveform / spectrogram split',
         hintZoomOut: 'Zoom out in time (key: −)',
@@ -2396,6 +2409,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintOpenFolder: 'Open another folder of audio files',
         hintWheelGestures: 'Wheel: scroll tracks / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll in time',
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
+        hintPictureDrag: 'Drag: place the frame (width = region, height = the band ▶ plays) / Alt+Drag: zoom into the box / Ctrl+Wheel: zoom',
         hintRowDrag: 'Drag: place the frame (width = loop; on the spectrogram, height = the band ▶ plays) / Alt+Drag: zoom into the box / Shift+Drag: shift track in time',
         hintSpectrumPlot: 'Alt+drag: ▶ plays only that frequency band / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
         hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
@@ -2653,7 +2667,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'フォーカスしたレーンのカーソル移動。マウスが乗っていても同じ (Shift: 高速)',
         helpRowWheel: 'トラックをスクロール (Shift か横スワイプ: 時間方向にスクロール)',
         helpRowCtrlWheel: '時間方向にズーム',
-        helpRowDrag: 'トラックでは矩形ズーム（「囲んで拡大」を押したあとの 1 回のドラッグでも）。カーソルのスペクトルでは ▶ で聞く帯を選ぶ',
+        helpRowDrag: 'トラックとスペクトログラムでは矩形ズーム（トラックは「囲んで拡大」を押したあとの 1 回のドラッグでも）。カーソルのスペクトルでは ▶ で聞く帯を選ぶ',
         helpRowShiftDrag: 'トラックのオフセット調整',
         helpRowDoubleClickEdge: 'ファイル一覧を畳む、スペクトルを畳む/戻す',
         helpRowQuestion: 'このヘルプを開閉',
@@ -2968,7 +2982,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBatch: 'レシピをまとめて書き出す',
         stageBaseScan: '基準群 {n} 本も同じ手順で解析・約 {time}',
         stageBaseNoLine: '（未解析・線なし）',
-        stepRegionImported: '並べるで変えた区間です（「…」の「外す」で全体に戻す、↶ で前の区間に戻す）',
+        stepRegionImported: '枠で変えた区間です（「…」の「外す」で全体に戻す、↶ で前の区間に戻す）',
         hintBatch: 'Recipe と録音の一覧、それを wandas で実行するスクリプトを 1 つのフォルダに書き出します。アプリの中では実行しません',
         dsBatchFiltered: '絞り込んだ {n} 本 ({m} ch)',
         dsBatchAll: 'すべて {n} 本 ({m} ch)',
@@ -3095,8 +3109,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackWhyDelta: '薄さを決める Δ がありません',
         stageStackWhyGroup: '基準が録音の群で、1 枚のスペクトログラムがありません',
         stageStackWhyRoles: '基準と比較の録音を選んでください',
-        hintStageStackPlot: '残った高さをクリック: 比較の録音をその帯で再生 / ドラッグ: 囲んだ範囲に拡大 / ダブルクリック: 拡大を戻す',
-        stageStackFaint: 'この高さは薄く描いています（Δ が {gone} dB 以内、または Δ がありません）：ここには聞く帯がありません',
         ariaStageStackCanvas: '重ねる: 基準と比較の録音のスペクトログラムを重ねた図',
         stageStackPngTitle: 'この絵を PNG で保存',
         stageStackPngRule: '|Δ| ≤ {gone} dB：薄い灰色 / ≥ {full} dB：元の濃さ、大きいほうの色（薄い所も無音ではない）',
@@ -3382,6 +3394,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesPlaying: '再生中',
         tilesCannotPlay: '{name} はここでは再生できません',
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
+        tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
+        tilesNothingInFrame: '{name} は枠の時間に録音がありません',
+        tilesFrame: '枠 {frame} ✕',
+        hintTilesFrame: '▶ はどの録音も、この枠の中だけを鳴らします。押すと枠を外し、録音の全部を鳴らします',
+        hintTileClick: 'クリック: 録音を選ぶ',
+        hintTileClickPlays: 'クリック: 録音を選んで鳴らす（枠があれば枠だけ）、もう一度で止める',
+        hintTileDoubleClick: 'ダブルクリック: 大きく見る',
         tilesLarge: '大きく見る（タイルをダブルクリック、← → でほかのタイル）',
         tilesLargeClose: '大きく見るを閉じる（Esc）',
         tilesLargeBase: '基準: {name}',
@@ -3532,7 +3551,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         rangeAxisX: 'X 軸',
         rangeAxisY: 'Y 軸',
         rangeAxisColor: 'カラー',
-        helpRowWaveRectZoom: 'トラックでは枠を置く（横の幅がループ、スペクトログラムでは縦の幅が ▶ で聞く帯）。枠の中をつかむと動かし（ドラッグを始めてから Shift を押すと縦か横だけ。先に Shift を押すとトラックの時間ずらし）、左右の辺でループ、上下の辺で帯を変える。ほかのグラフでは矩形ズーム',
+        helpRowWaveRectZoom: 'トラックとスペクトログラムでは枠を置く（横の幅がループ、スペクトログラムでは縦の幅が ▶ で聞く帯）。枠の中をつかむと動かし（ドラッグを始めてから Shift を押すと縦か横だけ。先に Shift を押すとトラックの時間ずらし）、左右の辺でループ、上下の辺で帯を変える。ほかのグラフでは矩形ズーム',
         hintTrackSplit: 'ドラッグで波形とスペクトログラムの高さの配分を変更（全トラック共通）',
         trackSplitLabel: '波形とスペクトログラムの境目',
         hintZoomOut: '時間方向にズームアウト（キー: −）',
@@ -3576,6 +3595,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintOpenFolder: '別の音声フォルダを開く',
         hintWheelGestures: 'ホイール: トラックをスクロール / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 時間方向にスクロール',
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
+        hintPictureDrag: 'ドラッグ: 枠を置く（横の幅＝区間、縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム',
         hintRowDrag: 'ドラッグ: 枠を置く（横の幅＝ループ、スペクトログラムでは縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Shift+ドラッグ: トラックの時間をずらす',
         hintSpectrumPlot: 'Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',

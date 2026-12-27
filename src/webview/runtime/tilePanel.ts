@@ -17,6 +17,9 @@ import { createTileFigure, type TileFigure } from '../screens/tileFigure';
 import { exactFieldText, stepText } from '../shell/numberText';
 import { installRangePopover } from '../shell/rangePopover';
 import type { FigureTypedAxis, FigureView } from '../figure/index';
+import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';
+import type { PictureGestures } from '../screens/pictureFrame';
+import { bandText, type BandClip, type BandClipAsk, type ListenBand } from './bandAudio';
 import { answerKey, createAnswerStore, type AnswerKey } from './answerStore';
 import { levelIdentityOf } from './figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
@@ -205,6 +208,23 @@ export function tileBeside(index: number, step: -1 | 1, layout: TileLayout): num
     return to.first + Math.min(index - layout.lines[at].first, to.count - 1);
 }
 
+/**
+ * The page's one frame (the region and the band ▶ plays through) as the tiles have it: every tile shows it at the same
+ * time of its own recording as Tracks does (a recording moved in time there is moved here too), and plays it alone.
+ */
+export interface TileFrame {
+    /** The region in a recording's own seconds; null: none is placed. */
+    region(filePath: string): { start: number; end: number } | null;
+    band(): ListenBand | null;
+    /** Places it as a drag on that recording's tile gives it; null: that part stays as it is. */
+    place(filePath: string, region: { start: number; end: number } | null, band: readonly [number, number] | null): void;
+    /** Takes the region and the band away. */
+    clear(): void;
+    /** A recording's stretch through the band (bandAudio.ts). */
+    clip(ask: BandClipAsk): Promise<BandClip>;
+    paint: PictureGestures['paint'];
+}
+
 export interface TilePanelDeps {
     document: Document;
     ResizeObserver?: typeof ResizeObserver;
@@ -237,6 +257,10 @@ export interface TilePanelDeps {
     playingChanged(): void;
     /** Whether a press on a tile's picture plays it (the screen's "touch plays"); left out: it does not. */
     touchPlays?(): boolean;
+    /** The page's frame; left out: the tiles have none, and a drag on one is the box zoom. */
+    frame?: TileFrame;
+    /** The mouse is on a tile's picture (what it does there is said), or left it. */
+    hint?(on: boolean): void;
     /** Runs `run` once `ms` have passed, unless the function it answers is called first (the page's timer); left out: at once. */
     after?(run: () => void, ms: number): () => void;
     /** The page's timers, for following a making of the rest of the tiles (none: the tiles have no such line). */
@@ -256,6 +280,8 @@ export interface TilePanel {
      * counts the tracks loaded), so a picture refused for good over a budget is asked for again.
      */
     tracksChanged(): void;
+    /** The page's frame was placed, moved or taken away, here or on another screen: the tiles draw it, and what sounds through the old one stops. */
+    frameChanged(): void;
     /**
      * The table's small pictures (rowThumbs.ts): its rows in view, each with the element its picture goes in. They are
      * drawn from the pictures kept here; `rest` (the table has come to rest) asks for those not kept, the rows in
@@ -333,6 +359,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const sizes = screen.querySelector<HTMLElement>('[data-tiles-sizes]');
     const groups = screen.querySelector<HTMLElement>('[data-tiles-groups]');
     const rangeBox = screen.querySelector<HTMLElement>('[data-tiles-ranges]');
+    const frameChip = screen.querySelector<HTMLElement>('[data-tiles-frame]');
     const popoverWords = rangePopoverStrings(strings);
     const popoverRoot = (): HTMLElement | null => document.getElementById('entry-tiles-range-popover');
     const popover = installRangePopover(document, {
@@ -403,6 +430,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let spanStart: number | null = null;
     /** The time the sound playing was started over (its span as shownSpan said it); null: none plays yet. */
     let spanSaid: string | null = null;
+    /** Which sound is the last one started: a stretch made for one stopped meanwhile starts nothing. */
+    let soundTurn = 0;
     /** The larger view (a double click on a tile's picture): the picked tile and the base beside it, over the tiles' ranges. */
     let largeOpen = false;
     let disposed = false;
@@ -565,7 +594,17 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const awaited = (): boolean => [...shown.values()].some(tile => tile.element.querySelector('[data-tile-note]')?.textContent === strings.tileWaiting
         || (tile.figure !== null && !tile.failed && !tile.figure.inspect().lanes[0]?.range));
 
+    /** The frame's stretch and band beside the ranges, with its ✕: what ▶ plays of every tile. */
+    const writeFrame = (): void => {
+        if (!frameChip) return;
+        const region = deps.frame?.region('') ?? null, band = deps.frame?.band() ?? null;
+        const said = [region && `${stepText(region.start, 0.01)}–${stepText(region.end, 0.01)} s`, band && bandText(band)].filter(Boolean).join(' · ');
+        frameChip.hidden = !said;
+        const text = strings.tilesFrame.replace('{frame}', () => said);
+        if (said && frameChip.textContent !== text) frameChip.textContent = text;
+    };
     const writeRanges = (): void => {
+        writeFrame();
         if (!rangeBox) return;
         const ranges = open ? drawnRanges() : null;
         // Open, the ranges keep their place while the first pictures are on their way ("…"), so the tiles under them
@@ -750,6 +789,45 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         draw();
     };
 
+    /**
+     * The mouse on a recording's picture, as on every spectrogram (R13): a drag places the page's frame, a drag on it
+     * moves it or an edge, an Alt+drag zooms (every tile). A click is the tile's own (touched()): a recording is chosen
+     * here, so it plays from its start, or the frame alone. What sounded goes on through the frame as it is now.
+     */
+    const mouse = (row: TileRow): { gestures?: PictureGestures; hint?(on: boolean): void } => {
+        const frame = deps.frame;
+        if (!frame) return {};
+        const place = (region: { start: number; end: number } | null, band: readonly [number, number] | null): void => {
+            const sounding = playingKey, byChain = chained, slot = alone;
+            frame.place(row.filePath, region, band);
+            if (sounding !== null) startSound(sounding, byChain, slot);
+        };
+        const lasts = (): number => kept.value(of(row))?.durationSeconds ?? 0;
+        // In the recording's 0..1, where the drags' rules are (loopDrag.ts).
+        const within = (region: { start: number; end: number }, rule: (part: { start: number; end: number }) => { start: number; end: number } | null, seconds = lasts()): { start: number; end: number } | null => {
+            const next = seconds > 0 ? rule({ start: region.start / seconds, end: region.end / seconds }) : null;
+            return next && { start: next.start * seconds, end: next.end * seconds };
+        };
+        return {
+            ...(deps.hint ? { hint: (on: boolean): void => deps.hint?.(on) } : {}),
+            gestures: {
+                region: () => frame.region(row.filePath),
+                band: () => frame.band(),
+                cursor: () => null,
+                framed(region, band) { const next = within(region, part => loopAfterDrag(part.start, part.end)); if (next) place(next, band); },
+                moved(region, band, part) {
+                    const across = part.left || part.right, up = part.top || part.bottom, held = frame.region(row.filePath);
+                    // The one region may go on past the end of a shorter recording, as far as the longest: a drag there cuts nothing off it.
+                    const seconds = Math.max(lasts(), longest() ?? 0, held?.end ?? 0);
+                    const next = region && within(region, asked => loopAfterGrip(asked, part, held && seconds > 0 ? (held.end - held.start) / seconds : undefined), seconds);
+                    // (An edge across alone moves no band, and one up or down no region.)
+                    place(up && !across ? null : next, across && !up ? null : band);
+                },
+                paint: (layer, size, lanes) => frame.paint(layer, size, lanes),
+            },
+        };
+    };
+
     /** Draws the tiles on screen from what is kept: a Figure where a picture is, a word where none can be. */
     const draw = (): void => {
         const shared = extents();
@@ -757,7 +835,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const time = across();
         const sharedKey = JSON.stringify([shared, up, rangesKey()]);
         // The time shown changed while a sound plays over the old one: it stops (▶ plays the new time).
-        if (spanSaid !== null && playingKey !== null) { const row = rowOf(playingKey); if (row && shownKey() !== spanSaid) stopSound(); }
+        if (spanSaid !== null && playingKey !== null) { const row = rowOf(playingKey); if (row && shownKey(row) !== spanSaid) stopSound(); }
         for (const tile of shown.values()) {
             const key = of(tile.row);
             const value = kept.value(key);
@@ -791,7 +869,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const tileKey = tile.row.key;
             if (!tile.figure) tile.size = layout.size;
             tile.figure ??= createTileFigure({
-                document, host, answers: deps.figures, words, label: tile.row.name, size: { ...layout.size, axis: place.axis }, ...(readout ? { readout } : {}),
+                document, host, answers: deps.figures, words, label: tile.row.name, size: { ...layout.size, axis: place.axis }, ...(readout ? { readout } : {}), ...mouse(tile.row),
                 // Drawn from its kept picture: a picture let go later is asked for again (the one retry is for a
                 // picture that is let go again before it was ever drawn).
                 drawn: keptDrawn => { const now = shown.get(tileKey); if (now && keptDrawn) { note(now.element, ''); now.painted = true; now.failed = false; now.lost = false; } writeColours(); },
@@ -883,7 +961,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (held.figure && held.width !== width * 10000 + height) { held.figure.dispose(); held.figure = null; }
             held.width = width * 10000 + height;
             held.figure ??= createTileFigure({
-                document, host, answers: deps.figures, words, label: row.name, size: { width, height, axis }, across: true, ...(readout ? { readout } : {}),
+                document, host, answers: deps.figures, words, label: row.name, size: { width, height, axis }, across: true, ...(readout ? { readout } : {}), ...mouse(row),
                 // A range set on the larger view is the tiles' too (as on any tile).
                 viewed: (view, typedAxis) => { const now = kept.value(of(row)); viewed(view, now ? levelOf(now) : null, typedAxis, now); },
                 drawn: keptDrawn => { if (keptDrawn) here.lost = false; writeColours(); },
@@ -1182,6 +1260,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     };
 
     function stopSound(): void {
+        soundTurn += 1;
         awaiting = null;
         chained = false;
         alone = false;
@@ -1243,17 +1322,45 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (row) deps.say(reason ?? cannotPlay(row));
     };
 
+    /** Lengths (s) read from the sounds themselves (soundLength), by file. */
+    const soundLengths = new Map<string, number>();
+    /** The length a sound says it has, for a recording whose header and picture have not said it. */
+    const soundLength = (source: string, name: string): Promise<number> => new Promise((resolve, reject) => {
+        const probe = document.createElement('audio');
+        const said = (): void => {
+            const found = probe.duration;
+            if (Number.isFinite(found) && found > 0) resolve(found); else reject(new Error(strings.tileLengthUnknown.replace('{name}', () => name)));
+            probe.removeAttribute('src');
+        };
+        probe.addEventListener('loadedmetadata', said, { once: true });
+        probe.addEventListener('error', said, { once: true });
+        probe.preload = 'metadata';
+        probe.src = source;
+    });
+    /** A recording's length (s): the table's, else its kept picture's, else its sound's; null: not known. */
+    const lengthOf = (row: TileRow): number | null => {
+        const own = row.seconds ?? kept.value(of(row))?.durationSeconds ?? soundLengths.get(row.filePath);
+        return own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
+    };
+    /** The band a tile is heard through. */
+    const bandOf = (row: TileRow): ListenBand | null => (beside === row ? null : deps.frame?.band() ?? null);
+
     /**
-     * The time a tile's sound plays: the range typed for all tiles where one is drawn (its blank end the screen's
+     * The time a tile's sound plays: the page's frame where one is placed, else the range typed for all tiles where one is drawn (its blank end the screen's
      * own), else the whole recording (null). 'none': the recording ends before that range begins.
      */
     const shownSpan = (row: TileRow): readonly [number, number | null] | 'none' | null => {
         // (A recording played by its picture outside the tiles is played whole: the tiles' time is not on screen.)
-        const ends = beside === row ? null : typedDrawn('x');
+        if (beside === row) return null;
+        const seconds = lengthOf(row);
+        // The frame's stretch alone, where there is one: whatever time the tiles are shown over (as a track plays it).
+        const region = deps.frame?.region(row.filePath) ?? null;
+        if (region) {
+            if (region.end <= 0 || (seconds !== null && region.start >= seconds)) return 'none';
+            return [Math.max(0, region.start), seconds === null || region.end < seconds ? region.end : null];
+        }
+        const ends = typedDrawn('x');
         if (!ends) return null;
-        // The recording's length: the table's, else its kept picture's.
-        const own = row.seconds ?? kept.value(of(row))?.durationSeconds;
-        const seconds = own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
         // A blank end is the screen's (0, the longest recording); with no tile to say it, the recording's own.
         const whole = longest() ?? seconds;
         const start = ends[0] ?? 0;
@@ -1264,9 +1371,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // An end at or past the recording's own end: it plays to its end (its own end is the sound's end).
         return [start, end !== null && (seconds === null || end < seconds) ? end : null];
     };
-    /** The time shown as typed: neither a recording's length found out later nor another tile's picture changes it. */
-    const shownKey = (): string => JSON.stringify(typedDrawn('x'));
-    const nothingShown = (row: TileRow): string => strings.tilesNothingShown.replace('{name}', () => row.name);
+    /** What a tile's sound is of, as set: neither a recording's length found out later nor another tile's picture changes it. */
+    const shownKey = (row: TileRow): string => JSON.stringify([deps.frame?.region(row.filePath) ?? typedDrawn('x'), bandOf(row)]);
+    const nothingShown = (row: TileRow): string => (deps.frame?.region(row.filePath) ? strings.tilesNothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown: its address known, at once; else once the host has said it. */
     const startSound = (key: string, byChain = false, slot = false): void => {
@@ -1316,7 +1423,6 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         cannot(key, 'error' in message && message.audio === undefined ? message.error : null);
     };
     const begin = (key: string, source: string): void => {
-        const element = audio();
         const row = rowOf(key);
         const span = row ? shownSpan(row) : null;
         // Its length came with its address (or the time shown changed meanwhile): none of it is in the time shown.
@@ -1330,8 +1436,36 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
         spanStart = span ? span[0] : null;
         spanEnd = span ? span[1] : null;
-        spanSaid = shownKey();
-        element.src = span ? `${source}#t=${spanText(span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source;
+        spanSaid = row ? shownKey(row) : null;
+        const band = row ? bandOf(row) : null;
+        if (row && band && deps.frame) {
+            // Through the frame's band: the stretch is made by the backend, and is what plays, from its start to its end.
+            const turn = soundTurn, seconds = lengthOf(row);
+            const failed = (error: unknown): void => { if (turn === soundTurn && playingKey === key) cannot(key, error instanceof Error ? error.message : String(error)); };
+            if (span && seconds === null) {
+                // The stretch is asked for as parts of the recording: with its length not known, that is read first
+                // (never the whole recording in place of the stretch).
+                soundLength(source, row.name).then(found => {
+                    soundLengths.set(row.filePath, found);
+                    if (turn === soundTurn && playingKey === key) begin(key, source);
+                }, failed);
+                return;
+            }
+            const part = (at: number | null | undefined, whole: number): number => (at === null || at === undefined || seconds === null ? whole : Math.max(0, Math.min(1, at / seconds)));
+            deps.frame.clip({ filePath: row.filePath, sourceVersion: undefined, startNorm: part(span?.[0], 0), endNorm: part(span?.[1], 1), band }).then(clip => {
+                if (turn !== soundTurn || playingKey !== key) return;
+                spanStart = null;
+                spanEnd = null;
+                sounds(key, clip.url);
+            }, failed);
+            return;
+        }
+        sounds(key, span ? `${source}#t=${spanText(span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source);
+    };
+    /** The sound element plays that address as tile `key`. */
+    const sounds = (key: string, address: string): void => {
+        const element = audio();
+        element.src = address;
         element.play().catch((error: unknown) => {
             // Stopped before it started (another tile, Stop) is no failure.
             if ((error as { name?: string } | null)?.name === 'AbortError' || playingKey !== key) return;
@@ -1378,14 +1512,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
      * it is the one playing. The second press of a double click (which opens the larger view) takes back what the
      * first did and starts nothing: one touch never sounds twice.
      */
-    const touched = (key: string, event: MouseEvent): void => {
+    const touched = (key: string, event: MouseEvent, slot = false): void => {
         const pressed = pressedAt;
         pressedAt = null;
         if (deps.touchPlays?.() !== true) return;
         if (event.detail > 1) { if (touchStarted === key && playingKey === key) stopSound(); touchStarted = null; return; }
         if (!pressed || pressed.key !== key || Math.abs(event.clientX - pressed.x) > TOUCH_SLACK_PX || Math.abs(event.clientY - pressed.y) > TOUCH_SLACK_PX) return;
         if (playingKey === key) { stopSound(); touchStarted = null; return; }
-        startSound(key);
+        startSound(key, false, slot);
         touchStarted = playingKey === key ? key : null;
     };
     const onClick = (event: Event): void => {
@@ -1395,7 +1529,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // A press on a tile's picture (its caption and its tools pick without a sound).
         const tileKey = target?.closest('.entry-tile-figure')?.closest<HTMLElement>('.entry-tile')?.dataset.key;
         if (tileKey !== undefined) { touched(tileKey, event as MouseEvent); return; }
+        // On a picture of the larger view: that recording, the base beside it as a slot's (nothing follows it).
+        const held = target?.closest('canvas[data-figure]') ? [...largeParts].find(([, item]) => item.element.contains(target)) : undefined;
+        if (held?.[1].row) { touched(held[1].row.key, event as MouseEvent, held[0] === 'base'); return; }
         // The trend view covers the tiles (and the ▶ that stops them): their sound stops.
+        if (action === 'entry-tiles-frame') { deps.frame?.clear(); box.focus({ preventScroll: true }); return; }
         if (action === 'entry-tiles-large-close') { closeLarge(); box.focus({ preventScroll: true }); return; }
         // Another size, or rows by group: every tile lies elsewhere; the picked one stays on screen.
         const again = (): void => { clear(); read(); following = picked === null ? null : tiles.findIndex(row => row.key === picked); place(); };
@@ -1473,6 +1611,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** A press in the larger view (not on its ×) leaves the keys with the tiles: ← → and Esc go on acting there. */
     const onLargePress = (event: Event): void => {
         if (!(event.target as Element | null)?.closest?.('button')) box.focus({ preventScroll: true });
+        const at = event as PointerEvent, held = [...largeParts.values()].find(item => item.element.contains(event.target as Node));
+        if (held?.row) pressedAt = { key: held.row.key, x: at.clientX, y: at.clientY };
     };
     const onScroll = (): void => place();
     screen.addEventListener('click', onClick);
@@ -1515,6 +1655,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         receiveBuild(message) {
             making?.receive(message);
         },
+        frameChanged() {
+            if (!open) return;
+            const row = playingKey === null ? undefined : rowOf(playingKey);
+            if (row && spanSaid !== null && shownKey(row) !== spanSaid) stopSound();
+            writeFrame();
+            for (const tile of shown.values()) tile.figure?.marks();
+            for (const part of largeParts.values()) part.figure?.marks();
+        },
         rowsChanged() {
             if (open) read(); else sharedScale.listChanged();
             making?.tilesChanged();
@@ -1524,6 +1672,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             making?.settingsChanged();
             made += 1;
             kept.clear();
+            soundLengths.clear();
             sharedScale.clear();
             refused.clear();
             // The pictures are other ones now: a tile whose old picture the store let go starts afresh.
@@ -1556,6 +1705,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             waiting.clear();
             listening.clear();
             sources.clear();
+            soundLengths.clear();
             for (const tile of shown.values()) { tile.lost = false; if (tile.picture === 'lost') tile.picture = null; }
             thumbsLost.clear();
             thumbs.show([], false);

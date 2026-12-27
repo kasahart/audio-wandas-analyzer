@@ -26,6 +26,7 @@ import type { ReportFigure } from './compareReport';
 import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
 import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import type { PictureGestures } from '../screens/pictureFrame';
 import { hintAttr } from './hintFooter';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
@@ -159,6 +160,9 @@ export interface TrackStageDeps {
     listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean): void;
     /** The band every ▶ plays through now (null: the whole sound), for the headline's pressed state. */
     listenBand?(): { low: number; high: number } | null;
+    /** What a drag and a click on a spectrogram do, as on a track's row, and what the hint line says of them. */
+    gestures: PictureGestures;
+    pictureHint(): string;
     /** ▶ plays the whole sound again (the band chip beside the headline). */
     listenWhole?(): void;
     /** 「レシピをまとめて書き出す」: the chain taken out for the table's rows (its choice of rows opens on the table). */
@@ -378,10 +382,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const overlayScreen = createCompareOverlayScreen({
         document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'), headlineHost: query<HTMLElement>('[data-stage-figure-headline]'),
         headlineButton: { element: query<HTMLElement>('[data-action="stage-delta-listen"]'), listen: strings.hintStageDeltaListen, none: strings.hintStageDeltaNoBand },
+        gestures: deps.gestures,
         zoomAttributes: root, drawnAttribute: stepBar.element, legendElement: query<HTMLElement>('[data-stage-legend]'),
         // Where the pointer is says what it can do there, as on every plot of the comparison.
         // (On an event's line of a trigger's, what a click on it does.)
-        hint: where => { if (where) deps.hint(where !== 'plot' ? strings.compareHintAxis : figureEvent ? (figureEvent.out ? strings.stageEventClickIn : strings.stageEventClickOut) : strings.compareHintPlot); },
+        hint: where => { if (where) deps.hint(where === 'picture' ? deps.pictureHint() : where !== 'plot' ? strings.compareHintAxis : figureEvent ? (figureEvent.out ? strings.stageEventClickIn : strings.stageEventClickOut) : strings.compareHintPlot); },
         // The UI's strings, by the names the Figure's words have (figure.ts FigureWords).
         answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, leftOtherReference: strings.stageLeftOtherReference, leftFailed: strings.stageLeftFailed, label: strings.ariaStageOverlayCanvas, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         // The Figure's range goes with the comparison's zoom it was set under: a zoom of every plot back to the whole
@@ -410,7 +415,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         document, strings, figures: deps.figures, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         hint: text => deps.hint(text), rerender: () => deps.rerender(), letGo: askedAgain(),
         kept: deps.stackKept ?? { on: () => stackOn, set: next => { stackOn = next; } },
-        listen: band => { if (shownCompare.path && deps.listenThrough) { deps.listenThrough(shownCompare.path, band); syncDeltaListen(); } },
+        gestures: deps.gestures, pictureHint: () => deps.pictureHint(),
         layOver,
         ...(deps.saveFile ? { saveFile: (file, done) => deps.saveFile?.(file, done) } : {}),
         busy: text => deps.busy?.(text), failed: text => deps.failed?.(text), conditions: () => stepBar.conditions(),
@@ -1222,7 +1227,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             for (const path of [one, comparePath]) { const wanted = pictured(path); asked.set(wanted.key, { wanted, paths: [...(asked.get(wanted.key)?.paths ?? []), path] }); }
             for (const { wanted, paths } of asked.values()) at.want(wanted, paths);
         }
-        const recording = (path: string, colour: string): StackRecording => ({ image: paint.keyOf(path, pictured), name: named(path, role(path)).label + offsetNote(path), short: paint.beside(path), colour });
+        const recording = (path: string, colour: string): StackRecording => ({ path, image: paint.keyOf(path, pictured), name: named(path, role(path)).label + offsetNote(path), short: paint.beside(path), colour });
         const slots = deps.slots(), outside = [...recordings.compare.slice(1), ...recordings.others];
         stack.paint({ of: {
             base: recording(one, ROLE_COLORS[0]),
@@ -1285,6 +1290,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         paint() {
             lanesMarked = false;
             paintNow();
+            overlayScreen.marks();
+            stack.marks();
             if (!lanesMarked) { root.dataset.lanesMarked = ''; marks = null; lanesScreen.hide(); query<HTMLElement>('[data-stage-lanes-figure-head]').hidden = true; root.dataset.lanesFigure = 'false'; }
         },
         handle: message => source.handle(message),

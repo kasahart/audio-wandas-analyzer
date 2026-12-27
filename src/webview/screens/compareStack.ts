@@ -8,17 +8,18 @@
  * words. Where the picture says they are not laid over one another, it shows the same recordings a lane each, as
  * they are, and keeps to that until the recordings or their answers are others.
  *
- * A click on a height tells the band the Δ stands out in there (the picture's read: `pressed`), or that the height
- * has none. The Figure keeps its own zoom; hidden, it is disposed and its holdings released.
+ * Its mouse is every spectrogram's (screens/pictureFrame.ts): laid over one another, a click is the compared
+ * recording's. The Figure keeps its own zoom; hidden, it is disposed and its holdings released.
  */
 import { compareOverlay, compareStack, imageLaneLine, OVERLAY_LINE, STACK_LANE } from '../charts/compareOverlay';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
+import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureSpec, type FigureView, type FigureWords, type LegendEntry } from '../figure/index';
 
-/** One recording of the two: its image's key, its name and its role's colour. */
-export interface StackRecording { image: FigureKey; name: string; colour: string; /** Its slot's number and its name, for the words of a narrow window. */ short?: string }
+/** One recording of the two: its row's key, its image's key, its name and its role's colour. */
+export interface StackRecording { path: string; image: FigureKey; name: string; colour: string; /** Its slot's number and its name, for the words of a narrow window. */ short?: string }
 
 /** What is shown: the two recordings and the Δ their heights are faded by (the Δ lane's own keys). */
 export interface CompareStackOf {
@@ -51,8 +52,8 @@ export interface CompareStackDeps {
     hint?: (where: 'plot' | 'axis' | 'colour' | null) => void;
     ResizeObserver?: typeof ResizeObserver;
     told(said: CompareStackTold): void;
-    /** A height clicked: the band the Δ stands out in there (Hz), or null where the height is faint or has no Δ. */
-    pressed?(band: { low: number; high: number } | null): void;
+    /** What a drag and a click on the picture do (the frame, the sound). */
+    gestures: PictureGestures;
     /** Told with every picture: the kept answers it holds no more though declared usable (as screens/compareOverlay.ts). */
     letGo?(keys: readonly string[]): void;
 }
@@ -61,6 +62,8 @@ export interface CompareStackScreen {
     show(of: CompareStackOf): void;
     hide(): void;
     shown(): boolean;
+    /** The frame or the cursor moved: they are painted again over the picture. */
+    marks(): void;
     /** Every axis back to its whole. */
     reset(): void;
     inspect(): FigureInspection | null;
@@ -85,6 +88,7 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
 
     const sizeOf = (): { width: number; height: number } => ({ width: Math.max(1, deps.host.clientWidth || 600), height: Math.max(1, deps.host.clientHeight || 240) });
     const recordingOf = (line: string): StackRecording | undefined => (line === BASE ? of?.base : line === COMPARE ? of?.compare : undefined);
+    const pictures = createPictureFrame(deps.document, deps.host, deps.gestures, lane => (lane === STACK_LANE ? of?.compare : recordingOf(imageLaneLine(lane) ?? ''))?.path ?? null);
     const keysOf = (shown: CompareStackOf): FigureKey[] => [...new Map([shown.base.image, shown.compare.image, shown.fade.compare, ...shown.fade.base].map(entry => [entry.key, entry])).values()];
     const stacked = (shown: CompareStackOf): FigureSpec => compareStack({ base: shown.base.image.key, compare: shown.compare.image.key, fade: { compare: shown.fade.compare.key, base: shown.fade.base.map(entry => entry.key) }, keys: keysOf(shown) });
     /** The same two a lane each, as the comparison shows images: the base's above the compared one's. */
@@ -129,8 +133,9 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
             document: deps.document, host: deps.host, readout: deps.readout, requests: deps.answers.figure('compare'), size: sizeOf(), fill: true, narrows: true,
             keepWhileWaiting: () => sameTwo, waitingWords: before => waitingWords?.(before) ?? '',
             ...(deps.hint ? { hint: deps.hint } : {}),
-            ...options(),
+            ...options(), ...pictures.options,
         });
+        pictures.attach(made);
         made.on('view', next => {
             const specified = next.x?.some(end => end !== null) || next.lanes?.some(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
             const one = next.lanes?.find(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
@@ -140,12 +145,6 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
         made.on('picture', members => {
             tell();
             deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], spec?.keys ?? []));
-        });
-        made.on('pick', read => {
-            if (read.lane !== STACK_LANE) return undefined;
-            const band = read.point.band;
-            deps.pressed?.(band ? { low: band.low, high: band.high } : null);
-            return undefined;
         });
         const Observer = deps.ResizeObserver;
         if (Observer) {
@@ -176,11 +175,13 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
             observer?.disconnect();
             observer = null;
             pngs.drop();
+            pictures.detach();
             figure?.dispose();
             figure = null;
             spec = null;
         },
         shown: () => figure !== null,
+        marks: () => pictures.paint(),
         reset() { view = null; draw(); },
         inspect: () => figure?.inspect() ?? null,
         exportPng(size, words) {

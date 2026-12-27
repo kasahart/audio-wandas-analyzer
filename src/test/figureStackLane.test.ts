@@ -4,15 +4,14 @@
  * strongly a row is drawn is the picture's (配置), never worked out here; a faint row still paints both recordings'
  * sound, without colour; a row that stays is painted in the colour of the side the picture says has more there; the
  * Figure says what the picture says of the lane (drawn, with the two levels of the fading and how many rows stay, or
- * why not); a click carries the band the service read at that height. Every number checked is the stand-in's.
+ * why not). Every number checked is the stand-in's.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FigureDrawPayload, FigureDrawResult, FigureReadPayload, FigureSpec } from '../shared/protocol/generated/backendProtocolSchema';
+import type { FigureDrawPayload, FigureDrawResult, FigureSpec } from '../shared/protocol/generated/backendProtocolSchema';
 import { axisScale } from '../webview/figure/axisScale';
 import { useLightLevelColors } from '../webview/shell/levelColours';
 import { COLOUR_BAR_ROOM, STACK_FAINT, stackPixelsOf, stackTintsOf } from '../webview/figure/imageLane';
-import type { FigurePick } from '../webview/figure/index';
 import { compareStack, STACK_LANE } from '../webview/charts/compareOverlay';
 import { figurePage, type FigurePage } from './helpers/figureStandIn';
 
@@ -108,24 +107,4 @@ test('the paints follow the theme: a plain ground and its ink, never the level p
     useLightLevelColors(true);
     assert.deepEqual(stackTintsOf({ under: '#3b82f6', over: '#a08300' }), { paper: '#ffffff', ink: '#1a1023', under: '#3b82f6', over: '#a08300' });
     useLightLevelColors(false);
-});
-
-test('a click on a height carries the band the service read there; a height with none carries none', () => {
-    const page = figurePage();
-    const figure = shown(page);
-    const picks: FigurePick[] = [];
-    figure.on('pick', read => { picks.push(read); });
-    const frame = figure.inspect().lanes[0].frame;
-    const press = (x: number, y: number, band: { low: number; high: number } | null): void => {
-        page.mouse(figure.canvas, 'mousemove', x, y, { buttons: 0 });
-        const read = page.reads().at(-1);
-        assert.ok(read, 'a read was asked');
-        const payload = read.message.payload as FigureReadPayload;
-        read.answer({ status: 'point', figureId: payload.figureId, pictureId: payload.pictureId, requestNumber: payload.requestNumber, lane: 'stack', line: 'compare1', role: 'compare1', version: 'v', near: true, point: { index: 0, row: 2, x: 0.5, y: 1000, value: 0, key: 'image-c', ...(band ? { band } : {}) } });
-        page.mouse(figure.canvas, 'mousedown', x, y);
-        page.mouse(figure.canvas, 'mouseup', x, y);
-    };
-    press(frame.left + 100, frame.top + 60, { low: 900, high: 1100 });
-    press(frame.left + 100, frame.top + 150, null);
-    assert.deepEqual(picks.map(pick => [pick.lane, pick.line, pick.point.band ?? null]), [['stack', 'compare1', { low: 900, high: 1100 }], ['stack', 'compare1', null]]);
 });

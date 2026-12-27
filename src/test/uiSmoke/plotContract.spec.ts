@@ -88,7 +88,7 @@ async function figureDrawn(page: Page, lane = 'overlay', canvas = FIGURE): Promi
 }
 const partOf = async (page: Page, lane: string, canvas = FIGURE): Promise<{ x: Part; y: Part }> => (await figureDrawn(page, lane, canvas)).lanes.find(item => item.id === lane)!.part!;
 /** The Figure of the recordings under a trigger's events (a lane a recording), its readout and the row it is in. */
-type FigureOn = { canvas: string; readout: string; row: string; /** The element that holds the axis across, where it is not under the Figure's last lane. */ acrossAxis?: string; /** How far left of a lane its axis up is pressed (30 px by default). */ upAxisLeft?: number; /** The box zoom is an Alt+drag here (a Tracks row, whose plain drag places what is listened to: R13). */ altZooms?: boolean };
+type FigureOn = { canvas: string; readout: string; row: string; /** The element that holds the axis across, where it is not under the Figure's last lane. */ acrossAxis?: string; /** How far left of a lane its axis up is pressed (30 px by default). */ upAxisLeft?: number; /** The box zoom is an Alt+drag here (a Tracks row and a spectrogram, whose plain drag places what is listened to: R13). */ altZooms?: boolean };
 const LANES_FIGURE: FigureOn = { canvas: '[data-stage-lanes-figure] canvas[data-figure]', readout: '[data-stage-lanes-figure-head] [data-plot-readout]', row: '[data-stage-lanes-figure-head]' };
 const OVERLAY_FIGURE: FigureOn = { canvas: FIGURE, readout: '.track-stage-controls [data-plot-readout]', row: '.track-stage-controls' };
 /** A Tracks row's Figure: its readout is the toolbar's, its axis across the screen's time ruler above the rows (no ticks of its own). */
@@ -368,7 +368,10 @@ for (const [kind, chain] of reachableFrameKinds()) {
         await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 30_000 });
         const firstLane = async (): Promise<string> => (await figureSeen(page)).lanes.find(item => item.id === 'overlay' || item.image)?.id ?? '';
         await expect.poll(firstLane, { timeout: 30_000 }).not.toBe('');
-        await expectFigureContract(page, await firstLane());
+        const lane = await firstLane();
+        // A picture over the recordings' time: its plain drag places the frame, as on a Tracks row (R13).
+        const picture = !!(await figureSeen(page)).lanes.find(item => item.id === lane)?.image;
+        await expectFigureContract(page, lane, { ...OVERLAY_FIGURE, altZooms: picture });
         const diff = page.locator('[data-action="stage-diff"]');
         if (await diff.isVisible() && await diff.isEnabled()) {
             await diff.click();

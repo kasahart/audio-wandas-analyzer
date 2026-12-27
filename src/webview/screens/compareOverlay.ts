@@ -16,6 +16,7 @@ import { secondsText } from '../shell/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
+import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
 
 /** The recordings of one paint, by path, in the order the chart declares them. */
@@ -107,8 +108,10 @@ export interface CompareOverlayDeps {
     /** Said after the name of a recording the service drew no line of because no picture of it can be had (failed). */
     leftFailed?: string;
     label: string;
-    /** The page's hint for where the pointer is (over the plot, over an axis), or none when it leaves. */
-    hint?: (where: 'plot' | 'axis' | 'colour' | null) => void;
+    /** The page's hint for where the pointer is (over the plot, over a spectrogram, over an axis), or none when it leaves. */
+    hint?: (where: 'plot' | 'picture' | 'axis' | 'colour' | null) => void;
+    /** What a drag and a click on a recording's spectrogram do (the frame, the sound). */
+    gestures: PictureGestures;
     /** Watches the host's size, so the Figure is drawn again at a new size. */
     ResizeObserver?: typeof ResizeObserver;
     /**
@@ -135,6 +138,8 @@ export interface CompareOverlayScreen {
     /** Hides it: the Figure is disposed and its holdings released. */
     hide(): void;
     shown(): boolean;
+    /** The frame or the cursor moved: they are painted again over the pictures. */
+    marks(): void;
     /** + / − / 0 with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** What the Figure drew and reads now, for tests. */
@@ -193,6 +198,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     let lastSpec: ReturnType<typeof compareOverlay> | null = null;
     /** The PNG export on its way: settled (rejected) when a newer one takes its place or the screen is hidden. */
     const pngs = createFigurePngs({ document: deps.document, answers: deps.answers, place: deps.place });
+
+    const pictures = createPictureFrame(deps.document, deps.host, deps.gestures, lane => pathOfLine.get(imageLaneLine(lane) ?? '') ?? null);
 
     const viewNow = (): FigureView | null => (range && range.under === deps.zoom() ? range.view : null);
     /**
@@ -308,7 +315,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     const make = (): Figure => {
         const made = createFigure({
             document: deps.document, host: deps.host, readout: deps.readout, headlineHost: deps.headlineHost, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
-            ...(deps.hint ? { hint: deps.hint } : {}),
+            ...(deps.hint ? { hint: (where: 'plot' | 'axis' | 'colour' | null) => deps.hint?.(where === 'plot' && recordings.images ? 'picture' : where) } : {}),
+            ...pictures.options,
             // Filling its box by CSS (createFigure, fill), so it follows the layout at once; told its size here.
             fill: true,
             narrows: true,
@@ -329,6 +337,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // zoomed part stretched).
             lineUnder: true,
         });
+        pictures.attach(made);
         made.on('view', view => {
             const specified = view.x?.some(end => end !== null) || view.lanes?.some(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
             range = specified ? { view, under: deps.freshZoom() } : null;
@@ -469,12 +478,14 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             observer?.disconnect();
             observer = null;
             pngs.drop();
+            pictures.detach();
             figure?.dispose();
             figure = null;
             counted = null;
             paint = null;
         },
         shown: () => figure !== null,
+        marks: () => pictures.paint(),
         zoomKey(action) {
             if (!figure) return false;
             figure.zoom(action);

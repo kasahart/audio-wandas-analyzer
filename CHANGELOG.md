@@ -8,6 +8,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - **A row of buttons at the top right goes between the arrangements of the recordings**: Trend, Distribution, Table, Tiles, Tracks, Compare, in the same place in all of them. Press one, drag the chosen one sideways, or press **[** and **]**. One that cannot be gone to yet is dimmed and says why.
 - **The frame: what is listened to, on the picture.** A drag on a track's spectrogram places it: its width is the loop, its height the band ▶ plays through. Drag inside it, or its handle **✥**, to move it, an edge to change it. Beside it stand **⇔ Zoom to frame** (**L**: time and band), **Whole sound** and **Whole time**.
+- **The mouse is the same on every spectrogram**: Tracks, the pictures of Compare, the tiles and their larger view. A drag places the frame, a drag on it moves it or an edge, Alt+drag zooms. In Compare the comparison is then of the frame's time (**↶** takes it back). Among the tiles the frame is on every one, and each plays that frame alone, so the same stretch and band can be heard recording after recording; **✕** beside the ranges takes it away (#1095).
 - The frame from the keyboard: Tab to its handle **✥**. The arrow keys move it, with Shift its right end or top, with Ctrl or Alt its left end or foot; Delete takes it away. While it plays, its new sound is made once, when the frame is let go or the keys rest.
 - **Touch plays**: a click on a track plays it from there, a click inside the frame plays the frame, and a click on a tile plays the tile. A click on what is already playing in the frame or the tile stops it. One press on **Touch plays** at the bottom turns this off, and it stays off.
 - **Playback and roles are in one bar at the bottom, the same everywhere**: Play / Stop, **Repeat · Play through · Follow**, Touch plays, the roles 0–3, the loop's times and the playing position. A role's chip goes to its recording (and plays it while Touch plays is on); an empty one gives the role to the recording chosen.
@@ -37,7 +38,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Changed: what to do instead**
 
-- **A plain drag on a track places the frame; it used to zoom.** To zoom into a box, hold **Alt** while dragging, or press **Box zoom** and drag once. Ctrl+wheel, **+ −** and a double click are as before, and on every other plot a drag still zooms.
+- **A plain drag on a track or on a spectrogram places the frame; it used to zoom.** To zoom into a box, hold **Alt** while dragging, or press **Box zoom** and drag once. Ctrl+wheel, **+ −** and a double click are as before, and on every other plot a drag still zooms.
 - **Alt+drag on a track zooms; it used to pick the loop and the band.** Drag without Alt for those, also to move an end of the loop. **Pick what to hear** is gone. On the cursor spectrum Alt+drag still picks the band.
 - **A click on a track or a tile makes a sound**; it used to be silent. Turn **Touch plays** off to have a click only put the cursor or pick the tile.
 - Shift+drag still shifts a track in time, on the frame too. Shift pressed after a drag of the frame has begun keeps it to one direction.

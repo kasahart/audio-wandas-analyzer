@@ -2766,22 +2766,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "key": {
                     "type": "string"
-                },
-                "band": {
-                    "type": "object",
-                    "required": [
-                        "low",
-                        "high"
-                    ],
-                    "properties": {
-                        "low": {
-                            "type": "number"
-                        },
-                        "high": {
-                            "type": "number"
-                        }
-                    },
-                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -5250,10 +5234,6 @@ export interface FigurePoint {
     y?: number;
     yStep?: number;
     key?: string;
-    band?: {
-    low: number;
-    high: number;
-};
 }
 
 export interface FigureReadResult {

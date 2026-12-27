@@ -20,7 +20,6 @@ import numpy as np
 import pytest
 import wandas as wd
 
-from figures.headline import height_band
 from figures.spec import SpecError, parse_spec
 from figures.thinning import FADE_FULL_DB, FADE_GONE_DB, cell_edges, fade_point, fade_rows
 from frames import stage_view as sv
@@ -253,48 +252,6 @@ def test_the_fading_follows_the_two_levels_for_any_delta() -> None:
             assert -1.0 <= strength <= 1.0
             assert (abs(strength) == 0.0) == (abs(delta) <= 3.0) and (abs(strength) == 1.0) == (abs(delta) >= 9.0)
             assert strength == 0.0 or (strength > 0) == (delta > 0)
-
-
-def test_a_height_pressed_stands_in_the_band_the_delta_stands_out_in_and_a_faint_one_in_none(pair: Any) -> None:
-    name, keys = pair
-    recorded = table()["pairs"][name]
-    lane = stacked(stack_spec(keys))
-
-    def read(hz: float) -> dict[str, Any]:
-        asked = {"figureId": lane["figureId"], "pictureId": lane["pictureId"], "requestNumber": 1}
-        return ask("figure-read", {**asked, "pointer": {"lane": LANE, "x": 0.5, "y": hz, "scale": [1, 1]}})
-
-    loud = read(3000.0)
-    # The cell read is the compared recording's own (never a drawn one), and its height's band is the headline's.
-    assert loud["status"] == "point" and (loud["line"], loud["role"]) == ("compare1", "compare1")
-    assert loud["point"]["key"] == keys["compare-image"] and loud["point"]["y"] == 3000.0
-    assert loud["point"]["band"] == recorded["headline"]["band"]
-    lower = read(1000.0)["point"]["band"]
-    assert lower["low"] < 1000.0 < lower["high"]
-    assert "band" not in read(200.0)["point"]
-    xs, values = np.array(recorded["delta"]["xs"]), np.array(numbers(recorded["delta"]["values"]), dtype=float)
-    assert height_band(xs, values, 3000.0, 3000.0, log_cells=False, log_rows=False) == (2953.125, 3046.875)
-    assert height_band(xs, values, 200.0, 200.0, log_cells=False, log_rows=False) is None
-
-
-def test_a_drawn_row_that_stands_out_gives_its_band_wherever_in_the_row_it_is_pressed(pair: Any) -> None:
-    """A low figure draws several frequencies in one row, coloured by the one with the largest |Δ|: a press anywhere in
-    the row plays that one's band, and a press in a faint row plays none."""
-    _, keys = pair
-    lane = stacked(stack_spec(keys))
-    edges, strengths = lane["image"]["rowEdges"], lane["stack"]["rows"]
-    asked = {"figureId": lane["figureId"], "pictureId": lane["pictureId"], "requestNumber": 1}
-    several = 0
-    for low, high, strength in zip(edges[:-1], edges[1:], strengths, strict=True):
-        bands = []
-        for share in (0.05, 0.5, 0.95):
-            pointer = {"lane": LANE, "x": 0.5, "y": low + share * (high - low), "scale": [1, 1]}
-            point = ask("figure-read", {**asked, "pointer": pointer})["point"]
-            bands.append(point.get("band"))
-        assert bands[0] == bands[1] == bands[2]
-        assert (bands[0] is None) == (not strength)
-        several += bands[0] is not None
-    assert several
 
 
 def test_a_spectrum_the_rows_are_faded_by_that_was_let_go_is_named_to_be_asked_for_again(pair: Any) -> None:

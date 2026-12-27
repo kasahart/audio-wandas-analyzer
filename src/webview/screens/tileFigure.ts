@@ -5,6 +5,7 @@
  * tile of a row). Every tile names the same extents (the spec's `scaleWith`), and its colour range is of those alone.
  */
 import type { FigureAnswers } from '../answers/figureRequests';
+import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureTypedAxis, type FigureView, type FigureWords } from '../figure/index';
 
 /** What a tile draws: its kept picture, whether it is calibrated, the extents its colour range is of, and the frequency range it is shown over. */
@@ -75,18 +76,25 @@ export interface TileFigureDeps {
      * screen's ranges are for all tiles, so the screen takes it and draws every tile with it.
      */
     viewed?(view: FigureView, typed?: FigureTypedAxis): void;
+    /** The frame placed, moved and drawn on the tile, as on every spectrogram (pictureFrame.ts); left out: a drag is the box zoom. */
+    gestures?: PictureGestures;
+    /** What the mouse does here is said, or no longer. */
+    hint?(on: boolean): void;
 }
 
 export interface TileFigure {
     show(picture: TilePicture): void;
     /** Another size of the picture: the one shown is stretched to it until it is drawn at it. */
     resize(size: { width: number; height: number }): void;
+    /** Draws the frame again (it was placed on another tile, moved or taken away). */
+    marks(): void;
     inspect(): FigureInspection;
     dispose(): void;
 }
 
 export function createTileFigure(deps: TileFigureDeps): TileFigure {
     const { size } = deps;
+    const frame = deps.gestures && createPictureFrame(deps.document, deps.host, deps.gestures, () => 'tile');
     const figure: Figure = createFigure({
         document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label,
         size: { width: size.axis + size.width + (deps.across ? RIGHT_ROOM : 0), height: size.height + (deps.across ? ACROSS_ROOM : 0) },
@@ -97,7 +105,10 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
         lineLabel: () => deps.label,
         // The tiles share one readout: a tile the pointer left is read no more.
         leaveForgets: true,
+        ...(deps.hint ? { hint: (where: unknown) => deps.hint?.(!!where) } : {}),
+        ...frame?.options,
     });
+    frame?.attach(figure);
     let showing: string | null = null;
     figure.on('view', (view, typed) => deps.viewed?.(view, typed));
     figure.on('picture', members => {
@@ -111,7 +122,8 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
         // A tile is not zoomed by itself: its ranges are the screen's, for all tiles.
         show: picture => { showing = picture.key; figure.show(tileSpec(picture), tileView(picture)); },
         resize: ({ width, height }) => figure.resize(size.axis + width + (deps.across ? RIGHT_ROOM : 0), height + (deps.across ? ACROSS_ROOM : 0)),
+        marks: () => frame?.paint(),
         inspect: () => figure.inspect(),
-        dispose: () => figure.dispose(),
+        dispose: () => { frame?.detach(); figure.dispose(); },
     };
 }

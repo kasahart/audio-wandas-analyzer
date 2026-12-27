@@ -4,7 +4,7 @@ import { createRegionPeaks, type PeakOf, type PeakTrack } from './regionPeak';
 import { followSystemTheme } from './systemTheme';
 import { bandText, createBandAudio, wavUrl, type ListenBand } from './bandAudio';
 import { frameControlsHtml, frameControlsPlace } from './frameControls';
-import { frameAfterKey, type FrameKey } from '../screens/loopDrag';
+import { frameAfterKey, loopAfterDrag, loopAfterGrip, type FrameKey } from '../screens/loopDrag';
 import { stageBasis } from './stageSource';
 import { PLOT_READOUT_ID } from './plotHover';
 import { frequencyText, secondsText, withMinus, secondsSpanText } from '../shell/numberText';
@@ -16,6 +16,7 @@ import { nextRequestId } from './hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from './lazyResponses';
 import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
 import { FigureExportDropped, markShown, type FigurePick } from '../figure/index';
+import type { PictureGestures } from '../screens/pictureFrame';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
@@ -635,6 +636,64 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             moveCursor(cursorBefore); setRegion(regionBefore); scheduleSpectrumRefresh('immediate');
         };
     }
+    /** What the mouse does on a spectrogram outside the rows, for the hint line. */
+    function pictureHint(): string {
+        return [layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces, STR.hintPictureDrag, STR.hintDoubleClickResetZoom].join(' / ');
+    }
+    /** And on a tile: a click there chooses a recording, and a double click sees it larger. */
+    function tileHint(): string {
+        return [layout.touchPlays ? STR.hintTileClickPlays : STR.hintTileClick, STR.hintPictureDrag, STR.hintTileDoubleClick].join(' / ');
+    }
+    /**
+     * A drag and a click on a spectrogram outside the rows (Compare's), as on a row (trackRowsScreen.ts): the frame is
+     * the app's one region and the band ▶ plays through, set at the release; what played through the frame plays on.
+     */
+    const pictureGestures: PictureGestures = {
+        region: () => timesHeld.region,
+        band: () => listenBand,
+        cursor: () => secondsAt(viewState.cursor),
+        framed(region, band) {
+            const next = loopAfterDrag(normAt(region.start), normAt(region.end));
+            if (next) framePlaced(next, band);
+        },
+        moved(region, band, part) {
+            const held = viewState.loop;
+            const next = region && loopAfterGrip({ start: normAt(region.start), end: normAt(region.end) }, part, held ? held.end - held.start : undefined);
+            // (An edge across alone moves no band, and one up or down no region.)
+            const across = part.left || part.right, up = part.top || part.bottom;
+            framePlaced(up && !across ? null : next, band && (up || !across) && !(listenBand && listenBand.low === band[0] && listenBand.high === band[1]) ? band : null);
+        },
+        touched(recording, seconds) {
+            const record = trackRecordForPath(fileOfKey(recording));
+            if (!record || record.runtime.hidden) return () => undefined;
+            const undo = rowTouched(normAt(seconds), record.id);
+            scheduleRender();
+            return () => { undo(); scheduleRender(); };
+        },
+        paint(layer, size, lanes) {
+            const ratio = window.devicePixelRatio || 1;
+            paintOverPlots(layer, size, ratio, lanes, (ctx, width, height, id) => {
+                const lane = lanes.find(item => item.id === id);
+                if (!lane) return;
+                const { box, frame, cursor } = lane;
+                if (box) {
+                    // An edge the frame has not, or one out of view, is past the plot's own edge (clipped).
+                    const left = box.left === null ? -frame.width : box.left - frame.left, right = box.right === null ? 2 * frame.width : box.right - frame.left;
+                    // (Compare draws the region alone, edge to edge: what is outside it is dimmed only where it is on screen.)
+                    if (box.left !== null && box.right !== null && (left > 1 || right < frame.width - 1)) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
+                    if (box.top !== null && box.bottom !== null) paintFrameOutline(ctx, { left: left * ratio, right: right * ratio, top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio });
+                }
+                if (cursor !== null) drawDashedTimeLine(ctx, (cursor - frame.left) / frame.width, { start: 0, end: 1 }, width, height, levelCursorLineStyle());
+            });
+        },
+    };
+    /** The frame put here by a drag outside the rows; what sounded through the old one goes on through it. */
+    function framePlaced(loop: { start: number; end: number } | null, band: readonly [number, number] | null): void {
+        frameAdjusting(true, null);
+        if (loop) { disableFollowCursor(); setLoopRegion(loop); }
+        if (band) spectrumBanded(band);
+        frameAdjusting(false, null);
+    }
     /** The bottom bar's "touch plays" as the setting is (layoutSettings.ts): pressed while a press on a picture plays it. */
     function syncTouchPlays(): void {
         bottom.controls?.sync();
@@ -973,6 +1032,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The clips made through the band before are of no use now; one playing stops.
         bandAudio.clear();
         playback.bandChanged();
+        tilesFrame?.();
         bottom.controls?.sync();
         writeListenBand();
         updateZoomToSelectionBtn();
@@ -1091,6 +1151,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         timesHeld.span ??= trackStore.globalSpan();
         return timesHeld.span.startSec + norm * timesHeld.span.spanSec;
     }
+    /** Where a recording begins on the tracks' shared time (s): 0 for one that is no track. */
+    function tileOffset(filePath: string): number { return trackRecordForPath(filePath)?.runtime.offsetSeconds ?? 0; }
+    /** A time of the tracks' shared axis as its place on their time span. */
+    function normAt(seconds: number): number {
+        const { startSec, spanSec } = trackStore.globalSpan();
+        return (seconds - startSec) / spanSec;
+    }
     /** Sets the region, or takes it away (null: the whole recordings), whichever screen it is done on. */
     function setRegion(seconds: LoopRegion | null): void {
         if (!seconds && timesHeld.region) regionTakenAway = timesHeld.region;
@@ -1109,6 +1176,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const [start, end] = region ? [region.start, region.end].map(at => Math.max(0, Math.min(1, (at - startSec) / spanSec))) : [0, 0];
         eventHeard = null;
         viewState.setLoop(end > start ? { start, end } : null);
+        tilesFrame?.();
         bottom.controls?.sync();
     }
     /**
@@ -1792,6 +1860,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         arrange.travel?.noticed(); arrange.switcher?.sync(); arrange.ahead?.changed();
     };
     let tilesPainted: (() => void) | undefined;
+    let tilesFrame: (() => void) | undefined;
     /** A recording played by its picture, on the distribution or in the table, stops as that arrangement goes. */
     let tilesPictureGone: (() => void) | undefined;
     let tilesScale: (() => void) | undefined;
@@ -1929,6 +1998,20 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             say: text => { announce(text); messaging.post({ type: 'show-info', message: text }); },
             soundStarts: () => { const trackId = soundingTrackId(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
             touchPlays: () => layout.touchPlays,
+            frame: {
+                region(filePath) { const at = tileOffset(filePath), region = timesHeld.region; return region && { start: region.start - at, end: region.end - at }; },
+                band: () => listenBand,
+                place(filePath, region, band) {
+                    const at = tileOffset(filePath);
+                    if (region) setRegion({ start: region.start + at, end: region.end + at });
+                    if (band) spectrumBanded(band);
+                    scheduleRender();
+                },
+                clear() { setRegion(null); setListenBand(null); scheduleRender(); },
+                clip: ask => bandAudio.clip(ask),
+                paint: (layer, size, lanes) => pictureGestures.paint(layer, size, lanes),
+            },
+            hint: on => { if (on) hintFooter.show(tileHint()); else hintFooter.clearIfShowing(tileHint()); },
             playingChanged: () => followEntryPlaying(),
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
             after: (run, ms) => { const timer = window.setTimeout(run, ms); return () => window.clearTimeout(timer); },
@@ -1936,6 +2019,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         : undefined;
     if (tilePanel) {
         tilesPainted = () => tilePanel.rowsChanged();
+        tilesFrame = () => tilePanel.frameChanged();
         tilesScale = () => tilePanel.refresh();
         tilesPictureGone = () => tilePanel.pictureGone();
         tilesColumns = () => tilePanel.columns();
@@ -1951,7 +2035,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else if (message.type === 'entry-calibration-changed' || message.type === 'reanalyze-start') tilePanel.refresh();
             // Another folder, or the list cleared (the Web version then may list other recordings under the same paths).
             else if (message.type === 'directory-selection' && (message.entry === true || message.filePaths.length === 0)) tilePanel.forget();
-            else if (message.type === 'entry-source-changed' && message.current !== true) tilePanel.refresh();
+            else if (message.type === 'entry-source-changed' && message.current !== true) { bandAudio.drop(message.filePath); tilePanel.refresh(); }
             // Other tracks hold other memory: a picture refused over a budget may fit now.
             else if (message.type === 'analysis-update') tilePanel.tracksChanged();
         });
@@ -2314,6 +2398,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         playing: () => playingPath(),
         stopSound: stopWhatSounds,
+        gestures: pictureGestures, pictureHint,
         listenThrough(line, band, fromStart) {
             // Pressed again while the compared recording plays through that band: it stops (play toggles). Else the
             // band becomes the one every ▶ plays through (what plays stops, setListenBand) and the recording starts.
@@ -3008,11 +3093,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (!el) {
             return;
         }
-        if (!viewState.loop) {
+        // With no track there is no time span to have a part of: the frame placed on the tiles is said in its own seconds.
+        const [said, span] = state.results.length ? [viewState.loop, trackStore.globalSpan()] : [timesHeld.region, { startSec: 0, spanSec: 1 }];
+        if (!said) {
             el.style.display = 'none';
             return;
         }
-        el.textContent = loopRegionClockText(viewState.loop, trackStore.globalSpan());
+        el.textContent = loopRegionClockText(said, span);
         el.style.display = 'inline';
     }
     function attachAudioEvents() {
