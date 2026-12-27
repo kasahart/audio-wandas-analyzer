@@ -319,6 +319,24 @@ def test_a_region_before_0_s_is_of_its_own_times_after_a_trim(files, service) ->
         )
 
 
+def test_a_region_in_what_a_trim_left_out_answers_alike_before_and_after_0_s(files, service) -> None:
+    recipe = _recipe()
+    recipe["nodes"] = [
+        _node("wandas.audio.trim", 1, "node-8", "input-0", start=0.5, end=2.5),
+        _node("wandas.frame.time_slice", 2, "node-7", "node-8", start=0.0, end=1.0),
+    ]
+    recipe["output"] = "node-7"
+    before, after = (
+        _scan(service, files["a"], recipe, offsetSeconds=at, region={"start": at + 0.2, "end": at + 0.4})
+        for at in (-1.0, 1.0)
+    )
+    keys = ("ok", "reason", "failedStep")
+    assert [before.get(key) for key in keys] == [after.get(key) for key in keys], (
+        "Rule: a region is of the tracks' times (docs/display-rules.md, 時間オフセット). "
+        "Fix: source_slice in python-backend/services/timeline.py"
+    )
+
+
 def test_the_sound_the_slice_cuts_is_read_after_the_steps_before_it() -> None:
     frame = wd.from_numpy(np.zeros((1, RATE)), RATE).with_source_time_offset(0.2)
     trend = _recipe()
