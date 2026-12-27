@@ -38,7 +38,7 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
     // The band is drawn by the figure service: shaded, with a line at each edge, where it was dragged.
     const expected = [low + 0.3 * (high - low), low + 0.6 * (high - low)];
     await expect.poll(async () => laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).length,
-        'Rule: the band picked is drawn on the cursor spectrum. Fix: spectrumBanded (comparisonRuntime.ts), cursorSpectrum listen (charts/cursorSpectrum.ts), _line_guides (figures/service.py).').toBe(2);
+        'Rule: the band picked is drawn on the cursor spectrum. Fix: pick (runtime/playback/listenBand.ts), cursorSpectrum listen (charts/cursorSpectrum.ts), _line_guides (figures/service.py).').toBe(2);
     const edges = laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).map(guide => guide.at);
     edges.forEach((edge, i) => expect(Math.abs(edge - expected[i])).toBeLessThan((high - low) * 0.02));
     expect(laneOf(await seenFigure(page)).spans?.length, 'the band is shaded').toBe(1);

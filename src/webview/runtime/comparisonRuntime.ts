@@ -9,7 +9,8 @@ import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
-import { bandText, createBandAudio, wavUrl, type ListenBand } from './playback/bandAudio';
+import { bandText, createBandAudio, wavUrl } from './playback/bandAudio';
+import { createListenBand } from './playback/listenBand';
 import { frameControlsHtml, frameControlsPlace } from './common/frameControls';
 import { frameAfterKey, loopAfterDrag, loopAfterGrip, type FrameKey } from '../screens/loopDrag';
 import { stageBasis } from './compare/stageSource';
@@ -274,8 +275,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // Through the band picked on the cursor spectrum: the stretch made by wandas in the backend (bandAudio.ts).
         bandClip: (idx, startNorm, endNorm) => {
             const result = state.results[idx];
-            if (!listenBand || !result) return null;
-            return bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band: listenBand });
+            const band = listenBand.now();
+            if (!band || !result) return null;
+            return bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band });
         },
         holdsLoop: () => frameDrag !== null || frameKeys !== null,
         outsideRegion(idx) {
@@ -289,12 +291,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return true;
         },
         bandState: (now, _trackId, why) => {
-            listenBandState = now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) };
+            listenBand.sounding(now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) });
             bottom.controls?.sync();
             updatePlaybackButtons();
             scheduleRender();
-            if (now === 'failed' && listenBand) {
-                const text = STR.listenBandFailed.replace('{band}', () => bandText(listenBand as ListenBand)).replace('{why}', () => why ?? '');
+            const band = listenBand.now();
+            if (now === 'failed' && band) {
+                const text = STR.listenBandFailed.replace('{band}', () => bandText(band)).replace('{why}', () => why ?? '');
                 announce(text);
                 messaging.post({ type: 'show-info', message: text });
             }
@@ -522,7 +525,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const rowFileWindow = (track: TrackRowsTrack): SpectrogramWindow => ({ startNorm: track.window[0] / track.durationSeconds, endNorm: track.window[1] / track.durationSeconds });
     /** What the frame spans, as its corners say it: `region` in the seconds of the axis under it, and the band. */
     function frameWords(region: { start: number; end: number } | null = comparison.region()): { time: string; band: string } | null {
-        return region && listenBand ? { time: secondsSpanText(region.start, region.end), band: bandText(listenBand) } : null;
+        const band = listenBand.now();
+        return region && band ? { time: secondsSpanText(region.start, region.end), band: bandText(band) } : null;
     }
     /**
      * The frame on a spectrogram's lane, the same on every arrangement (R17): what is heard as one box, all outside it
@@ -549,7 +553,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, ratio, lanes, (ctx, width, height, lane) => {
             if (lane === TRACK_WAVE_LANE) { drawWaveformCursorLayers(ctx, width, height, row.index, channel); return; }
             if (spectrogram && box && box.top !== null && box.bottom !== null) paintFrameOn(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, spectrogram, frameWords());
-            else if (!boxed || !listenBand) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
+            else if (!boxed || !listenBand.now()) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
             drawCursorOnCanvas(ctx, width, height);
         });
         if (channel === 0 && row.id === frameControlsRow) placeFrameControls(row, host, lanes);
@@ -601,18 +605,18 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const pictureGestures: PictureGestures = {
         region: () => comparison.region(),
-        band: () => listenBand,
+        band: () => listenBand.now(),
         cursor: () => secondsAt(viewState.cursor),
         framed(region, band) {
             const next = loopAfterDrag(normAt(region.start), normAt(region.end));
             if (next) framePlaced(next, band);
         },
         moved(region, band, part) {
-            const held = viewState.loop;
+            const held = viewState.loop, heard = listenBand.now();
             const next = region && loopAfterGrip({ start: normAt(region.start), end: normAt(region.end) }, part, held ? held.end - held.start : undefined);
             // (An edge across alone moves no band, and one up or down no region.)
             const across = part.left || part.right, up = part.top || part.bottom;
-            framePlaced(up && !across ? null : next, band && (up || !across) && !(listenBand && listenBand.low === band[0] && listenBand.high === band[1]) ? band : null);
+            framePlaced(up && !across ? null : next, band && (up || !across) && !(heard && heard.low === band[0] && heard.high === band[1]) ? band : null);
         },
         touched(recording, seconds) {
             const record = trackRecordForPath(fileOfKey(recording));
@@ -641,7 +645,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function framePlaced(loop: { start: number; end: number } | null, band: readonly [number, number] | null): void {
         frameAdjusting(true, null);
         if (loop) { disableFollowCursor(); setLoopRegion(loop); }
-        if (band) spectrumBanded(band);
+        if (band) listenBand.pick(band);
         frameAdjusting(false, null);
     }
     /** The bottom bar's "touch plays" as the setting is (layoutSettings.ts): pressed while a press on a picture plays it. */
@@ -670,7 +674,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (row && frameControlsLane !== null && rowsScreen.grabFrame(row, 0, frameControlsLane, event)) event.preventDefault();
     });
     function placeFrameControls(row: ScreenRow, host: HTMLElement, lanes: ReadonlyArray<{ id: string; frame: { left: number; top: number; width: number; height: number } }>): void {
-        const loop = viewState.loop, band = listenBand;
+        const loop = viewState.loop, band = listenBand.now();
         const lane = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE && item.frame.height > 0) ?? lanes.find(item => item.id === TRACK_WAVE_LANE && item.frame.height > 0);
         // Not while the frame is dragged: the controls would lie under the pointer, and they follow at the release.
         if ((!loop && !band) || !lane || frameDrag) {
@@ -678,7 +682,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (frameControlsBox.contains(document.activeElement)) host.querySelector<HTMLElement>('canvas[data-figure]')?.focus({ preventScroll: true });
             frameControlsBox.hidden = true; frameControlsAt = ''; return;
         }
-        const waiting = listenBandState?.state === 'making';
+        const waiting = listenBand.making();
         const said = JSON.stringify([row.id, !!loop, !!band, waiting]);
         if (said !== frameControlsSaid) {
             const focused = document.activeElement instanceof HTMLElement && frameControlsBox.contains(document.activeElement) ? document.activeElement.getAttribute('data-action') : null;
@@ -701,7 +705,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /**
      * The frame is being placed or moved: by a drag (trackRowsScreen.ts `adjusting`), or by a run of arrow keys on its
      * handle. While that goes on, a loop's stretch playing through the band is kept (playbackController.ts
-     * `holdsLoop`); a new band stops what plays (setListenBand, which notes it in `resume`). At its end the frame's
+     * `holdsLoop`); a new band stops what plays (listenBand.ts, whose `changing` notes it in `resume`). At its end the frame's
      * sound is asked for once, unless something else was started or the sound was stopped meanwhile.
      */
     let frameDrag: { resume: TrackId | null } | null = null;
@@ -741,20 +745,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function frameKey(key: FrameKey, edge: 'whole' | 'far' | 'near'): boolean {
         const lane = frameControlsRow ? rowsScreen.inspect(frameControlsRow, 0)?.lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE) : undefined;
         const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2));
+        const heard = listenBand.now();
         const shown = lane?.range ? { low: lane.range.y[0], high: lane.range.y[1] } : { low: 0, high: top };
-        const next = frameAfterKey({ loop: viewState.loop, band: listenBand }, key, edge, { viewSpan: waveformView.span(), shown, foot: lane?.wholeY ? Math.min(...lane.wholeY) : shown.low, log: lane?.yLog === true, top });
+        const next = frameAfterKey({ loop: viewState.loop, band: heard }, key, edge, { viewSpan: waveformView.span(), shown, foot: lane?.wholeY ? Math.min(...lane.wholeY) : shown.low, log: lane?.yLog === true, top });
         if (!next) return false;
         // What played through the frame plays on through it as it is once the keys rest.
         frameKeysRun(FRAME_KEYS_LOST_MS);
         if (next.loop && (next.loop.start !== viewState.loop?.start || next.loop.end !== viewState.loop.end)) { disableFollowCursor(); setLoopRegion(next.loop); }
-        if (next.band && (next.band.low !== listenBand?.low || next.band.high !== listenBand.high)) setListenBand(next.band);
+        if (next.band && (next.band.low !== heard?.low || next.band.high !== heard.high)) listenBand.set(next.band);
         scheduleRender();
         return true;
     }
     /** The frame is taken away: no loop and no band (the handle's Delete). */
     function clearFrame(): void {
         setLoopRegion(null);
-        setListenBand(null);
+        listenBand.set(null);
         scheduleRender();
     }
     /** A row's failed asking is asked again by the store's rule: the rows are shown again once its pause is over. */
@@ -852,8 +857,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             setLoopRegion({ start, end });
             return () => comparison.setRegion(before);
         },
-        band: hz => spectrumBanded(hz),
-        listen: () => listenBand,
+        band: hz => listenBand.pick(hz),
+        listen: () => listenBand.now(),
         picksRange: () => !zoomDragging,
         dragZoomed: () => setZoomDragging(false),
         loopNow: () => viewState.loop,
@@ -902,8 +907,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: SampleOpening | null = null;
-    /** The band every ▶ plays through (an Alt+drag on the cursor spectrum picks it); null: the recordings as they are. */
-    let listenBand: ListenBand | null = null;
     /**
      * A plain drag on a row places what is listened to (its loop, and on the spectrogram its band); the toolbar's Zoom
      * is armed while this is true: the next plain drag on a row zooms into its box instead, as an Alt+drag does at any
@@ -920,36 +923,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         if (next) hintFooter.show(STR.hintZoomDragRows); else hintFooter.clearIfShowing(STR.hintZoomDragRows);
     }
-    /** A press waits for the band's sound, or could not have it. */
-    let listenBandState: { state: 'making' | 'failed'; why?: string } | null = null;
     const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
-    function setListenBand(next: ListenBand | null): void {
-        if (next?.low === listenBand?.low && next?.high === listenBand?.high) return;
-        const moving = frameDrag ?? frameKeys;
-        if (moving) moving.resume = next === null ? null : soundingTrackId() ?? moving.resume;
-        listenBand = next;
-        listenBandState = null;
-        // The clips made through the band before are of no use now; one playing stops.
-        bandAudio.clear();
-        playback.bandChanged();
-        tilesFrame?.();
-        bottom.controls?.sync();
-        updateZoomToSelectionBtn();
-        spectrumPanel.draw();
-        // Every row's spectrogram draws the band's edges across it.
-        scheduleRender();
-    }
-    /**
-     * An Alt+drag across the cursor spectrum: ▶ plays that band only (its edges kept to 10 Hz over 1 kHz, 1 Hz under).
-     * The second press of a double click takes it back.
-     */
-    function spectrumBanded(x: readonly [number, number]): () => void {
-        const before = listenBand;
-        const round = (hz: number): number => (hz >= 1000 ? Math.round(hz / 10) * 10 : Math.round(hz));
-        const low = round(Math.max(0, Math.min(x[0], x[1]))), high = round(Math.max(x[0], x[1]));
-        if (high > low) setListenBand({ low, high });
-        return () => setListenBand(before);
-    }
+    const listenBand = createListenBand({
+        audio: bandAudio,
+        changing(next) {
+            const moving = frameDrag ?? frameKeys;
+            if (moving) moving.resume = next === null ? null : soundingTrackId() ?? moving.resume;
+        },
+        changed() {
+            playback.bandChanged();
+            tilesFrame?.();
+            bottom.controls?.sync();
+            updateZoomToSelectionBtn();
+            spectrumPanel.draw();
+            // Every row's spectrogram draws the band's edges across it.
+            scheduleRender();
+        },
+    });
     const heightResize = createHeightResize({
         currentHeight: kind => kind === 'track' ? layout.trackHeight : layout.spectrumOverlayHeight,
         canBegin: kind => kind === 'track' || (!layout.spectrumCollapsed && !layout.spectrumMaximized),
@@ -1166,8 +1156,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         figure: given => tracksFigure(given, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
         playing: () => playback.isRunning(),
         hidden: () => contentType === 'stage',
-        listenBand: () => listenBand,
-        banded: spectrumBanded,
+        listenBand: () => listenBand.now(),
+        banded: x => listenBand.pick(x),
         fitHeight: syncSpectrumCanvasCssHeight,
         nameOf: (record, channel) => spectrumSeriesLabel(record.result, channel),
         colourOf: record => trackColor(record.protocolIndex),
@@ -1671,11 +1661,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             touchPlays: () => layout.touchPlays,
             frame: {
                 region(filePath) { const at = tileOffset(filePath), region = comparison.region(); return region && { start: region.start - at, end: region.end - at }; },
-                band: () => listenBand,
+                band: () => listenBand.now(),
                 place(filePath, region, band) {
                     const at = tileOffset(filePath);
                     if (region) comparison.setRegion({ start: region.start + at, end: region.end + at });
-                    if (band) spectrumBanded(band);
+                    if (band) listenBand.pick(band);
                     scheduleRender();
                 },
                 clip: ask => bandAudio.clip(ask),
@@ -1763,6 +1753,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * to them: nothing plays, loops or has a role by the bar alone.
      */
     function bottomState(): BottomControlsState {
+        const heard = listenBand.now();
         const stop = arrangement();
         const tilePlaying = tileSound?.playing() ?? null;
         const playing = tilePlaying ?? playingPath();
@@ -1780,9 +1771,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
             chain: stop === 'tiles' && tilePanel ? tilePanel.chains() : null,
             region: region && { from: region.start, to: region.end },
-            band: listenBand && { from: listenBand.low, to: listenBand.high },
+            band: heard && { from: heard.low, to: heard.high },
             event: eventHeard && playing === eventHeard.path ? { from: eventHeard.start, to: eventHeard.end } : null,
-            bandSaid: listenBand && { text: bandText(listenBand), making: listenBandState?.state === 'making' },
+            bandSaid: heard && { text: bandText(heard), making: listenBand.making() },
             at: atHandPath(playing),
             earliest: trackStore.activeIds().length ? trackStore.globalSpan().startSec : 0,
             held: playback.waitingTrackId !== null || (playback.trackId !== null && playback.isActive(playback.trackId)),
@@ -1827,7 +1818,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         } else {
             const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)) || Infinity;
             if (ends && ends.from >= top) { sayHere(STR.typedOutside.replace('{end}', () => frequencyText(top))); return; }
-            setListenBand(ends && { low: ends.from, high: Math.min(ends.to, top) });
+            listenBand.set(ends && { low: ends.from, high: Math.min(ends.to, top) });
         }
         scheduleRender();
     }
@@ -2081,11 +2072,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         gestures: pictureGestures, pictureHint,
         listenThrough(line, band, fromStart) {
             // Pressed again while the compared recording plays through that band: it stops (play toggles). Else the
-            // band becomes the one every ▶ plays through (what plays stops, setListenBand) and the recording starts.
-            if (!(playingPath() === fileOfKey(line) && listenBand?.low === band.low && listenBand.high === band.high)) setListenBand(band);
+            // band becomes the one every ▶ plays through (what plays stops: listenBand.ts) and the recording starts.
+            const heard = listenBand.now();
+            if (!(playingPath() === fileOfKey(line) && heard?.low === band.low && heard.high === band.high)) listenBand.set(band);
             this.play?.(line, null, fromStart);
         },
-        listenBand: () => listenBand,
+        listenBand: () => listenBand.now(),
         report(region, shown) {
             const data = entryScreen.compareData();
             // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
@@ -2289,7 +2281,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (newFolder || !filePaths.length) {
             Object.assign(chosenRecording, { file: null, entryPick: null });
             comparison.forgetRegion();
-            setListenBand(null);
+            listenBand.set(null);
         }
         selection.showListing(label, filePaths, newFolder);
         const emptyMessage = function (text: string) {
@@ -2816,7 +2808,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }, {
             'toggle-playback': ({ trackId }) => playback.toggle(trackId),
             'stop-playback': ({ trackId }) => playback.stop(trackId),
-            'listen-band-clear': () => setListenBand(null),
+            'listen-band-clear': () => listenBand.set(null),
             // The frame's controls, in a row's box (frameControls.ts).
             'loop-clear': () => { setLoopRegion(null); scheduleRender(); },
             'zoom-to-selection': zoomToSelection,
@@ -3337,7 +3329,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'frequency-scale': toggleFrequencyScale,
             'peak-marks': () => spectrumPanel.togglePeakMarks(),
             'harmonics-clear': () => spectrumPanel.clearHarmonics(),
-            'listen-band-clear': () => setListenBand(null),
+            'listen-band-clear': () => listenBand.set(null),
             'zoom-drag': () => setZoomDragging(!zoomDragging),
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
             'sample-note-close': () => showSampleNote(null),
@@ -3412,15 +3404,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** Zooms to the frame: the time on screen to its loop, and the spectrograms' frequencies to its band (each with a little room around). */
     function zoomToSelection() {
-        if (!viewState.loop && !listenBand) return;
+        const heard = listenBand.now();
+        if (!viewState.loop && !heard) return;
         if (viewState.loop) {
             disableFollowCursor();
             waveformView.showRegion(viewState.loop, 0.05);
         }
-        if (listenBand) {
-            const room = (listenBand.high - listenBand.low) * 0.05;
+        if (heard) {
+            const room = (heard.high - heard.low) * 0.05;
             const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2));
-            spectrogramFrequencyView = { lowHz: Math.max(0, listenBand.low - room), highHz: Math.min(top || Infinity, listenBand.high + room) };
+            spectrogramFrequencyView = { lowHz: Math.max(0, heard.low - room), highHz: Math.min(top || Infinity, heard.high + room) };
         }
         emitWaveformZoom();
         scheduleRender();
@@ -3428,7 +3421,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function updateZoomToSelectionBtn() {
         const btn = buttonById(document, 'btn-zoom-to-selection');
         if (btn) {
-            btn.disabled = !viewState.loop && !listenBand;
+            btn.disabled = !viewState.loop && !listenBand.now();
         }
     }
     function renderEveryLane() {
