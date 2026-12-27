@@ -362,6 +362,12 @@ test('of files that each run by themselves, the one with the most channels bound
     const { recipe: difference, id: differenceStep } = withStep(entry, null, catalogOperation('wandas.audio.channel_difference')!);
     assert.deepEqual(brokenStep(difference, mixed)?.reason, { kind: 'channels', limit: 2 }, rule);
     assert.equal(brokenStep(difference, mixed)?.id, differenceStep, rule);
+    // The last channel against the second: the same one in the files of two channels, which wandas would compare with itself.
+    const { recipe: cross, id: coherence } = withStep(withoutSteps(entry, [recipeSteps(entry)[2].id]), recipeSteps(entry)[1].id, catalogOperation('wandas.audio.coherence')!);
+    const { recipe: paired, id: pair } = withStep(cross, coherence, catalogOperation(SELECT_PAIR)!);
+    const of = (output: number, input: number): RecipeDocument => withParam(withParam(paired, pair, STEP_PARAMS[SELECT_PAIR][0], output), pair, STEP_PARAMS[SELECT_PAIR][1], input);
+    assert.deepEqual(brokenStep(of(-1, 1), { channels: 2, mostChannels: 3 })?.reason, { kind: 'pair', limit: 0 }, rule);
+    assert.deepEqual([brokenStep(of(-1, 1), { channels: 3 }), brokenStep(of(-1, 0), { channels: 2, mostChannels: 3 }), brokenStep(of(2, 0), { channels: 2, mostChannels: 3 })], [undefined, undefined, undefined], rule);
 });
 
 test('a step that compares two channels needs two: one channel (or one picked by get_channel) has only itself', () => {

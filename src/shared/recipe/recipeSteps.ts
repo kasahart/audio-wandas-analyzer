@@ -357,7 +357,7 @@ export function wrongRate(operation: string, ...rates: Array<number | undefined>
     return rate === undefined ? undefined : { required, rate };
 }
 
-function invalidParam(params: Record<string, ParamValue>, editable: readonly StepParam[], limits: StepLimits, channels: number | undefined): Invalid {
+function invalidParam(params: Record<string, ParamValue>, editable: readonly StepParam[], limits: StepLimits, channels: number | undefined, fewest = channels): Invalid {
     const nyquist = limits.sampleRate ? limits.sampleRate / 2 : Infinity;
     for (const param of editable) {
         const value = params[param.name];
@@ -394,10 +394,14 @@ function invalidParam(params: Record<string, ParamValue>, editable: readonly Ste
         }
     }
     // A channel over itself is 1 (coherence), 0 dB (gain): nothing compared.
-    // Negative channels from the last, when the channels are known.
-    const resolved = (value: ParamValue | undefined): ParamValue | undefined => (typeof value === 'number' && value < 0 && channels !== undefined ? value + channels : value);
-    const output = resolved(params['output']), input = resolved(params['input']);
-    if (editable.some(param => param.kind === 'int' && param.channel) && (typeof output === 'number' || typeof output === 'string') && output === input) return { param: 'output', reason: { kind: 'pair', limit: 0 } };
+    // Negative channels from the last, when the channels are known: of files with 2 to 3 channels, -1 is 1 in some, which
+    // wandas compares with itself without a word, so the two must differ at every count.
+    const samePair = (count: number | undefined): boolean => {
+        const [output, input] = [params['output'], params['input']].map(value => (typeof value === 'number' && value < 0 && count !== undefined ? value + count : value));
+        return (typeof output === 'number' || typeof output === 'string') && output === input;
+    };
+    const counts = channels === undefined || fewest === undefined ? [channels] : Array.from({ length: channels - fewest + 1 }, (_, more) => fewest + more);
+    if (editable.some(param => param.kind === 'int' && param.channel) && counts.some(samePair)) return { param: 'output', reason: { kind: 'pair', limit: 0 } };
     const low = params['low_cutoff'], high = params['high_cutoff'];
     if (typeof low === 'number' && typeof high === 'number' && low >= high) return { param: 'high_cutoff', reason: { kind: 'below', limit: Math.min(nyquist, Infinity) } };
     const fmin = params['fmin'], fmax = params['fmax'];
@@ -455,7 +459,7 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
             // so the channels there do not bound it.
             : NEEDS_TWO_CHANNELS.has(node.operation) && !skipped.has(node.id) && !slotted.has(node.id) && channels !== undefined && channels < 2 ? { param: '', reason: { kind: 'channels', limit: 2, ...(narrowedBy ? { text: narrowedBy } : {}) } }
                 // A pairwise Frame's rows are its pairs (n² of n channels): get_channel there picks a row.
-                : invalidParam(params, editable, { ...bounds, sampleRate: rate, shortestSamples: samples }, skipped.has(node.id) ? undefined : PAIRWISE_FRAMES.has(frame) && node.operation === 'wandas.frame.get_channel' && most !== undefined ? most * most : most);
+                : invalidParam(params, editable, { ...bounds, sampleRate: rate, shortestSamples: samples }, skipped.has(node.id) ? undefined : PAIRWISE_FRAMES.has(frame) && node.operation === 'wandas.frame.get_channel' && most !== undefined ? most * most : most, channels);
         const step: RecipeStep = {
             id: node.id, operation: node.operation, name: lastSegment(node.operation), params, editable,
             input: frame, output: output ?? declaredOutput(node.operation, frame), ...(invalid ? { invalid: invalid.param, reason: invalid.reason } : {}),
