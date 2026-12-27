@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { getStrings } from '../shared/i18n/strings';
+import type { ComparisonTrackState } from '../webview/runtime/common/types';
+import { createTrackActions } from '../webview/runtime/tracks/trackActions';
+import { createTrackLookup } from '../webview/runtime/tracks/trackLookup';
+import { TrackStore } from '../webview/runtime/tracks/trackStore';
+
+const STR = getStrings('en');
+const recording = (filePath: string, more: Partial<ComparisonTrackState> = {}): ComparisonTrackState => ({ filePath, sourceVersion: 'one', durationSeconds: 10, sampleRateHz: 8000, channels: [], ...more }) as unknown as ComparisonTrackState;
+
+function mount() {
+    const opened = [recording('/a.wav'), recording('/b.wav', { sampleRateHz: 48000 }), recording('/a.wav')];
+    const store = new TrackStore(opened, () => ({ offsetSeconds: 0, hidden: false }));
+    const { document } = new JSDOM('<!doctype html><body><div id="stacked-wrap"><p id="track-row-0"></p><p id="track-row-1"></p><p id="track-row-2"></p></div></body>').window;
+    const chosen = new Set(['/a.wav', '/b.wav']), calls: string[] = [];
+    const say = (what: string) => () => { calls.push(what); };
+    const tracks = createTrackLookup(store, say('out of date'), () => opened);
+    const actions = createTrackActions({
+        document, strings: STR, store, tracks,
+        selection: { has: path => chosen.has(path), add: path => { chosen.add(path); }, remove: path => { chosen.delete(path); }, clear: () => { chosen.clear(); } },
+        ask: none => { calls.push(none ? 'ask none' : 'ask'); }, count: () => undefined, leaving: record => { calls.push('leaves ' + record.result.filePath); }, gone: path => { calls.push('gone ' + path); },
+        changed: say('table'), offsetChanged: say('offset'), syncShown: say('shown'), redraw: () => undefined, askAtCursor: say('cursor'), announce: text => { calls.push(text); }, say: text => { calls.push(text); },
+    });
+    const rows = () => [...document.querySelectorAll('p')].map(row => row.id.slice(-1)).join('');
+    return { store, tracks, actions, chosen, calls, rows, ids: store.activeIds() };
+}
+
+test('a track is found by its place, its row or its file; an answer of another version of the file is of none', () => {
+    const { store, tracks, ids, calls } = mount();
+    assert.equal(tracks.ofFile('/a.wav')?.id, ids[0], 'the first of a file listed twice');
+    assert.equal(tracks.fromElement({ getAttribute: () => ids[1] }), ids[1]);
+    assert.equal(tracks.fromElement({ getAttribute: () => 'track-99' }), null);
+    assert.equal(tracks.topFrequency(), 24000);
+    const closed = mount();
+    closed.store.remove(closed.ids[1]);
+    assert.equal(closed.tracks.topFrequency(), 24000, 'a closed recording still counts');
+    assert.throws(() => tracks.runtimeAt(9), /Invalid track protocol index: 9/);
+    assert.equal(tracks.ofAnswer(1, { type: 'x', sourceVersion: 'one' }), ids[1]);
+    assert.equal(tracks.ofAnswer(1, { type: 'x', sourceVersion: 'two' }), null);
+    assert.deepEqual(calls, []);
+    assert.equal(tracks.ofAnswer(1, { type: 'x', sourceVersion: 'one', staleSource: true }), null);
+    assert.deepEqual([store.require(ids[1]).sourceChanged, tracks.peakTrack(1), calls], [true, null, ['out of date']]);
+    tracks.fileWritten('/a.wav');
+    assert.deepEqual([store.require(ids[0]).sourceChanged, store.require(ids[2]).sourceChanged], [true, true], 'every track of the file');
+});
+
+test('the offsets are by file, none of 0', () => {
+    const { tracks, actions, calls } = mount();
+    actions.moveBy(1, 0.01);
+    assert.deepEqual([...tracks.offsets()], [['/b.wav', 0.01]]);
+    assert.deepEqual(calls, ['offset', 'cursor']);
+    actions.moveBy(1, -0.01);
+    assert.equal(tracks.offsets().size, 0);
+    calls.length = 0;
+    actions.setOffset(0, 2, false);
+    assert.deepEqual([tracks.offsetOf('/a.wav'), tracks.offsetOf('/none.wav'), calls], [2, 0, ['offset']], 'while it is dragged no spectrum is asked');
+});
+
+test('a track moves one place among those shown, over a hidden one', () => {
+    const { store, actions, ids, rows, calls } = mount();
+    store.require(ids[1]).runtime.hidden = true;
+    actions.step(ids[0], 1);
+    assert.equal(rows(), '120');
+    calls.length = 0;
+    actions.step(ids[0], 1);
+    assert.deepEqual([rows(), calls], ['120', [STR.trackLast]]);
+});
+
+test('a track taken off is let go of before it is forgotten, and leaves the table\'s choice', () => {
+    const { store, actions, ids, rows, chosen, calls } = mount();
+    actions.remove(ids[1]);
+    assert.deepEqual([rows(), [...chosen], store.activeIds()], ['02', ['/a.wav'], [ids[0], ids[2]]]);
+    assert.deepEqual(calls, ['leaves /b.wav', 'gone /b.wav', STR.announceTrackRemoved.replace('{n}', '2'), 'shown', 'cursor']);
+    calls.length = 0;
+    actions.remove(ids[1]);
+    assert.deepEqual(calls, [], 'once');
+});
+
+test('files shown or taken off are asked for in one request, and none where nothing changes', () => {
+    const { store, actions, ids, chosen, calls } = mount();
+    actions.setShown(['/a.wav'], true);
+    assert.deepEqual(calls, ['table']);
+    store.require(ids[0]).runtime.hidden = true;
+    calls.length = 0;
+    actions.setShown(['/a.wav', '/c.wav', '/d.wav'], true);
+    assert.deepEqual([store.require(ids[0]).runtime.hidden, calls], [false, ['shown', 'ask', 'table']]);
+    calls.length = 0;
+    actions.setShown(['/c.wav', '/d.wav', '/e.wav'], false);
+    assert.deepEqual([[...chosen], calls], [['/a.wav', '/b.wav'], ['ask', 'table']]);
+    calls.length = 0;
+    actions.select(['/b.wav'], true);
+    assert.deepEqual([[...chosen], calls], [['/b.wav'], ['ask']]);
+    actions.hideAll();
+    assert.deepEqual([chosen.size, calls.at(-1)], [0, 'ask none']);
+});

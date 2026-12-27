@@ -6,13 +6,15 @@ import { createPairExports } from './compare/pairExports';
 import { createRecipeFiles } from './compare/recipeFiles';
 import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
-import { createRegionPeaks, type PeakTrack } from './common/regionPeak';
+import { createRegionPeaks } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
 import { createBandAudio, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
 import { createConditionBar } from './common/conditionBar';
 import { createSpectrogramControls } from './tracks/spectrogramControls';
 import { createSpectrumBands } from './tracks/spectrumBands';
+import { createTrackActions } from './tracks/trackActions';
+import { createTrackLookup } from './tracks/trackLookup';
 import { createTrackSounds } from './tracks/trackSounds';
 import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
@@ -39,7 +41,7 @@ import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { nextRequestId } from './common/hostRequests';
-import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
+import { DEFAULT_PYTHON_ENVIRONMENT_STATE, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
 import { createTrackRowsScreen } from '../screens/trackRowsScreen';
 import { TRACK_SPECTROGRAM_LANE } from '../charts/trackRow';
 import { createTracksFigureScreen, type SettingsRange, type TracksFigureDeps, type TracksFigureScreen } from '../screens/tracksFigure';
@@ -105,7 +107,7 @@ import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
-import type { ComparisonBootstrap, ComparisonTrackState, PersistedWebviewState, TrackId, TrackRuntimeState } from './common/types';
+import type { ComparisonBootstrap, ComparisonTrackState, PersistedWebviewState, TrackId } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
     const state = normalizeRuntimeState(injectedState);
@@ -198,7 +200,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         records: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
         samples: samplesOffered,
         emptyMessage: vscode.emptyMessage,
-        ready: filePath => trackReady(filePath),
+        ready: filePath => tracks.isTrack(filePath),
         toolbarAction: action => handleToolbarAction(action),
         openSamples(set) { if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set }); },
         pickCsv: () => entryScreen.pickCsv(),
@@ -220,7 +222,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         listFolded: () => sources.folded(),
     });
     layout.onChange(pageLayout.follow);
-    const trackStore = new TrackStore(state.results, createTrackRuntime);
+    const trackStore = new TrackStore(state.results, () => ({ offsetSeconds: 0, hidden: false }));
+    const tracks = createTrackLookup(trackStore, () => { scheduleRender(); testBridge.publishAfterFrame(); }, () => state.results);
     const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
@@ -392,7 +395,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setDisplay: display => spectrogram.setDisplay(display),
         loop: () => viewState.loop,
         band: () => listenBand.now(),
-        topFrequency,
+        topFrequency: tracks.topFrequency,
         headerWidth: () => trackHeaderBeside(window.innerWidth),
         plotWidth: () => rowsScreen.plotWidth(),
         timePopover: () => waveformRangePopover,
@@ -433,8 +436,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         dragZoomed: () => setZoomDragging(false),
         loopNow: () => viewState.loop,
         adjusting: (on, row) => listenedFrame.adjusting(on, row ? row.id as TrackId : null),
-        offset: row => trackRuntimeAt(row.index).offsetSeconds,
-        setOffset: (row, seconds, done) => { disableFollowCursor(); setTrackOffset(row.index, seconds, done); },
+        offset: row => tracks.runtimeAt(row.index).offsetSeconds,
+        setOffset: (row, seconds, done) => { disableFollowCursor(); trackActions.setOffset(row.index, seconds, done); },
         reads: norm => updateCursorDisplay(norm ?? viewState.cursor),
         layer: (row, channel, lanes) => rowLayer(row, channel, lanes),
         says: (said, reason, row) => row.changed ? STR.sourceChangedLane
@@ -464,7 +467,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     messaging.onMessage(function (msg) {
         if (!msg || (msg.type !== 'track-answers-result' && msg.type !== 'track-detail-error')) return;
         // An answer of another version of the file is of nothing shown (and marks the track as changed on disk).
-        if (!trackIdAtProtocolBoundary(msg.trackIndex, msg)) return;
+        if (!tracks.ofAnswer(msg.trackIndex, msg)) return;
         if (rowsScreen.handle(msg)) {
             // A row's whole-file extent the cursor spectrum's level axis is of arrived: the spectrum takes it (#1060).
             testBridge.publishAfterFrame();
@@ -501,8 +504,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
         },
     });
-    /** The highest frequency any track has (Hz). */
-    function topFrequency(): number { return Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)); }
     const listenedFrame = createListenedFrame({
         window, band: listenBand, playback, trackStore: { get: id => trackStore.get(id), require: id => trackStore.require(id) },
         loop: () => viewState.loop,
@@ -514,7 +515,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const row = frameControls.row();
             return row === null ? undefined : rowsScreen.inspect(row, 0)?.lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE);
         },
-        topFrequency,
+        topFrequency: tracks.topFrequency,
         movedOn: trackId => frameControls.movedOn(trackId),
         redraw: scheduleRender,
     });
@@ -543,18 +544,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const comparison = createComparisonState();
     /** The steps they are analysed by, the same for every one (state/steps.ts). */
     const steps = createStepsState<RecipeDocument>();
-    function createTrackRuntime(): TrackRuntimeState {
-        return { offsetSeconds: 0, hidden: false };
-    }
-    /** Where a recording begins on the tracks' shared time (s): 0 for one that is no track. */
-    function tileOffset(filePath: string): number { return trackRecordForPath(filePath)?.runtime.offsetSeconds ?? 0; }
     const regionInView = createRegionInView({
-        view: viewState, comparison, tracks: trackStore, recordOf: trackRecordForPath,
+        view: viewState, comparison, tracks: trackStore, recordOf: tracks.ofFile,
         shown() { tilePanel?.frameChanged(); bottom.controls?.sync(); },
     });
     const pictureTouch = createPictureTouch({
         window, strings: STR, layout, view: viewState, comparison, region: regionInView, band: listenBand, playback,
-        sounding: sounds.sounding, recordOf: trackRecordForPath, moveCursor,
+        sounding: sounds.sounding, recordOf: tracks.ofFile, moveCursor,
         askAtCursor: () => cursorAnswers.schedule('immediate'),
         placeFrame: listenedFrame.placed,
         redraw: scheduleRender,
@@ -566,57 +562,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return 'analysis-' + runtimeSessionId + '-' + analysisGeneration.toString(36);
     }
     let analysisId = createAnalysisId();
-    function trackIdAtIndex(index: number): TrackId | null {
-        return trackStore.idAtProtocolIndex(index);
-    }
-    /** The track a lane's lazy answer is of: none for an index no track has, or an answer of another file version. */
-    function trackIdAtProtocolBoundary(index: number, answer: { type: string; sourceVersion?: string; stftSignature?: string; staleSource?: true }): TrackId | null {
-        const trackId = trackIdAtIndex(index);
-        if (!trackId) {
-            console.warn('Rejected ' + answer.type + ' with invalid trackIndex ' + index);
-            return null;
-        }
-        const record = trackStore.get(trackId);
-        if (!record || !isOfShownVersion(record.result, answer)) return null;
-        if (answer.staleSource) {
-            // The file changed on disk since: no lane of the track asks again; it says so and offers to analyse again.
-            record.sourceChanged = true;
-            scheduleRender();
-            testBridge.publishAfterFrame();
-            return null;
-        }
-        return trackId;
-    }
-    function trackRecordAtIndex(index: number) {
-        const trackId = trackIdAtIndex(index);
-        return trackId ? trackStore.get(trackId) : undefined;
-    }
-    function trackRuntimeAt(index: number): TrackRuntimeState {
-        const record = trackRecordAtIndex(index);
-        if (!record) {
-            throw new Error('Invalid track protocol index: ' + index);
-        }
-        return record.runtime;
-    }
-    function trackIndexForId(trackId: TrackId): number {
-        const index = trackStore.protocolIndexForId(trackId);
-        if (index === null) {
-            throw new Error('Inactive TrackId: ' + trackId);
-        }
-        return index;
-    }
-    function trackIdFromElement(element: Pick<Element, 'getAttribute'>): TrackId | null {
-        const rawId = element.getAttribute('data-track-id');
-        if (!rawId) {
-            return null;
-        }
-        const trackId = rawId as TrackId;
-        return trackStore.protocolIndexForId(trackId) === null ? null : trackId;
-    }
-    function trackIndexFromElement(element: Pick<Element, 'getAttribute'>): number | null {
-        const trackId = trackIdFromElement(element);
-        return trackId ? trackStore.protocolIndexForId(trackId) : null;
-    }
     const pairPanel = new PairSpectrumPanel(document, {
         channels() {
             return trackStore.displayOrder.flatMap(function (trackId) {
@@ -675,7 +620,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         hidden: () => contentType === 'stage',
         folded: () => layout.spectrumCollapsed,
         laneInView: shownRows.inView,
-        trackOf: trackIdAtProtocolBoundary,
+        trackOf: tracks.ofAnswer,
         zoomed: emitSpectrumZoom,
         refresh: refreshSpectrumViews,
         drawLanes: requestRenderFrame,
@@ -714,16 +659,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const name = result ? titleOf(result) : '';
         return channels.length > 1 ? name + ' ' + channelLabel(result, channelIndex) : name;
     }
-    /** A track taken off the screen: its cursor answers are forgotten and the backend lets go of what it kept of the file. */
-    function releaseTrackDetail(i: number) {
-        const result = state.results[i];
-        const record = trackRecordAtIndex(i);
-        if (!result || !record) {
-            return;
-        }
-        cursorAnswers.release(record);
-        messaging.post({ type: 'release-track-detail', analysisId: analysisId, settingsSignature: currentSettingsSignature(), trackIndex: i, filePath: result.filePath });
-    }
     /** The range the spectrogram's display settings give the spectra too: a typed dB range (the first level's), a top frequency. */
     function spectrumSettingsRange(): SettingsRange {
         const display = spectrogramSettings.display;
@@ -741,7 +676,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     /** The track's own colour, which it has without a role: given when the track comes in, kept as tracks come and go. */
     function trackOwnColor(i: number): string {
-        return ownColor(trackRuntimeAt(i).ownColorIndex ?? i);
+        return ownColor(tracks.runtimeAt(i).ownColorIndex ?? i);
     }
     const rowsBox = createTrackRowsBox({
         document, strings: STR, trackStore, titleOf,
@@ -763,7 +698,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // The full data the steps view reads (R7): each read's answer, on its own requests.
     messaging.onMessage(function (msg) {
         // A read of a file changed since its track was analysed stops the track's lanes as any lane answer does.
-        if (msg && 'trackIndex' in msg && 'staleSource' in msg && msg.staleSource) trackIdAtProtocolBoundary(msg.trackIndex, msg);
+        if (msg && 'trackIndex' in msg && 'staleSource' in msg && msg.staleSource) tracks.ofAnswer(msg.trackIndex, msg);
         if (msg && regionPeaks.handle(msg)) testBridge.publishAfterFrame();
         if (msg && bandAudio.handle(msg)) testBridge.publishAfterFrame();
     });
@@ -773,13 +708,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // A track's file was written on disk (the host's watcher): its lanes are of the old version, so they stop and
     // offer to analyse again, as when a lazy answer comes back stale-source. A `current` notice came after the
     // analysis already read the new version: the tracks are of it and stay.
-    messaging.onMessage(function (msg) {
-        if (!msg || msg.type !== 'entry-source-changed' || msg.current === true) return;
-        trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => record.result.filePath === msg.filePath)
-            .forEach(record => { record.sourceChanged = true; });
-        scheduleRender();
-        testBridge.publishAfterFrame();
-    });
+    messaging.onMessage(msg => { if (msg?.type === 'entry-source-changed' && msg.current !== true) tracks.fileWritten(msg.filePath); });
     messaging.onMessage(function (msg) {
         if (msg && pairPanel.handleMessage(msg)) {
             testBridge.publishAfterFrame();
@@ -802,6 +731,26 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
         }
     });
+    const trackActions = createTrackActions({
+        document, strings: STR, store: trackStore, tracks, selection, announce, say: sayHere,
+        ask: none => messaging.post({ type: 'analyze-selected-files', ...selection.nextRequest(runtimeSessionId, none) }),
+        count: () => sources.countListed(),
+        leaving(record) {
+            const { protocolIndex: trackIndex, result: { filePath } } = record;
+            sounds.release(record.id, trackIndex);
+            cursorAnswers.release(record);
+            messaging.post({ type: 'release-track-detail', analysisId, settingsSignature: currentSettingsSignature(), trackIndex, filePath });
+            // A track taken off frees what the host holds for it, which may be why another row failed: those are asked again now.
+            rowFailures.clear();
+            messaging.releaseSource(filePath);
+        },
+        gone: filePath => entryScreen.trackRemoved(filePath),
+        changed: () => entryScreen.tracksChanged(),
+        offsetChanged() { regionInView.keepTimes(true); cursorAnswers.invalidate(); rowsBox.syncOffsets(); },
+        syncShown: updateVisibility,
+        redraw: scheduleRender,
+        askAtCursor: () => cursorAnswers.schedule('immediate'),
+    });
     // ── Build DOM ──
     const app = requiredElementById(document, 'app');
     app.innerHTML = buildLayout();
@@ -812,46 +761,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (entryScreen.isOpen() || entryScreen.hasFocus()) return 'entry';
         return stageMode?.active() ? 'compare' : 'lanes';
     });
-    /** Tracks are analysed (waveform, spectrogram) for the files compared from the entry table, or the old screen's. */
-    function selectTracks(filePaths: readonly string[], replace = false) {
-        if (replace) selection.clear();
-        const wanted = filePaths.filter(filePath => replace || !selection.has(filePath));
-        if (!wanted.length && !replace) return;
-        wanted.forEach(function (filePath) {
-            trackStore.allowExplicitSelection(filePath);
-            selection.add(filePath);
-        });
-        sources.countListed();
-        postSelectedFiles();
-    }
-    /** Shows files as tracks (each analysed if it is not yet), or takes them off the track view: one request for all of them. */
-    function setFilesShown(filePaths: readonly string[], shown: boolean) {
-        if (shown) {
-            // A hidden track asked for again is shown again.
-            const unhidden = filePaths.map(trackRecordForPath).filter((record): record is NonNullable<typeof record> => !!record?.runtime.hidden);
-            unhidden.forEach(record => { record.runtime.hidden = false; });
-            if (unhidden.length) {
-                updateVisibility();
-                scheduleRender();
-            }
-            selectTracks(filePaths);
-        } else {
-            const leaving = filePaths.filter(filePath => selection.has(filePath));
-            if (leaving.length) {
-                leaving.forEach(filePath => selection.remove(filePath));
-                sources.countListed();
-                postSelectedFiles();
-            }
-        }
-        entryScreen.tracksChanged();
-    }
-    /** The active track of a file (the first, for a file listed twice). */
-    function trackRecordForPath(filePath: string) {
-        const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
-        return trackId ? trackStore.require(trackId) : undefined;
-    }
-    // (Declared, not a const: the layout's empty text asks it before this line runs.)
-    function trackReady(filePath: string): boolean { return trackStore.activeIds().some(id => trackStore.require(id).result.filePath === filePath); }
     /** A row's ▶: beside the tracks, as the track's own (from the cursor); where no cursor is seen, from the recording's start. */
     function playListed(trackId: TrackId) {
         if (entryScreen.isOpen()) playback.toggleFromStart(trackId); else playback.toggle(trackId);
@@ -902,13 +811,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         shownTracks() {
             const shown = new Map<string, boolean>();
             selection.paths.forEach(function (filePath: string) {
-                const record = trackRecordForPath(filePath);
+                const record = tracks.ofFile(filePath);
                 shown.set(filePath, !!record && record.runtime.hidden);
             });
             return shown;
         },
-        setShown: (filePath, shown) => setFilesShown([filePath], shown),
-        setShownMany: (filePaths, shown) => setFilesShown(filePaths, shown),
+        setShown: (filePath, shown) => trackActions.setShown([filePath], shown),
+        setShownMany: (filePaths, shown) => trackActions.setShown(filePaths, shown),
         play(filePath) {
             // In the tile view a row's ▶ (and Space) plays its tile, without making the recording a track.
             if (tilePanel && arrangements.now() === 'tiles') {
@@ -920,7 +829,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             }
             // Played by its picture, and made a track since: its ■ stops that sound, and starts none.
             if (tilePanel?.playing() === filePath) { tilePanel.stopSound(); return; }
-            const record = trackRecordForPath(filePath);
+            const record = tracks.ofFile(filePath);
             if (record && !record.runtime.hidden) { playListed(record.id); return; }
             // No track of its own (or hidden): it is only listened to. What is drawn and compared stays as it is (R1).
             const row = entryScreen.tileRows().tiles.find(tile => tile.filePath === filePath);
@@ -936,7 +845,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return index !== null ? trackColor(index) : undefined;
         },
         setHidden(filePath, hidden) {
-            const record = trackRecordForPath(filePath);
+            const record = tracks.ofFile(filePath);
             if (!record) return;
             record.runtime.hidden = hidden;
             if (hidden && (record.id === playback.trackId || record.id === playback.waitingTrackId)) playback.stop(record.id);
@@ -956,7 +865,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         compareChanged() { scheduleRender(); },
         openFiles(filePaths, comparison) {
             // The slotted files are compared in the track view, beside the tracks already shown, as a step of the Recipe.
-            selectTracks(filePaths);
+            trackActions.select(filePaths);
             stageEntrance = 'table';
             stageMode?.open(comparison.stage);
             setContentType('stage');
@@ -996,10 +905,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             soundStarts: () => { const trackId = sounds.sounding(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
             touchPlays: () => layout.touchPlays,
             frame: {
-                region(filePath) { const at = tileOffset(filePath), region = comparison.region(); return region && { start: region.start - at, end: region.end - at }; },
+                region(filePath) { const at = tracks.offsetOf(filePath), region = comparison.region(); return region && { start: region.start - at, end: region.end - at }; },
                 band: () => listenBand.now(),
                 place(filePath, region, band) {
-                    const at = tileOffset(filePath);
+                    const at = tracks.offsetOf(filePath);
                     if (region) comparison.setRegion({ start: region.start + at, end: region.end + at });
                     if (band) listenBand.pick(band);
                     scheduleRender();
@@ -1019,7 +928,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
 
     const arrangements = createArrangements({
-        strings: STR, comparison, tracks: trackStore, isTrack: filePath => !!trackRecordForPath(filePath), entry: entryScreen, trend: trendPanel, tiles: tilePanel,
+        strings: STR, comparison, tracks: trackStore, isTrack: filePath => tracks.isTrack(filePath), entry: entryScreen, trend: trendPanel, tiles: tilePanel,
         comparing: () => contentType === 'stage',
         openComparison: () => handleToolbarAction('content-stage'),
         showTracks: () => setContentType('waveform'),
@@ -1029,22 +938,22 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
-        document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: trackRecordForPath,
+        document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
         entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, eventHeard: regionInView.event,
         chosen: chosenRecording.file,
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
-        showTrack: filePath => setFilesShown([filePath], true),
+        showTrack: filePath => trackActions.setShown([filePath], true),
         loop: () => viewState.loop,
         endLoop: () => regionInView.setLoop(null),
         toggleFollow: toggleFollowCursor,
-        topFrequency, redraw: scheduleRender,
+        topFrequency: tracks.topFrequency, redraw: scheduleRender,
     });
     bottom.controls = createBottomControls({
         document, strings: STR, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
         keys: keyRouterFor(window), before: document.getElementById('app-footer'), state: bottomBar.state, act: bottomBar.act,
     });
     arrange.travel = createArrangeTravel({
-        document, window, keys: keyRouterFor(window), rows: arrangements.rows, chosen: chosenRecording.file, compared: chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
+        document, window, keys: keyRouterFor(window), rows: arrangements.rows, chosen: chosenRecording.file, compared: chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => tracks.offsets().get(file) ?? 0,
         nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangements.refused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
         current: arrangements.now, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },
@@ -1060,7 +969,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             document, window, figures, words: { ...STR, range: rangePopoverStrings(STR) },
             rows: () => (entryScreen.isListed() && entryScreen.loaded() && entryScreen.picturesWanted() ? withinUnasked(entryScreen.tileRows().tiles) : []),
             has: key => travel.has(key), value: row => panel.pictureOf(row), ask: row => panel.askPicture(row), give: (key, canvas) => travel.give(key, canvas),
-            busy: () => { const reading = selection.readProgress(trackReady); return !!reading && reading.read < reading.total; },
+            busy: () => { const reading = selection.readProgress(tracks.isTrack); return !!reading && reading.read < reading.total; },
         });
     }
     arrange.switcher = createArrangeSwitch({
@@ -1078,7 +987,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         entryScreen.open(allSelectableFilePaths, state.rootPath, false, state.folderCsv);
     }
     const compared = createComparedTracks({
-        tracks: trackStore, comparison, entry: entryScreen, color: trackColor, offsets: trackOffsets, peakTrack,
+        tracks: trackStore, comparison, entry: entryScreen, color: trackColor, offsets: tracks.offsets, peakTrack: tracks.peakTrack,
         askPeak: (of, most) => regionPeaks.peak(of, most),
     });
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
@@ -1087,8 +996,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document,
         window,
         comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
-        lengthOf: filePath => { const own = trackRecordForPath(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
-        offsets: trackOffsets,
+        lengthOf: filePath => { const own = tracks.ofFile(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
+        offsets: tracks.offsets,
         stackKept: { on: () => layout.stackSpectrograms, set: on => layout.setStackSpectrograms(on) },
         ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
         strings: STR,
@@ -1125,7 +1034,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         recipeChanged: recipe => steps.edit(recipe),
         tracks: compared.lines,
         // A file chosen is read once its track is in (or failed): the host answers each analysis with it.
-        tracksRead: () => selection.readProgress(trackReady),
+        tracksRead: () => selection.readProgress(tracks.isTrack),
         sampleRate: compared.rate,
         fastestRate: compared.fastest,
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
@@ -1147,14 +1056,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const line = stageMode?.snapshot().comparing;
             const path = line ? fileOfKey(line) : null;
             setContentType('waveform');
-            const record = path ? trackRecordForPath(path) : null;
+            const record = path ? tracks.ofFile(path) : null;
             if (record) requestAnimationFrame(function () { document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' }); });
         },
         regionReached: regionInView.reached,
         play(line, event, fromStart = false) {
             // A line plays its file (every channel of it).
             const path = fileOfKey(line);
-            const record = trackRecordForPath(path);
+            const record = tracks.ofFile(path);
             if (!record || record.runtime.hidden) return;
             // Playback keeps to the region (the whole file without one), as in Tracks: the app has the one. A trigger's event is
             // heard over its own stretch, which is no region: the region is as it was, and what plays next keeps to it.
@@ -1163,7 +1072,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (!stops && (event || heard)) {
                 if (sounding) playback.stop(record.id, { keepCursor: true });
                 regionInView.show();
-                const at = trackOffsets().get(path) ?? 0, i = trackIndexForId(record.id);
+                const at = tracks.offsets().get(path) ?? 0, i = tracks.indexOf(record.id);
                 const start = event ? sounds.globalNorm(i, event.start - at) : null, end = event ? sounds.globalNorm(i, event.end - at) : null;
                 if (event && start !== null && end !== null && end > start) regionInView.hear({ path, start: event.start, end: event.end }, { start, end });
             }
@@ -1311,26 +1220,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         rowsScreen.marks();
     }
-    /** A track as a peak's read names it: its file, and the version and calibration it was analysed under. */
-    function peakTrack(trackIndex: number): PeakTrack | null {
-        const result = state.results[trackIndex];
-        // A file changed since it was analysed is read no more (its answer would be of another version).
-        return result && !trackRecordAtIndex(trackIndex)?.sourceChanged ? { filePath: result.filePath, sourceVersion: result.sourceVersion, calibrationSignature: result.calibrationSignature } : null;
-    }
     function updateVisibility() {
         regionInView.keepTimes(false);
         rowsBox.syncNames();
         rowsBox.syncShown();
-    }
-    /** The time offsets set on the tracks (s), by file, none of 0: where the comparison draws, pairs and plays them. */
-    function trackOffsets(): ReadonlyMap<string, number> {
-        const moved = new Map<string, number>();
-        for (const id of trackStore.activeIds()) {
-            const { result, runtime } = trackStore.require(id);
-            // (+10 ms and −10 ms again may leave less than any sample: that is 0.)
-            if (Math.abs(runtime.offsetSeconds) > 1e-9 && !result.error && !moved.has(result.filePath)) moved.set(result.filePath, runtime.offsetSeconds);
-        }
-        return moved;
     }
     // ── Events ──
     function attachEvents() {
@@ -1375,9 +1268,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             window,
         );
         attachTrackRowEvents({
-            document, strings: STR, rows: tracksWrapper, tracks: trackStore, playback, trackOf: trackIdFromElement, indexOf: trackIndexFromElement,
-            offsetSeconds: index => trackRuntimeAt(index).offsetSeconds,
-            setOffset: setTrackOffset, moveTrack: adjustOffset, stepTrack, reorder: reorderTracks, removeTrack,
+            document, strings: STR, rows: tracksWrapper, tracks: trackStore, playback, trackOf: tracks.fromElement, indexOf: tracks.indexFromElement,
+            offsetSeconds: index => tracks.runtimeAt(index).offsetSeconds,
+            setOffset: trackActions.setOffset, moveTrack: trackActions.moveBy, stepTrack: trackActions.step, reorder: trackActions.reorder, removeTrack: trackActions.remove,
             choose: filePath => chosenRecording.choose(filePath, 'tracks'),
             clearBand: () => listenBand.set(null),
             clearLoop: () => { regionInView.setLoop(null); scheduleRender(); },
@@ -1445,7 +1338,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         attachFocusHint(tracksWrapper, '.track-row-figure canvas', hintFooter, STR.cursorHelpKeys);
         attachFocusHint(tracksWrapper, '.stage-delta-listen:not([aria-disabled="true"])', hintFooter, STR.hintStageDeltaListen);
         holdForPage(attachTrackKeys(keyRouterFor(window), {
-            document, playback, act: handleToolbarAction, sounding: sounds.sounding, trackAtHand: () => bottomBar.trackAtHand(), trackOf: trackIdFromElement,
+            document, playback, act: handleToolbarAction, sounding: sounds.sounding, trackAtHand: () => bottomBar.trackAtHand(), trackOf: tracks.fromElement,
             spanSeconds: () => trackStore.globalSpan().spanSec, zoom: waveformView,
             moveCursorBy: norm => moveCursor(viewState.cursor + norm),
             askAtCursor: () => cursorAnswers.schedule('immediate'),
@@ -1455,9 +1348,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // The cursor spectrum's gestures, marks and readout are its Figure's (screens/tracksFigure.ts).
             pairPanel.attach();
         })();
-    }
-    function postSelectedFiles(clearAll = false) {
-        messaging.post({ type: 'analyze-selected-files', ...selection.nextRequest(runtimeSessionId, clearAll) });
     }
     /** The cursor spectrum's state before the steps view folded it (it belongs to the waveform view): restored on leaving. */
     let spectrumBeforeStage: boolean | null = null;
@@ -1637,46 +1527,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         emitSpectrumZoom();
         spectrumPanel.writeCursorTime();
     }
-    function removeTrack(trackId: TrackId) {
-        const record = trackStore.get(trackId);
-        if (!record?.active) {
-            return;
-        }
-        const idx = record.protocolIndex;
-        sounds.release(trackId, idx);
-        const row = document.getElementById('track-row-' + idx);
-        if (row) {
-            row.remove();
-        }
-        releaseTrackDetail(idx);
-        // A track taken off frees what the host holds for it, which may be why another row failed: those are asked again now.
-        rowFailures.clear();
-        trackRuntimeAt(idx).hidden = true;
-        const pos = trackStore.displayOrder.indexOf(trackId);
-        const n = pos !== -1 ? pos + 1 : idx + 1;
-        trackStore.remove(trackId);
-        messaging.releaseSource(record.result.filePath);
-        // Off the track view is off the entry table's tracks and slots too.
-        selection.remove(record.result.filePath);
-        sources.countListed();
-        entryScreen.trackRemoved(record.result.filePath);
-        announce((STR.announceTrackRemoved || 'Track {n} removed').replace('{n}', String(n)));
-        updateVisibility();
-        scheduleRender();
-        cursorAnswers.schedule('immediate');
-    }
-    function adjustOffset(idx: number, deltaSeconds: number) {
-        setTrackOffset(idx, trackRuntimeAt(idx).offsetSeconds + deltaSeconds);
-    }
-    /** A track's offset changed: spectra asked for at the old offset are stale, and every view of the offset follows. */
-    function setTrackOffset(idx: number, seconds: number, refreshSpectrum = true): void {
-        trackRuntimeAt(idx).offsetSeconds = seconds;
-        regionInView.keepTimes(true);
-        cursorAnswers.invalidate();
-        rowsBox.syncOffsets();
-        scheduleRender();
-        if (refreshSpectrum) cursorAnswers.schedule('immediate');
-    }
     const spectrogram = createSpectrogramControls({
         document, strings: STR, store: spectrogramSettings, announce,
         post: message => messaging.post(message),
@@ -1690,22 +1540,22 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document,
         press(action) { if (!sources.act(action)) handleToolbarAction(action); },
         known: id => trackStore.protocolIndexForId(id) !== null,
-        trackAt: trackIdAtIndex,
-        indexOf: trackIndexForId,
-        moveTrack: adjustOffset,
-        setTrackOffset, removeTrack,
+        trackAt: tracks.idAt,
+        indexOf: tracks.indexOf,
+        moveTrack: trackActions.moveBy,
+        setTrackOffset: trackActions.setOffset, removeTrack: trackActions.remove,
         setCursor(norm) { moveCursor(norm); cursorAnswers.schedule('immediate'); },
         setLoop: regionInView.setLoop,
-        setFilesShown,
-        showAllFiles: () => selectTracks(allSelectableFilePaths, true),
-        hideAllFiles() { selection.clear(); sources.countListed(); postSelectedFiles(true); },
+        setFilesShown: trackActions.setShown,
+        showAllFiles: () => trackActions.select(allSelectableFilePaths, true),
+        hideAllFiles: trackActions.hideAll,
         setHeight, heightResize,
         settings: spectrogram.popover,
         setSpectrogramDisplay: spectrogram.setDisplay,
         exportFigure: kind => stageMode?.exportFigure(kind),
     });
     const testSnapshots = createTestSnapshots({
-        document, trackStore, firstTrack: () => trackIdAtIndex(0), waveformView, spectrumPanel, rowsScreen, spectrogramSettings, layout,
+        document, trackStore, firstTrack: () => tracks.idAt(0), waveformView, spectrumPanel, rowsScreen, spectrogramSettings, layout,
         cursor: () => viewState.cursor,
         contentType: () => contentType,
         audioContext: sounds.contextState,
@@ -1721,10 +1571,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const sampleOpening = createSampleOpening({
         // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
         // tracks view: the comparison's view hides the cursor spectrum.
-        showFiles: filePaths => { if (contentType === 'stage') setContentType('waveform'); selectTracks(filePaths, true); entryScreen.tracksChanged(); },
+        showFiles: filePaths => { if (contentType === 'stage') setContentType('waveform'); trackActions.select(filePaths, true); entryScreen.tracksChanged(); },
         oldTracksShown: () => trackStore.activeIds().some(id => !selection.has(trackStore.require(id).result.filePath)),
         track: filePath => {
-            const record = trackRecordForPath(filePath);
+            const record = tracks.ofFile(filePath);
             if (!record) return undefined;
             return record.result.error ? 'failed' : { id: record.id, channels: record.result.channelCount };
         },
@@ -1826,32 +1676,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         scheduleRender();
         cursorAnswers.schedule('immediate');
         testBridge.publishAfterFrame();
-    }
-    // ── Track drag reorder ──
-    /** One place up or down among the tracks shown; its menu stays open, so the button is there for the next step. */
-    function stepTrack(trackId: TrackId, by: -1 | 1) {
-        const shown = trackStore.displayOrder.filter(id => !trackStore.require(id).runtime.hidden);
-        const next = shown[shown.indexOf(trackId) + by];
-        const pressed = document.activeElement as HTMLElement | null;
-        if (next === undefined) { sayHere(by < 0 ? STR.trackFirst : STR.trackLast); return; }
-        reorderTracks(trackId, next);
-        pressed?.focus?.({ preventScroll: true });
-    }
-    function reorderTracks(fromTrackId: TrackId, toTrackId: TrackId) {
-        if (!trackStore.reorder(fromTrackId, toTrackId)) {
-            return;
-        }
-        const wrap = document.getElementById('stacked-wrap');
-        if (wrap) {
-            trackStore.displayOrder.forEach(function (trackId) {
-                const row = document.getElementById('track-row-' + trackIndexForId(trackId));
-                if (row) {
-                    wrap.appendChild(row);
-                }
-            });
-        }
-        scheduleRender();
-        cursorAnswers.schedule('immediate');
     }
     ensureCalibrationStyles(document);
 }

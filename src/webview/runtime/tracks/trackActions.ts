@@ -1,0 +1,125 @@
+/**
+ * What is done to the tracks: files shown as tracks or taken off, a track's place among the others, its time offset.
+ * Each keeps the choice of files, the rows, the sound and what is asked of the backend in step.
+ */
+import type { UiStrings } from '../../../shared/i18n/strings';
+import type { SelectionSync } from '../common/selectionSync';
+import type { TrackId } from '../common/types';
+import type { createTrackLookup } from './trackLookup';
+import type { TrackRecord, TrackStore } from './trackStore';
+
+export interface TrackActionsDeps {
+    document: Document;
+    strings: Pick<UiStrings, 'announceTrackRemoved' | 'trackFirst' | 'trackLast'>;
+    store: TrackStore;
+    tracks: Pick<ReturnType<typeof createTrackLookup>, 'ofFile' | 'indexOf' | 'runtimeAt'>;
+    selection: Pick<SelectionSync, 'has' | 'add' | 'remove' | 'clear'>;
+    /** The host is asked for the files chosen now (`none`: they were all taken off). */
+    ask(none?: boolean): void;
+    /** How many of the files listed are chosen is shown again. */
+    count(): void;
+    /** A track goes: its sound, what is kept and asked of it, and what the host holds for its file. */
+    leaving(record: TrackRecord): void;
+    /** Gone, for the folder's table: its tracks and roles; and for the table's marks, after any change. */
+    gone(filePath: string): void;
+    changed(): void;
+    /** An offset changed (`invalidate` what was asked at the old one, show the new). */
+    offsetChanged(): void;
+    /** The rows' names and which are hidden. */
+    syncShown(): void;
+    redraw(): void;
+    askAtCursor(): void;
+    announce(text: string): void;
+    /** Said beside the control pressed. */
+    say(text: string): void;
+}
+
+export function createTrackActions(deps: TrackActionsDeps) {
+    const { document, strings, store, tracks, selection } = deps;
+    /** Tracks are analysed (waveform, spectrogram) for the files compared from the entry table, or the old screen's. */
+    function select(filePaths: readonly string[], replace = false): void {
+        if (replace) selection.clear();
+        const wanted = filePaths.filter(filePath => replace || !selection.has(filePath));
+        if (!wanted.length && !replace) return;
+        for (const filePath of wanted) {
+            store.allowExplicitSelection(filePath);
+            selection.add(filePath);
+        }
+        deps.count();
+        deps.ask();
+    }
+    function reorder(from: TrackId, to: TrackId): void {
+        if (!store.reorder(from, to)) return;
+        const wrap = document.getElementById('stacked-wrap');
+        for (const id of store.displayOrder) {
+            const row = document.getElementById('track-row-' + tracks.indexOf(id));
+            if (row) wrap?.appendChild(row);
+        }
+        deps.redraw();
+        deps.askAtCursor();
+    }
+    /** A track's offset changed: spectra asked for at the old offset are stale, and every view of the offset follows. */
+    function setOffset(index: number, seconds: number, ask = true): void {
+        tracks.runtimeAt(index).offsetSeconds = seconds;
+        deps.offsetChanged();
+        deps.redraw();
+        if (ask) deps.askAtCursor();
+    }
+    return {
+        select, reorder, setOffset,
+        /** Shows files as tracks (each analysed if it is not yet), or takes them off the track view: one request for all of them. */
+        setShown(this: void, filePaths: readonly string[], shown: boolean): void {
+            if (shown) {
+                // A hidden track asked for again is shown again.
+                const hidden = filePaths.map(tracks.ofFile).filter(record => !!record?.runtime.hidden);
+                for (const record of hidden) if (record) record.runtime.hidden = false;
+                if (hidden.length) {
+                    deps.syncShown();
+                    deps.redraw();
+                }
+                select(filePaths);
+            } else {
+                const leaving = filePaths.filter(filePath => selection.has(filePath));
+                for (const filePath of leaving) selection.remove(filePath);
+                if (leaving.length) {
+                    deps.count();
+                    deps.ask();
+                }
+            }
+            deps.changed();
+        },
+        hideAll(this: void): void {
+            selection.clear();
+            deps.count();
+            deps.ask(true);
+        },
+        moveBy: (index: number, seconds: number): void => setOffset(index, tracks.runtimeAt(index).offsetSeconds + seconds),
+        remove(this: void, id: TrackId): void {
+            const record = store.get(id);
+            if (!record?.active) return;
+            const { result, protocolIndex } = record;
+            document.getElementById('track-row-' + protocolIndex)?.remove();
+            deps.leaving(record);
+            record.runtime.hidden = true;
+            const place = store.displayOrder.indexOf(id);
+            store.remove(id);
+            // Off the track view is off the entry table's tracks and slots too.
+            selection.remove(result.filePath);
+            deps.count();
+            deps.gone(result.filePath);
+            deps.announce((strings.announceTrackRemoved || 'Track {n} removed').replace('{n}', String((place !== -1 ? place : protocolIndex) + 1)));
+            deps.syncShown();
+            deps.redraw();
+            deps.askAtCursor();
+        },
+        /** One place up or down among the tracks shown; its menu stays open, so the button is there for the next step. */
+        step(this: void, id: TrackId, by: -1 | 1): void {
+            const shown = store.displayOrder.filter(other => !store.require(other).runtime.hidden);
+            const next = shown[shown.indexOf(id) + by];
+            const pressed = document.activeElement as HTMLElement | null;
+            if (next === undefined) { deps.say(by < 0 ? strings.trackFirst : strings.trackLast); return; }
+            reorder(id, next);
+            pressed?.focus?.({ preventScroll: true });
+        },
+    };
+}
