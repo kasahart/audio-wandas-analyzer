@@ -7,10 +7,10 @@ import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHe
 import { setCondition } from './viewSwitch';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
-import type { TravelState } from '../../webview/runtime/arrangeTravel';
+import type { TravelState } from '../../webview/runtime/arrange/arrangeTravel';
 
 /**
- * The way between the arrangements (runtime/arrangeTravel.ts) with real pointer drags on the switch at the top and the REAL
+ * The way between the arrangements (runtime/arrange/arrangeTravel.ts) with real pointer drags on the switch at the top and the REAL
  * backend's pictures: the recordings go with the hand, stand half-way when it stands, settle on the stop it is let go
  * at, and give way to that arrangement's own figures only once those are drawn.
  */
@@ -18,7 +18,7 @@ const STR = getStrings('en');
 const RATE = 8000;
 const COUNT = 12;
 const RULE = 'Rule: dragging the switch\'s plate moves every recording between its places in the two arrangements, in every frame; let go it settles on the nearest stop, and only that one is opened (docs/display-rules.md R10).';
-const FIX = 'Fix: src/webview/runtime/arrangeTravel.ts';
+const FIX = 'Fix: src/webview/runtime/arrange/arrangeTravel.ts';
 let folder = '';
 let backend: RealBackend | undefined;
 let backendError = '';

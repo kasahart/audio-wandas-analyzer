@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxBetween, columnWidth, comparedPair, ease, placeAt, placesOf, sheetPosition, stopWeight, timeInName, travelTime, type Box, type Geometry, type Place, type SheetRow } from '../webview/runtime/arrangeLayout';
+import { boxBetween, columnWidth, comparedPair, ease, placeAt, placesOf, sheetPosition, stopWeight, timeInName, travelTime, type Box, type Geometry, type Place, type SheetRow } from '../webview/runtime/arrange/arrangeLayout';
 import { JSDOM } from 'jsdom';
-import { roundEnds, trackCanvas } from '../webview/runtime/arrangeGeometry';
-import { ARRANGE_STOPS, nearestUsable, placeAlong, positionAt } from '../webview/runtime/arrangeSwitch';
+import { roundEnds, trackCanvas } from '../webview/runtime/arrange/arrangeGeometry';
+import { ARRANGE_STOPS, nearestUsable, placeAlong, positionAt } from '../webview/runtime/arrange/arrangeSwitch';
 import { TILE, TILE_SIZES, tileLayout, tilePlace } from '../webview/runtime/common/tileLayout';
 
-const FIX = 'Fix: src/webview/runtime/arrangeLayout.ts';
+const FIX = 'Fix: src/webview/runtime/arrange/arrangeLayout.ts';
 const RULE = 'Rule: between two stops of the switch a recording lies between its places in the two arrangements (docs/display-rules.md R10).';
 const row = (file: string, over: Partial<SheetRow> = {}): SheetRow => ({ file, key: file, channel: 0, name: file, value: '', number: null, group: '', line: null, tile: null, at: null, slot: -1, track: null, ...over });
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, width, height });
@@ -140,7 +140,7 @@ test('a stop pressed is travelled to at the motion\'s pace: longer the farther, 
 });
 
 test('the switch is even between any two stops, however wide their names; the plate let go goes to the nearest stop that can be gone to', () => {
-    const centres = [100, 200, 260, 400, 500, 640], fix = 'Fix: src/webview/runtime/arrangeSwitch.ts positionAt, placeAlong';
+    const centres = [100, 200, 260, 400, 500, 640], fix = 'Fix: src/webview/runtime/arrange/arrangeSwitch.ts positionAt, placeAlong';
     assert.deepEqual([0, 100, 150, 230, 640, 900].map(x => positionAt(x, centres)), [0, 0, 0.5, 1.5, 5, 5], fix);
     for (let at = 0; at <= 5; at += 0.125) assert.ok(Math.abs(positionAt(placeAlong(at, centres), centres) - at) < 1e-9, fix);
     assert.equal(nearestUsable(1.2, () => true), 'distribution');

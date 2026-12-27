@@ -7,12 +7,12 @@ import { getStrings } from '../../shared/i18n/strings';
 import { showView } from './viewSwitch';
 
 /**
- * The switch at the top (runtime/arrangeSwitch.ts): the arrangements of the same recordings as a row of named segments. It
+ * The switch at the top (runtime/arrange/arrangeSwitch.ts): the arrangements of the same recordings as a row of named segments. It
  * moves the screens' own states and keeps none, so what the screens hold (slots, the picked row, zoom, cursor, loop)
  * is as it was after any round trip, and no recording is read again.
  */
 const RULE = 'Rule: the switch at the top shows the arrangement on screen and goes to another without reading anything again.';
-const FIX = 'Fix: src/webview/runtime/arrangeSwitch.ts and its wiring in comparisonRuntime.ts (arrangement, arrangeTo)';
+const FIX = 'Fix: src/webview/runtime/arrange/arrangeSwitch.ts and its wiring in comparisonRuntime.ts (arrangement, arrangeTo)';
 
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });

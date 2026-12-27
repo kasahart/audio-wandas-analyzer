@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { ARRANGE_STOPS, arrangeStopName, createArrangeSwitch, neighbourStop, type ArrangeStop } from '../webview/runtime/arrangeSwitch';
+import { ARRANGE_STOPS, arrangeStopName, createArrangeSwitch, neighbourStop, type ArrangeStop } from '../webview/runtime/arrange/arrangeSwitch';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 
 const STR = getStrings('en');
-const FIX = 'Fix: src/webview/runtime/arrangeSwitch.ts';
+const FIX = 'Fix: src/webview/runtime/arrange/arrangeSwitch.ts';
 
 function page(start: ArrangeStop, refusals: Partial<Record<ArrangeStop, string>> = {}) {
     const dom = new JSDOM('<!doctype html><body><div id="app"><div id="selection-toolbar"><button id="add"></button></div><input id="field"></div><footer id="app-footer"></footer></body>');

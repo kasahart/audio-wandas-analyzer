@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 export type AppView = 'trend' | 'distribution' | 'table' | 'tiles' | 'tracks' | 'compare';
 
 /**
- * The one control each arrangement is gone to with: its stop on the switch at the top (runtime/arrangeSwitch.ts). Every UI
+ * The one control each arrangement is gone to with: its stop on the switch at the top (runtime/arrange/arrangeSwitch.ts). Every UI
  * test and browser script goes between arrangements through this file, so a control renamed or moved is changed here alone.
  */
 export const VIEW_SWITCH: Readonly<Record<AppView, string>> = {
@@ -54,7 +54,7 @@ export async function setCondition(page: Page, action: 'entry-value' | 'entry-so
 
 /**
  * Goes to an arrangement by its stop on the switch, as a user does, and waits until it is there: the one left fades for
- * a tenth of a second before the one gone to is opened (runtime/arrangeTravel.ts).
+ * a tenth of a second before the one gone to is opened (runtime/arrange/arrangeTravel.ts).
  */
 export async function showView(page: Page, view: AppView): Promise<void> {
     await viewSwitch(page, view).click();

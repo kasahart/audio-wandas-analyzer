@@ -145,7 +145,7 @@ const CANVAS_DRAWING_FILES = [
     'src/webview/runtime/timeRuler.ts',
     // The way from one arrangement to the next: copies of the pictures already on the page, moving between the places
     // they stand at. It draws no value, axis or readout, and is gone once the arrangement stands.
-    'src/webview/runtime/arrangeTravel.ts',
+    'src/webview/runtime/arrange/arrangeTravel.ts',
     // The Figure: the one painter of the new path (figure-design.md 第 2 節 C).
     'src/webview/figure/figure.ts',
     // The Figure's image lane: its cells and colour bar, called by figure.ts only.

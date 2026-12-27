@@ -2,8 +2,8 @@ import { escapeHtml, serializeForScript } from '../../shared/utils/webviewEscapi
 import { getStrings, pickLocale } from '../../shared/i18n/strings';
 import type { ComparisonState } from '../runtime/types';
 import { createNonce } from './nonce';
-import { TRAVEL_LAYER_CLASS } from '../runtime/arrangeSwitch';
-import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrangeGeometry';
+import { TRAVEL_LAYER_CLASS } from '../runtime/arrange/arrangeSwitch';
+import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrange/arrangeGeometry';
 import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/bottomControls';
 import { LINE_GAP_PX, LINE_PX } from '../runtime/entryConditions';
 import { THUMB, THUMB_COLUMN_PX } from '../runtime/common/rowThumbs';
