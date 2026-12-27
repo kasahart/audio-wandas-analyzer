@@ -42,6 +42,8 @@ test('a sharpness runs and is written with wandas\' trim of its start, which has
     for (const said of [`始めの ${SETTLING_S} 秒`, `first ${SETTLING_S} s`]) assert.ok(readme.includes(said), RULE);
     assert.ok(!batch(entry).at(-1)!.text.includes('trim'), 'a Recipe without a sharpness says nothing of it');
     assert.equal(withSettledStart(entry), entry);
+    const loudness = withStep(withoutSteps(entry, ['node-2']), 'node-1', catalogOperation('wandas.audio.loudness_zwtv')!).recipe;
+    assert.equal(withSettledStart(loudness), loudness, 'Rule: a loudness over time keeps its start, which only rises from 0 (see docs/display-rules.md R1). Fix: src/shared/recipe/settledStart.ts');
 });
 
 test('a Recipe written with its start trimmed opens as the one step, so written again it is the same file (R1)', () => {

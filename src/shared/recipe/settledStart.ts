@@ -9,6 +9,7 @@ import { bypassedSteps, decodeParam, encodeNumber, plainFloats, recipeChain, rec
 
 /** How much of the start of a sharpness series is left out (s). */
 export const SETTLING_S = 0.3;
+/** Not the loudness itself: it only rises from 0, never above the sound's own, so it decides no largest Δ (docs/display-rules.md R1). */
 const SETTLES = 'wandas.audio.sharpness_din';
 const TRIM = 'wandas.audio.trim';
 /** What the calculation is named by in a Recipe with its start trimmed: the trim has the step's own id, so the step's result is the trimmed one (scan_service.py SETTLING_MARK). */
