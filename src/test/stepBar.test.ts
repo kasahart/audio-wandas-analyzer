@@ -219,7 +219,16 @@ test('a step\'s … holds what is done to it: skip and back, earlier and later (
     assert.equal(tool('step-later').disabled, true);
     tool('step-earlier').click();
     assert.deepEqual(order(), [filter, spectrum]);
-    assert.deepEqual(recipeSteps(changes.at(-1)!).map(step => step.id), recipeSteps(entry).map(step => step.id), 'back where it was, on its side of the region');
+    const back = 'Rule: a step moved and moved back leaves the region without a chip where it stood. Fix: shift() in src/webview/runtime/stepBar.ts';
+    assert.deepEqual(recipeSteps(changes.at(-1)!).map(step => step.id), recipeSteps(entry).map(step => step.id), back);
+    // The other order: the step after the region goes earlier, then later again.
+    gear(spectrum);
+    tool('step-earlier').click();
+    assert.deepEqual(order(), [spectrum, filter]);
+    assert.deepEqual(recipeSteps(changes.at(-1)!)[1].id, recipeSteps(entry)[1].id, back);
+    tool('step-later').click();
+    assert.deepEqual(recipeSteps(changes.at(-1)!).map(step => step.id), recipeSteps(entry).map(step => step.id), back);
+    gear(filter);
     assert.equal(tool('step-bypass').textContent, strings.stepBypassStart);
     tool('step-bypass').click();
     assert.equal(bar.element.querySelector(`[data-step-id="${filter}"]`)?.classList.contains('is-bypassed'), true);

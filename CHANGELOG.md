@@ -66,6 +66,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - The frame reads as one range: one box, with everything outside it dimmed, where a blue column over the whole height was drawn as well. Among the tiles the recording that sounds has an outline, and a line goes along with the sound (#1100).
 - Two recordings with a time offset between them (transfer function, coherence, cross-correlation): moving the region no longer shifts one against the other by a sample now and then. Values can differ from 0.2.0 by about 0.001 dB, a lag by one sample.
 - **▶ sounds what is marked.** A recording picked and then hidden by a filter is not played or given a role unseen; Trend's list lights the recording picked in the table or the tiles; ▶ on a recording with no sound in the frame's time says so, where it played its beginning (#1097).
+- Compare: a step moved earlier and later again leaves the place where a region is cut (#1098).
 - Two recordings of different sampling rates (transfer function, cross spectrum): the phase no longer depends on where the region starts. In 0.2.0 it could be off by up to half a sample of the lower rate: 67° at 3 kHz between 48 kHz and 8 kHz.
 - Table: file names are read whole at any width; the row's hidden buttons took their room.
 - Compare: the PNG says what it is of: the steps up to the one shown and the region. A recipe opened from a file is named after the file.
