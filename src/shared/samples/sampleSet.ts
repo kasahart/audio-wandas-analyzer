@@ -323,6 +323,13 @@ export const SAMPLE_SETS: readonly SampleSet[] = [
     { id: 'monitor', browser: false, firstTracks: [], files: () => [calibrator(), ...monitor()] },
 ];
 
+/** Which sets a page offers: the browser version's, or VS Code's (every one). */
+export type SamplesOffered = 'browser' | 'all';
+
+export function sampleSetsFor(offered: SamplesOffered): readonly SampleSet[] {
+    return offered === 'all' ? SAMPLE_SETS : SAMPLE_SETS.filter(set => set.browser);
+}
+
 /** The set named `id`. */
 export function sampleSet(id: SampleSetId): SampleSet {
     const found = SAMPLE_SETS.find(set => set.id === id);

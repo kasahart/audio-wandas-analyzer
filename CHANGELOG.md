@@ -29,6 +29,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Recordings of the **same file name** in different folders are written with their folder (line-A / fan-01.wav) everywhere: table, legend, tiles, tracks, readouts, PNG and report.
 - **A region and a band by typing**: **Details** at the bottom takes 0.50–1.50 s and 2500–4500 Hz as numbers, and takes either off. A track's row also moves up or down, and the list has three widths, by a press instead of a drag.
 - **Waiting and nothing to show are said**: when conditions change, Compare keeps the picture of the conditions before and says so until the new one is there. Conditions that leave no recording say so, with the button that takes them off, and an empty page has a button to add recordings. The word that Python is starting is in the bottom line and covers nothing.
+- VS Code: the **samples are easier to find**: on **Get started with WaveGaze**, the page VS Code opens after an install, and under **Samples** in the row at the top of the comparison page, as in the browser version (#1093).
 - The **browser version is light where your system is**, and follows it while open.
 - Every button and field has an edge that is plain to see, and the main button of a screen is green.
 - Trend, **Difference from usual**: press a recording in the list of the farthest to mark it on every plot and see its difference band by band (#954).

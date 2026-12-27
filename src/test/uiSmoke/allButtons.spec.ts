@@ -346,8 +346,16 @@ test('clicking every selection-toolbar button produces the expected GUI-side rea
     await expect(toolbar.locator('[data-action="select-python-environment"]')).toBeHidden();
     await domClick(page, '#selection-toolbar [data-action="select-python-environment"]');
 
+    // The samples stand beside them (#1093): the menu names the set, and the host asks where to write it.
+    const samples = toolbar.locator('#sample-sets-menu');
+    await samples.locator('summary').click();
+    await expect(samples.locator('[data-action="open-samples"]')).toHaveCount(5);
+    await samples.locator('[data-sample-set="monitor"]').click();
+    await expect(samples.locator('.sample-sets-pop')).toBeHidden();
+
     const messages = await getPostedMessages(page);
     expect(messages).toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: 'open-samples', set: 'monitor' }),
         expect.objectContaining({ type: 'select-target', targetKind: 'file' }),
         expect.objectContaining({ type: 'select-target', targetKind: 'directory' }),
         expect.objectContaining({ type: 'select-python-environment' }),

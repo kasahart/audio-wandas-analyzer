@@ -26,6 +26,7 @@ import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore 
 import type { ExportFlows } from './exportFlows';
 import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
+import { openSamples } from './openSamples';
 import { RecordingClaim, RecordingHost } from './recordingHost';
 import { SummaryHost } from './summaryHost';
 import { TileHost } from './tileHost';
@@ -607,6 +608,7 @@ export class PanelController implements vscode.Disposable {
             saveRecipe: (file) => this.exports.saveRecipe(file),
             saveFile: (file) => this.exports.saveFile(file),
             selectTarget: (targetKind) => this.handleSelectTarget(session, targetKind),
+            openSamples: (set) => openSamples(async (folder, options) => { if (!session.isDisposed) await this.analyzeTarget(folder, session.panel, options); }, set),
             showInformation: (message) => this.host.showInformation(message),
             showError: (message) => this.host.showError(message),
             unsupported: () => undefined,

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { getStrings } from '../shared/i18n/strings';
+import { SAMPLE_SETS } from '../shared/samples/sampleSet';
+import { sampleSetText } from '../shared/samples/sampleSetText';
 import { DESKTOP_SOURCE_DIALOG_EXTENSIONS } from '../shared/utils/audioTarget';
 
 const repoRoot = path.resolve(__dirname, '../..');
@@ -125,6 +128,22 @@ test('package.json contributes GUI entry points for analysis', () => {
     ]);
     assert.equal(manifest.contributes?.viewsWelcome?.[0]?.view, 'audioWandasAnalyzer.welcomeView');
     assert.equal(manifest.contributes?.viewsWelcome?.[0]?.contents, '%viewsWelcome.contents%');
+});
+
+test('VS Code\'s "Get started" page of the extension opens with the samples, in English and Japanese (#1093)', () => {
+    const manifest = readJson<{ contributes: { walkthroughs: Array<{ steps: Array<{ id: string; description: string; media: { markdown: string } }> }> } }>('package.json');
+    const [walkthrough] = manifest.contributes.walkthroughs;
+    assert.deepEqual(walkthrough.steps.map(step => step.id), ['samples', 'own']);
+    for (const [bundle, locale, suffix] of [['package.nls.json', 'en', '.md'], ['package.nls.ja.json', 'ja', '.nls.ja.md']] as const) {
+        assert.match(readJson<Record<string, string>>(bundle)['walkthrough.samples.description'], /\]\(command:audioWandasAnalyzer\.openSamples\)/u);
+        for (const step of walkthrough.steps) assert.ok(readText(step.media.markdown.replace(/\.md$/u, suffix)).length > 0);
+        // The page says of each set what the question that follows it says.
+        const media = readText(walkthrough.steps[0].media.markdown.replace(/\.md$/u, suffix));
+        for (const set of SAMPLE_SETS) {
+            const words = sampleSetText(set.id, getStrings(locale));
+            assert.ok(media.includes(`- **${words.tag} · ${words.title}**<br>${words.text}\n`), `Rule: a sample set has the same words everywhere. Fix: media/walkthrough/samples${suffix}: ${words.tag} · ${words.title} · ${words.text}`);
+        }
+    }
 });
 
 test('NLS bundles cover all %placeholders% used in package.json', () => {

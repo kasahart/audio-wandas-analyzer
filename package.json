@@ -130,6 +130,38 @@
                 "contents": "%viewsWelcome.contents%"
             }
         ],
+        "walkthroughs": [
+            {
+                "id": "getStarted",
+                "title": "%walkthrough.title%",
+                "description": "%walkthrough.description%",
+                "steps": [
+                    {
+                        "id": "samples",
+                        "title": "%walkthrough.samples.title%",
+                        "description": "%walkthrough.samples.description%",
+                        "media": {
+                            "markdown": "media/walkthrough/samples.md"
+                        },
+                        "completionEvents": [
+                            "onCommand:audioWandasAnalyzer.openSamples"
+                        ]
+                    },
+                    {
+                        "id": "own",
+                        "title": "%walkthrough.own.title%",
+                        "description": "%walkthrough.own.description%",
+                        "media": {
+                            "markdown": "media/walkthrough/own.md"
+                        },
+                        "completionEvents": [
+                            "onCommand:audioWandasAnalyzer.analyzeFile",
+                            "onCommand:audioWandasAnalyzer.analyzeThisTarget"
+                        ]
+                    }
+                ]
+            }
+        ],
         "configuration": {
             "title": "%configuration.title%",
             "properties": {

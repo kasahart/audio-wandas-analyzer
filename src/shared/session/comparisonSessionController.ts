@@ -15,6 +15,7 @@ import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues }
 import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../protocol/summaryMessages';
 import type { TileBuildRequestMessage, TileBuildResultMessage, TileBuildValues, TileRequestMessage, TileResultMessage } from '../protocol/tileMessages';
 import type { TileAnswersResult } from '../protocol/generated/backendProtocolSchema';
+import type { SampleSetId } from '../samples/sampleSet';
 import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, BandAudioRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
 
@@ -115,6 +116,8 @@ export interface ComparisonSessionPorts {
      */
     saveFile?(file: { name: string; bytes: Uint8Array }): Promise<string | null>;
     selectTarget(targetKind: SelectionTargetKind): Promise<void> | void;
+    /** Writes a sample set where the user says and opens it; the Web version makes it in the page and asks nothing of the host. */
+    openSamples?(set: SampleSetId): Promise<void>;
     showInformation(message: string): void;
     showError(message: string): void;
     unsupported(type: PanelMessage['type']): void;
@@ -220,6 +223,9 @@ export class ComparisonSessionController {
                 case 'export-wav-loop': await this.exportWav(message, scope); return;
                 case 'export-report-options': await this.exportReport(message); return;
                 case 'select-target': { const pending = this.ports.selectTarget(message.targetKind); if (thenable(pending)) await pending; } return;
+                case 'open-samples':
+                    if (this.ports.openSamples) await this.ports.openSamples(message.set); else this.ports.unsupported(message.type);
+                    return;
                 case 'show-info': this.ports.showInformation(message.message); return;
                 case 'analyze-selected-files':
                     if (this.ports.selection) await this.ports.selection(message); else this.ports.unsupported(message.type);

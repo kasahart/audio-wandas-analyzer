@@ -4,6 +4,7 @@ import { isRecipeChain } from '../recipe/recipeSteps';
 import { isEntryRegion, type CompareScanMessage, type EntrySaveSessionMessage, type EntryOpenMessage, type EntryProbeMessage, type EntryProbeCancelMessage, type SaveReportFolderMessage } from '../analysis/entryScan';
 import type { BuildRecipePayload } from './backendProtocol';
 import { isFigureCancelMessage, isFigureRequestMessage, type FigureCancelMessage, type FigureRequestMessage } from './figureMessages';
+import { SAMPLE_SET_IDS, type SampleSetId } from '../samples/sampleSet';
 import { schemaViolation } from './schemaValidation';
 import { isRecordingRequestMessage, type RecordingRequestMessage } from './recordingMessages';
 import { isSummaryRequestMessage, type SummaryRequestMessage } from './summaryMessages';
@@ -45,6 +46,12 @@ export interface SelectTargetMessage {
     targetKind: SelectionTargetKind;
 }
 
+/** The Samples menu of the page in VS Code: the set to write and open. */
+export interface OpenSamplesMessage {
+    type: 'open-samples';
+    set: SampleSetId;
+}
+
 /** The bottom panel's analysis to save as a wandas Recipe; the host adds the STFT settings. */
 export type SaveRecipeMessage = { type: 'save-recipe' } & Omit<BuildRecipePayload, 'stftOptions'>;
 
@@ -68,6 +75,7 @@ export interface ShowInfoMessage {
 export type PanelMessage =
     | AnalyzeSelectedFilesMessage
     | SelectPythonEnvironmentMessage
+    | OpenSamplesMessage
     | SelectTargetMessage
     | ComparisonPanelReadyMessage
     | RequestReanalyzeMessage
@@ -206,6 +214,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
     switch (type) {
         case 'analyze-selected-files': return isAnalyzeSelectedFilesMessage(value) ? value : undefined;
         case 'select-python-environment': return isSelectPythonEnvironmentMessage(value) ? value : undefined;
+        case 'open-samples': return SAMPLE_SET_IDS.some(id => id === (value as Partial<OpenSamplesMessage>).set) ? value as OpenSamplesMessage : undefined;
         case 'select-target': return isSelectTargetMessage(value) ? value : undefined;
         case 'comparison-panel-ready':
             return isComparisonPanelReadyMessage(value) ? value : undefined;

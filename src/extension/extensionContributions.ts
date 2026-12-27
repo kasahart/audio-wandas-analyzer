@@ -1,12 +1,11 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
-import { SAMPLE_SETS } from '../shared/samples/sampleSet';
-import { sampleSetText } from '../shared/samples/sampleSetText';
-import { sampleOpeningMessage, type SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
+import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import { isDesktopSourceFile } from '../shared/utils/audioTarget';
-import { writeSampleFolder } from './sampleFolder';
+import { openSamples } from './openSamples';
 import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
+import { defaultTargetOpenHost, reportOpenFailure, type TargetOpenHost } from './targetOpenHost';
 
 export interface AudioTargetController {
     analyzeTarget(
@@ -15,25 +14,6 @@ export interface AudioTargetController {
         options?: { autoSelectAllDirectoryFiles?: boolean; folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage },
     ): Promise<void>;
     analyzeFiles(filePaths: string[], existingPanel?: vscode.WebviewPanel): Promise<void>;
-}
-
-export interface TargetOpenHost {
-    stat(uri: vscode.Uri): Thenable<vscode.FileStat>;
-    showError(message: string): void;
-    language(): string;
-}
-
-const defaultTargetOpenHost: TargetOpenHost = {
-    stat: (uri) => vscode.workspace.fs.stat(uri),
-    showError: (message) => { void vscode.window.showErrorMessage(message); },
-    language: () => vscode.env.language,
-};
-
-function reportOpenFailure(host: TargetOpenHost, label: string, error: unknown): void {
-    host.showError(fillTemplate(getStrings(host.language()).openTargetFailed, {
-        path: label,
-        reason: error instanceof Error ? error.message : String(error),
-    }));
 }
 
 /** Opens a file or folder the user named; a failure (no audio in it, a path that cannot be read) is a message, not a failed command. */
@@ -111,51 +91,6 @@ async function analyzeDebugTarget(
         return;
     }
     await openTarget(controller, target);
-}
-
-/**
- * Asks which sample set to try, writes it into `audio-analyzer-samples/<set>` in a folder the user picks, and opens it
- * like any folder. The notice says where it is and what to try, and offers the guide to one's own recordings.
- */
-async function openSamples(controller: AudioTargetController): Promise<void> {
-    const strings = getStrings(vscode.env.language);
-    const choice = await vscode.window.showQuickPick(SAMPLE_SETS.map(set => {
-        const words = sampleSetText(set.id, strings);
-        // Named by the tag the README and the guide use; typing the title or a word of the text finds it too.
-        return { label: words.tag, description: words.title + (set.id === 'start' ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };
-    }), { placeHolder: strings.samplesPickSet, matchOnDescription: true, matchOnDetail: true });
-    if (!choice) return;
-    const set = choice.set;
-    const picked = await vscode.window.showOpenDialog({
-        canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
-        openLabel: strings.samplesPickFolder, defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
-    });
-    if (!picked?.[0]) return;
-    const files = set.files();
-    let folder: string;
-    try {
-        ({ folder } = await vscode.window.withProgress(
-            { location: vscode.ProgressLocation.Notification, title: strings.samplesWriting },
-            () => writeSampleFolder(picked[0].fsPath, files.map(file => ({ ...file, path: `${set.id}/${file.path}` }))),
-        ));
-    } catch (error) {
-        reportOpenFailure(defaultTargetOpenHost, picked[0].fsPath, error);
-        return;
-    }
-    const opened = path.join(folder, set.id);
-    // A set's CSV (the inspection scores) comes attached, as in the browser: the folder's own, not the user's kept CSV.
-    const csv = files.find(file => file.path.endsWith('.csv'));
-    // Its first recordings become tracks and it shows what it was made to show, this once (sampleOpening.ts).
-    const sampleOpening = sampleOpeningMessage(set, file => path.join(opened, file));
-    await openTarget(controller, vscode.Uri.file(opened), defaultTargetOpenHost, {
-        ...(csv ? { folderCsv: { name: path.basename(csv.path), text: new TextDecoder().decode(csv.bytes) } } : {}),
-        sampleOpening,
-    });
-    const next = sampleSetText(set.id, strings).text;
-    // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.
-    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: opened, next }), strings.ownDataGuide).then(answer => {
-        if (answer === strings.ownDataGuide) void vscode.env.openExternal(vscode.Uri.parse(strings.ownDataGuideUrl));
-    });
 }
 
 /** Why the host needs Python: an explicit command retries a failed environment check, a view does not. */
@@ -244,7 +179,7 @@ export function registerExtensionContributions(
         ),
         vscode.commands.registerCommand('audioWandasAnalyzer.openSamples', async () => {
             needPython('command');
-            await openSamples(controller);
+            await openSamples((folder, options) => openTarget(controller, folder, defaultTargetOpenHost, options));
         }),
         vscode.commands.registerCommand(
             'audioWandasAnalyzer.selectPythonEnvironment',

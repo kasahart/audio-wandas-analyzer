@@ -2,7 +2,7 @@ import type { UiStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 import { panelToggleHtml, spectrumMaximizeHtml, type PanelCollapseStrings } from './panelCollapse';
-import { SAMPLE_SETS } from '../../shared/samples/sampleSet';
+import { sampleSetsFor, type SamplesOffered } from '../../shared/samples/sampleSet';
 import { sampleSetText, type SampleSetStrings } from '../../shared/samples/sampleSetText';
 
 export interface ResultsPaneParts {
@@ -11,7 +11,7 @@ export interface ResultsPaneParts {
     audioHtml: string;
     emptyMessage: string;
     /** The empty view also offers the host's sample recordings. */
-    samples?: boolean;
+    samples?: SamplesOffered;
     axisWidth: number;
     spectrumBandsPerOctave: SpectrumBandsSetting;
     spectrumCollapsed?: boolean;
@@ -36,9 +36,9 @@ function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPa
         + '<button class="tb-btn' + state(3) + ' data-action="spectrum-octave-3"' + hintAttr(strings.hintSpectrumOctave3) + '>1/3 oct</button>';
 }
 
-/** The sample sets the browser offers, as a choice: the one to start with comes first and is marked. */
-function samplesHtml(strings: ResultsPaneStrings): string {
-    const sets = SAMPLE_SETS.filter(set => set.browser).map(set => {
+/** The sample sets the host offers, as a choice: the one to start with comes first and is marked. */
+function samplesHtml(offered: SamplesOffered, strings: ResultsPaneStrings): string {
+    const sets = sampleSetsFor(offered).map(set => {
         const words = sampleSetText(set.id, strings);
         const start = set.id === 'start';
         return '<button type="button" class="sample-set' + (start ? ' is-start' : '') + '" data-action="open-samples" data-sample-set="' + escapeHtml(set.id) + '">'
@@ -60,7 +60,7 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '  <div id="stacked-wrap">' + parts.tracksHtml + '</div>'
         + '  <div id="empty-state"><p>' + escapeHtml(parts.emptyMessage) + '</p>'
         + '<button type="button" class="tb-btn empty-add" data-action="open-file">' + escapeHtml(strings.emptyAdd) + '</button>'
-        + (parts.samples ? samplesHtml(strings)
+        + (parts.samples ? samplesHtml(parts.samples, strings)
             + '<a class="own-data-guide" href="' + escapeHtml(strings.ownDataGuideUrl) + '" target="_blank" rel="noopener">' + escapeHtml(strings.ownDataGuide) + '</a>' : '')
         + '</div>'
         + '</div>'
