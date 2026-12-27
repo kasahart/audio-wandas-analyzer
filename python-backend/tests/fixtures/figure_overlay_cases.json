@@ -579,7 +579,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-tie-two-lines",
@@ -648,7 +648,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line",
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line",
    "changes_with": "spec1",
    "changes_note": "Spec change 1 fixes the draw order (base group, median, compare 1, ...), and the pick must not depend on it: a tie goes to the line declared first (docs/figure-design.md 第 9 節: 同じ距離の点)."
   },
@@ -719,7 +719,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line",
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line",
    "changes_with": "spec1",
    "changes_note": "The tie under the pointer follows plot.lines (the R6 order) in the old path."
   },
@@ -790,7 +790,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-before-first-point",
@@ -849,7 +849,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-before-first-point-near",
@@ -918,7 +918,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-after-last-point",
@@ -977,7 +977,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-gap-other-line",
@@ -1046,7 +1046,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-silence-skipped",
@@ -1115,7 +1115,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-y-zoom-off-plot",
@@ -1194,7 +1194,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-y-zoom-under-off-plot",
@@ -1273,7 +1273,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-steps-right",
@@ -1400,7 +1400,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-step-over-gap",
@@ -1503,7 +1503,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-step-over-silence",
@@ -1594,7 +1594,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-step-last-point",
@@ -1676,7 +1676,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-step-window-edge",
@@ -1768,7 +1768,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-step-window-left-edge",
@@ -1860,7 +1860,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-delta-near",
@@ -1923,7 +1923,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-delta-gap-empty",
@@ -1975,7 +1975,7 @@
      }
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   },
   {
    "id": "r7-delta-steps",
@@ -2080,7 +2080,7 @@
      ]
     }
    },
-   "source": "old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
+   "source": "old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay → src/webview/runtime/stagePanes.ts:stageHover / fullLineNear / stageStep (plotHover.ts:nearestPoint); python-backend/full_read.py:pointer_picks / _seek_line"
   }
  ],
  "r9": [
@@ -4549,7 +4549,7 @@
      }
     }
    },
-   "source": "the old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay (the strokes of each line); src/webview/runtime/stagePanes.ts:stageHover at the window's middle"
+   "source": "the old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay (the strokes of each line); src/webview/runtime/stagePanes.ts:stageHover at the window's middle"
   },
   {
    "id": "edges-one-bin",
@@ -4699,7 +4699,7 @@
      }
     }
    },
-   "source": "the old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay (the strokes of each line); src/webview/runtime/stagePanes.ts:stageHover at the window's middle"
+   "source": "the old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay (the strokes of each line); src/webview/runtime/stagePanes.ts:stageHover at the window's middle"
   },
   {
    "id": "edges-first-bin",
@@ -4809,7 +4809,7 @@
      "read": null
     }
    },
-   "source": "the old path: src/webview/runtime/trackStagePainter.ts:paintStageOverlay (the strokes of each line); src/webview/runtime/stagePanes.ts:stageHover at the window's middle"
+   "source": "the old path: src/webview/runtime/compare/trackStagePainter.ts:paintStageOverlay (the strokes of each line); src/webview/runtime/stagePanes.ts:stageHover at the window's middle"
   }
  ]
 }

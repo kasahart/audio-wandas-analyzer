@@ -2,16 +2,16 @@
  * The track view's "steps" mode without its DOM: what it remembers (TrackStageState), which step it shows, which
  * file it compares, the region it compares over, and the scans (StageSpec) its pictures are asked for with.
  */
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import type { EntryRegion } from '../../shared/analysis/entryScan';
-import { activeSlotReferenced, recipeKey, recipeNodes, recipeSteps, slotReferenced, TIME_SLICE, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
-import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
-import { withChannel } from '../../shared/recipe/channelSelection';
-import { withSettledStart } from '../../shared/recipe/settledStart';
-import { INPUT_STAGE, recipeWithout } from './steps/stepBarModel';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import type { EntryRegion } from '../../../shared/analysis/entryScan';
+import { activeSlotReferenced, recipeKey, recipeNodes, recipeSteps, slotReferenced, TIME_SLICE, type RecipeStep, type StepLimits } from '../../../shared/recipe/recipeSteps';
+import { catalogOperation, INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
+import { withChannel } from '../../../shared/recipe/channelSelection';
+import { withSettledStart } from '../../../shared/recipe/settledStart';
+import { INPUT_STAGE, recipeWithout } from '../steps/stepBarModel';
 import type { StageSpec } from './stageSource';
-import { FULL_PLOT_WINDOW, type PlotWindow } from './common/plotInteraction';
-import type { NormalizedRange } from './common/waveformInteraction';
+import { FULL_PLOT_WINDOW, type PlotWindow } from '../common/plotInteraction';
+import type { NormalizedRange } from '../common/waveformInteraction';
 import { regionKey } from './compareBasics';
 
 /** The Recipe the entry table scans with, the one its scans run (the steps that cannot run left out), and the failures. */

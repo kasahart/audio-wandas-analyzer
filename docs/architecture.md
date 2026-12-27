@@ -275,7 +275,7 @@ flowchart LR
 
 ### 7.2 比較台（comparison bench）
 
-対象: [src/webview/runtime/trackStageMode.ts](../src/webview/runtime/trackStageMode.ts) / [trackStageModel.ts](../src/webview/runtime/trackStageModel.ts) / [src/webview/screens/compareOverlay.ts](../src/webview/screens/compareOverlay.ts)
+対象: [src/webview/runtime/compare/trackStageMode.ts](../src/webview/runtime/trackStageMode.ts) / [trackStageModel.ts](../src/webview/runtime/trackStageModel.ts) / [src/webview/screens/compareOverlay.ts](../src/webview/screens/compareOverlay.ts)
 
 入口の表でスロット（0 が基準、1–3 が比較）に入れた録音が Tracks になり、Enter で比較台が開きます。フォルダを開き直して戻ってきたスロットの録音も、同じく Tracks になります（`entryRuntime.ts` の `showSlotted`。多くて 4 ファイル）。比較台は、手順バーで選んだ手順の絵を録音ごとに取り寄せ（`compare-scan`。scan は「Recipe の 1 つの手順を 1 つのファイルにかける」だけ）、重ねて描きます。重ね描き、基準の群の中央値、Δ は図のサービス（[python-backend/figures/](../python-backend/figures/)）が 1 枚の絵として作り、画面はそれを描くだけです。基準はスロット 0 の録音、無ければ比較中の録音と同じ群の録音です（`entryBase.ts`）。30 本を超える基準の群は、ボタンを押すまで解析しません。トラックに時間オフセットがあれば、`compare-scan` にその秒を付け（`placedSpec`）、scan が共通の時間軸の上の絵を返します（[display-rules.md](display-rules.md) の R6）。どの図がどの経路で描かれているかは [figure-list.md](figure-list.md) にあります。
 
@@ -289,7 +289,7 @@ flowchart LR
 
 ### 7.5 報告の出口（PR 6）
 
-対象: [src/webview/runtime/compareReport.ts](../src/webview/runtime/compareReport.ts)
+対象: [src/webview/runtime/compare/compareReport.ts](../src/webview/runtime/compareReport.ts)
 
 比較台の「報告に」で、1 つのフォルダに 報告.csv、定義.json、`<レシピ名>.recipe.json`、図.png、図.csv を書き出す。報告.csv と 定義.json は言葉だけ（録音、条件、区間、基準、メモなど。列は [docs/plot-contracts.md](plot-contracts.md) の報告の行）で、解析の値の欄は持たない。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもの（[figure-list.md](figure-list.md)）。Webview が中身を作り、`save-report-folder` でホストに渡す: VS Code は選んだフォルダの下にフォルダを作って書き、Web はフォルダ名の zip を 1 つダウンロードさせる。ホストは書き終えてから `save-file-result` で名前を返し、画面はそれを受けてから「保存しました」と言う（取り消しなら何も言わない）。定義.json には、録音の始めと終わりの 0.15 秒を比較が使わないことも書く（Recipe ファイルはそこを切らない）。
 

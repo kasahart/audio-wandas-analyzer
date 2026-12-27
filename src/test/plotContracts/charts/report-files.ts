@@ -8,13 +8,13 @@ import { t, tt, type ChartContract } from '../model';
 export const reportFiles: ChartContract = {
     chart: {
         id: 'report-files', name: 'レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し）',
-        paintedBy: ['src/webview/runtime/compareReport.ts:reportCsv'],
+        paintedBy: ['src/webview/runtime/compare/compareReport.ts:reportCsv'],
         requires: ['export'],
     },
     rows: [
         {
             id: 'report-files.csv', value: 'export', what: '報告.csv（録音、条件、区間、基準の録音、チャンネル、表に出している値、メモ、基準の定義）',
-            computedIn: ['src/webview/runtime/compareReport.ts:reportCsv', 'src/webview/runtime/common/reportRow.ts:regionCells'],
+            computedIn: ['src/webview/runtime/compare/compareReport.ts:reportCsv', 'src/webview/runtime/common/reportRow.ts:regionCells'],
             from: 'input', trace: '入口の表の言葉（録音の名前、CSV のセル、メモ、基準の定義）と利用者の区間。区間は秒で、端が同じ字にならない桁まで書く。解析の値は書かない。',
             tests: [
                 t('src/test/benchReport.test.ts', '報告.csv has one row per compared slot, in words only: the recording, its conditions, the region, its base and its memo'),
@@ -24,7 +24,7 @@ export const reportFiles: ChartContract = {
         },
         {
             id: 'report-files.figure', value: 'export', what: '図.png と 図.csv（比較台に出ている図。線の段のすべての答え）と、定義.json のデータの id',
-            computedIn: ['src/webview/runtime/compareReport.ts:reportFiles', 'python-backend/figures/service.py:export'],
+            computedIn: ['src/webview/runtime/compare/compareReport.ts:reportFiles', 'python-backend/figures/service.py:export'],
             from: 'full', trace: '図のサービスが、画面の絵と同じデータの id の答えから、間引かない表を返す。PNG は同じ図の宣言を決まった大きさで描いたもの。webview は受け取った字とバイトをファイルにするだけ。',
             tests: [
                 t('src/test/benchReport.test.ts', 'the figure on show goes into the report as it was handed over: its PNG, the table of its lines, and its data id in 定義.json'),

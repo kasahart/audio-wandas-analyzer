@@ -12,9 +12,9 @@ export const SURFACES: Readonly<Record<string, { charts: readonly string[] } | s
     'src/webview/runtime/arrange/arrangeTravel.ts:drawable': 'whether the page can draw on a canvas at all: nothing is drawn',
     'src/webview/runtime/arrange/arrangeSwitch.ts:arrangeSwitchHtml': 'the pictures beside the arrangements\' names on the switch at the top: no data drawn',
     'src/webview/runtime/common/canvasOverlays.ts:paintOverPlots': 'the cursor and loop lines on the layer laid over a Tracks row\'s Figure and over a spectrogram of 比較解析 (PLOT_LAYERS, .track-row-layer, .picture-frame-layer): no data of its own',
-    'src/webview/runtime/comparePanes.ts:legendHtml': 'a legend\'s line swatch beside a recording\'s name (its colour and whether it is the active one): no data drawn',
-    'src/webview/runtime/pairSpectrum.ts:<module>': 'the reference button\'s icon: no data drawn',
-    'src/webview/runtime/resultsPaneHtml.ts:resultsPaneHtml': { charts: ['time-ruler', 'pair-view'] },
+    'src/webview/runtime/compare/comparePanes.ts:legendHtml': 'a legend\'s line swatch beside a recording\'s name (its colour and whether it is the active one): no data drawn',
+    'src/webview/runtime/compare/pairSpectrum.ts:<module>': 'the reference button\'s icon: no data drawn',
+    'src/webview/runtime/compare/resultsPaneHtml.ts:resultsPaneHtml': { charts: ['time-ruler', 'pair-view'] },
     'src/webview/runtime/steps/stepChips.ts:<module>': 'the step chips\' icons (slider, open, invalid, bypass): no data drawn',
     'src/webview/runtime/trackLaneHtml.ts:channelLaneHtml': 'the box a row\'s Figure is put in and the layer of cursor and loop lines over it (.track-row-layer): the picture is the Figure\'s, no data drawn here',
 };

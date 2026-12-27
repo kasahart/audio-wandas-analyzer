@@ -9,13 +9,13 @@
  * on the page, ends what it was about to do: a drawing under way is taken back, and nothing more is asked until the
  * page rests again. (A recording already being read is read to its end: the host cannot be stopped in the middle of it.)
  */
-import type { TileAnswersResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { FigureAnswers } from '../answers/figureRequests';
-import { askerOf } from '../answers/longComputations';
-import type { FigureWords } from '../figure/index';
-import { createTileFigure, type TileFigure } from '../screens/tileFigure';
-import type { ThumbRow } from './common/rowThumbs';
-import { TILE } from './common/tileLayout';
+import type { TileAnswersResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import type { FigureAnswers } from '../../answers/figureRequests';
+import { askerOf } from '../../answers/longComputations';
+import type { FigureWords } from '../../figure/index';
+import { createTileFigure, type TileFigure } from '../../screens/tileFigure';
+import type { ThumbRow } from '../common/rowThumbs';
+import { TILE } from '../common/tileLayout';
 
 /** How long the page is at rest before a picture is asked for unasked (ms). */
 export const AHEAD_REST_MS = 1200;

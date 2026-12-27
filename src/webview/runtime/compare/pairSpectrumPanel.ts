@@ -1,14 +1,14 @@
-import { answerKey, createAnswerStore, type AnswerKey } from './common/answerStore';
-import type { PairSpectrumRequest } from '../../shared/utils/audioTarget';
-import type { HostInboundMessage } from './common/hostMessaging';
+import { answerKey, createAnswerStore, type AnswerKey } from '../common/answerStore';
+import type { PairSpectrumRequest } from '../../../shared/utils/audioTarget';
+import type { HostInboundMessage } from '../common/hostMessaging';
 import { pairHeader, pairLegendHtml, syncReferenceButtons, type PairAnswersMessage, type PairCurve, type PairReference, type PairStrings } from './pairSpectrum';
-import { cursorLineId } from '../charts/cursorSpectrum';
-import { pairLineId, pairLineOf, pairSpectrum, type PairSpectrumLine } from '../charts/pairSpectrum';
-import type { AcrossRange, SettingsRange, TracksFigureDeps, TracksFigurePaint, TracksFigureScreen } from '../screens/tracksFigure';
-import type { FigurePng } from '../screens/figurePng';
-import type { FigureInspection, FigureTable } from '../figure/index';
-import type { TrackId } from './common/types';
-import { HostRequests } from './common/hostRequests';
+import { cursorLineId } from '../../charts/cursorSpectrum';
+import { pairLineId, pairLineOf, pairSpectrum, type PairSpectrumLine } from '../../charts/pairSpectrum';
+import type { AcrossRange, SettingsRange, TracksFigureDeps, TracksFigurePaint, TracksFigureScreen } from '../../screens/tracksFigure';
+import type { FigurePng } from '../../screens/figurePng';
+import type { FigureInspection, FigureTable } from '../../figure/index';
+import type { TrackId } from '../common/types';
+import { HostRequests } from '../common/hostRequests';
 
 /** One visible channel lane, in display order. */
 export interface PairChannelSource {

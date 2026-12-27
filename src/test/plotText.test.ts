@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { amountText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedNumberText, signedText } from '../shared/utils/numberText';
-import { pairHeader, type PairCurve, type PairStrings } from '../webview/runtime/pairSpectrum';
+import { pairHeader, type PairCurve, type PairStrings } from '../webview/runtime/compare/pairSpectrum';
 
 test('a frequency reads in Hz below 1 kHz and in kHz to the hertz from there, so neighbouring bins never read the same (R7)', () => {
     assert.equal(frequencyText(15.625), '15.6 Hz');

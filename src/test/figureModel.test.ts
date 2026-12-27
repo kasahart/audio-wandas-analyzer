@@ -98,7 +98,7 @@ const ALLOWED: Sites = {
     // for one level holds for every tile of it and none of another (R1).
     'webview/runtime/tiles/tilePanel.ts': { 'identity': ['createTilePanel.levelOf'] },
     // The gate's "analyse the base group's n recordings": how many would be scanned, not a figure's n.
-    'webview/runtime/trackStageMode.ts': { 'file-count': ['createTrackStageMode.paintNow.count'] },
+    'webview/runtime/compare/trackStageMode.ts': { 'file-count': ['createTrackStageMode.paintNow.count'] },
     // figureModel.ts itself, looked at too: the rules it defines and wraps, and never a default reference
     // ('default-reference'): a guessed reference here would be every figure's. Its definitions: medianInputOf, the one
     // place a line of several recordings is calibrated only when every one is; levelIdentityOf, and levelKeyOf that wraps it.
@@ -242,19 +242,19 @@ test('the structural check fails on each injected bug: every violation of class 
     const files = new Map(sources().map(file => [file.rel, file.source]));
     const inject = (rel: string, code: string): Sites => fileSites(rel, `${files.get(rel) ?? ''}\n${code}\n`);
     const injected: Array<[string, string, string]> = [
-        ['webview/runtime/trackStagePainter.ts', 'const y = `${STR.axisLevelCal} [dB]`;', 'axis-name'],
-        ['webview/runtime/trackStagePainter.ts', 'const y = s.axisLevelCal;', 'axis-name'],
-        ['webview/runtime/trackStagePainter.ts', 'const { axisUncalibrated } = strings;', 'axis-name'],
+        ['webview/runtime/compare/trackStagePainter.ts', 'const y = `${STR.axisLevelCal} [dB]`;', 'axis-name'],
+        ['webview/runtime/compare/trackStagePainter.ts', 'const y = s.axisLevelCal;', 'axis-name'],
+        ['webview/runtime/compare/trackStagePainter.ts', 'const { axisUncalibrated } = strings;', 'axis-name'],
         // V1: a line without a recording read on the first track's reference.
-        ['webview/runtime/trackStagePainter.ts', 'const inputOf = (layer: StageLayer) => tracks[0]?.input;', 'first-track-input'],
+        ['webview/runtime/compare/trackStagePainter.ts', 'const inputOf = (layer: StageLayer) => tracks[0]?.input;', 'first-track-input'],
         // A1, A3, A7: a base group chosen by hand, of another reference or with pending files kept.
         // V9, B2: rows compared by a key of unit and reference of their own.
         ['webview/runtime/entryTable.ts', 'const key = JSON.stringify([input.channels.length, input.unit, input.ref]);', 'identity'],
         // V8: lines put on an axis by the text of their axis name.
-        ['webview/runtime/pairSpectrum.ts', 'const drawn = ok.filter(curve => curve.response.axisLabel === axisLabel);', 'identity'],
+        ['webview/runtime/compare/pairSpectrum.ts', 'const drawn = ok.filter(curve => curve.response.axisLabel === axisLabel);', 'identity'],
         // Pending counted in n; A10: a heading's count of every recording asked for; a count of ok answers by hand.
         ['webview/runtime/entryBase.ts', 'const definition = { count: basePaths.length };', 'file-count'],
-        ['webview/runtime/trackStageMode.ts', 'const title = eachBaseTitle(base, allBase.length, strings);', 'file-count'],
+        ['webview/runtime/compare/trackStageMode.ts', 'const title = eachBaseTitle(base, allBase.length, strings);', 'file-count'],
         ['webview/runtime/entryBase.ts', 'const measured = paths.filter(path => results.get(path)?.ok).length;', 'file-count'],
         // V3: a level CSV column in bare dB.
         ['webview/runtime/entryRuntime.ts', 'const band = `${bandLabel(model.band)} dB`;', 'bare-db'],
@@ -262,7 +262,7 @@ test('the structural check fails on each injected bug: every violation of class 
         // V5: an axis named uncalibrated while any recording on it is.
         ['webview/runtime/entrySidePlots.ts', 'const calibrated = files.every(path => !!scanned.get(path)?.calibrated);', 'every-calibrated'],
         // V6: the page's calibration note from the table's rows.
-        ['webview/runtime/compareReport.ts', 'const uncalibrated = new Set(input.model.rows.map(row => row.uncalibrated));', 'table-calibration'],
+        ['webview/runtime/compare/compareReport.ts', 'const uncalibrated = new Set(input.model.rows.map(row => row.uncalibrated));', 'table-calibration'],
         // V7: a level written in wandas' bare levelUnit.
         ['shared/report/analysisReport.ts', 'const text = formatReportDb(value, measurement.levelUnit);', 'bare-level-unit'],
         // V11: a UI string naming a level "[dB]".
@@ -274,16 +274,16 @@ test('the structural check fails on each injected bug: every violation of class 
         ['webview/runtime/entrySidePlots.ts', "const label = folder.label || 'dBFS';", 'default-reference'],
         ['webview/runtime/common/figureModel.ts', "const unit = response?.levelReferenceLabel ?? 'dB';", 'default-reference'],
         // V4: a median line calibrated when any one is, outside medianInputOf; V8: empty axes named by the first track.
-        ['webview/runtime/trackStageMode.ts', "const calibrated = inputs.every(input => input?.calibrationStatus === 'calibrated');", 'every-calibrated'],
-        ['webview/runtime/trackStagePainter.ts', 'const mainNames = stageNames(strings, picture, tracks[0]?.input);', 'first-track-input'],
+        ['webview/runtime/compare/trackStageMode.ts', "const calibrated = inputs.every(input => input?.calibrationStatus === 'calibrated');", 'every-calibrated'],
+        ['webview/runtime/compare/trackStagePainter.ts', 'const mainNames = stageNames(strings, picture, tracks[0]?.input);', 'first-track-input'],
         // Class sweep 4: a median's calibration by `.some(`, a gain fixed as calibrated, a bare levelUnit after a label,
         // a dBFS assumed for an input nobody gave.
-        ['webview/runtime/comparePanes.ts', 'const uncalibrated = sides.some(side => side.uncalibrated);', 'every-calibrated'],
+        ['webview/runtime/compare/comparePanes.ts', 'const uncalibrated = sides.some(side => side.uncalibrated);', 'every-calibrated'],
         ['webview/runtime/common/figureModel.ts', "const gain = { unit: '1', calibrationStatus: 'calibrated' };", 'every-calibrated'],
         ['shared/report/analysisReport.ts', 'const text = measurement.levelReferenceLabel || measurement.levelUnit;', 'bare-level-unit'],
-        ['webview/runtime/trackStagePainter.ts', 'const reference = input ?? { levelReferenceLabel: uncalibratedUnits(true).level };', 'default-reference'],
+        ['webview/runtime/compare/trackStagePainter.ts', 'const reference = input ?? { levelReferenceLabel: uncalibratedUnits(true).level };', 'default-reference'],
         // A power's unit squared in the webview (the axis said Pa², the readout Pa): the backend sends it raised.
-        ['webview/runtime/trackStagePainter.ts', "const title = `${name} [${measure === 'power' ? `${base}\u00b2` : base}]`;", 'unit-edit'],
+        ['webview/runtime/compare/trackStagePainter.ts', "const title = `${name} [${measure === 'power' ? `${base}\u00b2` : base}]`;", 'unit-edit'],
         ['webview/runtime/common/figureModel.ts', "const shown = view.unit + '^0.5';", 'unit-edit'],
     ];
     for (const [rel, code, pattern] of injected) {

@@ -163,7 +163,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
 
         let input;
         await step('compare', 'pressed Compare in the toolbar and waited for the picture',
-            'src/webview/runtime/trackStageMode.ts (the comparison and its legend) and the Worker, browser/audio.worker.js', async () => {
+            'src/webview/runtime/compare/trackStageMode.ts (the comparison and its legend) and the Worker, browser/audio.worker.js', async () => {
                 await showView(page, 'compare');
                 const legend = page.locator('[data-stage-legend] .compare-legend-item');
                 await legend.filter({ hasText: 'a-base.wav' }).waitFor({ timeout: 120000 });
@@ -206,7 +206,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
 
         let files;
         await step('export the comparison', 'opened Export and pressed "Export (comparison folder)"',
-            'the report in src/webview/runtime/trackStageMode.ts (report) and the download in src/webview/runtime/web/staticHost.ts (downloadFile)', async () => {
+            'the report in src/webview/runtime/compare/trackStageMode.ts (report) and the download in src/webview/runtime/web/staticHost.ts (downloadFile)', async () => {
                 await page.locator('#export-menu summary').click();
                 const [download] = await Promise.all([
                     page.waitForEvent('download', { timeout: 60000 }),

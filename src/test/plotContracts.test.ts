@@ -367,7 +367,7 @@ test('no row says a difference or a median is taken of rounded values: rounding 
     for (const row of ROWS) {
         for (const pattern of roundedFirst) assert.ok(!pattern.test(row.trace ?? ''), `${row.id}: "${row.trace}" takes a value of rounded numbers`);
     }
-    const source = read('src/webview/runtime/comparePanes.ts');
+    const source = read('src/webview/runtime/compare/comparePanes.ts');
     assert.ok(!/Rounded so that base \+ delta/u.test(source), 'comparePanes.ts says the Δ is of rounded levels');
 });
 

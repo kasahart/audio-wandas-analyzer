@@ -38,8 +38,8 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
         why: 'the handle beside the frame pressed (a button; the drag from there is the row\'s Figure\'s: grabFrame), the Python setup button, the folded spectrum header, a panel edge double-clicked to fold it (target.closest of the edge), a track pressed or focused being the recording chosen (its row is picked in the table; no gesture of a plot is taken), the waveform/spectrogram split (.track-split) and the side panel\'s edge dragged, the folder selection\'s buttons',
     },
     'runtime/arrange/arrangeTravel.ts': { sites: ['window:pointerdown', '*:wheel'], why: 'the recordings on their way between two arrangements: a press or the wheel ends the motion at once and goes on to what it was meant for, and a press on a button is remembered as what may have changed the arrangement (no plot: the layer takes no input)' },
-    'runtime/aheadPictures.ts': { sites: ['*:pointerdown', '*:pointerup', '*:wheel'], why: 'the small pictures drawn while the page is at rest: a press, a key or the wheel anywhere only puts that off; it acts on nothing and takes no event from a plot' },
-    'runtime/stageStack.ts': { sites: ['document:pointerdown', 'section:keydown'], why: 'the small menus of the row over the two spectrograms laid over one another (which recording to lay over, how to read it): a press outside one, or Esc in it, closes it (the picture itself is a Figure\'s)' },
+    'runtime/compare/aheadPictures.ts': { sites: ['*:pointerdown', '*:pointerup', '*:wheel'], why: 'the small pictures drawn while the page is at rest: a press, a key or the wheel anywhere only puts that off; it acts on nothing and takes no event from a plot' },
+    'runtime/compare/stageStack.ts': { sites: ['document:pointerdown', 'section:keydown'], why: 'the small menus of the row over the two spectrograms laid over one another (which recording to lay over, how to read it): a press outside one, or Esc in it, closes it (the picture itself is a Figure\'s)' },
     'runtime/common/bottomControls.ts': { sites: ['element:click', 'document:pointerdown'], why: 'the bar of controls over the footer: a press on one of its buttons, and a press outside its Details menu closes the menu (no plot: it draws no data)' },
     'runtime/arrange/arrangeSwitch.ts': { sites: ['element:mousedown', 'element:click', 'group:pointerdown', 'group:pointermove', 'group:pointerup', 'group:pointercancel'], why: 'the switch at the top: a press on a stop\'s name (it keeps the focus where it was, so Space plays), and the plate under the chosen one dragged sideways to a stop (no plot: it draws no data)' },
     'runtime/tiles/tilePanel.ts': { sites: ['screen:click', 'box:pointerdown', 'box:dblclick', 'largeBox?:dblclick', 'largeBox?:pointerdown'], why: 'the [Table | Tiles] switch, a double click on a tile\'s frequency axis (or the larger view\'s axes) opening the screen\'s range field (a tile\'s own knows only its own picture), a double click on a tile\'s picture opening the larger view, a press in the larger view giving the keys back to the tiles\' list (a press let go there plays that recording, as on its tile), and a press on a tile picking it as the table picks a row and giving the tiles\' list the keyboard focus, whose keys are the table\'s for the picked tile (a tile\'s picture itself is a Figure\'s, with the Figure\'s own pointer gestures and no keys: FigureOptions.keys)' },
@@ -49,7 +49,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/common/helpOverlay.ts': { sites: ['openButton:mousedown', 'openButton:click', 'overlay:click'], why: 'the help button keeps the focus where it was; it opens the help, and its backdrop or × closes it' },
     'runtime/common/hintFooter.ts': { sites: ['doc:mousemove', 'doc:mouseover', 'doc:mouseout', 'root:focusin', 'root:focusout'], why: 'the footer names what is under the pointer (data-hint), on every element, and a focused Tracks row\'s keys' },
     'runtime/offsetInlineEditor.ts': { sites: ['input:keydown', 'input:blur', 'wrapper:mousedown', 'wrapper:click'], why: 'the track offset\'s text field: a click opens it, a double click\'s second press (the browser\'s detail 2) takes that back and resets the offset' },
-    'runtime/pairSpectrumPanel.ts': { sites: ['divider?:pointerdown', 'this.doc:pointermove', 'this.doc:pointerup', 'this.doc:pointercancel'], why: 'the divider between the power spectrum and the pair view dragged' },
+    'runtime/compare/pairSpectrumPanel.ts': { sites: ['divider?:pointerdown', 'this.doc:pointermove', 'this.doc:pointerup', 'this.doc:pointercancel'], why: 'the divider between the power spectrum and the pair view dragged' },
     'runtime/roleChip.ts': { sites: ['root:click', 'root:keydown', 'root:pointerdown'], why: 'a role chip\'s menu' },
     'runtime/common/separatorKeys.ts': { sites: ['document:focusin'], why: 'a focused resize edge says its value' },
     'runtime/spectrogramSettingsPopover.ts': { sites: ['field(\'spec-reset\'):click', 'field(\'spec-apply\'):click', 'document:click'], why: 'a lane\'s spectrogram settings: its gear button, Reset and Apply, a click outside closes it' },
@@ -66,7 +66,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     },
     'runtime/trackLaneActions.ts': { sites: ['wrapper:click', 'wrapper.ownerDocument:pointerdown'], why: 'a lane\'s buttons and time offset menu; a press outside the menu closes it' },
     'runtime/trackReorderDrag.ts': { sites: ['wrap:dragstart', 'wrap:dragover', 'wrap:drop', 'wrap:dragend'], why: 'a lane\'s header dragged to reorder the tracks' },
-    'runtime/trackStageMode.ts': { sites: ['document:pointerdown', 'root:click', 'document:click'], why: 'the comparison\'s buttons (layout, Δ, play, the base group\'s scan and info) and a lane\'s event marks (▶, ×, ↺); a press outside the open 「表示」 choices closes them' },
+    'runtime/compare/trackStageMode.ts': { sites: ['document:pointerdown', 'root:click', 'document:click'], why: 'the comparison\'s buttons (layout, Δ, play, the base group\'s scan and info) and a lane\'s event marks (▶, ×, ↺); a press outside the open 「表示」 choices closes them' },
 };
 
 /**
@@ -90,7 +90,7 @@ const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; off
     'runtime/web/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },
     'runtime/steps/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
     'runtime/common/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
-    'runtime/trackStageMode.ts': { layers: ['stage', 'step-bar'], why: 'the comparison\'s keys: 1–3, B, D, Esc; Esc closes the open 「表示」 choices first', offPlots: 'the comparison\'s shared window' },
+    'runtime/compare/trackStageMode.ts': { layers: ['stage', 'step-bar'], why: 'the comparison\'s keys: 1–3, B, D, Esc; Esc closes the open 「表示」 choices first', offPlots: 'the comparison\'s shared window' },
 };
 
 const EVENT_NAMES = '(?:(?:mouse|pointer|touch|gesture)[a-z]+|drag[a-z]*|drop|wheel|click|dblclick|auxclick|contextmenu|key(?:down|up|press)|focus(?:in|out)?|blur)';

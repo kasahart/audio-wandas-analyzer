@@ -369,7 +369,7 @@ test('with the page at rest the recordings have their pictures before they are s
     await openEntry(page, files, { language: 'en', docked: true });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
-    const rule = 'Rule: at rest the first recordings\' small pictures are read ahead, one at a time (docs/display-rules.md R1). Fix: src/webview/runtime/aheadPictures.ts';
+    const rule = 'Rule: at rest the first recordings\' small pictures are read ahead, one at a time (docs/display-rules.md R1). Fix: src/webview/runtime/compare/aheadPictures.ts';
     // (Beside the tracks the table shows no pictures: nothing on screen asks for them.)
     await expect.poll(() => tiles.asked.length, { timeout: 60_000, message: rule }).toBe(COUNT);
     expect(new Set(tiles.asked).size, 'each once').toBe(COUNT);

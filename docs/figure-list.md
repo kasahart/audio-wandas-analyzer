@@ -14,7 +14,7 @@
 | 時間信号（音そのもの）の重ね図と Δ | 同上（`band` の段、信号の答え） | 同上 |
 | 帯域（1/N オクターブ）の重ね図と Δ | 同上（`lines` の段。点を棒として描く） | 同上 |
 | 熱図（スペクトログラム、粗さ、ケプストログラム）の録音ごとの段。Δ の段は無い（古い比較台でも出なかった） | 同上（`image` の段） | 同上 |
-| スペクトログラムを重ねた図（比較台。はじめから出ていて、ボタンで隠せる。線の重ね図の上に、基準の録音の絵を下、比較の録音の絵を上にして 1 段に描き、Δ が小さい高さを薄く描く。重ねられないときは録音ごとの段）とその PNG | 同上（`compareStack`：`image` の段に 2 本と `fade`） | `screens/compareStack.ts`、`runtime/stageStack.ts` |
+| スペクトログラムを重ねた図（比較台。はじめから出ていて、ボタンで隠せる。線の重ね図の上に、基準の録音の絵を下、比較の録音の絵を上にして 1 段に描き、Δ が小さい高さを薄く描く。重ねられないときは録音ごとの段）とその PNG | 同上（`compareStack`：`image` の段に 2 本と `fade`） | `screens/compareStack.ts`、`runtime/compare/stageStack.ts` |
 | トリガーのイベントの重ね図 | 同上（イベントの線） | 同上 |
 | トリガーの下の段（録音ごとの波形とイベントの印） | `charts/triggerLanes.ts` | `screens/triggerLanes.ts` |
 | 線の図を録音ごとの段で見せる表示（One lane per track）、基準スロットとの対、手順を押している間の図 | `charts/compareOverlay.ts`（`apart`） | `screens/compareOverlay.ts` |
@@ -29,7 +29,7 @@
 
 | もの | 作るところ | 契約表 |
 |---|---|---|
-| 報告のフォルダ。報告.csv と 定義.json は言葉だけ。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもので、定義.json にデータの id を書く。トリガーの下の段の図は入らない | `runtime/compareReport.ts`、`runtime/trackStageMode.ts` の `report` | `report-files` |
+| 報告のフォルダ。報告.csv と 定義.json は言葉だけ。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもので、定義.json にデータの id を書く。トリガーの下の段の図は入らない | `runtime/compare/compareReport.ts`、`runtime/compare/trackStageMode.ts` の `report` | `report-files` |
 | Tracks の PNG。表示中のすべての行の Figure を、描き終わるのを待って写し、時間の目盛りの下に並べて 1 枚にする。行の上に録音とチャンネルの名前を書く | `exportDownloads.ts` の `composeTrackCanvases` | `track-png` |
 
 ## 図ではないが、契約表に行があるもの

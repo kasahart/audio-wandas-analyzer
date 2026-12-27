@@ -8,7 +8,7 @@ import test from 'node:test';
 import { createLatestAnswers, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 
 import { createHeaderProbe } from '../webview/runtime/entryHeaders';
-import { createStageSource, stageBasis } from '../webview/runtime/stageSource';
+import { createStageSource, stageBasis } from '../webview/runtime/compare/stageSource';
 import type { ScanResult } from '../shared/protocol/backendProtocol';
 
 const stage = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', quantity: 'level', xs: [0], values: [0], data: 'k' };

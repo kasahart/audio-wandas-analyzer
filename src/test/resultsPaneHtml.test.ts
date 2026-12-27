@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { escapeHtml } from '../shared/utils/webviewEscaping';
-import { resultsPaneHtml, trackAudioHtml, type ResultsPaneParts } from '../webview/runtime/resultsPaneHtml';
+import { resultsPaneHtml, trackAudioHtml, type ResultsPaneParts } from '../webview/runtime/compare/resultsPaneHtml';
 
 const strings = getStrings('en');
 const parts: ResultsPaneParts = {

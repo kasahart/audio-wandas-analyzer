@@ -5,17 +5,17 @@
  * by the figure service from the answers the screen's picture is of (one data id, written in 定義.json). This module
  * makes no number: it puts what it is handed into files.
  */
-import type { UiStrings } from '../../shared/i18n/strings';
-import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
-import { SETTLING_S, settles, settlesBeforeSlice, withSettledStart } from '../../shared/recipe/settledStart';
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { recipeNodes, recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../shared/recipe/recipeSteps';
-import { withBaseInput, withChannel } from '../../shared/recipe/channelSelection';
-import type { EntryRegion } from '../../shared/analysis/entryScan';
-import { baseName } from '../../shared/analysis/entryMetadata';
-import { fileOfKey } from '../../shared/dataset/datasetTable';
-import { csvFile } from '../../shared/utils/csv';
-import { regionCells, type BaseDefinition, type ReportRow } from './common/reportRow';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
+import { SETTLING_S, settles, settlesBeforeSlice, withSettledStart } from '../../../shared/recipe/settledStart';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { recipeNodes, recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../../shared/recipe/recipeSteps';
+import { withBaseInput, withChannel } from '../../../shared/recipe/channelSelection';
+import type { EntryRegion } from '../../../shared/analysis/entryScan';
+import { baseName } from '../../../shared/analysis/entryMetadata';
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import { csvFile } from '../../../shared/utils/csv';
+import { regionCells, type BaseDefinition, type ReportRow } from '../common/reportRow';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
 export type ReportFile = { name: string; text: string } | { name: string; base64: string };

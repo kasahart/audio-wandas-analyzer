@@ -9,7 +9,7 @@ import { recipeNodes, recipeSteps } from '../shared/recipe/recipeSteps';
 
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
-import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput } from '../webview/runtime/compareReport';
+import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
 
 import { testPython } from './helpers/python';

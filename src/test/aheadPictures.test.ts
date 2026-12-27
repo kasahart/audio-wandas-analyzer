@@ -1,17 +1,17 @@
 /**
- * The pictures had ahead for the way between the arrangements (runtime/aheadPictures.ts): asked only while the page is
+ * The pictures had ahead for the way between the arrangements (runtime/compare/aheadPictures.ts): asked only while the page is
  * at rest, one at a time, in the order given, and given up for anything the user or another screen asks. The drawing of
  * one (a Figure out of sight) is src/test/uiSmoke/arrangeTravel.spec.ts's.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { AHEAD_REST_MS, createAheadPictures } from '../webview/runtime/aheadPictures';
+import { AHEAD_REST_MS, createAheadPictures } from '../webview/runtime/compare/aheadPictures';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from '../webview/runtime/common/unaskedLimit';
 import type { ThumbRow } from '../webview/runtime/common/rowThumbs';
 
 const RULE = 'Rule: what is read unasked is read only while nothing the user asked for runs, one recording at a time, and stops at once for the user (docs/display-rules.md R1).';
-const FIX = 'Fix: src/webview/runtime/aheadPictures.ts';
+const FIX = 'Fix: src/webview/runtime/compare/aheadPictures.ts';
 
 function page(files: readonly string[]) {
     const dom = new JSDOM('<body></body>', { pretendToBeVisual: true }), { document } = dom.window;
