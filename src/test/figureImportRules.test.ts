@@ -69,6 +69,26 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
     }
 });
 
+test('in runtime/, a screen\'s folder and web/ are imported by the files that put the screens together alone', async () => {
+    const cases: Array<[string, string, boolean]> = [
+        ['src/webview/runtime/web/probe.ts', "import { zipBlob } from './zipStore';", true],
+        ['src/webview/runtime/web/probe.ts', "import type { WebviewStateApi } from '../types';", true],
+        ['src/webview/runtime/web/probe.ts', "import type { UiStrings } from '../../../shared/i18n/strings';", true],
+        ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../comparisonRuntime';", false],
+        ['src/webview/runtime/probe.ts', "import { createStaticHost } from './web/staticHost';", false],
+        ['src/webview/runtime/steps/probe.ts', "import { createStaticHost } from '../web/staticHost';", false],
+        // By way of runtime/'s own name too.
+        ['src/webview/runtime/steps/probe.ts', "import { createStaticHost } from '../../runtime/web/staticHost';", false],
+        ['src/webview/runtime/probe.ts', "import { createStaticHost } from '../runtime/web/staticHost';", false],
+        ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../../runtime/comparisonRuntime';", false],
+        ['src/webview/runtime/comparisonEntry.ts', "import { createBrowserAdapter } from './web/browserAdapter';", true],
+        ['src/webview/runtime/comparisonRuntime.ts', "import { createBrowserAdapter } from './web/browserAdapter';", true],
+    ];
+    for (const [file, line, allowed] of cases) {
+        assert.deepEqual(await messages(file, `${line}\nexport const used = 1;\n`), allowed ? [] : ['1:@typescript-eslint/no-restricted-imports'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);
+    }
+});
+
 test('the Figure\'s drawn points are not exported outside figure/: neither its type nor the protocol\'s FigureDrawn', async () => {
     for (const file of ['src/webview/runtime/probe.ts', 'src/webview/screens/probe.ts', 'src/shared/probe.ts']) {
         assert.deepEqual(await messages(file, "import type { DrawnLine } from '../figure/picturePoints';\nexport const used = 1;\n"), ['1:@typescript-eslint/no-restricted-imports'], `${file}: figure/picturePoints`);
@@ -90,7 +110,7 @@ test('canvas and pointer code is the Figure\'s alone (rule C): the new folders o
     for (const code of [canvas, pointer, keys]) assert.deepEqual(await messages('src/webview/figure/probe.ts', code), [], 'the Figure draws and takes the pointer');
 });
 
-test('src/shared/ and the extension host load no code of the page with require() or import() either', async () => {
+test('what may not be imported is not loaded with require() or import() either', async () => {
     const cases: Array<[string, string, boolean]> = [
         ['src/shared/utils/probe.ts', "const used = require('../../webview/runtime/recordingWav') as unknown;", false],
         ['src/shared/utils/probe.ts', "const used = import('../../webview/runtime/recordingWav');", false],
@@ -99,6 +119,9 @@ test('src/shared/ and the extension host load no code of the page with require()
         ['src/extension/probe.ts', "const used = import('../webview/runtime/recordingWav');", false],
         ['src/extension/probe.ts', "const used = import('../webview/panels/ComparisonPanel');", true],
         ['src/extension/probe.ts', "const used = require('../testing/workspaceTests') as unknown;", true],
+        ['src/webview/runtime/steps/probe.ts', "const used = import('../web/staticHost');", false],
+        ['src/webview/runtime/probe.ts', "const used = import('../runtime/web/staticHost');", false],
+        ['src/webview/runtime/web/probe.ts', "const used = import('./zipStore');", true],
     ];
     for (const [file, line, allowed] of cases) {
         assert.deepEqual(await messages(file, `${line}\nexport { used };\n`), allowed ? [] : ['1:no-restricted-syntax'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);

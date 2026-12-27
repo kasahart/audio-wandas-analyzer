@@ -32,10 +32,28 @@ const NO_CANVAS_OR_POINTER = [
 /** A folder's refused imports; outside figure/ the Figure's drawn points are refused too (flat config replaces a rule's options). */
 const restricted = (patterns, inFigure = false) => ({ '@typescript-eslint/no-restricted-imports': ['error', { patterns: inFigure ? patterns : [...patterns, DRAWN_POINTS, FIGURE_DRAWN] }] });
 /** Paths a folder may not load in any way: `import … from`, `import()` or `require()` (no-restricted-imports sees the first alone). */
-const refusedPaths = (path, message) => ({
-    ...restricted([{ regex: `(?:^|/)${path}`, message }]),
-    'no-restricted-syntax': ['error', ...["CallExpression[callee.name='require'][arguments.0.value", 'ImportExpression[source.value'].map(load => ({ selector: `${load}=/(?:^|[/])${path}/]`, message }))],
+const refusedPaths = (path, message, before = '(?:^|[/])') => ({
+    ...restricted([{ regex: before + path, message }]),
+    'no-restricted-syntax': ['error', ...["CallExpression[callee.name='require'][arguments.0.value", 'ImportExpression[source.value'].map(load => ({ selector: `${load}=/${before}${path}/]`, message }))],
 });
+/**
+ * The folders of src/webview/runtime/ that no other part of it imports: the browser version's host, and each screen's
+ * from when it is made. Only the files that put the screens together (RUNTIME_ASSEMBLY) import them.
+ */
+const RUNTIME_SCREENS = ['web'];
+const RUNTIME_ASSEMBLY = ['src/webview/runtime/comparisonRuntime.ts', 'src/webview/runtime/comparisonEntry.ts'];
+/** Refuses the import of a screen's folder (but `own`), and of the files that put the screens together. */
+const noScreen = own => refusedPaths(
+    `(?:${[...RUNTIME_SCREENS.filter(name => name !== own).map(name => `${name}[/]`), 'comparison(?:Runtime|Entry)$'].join('|')})`,
+    'docs/figure-design.md 第 8 節: a screen of src/webview/runtime/ is imported by the files that put the screens together alone (comparisonRuntime.ts, comparisonEntry.ts), never by another screen or a shared part. Fix: move what both need to a shared folder.',
+    // From the file's own place, or by way of runtime/'s name.
+    '(?:^(?:\\.\\.?[/])+|[/]runtime[/])',
+);
+const RUNTIME_RULES = [
+    { files: ['src/webview/runtime/**/*.ts'], ignores: RUNTIME_ASSEMBLY, rules: noScreen() },
+    ...RUNTIME_SCREENS.map(name => ({ files: [`src/webview/runtime/${name}/**/*.ts`], rules: noScreen(name) })),
+];
+
 const LAYER_RULES = [
     {
         // Everything outside the Figure: its drawn points are not reachable.
@@ -43,6 +61,7 @@ const LAYER_RULES = [
         ignores: ['src/webview/figure/**', 'src/webview/answers/protocol.ts'],
         rules: restricted([]),
     },
+    ...RUNTIME_RULES,
     { files: ['src/shared/**/*.ts'], rules: refusedPaths('\\.\\.[/](?:webview|extension)[/]', 'docs/figure-design.md 第 8 節: src/shared/ is what the extension and the webview share, so it imports neither. Fix: move what it needs into src/shared/.') },
     { files: ['src/extension/**/*.ts'], rules: refusedPaths('\\.\\.[/]webview[/](?!panels[/])', 'docs/figure-design.md 第 8 節: the extension host imports src/webview/panels/ alone, never the code that runs in the page. Fix: move what both need into src/shared/.') },
     {

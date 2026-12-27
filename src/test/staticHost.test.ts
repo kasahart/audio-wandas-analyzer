@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createStaticHost, LONG_TASK_MS, AFTER_LONG_TASK_MS, type StaticHostDeps } from '../webview/runtime/staticHost';
+import { createStaticHost, LONG_TASK_MS, AFTER_LONG_TASK_MS, type StaticHostDeps } from '../webview/runtime/web/staticHost';
 import { withoutResponseEnvelope } from '../shared/protocol/schemaValidation';
 import type { WebviewHostApi } from '../webview/runtime/types';
 import { getStrings, type UiStrings } from '../shared/i18n/strings';
@@ -997,7 +997,7 @@ test('Web tiles (#993): a track taken off is let go in the Worker before the tra
     };
     app.host.releaseSource!('/sources/rec/a.wav');
     await settle(() => unloadsAtNews.length > 0);
-    assert.equal(unloadsAtNews[0], 1, 'Rule: the Worker lets the track go before the page hears the tracks changed (a tile asked then is judged on the memory freed). Fix: releaseSource (runtime/staticHost.ts).');
+    assert.equal(unloadsAtNews[0], 1, 'Rule: the Worker lets the track go before the page hears the tracks changed (a tile asked then is judged on the memory freed). Fix: releaseSource (runtime/web/staticHost.ts).');
 });
 
 test('Web tiles (#993): a file read for a tile or a scan is loaded as passing, so it needs no track\'s place', { timeout: SETTLE_LIMIT_MS }, async () => {

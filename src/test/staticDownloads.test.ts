@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStaticDownloads } from '../webview/runtime/staticDownloads';
+import { createStaticDownloads } from '../webview/runtime/web/staticDownloads';
 
 function fakeBrowser() {
     const clicked: Array<{ href: string; download: string }> = [];
