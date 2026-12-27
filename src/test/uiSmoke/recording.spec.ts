@@ -66,7 +66,7 @@ test('static page: ● Record pressed while Python is still starting records at 
 
 test('static page: while recording, the strip under the bar shows the take\'s newest seconds, made by the Worker from what the page sent', async ({ page }) => {
     close = await openServedStaticPage(page);
-    const WEB_FIX = 'Fix: see src/webview/runtime/browserCapture.ts (live: the newest seconds sent), staticHost.ts (the Worker asked) and browser_service.keep_live_json';
+    const WEB_FIX = 'Fix: see src/webview/runtime/web/browserCapture.ts (live: the newest seconds sent), staticHost.ts (the Worker asked) and browser_service.keep_live_json';
     await page.locator('[data-action="record-audio"]').click();
     const bar = page.locator('[data-recording-bar]');
     await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000 }).toContain('0:01');

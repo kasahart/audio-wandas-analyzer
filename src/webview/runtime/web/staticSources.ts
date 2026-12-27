@@ -1,7 +1,7 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import type { BrowserLimits } from '../../shared/protocol/generated/backendProtocolSchema';
-import { userErrorText } from '../../shared/protocol/backendProtocol';
-import { isSupportedAudioFile } from '../../shared/utils/audioTarget';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import type { BrowserLimits } from '../../../shared/protocol/generated/backendProtocolSchema';
+import { userErrorText } from '../../../shared/protocol/backendProtocol';
+import { isSupportedAudioFile } from '../../../shared/utils/audioTarget';
 
 /** A file found under a picked or dropped folder, by its path from that folder's name. */
 export interface FoundFile { path: string; file: File }

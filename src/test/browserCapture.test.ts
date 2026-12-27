@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { createBrowserCapture, LIVE_SEND_SECONDS, newestSamples, type BrowserCaptureDeps, type LiveSamples } from '../webview/runtime/browserCapture';
+import { createBrowserCapture, LIVE_SEND_SECONDS, newestSamples, type BrowserCaptureDeps, type LiveSamples } from '../webview/runtime/web/browserCapture';
 import { RecordingRefused } from '../webview/runtime/recordingSession';
 
 const strings = getStrings('en');

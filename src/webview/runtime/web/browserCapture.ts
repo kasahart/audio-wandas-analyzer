@@ -1,7 +1,7 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import { BROWSER_LIMITS } from '../../shared/protocol/generated/browserLimits';
-import { blockPeakDbfs, channelPeaksDbfs, floatWavBytes } from './recordingWav';
-import { RecordingRefused, type Capture, type LiveSnapshot, type RecordingBudget, type RecordingInput, type RecordingPort } from './recordingSession';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { BROWSER_LIMITS } from '../../../shared/protocol/generated/browserLimits';
+import { blockPeakDbfs, channelPeaksDbfs, floatWavBytes } from '../recordingWav';
+import { RecordingRefused, type Capture, type LiveSnapshot, type RecordingBudget, type RecordingInput, type RecordingPort } from '../recordingSession';
 
 /**
  * The browser version's microphone, behind the shared recording session (recordingSession.ts). It only opens an

@@ -1,6 +1,6 @@
-import type { AnalysisCancellationSignal } from '../../shared/analysis/analysisClient';
-import type { SessionRequests } from '../../shared/analysis/analysisSession';
-import { BackendProtocolError, PendingBackendRequests, rejectPendingRequests, settleBackendRequest } from '../../shared/protocol/backendProtocol';
+import type { AnalysisCancellationSignal } from '../../../shared/analysis/analysisClient';
+import type { SessionRequests } from '../../../shared/analysis/analysisSession';
+import { BackendProtocolError, PendingBackendRequests, rejectPendingRequests, settleBackendRequest } from '../../../shared/protocol/backendProtocol';
 import { parseWorkerMessage, parseWorkerResult, type WorkerCommand, type WorkerRequest, type WorkerResult } from './workerProtocol';
 
 export type PythonState = 'starting' | 'ready' | 'failed' | 'stopped';

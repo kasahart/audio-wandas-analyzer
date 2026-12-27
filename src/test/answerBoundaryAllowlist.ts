@@ -29,7 +29,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/spectrumRequestScheduler.ts#desired': notAnswer('the latest cursor-spectrum request wanted per track, not yet sent'),
     'src/webview/runtime/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
     'src/webview/runtime/entryRedraw.ts#afterwards': notAnswer('callbacks to run after this frame\'s redraws'),
-    'src/webview/runtime/staticHost.ts#pendingTreePaths': notAnswer('folder paths whose listing is being read'),
+    'src/webview/runtime/web/staticHost.ts#pendingTreePaths': notAnswer('folder paths whose listing is being read'),
     'src/webview/runtime/entryHeaders.ts#again': notAnswer('paths whose header is to be read again (the file changed on disk); the earlier header shows until the new one is in'),
 
     // ── Listeners ──
@@ -40,8 +40,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/hostMessaging.ts#saving': notAnswer('exported files on their way to disk by request id: the promise each answer settles'),
     'src/webview/runtime/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
     'src/webview/runtime/runtimeEvents.ts#listeners': notAnswer('runtime event listeners'),
-    'src/webview/runtime/staticHost.ts#inboundListeners': notAnswer('host message listeners'),
-    'src/webview/runtime/staticHost.ts#waiting': notAnswer('the Worker tasks waiting their turn (loads, scans, figure requests), not their answers'),
+    'src/webview/runtime/web/staticHost.ts#inboundListeners': notAnswer('host message listeners'),
+    'src/webview/runtime/web/staticHost.ts#waiting': notAnswer('the Worker tasks waiting their turn (loads, scans, figure requests), not their answers'),
     'src/webview/panels/ComparisonPanel.ts#testMessageDisposables': notAnswer('test bridge listeners per panel, to dispose'),
 
     // ── What is on screen: canvases, drawings, marks, zoom and gestures ──
@@ -87,10 +87,10 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/trackStageMode.ts#IMAGE_FRAMES': notAnswer('a constant: the Frame kinds drawn as images'),
     'src/webview/runtime/trackStageMode.ts#FIGURE_FRAMES': notAnswer('a constant: the Frame kinds whose lines the Figure overlays'),
     'src/webview/runtime/trackStageModel.ts#baseAllowed': notAnswer('a constant: the steps a base group may compare'),
-    'src/webview/runtime/staticHost.ts#folder': notAnswer('the files of the folder opened in the browser'),
-    'src/webview/runtime/staticHost.ts#tileUrls': notAnswer('the object URLs tiles play listed files from (addresses of the files, not answers)'),
-    'src/webview/runtime/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
-    'src/webview/runtime/staticDownloads.ts#entries': notAnswer('files of one download being written'),
+    'src/webview/runtime/web/staticHost.ts#folder': notAnswer('the files of the folder opened in the browser'),
+    'src/webview/runtime/web/staticHost.ts#tileUrls': notAnswer('the object URLs tiles play listed files from (addresses of the files, not answers)'),
+    'src/webview/runtime/web/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
+    'src/webview/runtime/web/staticDownloads.ts#entries': notAnswer('files of one download being written'),
     'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trendPanel.ts#waiting': notAnswer('the summary steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trendPanel.ts#rows': notAnswer('the rows of the lists shown, each with the recording it names in the trend last read (made again with every list)'),
@@ -113,7 +113,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tileMaking.ts#waiting': notAnswer('the steps of making the rest of the tiles sent to the extension and waiting for their reply'),
     'src/extension/panelController.ts#tiles': notAnswer('each panel\'s tile host, which remembers the id of the making of the rest that panel started'),
     'src/extension/panelController.ts#summaries': notAnswer('each panel\'s summary host, which remembers the id of the update that panel started'),
-    'src/webview/runtime/browserCapture.ts#chunks': notAnswer('the microphone samples of the take being recorded, before they become its WAV file'),
+    'src/webview/runtime/web/browserCapture.ts#chunks': notAnswer('the microphone samples of the take being recorded, before they become its WAV file'),
     'src/webview/panels/ComparisonPanel.ts#testSnapshotsByActionId': notAnswer('test bridge snapshots by action id'),
     'src/webview/panels/ComparisonPanel.ts#resultsByPanel': unmigrated('host side: the analysis results each panel was last sent, to send again on reload'),
 
@@ -178,17 +178,17 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/runtime/comparisonRuntime.ts#let pythonEnvironmentState': notAnswer('the host\'s word on the Python environment, replaced by each: a status shown, not an answer of a file'),
     'src/webview/runtime/spectrogramSettingsPopover.ts#let reported': notAnswer('the display range last told to the host, so the same one is not told twice (settings, not an answer)'),
     'src/webview/runtime/spectrogramSettingsStore.ts#this.current.display': notAnswer('the spectrogram\'s display range as the user set it (settings)'),
-    'src/webview/runtime/staticHost.ts#appState.spectrogramSettings': notAnswer('the browser host\'s spectrogram settings (settings, not an answer)'),
+    'src/webview/runtime/web/staticHost.ts#appState.spectrogramSettings': notAnswer('the browser host\'s spectrogram settings (settings, not an answer)'),
     'src/webview/runtime/trackStageMode.ts#track.input': notAnswer('a track of this paint (deps.tracks() makes them on each call), named by its step\'s fresh scan'),
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.resultsByPanel.set': unmigrated('host side: the results each panel was last sent, to send again on reload (resultsByPanel)'),
-    'src/webview/runtime/staticHost.ts#regions.add': notAnswer('regions of a download in progress'),
+    'src/webview/runtime/web/staticHost.ts#regions.add': notAnswer('regions of a download in progress'),
     'src/extension/analysisOrchestrator.ts#results.push': notAnswer('one batch\'s results, returned at its end'),
     'src/extension/calibrationStore.ts#next[key]': notAnswer('the calibration profiles being written (the user\'s settings, not an answer)'),
     'src/extension/calibrationStore.ts#latest.channels[channelIndex]': notAnswer('a channel\'s calibration as the user set it (settings)'),
     'src/extension/calibrationStore.ts#this.readContent.set': notAnswer('the content id a calibration write confirmed (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
     'src/extension/panelSession.ts#this.cachedResults.set': unmigrated('the host track cache (cachedResultsByFilePath in NOT_ANSWERS): written only with what it was made under (cachedUnder), read only through hasCachedResult'),
     'src/extension/panelSession.ts#this.cachedUnder.set': unmigrated('the version half of the track cache\'s key, written with each result'),
-    'src/webview/runtime/staticHost.ts#source.result': unmigrated('the browser host\'s analysis of a file it opened (the host side, as the extension\'s panel results)'),
+    'src/webview/runtime/web/staticHost.ts#source.result': unmigrated('the browser host\'s analysis of a file it opened (the host side, as the extension\'s panel results)'),
 };
 
 /** answerKey calls that name no file, each with where its versions are instead (answerStoreBoundary.test.ts). */

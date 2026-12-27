@@ -4,7 +4,7 @@ import { getStrings } from '../shared/i18n/strings';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, sessionFull, type FolderEntryHandle, type FoundFile,
-} from '../webview/runtime/staticSources';
+} from '../webview/runtime/web/staticSources';
 
 const strings = getStrings('en');
 const file = (name: string, size = 10, lastModified = 1): File => ({ name, size, lastModified }) as File;

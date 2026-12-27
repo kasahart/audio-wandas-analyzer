@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { choose } from '../webview/runtime/staticDialogs';
+import { choose } from '../webview/runtime/web/staticDialogs';
 
 function page() {
     const dom = new JSDOM('<!doctype html><body><main id="outside"></main></body>');

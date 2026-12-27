@@ -1,8 +1,8 @@
 import {
     BackendProtocolError, isBackendCommand, isJsonObject, parseBackendResult, type BackendCommand, type BackendResult,
-} from '../../shared/protocol/backendProtocol';
-import type { RecordLiveResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import { schemaViolation, withoutResponseEnvelope } from '../../shared/protocol/schemaValidation';
+} from '../../../shared/protocol/backendProtocol';
+import type { RecordLiveResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import { schemaViolation, withoutResponseEnvelope } from '../../../shared/protocol/schemaValidation';
 
 /** Commands only the audio Worker answers (browser/audio.worker.js → browser_service.py), beside the shared ten. */
 export interface WorkerOnlyResults {

@@ -95,7 +95,7 @@ def audit(ref: str | None) -> dict:
     desktop = reach(["src/extension/bootstrap.ts", "python-backend/backend_server.py", *UI_ROOTS])
     web = reach(
         [
-            "src/webview/runtime/staticHostEntry.ts",
+            "src/webview/runtime/web/staticHostEntry.ts",
             "src/shared/analysis/analysisTypes.ts",
             "python-backend/browser_service.py",
             *UI_ROOTS,

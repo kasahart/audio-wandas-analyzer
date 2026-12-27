@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BackendProtocolError } from '../shared/protocol/backendProtocol';
 import { withoutResponseEnvelope } from '../shared/protocol/schemaValidation';
-import { parseWorkerMessage, parseWorkerResult } from '../webview/runtime/workerProtocol';
+import { parseWorkerMessage, parseWorkerResult } from '../webview/runtime/web/workerProtocol';
 
 test('Worker-only replies are checked against their own shapes', () => {
     assert.deepEqual(parseWorkerResult('load', { filePath: '/sources/a.wav' }), { filePath: '/sources/a.wav' });
