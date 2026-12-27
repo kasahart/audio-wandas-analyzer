@@ -749,6 +749,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     let lanesMarked = false;
     function paintNow(): void {
         if (!state.on) return;
+        source.drawing();
         const recipe = deps.recipe();
         const id = chosen();
         const shownStage = state.stage && recipe && recipeSteps(recipe.recipe).find(step => step.id === state.stage)?.bypassed ? state.stage : id;
@@ -1326,6 +1327,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
 /** A stage source asked by lines (a channel row's key or a file's path), as the source of their files (#1027). */
 function linesOnFiles(files: StageSource): StageSource {
     return {
+        drawing: () => files.drawing(),
         ensure: (spec, lines) => files.ensure(spec, [...new Set(lines.map(fileOfKey))]),
         view: (spec, line) => files.view(spec, fileOfKey(line)),
         result: (spec, line) => files.result(spec, fileOfKey(line)),

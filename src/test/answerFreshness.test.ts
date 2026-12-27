@@ -32,6 +32,31 @@ test('a step picture that failed for a passing reason is no picture for the paus
     assert.deepEqual(posted[1].filePaths, ['/a.wav']);
 });
 
+test('a comparison of more recordings than specs are kept, each at a time offset of its own, ends: every one is asked once', () => {
+    const count = 60, posted: Array<{ requestId?: string; filePaths?: string[] }> = [];
+    const stages = createStageSource('t', message => posted.push(message), () => undefined);
+    const lines = Array.from({ length: count }, (_, index) => ({ path: `/r${index}.wav`, spec: { key: `welch|at|${index / 10}`, message: { stage: 's1', offsetSeconds: index / 10 } } }));
+    // As the comparison draws: every answer read, the first one lacking asked for.
+    const draw = (): number => {
+        stages.drawing();
+        const lacking = lines.filter(({ spec, path }) => stages.result(spec, path) === undefined);
+        if (lacking.length) stages.ensure(lacking[0].spec, [lacking[0].path]);
+        return lacking.length;
+    };
+    const other = { key: 'another step', message: { stage: 's0' } };
+    const answer = (requestId: string, filePath: string): void => {
+        stages.handle({ type: 'compare-scan-result', requestId, filePath, result: { ok: true, input: { id: 'v1' }, stage } } as { type: string });
+        stages.handle({ type: 'compare-scan-done', requestId } as { type: string });
+    };
+    while (draw() && posted.length <= 2 * count) { const { requestId = '', filePaths = [] } = posted[posted.length - 1]; answer(requestId, filePaths[0]); }
+    assert.equal(posted.length, count, 'Rule: every answer the picture on show needs is kept, however many there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/stageSource.ts drawing');
+    // Off the screen they are kept as any other: the latest CACHED_SPECS of them.
+    stages.drawing();
+    stages.ensure(other, ['/r0.wav']);
+    answer(posted[posted.length - 1].requestId ?? '', '/r0.wav');
+    assert.equal(lines.filter(({ spec, path }) => stages.result(spec, path) !== undefined).length, 48, 'the limit applies to those no picture on show needs');
+});
+
 test('a scan the request does not fit (a region past the file) is not asked again; a new region is', () => {
     let now = 0;
     const posted: Array<{ requestId?: string; filePaths?: string[] }> = [];

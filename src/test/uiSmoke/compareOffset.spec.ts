@@ -179,6 +179,36 @@ test('▶ in Compare plays the region of the tracks\' time axis: a recording wit
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
+test('fifty recordings, each at a time offset of its own, are all drawn, and each is asked for once', async ({ page }) => {
+    test.setTimeout(120_000);
+    test.skip(!backend && !backendRequired(), fixtureError);
+    const count = 50, seconds = 0.5;
+    const many: ScannedFile[] = Array.from({ length: count }, (_, index) => {
+        const filePath = path.join(folder, `many-${String(index).padStart(2, '0')}.wav`);
+        writeFileSync(filePath, wav(Float64Array.from({ length: RATE * seconds }, (_value, at) => 0.3 * Math.sin(2 * Math.PI * (200 + 20 * index) * at / RATE))));
+        return { filePath, result: { ok: true, input: { channels: [{}], durationS: seconds, fs: RATE } } };
+    });
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEntry(page, many, { language: 'en', recipe });
+    const stop = await bridgeComparison(page, backend!, recipe);
+    await page.evaluate(({ paths, seconds, rate }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: rate, durationSeconds: seconds, channelCount: 1, sampleCount: rate * seconds,
+        channels: [{ label: 'L', peakAbsolute: 0.3, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 0.3], maxT: [0.2, 0.4], absolutePeak: 0.3 } }],
+    })) } })), { paths: many.map(file => file.filePath), seconds, rate: RATE });
+    await expect(page.locator('.track-row')).toHaveCount(count);
+    await act(page, many.map((_, trackIndex) => ({ action: 'set-track-offset', trackIndex, payload: { offsetSeconds: (trackIndex + 1) / 1000 } })));
+    await showView(page, 'compare');
+    await page.locator('[data-step-input] .step-body').first().click();
+    const rule = 'Rule: every answer the picture on show needs is kept, however many time offsets there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/stageSource.ts drawing';
+    await expect(page.locator('.track-stage'), rule).toHaveAttribute('data-pending', '', { timeout: 60_000 });
+    await drawn(page);
+    expect((await seen(page)).lanes[0].lines.length, rule).toBeGreaterThanOrEqual(count);
+    const asked = (await scans(page)).filter(scan => scan.offsetSeconds !== undefined).map(scan => `${scan.stage} ${scan.filePaths.join()} ${scan.offsetSeconds}`);
+    expect(new Set(asked).size, 'each at its own offset').toBeGreaterThanOrEqual(count);
+    expect(asked.length, rule).toBe(new Set(asked).size);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
 test('the frame and the cursor stay at the times they were set at when a track\'s offset changes, there and back', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the two recordings: ${fixtureError}`);
     await open(page);

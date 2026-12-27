@@ -25,6 +25,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     // ── Requests on their way (routing: which callback or screen an answer goes to, never the answer) ──
     'src/webview/runtime/hostRequests.ts#known': inLayer('requests on their way by id (which slot an answer is for)'),
     'src/webview/runtime/hostRequests.ts#current': inLayer('each slot\'s current request id'),
+    'src/webview/runtime/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
     'src/webview/runtime/regionPeak.ts#waiting': notAnswer('region peaks on their way by request id: the callback each answer goes to (the answers are kept in the store beside it)'),
     'src/webview/runtime/spectrumRequestScheduler.ts#desired': notAnswer('the latest cursor-spectrum request wanted per track, not yet sent'),
     'src/webview/runtime/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
