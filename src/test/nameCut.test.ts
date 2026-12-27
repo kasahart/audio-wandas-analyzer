@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { middleEllipsis } from '../shared/dataset/datasetTable';
 import { graphemes } from '../shared/utils/graphemes';
-import { nameHtml } from '../webview/runtime/entryTableHtml';
+import { nameHtml } from '../webview/runtime/entry/entryTableHtml';
 import { sharedEnd, shortTailLength, tailLength } from '../webview/runtime/common/nameTail';
 import { fittedText } from '../webview/runtime/common/exportDownloads';
 import { fitted } from '../webview/figure/pngLegend';

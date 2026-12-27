@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { SummaryTrendResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
-import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
+import { entryScreenHtml } from '../webview/runtime/entry/entryTableHtml';
 import { estimateText } from '../webview/runtime/common/estimateText';
 import { createTrendPanel, farCells, planText, trendNotes, usualText } from '../webview/runtime/trend/trendPanel';
 import { figurePage } from './helpers/figureStandIn';

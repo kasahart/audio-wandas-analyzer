@@ -5,7 +5,7 @@ import { expect, settled, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { fillTemplate, getStrings } from '../../shared/i18n/strings';
-import { SESSION_VERSION } from '../../webview/runtime/entrySession';
+import { SESSION_VERSION } from '../../webview/runtime/entry/entrySession';
 import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**

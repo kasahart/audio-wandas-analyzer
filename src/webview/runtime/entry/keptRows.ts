@@ -11,7 +11,7 @@
  * its mouseover.
  */
 
-import { HINT_CHANGED_EVENT } from './common/hintFooter';
+import { HINT_CHANGED_EVENT } from '../common/hintFooter';
 
 /** The key a top-level row is matched by; rows without one (spacers, the unmatched list) are matched in order. */
 function rowKey(node: Node): string | null {

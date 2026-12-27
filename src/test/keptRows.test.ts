@@ -3,9 +3,9 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { datasetRows, type DatasetRow, type FileInfo } from '../shared/dataset/datasetTable';
-import { datasetRowsHtml, type DatasetScreenView } from '../webview/runtime/entryTableHtml';
+import { datasetRowsHtml, type DatasetScreenView } from '../webview/runtime/entry/entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../webview/runtime/common/listSizes';
-import { writeKeptRows } from '../webview/runtime/keptRows';
+import { writeKeptRows } from '../webview/runtime/entry/keptRows';
 
 const strings = getStrings('en');
 const files = ['/d/a.wav', '/d/b.wav', '/d/c.wav'];

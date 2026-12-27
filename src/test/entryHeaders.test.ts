@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHeaderProbe } from '../webview/runtime/entryHeaders';
+import { createHeaderProbe } from '../webview/runtime/entry/entryHeaders';
 
 test('headers are asked for once per file not read yet; answers of another request are stale', () => {
     const probe = createHeaderProbe();

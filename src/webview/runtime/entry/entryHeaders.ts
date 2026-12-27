@@ -2,8 +2,8 @@
  * The entry table's reading of the files' headers (their channels, lengths and sample rates; no audio decoded), and
  * what reading a set of recordings costs by those lengths.
  */
-import { createFailureHold, createLatestAnswers } from './common/answerStore';
-import type { EntryProbeMessage, EntryProbePublication } from '../../shared/analysis/entryScan';
+import { createFailureHold, createLatestAnswers } from '../common/answerStore';
+import type { EntryProbeMessage, EntryProbePublication } from '../../../shared/analysis/entryScan';
 
 /**
  * What reading recordings takes, for the estimate before a large base group is read: a fixed part per file and a

@@ -13,7 +13,7 @@ export const VALUE_HELPERS: readonly string[] = [
     ...['formatMeasurementNumber', 'formatMeasuredLevel', 'formatClockTime', 'formatReportDuration', 'uiNumber'].map(name => `src/shared/utils/format.ts:${name}`),
     ...['niceStep', 'niceTicks', 'niceRange', 'niceRangeOnStep', 'heatmapDbRange', 'widened', 'roundOff'].map(name => `src/shared/utils/ticks.ts:${name}`),
     'src/shared/utils/csv.ts:csvNumber',
-    'src/webview/runtime/entryTableHtml.ts:formatValue',
+    'src/webview/runtime/entry/entryTableHtml.ts:formatValue',
     'src/webview/runtime/compare/comparePanes.ts:level',
     'src/webview/figure/axisNames.ts:exponentText',
     'src/webview/runtime/common/figureModel.ts:laneAmplitudeRange',
@@ -28,7 +28,7 @@ export const VALUE_HELPERS: readonly string[] = [
 
 /** Functions that write a number nobody reads as a value of a chart, each with why. */
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
-    'src/webview/runtime/entryRuntime.ts:writeDistNote': 'how many recordings the distribution has in view, when too many to show as pictures: a count, no measured value',
+    'src/webview/runtime/entry/entryRuntime.ts:writeDistNote': 'how many recordings the distribution has in view, when too many to show as pictures: a count, no measured value',
     'src/webview/runtime/compare/stageStack.ts:writeMissing': 'the recordings not in the picture laid over one another: their names, and the number of the role one takes (R6)',
     'src/webview/runtime/arrange/arrangeTravel.ts:words': 'the number of a recording\'s role (0–3) on its sheet while it goes from one arrangement to another, beside its name and its value exactly as the table wrote them (EntryTile.value); it computes and formats no value',
     'src/webview/runtime/playback/bandAudio.ts:of': 'the band listened to through, as the person picked it (an Alt+drag on the cursor spectrum, edges kept to 10 Hz over 1 kHz; or the band of Compare\'s largest Δ, the figure service\'s): a setting said back in words, no value of a chart',
@@ -60,8 +60,8 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/comparisonRuntime.ts:moveCursor': 'the lanes\' data-cursor-at attribute (where the time cursor is on the lanes\' axis, s) for the test that a lane\'s click moves it to the time read, not shown',
     'src/webview/runtime/comparisonRuntime.ts:startComparisonRuntime': 'the page\'s layout markup (buildLayout): toolbar states and counts of the files listed, not a chart\'s value',
     'src/webview/runtime/comparisonRuntime.ts:syncRoleChips': 'a track\'s role chip (base, compare 1–3): which slot it is, not a value',
-    'src/webview/runtime/roleChip.ts:attachRoleChips': 'the role chip\'s menu of slots (compare 1–3), not a value',
-    'src/webview/runtime/entryRuntime.ts:syncColumns': 'the table\'s column count for the layout (data-cols), not shown',
+    'src/webview/runtime/entry/roleChip.ts:attachRoleChips': 'the role chip\'s menu of slots (compare 1–3), not a value',
+    'src/webview/runtime/entry/entryRuntime.ts:syncColumns': 'the table\'s column count for the layout (data-cols), not shown',
     'src/webview/runtime/tracks/offsetInlineEditor.ts:openOffsetEditor': 'the offset field\'s starting text, the user\'s own setting in milliseconds',
     'src/webview/runtime/common/separatorKeys.ts:syncHandle': 'a splitter\'s aria-valuenow / min / max in pixels, for assistive technology: a layout position, not a value',
     'src/webview/runtime/tracks/spectrogramSettingsPopover.ts:syncFromSettings': 'the STFT and display settings fields\' text, the user\'s own settings',

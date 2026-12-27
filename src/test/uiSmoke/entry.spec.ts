@@ -385,7 +385,7 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     await picked.click();
     await picked.locator('[data-action="entry-row-exclude"]').click();
     expect((await snapshot(page))?.visibleKeys).not.toContain(pickedKey);
-    expect((await snapshot(page))?.focused, 'Rule: ▶ plays no recording that was taken out. Fix: entry-row-exclude in src/webview/runtime/entryRuntime.ts').toBe(nextKey);
+    expect((await snapshot(page))?.focused, 'Rule: ▶ plays no recording that was taken out. Fix: entry-row-exclude in src/webview/runtime/entry/entryRuntime.ts').toBe(nextKey);
     // The excluded are in the order chosen too.
     await rows(page).nth(5).hover();
     await rows(page).nth(5).locator('[data-action="entry-row-exclude"]').click();
@@ -395,7 +395,7 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     const up = await order();
     await page.locator('[data-action="entry-sort"]').selectOption('name:down');
     expect(up).toHaveLength(2);
-    expect(await order(), 'Rule: Sort orders the rows it stands over. Fix: rebuild in src/webview/runtime/entryRuntime.ts').toEqual([...up].reverse());
+    expect(await order(), 'Rule: Sort orders the rows it stands over. Fix: rebuild in src/webview/runtime/entry/entryRuntime.ts').toEqual([...up].reverse());
 });
 
 test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys on a button stay that button\'s (I8)', async ({ page }) => {
@@ -1060,7 +1060,7 @@ test('Open Compare looks unavailable while slots 1–3 are empty and says why; a
     await expect(page.locator('#hint-footer')).toHaveText(why);
     await page.keyboard.press('1');
     await expect(open).toHaveAttribute('aria-disabled', 'false');
-    await expect(page.locator('#hint-footer'), 'Rule: the footer says no reason that no longer holds. Fix: markOpenable in src/webview/runtime/entryRuntime.ts.').not.toHaveText(why);
+    await expect(page.locator('#hint-footer'), 'Rule: the footer says no reason that no longer holds. Fix: markOpenable in src/webview/runtime/entry/entryRuntime.ts.').not.toHaveText(why);
 });
 
 test('Calibrate all hands the host the recordings listed now: excluded ones left out, each file once (#900)', async ({ page }) => {

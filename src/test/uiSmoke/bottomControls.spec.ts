@@ -294,7 +294,7 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     expect(await picked()).toBe(second);
 
     // The picked recording hidden (the list of excluded ones holds another): ▶ and an empty role do not act on it unseen.
-    const unseen = `Rule: ▶ and an empty role act on the recording picked only while a row shows it. Fix: listedFocus in src/webview/runtime/entryRuntime.ts`;
+    const unseen = `Rule: ▶ and an empty role act on the recording picked only while a row shows it. Fix: listedFocus in src/webview/runtime/entry/entryRuntime.ts`;
     await rows.nth(3).hover();
     await rows.nth(3).locator('[data-action="entry-row-exclude"]').click();
     const excluded = page.locator('[data-action="entry-view-excluded"]');

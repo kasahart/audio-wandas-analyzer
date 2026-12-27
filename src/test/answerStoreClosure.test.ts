@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test, { mock } from 'node:test';
 import { answerKey, createAnswerSlot, createAnswerStore, createFailureHold, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
-import { createHeaderProbe } from '../webview/runtime/entryHeaders';
+import { createHeaderProbe } from '../webview/runtime/entry/entryHeaders';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 

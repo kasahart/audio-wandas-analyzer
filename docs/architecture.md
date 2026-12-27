@@ -267,7 +267,7 @@ flowchart LR
 
 ### 7.1 入口の表（entry table）
 
-対象: [src/webview/runtime/entryRuntime.ts](../src/webview/runtime/entryRuntime.ts) / [entryTableHtml.ts](../src/webview/runtime/entryTableHtml.ts) / [src/shared/analysis/entryScan.ts](../src/shared/analysis/entryScan.ts)
+対象: [src/webview/runtime/entry/entryRuntime.ts](../src/webview/runtime/entryRuntime.ts) / [entryTableHtml.ts](../src/webview/runtime/entryTableHtml.ts) / [src/shared/analysis/entryScan.ts](../src/shared/analysis/entryScan.ts)
 
 入口は録音の一覧です。録音を選んで比較へ渡すだけで、解析はしません。レベルやスペクトルなどの答えは持たず、自分では何も数えません（`src/test/entryNoAnalysis.test.ts` が、入口のファイルが送るメッセージと import を確かめます）。`entryRuntime.ts` の `createEntryScreen` は画面の配線だけを持ちます。描き直しは [entryRedraw.ts](../src/webview/runtime/entryRedraw.ts) がまとめ、クリック・キー・変更ごとに 1 回だけ描きます。部品: スロットと役割 [entrySlots.ts](../src/webview/runtime/common/entrySlots.ts)、ヘッダの読み取り（チャンネル数・長さ・サンプルレート。音は復号しない）と読む時間の見積もり [entryHeaders.ts](../src/webview/runtime/entryHeaders.ts)、諸元表の数値列の分布（図のサービスが数えて描く Figure） [distributionFigure.ts](../src/webview/screens/distributionFigure.ts)、列の絞り込み [entryFilterPopover.ts](../src/webview/runtime/entryFilterPopover.ts)、比較する行の基準（スロット 0 か群） [entryBase.ts](../src/webview/runtime/entryBase.ts)、フォルダのセッション [entrySession.ts](../src/webview/runtime/entrySession.ts)。
 

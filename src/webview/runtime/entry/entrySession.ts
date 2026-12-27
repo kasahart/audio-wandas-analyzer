@@ -3,11 +3,11 @@
  * entry table, saved a moment after each change once the stored one has come back at open (so the defaults of a
  * fresh open never overwrite it), and read back with anything that no longer fits the folder's files left out.
  */
-import { fileOfKey, INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId } from '../../shared/dataset/datasetTable';
-import { isRecipeChain } from '../../shared/recipe/recipeSteps';
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
+import { fileOfKey, INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId } from '../../../shared/dataset/datasetTable';
+import { isRecipeChain } from '../../../shared/recipe/recipeSteps';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { DatasetScreenView } from './entryTableHtml';
-import { restoredSlots, type Slots } from './common/entrySlots';
+import { restoredSlots, type Slots } from '../common/entrySlots';
 
 export const SESSION_VERSION = 1;
 

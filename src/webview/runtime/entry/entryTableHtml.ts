@@ -6,16 +6,16 @@
  * the CSV rows and recordings that did not match, with why. Text is limited to names, numbers and short labels;
  * actions are `data-action` attributes handled by entryRuntime.ts.
  */
-import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
-import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
-import { uiNumber } from '../../shared/utils/format';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hoverHintAttr, titledHintAttr as hintAttr } from './common/hintFooter';
-import { withMinus } from '../../shared/utils/numberText';
-import { summarizeAudioCandidates } from '../../shared/dataset/asdData';
-import { graphemes } from '../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from './common/nameTail';
-import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../shared/dataset/datasetTable';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
+import { uiNumber } from '../../../shared/utils/format';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { hoverHintAttr, titledHintAttr as hintAttr } from '../common/hintFooter';
+import { withMinus } from '../../../shared/utils/numberText';
+import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
+import { graphemes } from '../../../shared/utils/graphemes';
+import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from '../common/nameTail';
+import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
 

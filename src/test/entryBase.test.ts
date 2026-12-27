@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { datasetRows, fileOfKey, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
-import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entryBase';
+import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entry/entryBase';
 import { regionCells } from '../webview/runtime/common/reportRow';
 import { countedSet } from '../webview/runtime/common/figureModel';
 
@@ -98,7 +98,7 @@ test('only the entry base builds a base group: no screen, file or report makes i
         return entry.isDirectory() ? (entry.name === 'test' ? [] : files(full)) : full.endsWith('.ts') ? [full] : [];
     });
     const allowed: Record<string, string[]> = {
-        'baseGroupMembers(': ['webview/runtime/entryBase.ts', 'shared/dataset/datasetTable.ts'],
+        'baseGroupMembers(': ['webview/runtime/entry/entryBase.ts', 'shared/dataset/datasetTable.ts'],
     };
     for (const file of files(root)) {
         const text = readFileSync(file, 'utf8');

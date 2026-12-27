@@ -108,7 +108,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         const row = name => rows.filter({ hasText: name });
 
         await step('open a folder', 'picked a folder with two WAVs and a text file in "Open a folder"',
-            'src/webview/runtime/web/staticHost.ts (listOpenedFolder) and the entry table, src/webview/runtime/entryRuntime.ts', async () => {
+            'src/webview/runtime/web/staticHost.ts (listOpenedFolder) and the entry table, src/webview/runtime/entry/entryRuntime.ts', async () => {
                 await page.locator('input[webkitdirectory]').setInputFiles(folder);
                 await page.getByRole('status').filter({ hasText: S.browserFolderOpened.replace('{count}', '2') }).waitFor({ timeout: 60000 });
                 await row('b-compare.wav').waitFor();
@@ -152,7 +152,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
             });
 
         await step('put the recordings in slots', 'hovered each row and chose 0 (base) and 1 (compare 1) in its 0–3 menu',
-            'the row\'s slot menu in src/webview/runtime/entryRuntime.ts (entry-row-slotmenu, entry-row-slot)', async () => {
+            'the row\'s slot menu in src/webview/runtime/entry/entryRuntime.ts (entry-row-slotmenu, entry-row-slot)', async () => {
                 for (const [name, slot] of [['a-base.wav', 0], ['b-compare.wav', 1]]) {
                     await row(name).hover();
                     await row(name).locator('[data-action="entry-row-slotmenu"]').click();

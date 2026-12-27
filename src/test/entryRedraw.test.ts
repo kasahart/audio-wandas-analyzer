@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRedraw, createThrottle } from '../webview/runtime/entryRedraw';
+import { createRedraw, createThrottle } from '../webview/runtime/entry/entryRedraw';
 
 function recorder() {
     const drawn: string[] = [];

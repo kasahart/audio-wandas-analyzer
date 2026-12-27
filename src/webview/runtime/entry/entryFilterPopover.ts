@@ -3,7 +3,7 @@
  * of text) or a range (a column of numbers), then OK / Cancel. It keeps the draft while it is open; the screen
  * owns the one popover box it is drawn in, and what the user chose (the filters and the order).
  */
-import { columnValues, isInfo, valueOf, type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type ValueId } from '../../shared/dataset/datasetTable';
+import { columnValues, isInfo, valueOf, type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type ValueId } from '../../../shared/dataset/datasetTable';
 import { checkListHtml, filterPopHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 
 type SortColumn = DatasetScreenView['sort']['column'];

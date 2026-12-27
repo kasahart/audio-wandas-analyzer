@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { conditionLines, conditionsToMove, createEntryConditions, folderStopOf, ONE_LINE_FROM_PX, TWO_LINES_FROM_PX, type FolderStop } from '../webview/runtime/entryConditions';
-import { entryScreenHtml, sortOptionsHtml } from '../webview/runtime/entryTableHtml';
+import { conditionLines, conditionsToMove, createEntryConditions, folderStopOf, ONE_LINE_FROM_PX, TWO_LINES_FROM_PX, type FolderStop } from '../webview/runtime/entry/entryConditions';
+import { entryScreenHtml, sortOptionsHtml } from '../webview/runtime/entry/entryTableHtml';
 
 const RULE = 'Rule: the folder screen\'s conditions are one row of what applies to the arrangement on screen; what has no room is in its "…" menu, never out of reach.';
-const FIX = 'Fix: src/webview/runtime/entryConditions.ts and the row\'s markup in src/webview/runtime/entryTableHtml.ts (entryScreenHtml)';
+const FIX = 'Fix: src/webview/runtime/entry/entryConditions.ts and the row\'s markup in src/webview/runtime/entry/entryTableHtml.ts (entryScreenHtml)';
 const STOPS: readonly FolderStop[] = ['trend', 'distribution', 'table', 'tiles'];
 
 function screenOf(language: 'en' | 'ja' = 'en') {
