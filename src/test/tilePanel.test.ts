@@ -1,24 +1,43 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createSharedScale, SCALE_MOST } from '../webview/runtime/sharedScale';
 import { filledEnds, inOrder, longestOf, TILE, TILE_SIZES, tileAcross, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileRow } from '../webview/runtime/tilePanel';
 import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tilePanel.ts';
+/** The room `columns` tiles lie in at the size's least width: the axis, the pictures and the gaps between them. */
+const roomOf = (columns: number, width: number = TILE.width): number => TILE.axis + columns * width + (columns - 1) * TILE.gap;
 
-test('tiles fill the room across, the frequency axis taking its room once a row', () => {
+test('as many tiles lie in a line as fit at their least width, the frequency axis taking its room once a row', () => {
     const step = TILE.width + TILE.gap;
     assert.equal(tileLayout(TILE.axis + TILE.width, 10).columns, 1, FIX);
     assert.equal(tileLayout(TILE.axis + TILE.width + step - 1, 10).columns, 1, FIX);
     assert.equal(tileLayout(TILE.axis + TILE.width + step, 10).columns, 2, FIX);
-    const ten = tileLayout(TILE.axis + 4 * step, 10);
+    const ten = tileLayout(roomOf(4), 10);
     assert.deepEqual([ten.columns, ten.rows, ten.rowHeight, ten.height], [4, 3, TILE.height + TILE.caption + TILE.tools + TILE.gap, 3 * ten.rowHeight]);
     assert.equal(tileLayout(0, 3).columns, 1, 'a room not measured yet still has a column');
     assert.equal(tileLayout(1000, 0).rows, 0);
 });
 
+test('the tiles of a line share its whole width: no empty strip at the right, at any width and size', () => {
+    const hint = `Rule: docs/display-rules.md R10: tiles fill the width of their area; the size chosen says about how many lie across. ${FIX} tileLayout()`;
+    for (const choice of Object.values(TILE_SIZES)) {
+        for (let width = TILE.axis + choice.width; width <= 3000; width += 7) {
+            const { columns, size } = tileLayout(width, 100, choice), used = roomOf(columns, size.width);
+            assert.ok(used <= width && width - used < columns, `${hint}: ${used} of ${width} px in ${columns} columns`);
+            assert.ok(size.width >= choice.width && size.height >= choice.height, hint);
+        }
+    }
+    const across = (width: number): number[] => [TILE_SIZES.small, TILE_SIZES.medium, TILE_SIZES.large].map(choice => tileLayout(width, 100, choice).columns);
+    assert.deepEqual(across(1245), [7, 4, 2], `${hint}: a window 1280 px wide`);
+    assert.deepEqual(across(1365), [7, 4, 2], `${hint}: a window 1400 px wide`);
+    assert.deepEqual(across(2525), [13, 7, 3], `${hint}: a wide window has more, not only larger ones`);
+    assert.deepEqual(across(270), [1, 1, 1], `${hint}: beside the tracks`);
+});
+
 test('the first tile of a row is wider by the axis, and every picture is as wide as the others', () => {
-    const layout = tileLayout(TILE.axis + 3 * (TILE.width + TILE.gap), 7);
+    const layout = tileLayout(roomOf(3), 7);
     const places = [0, 1, 2, 3].map(index => tilePlace(index, layout));
     assert.deepEqual(places.map(place => place.axis), [TILE.axis, 0, 0, TILE.axis]);
     assert.deepEqual(places.map(place => place.width - place.axis), [TILE.width, TILE.width, TILE.width, TILE.width], FIX);
@@ -28,7 +47,7 @@ test('the first tile of a row is wider by the axis, and every picture is as wide
 });
 
 /** 100 tiles, 4 a line; a line is H high. */
-const FOUR = tileLayout(TILE.axis + 4 * (TILE.width + TILE.gap), 100);
+const FOUR = tileLayout(roomOf(4), 100);
 const H = FOUR.rowHeight;
 
 test('only the rows of tiles on screen are in the window: none before, none after', () => {
@@ -54,7 +73,7 @@ test('a row picked by the keyboard is scrolled to by the least scroll; a row on 
 test('by group, each group begins a line of its own under its heading; ↑ ↓ go to the tile above or under as they lie', () => {
     const hint = `Rule: with rows per group a group's tiles begin a new line under the group's heading. ${FIX} tileLayout()`;
     // 4 a line; groups of 5, 2 and 4 tiles.
-    const layout = tileLayout(TILE.axis + 4 * (TILE.width + TILE.gap), 11, TILE_SIZES.medium, [{ label: 'a', count: 5 }, { label: 'b', count: 2 }, { label: 'c', count: 4 }]);
+    const layout = tileLayout(roomOf(4), 11, TILE_SIZES.medium, [{ label: 'a', count: 5 }, { label: 'b', count: 2 }, { label: 'c', count: 4 }]);
     assert.deepEqual(layout.heads.map(head => [head.label, head.top, head.count]), [['a', 0, 5], ['b', TILE.head + 2 * H, 2], ['c', 2 * TILE.head + 3 * H, 4]], hint);
     assert.deepEqual(layout.lines.map(line => [line.first, line.count]), [[0, 4], [4, 1], [5, 2], [7, 4]], hint);
     assert.equal(layout.height, 3 * TILE.head + 4 * H, hint);
@@ -75,20 +94,55 @@ test('by group, each group begins a line of its own under its heading; ↑ ↓ g
 });
 
 test('a tile\'s size changes how many lie in a line, not the room of the axis', () => {
-    const width = TILE.axis + 4 * (TILE.width + TILE.gap);
+    const width = roomOf(4);
     assert.ok(tileLayout(width, 50, TILE_SIZES.small).columns > 4, FIX);
     assert.ok(tileLayout(width, 50, TILE_SIZES.large).columns < 4, FIX);
-    const large = tileLayout(width, 50, TILE_SIZES.large);
+    const large = tileLayout(roomOf(2, TILE_SIZES.large.width), 50, TILE_SIZES.large);
     assert.deepEqual(tilePlace(1, large), { left: TILE.axis + TILE_SIZES.large.width + TILE.gap, top: 0, width: TILE_SIZES.large.width, axis: 0 });
     assert.equal(large.rowHeight, TILE_SIZES.large.height + TILE.caption + TILE.tools + TILE.gap);
 });
 
-test('a tile is an image lane of its kept picture that shares its colour range with the other tiles on screen', () => {
+test('a tile is an image lane of its kept picture, coloured over the one range of the extents every tile names', () => {
     const alone = tileSpec({ key: 'a', calibrated: false, scaleWith: [], frequency: null });
     assert.deepEqual(alone, { lanes: [{ id: 'tile', kind: 'image', lines: [{ id: 'tile', of: { key: 'a' } }] }], keys: [{ key: 'a', state: 'usable', version: 'a', calibrated: false }] });
     const shared = tileSpec({ key: 'a', calibrated: true, scaleWith: [{ key: 'e2', calibrated: false }, { key: 'e3', calibrated: true }], frequency: null });
-    assert.deepEqual(shared.lanes[0], { id: 'tile', kind: 'image', lines: [{ id: 'tile', of: { key: 'a' } }], scaleWith: ['e2', 'e3'] });
+    assert.deepEqual(shared.lanes[0], { id: 'tile', kind: 'image', lines: [{ id: 'tile', of: { key: 'a' } }], scaleWith: ['e2', 'e3'], scaleOwn: false });
     assert.deepEqual(shared.keys.map(key => [key.key, key.calibrated]), [['a', true], ['e2', false], ['e3', true]], 'Fix: src/webview/screens/tileFigure.ts: every key the spec names is listed, each with its own recording\'s calibration');
+});
+
+test('the colour range of the pictures moves to a larger set a few times only, however many come one by one (R9)', () => {
+    const hint = 'Rule: docs/display-rules.md R9: a folder\'s pictures are not drawn again with every picture that comes. Fix: src/webview/runtime/sharedScale.ts settle()';
+    const scale = createSharedScale(), names = Array.from({ length: 300 }, (_, at) => `r${at}`), listed = new Set(names);
+    const extent = (name: string, level = 'dBFS'): { key: string; calibrated: boolean; level: string } => ({ key: `e-${name}`, calibrated: false, level });
+    let sets = 0, last = '';
+    const settle = (whole: boolean, files = listed): number => {
+        scale.settle(whole, () => files);
+        const now = scale.held().map(one => one.key).join();
+        if (now !== last) { sets += 1; last = now; }
+        return scale.held().length;
+    };
+    // The first screen: 24 pictures, one after another. Taken at 1, 4 and 16, and once more when the last is in.
+    names.slice(0, 24).forEach((name, at) => { scale.add(name, name, extent(name)); settle(at === 23); });
+    assert.deepEqual([sets, scale.held().length], [4, 24], hint);
+    // Drawn again (a scroll back, a resize), nothing is new.
+    settle(true); settle(false);
+    assert.equal(sets, 4, hint);
+    // The rest of the folder screen by screen: a screen's pictures change the range once, when they are all in.
+    for (let first = 24; first < 300; first += 24) names.slice(first, first + 24).forEach((name, at, page) => { scale.add(name, name, extent(name)); settle(at === page.length - 1); });
+    assert.ok(sets <= 4 + 12 + 1, `${hint}: ${sets} sets for 300 recordings`);
+    assert.equal(scale.held().length, SCALE_MOST, 'no request names more than so many recordings');
+    // A recording filtered out has no part in it; a level none held is in is taken at once (R1: it has a range of its own).
+    assert.equal((scale.listChanged(), settle(true, new Set(['r298', 'r299']))), 2, hint);
+    scale.add('pa', 'r299', extent('pa', 'Pa'));
+    assert.equal(settle(false, new Set(['r298', 'r299'])), 3, hint);
+    // Nor is it taken anew with every picture of a list filtered to a few of those known.
+    const few = new Set(['r290', 'r291', 'r292', 'r293', 'r294', 'r295']);
+    const kept = (scale.listChanged(), settle(true, few));
+    scale.add('more', 'r290', extent('more'));
+    assert.equal(settle(false, few), kept, hint);
+    assert.equal(settle(true, few), kept + 1, hint);
+    scale.clear();
+    assert.deepEqual(scale.held(), []);
 });
 
 test('every tile is shown over the screen\'s one frequency range, so a row\'s one axis is true of all its tiles', () => {

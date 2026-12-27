@@ -1,4 +1,5 @@
 import { graphemes } from '../../shared/utils/graphemes';
+import { axisInk } from '../shell/levelColours';
 
 /**
  * A figure's PNG with its lines named. On the page a Figure's legend is beside the canvas (HTML), so an image of the
@@ -13,8 +14,7 @@ export interface LegendEntry {
 }
 
 /** The strip's measures, in CSS px (drawn at the canvas's own pixel ratio). */
-const ROW = 18, PAD = 8, STROKE = 18, GAP = 6, BETWEEN = 16, FONT = 11;
-const NAME_COLOUR = '#888';
+const ROW = 18, PAD = 8, STROKE = 18, GAP = 6, BETWEEN = 16, FONT = 12;
 
 /** `text` as it fits in `width` (CSS px): its middle left out (…) when it is wider. */
 export function fitted(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, width: number): string {
@@ -68,7 +68,7 @@ export function withLegend(document: Document, figure: HTMLCanvasElement, entrie
             ctx.lineTo(left + STROKE, y);
             ctx.stroke();
         }
-        ctx.fillStyle = NAME_COLOUR;
+        ctx.fillStyle = axisInk();
         ctx.fillText(name, entry.colour === undefined ? left : left + STROKE + GAP, y);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);

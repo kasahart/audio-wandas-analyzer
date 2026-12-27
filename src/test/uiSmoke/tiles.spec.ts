@@ -5,6 +5,8 @@ import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { fillTemplate, getStrings } from '../../shared/i18n/strings';
+import { SESSION_VERSION } from '../../webview/runtime/entrySession';
+import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**
  * The tile view of the folder table (runtime/tilePanel.ts), through the REAL backend and the extension's own tile
@@ -13,6 +15,11 @@ import { fillTemplate, getStrings } from '../../shared/i18n/strings';
  * is the table's picked row; a tile scrolled away gives its canvas up; Table gives the table back.
  */
 const STR = getStrings('en');
+/**
+ * The folder's session these tests open with: the table's own small pictures off (rowThumbs.spec.ts tests those), so
+ * every picture asked for here is one the tile view asked for.
+ */
+const TABLE_READS_NOTHING = { version: SESSION_VERSION, pictures: false };
 const RATE = 8000;
 const FAST = 16000;
 const COUNT = 60;
@@ -61,20 +68,20 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
-    const tableButton = page.locator('[data-action="entry-view-table"]');
-    const tilesButton = page.locator('[data-action="entry-view-tiles"]');
+    const tableButton = viewSwitch(page, 'table');
+    const tilesButton = viewSwitch(page, 'tiles');
     const box = page.locator('[data-entry-tiles]');
     try {
         // The table first; nothing is asked of a recording until Tiles is pressed.
-        await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
+        await expect(tableButton).toHaveAttribute('aria-checked', 'true');
         await expect(box).toBeHidden();
-        expect(tiles.asked, 'Rule: the table reads no recording. Fix: tilePanel.ts asks only while the tile view is open').toEqual([]);
+        expect(tiles.asked, 'Rule: with its pictures off the table reads no recording. Fix: tilePanel.ts asks only while the tile view is open, or for the rows the table\'s pictures want').toEqual([]);
 
-        await tilesButton.click();
-        await expect(tilesButton).toHaveAttribute('aria-pressed', 'true');
+        await pressInMenu(tilesButton);
+        await expect(tilesButton).toHaveAttribute('aria-checked', 'true');
         await expect(page.locator('.entry-table-wrap')).toBeHidden();
         await expect(box).toBeVisible();
 
@@ -194,7 +201,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         expect(after, 'Rule: Delete moves on to a neighbour. Fix: entryRuntime.ts excludeFocused()').toContain('fan_058');
 
         await expect(key, 'the colour key is the tiles\': gone with them').toBeVisible();
-        await tableButton.click();
+        await pressInMenu(tableButton);
         await expect(key).toBeHidden();
         await expect(box).toBeHidden();
         await expect(page.locator('.entry-table-wrap')).toBeVisible();
@@ -212,10 +219,107 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
     }
 });
 
+test('the tiles fill the width of their area at any width; dragged, they are stretched and asked for again once it rests; the distribution stands beside them when asked for', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const files: ScannedFile[] = NAMES.slice(0, 12).map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    const drawn = async (): Promise<boolean> => { const seen = await tilesSeen(page); return seen.length > 0 && seen.every(tile => tile.seen && !tile.seen.waiting && !tile.note); };
+    const room = () => page.evaluate(() => {
+        const inner = document.querySelector<HTMLElement>('[data-entry-tiles-inner]')!.getBoundingClientRect();
+        const pictures = [...document.querySelectorAll<HTMLElement>('.entry-tile')].map(tile => tile.getBoundingClientRect());
+        const first = pictures.filter(tile => tile.top === pictures[0].top);
+        return { inner: inner.width, empty: inner.right - Math.max(...first.map(tile => tile.right)), columns: first.length };
+    });
+    // The pictures' own size, as the figure service was last asked to draw them; and how many were asked for.
+    const widths = (): Promise<number[]> => page.locator('.entry-tile canvas[data-figure]').evaluateAll(canvases => [...new Set(canvases.map(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { width: number } }> } }).__figureInspect().lanes[0]?.frame.width ?? 0))]);
+    const asked = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'figure-request').length);
+    const hint = 'Rule: docs/display-rules.md R10: the tiles share the width of their area, and are drawn anew at a size only once it rests. Fix: tilePanel.ts tileLayout(), stretch()';
+    const side = page.locator('.entry-side'), beside = page.locator('[data-action="entry-dist-beside"]');
+    try {
+        await showView(page, 'tiles');
+        await expect.poll(drawn, { timeout: 120_000 }).toBe(true);
+        await expect(side, 'Rule: the tiles have the whole width: the distribution has an arrangement of its own. Fix: comparisonDocument.ts .is-dist-beside').toBeHidden();
+        const wide = await room();
+        expect(wide.inner).toBeGreaterThan(1300);
+        expect(wide.columns).toBe(4);
+        expect(wide.empty, hint).toBeLessThan(wide.columns);
+        // Dragged narrower a few pixels at a time: at each width the tiles fill the room, and no picture is asked for on the way.
+        const before = await asked();
+        await page.evaluate(async () => {
+            const box = document.querySelector<HTMLElement>('[data-entry-tiles]')!;
+            box.style.flex = 'none';
+            for (let at = 0; at < 24; at++) { box.style.width = `${1390 - 5 * at}px`; await new Promise(resolve => requestAnimationFrame(resolve)); }
+        });
+        expect((await room()).empty, hint).toBeLessThan(4);
+        const onTheWay = await asked() - before;
+        await expect.poll(widths, { message: hint }).toEqual([Math.floor(((await room()).inner - 56 + 8) / 4) - 8]);
+        await expect.poll(drawn, { timeout: 60_000 }).toBe(true);
+        const shown = await page.locator('.entry-tile').count();
+        expect(await asked() - before, `${hint}: 24 widths, ${shown} tiles, ${onTheWay} asked on the way`).toBeLessThanOrEqual(2 * shown);
+        expect(await page.locator('.entry-tile-figure').evaluateAll(hosts => hosts.map(host => (host as HTMLElement).style.transform).filter(Boolean)), 'drawn at its own size, no picture is stretched').toEqual([]);
+        await page.evaluate(() => { document.querySelector<HTMLElement>('[data-entry-tiles]')!.removeAttribute('style'); });
+
+        // The distribution beside them, asked for in the row of conditions; the tiles fill what is left.
+        await pressInMenu(beside);
+        await expect(side).toBeVisible();
+        await expect.poll(async () => (await room()).inner).toBeLessThan(1000);
+        expect((await room()).empty, hint).toBeLessThan((await room()).columns);
+        await pressInMenu(beside);
+        await expect(side).toBeHidden();
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+    }
+});
+
+test('while pictures come one by one, and as the tiles are scrolled, all tiles are on one colour range, drawn again a few times only', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    const hint = 'Rule: docs/display-rules.md R9: one colour range for the folder\'s pictures, taken anew when the screen\'s are all in, not with each. Fix: src/webview/runtime/sharedScale.ts';
+    // The colour ranges on screen, in one reading: null while a tile there is not drawn yet. `end`: of the list's end, else of its start.
+    const colours = async (end: boolean): Promise<string[] | null> => {
+        const seen = await tilesSeen(page), there = seen.some(tile => tile.key.includes(end ? 'fan_060' : 'fan_001'));
+        return there && seen.every(tile => tile.seen && !tile.seen.waiting && !tile.note && tile.seen.lanes[0]?.image) ? [...new Set(seen.map(tile => JSON.stringify(tile.seen?.lanes[0].image?.colour)))] : null;
+    };
+    const settled = async (end = false): Promise<string[]> => {
+        await expect.poll(() => colours(end), { timeout: 120_000 }).not.toBeNull();
+        return await colours(end) ?? [];
+    };
+    const asked = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'figure-request').length);
+    const box = page.locator('[data-entry-tiles]');
+    try {
+        await showView(page, 'tiles');
+        const quietAlone = await settled();
+        const shown = await page.locator('.entry-tile').count();
+        expect(quietAlone, hint).toHaveLength(1);
+        // Each tile's own picture, and again at the 4th, the 16th and the last to come, at most.
+        expect(await asked(), `${hint}: ${shown} tiles`).toBeLessThanOrEqual(5 * shown);
+        // To the end and back: the louder recordings raise the range's top for all, and it stays when they are out of sight.
+        await box.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        const all = await settled(true);
+        expect(all, hint).toHaveLength(1);
+        expect(JSON.parse(all[0])[1]).toBeGreaterThan(JSON.parse(quietAlone[0])[1]);
+        await box.evaluate(element => { element.scrollTop = 0; });
+        await expect.poll(() => colours(false), { timeout: 60_000, message: hint }).toEqual(all);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+    }
+});
+
 test('Tiles by group lie in rows of their own under the group\'s name; S and L change the tiles\' size; ↓ goes to the tile under', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1280, height: 1000 });
     // Recordings of three lines (5, 2 and 4 of them), listed in another order than by line: a CSV names each one's line.
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-groups-'));
     const lines = ['line_a', 'line_b', 'line_c', 'line_a', 'line_a', 'line_c', 'line_b', 'line_a', 'line_c', 'line_c', 'line_a'];
@@ -224,7 +328,7 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
     // The first recording has two channels: two rows of the table, one tile.
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.02 * (index + 1), 400 + 100 * index, RATE, index === 0 ? 2 : 1)));
     const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: index === 0 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     await pickCsv(page, 'lines.csv', `filename,line,score\n${names.map((name, index) => `${name},${lines[index]},${index + 1}`).join('\n')}\n`);
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
@@ -235,7 +339,7 @@ test('Tiles by group lie in rows of their own under the group\'s name; S and L c
         await expect(sizes).toBeHidden();
         await expect(groups).toBeHidden();
         await expect(page.locator('[data-action="entry-group"]')).toHaveValue('csv:line');
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect(sizes).toBeVisible();
         await expect(groups).toBeVisible();
         await expect(page.locator('.entry-tile')).toHaveCount(11);
@@ -311,23 +415,29 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     const files: ScannedFile[] = NAMES.map((name, index) => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: index === COUNT - 1 ? [{}, {}] : [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     // The page plays the recording itself (as the panel's resource address would give it); `silent` it cannot play,
     // and its answer is held back until the test lets it go, so the chain reaches it before it is known.
     const silent = NAMES[3];
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, held: file => path.basename(file) === silent, audio: file => (path.basename(file) === silent ? '' : `data:audio/wav;base64,${readFileSync(file).toString('base64')}`) });
-    const chain = page.locator('[data-tiles-chain]');
+    // "Play the next one after" is under Details of the bar at the bottom, while the tiles show.
+    const details = page.locator('#bottom-controls [data-bc-more]');
+    const chain = details.locator('[data-bc-chain]');
     const playingTiles = page.locator('.entry-tile.is-playing');
     const sound = page.locator('audio[data-tiles-sound]');
     const tracks = (): Promise<number> => page.locator('audio[id^="track-audio-"]').count();
     const pickedNow = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
     try {
-        await expect(chain).toBeHidden();
+        await details.locator('> summary').click();
+        await expect(chain, 'the table has no chain to choose').toBeHidden();
+        await page.keyboard.press('Escape');
         const tracksBefore = await tracks();
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
+        await details.locator('> summary').click();
         await expect(chain).toBeVisible();
         await expect(chain.locator('input')).toBeChecked();
+        await page.keyboard.press('Escape');
         const order = await page.locator('.entry-tile').evaluateAll(found => found.map(tile => (tile as HTMLElement).dataset.key ?? ''));
         await page.locator('.entry-tile').first().locator('[data-tile-caption]').click();
         expect(await pickedNow()).toBe(order[0]);
@@ -376,8 +486,21 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect.poll(async () => fileOf(await playingTiles.getAttribute('data-key'))).toBe(fileOf(order[4]));
         expect(await page.locator('#a11y-announce').textContent() ?? '', 'passed over without a word').not.toContain(STR.tilesCannotPlay.replace('{name}', '').trim());
 
+        // Gone on to Tracks while it plays: it plays to its end, and nothing follows it there.
+        await page.locator('#arrange-switch [data-stop="tracks"]').click();
+        await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'tracks');
+        expect(await source(), 'the tile left plays on').not.toBe('');
+        await end();
+        expect(await source(), 'Rule: 「続けて再生する」 follows the tiles while they are the arrangement shown, not under Tracks or Compare. Fix: tilePanel.ts left()').toBe('');
+        await page.locator('#arrange-switch [data-stop="tiles"]').click();
+        await page.locator(`.entry-tile[data-key="${order[4]}"] [data-tile-caption]`).click();
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveAttribute('data-key', order[4]);
+
         // Off: the sound ends and nothing follows.
+        await details.locator('> summary').click();
         await chain.locator('input').uncheck();
+        await page.keyboard.press('Escape');
         await end();
         await expect(playingTiles).toHaveCount(0);
         expect(fileOf(await pickedNow())).toBe(fileOf(order[4]));
@@ -387,40 +510,26 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await page.locator('.entry-tile.is-picked [data-tile-caption]').click();
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(1);
-        await page.locator('[data-action="entry-view-table"]').click();
+        await showView(page, 'table');
         expect(await source(), 'Rule: leaving the tile view stops its sound. Fix: tilePanel.ts setOpen()').toBe('');
+
+        // Two tiles compared: a tile that plays on into Compare is what Space stops there, and nothing starts beside it.
+        await showView(page, 'tiles');
+        for (const [slot, key] of [order[0], order[1]].entries()) {
+            await page.locator(`.entry-tile[data-key="${key}"] [data-tile-caption]`).click();
+            await page.keyboard.press(String(slot));
+        }
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(1);
+        await page.locator('#arrange-switch [data-stop="compare"]').click();
+        await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'compare');
+        expect(await source(), 'the tile left plays on').not.toBe('');
+        await page.locator('body').press('Space');
+        expect(await source(), 'Rule: Space stops what sounds, wherever it was started. Fix: trackStageMode.ts (Space), comparisonRuntime.ts stopWhatSounds()').toBe('');
+        await expect(page.locator('.track-btn.is-playing')).toHaveCount(0);
     } finally {
         await tiles.stop();
         await stopFigures();
-    }
-});
-
-test('in a narrow side panel the [Table | Tiles] switch keeps each word on one line (ja)', async ({ page }) => {
-    await page.setViewportSize({ width: 1000, height: 700 });
-    const files: ScannedFile[] = NAMES.slice(0, 3).map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
-    // Docked in the side panel, made narrow.
-    await openEntry(page, files, { language: 'ja', docked: true });
-    await page.evaluate(() => { const dock = document.getElementById('entry-dock'); if (dock) { dock.style.width = '220px'; dock.style.flex = 'none'; } });
-    // The tile view's own controls stand in the same row then.
-    await page.locator('[data-action="entry-view-tiles"]').click();
-    for (const action of ['entry-view-table', 'entry-view-tiles']) {
-        const button = page.locator(`[data-action="${action}"]`);
-        await expect(button).toBeVisible();
-        const { height, line } = await button.evaluate(element => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight) || parseFloat(getComputedStyle(element).fontSize) * 1.4 }));
-        expect(height, `Rule: a switch's word is not broken letter by letter (${action}). Fix: comparisonDocument.ts .entry-view-switch > button { white-space: nowrap }`).toBeLessThan(line * 2);
-    }
-    // Three slots filled: their buttons wrap inside the panel instead of running past it.
-    await page.locator('[data-action="entry-view-table"]').click();
-    for (const [index, key] of [[0, '0'], [1, '1'], [2, '2']] as const) {
-        await page.locator('[data-entry-rows] tr').nth(index).locator('td').first().click();
-        await page.keyboard.press(key);
-    }
-    await page.locator('[data-action="entry-view-tiles"]').click();
-    const slotButtons = page.locator('[data-tiles-slots] [data-action="entry-tiles-slot"]');
-    await expect(slotButtons).toHaveCount(3);
-    const right = await page.locator('#entry-dock').evaluate(element => element.getBoundingClientRect().right);
-    for (const edge of await slotButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().right))) {
-        expect(edge, 'Rule: the slot buttons stay inside a narrow panel. Fix: comparisonDocument.ts .entry-tiles-slots (flex-wrap, min-width 0)').toBeLessThanOrEqual(right + 0.5);
     }
 });
 
@@ -433,7 +542,7 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
     const names = lengths.map((_, index) => `r_${index + 1}.wav`);
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lengths[index])));
     const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     // The second recording is calibrated (Pa): its level does not compare with the others' (dBFS), so a colour range
     // typed for theirs never holds for it (R1).
@@ -451,7 +560,7 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
     };
     try {
         await expect(ranges).toBeHidden();
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
         await expect(ranges).toBeVisible();
 
@@ -579,11 +688,11 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
     const names = rates.map((_, index) => `q_${index + 1}.wav`);
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.1, 700, rates[index], 1, 1)));
     const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: rates[index] } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
     try {
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect.poll(async () => (await tilesSeen(page)).length === 2 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
         const upOf = async (): Promise<unknown[]> => (await tilesSeen(page)).map(tile => tile.seen?.lanes[0].range.y);
         await expect.poll(upOf).toEqual([[0, FAST / 2], [0, FAST / 2]]);
@@ -612,7 +721,7 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
     }
 });
 
-test('a tile plays only the time shown; a filled slot plays from its own button, the picked tile staying and nothing following', async ({ page }) => {
+test('a tile plays only the time shown; a filled role plays from its chip in the bar at the bottom, the picked tile staying and nothing following', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -621,7 +730,7 @@ test('a tile plays only the time shown; a filled slot plays from its own button,
     const names = lengths.map((_, index) => `s_${index + 1}.wav`);
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lengths[index])));
     const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const address = (file: string): string => `data:audio/wav;base64,${readFileSync(file).toString('base64')}`;
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: address });
@@ -630,42 +739,44 @@ test('a tile plays only the time shown; a filled slot plays from its own button,
     const end = (): Promise<void> => sound.evaluate(element => { element.dispatchEvent(new Event('ended')); });
     const playingTiles = page.locator('.entry-tile.is-playing');
     const pickedNow = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
-    const slots = page.locator('[data-tiles-slots]');
+    const roles = page.locator('#bottom-controls [data-action="role-chip"]');
     const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
     const announced = (): Promise<string> => page.locator('#a11y-announce').evaluate(element => element.textContent ?? '');
     try {
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
-        await expect(slots, 'no slot filled: no slot buttons').toBeHidden();
+        await expect(roles, 'the four roles are in the bar at the bottom, empty or not').toHaveCount(4);
+        const base = roles.nth(0);
+        await expect(base, 'no role given yet').toHaveClass(/is-empty/);
 
-        // The first recording in the base slot: its button shows above the tiles.
+        // The first recording in the base slot: its chip in the bar names it.
         await tileOf(0).locator('[data-tile-caption]').click();
         await page.keyboard.press('0');
-        await expect(slots).toBeVisible();
-        const base = slots.locator('[data-action="entry-tiles-slot"][data-slot="0"]');
-        await expect(base).toHaveText(new RegExp(`^▶ ${STR.entryBase} `));
+        await expect(base).not.toHaveClass(/is-empty/);
+        await expect(base).toHaveAttribute('aria-label', `0 ${STR.entryBase}: ${names[0]}`);
+        await expect(base).toHaveAttribute('aria-pressed', 'false');
 
-        // Another tile picked, the base slot's button plays the base: the picked tile stays, and nothing follows it.
+        // Another tile picked, the base's chip plays the base: the picked tile stays, and nothing follows it.
         await tileOf(1).locator('[data-tile-caption]').click();
         const picked = await pickedNow();
         await base.click();
-        await expect(playingTiles, 'Rule: a filled slot\'s button plays that slot\'s recording. Fix: tilePanel.ts onClick (entry-tiles-slot)').toHaveCount(1);
+        await expect(playingTiles, 'Rule: in Tiles a filled role\'s chip plays that role\'s recording (docs/display-rules.md R1). Fix: comparisonRuntime.ts roleAtHand / tilePanel.ts playSlot').toHaveCount(1);
         await expect(playingTiles).toHaveAttribute('data-key', new RegExp(`^${files[0].filePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
         expect(await source(), 'no time typed: the whole recording').toBe(address(files[0].filePath));
-        await expect(base).toHaveText(new RegExp('^■ '));
-        expect(await pickedNow(), 'Rule: playing a slot leaves the picked tile where it was. Fix: tilePanel.ts startSound(slot)').toBe(picked);
+        await expect(base).toHaveAttribute('aria-pressed', 'true');
+        expect(await pickedNow(), 'Rule: playing a role leaves the picked tile where it was. Fix: tilePanel.ts startSound(slot)').toBe(picked);
         await end();
-        await expect(playingTiles, 'Rule: a slot played by its button is listened to alone. Fix: tilePanel.ts finished()').toHaveCount(0);
+        await expect(playingTiles, 'Rule: a role played by its chip is listened to alone. Fix: tilePanel.ts finished()').toHaveCount(0);
         expect(await pickedNow()).toBe(picked);
-        await expect(base).toHaveText(new RegExp('^▶ '));
+        await expect(base).toHaveAttribute('aria-pressed', 'false');
         // From the keys: Enter plays it, the button keeps the focus, and Enter again stops it.
         await base.focus();
         await page.keyboard.press('Enter');
-        await expect(base).toHaveText(new RegExp('^■ '));
-        await expect(base, 'Rule: a slot button pressed from the keys keeps the focus while what plays changes. Fix: tilePanel.ts writeSlots()').toBeFocused();
+        await expect(base).toHaveAttribute('aria-pressed', 'true');
+        await expect(base, 'Rule: a role\'s chip pressed from the keys keeps the focus while what plays changes. Fix: bottomControls.ts sync() (the chips are written in place)').toBeFocused();
         await page.keyboard.press('Enter');
         await expect(playingTiles).toHaveCount(0);
-        await expect(base).toHaveText(new RegExp('^▶ '));
+        await expect(base).toHaveAttribute('aria-pressed', 'false');
 
         // A time range typed for all: ▶ plays only that time (the address says where to start and stop).
         await page.locator('[data-tiles-ranges] [data-axis="x"]').click();
@@ -725,6 +836,74 @@ test('a tile plays only the time shown; a filled slot plays from its own button,
     }
 });
 
+test('a click on a tile\'s picture picks it and plays it, again stops it; its caption picks without a sound; a double click opens the larger view and leaves nothing playing; with "touch plays" off a click only picks (R1)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-touch-'));
+    const names = ['t_1.wav', 't_2.wav', 't_3.wav'];
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, 1)));
+    const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en' });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
+    const rule = 'Rule: docs/display-rules.md R1 (触れると鳴る: タイルは絵を押すと選んで鳴る). Fix: touched() in src/webview/runtime/tilePanel.ts, touchPlays in comparisonRuntime.ts.';
+    const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
+    const playingTiles = page.locator('.entry-tile.is-playing');
+    // (The tiles' sound element is made at the first sound: none yet reads as no address.)
+    const source = (): Promise<string> => page.evaluate(() => document.querySelector('audio[data-tiles-sound]')?.getAttribute('src') ?? '');
+    try {
+        await showView(page, 'tiles');
+        await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        expect(await source(), `${rule} (nothing sounds before a press)`).toBe('');
+        const picture = (index: number) => tileOf(index).locator('canvas[data-figure]');
+        const box = (await picture(1).boundingBox())!;
+        const on = { position: { x: box.width - 20, y: box.height / 2 } };
+        // A click on the second tile's picture: it is picked and plays.
+        await picture(1).click(on);
+        await expect(tileOf(1), `${rule} (a click picks)`).toHaveClass(/is-picked/);
+        await expect(playingTiles, `${rule} (and plays)`).toHaveCount(1);
+        await expect(playingTiles).toHaveAttribute('data-key', new RegExp(`^${files[1].filePath.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`, 'u'));
+        expect(await source()).toMatch(/^data:audio\/wav;base64,/);
+        // Another tile's picture: that one plays instead (one sound at a time).
+        await picture(2).click(on);
+        await expect(tileOf(2)).toHaveClass(/is-picked/);
+        await expect(playingTiles).toHaveCount(1);
+        await expect(tileOf(2), `${rule} (the tile touched is the one that plays)`).toHaveClass(/is-playing/);
+        // The playing tile's picture again: it stops.
+        await picture(2).click(on);
+        await expect(playingTiles, `${rule} (a click on the playing tile stops it)`).toHaveCount(0);
+        expect(await source()).toBe('');
+        // A tile's caption picks without a sound.
+        await tileOf(0).locator('[data-tile-caption]').click();
+        await expect(tileOf(0)).toHaveClass(/is-picked/);
+        await expect(playingTiles, `${rule} (the caption picks silently)`).toHaveCount(0);
+        // A double click opens the larger view; the sound its first press began is taken back.
+        await picture(1).dblclick(on);
+        await expect(page.locator('[data-tiles-large]')).toBeVisible();
+        await expect(playingTiles, `${rule} (a double click leaves nothing playing)`).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-tiles-large]')).toBeHidden();
+        // "Touch plays" off, by its switch in the bar at the bottom: a click only picks.
+        const toggle = page.locator('#bottom-controls [data-action="touch-plays"]');
+        await expect(toggle).toHaveCount(1);
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        await picture(2).click(on);
+        await expect(tileOf(2)).toHaveClass(/is-picked/);
+        await expect(playingTiles, `${rule} (switched off, a click only picks)`).toHaveCount(0);
+        // Space still plays the picked tile.
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(1);
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('a double click on a tile\'s picture shows it larger with the base beside it, on the tiles\' ranges; ← → follow the pick; Esc closes', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
@@ -733,14 +912,14 @@ test('a double click on a tile\'s picture shows it larger with the base beside i
     const names = ['l_1.wav', 'l_2.wav', 'l_3.wav'];
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, 1)));
     const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
     const large = page.locator('[data-tiles-large]');
     const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
     const partSeen = (part: string): Promise<Seen | null> => page.locator(`[data-tiles-large] [data-large-part="${part}"] canvas[data-figure]`).evaluate(canvas => ((canvas as HTMLCanvasElement & { __figureInspect?: () => unknown }).__figureInspect?.() ?? null) as Seen | null).catch(() => null);
     try {
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
         await expect(large).toBeHidden();
         const picture = tileOf(1).locator('canvas[data-figure]');
@@ -821,7 +1000,7 @@ test('a base of its own level, off the tiles, has its colour range in the key wh
     const names = ['m_1.wav', 'm_2.wav'];
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, 1)));
     const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     // The first recording is calibrated (Pa): its level is not the other's (dBFS).
     const calibrated = files[0].filePath;
@@ -832,7 +1011,7 @@ test('a base of its own level, off the tiles, has its colour range in the key wh
     const pop = page.locator('#entry-tiles-range-popover');
     const baseSeen = (): Promise<Seen | null> => page.locator('[data-tiles-large] [data-large-part="base"] canvas[data-figure]').evaluate(canvas => ((canvas as HTMLCanvasElement & { __figureInspect?: () => unknown }).__figureInspect?.() ?? null) as Seen | null).catch(() => null);
     try {
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect.poll(async () => (await tilesSeen(page)).length === 2 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
         // The calibrated recording in the base slot, then taken off the tiles: the other is the only tile.
         await page.locator(`.entry-tile[data-key^="${calibrated}"] [data-tile-caption]`).click();
@@ -870,7 +1049,7 @@ test('the tiles\' pictures are kept on disk; the line says how many are left and
     const names = Array.from({ length: 24 }, (_, index) => `k_${String(index + 1).padStart(2, '0')}.wav`);
     names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.02 * (index + 1), 300 + 40 * index, RATE, 1, 0.5)));
     const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 0.5, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, folder: root, storage, noStore: STR.tilesNoStore });
     const line = page.locator('[data-tiles-make]');
@@ -879,20 +1058,24 @@ test('the tiles\' pictures are kept on disk; the line says how many are left and
     try {
         await expect(line, 'the line is the tiles\': hidden with the table').toBeHidden();
         // Large tiles: only some of the 24 are on screen, and only those are made by being shown.
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await page.locator('[data-action="entry-tiles-size"][data-size="large"]').click();
         await expect(line).toBeVisible();
         await expect.poll(async () => { const seen = await tilesSeen(page); return seen.length > 0 && seen.every(tile => tile.seen && !tile.seen.waiting && !tile.note); }, { timeout: 120_000 }).toBe(true);
         const onScreen = (await tilesSeen(page)).length;
         expect(onScreen).toBeLessThan(names.length);
-        // Counted afresh (the table and back): the tiles drawn are kept (with any drawn before the size changed), the
-        // rest are to be made.
-        await page.locator('[data-action="entry-view-table"]').click();
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        // The tiles drawn are kept (with any drawn before the size changed), the rest are to be made. The count asked as
+        // the tiles opened may have come before their pictures were made: the line follows by itself.
         const counted = new RegExp(`^${fillTemplate(STR.tilesMakeToMake, { kept: '(\\d+)', total: names.length, todo: '(\\d+)' })}$`, 'u');
         await expect(state, 'Rule: the tiles shown are kept on disk, and the line counts the rest. Fix: tileHost.ts storePath / tileMaking.ts count()').toHaveText(counted, { timeout: 30_000 });
+        const said = async (): Promise<number> => Number(counted.exec((await state.textContent()) ?? '')?.[1] ?? -1);
+        const follows = 'Rule: every tile drawn is kept on disk, and the line says so without leaving the tiles. Fix: tilePanel.ts receive() → tileMaking.ts picturesCame()';
+        await expect.poll(said, { message: follows }).toBeGreaterThanOrEqual(onScreen);
+        const first = await said();
+        // Scrolled to the last tiles: they are made as they come on screen and join the count.
+        await page.locator('[data-entry-tiles]').evaluate((box: HTMLElement) => { box.scrollTop = box.scrollHeight; });
+        await expect.poll(said, { message: follows, timeout: 60_000 }).toBeGreaterThan(first);
         const [, kept, todo] = counted.exec((await state.textContent()) ?? '')!.map(Number);
-        expect(kept, 'every tile drawn is kept on disk').toBeGreaterThanOrEqual(onScreen);
         expect(kept + todo).toBe(names.length);
         expect(todo).toBeGreaterThan(0);
         await expect(make).toBeVisible();
@@ -909,18 +1092,60 @@ test('the tiles\' pictures are kept on disk; the line says how many are left and
     }
 });
 
+test('the tiles settle where the ranges\' row decides whether one more line of tiles is on screen: the line does not come and go', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1000, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-edge-'));
+    const names = Array.from({ length: 24 }, (_, index) => `e_${String(index + 1).padStart(2, '0')}.wav`);
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.02 * (index + 1), 300 + 40 * index, RATE, 1, 0.5)));
+    const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 0.5, fs: RATE } } }));
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
+    const drawn = async (): Promise<boolean> => { const seen = await tilesSeen(page); return seen.length > 0 && seen.every(tile => tile.seen && !tile.seen.waiting && !tile.note); };
+    const room = (): Promise<{ height: number; tops: number[] }> => page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('[data-entry-tiles]')!;
+        return { height: box.clientHeight, tops: [...new Set([...box.querySelectorAll<HTMLElement>('.entry-tile')].map(tile => Math.round(tile.getBoundingClientRect().top)))].sort((a, b) => a - b) };
+    });
+    try {
+        await showView(page, 'tiles');
+        await page.locator('[data-action="entry-tiles-size"][data-size="large"]').click();
+        await expect.poll(drawn, { timeout: 120_000 }).toBe(true);
+        // The window made so high that, with the ranges' row above the tiles, the third line of tiles begins just under
+        // the tiles' room; without that row (it is as high as a line of the view row) it would be on screen.
+        const settled = await room();
+        const line = settled.tops[1] - settled.tops[0];
+        expect(line).toBeGreaterThan(100);
+        await page.setViewportSize({ width: 1000, height: 900 + (2 * line - 6) - settled.height });
+        await expect.poll(async () => (await room()).height).toBe(2 * line - 6);
+        await expect.poll(drawn, { timeout: 60_000 }).toBe(true);
+        const heights = await page.evaluate(async () => {
+            const box = document.querySelector<HTMLElement>('[data-entry-tiles]')!;
+            const seen: number[] = [];
+            for (let frame = 0; frame < 30; frame++) { seen.push(box.clientHeight * 100 + box.querySelectorAll('.entry-tile').length); await new Promise(resolve => requestAnimationFrame(resolve)); }
+            return [...new Set(seen)];
+        });
+        expect(heights, 'Rule: the tiles\' room and the tiles in it stay as they are once drawn: the ranges\' row keeps its place while pictures are drawn again. Fix: tilePanel.ts awaited()').toHaveLength(1);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('another list (a Clear, another folder) lets go of the tiles\' pictures and requests on their way: the tiles ask afresh (#993)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     // No answer comes (as in the Web version, where a list cleared drops the replies to it).
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, held: () => true });
     const posted = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'tile').length);
     try {
-        await page.locator('[data-action="entry-view-tiles"]').click();
+        await showView(page, 'tiles');
         await expect.poll(posted, { message: 'four on their way at a time' }).toBe(4);
         // The pictures on their way: the ranges and the key keep their place, saying "…" (#1039).
         const waitingRanges = page.locator('[data-tiles-ranges] [data-axis]');
@@ -941,10 +1166,10 @@ test('a picture refused for good over a memory budget is asked again when the tr
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     const files: ScannedFile[] = NAMES.map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     type Asked = { type: string; requestId: string; file: string };
     const asked = (): Promise<Asked[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Asked[] }).__uiSmokePostedMessages.filter(message => message.type === 'tile'));
-    await page.locator('[data-action="entry-view-tiles"]').click();
+    await showView(page, 'tiles');
     await expect.poll(async () => (await asked()).length).toBeGreaterThanOrEqual(1);
     const first = (await asked())[0];
     // The host says no picture on screen fits the memory left, for good (each refusal frees a place for the next tile).

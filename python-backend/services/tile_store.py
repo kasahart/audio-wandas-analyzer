@@ -39,7 +39,7 @@ LOG = logging.getLogger(__name__)
 
 #: Bump when a row's columns, its answer's JSON or its picture's arrays change: a file of another version is emptied.
 #: (A change of how a picture is made needs no bump: a row's ``asked`` names the code that made it, ``maker``.)
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def source_of(file_path: str | Path) -> tuple[str, str]:
@@ -89,6 +89,7 @@ def _picture_bytes(picture: ImageData) -> bytes:
         "xLimits": list(picture.x_limits),
         "yLimits": list(picture.y_limits),
         "extent": list(picture.extent) if picture.extent is not None else None,
+        "spread": list(picture.spread) if picture.spread is not None else None,
     }
     out = io.BytesIO()
     np.savez_compressed(
@@ -105,7 +106,7 @@ def _picture_of(data: bytes) -> ImageData:
     with np.load(io.BytesIO(data), allow_pickle=False) as arrays:
         meta = json.loads(bytes(arrays["meta"]).decode())
         unit, ref, label = meta["identity"]
-        extent = meta["extent"]
+        extent, spread = meta["extent"], meta["spread"]
         return ImageData(
             xs=np.array(arrays["xs"]),
             ys=np.array(arrays["ys"]),
@@ -115,6 +116,7 @@ def _picture_of(data: bytes) -> ImageData:
             x_limits=(float(meta["xLimits"][0]), float(meta["xLimits"][1])),
             y_limits=(float(meta["yLimits"][0]), float(meta["yLimits"][1])),
             extent=(float(extent[0]), float(extent[1])) if extent is not None else None,
+            spread=(float(spread[0]), float(spread[1]), float(spread[2])) if spread is not None else None,
         )
 
 

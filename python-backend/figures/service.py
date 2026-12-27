@@ -24,6 +24,7 @@ Figure: its read looks its answer up by key again and reads the part around the 
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import math
@@ -45,10 +46,12 @@ from figures.answers import (
     SignalAnswer,
     Values,
     on_frequency_axis,
+    points_of,
+    shared_points,
 )
 from figures.budget import Budget, Verdict
-from figures.headline import Headline, delta_peak, signal_peak
-from figures.members import Members, bin_counts, members, rows_picked, rows_shown
+from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, height_band, peak_band, signal_peak
+from figures.members import Excluded, Members, bin_counts, laid_over, members, rows_picked, rows_shown
 from figures.pick import (
     Ask,
     CellAsk,
@@ -74,6 +77,7 @@ from figures.picture import (
     BandPlan,
     BinsMark,
     BinsPlan,
+    Fade,
     Guide,
     ImagePlan,
     LanePlan,
@@ -101,7 +105,7 @@ from figures.ranges import (
     value_axis,
     whole_band,
 )
-from figures.spec import FigureSpec, LaneSpec, SpecError, canonical, parse_spec
+from figures.spec import FigureSpec, LaneSpec, LineSpec, SpecError, canonical, parse_spec
 from figures.thinning import BAND_WORK_BYTES, DOTS_BELOW, bin_edges, bin_of, bin_width, stacked_levels
 
 #: The Figures' share of the process's one budget (bytes): what transport/figure_answers.py adds to the answers'
@@ -118,6 +122,10 @@ def log_no_picture(reason: str, **ids: object) -> None:
     log in both hosts (the native backend's output channel, the browser Worker's console), as perf.py writes there."""
     told = " ".join(f"{name}={value}" for name, value in ids.items())
     print(f"[figure] no-picture: {reason} {told}".rstrip(), file=sys.stderr, flush=True)
+
+
+#: After a lane's id: the image drawn under it where two are laid over one another (never a lane's own id).
+_UNDER = "\x00under"
 
 
 class FigureRequestError(ValueError):
@@ -158,6 +166,8 @@ class _Holding:
     answers: frozenset[str] = frozenset()
     #: Per bins lane: its plan (the rows, their placement and counts: a read's point is named of them).
     bins: dict[str, BinsPlan] = field(default_factory=dict)
+    #: Per lane of two spectrograms laid over one another: the edges of its drawn rows (Hz, ascending).
+    rows: dict[str, list[float]] = field(default_factory=dict)
 
 
 @dataclass
@@ -283,7 +293,7 @@ def whole_extent(other: ImageAnswer) -> ImageExtent | None:
     """An image's extent of its whole recording: the one it keeps (a Tracks row's, its whole-file STFT); else of every
     cell it has. What another figure's lane shares its automatic scale with (``scaleWith``)."""
     if other.extent is not None:
-        return ImageExtent(*other.extent)
+        return ImageExtent(*other.extent, spread=other.spread)
     return image_extent(
         other.xs,
         other.ys,
@@ -294,6 +304,7 @@ def whole_extent(other: ImageAnswer) -> ImageExtent | None:
         log=other.y_log,
         positive=other.y_positive,
         x_edges=other.x_edges,
+        sound_ref=other.sound_ref,
     )
 
 
@@ -412,6 +423,33 @@ def _delta_lanes_across(plans: list[AnyPlan], spec: FigureSpec) -> list[AnyPlan]
     return out
 
 
+#: Why a recording is left out (計算ア) where its answer is still on its way or asked again: two spectrograms are
+#: not laid over one another yet, and no other arrangement is chosen for them meanwhile.
+_WAITING = ("pending", "stale", "evicted", "version", "no-identity")
+
+
+def _over_shared_columns(images: Sequence[ImageAnswer]) -> list[ImageAnswer]:
+    """Images laid over one another, each over the columns all have, where a time offset moved one of them."""
+    if not any(image.on_timeline for image in images):
+        return list(images)
+    starts, count = shared_points([points_of(image) for image in images])
+    out: list[ImageAnswer] = []
+    for image, start in zip(images, starts, strict=True):
+        xs = image.xs[start : start + count]
+        limits = (float(xs[0]), float(xs[-1]))
+        out.append(replace(image, xs=xs, values=image.values[:, start : start + count], x_limits=limits))
+    return out
+
+
+def _stack_status(excluded: Sequence[Excluded]) -> str:
+    """What is said of two spectrograms not laid over one another because of the recordings ``excluded``:
+    ``waiting`` while any of them is on its way, else the first one's reason."""
+    reasons = [item.reason for item in excluded]
+    if any(reason in _WAITING for reason in reasons):
+        return "waiting"
+    return reasons[0] if reasons else "no-delta"
+
+
 #: The most of a range's length a picture is drawn past each end (``ahead``): three screens of points in all.
 MAX_AHEAD = 1.0
 
@@ -491,14 +529,16 @@ class FigureService:
 
         if any(key in line_keys and not isinstance(answer, Answer) for key, answer in held.items()):
             raise FigureRequestError("a lines lane draws answers that are lines (a spectrum), not images")
-        medians: dict[frozenset[str], Values] = {}
+        medians: dict[frozenset[str], tuple[Values, Values]] = {}
 
-        def median_of(used: tuple[str, ...]) -> Values:
+        def median_of(used: tuple[str, ...]) -> tuple[Values, Values]:
+            """The group's median: where its points are, and its values."""
             # Over the part every recording of the group has (over time they may be of other lengths; on any other
             # axis the ones combined are on the same points, 計算ア).
             group = frozenset(used)
             if group not in medians:
-                medians[group] = self._ops.median(self._ops.common_length([answers[key].values for key in used]))
+                xs, rows = self._common([(answers[key].xs, answers[key].values) for key in used])
+                medians[group] = xs, self._ops.median(rows)
             return medians[group]
 
         plans: list[AnyPlan] = []
@@ -506,7 +546,11 @@ class FigureService:
         nbytes = 0
         selection = _selection(selection_raw, closed)
         bins = self._bins_plans(spec, found, held, across, selection)
-        images = self._image_plans(spec, found, held, across, ups, colours, scaling)
+        fades, gone = self._fades(spec)
+        if gone:
+            # (An answer the Δ is made of was let go: said with the figure's own, so that it is asked for again.)
+            found = replace(found, shown=replace(found.shown, excluded=(*found.shown.excluded, *gone)))
+        images, stacks = self._image_plans(spec, found, held, across, ups, colours, scaling, fades)
         for lane in spec.lanes:
             if lane.kind == "bins":
                 counted = bins.get(lane.id)
@@ -515,9 +559,11 @@ class FigureService:
                 continue
             if lane.kind == "image":
                 image = images.get(lane.id)
-                plans.append(image if image is not None else LanePlan(lane.id, "level", None, "linear", None, ()))
+                nothing_drawn = LanePlan(lane.id, "level", None, "linear", None, (), stack=stacks.get(lane.id))
+                plans.append(image if image is not None else nothing_drawn)
                 # The holding keeps the recording's cells (a read is of them), whatever the store does after.
                 nbytes += image.answer.nbytes if image is not None else 0
+                nbytes += image.under.answer.nbytes if image is not None and image.under is not None else 0
                 continue
             if lane.kind == "band":
                 band = self._band_plan(lane, found, held, across, ups[lane.id], guiding, spec, scaling)
@@ -559,14 +605,13 @@ class FigureService:
                     answer = answers[drawn.used[0]]
                     lines.append(LinePlan(line.id, line.role, drawn.used[0], answer.xs, answer.values, in_db))
                 elif line.of == "median":
-                    values = median_of(drawn.used)
-                    xs = answers[drawn.used[0]].xs[: len(values)]
+                    xs, values = median_of(drawn.used)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, in_db))
                 else:
                     compare = answers[drawn.used[0]]
-                    compared, base = self._ops.common_length([compare.values, median_of(drawn.used[1:])])
+                    xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(drawn.used[1:])])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
-                    lines.append(LinePlan(line.id, line.role, None, compare.xs[: len(values)], values, False))
+                    lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
             confirmed = whole = None
             if target is not None:
@@ -627,6 +672,16 @@ class FigureService:
                 )
                 for plan in lines if delta else ():
                     peak = delta_peak(plan.id, plan.xs, plan.values, confirmed.x, positive)
+                    if peak is not None and target.x_kind in ("frequency", "band"):
+                        # Over frequency the peak stands in a band (what its sound is listened to through).
+                        band = peak_band(
+                            plan.xs,
+                            plan.values,
+                            peak.index,
+                            log_cells=target.x_kind == "band" and log,
+                            floor=BAND_FLOOR_DB if in_db else None,
+                        )
+                        peak = replace(peak, band=band)
                     if peak is not None:
                         headlines.setdefault(lane.id, peak)
             plans.append(
@@ -655,7 +710,10 @@ class FigureService:
             else [plan.range.x, plan.range.y, *([plan.range.colour] if isinstance(plan, ImagePlan) else [])]
             for plan in plans
         }
-        data_id = _hash(canonical(spec_raw), versions, ranges, selection)
+        # (Whether two spectrograms are laid over one another, or why not, is of the data too: the Δ they are faded
+        # by is of answers the spec names with their versions.)
+        laid = {lane: stacks.get(lane, status) for lane, (status, _) in fades.items()}
+        data_id = _hash(canonical(spec_raw), versions, ranges, selection, *([laid] if laid else []))
         drawn_lines = [
             line_id
             for plan in plans
@@ -673,6 +731,13 @@ class FigureService:
                 line_versions.update({line: version for line in (plan.bars, plan.rows, *(m.id for m in plan.marks))})
         return _Prepared(spec, found, plans, headlines, data_id, nbytes, held, line_versions)
 
+    def _common(self, lines: Sequence[tuple[Values, Values]]) -> tuple[Values, Sequence[Values]]:
+        """Lines (where their points are, their values) over the points all have (answers.shared_points): those of the
+        first line, and each one's values."""
+        starts, count = shared_points([(float(xs[0]), float(xs[1] - xs[0]), len(values)) for xs, values in lines])
+        rows = self._ops.common_length([values[start:] for (_, values), start in zip(lines, starts, strict=True)])
+        return lines[0][0][starts[0] :][:count], rows
+
     @staticmethod
     def _image_plans(
         spec: FigureSpec,
@@ -682,7 +747,8 @@ class FigureService:
         ups: Mapping[str, Ends],
         colours: Mapping[str, Ends],
         scaling: Mapping[str, AnyAnswer | None],
-    ) -> dict[str, ImagePlan]:
+        fades: Mapping[str, tuple[str, Fade | None]] | None = None,
+    ) -> tuple[dict[str, ImagePlan], dict[str, str]]:
         """The image lanes' plans: each lane's one recording, if 計算ア shows it, with its confirmed range (計算イ).
         The images of one figure are looked at together (基準、比較の熱図の間で範囲がずれない): with nothing
         specified they show the same part across (from the earliest first column to the latest last one) and up
@@ -692,21 +758,50 @@ class FigureService:
         may be of another unit and reference: it shows the same part, and shares its colour range with the images
         of its own quantity, unit and reference only.
         A lane whose scale is shared with other figures' images (``scaleWith``) takes their whole extents into its
-        colour range too: those of its own quantity, unit and reference that keep one."""
+        colour range too: those of its own quantity, unit and reference that keep one.
+        A lane of two spectrograms laid over one another (the spec's ``fade``) is two images of one lane, ranged
+        as two lanes are: the second line's over the first's (``ImagePlan.under``). Where they are not laid over
+        one another (a recording left out, another reference, rows or length, no Δ to fade them by) the lane
+        draws nothing and says why (the second result, by lane)."""
         shown: dict[str, tuple[LaneSpec, ImageAnswer]] = {}
+        line_of: dict[str, LineSpec] = {}
+        stacks: dict[str, str] = {}
+
+        def image_of(line: LineSpec) -> ImageAnswer:
+            answer = held[found.lines[line.id].used[0]]
+            if not isinstance(answer, ImageAnswer):
+                raise FigureRequestError("an image lane draws an answer that is an image (a spectrogram)")
+            return answer
+
         for lane in spec.lanes:
             if lane.kind != "image":
                 continue
-            (line,) = lane.lines
-            drawn = found.lines[line.id]
-            if not drawn.drawn:
+            if lane.fade is not None:
+                below, over = lane.lines
+                left = [
+                    item
+                    for line in lane.lines
+                    if not found.lines[line.id].drawn
+                    for item in found.lines[line.id].excluded
+                ]
+                status, fade = (fades or {}).get(lane.id, ("no-delta", None))
+                if left:
+                    stacks[lane.id] = _stack_status(left)
+                elif (reason := laid_over(image_of(below), image_of(over))) is not None:
+                    stacks[lane.id] = reason
+                elif fade is None:
+                    stacks[lane.id] = status
+                else:
+                    top, bottom = _over_shared_columns([image_of(over), image_of(below)])
+                    shown[lane.id], line_of[lane.id] = (lane, top), over
+                    shown[lane.id + _UNDER], line_of[lane.id + _UNDER] = (lane, bottom), below
                 continue
-            answer = held[drawn.used[0]]
-            if not isinstance(answer, ImageAnswer):
-                raise FigureRequestError("an image lane draws an answer that is an image (a spectrogram)")
-            shown[lane.id] = (lane, answer)
+            (line,) = lane.lines
+            if not found.lines[line.id].drawn:
+                continue
+            shown[lane.id], line_of[lane.id] = (lane, image_of(line)), line
         if not shown:
-            return {}
+            return {}, stacks
         answers = [answer for _, answer in shown.values()]
         x_limits = (min(a.x_limits[0] for a in answers), max(a.x_limits[1] for a in answers))
 
@@ -731,13 +826,13 @@ class FigureService:
                     x_limits,
                     y_limits(a.y_kind),
                     across if specified else nothing,
-                    ups[lane_id] if specified else nothing,
+                    ups[lane.id] if specified else nothing,
                     a.y_log,
                 )
-                for lane_id, (_, a) in shown.items()
+                for lane_id, (lane, a) in shown.items()
             }
             extents = {
-                lane_id: ImageExtent(*a.extent)
+                lane_id: ImageExtent(*a.extent, spread=a.spread)
                 if a.extent is not None
                 else image_extent(
                     a.xs,
@@ -748,6 +843,7 @@ class FigureService:
                     log=a.y_log,
                     positive=a.y_positive,
                     x_edges=a.x_edges,
+                    sound_ref=a.sound_ref,
                 )
                 for lane_id, (_, a) in shown.items()
             }
@@ -764,24 +860,28 @@ class FigureService:
                                 extents[other]
                                 for other, (_, b) in shown.items()
                                 if (b.quantity, b.identity) == (a.quantity, a.identity)
+                                # (A lane whose scale is of the answers it names alone: its own levels are left out.)
+                                and (lane.scale_own or not linked[lane_id])
                             ),
                             *linked[lane_id],
                         ],
-                        colours[lane_id] if specified else nothing,
+                        colours[lane.id] if specified else nothing,
                     ),
                 )
-                for lane_id, (_, a) in shown.items()
+                for lane_id, (lane, a) in shown.items()
             }
 
         confirmed = ranged(True)
         # With nothing specified the confirmed range is the whole one: every cell is looked at once, not twice.
-        plain = across == nothing and all(ups[i] == nothing and colours[i] == nothing for i in shown)
+        plain = across == nothing and all(
+            ups[lane.id] == nothing and colours[lane.id] == nothing for lane, _ in shown.values()
+        )
         whole = confirmed if plain else ranged(False)
-        return {
+        plans = {
             lane_id: ImagePlan(
-                lane_id,
-                lane.lines[0].id,
-                lane.lines[0].role,
+                lane.id,
+                line_of[lane_id].id,
+                line_of[lane_id].role,
                 answer.key,
                 answer,
                 confirmed[lane_id],
@@ -790,6 +890,63 @@ class FigureService:
             )
             for lane_id, (lane, answer) in shown.items()
         }
+        return {
+            lane_id: replace(plan, under=plans[lane_id + _UNDER], fade=(fades or {})[lane_id][1])
+            if lane_id + _UNDER in plans
+            else plan
+            for lane_id, plan in plans.items()
+            if not lane_id.endswith(_UNDER)
+        }, stacks
+
+    def _fades(self, spec: FigureSpec) -> tuple[dict[str, tuple[str, Fade | None]], tuple[Excluded, ...]]:
+        """Per lane of two spectrograms laid over one another: the Δ its heights are faded by, or why there is none;
+        and the answers such a Δ lacks because they were let go (the least recently used first, over the budget).
+        The Δ is the comparison's own Δ lane's, made the same way of the same answers: 計算ア of the lines as that
+        figure declares them (the base's recordings as a set, the compared one), then layer 1's median and level Δ
+        (steps 1 and 2 of this file, for these keys alone). A Δ not in dB or not over frequency fades nothing."""
+        out: dict[str, tuple[str, Fade | None]] = {}
+        gone: list[Excluded] = []
+        for lane in spec.lanes:
+            if lane.fade is None:
+                continue
+            compare, base = lane.fade.compare, lane.fade.base
+            lines = FigureSpec(
+                (
+                    LaneSpec(
+                        "overlay",
+                        "lines",
+                        (
+                            LineSpec("base", "median", "base", base=base),
+                            LineSpec("compare1", "key", "compare1", compare),
+                        ),
+                    ),
+                    LaneSpec("delta", "lines", (LineSpec("delta", "delta", "compare1", compare, base),)),
+                ),
+                {key: spec.keys[key] for key in dict.fromkeys((compare, *base))},
+            )
+            looked = {key: self._source.answer(key) for key in lines.keys}
+            line = members(lines, looked).lines["delta"]
+            # (One of a base group too: the Δ is drawn without it meanwhile.)
+            gone.extend(item for item in line.excluded if item.reason == "evicted")
+            if not line.drawn:
+                out[lane.id] = (_stack_status(line.excluded), None)
+                continue
+            answers = [looked[key] for key in line.used]
+            compared = answers[0]
+            if (
+                not isinstance(compared, Answer)
+                or any(not isinstance(answer, Answer) for answer in answers)
+                or compared.quantity not in DB_QUANTITIES
+                or compared.x_kind not in ("frequency", "band")
+            ):
+                out[lane.id] = ("no-delta", None)
+                continue
+            median = self._ops.median(self._ops.common_length([cast(Answer, answer).values for answer in answers[1:]]))
+            values, under = self._ops.common_length([compared.values, median])
+            delta = self._ops.level_delta(values, under)
+            log_cells = compared.x_kind == "band" and compared.x_scale == "log"
+            out[lane.id] = ("drawn", Fade(compared.xs[: len(delta)], delta, log_cells))
+        return out, tuple(gone)
 
     def _band_plan(
         self,
@@ -832,9 +989,14 @@ class FigureService:
                 median = replace(answer, key=line.id, version=of_all, values=middle, nbytes=int(middle.nbytes))
                 lines.append(BandLine(line.id, line.role, None, median))
                 continue
-            values = self._ops.signal_difference(answer.values, cast(SignalAnswer, used[1]).values)
+            base = cast(SignalAnswer, used[1])
+            (first, under), _ = shared_points([points_of(answer), points_of(base)])
+            values = self._ops.signal_difference(answer.values[first:], base.values[under:])
             version = _hash([(item.key, item.version) for item in used])
-            difference = replace(answer, key=line.id, version=version, values=values, nbytes=int(values.nbytes))
+            start = answer.start + first / answer.rate
+            difference = replace(
+                answer, key=line.id, version=version, start=start, values=values, nbytes=int(values.nbytes)
+            )
             lines.append(BandLine(line.id, line.role, None, difference))
         if not lines:
             return None
@@ -967,7 +1129,7 @@ class FigureService:
             spec = parse_spec(spec_raw)
         except SpecError as error:
             raise FigureRequestError(str(error)) from error
-        looked = {key: self._source.answer(key) for key in spec.keys_in_order()}
+        looked = {key: self._source.answer(key) for key in dict.fromkeys((*spec.keys_in_order(), *spec.fade_keys()))}
         sizes = [answer.nbytes for answer in looked.values() if isinstance(answer, Answer)]
         largest = max(sizes, default=0)
         lines = sum(len(lane.lines) for lane in spec.lanes if lane.kind == "lines")
@@ -995,7 +1157,8 @@ class FigureService:
         Figure uses (the budget's own), then of the other Figures' holdings, the least recently read first (第 5 節
         「使用中の印」)."""
         try:
-            named = frozenset(parse_spec(spec_raw).keys_in_order())
+            spec = parse_spec(spec_raw)
+            named = frozenset((*spec.keys_in_order(), *spec.fade_keys()))
         except SpecError as error:
             raise FigureRequestError(str(error)) from error
         with self._lock:
@@ -1151,8 +1314,9 @@ class FigureService:
                 for plan in prepared.lanes
                 if isinstance(plan, BandPlan)
             },
-            frozenset(prepared.found.shown.used),
+            frozenset((*prepared.found.shown.used, *prepared.spec.fade_keys())),
             {plan.id: plan for plan in prepared.lanes if isinstance(plan, BinsPlan)},
+            {lane["id"]: lane["image"]["rowEdges"] for lane in picture["lanes"] if "stack" in lane and "image" in lane},
         )
         if not self._keep(figure_id, holding):
             return {"status": "superseded", **echo}
@@ -1325,6 +1489,16 @@ class FigureService:
         if got.cell is None:
             return {"status": got.status, "lane": plan.id}
         cell = got.cell
+        # Of two spectrograms laid over one another: the band the drawn row there stands out in (the Δ's, 計算オ).
+        band = None
+        edges = holding.rows.get(plan.id, [])
+        if plan.fade is not None and len(edges) > 1:
+            at = ask.y if isinstance(ask, CellPointerAsk) else cell.y
+            row = min(max(bisect.bisect_right(edges, at) - 1, 0), len(edges) - 2)
+            fade = plan.fade
+            band = height_band(
+                fade.xs, fade.values, *edges[row : row + 2], log_cells=fade.log_cells, log_rows=answer.y_log
+            )
         return {
             "status": "point",
             "lane": plan.id,
@@ -1340,6 +1514,7 @@ class FigureService:
                 **({"xStep": cell.x_step} if cell.x_step is not None else {}),
                 **({"yStep": cell.y_step} if cell.y_step is not None else {}),
                 "key": plan.key,
+                **({"band": {"low": band[0], "high": band[1]}} if band is not None else {}),
             },
         }
 

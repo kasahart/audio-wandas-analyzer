@@ -34,6 +34,7 @@ import numpy as np
 from figures.answers import SIGNED
 from figures.levels import SILENT_DB
 from figures.thinning import cells_on_screen
+from frames.level_spread import LevelSpread, level_spread
 
 #: A level axis spans at most this many dB (ticks.HEATMAP_DB_SPAN).
 DB_SPAN = 100.0
@@ -237,6 +238,34 @@ def colour_range(low: float, high: float) -> tuple[float, float]:
     return max(wide_low, capped), wide_high
 
 
+#: The automatic colours of a sound's levels (``sound_colour``): the range reaches this far under the ordinary level
+#: (dB), spans at least and at most so much, and ends on multiples of the last.
+SOUND_FOOTROOM_DB = 3.0
+SOUND_LEAST_SPAN_DB = 24.0
+SOUND_MOST_SPAN_DB = 80.0
+SOUND_STEP_DB = 2.0
+
+
+def sound_colour(spreads: Sequence[LevelSpread]) -> tuple[float, float]:
+    """The automatic colour range of the pictures of sounds looked at together, from where each recording's levels lie
+    (frames/level_spread.py): the ordinary background near the quiet end, the loud parts near the other.
+
+    Its top is the loudest recording's loud level; its bottom just under the recordings' ordinary levels
+    (the middle one of them, so one recording much louder or quieter than the rest does not wash them all out). A
+    range is never so narrow that a steady noise looks like an event, nor so wide that everything is one colour. The
+    ends are rounded outward to even dB (R9). A level beyond an end is drawn in that end's colour and read as it is."""
+    top = max(loud for _, loud, _ in spreads)
+    bottom = float(np.median([ordinary for ordinary, _, _ in spreads])) - SOUND_FOOTROOM_DB
+    # Little is louder than the background, by the blocks' count: a range too narrow reaches up to what there is (one
+    # thin tone, one click), and down only where that is not enough (a steady noise and nothing else).
+    top = max(top, min(bottom + SOUND_LEAST_SPAN_DB, max(highest for _, _, highest in spreads)))
+    bottom = max(min(bottom, top - SOUND_LEAST_SPAN_DB), top - SOUND_MOST_SPAN_DB)
+    return (
+        math.floor(_round_off(bottom / SOUND_STEP_DB)) * SOUND_STEP_DB,
+        math.ceil(_round_off(top / SOUND_STEP_DB)) * SOUND_STEP_DB,
+    )
+
+
 # --- An image lane (a spectrogram) ---------------------------------------------------------------------------------
 
 
@@ -257,6 +286,9 @@ class ImageExtent:
     low: float
     high: float
     robust: float | None = None
+    #: Where the levels lie, of a sound's levels over time (``sound_colour``); None for any other image, and for a
+    #: recording with no sound in it.
+    spread: LevelSpread | None = None
 
 
 def image_axes(
@@ -280,10 +312,12 @@ def image_extent(
     log: bool = True,
     positive: bool = True,
     x_edges: np.ndarray | None = None,
+    sound_ref: float | None = None,
 ) -> ImageExtent | None:
     """The extent of every answer cell on screen over ``x`` × ``y`` (``thinning.cells_on_screen``: any part of it
     inside the range; a level at or under the silent floor, and a missing value, left out): never of the cells
-    drawn (R9). None with no value there."""
+    drawn (R9). ``sound_ref``: of a sound's levels over time, their reference, so where they lie is counted too (the
+    same cells). None with no value there."""
     xs = np.asarray(xs, dtype=np.float64)
     ys = np.asarray(ys, dtype=np.float64)
     zero = int(np.searchsorted(ys, 0.0, side="right")) if positive else 0
@@ -297,20 +331,26 @@ def image_extent(
         return None
     low, high = float(part.min(where=keep, initial=np.inf)), float(part.max(where=keep, initial=-np.inf))
     robust = float(np.quantile(np.abs(part[keep]), 0.99, method="lower")) if quantity in SIGNED else None
-    return ImageExtent(low, high, robust)
+    return ImageExtent(low, high, robust, level_spread(part, sound_ref) if sound_ref is not None else None)
 
 
 def image_colour(quantity: str, extents: Sequence[ImageExtent | None], specified: Ends) -> tuple[float, float]:
     """The colour range of the images that share a scale (計算イ「熱図の色の幅」), from their extents together, so
     their lanes compare at a glance:
 
-    - a level in dB: its top the highest value rounded up, at most 100 dB (``colour_range``);
+    - a sound's levels over time (a spectrogram): the background near the quiet end, the loud parts near the other
+      (``sound_colour``); a recording with no sound in it has no part in the range;
+    - any other level in dB (a trend's bands, a gain): its top the highest value rounded up, at most 100 dB
+      (``colour_range``);
     - signed values (a cepstrogram's coefficients, a level Δ): symmetric about 0, to the largest 99th percentile of
       their magnitudes, rounded up to a round end;
     - any other value (a roughness): its extent padded by a twentieth, to round ends.
     """
     found = [extent for extent in extents if extent is not None]
-    if quantity in DB_QUANTITIES:
+    spreads = [extent.spread for extent in found if extent.spread is not None]
+    if spreads:
+        auto = sound_colour(spreads)
+    elif quantity in DB_QUANTITIES:
         auto = colour_range(min(e.low for e in found), max(e.high for e in found)) if found else (-DB_SPAN, 0.0)
     elif quantity in SIGNED:
         edge = max((e.robust or 0.0 for e in found), default=0.0) or 1.0

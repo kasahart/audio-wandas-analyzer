@@ -1,4 +1,5 @@
 import { isSpectrogramSettings } from '../analysis/savedSpectrogramSettings';
+import { savedViewSettings, type UpdateViewSettingsMessage } from '../analysis/savedViewSettings';
 import { isRecipeChain } from '../recipe/recipeSteps';
 import { isEntryRegion, type CompareScanMessage, type EntrySaveSessionMessage, type EntryOpenMessage, type EntryProbeMessage, type EntryProbeCancelMessage, type SaveReportFolderMessage } from '../analysis/entryScan';
 import type { BuildRecipePayload } from './backendProtocol';
@@ -53,6 +54,12 @@ export interface EntryCalibrateAllMessage {
     filePaths: string[];
 }
 
+/** One exported file (an image's bytes in base64, or a table's text) to be saved where the user chooses; answered by a `save-file-result`. */
+export type SaveFileMessage = { type: 'save-file'; requestId: string; name: string } & ({ base64: string } | { text: string });
+
+/** What became of a `save-file` or a `save-report-folder`: the name it was saved under, null when the user chose no place, or why it was not written. */
+export type SaveFileResultMessage = { type: 'save-file-result'; requestId: string } & ({ saved: string | null } | { error: string });
+
 export interface ShowInfoMessage {
     type: 'show-info';
     message: string;
@@ -65,6 +72,7 @@ export type PanelMessage =
     | ComparisonPanelReadyMessage
     | RequestReanalyzeMessage
     | UpdateSpectrogramSettingsMessage
+    | UpdateViewSettingsMessage
     | TrackDetailRequest
     | TrackDetailReleaseMessage
     | SpectrumSliceRequest
@@ -74,6 +82,7 @@ export type PanelMessage =
     | ExportWavLoopMessage
     | ExportReportOptionsMessage
     | SaveRecipeMessage
+    | SaveFileMessage
     | ShowInfoMessage
     | EntryOpenMessage
     | EntryProbeMessage
@@ -120,6 +129,12 @@ function isUpdateSpectrogramSettingsMessage(value: unknown): value is UpdateSpec
         && isSpectrogramSettings((value as Record<string, unknown>)['settings']);
 }
 
+function isUpdateViewSettingsMessage(value: unknown): value is UpdateViewSettingsMessage {
+    if (!hasType(value, 'update-view-settings')) { return false; }
+    const settings = (value as Record<string, unknown>)['settings'];
+    return !!settings && typeof settings === 'object' && Object.keys(settings).length === Object.keys(savedViewSettings(settings)).length;
+}
+
 function isSaveRecipeMessage(value: unknown): value is SaveRecipeMessage {
     if (!hasType(value, 'save-recipe')) { return false; }
     const { type: _type, ...analysis } = value as Record<string, unknown>;
@@ -138,10 +153,13 @@ function isEntryProbeMessage(value: unknown): value is EntryProbeMessage {
     return typeof message['requestId'] === 'string' && Array.isArray(message['filePaths']) && message['filePaths'].every(filePath => typeof filePath === 'string' && filePath.length > 0);
 }
 
+const isOffset = (value: unknown): boolean => value === undefined || (typeof value === 'number' && Number.isFinite(value));
+
 function isScanReference(value: unknown): boolean {
     if (typeof value !== 'object' || value === null) return false;
     const reference = value as Record<string, unknown>;
-    return typeof reference['filePath'] === 'string' && reference['filePath'].length > 0 && typeof reference['step'] === 'string' && isRecipeChain(reference['recipe']);
+    return typeof reference['filePath'] === 'string' && reference['filePath'].length > 0 && typeof reference['step'] === 'string' && isRecipeChain(reference['recipe'])
+        && isOffset(reference['offsetSeconds']);
 }
 
 function isCompareScanMessage(value: unknown): value is CompareScanMessage {
@@ -151,6 +169,7 @@ function isCompareScanMessage(value: unknown): value is CompareScanMessage {
         && (message['recipe'] === undefined || isRecipeChain(message['recipe']))
         && typeof message['stage'] === 'string'
         && (message['reference'] === undefined || isScanReference(message['reference']))
+        && isOffset(message['offsetSeconds'])
         && message['filePaths'].every(filePath => typeof filePath === 'string' && filePath.length > 0);
 }
 
@@ -159,11 +178,18 @@ const SAFE_NAME = /^(?!\.{1,2}$)[^\\/:*?"<>|\u0000-\u001f]+$/u;
 function isSaveReportFolderMessage(value: unknown): value is SaveReportFolderMessage {
     if (!hasType(value, 'save-report-folder')) { return false; }
     const message = value as Record<string, unknown>;
-    return typeof message['folder'] === 'string' && SAFE_NAME.test(message['folder']) && Array.isArray(message['files'])
+    return typeof message['requestId'] === 'string' && typeof message['folder'] === 'string' && SAFE_NAME.test(message['folder']) && Array.isArray(message['files'])
         && message['files'].length > 0 && message['files'].length <= 16
         && message['files'].every(file => !!file && typeof file === 'object'
             && typeof (file as Record<string, unknown>)['name'] === 'string' && SAFE_NAME.test((file as Record<string, string>)['name'])
             && (typeof (file as Record<string, unknown>)['base64'] === 'string') !== (typeof (file as Record<string, unknown>)['text'] === 'string'));
+}
+
+function isSaveFileMessage(value: unknown): value is SaveFileMessage {
+    if (!hasType(value, 'save-file')) { return false; }
+    const message = value as Record<string, unknown>;
+    return typeof message['requestId'] === 'string' && typeof message['name'] === 'string' && SAFE_NAME.test(message['name'])
+        && (typeof message['base64'] === 'string') !== (typeof message['text'] === 'string');
 }
 
 function isEntrySaveSessionMessage(value: unknown): value is EntrySaveSessionMessage {
@@ -186,6 +212,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         case 'request-reanalyze': return isRequestReanalyzeMessage(value) ? value : undefined;
         case 'update-spectrogram-settings':
             return isUpdateSpectrogramSettingsMessage(value) ? value : undefined;
+        case 'update-view-settings': return isUpdateViewSettingsMessage(value) ? value : undefined;
         case 'request-track-detail': return isRequestTrackDetailMessage(value) ? value : undefined;
         case 'release-track-detail': return isReleaseTrackDetailMessage(value) ? value : undefined;
         case 'request-spectrum-slice': return isRequestSpectrumSliceMessage(value) ? value : undefined;
@@ -195,6 +222,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         case 'export-wav-loop': return isExportWavLoopMessage(value) ? value : undefined;
         case 'export-report-options': return isExportReportOptionsMessage(value) ? value : undefined;
         case 'save-recipe': return isSaveRecipeMessage(value) ? value : undefined;
+        case 'save-file': return isSaveFileMessage(value) ? value : undefined;
         case 'entry-open': return isEntryOpenMessage(value) ? value : undefined;
         case 'entry-probe': return isEntryProbeMessage(value) ? value : undefined;
         case 'entry-probe-cancel': return { type: 'entry-probe-cancel' };

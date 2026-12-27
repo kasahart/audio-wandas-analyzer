@@ -72,6 +72,12 @@ export function secondsSpanText(start: number, end: number): string {
     return `${withMinus(start.toFixed(digits))}–${withMinus(end.toFixed(digits))} s`;
 }
 
+/** A time offset, with its sign, to the millisecond it is set to ("−0.100 s", "+0.050 s"), and finer where it is finer. */
+export function offsetText(seconds: number): string {
+    const ms = Math.abs(seconds) * 1000;
+    return `${signedNumberText(seconds, Math.abs(ms - Math.round(ms)) < 1e-6 ? 3 : 6)} s`;
+}
+
 /** A time in seconds to `digits` decimals (2 by default: 10 ms). */
 export function secondsText(seconds: number, digits = 2): string {
     return `${withMinus(seconds.toFixed(digits))} s`;

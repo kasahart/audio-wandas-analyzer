@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { recipeSteps } from '../shared/recipe/recipeSteps';
+import { openedRecipe } from '../shared/recipe/recipeOpen';
+import { recipeNodes, recipeSteps } from '../shared/recipe/recipeSteps';
 
 import { getStrings } from '../shared/i18n/strings';
-import { excludedList } from '../shared/recipe/eventExclusion';
+import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput, type ReportRow } from '../webview/runtime/compareReport';
 
 import { testPython } from './helpers/python';
@@ -124,11 +125,43 @@ test('定義.json names the Recipe files the folder holds, the step the figure s
     assert.deepEqual(definitions['excludedEvents'], [{ step: 'node-trigger', file: 'run2.wav', path: '/d/run2.wav', channel: 1, eventIds: [0, 3] }]);
     // The events are read back from the Recipe's own keys (trigger|path#channel), a path with those marks in it too.
     assert.deepEqual(excludedList({ ...entry, awaExcludedEvents: { 'node-trigger|/d/a|b#1.wav#2': [3, 0], 'node-trigger|/d/c.wav#*': [1] } }), [
-        { trigger: 'node-trigger', path: '/d/a|b#1.wav', channel: 2, ids: [0, 3] }, { trigger: 'node-trigger', path: '/d/c.wav', channel: null, ids: [1] },
+        { trigger: 'node-trigger', path: '/d/a|b#1.wav', channel: 2, part: '', ids: [0, 3] }, { trigger: 'node-trigger', path: '/d/c.wav', channel: null, part: '', ids: [1] },
     ]);
     // The input shown (no step chosen) is said as null; with nothing said of the step or no event left out, no key.
     assert.equal((reportDefinitions(reportInput({ stage: null })) as { shownStep?: unknown }).shownStep, null);
     assert.ok(!('shownStep' in reportDefinitions(reportInput())) && !('excludedEvents' in reportDefinitions(reportInput({ excluded: [] }))));
+});
+
+test('a report says the time offset of each recording that has one, and its Recipe, which holds none, cuts by source time; with none, no file of it changes', () => {
+    const offsets = [{ path: '/d/run3.wav', seconds: -0.1 }];
+    const csv = reportCsv(reportInput({ offsets }), strings).split('\r\n');
+    assert.equal(csv[0], '\uFEFFFile,line,Cond. 2,Start s,End s,Time offset s,Base group files,ch,Shown: torque,Memo,Base definition');
+    assert.deepEqual(csv.slice(1, 3).map(line => line.split(',').slice(3, 6)), [['0.50', '1.50', '0'], ['0.50', '1.50', '-0.1']]);
+    const definitions = reportDefinitions(reportInput({ offsets }));
+    assert.deepEqual(definitions['timeOffsets'], [{ file: 'run3.wav', path: '/d/run3.wav', offsetS: -0.1 }]);
+    assert.match(Object.values(definitions['recipes'] as Record<string, string>)[0], /it holds no time offset/u);
+    // A region that starts before 0 s: wandas takes no such time, so the words say how to move both, by the same time.
+    const words = (region: { start: number; end: number }): string => Object.values(reportDefinitions(reportInput({ offsets: [{ path: '/d/run3.wav', seconds: -2 }], region }))['recipes'] as Record<string, string>)[0];
+    assert.match(words({ start: -1.5, end: 3 }), /add 1\.5 s to the time slice's start and end and to the offsetS of every file/u);
+    assert.doesNotMatch(words({ start: 0, end: 3 }), /before 0/u);
+    // One Recipe for every recording: opened again it is the same chain, and carries no file's offset to another.
+    const written = JSON.parse(textOf(reportFiles(reportInput({ offsets }), strings).files.find(file => file.name.endsWith('.recipe.json'))!)) as RecipeDocument;
+    const opened = openedRecipe(written);
+    assert.ok('recipe' in opened);
+    const nodes = recipeNodes(written);
+    assert.ok(!nodes.some(node => node.operation === 'wandas.frame.with_source_time_offset'));
+    const slice = nodes.find(node => node.operation === 'wandas.frame.time_slice');
+    assert.deepEqual([slice?.version, slice?.params.entries], [2, [['end', 1.5], ['reference', 'source'], ['start', 0.5]]]);
+    // Its range comes back as the app's one region.
+    assert.deepEqual(opened.range, { start: 0.5, end: 1.5 });
+    assert.deepEqual(reportFiles(reportInput({ offsets: [] }), strings), reportFiles(reportInput(), strings));
+    assert.ok(!('timeOffsets' in reportDefinitions(reportInput())));
+});
+
+test('定義.json says what the comparison leaves out at a recording\'s ends, which the Recipe file does not: the length the backend skips', () => {
+    const spec = readFileSync(path.join(repoRoot, 'python-backend', 'frames', 'analysis_spec.py'), 'utf8');
+    assert.equal(Number(/^EDGE_GUARD_S = ([\d.]+)$/mu.exec(spec)?.[1]), SKIPPED_ENDS_S, 'Rule: the report names the ends the scan skips. Fix: SKIPPED_ENDS_S in src/shared/recipe/eventExclusion.ts');
+    for (const region of [null, { start: 0.5, end: 1.5 }]) assert.match(Object.values(reportDefinitions(reportInput({ region }))['recipes'] as Record<string, string>)[0], /first and last 0\.15 s of each recording/u);
 });
 
 test('the module that writes a report makes no number: it reaches no answer, no figure and no canvas', () => {

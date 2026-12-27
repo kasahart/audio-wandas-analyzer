@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LayoutSettings, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, WAVE_SHARE_DEFAULT, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from '../webview/runtime/layoutSettings';
+import { LIST_BESIDE_FROM, LayoutSettings, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, WAVE_SHARE_DEFAULT, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from '../webview/runtime/layoutSettings';
+import { changesViewSettings, savedViewSettings } from '../shared/analysis/savedViewSettings';
 import type { PersistedWebviewState } from '../webview/runtime/types';
 
 function setup(persisted: Partial<PersistedWebviewState> = {}) {
@@ -86,4 +87,51 @@ test('a canvas is sized again only when its size changed or a lane height or sha
     assert.equal(layout.canvasSizeChanged('0:0', '700x64'), true);
     layout.invalidateCanvasSizes();
     assert.equal(layout.canvasSizeChanged('0:0', '700x64'), true);
+});
+
+test('a press on a picture plays it until that is switched off: on by default, and what was set is kept and comes back', () => {
+    const fresh = setup();
+    assert.equal(fresh.layout.touchPlays, true, 'Rule: "touch plays" is on by default (docs/display-rules.md R1). Fix: LayoutSettings in src/webview/runtime/layoutSettings.ts.');
+    fresh.layout.setTouchPlays(false);
+    assert.equal(fresh.layout.touchPlays, false);
+    assert.deepEqual(fresh.saved, [{ touchPlays: false }], 'one press off is kept');
+    assert.deepEqual(fresh.changes, ['touch-plays']);
+    fresh.layout.setTouchPlays(false);
+    assert.equal(fresh.saved.length, 1, 'the same again changes nothing');
+    assert.equal(setup({ touchPlays: false }).layout.touchPlays, false, 'switched off, it comes back off');
+    assert.equal(setup({ touchPlays: true }).layout.touchPlays, true);
+});
+
+test('the two spectrograms are laid over one another in Compare until that is switched off: on by default, and what was set is kept and comes back', () => {
+    const fresh = setup();
+    assert.equal(fresh.layout.stackSpectrograms, true, 'Rule: Compare lays the two spectrograms over one another where it can (docs/display-rules.md R6). Fix: LayoutSettings in src/webview/runtime/layoutSettings.ts.');
+    fresh.layout.setStackSpectrograms(false);
+    assert.deepEqual([fresh.layout.stackSpectrograms, fresh.saved, fresh.changes], [false, [{ stackSpectrograms: false }], ['stack-spectrograms']]);
+    fresh.layout.setStackSpectrograms(false);
+    assert.equal(fresh.saved.length, 1, 'the same again changes nothing');
+    assert.equal(setup({ stackSpectrograms: false }).layout.stackSpectrograms, false, 'switched off, it comes back off');
+    // Kept beyond the panel, as "touch plays" is; a value of another type is left out.
+    assert.equal(changesViewSettings({ stackSpectrograms: false }), true);
+    assert.deepEqual(savedViewSettings({ stackSpectrograms: false }), { stackSpectrograms: false });
+    assert.deepEqual(savedViewSettings({ stackSpectrograms: 'no' }), {});
+});
+
+test('the list stands beside the figures from 1200 px; narrower it is out of sight until opened, and neither width changes what the user folded (D02)', () => {
+    const { layout, saved } = setup();
+    layout.setPageWidth(LIST_BESIDE_FROM);
+    assert.deepEqual([layout.listBeside, layout.sidebarCollapsed], [true, false]);
+    layout.setPageWidth(LIST_BESIDE_FROM - 1);
+    assert.deepEqual([layout.listBeside, layout.sidebarCollapsed], [false, true], 'Rule: under 1200 px the list opens over the figures (docs/design-spec.md, D02). Fix: LayoutSettings in src/webview/runtime/layoutSettings.ts.');
+    layout.setSidebarCollapsed(false);
+    assert.equal(layout.sidebarCollapsed, false);
+    assert.deepEqual(saved, [], 'opened over the figures is for now only');
+    layout.setPageWidth(1400);
+    assert.equal(layout.sidebarCollapsed, false, 'beside again, as the user left it');
+    // Folded by the user, it stays folded however the page's width comes and goes.
+    layout.setSidebarCollapsed(true);
+    assert.deepEqual(saved, [{ sidebarCollapsed: true }]);
+    layout.setPageWidth(900);
+    layout.setSidebarCollapsed(false);
+    layout.setPageWidth(1400);
+    assert.equal(layout.sidebarCollapsed, true);
 });

@@ -14,7 +14,8 @@
  *   generation and asks for a picture; until it comes nothing is read and no read mark is shown. A change of the
  *   range or the size alone draws the previous picture's points on the new view meanwhile (only the transform
  *   changes; an end not specified keeps the previous confirmed one); a change of the spec draws nothing old
- *   (unless the screen asks to keep the last picture meanwhile: `keepWhileWaiting`; it is not read either way).
+ *   (unless the screen asks to keep the last picture meanwhile: `keepWhileWaiting`, or keeps it itself while the
+ *   next spec's answers are not in: `hold`; it is not read either way).
  *   While the range or the size keeps changing (a scroll or a zoom held on), a picture asked for a moment ago that
  *   comes meanwhile takes the last picture's place: drawn on the newest view, read by nothing, until the newest comes.
  * - Answers that only went stale (no new answer yet) do not redraw: the picture stays and their lines are not read.
@@ -44,11 +45,14 @@ import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, ty
 import { inDb, levelAxisName, levelUnitOfName, lineAxisNames, type LineAxisWords, colourAxisName, deltaAxisName, rowsAxisName, withDeltaPair } from './axisNames';
 import { BINS_COLOURS, paintBins, placeBins, type PlacedBins } from './binsLane';
 import { fieldWindow } from './fieldWindow';
-import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, paintColourBar, upScale, type ImagePalette } from './imageLane';
+import { placeLineNames, type PlacedName } from './lineNames';
+import { fitted } from './pngLegend';
+import { axisInk, levelColorsAreLight, levelInk, onLevelColors } from '../shell/levelColours';
+import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
-import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
+import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, PLOT_TEXT_FONT, PLOT_TEXT_PX, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
 import { axisName, axisNameParts, fitAxisTitle, fontPixels, scaledFont } from './axisTitle';
 import { PAN_STEP_RATIO, SWIPE_PAUSE_MS, wheelPanPixels, wheelStepDirection, wheelZoomFactor, ZOOM_IN_FACTOR, zoomRangeAroundPivot, panNormalizedRangeBy, type NormalizedRange } from './zoomSteps';
 
@@ -105,6 +109,9 @@ export interface FigureWords extends LineAxisWords {
     dsUnitRecording: string;
     /** The readout during a long computation (spec 4). */
     pairWaiting: string;
+    /** Over a plot waited for (waitingWords), and over the picture of the conditions before ({doing}). */
+    figureDrawing: string;
+    figureBefore: string;
     /** The picture could not be made. */
     stageCombineFailed: string;
     /** The picture is over what the service may hold. */
@@ -117,6 +124,8 @@ export interface FigureWords extends LineAxisWords {
     axisUncalibrated: string;
     /** The Δ lane's headline: where the difference is largest in the confirmed range ({at}, {delta}), or why there is none. */
     stageMaxDelta: string;
+    /** Said after the headline where its point stands in a frequency band: the band's ends ({band}), what a press on the headline plays through. */
+    stageMaxDeltaBand: string;
     stageNoDelta: string;
     /** No Δ: the recordings are at other sample rates (a sample-by-sample Δ), or in other units or references. */
     stageNoDeltaRate: string;
@@ -145,6 +154,22 @@ export interface FigurePlacedLane {
     /** `missing`: no events' answer is held, and why (the counts are of nothing then). */
     events?: { used: number; total: number; missing?: 'pending' | 'stale' | 'failed' | 'evicted' | 'too-large' };
 }
+
+/**
+ * The frame the screen shows on a lane (what a picking drag placed there: a Tracks row's loop and listening band), in
+ * the lane's values: its stretch across, and on an image lane its stretch up. Null: it has none on that axis.
+ */
+export interface FigureFrame {
+    x: readonly [number, number] | null;
+    y: readonly [number, number] | null;
+}
+/** The edges of a frame a press grabbed; none of them: its inside (the frame is moved whole). */
+export interface FigureFramePart { left: boolean; right: boolean; top: boolean; bottom: boolean }
+
+/** A frame's edge is grabbed within this far of it (CSS px) on either side: a hit area 10 px wide. */
+export const FRAME_GRIP_PX = 5;
+/** A frame is never dragged narrower or lower than this (CSS px): its edges stay apart, and its height stays a band. */
+export const FRAME_MIN_PX = 9;
 
 /** Alt+drag: a stretch of the axis across, in its values. */
 export interface FigureRange {
@@ -179,9 +204,9 @@ export interface FigureSignals {
     /**
      * The point read changed to one of another line, or to none: the line a click would pick now (its lane and id),
      * for the screen to say what a click on it does (a hint, a pointer cursor). Told when it changes only. `near`: the
-     * pointer is on the point itself (FigurePick.near).
+     * pointer is on the point itself (FigurePick.near). `row`: on a bins lane, the row read (another row is another point).
      */
-    read: (line: { lane: string; line: string; near: boolean } | null) => void;
+    read: (line: { lane: string; line: string; near: boolean; row?: string } | null) => void;
     /**
      * The place across of the point the pointer (or an arrow key) reads changed, or none is read now: for the screen
      * to hand a figure of the same axis across (Figure.follow), which marks it. Told when it changes only.
@@ -215,6 +240,14 @@ export interface FigureSignals {
      * false: the drag moves something it already shows (a Tracks row's loop end), and picks no stretch up.
      */
     ranging: (drag: { lane: string; from: number; to: number } | null) => boolean | void;
+    /**
+     * A drag begun on the frame the screen shows (FigureOptions.frame): the frame as the drag makes it, in the lane's
+     * values, at every move and once more at the release (`done`), and which part was grabbed. Inside, the frame is
+     * moved whole and keeps its size on screen; an edge moves alone (a corner: its two edges). Its stretch up is held
+     * inside the lane's whole axis; its stretch across is the screen's to hold. Null when the drag is abandoned (Esc,
+     * its release lost, its Figure gone): the screen puts back what it showed.
+     */
+    framing: (drag: { lane: string; part: FigureFramePart; x: [number, number] | null; y: [number, number] | null; done: boolean } | null) => void;
     /**
      * A click on a lane's plot, where the screen takes its place rather than a point (a Tracks row: the cursor is put
      * at the time clicked, on the recording or beside it): the place across of the point read at the press, and where
@@ -261,6 +294,12 @@ export interface FigureOptions {
      * `dash`: the line is drawn broken, by these lengths on and off (CSS px), where colour alone does not tell it apart.
      */
     lineStyle?: (line: FigureLineName) => FigureLineStyle;
+    /**
+     * What is written beside a line in its plot (its recording's number and name): the screen's words, nothing for a line
+     * it gives nothing for. On a lane of lines only: a lane of time signals is filled by them, and a lane named by
+     * `laneTitle` says whose it is already.
+     */
+    lineName?: (line: FigureLineName, lane: string) => string | undefined;
     /** What the readout calls a bins lane (its group's name); its id by default. */
     laneLabel?: (lane: string) => string;
     /**
@@ -311,12 +350,23 @@ export interface FigureOptions {
      * times a second (the Tracks screen's cursor spectrum during playback), where a plot emptied between two
      * pictures would flicker. The lines kept are of the answers before: the screen's caption says what they are of.
      */
-    keepWhileWaiting?: boolean;
+    keepWhileWaiting?: boolean | (() => boolean);
+    /**
+     * What the plot says in its corner once a picture of another spec, or `hold`, has been waited for longer than
+     * LATE_MS (`before`: the last picture is drawn meanwhile, of the conditions before; true: the Figure's own words). Without it nothing is said.
+     */
+    waitingWords?: true | ((before: boolean) => string);
     /**
      * The room around the plots (CSS px), where the screen's differs from the Figure's own: a Tracks row's Figure
      * starts its plots where the rows' shared time ruler does, and has no room under them (`acrossAxis` false).
      */
     margin?: Partial<{ left: number; right: number; top: number; bottom: number }>;
+    /**
+     * In a box narrower than NARROW_PX the room beside the plots is cut to what the axes' own words need, so that the
+     * plot keeps a width to be read at (docs/design-spec.md, D03). For the comparison's two Figures, whose plots
+     * start at the same place.
+     */
+    narrows?: boolean;
     /**
      * false: the axis across is neither ticked nor named under the last lane. For Figures stacked on one axis across
      * that the screen draws once for all of them (the Tracks rows under their time ruler).
@@ -334,6 +384,11 @@ export interface FigureOptions {
      */
     colourBar?: boolean;
     /**
+     * The colours of the two recordings whose spectrograms an image lane lays over one another (the picture's
+     * `stack`): the one under and the one over it, as the screen paints their roles. Without it both are grey.
+     */
+    stackColours?: () => { under: string; over: string };
+    /**
      * false: the Figure takes no key (no step along the readout, no zoom keys), with the pointer on it or not, and
      * its canvas is no stop of the Tab key. For
      * Figures that are items of a list whose keys are the list's (the folder table's tiles: ← → pick the tile beside,
@@ -346,8 +401,6 @@ export interface FigureOptions {
      * `acrossAxis` false the Figure has no ticks across of its own).
      */
     acrossGrid?: () => readonly number[];
-    /** How a level image is coloured where not in grey (a Tracks row's spectrogram: viridis). Signed values keep their own. */
-    imagePalette?: 'viridis';
     /**
      * The answer (its key) whose image an image lane keeps drawn under the one it draws: the widest picture of that
      * answer the lane has drawn stays, and fills the plot where the picture drawn now has no cell (a Tracks row
@@ -382,10 +435,27 @@ export interface FigureOptions {
      */
     leaveForgets?: boolean;
     /**
-     * A plain drag picks a stretch as an Alt+drag does, where the screen takes one (range), while this says so: the
-     * screen's 「範囲を選んで聴く」 is armed. Not asked where it is left out.
+     * Where the screen takes a stretch (range) and this says so, a plain drag picks the stretch and an Alt+drag is the
+     * box zoom: the two drags change places (the Tracks rows, whose plain drag places what is listened to). While it
+     * says no (the screen's Zoom is armed), they are as on every other Figure: a plain drag zooms, an Alt+drag picks.
+     * Not asked where it is left out.
      */
     picksRange?: () => boolean;
+    /** A plain drag zoomed into its box while `picksRange` said no: the screen's Zoom ends with it. */
+    dragZoomed?: () => void;
+    /**
+     * The frame the screen shows on a lane now (null: none). A picking drag pressed on it grabs it instead of
+     * picking anew (FigureSignals.framing), and the pointer over it shows what a press there would grab.
+     */
+    frame?: (lane: string) => FigureFrame | null;
+    /**
+     * A bins lane's rows are shown by the screen, a picture of its own for each, laid over the plot at the row's value
+     * (a distribution of few recordings): the lane's bars, dots and ticks are not painted, and its count axis is not
+     * written, as the pictures stand where they fit, not at a count. `at`: the row whose picture is at a place (canvas
+     * CSS px). Under a picture the pointer reads that row, asked of the service by its name, and beside them only a
+     * role's line: what is not painted is not read. Null: the lane as ever.
+     */
+    rowPictures?: () => { at(lane: string, x: number, y: number): string | null } | null;
 }
 
 /** A point of a line is marked with a dot (FigureOptions.pointMarks) when both its neighbours are this far across, or more [CSS px]. */
@@ -415,12 +485,24 @@ export interface FigureInspection {
     dataId: string | null;
     /** The Δ lane's headline as written (empty while waiting, or without a Δ lane). */
     headline: string;
+    /**
+     * The frequency band the headline's point stands in (Hz, low then high), as the picture says it and as the
+     * headline writes it; null while the headline names no point, and for a Δ not over frequency.
+     */
+    headlineBand: [number, number] | null;
     /** The whole axis across (its ends with nothing specified), as the range popover and the zoom steps take it. */
     whole: [number, number] | null;
     /** The box being dragged (canvas CSS px), while one is. */
     box: { left: number; top: number; width: number; height: number } | null;
     /** What a stretch being picked reads as it is dragged (its ends across, and up where a band is boxed); none otherwise. */
     boxLabel: string | null;
+    /**
+     * Of each lane that lays two spectrograms over one another: whether it is drawn so (`drawn`) or why not, as the
+     * picture says it; drawn, the two levels of |Δ| its fading goes between (dB), how many rows it draws and how many
+     * of them are not faint (towards the recording over, towards the one under). None while no picture is shown (the
+     * last one's while it is shown on a new view or size, as the lanes are).
+     */
+    stacks: Array<{ lane: string; status: string; gone?: number; full?: number; rows?: number; over?: number; under?: number }>;
     lanes: Array<{
         id: string;
         frame: { left: number; top: number; width: number; height: number };
@@ -460,6 +542,8 @@ export interface FigureInspection {
         };
         /** A bins lane's bars, dots, ticks and role lines as placed (binsLane.ts); absent on every other lane. */
         bins?: PlacedBins;
+        /** Whether the screen shows a bins lane's rows as pictures (FigureOptions.rowPictures): `bins` is then where they are, not painted. */
+        pictured?: boolean;
         /** A bins lane's heading: its group's name and how many rows with a number it holds (the picture's n), as written. */
         tag?: string;
         /** 目安の線 (guide lines) as drawn: the axis, the place on it and where (px across for x, up for y). Never read. */
@@ -469,6 +553,8 @@ export interface FigureInspection {
         /** How many of the trigger's events are used, of how many (the service's count); absent on any other lane. */
         events?: { used: number; total: number; missing?: 'pending' | 'stale' | 'failed' | 'evicted' | 'too-large' };
     }>;
+    /** The names written beside the lines, where they stand (lineNames.ts), as last painted. */
+    names: Array<PlacedName & { lane: string; text: string }>;
     /** The read mark: on a line at its point's value; on an image at its cell's place up the axis (`y`). */
     mark: {
         lane: string; line: string; index: number; x: number; value: number; px: number; py: number; row?: number; y?: number;
@@ -538,8 +624,25 @@ export interface Figure {
      * as while a picture is on its way, and nothing is read on it meanwhile: the confirmed range is not on screen.
      */
     slide(x: readonly [number, number] | null): void;
+    /**
+     * The answers of the spec to come are on their way: the last picture stays as it is, read by nothing and not
+     * exported, until the next `show`. False (nothing held): no picture is drawn.
+     */
+    hold(): boolean;
     on<K extends keyof FigureSignals>(signal: K, listener: FigureSignals[K]): () => void;
     inspect(): FigureInspection;
+    /**
+     * Where the screen's frame (FigureOptions.frame) is on a lane as drawn now, for the screen to put its controls
+     * beside it: each edge in CSS px of the canvas (it may lie outside the lane), null for an axis the frame has no
+     * stretch on. Null: no frame, or the lane is not drawn.
+     */
+    frameBox(lane: string): { left: number | null; right: number | null; top: number | null; bottom: number | null } | null;
+    /**
+     * A press on the screen's own handle for its frame on that lane (a control beside it): the drag from there moves the
+     * whole frame, as one begun inside it does. A press let go where it was does nothing here (the click is the control's).
+     * False: no frame there to move.
+     */
+    grabFrame(lane: string, event: MouseEvent): boolean;
     /**
      * The CSV's table (第 6 節「取り置きの寿命」: the spec and the specified range are sent with the picture's data id;
      * the service makes the answers again and answers "no-picture" when they are another data's). Every answer, never a
@@ -550,7 +653,9 @@ export interface Figure {
 }
 
 const MARGIN = { left: 56, right: 14, top: 10, bottom: 30 };
-/** The room above the first bins lane, for its heading (a line of 11 px). */
+/** A Figure that `narrows` keeps only this beside its plots in a box narrower than NARROW_PX (right: past a colour bar, whose own room holds the last tick's label). */
+const NARROW_PX = 480, NARROW_MARGIN = { left: 48, right: 0 };
+/** The room above the first bins lane, for its heading (one line). */
 export const BINS_HEADING_ROOM = 16;
 const LANE_GAP = 22;
 /**
@@ -560,8 +665,12 @@ const LANE_GAP = 22;
  */
 const RANGE_UP_MIN_PX = 8;
 const RANGE_UP_EDGE = 0.04;
-/** Half the height (px) a tick's name takes up the canvas (its 10 px font, drawn about its middle). */
-const TICK_NAME_HALF = 5;
+/** Half the height (px) a tick's name takes up the canvas (drawn about its middle). */
+const TICK_NAME_HALF = PLOT_TEXT_PX / 2;
+/** How long a picture is waited for before the plot says so (docs/display-rules.md, 待つ間). */
+export const LATE_MS = 200;
+/** How high the plate under a word written over a lane is. */
+const PLATE_PX = PLOT_TEXT_PX + 6;
 type Box = { top: number; height: number };
 /**
  * Where up the canvas the name of a value-axis tick at `px` is written (its middle). Beside its tick, but never cut
@@ -607,25 +716,61 @@ export function markShown(upPx: number, frame: { top: number; height: number }):
 /** Whose a lane is (an image's recording, a recording's own lane of lines): its name on a dark tag in the lane's corner, with its colour. */
 function paintLaneTitle(ctx: CanvasRenderingContext2D, frame: { left: number; top: number; width: number }, title: string, colour: string): void {
     ctx.save();
-    ctx.font = '11px sans-serif';
+    ctx.font = PLOT_TEXT_FONT;
     const wide = Math.min(frame.width - 12, ctx.measureText(title).width + 16);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(frame.left + 4, frame.top + 4, wide, 16);
+    ctx.fillRect(frame.left + 4, frame.top + 4, wide, PLATE_PX);
     ctx.fillStyle = colour;
-    ctx.fillRect(frame.left + 4, frame.top + 4, 3, 16);
+    ctx.fillRect(frame.left + 4, frame.top + 4, 3, PLATE_PX);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(title, frame.left + 12, frame.top + 12, wide - 12);
+    ctx.fillText(title, frame.left + 12, frame.top + 4 + PLATE_PX / 2, wide - 12);
+    ctx.restore();
+}
+/** That the picture is waited for: a dark tag in the first lane's right corner (its left one is the lane's name's). */
+function paintWaiting(ctx: CanvasRenderingContext2D, frame: { left: number; top: number; width: number }, words: string): void {
+    ctx.save();
+    ctx.font = PLOT_TEXT_FONT;
+    const wide = Math.min(frame.width - 12, ctx.measureText(words).width + 16);
+    const left = frame.left + frame.width - 4 - wide;
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(left, frame.top + 4, wide, PLATE_PX);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(words, left + 8, frame.top + 4 + PLATE_PX / 2, wide - 16);
     ctx.restore();
 }
 /** The lines at a lane's ticks, under its lines: faint, so no line of the data is mistaken for one. */
 const GRID_COLOUR = 'rgba(255, 255, 255, 0.08)';
+/** The same on a light ground, and over a level image in the light theme's palette, whose quiet end is pale. */
+const GRID_COLOUR_LIGHT = 'rgba(26, 16, 35, 0.1)';
+/**
+ * Strokes the path `trace` makes. Over a level image (`onImage`) it is stroked in the theme's ink on a halo (R5): an
+ * image has every lightness of its palette somewhere, so one colour alone is lost on some part of it.
+ */
+function strokeMark(ctx: CanvasRenderingContext2D, onImage: boolean, colour: string | null, trace: () => void): void {
+    if (onImage) {
+        const { ink, halo } = levelInk();
+        const dash = ctx.getLineDash(), width = ctx.lineWidth;
+        ctx.setLineDash([]);
+        ctx.lineWidth = width + 2;
+        ctx.strokeStyle = halo;
+        ctx.beginPath(); trace(); ctx.stroke();
+        ctx.setLineDash(dash);
+        ctx.lineWidth = width;
+        ctx.strokeStyle = colour ?? ink;
+    } else if (colour !== null) ctx.strokeStyle = colour;
+    ctx.beginPath(); trace(); ctx.stroke();
+}
 /**
  * The lines down a lane of lines at the ticks across, drawn over its lines (as the old plots drew them): dark, so they
  * show through a waveform's filled band as thin breaks, and are never mistaken for a line of the data.
  */
 const ACROSS_GRID_COLOUR = 'rgba(52, 57, 66, 0.9)';
+/** The same on a light ground, as faint against it. */
+const ACROSS_GRID_COLOUR_LIGHT = 'rgba(196, 200, 208, 0.9)';
 
 interface LaneView {
     id: string;
@@ -637,6 +782,9 @@ interface LaneView {
     /** The axis up as a scale of fractions (logarithmic on an image lane: frequency). */
     up: AxisScale;
 }
+
+/** A press on the screen's frame: the part grabbed and the frame's box at the press (CSS px; null: no stretch on that axis). */
+type FrameGrip = { part: FigureFramePart; x: [number, number] | null; y: [number, number] | null; frame: FigureFrame };
 
 /**
  * The selected point: its name as the service gave it (lane, line, role, recording key,
@@ -679,7 +827,7 @@ export function createFigure(options: FigureOptions): Figure {
     if (!options.readout) { readout.className = 'plot-readout figure-readout'; (options.readoutHost ?? options.host).append(readout); }
     const presses = pagePresses(doc);
     const token = {};
-    const listeners: { [K in keyof FigureSignals]: Set<FigureSignals[K]> } = { pick: new Set(), view: new Set(), range: new Set(), picture: new Set(), read: new Set(), across: new Set(), reset: new Set(), placed: new Set(), shift: new Set(), ranging: new Set(), place: new Set() };
+    const listeners: { [K in keyof FigureSignals]: Set<FigureSignals[K]> } = { pick: new Set(), view: new Set(), range: new Set(), picture: new Set(), read: new Set(), across: new Set(), reset: new Set(), placed: new Set(), shift: new Set(), ranging: new Set(), framing: new Set(), place: new Set() };
     /** The line last told as read (`lane line`; empty: none). */
     let toldRead = '';
     let toldPlaced = '';
@@ -696,6 +844,24 @@ export function createFigure(options: FigureOptions): Figure {
     let waiting = false;
     /** Waiting after a change of the range or the size alone: the last picture is drawn on the new view. */
     let mapped = false;
+    /** The picture on its way is of another spec than the last one's (not of its range or size alone). */
+    let otherSpec = false;
+    /** The last picture is kept while the answers of the next spec are on their way (`hold`). */
+    let keptOver = false;
+    /** The size, the range or the axes changed while the picture was held: the next spec is drawn for them. */
+    let owed = false;
+    /** The wait has lasted LATE_MS: the plot says so. */
+    let late = false;
+    let lateTimer: ReturnType<typeof setTimeout> | undefined;
+    const syncLate = (): void => {
+        const waits = !!options.waitingWords && !disposed && (keptOver || (waiting && otherSpec));
+        if (waits && !late) { lateTimer ??= setTimeout(() => { lateTimer = undefined; late = true; paint(); }, LATE_MS); return; }
+        if (waits) return;
+        late = false;
+        if (lateTimer !== undefined) clearTimeout(lateTimer);
+        lateTimer = undefined;
+    };
+    const waitingSaid = (before: boolean): string => (typeof options.waitingWords === 'function' ? options.waitingWords(before) : before ? words.figureBefore.replace('{doing}', words.figureDrawing) : words.figureDrawing);
     let failure: 'failed' | 'too-large' | 'busy' | null = null;
     let disposed = false;
     let unusable: ReadonlySet<string> = new Set();
@@ -718,10 +884,10 @@ export function createFigure(options: FigureOptions): Figure {
     let pendingRows = 0;
     /** Hover replies to reads up to this number are not used: an arrow key moved after them. */
     let hoverFloor = 0;
-    let lastRead: { number: number; lane: string; x: number; y: number; ticket: ReturnType<FigureRequests['read']> } | null = null;
+    let lastRead: { number: number; lane: string; x: number; y: number; row: string | null; ticket: ReturnType<FigureRequests['read']> } | null = null;
     /** The pointer over the canvas (CSS px from its top left), null when it is not over it. */
     let pointer: { x: number; y: number } | null = null;
-    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean; armed?: boolean } | null = null;
+    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean; armed?: boolean; grip?: FrameGrip; handle?: true } | null = null;
     /** `band`: an Alt+drag boxing an image lane (a stretch across and up picked, FigureRange.y), drawn unlike a zoom's box. */
     let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number }; band?: boolean; label?: string } | null = null;
     const popover: RangePopover = installRangePopover(doc, {
@@ -733,15 +899,17 @@ export function createFigure(options: FigureOptions): Figure {
     const held = (): boolean => requests.readsHeld();
     /** A range across the last picture is shown over without asking for one (`slide`): nothing is read meanwhile. */
     let glide: readonly [number, number] | null = null;
-    const current = (): Picture | null => (waiting || glide ? null : last);
+    const current = (): Picture | null => (waiting || keptOver || glide ? null : last);
 
     // ── Geometry ──────────────────────────────────────────────────────────────────────────────────────────────────
 
     /** The room right of the plots: an image lane's colour bar takes its own (of every lane: they share the axis across). */
     const laneGap = options.laneGap ?? LANE_GAP;
     const margin = { ...MARGIN, ...options.margin };
-    const rightRoom = (): number => margin.right + (options.colourBar !== false && spec?.lanes.some(lane => lane.kind === 'image') ? COLOUR_BAR_ROOM : 0);
-    const plotWidth = (): number => Math.max(1, size.width - margin.left - rightRoom());
+    const narrow = (): boolean => options.narrows === true && size.width < NARROW_PX;
+    const leftRoom = (): number => (narrow() ? NARROW_MARGIN.left : margin.left);
+    const rightRoom = (): number => (options.colourBar !== false && spec?.lanes.some(lane => lane.kind === 'image') ? (narrow() ? NARROW_MARGIN.right : margin.right) + COLOUR_BAR_ROOM : margin.right);
+    const plotWidth = (): number => Math.max(1, size.width - leftRoom() - rightRoom());
     /** Each lane's frame, by the lanes' ids in order (a picture's, or the spec's before its picture comes). */
     const frames = (picture: { lanes: ReadonlyArray<{ id: string }> }): Map<string, { left: number; top: number; width: number; height: number }> => {
         const out = new Map<string, { left: number; top: number; width: number; height: number }>();
@@ -755,7 +923,7 @@ export function createFigure(options: FigureOptions): Figure {
         let top = above;
         for (const lane of picture.lanes) {
             const height = named[lane.id] ?? rest / Math.max(1, free.length);
-            out.set(lane.id, { left: margin.left, top, width, height });
+            out.set(lane.id, { left: leftRoom(), top, width, height });
             top += height + laneGap;
         }
         return out;
@@ -769,7 +937,8 @@ export function createFigure(options: FigureOptions): Figure {
         return picture.lanes.flatMap(lane => {
             if (!lane.range) return [];
             const frame = placed.get(lane.id);
-            if (!frame) return [];
+            // (A lane given no height, as a Tracks row's is while Compare is on screen, is drawn nowhere.)
+            if (!frame || frame.height <= 0) return [];
             // While a picture is on its way, the last one is mapped onto the view asked for: an end not specified is the
             // whole axis's end (a reset or a zoom out asked for), not the last picture's, so a gesture made meanwhile
             // starts from the view asked for.
@@ -782,8 +951,18 @@ export function createFigure(options: FigureOptions): Figure {
         });
     };
     const xPx = (lane: LaneView, value: number): number => lane.frame.left + lane.x.fraction(value) * lane.frame.width;
-    const laneAt = (lanes: readonly LaneView[], x: number, y: number): LaneView | null =>
-        lanes.find(lane => y >= lane.frame.top && y <= lane.frame.top + lane.frame.height && x >= lane.frame.left && x <= lane.frame.left + lane.frame.width) ?? null;
+    /** The row of a bins lane whose picture (rowPictures) is at the canvas place (x, y). */
+    const pictureRowAt = (lane: LaneView, x: number, y: number): { readonly key: string; readonly value: number } | undefined => {
+        const key = lane.lane.bins ? options.rowPictures?.()?.at(lane.id, x, y) ?? null : null;
+        return key === null ? undefined : lane.lane.bins?.members.find(item => item.key === key);
+    };
+    const laneAt = (lanes: readonly LaneView[], x: number, y: number): LaneView | null => {
+        const within = (slack: number): LaneView | undefined => lanes.find(lane => y >= lane.frame.top - slack && y <= lane.frame.top + lane.frame.height + slack && x >= lane.frame.left && x <= lane.frame.left + lane.frame.width);
+        // The highest point of a line is on the frame's top edge, and a canvas may lie between two pixels while the pointer
+        // is told in whole ones: a pointer on the edge is in the lane.
+        // (A row's picture may reach out beside the frame: all of it is there to point at and to press.)
+        return within(0) ?? within(1) ?? lanes.find(lane => !!pictureRowAt(lane, x, y)) ?? null;
+    };
     /** The scale a read carries: px per unit across (per natural-log unit on a log axis) and up. */
     const scaleOf = (lane: LaneView): [number, number] => [
         lane.x.log ? lane.frame.width / Math.log(lane.range.x[1] / lane.range.x[0]) : lane.frame.width / (lane.range.x[1] - lane.range.x[0]),
@@ -862,13 +1041,26 @@ export function createFigure(options: FigureOptions): Figure {
     const readAt = (x: number, y: number): typeof lastRead => {
         const lane = laneAt(laneViews(), x, y);
         if (!lane || !current()) return null;
-        const at = { lane: lane.id, x: lane.x.at((x - lane.frame.left) / lane.frame.width), y: lane.y.levelOf(y) };
+        const bins = lane.lane.bins, member = pictureRowAt(lane, x, y);
+        // (Under a row's picture its place is the row's, wherever on the picture the pointer is.)
+        const at = member ? { lane: lane.id, x: member.value, y: 0, row: member.key } : { lane: lane.id, x: lane.x.at((x - lane.frame.left) / lane.frame.width), y: lane.y.levelOf(y), row: null };
         // Asked here already (on its way, or answered and shown): not asked again.
-        if (lastRead && lastRead.lane === at.lane && lastRead.x === at.x && lastRead.y === at.y && lastRead.number >= shownNumber) return lastRead;
-        const ticket = send({ pointer: { ...at, scale: scaleOf(lane) } }, hoverReply);
+        if (lastRead && lastRead.lane === at.lane && lastRead.x === at.x && lastRead.y === at.y && lastRead.row === at.row && lastRead.number >= shownNumber) return lastRead;
+        const ticket = send(member && bins ? { name: { lane: at.lane, line: bins.rows, key: member.key, x: member.value } } : { pointer: { lane: at.lane, x: at.x, y: at.y, scale: scaleOf(lane) } }, (came, number) => hoverReply(besidePictures(came, at), number));
         if (!ticket) return null;
         lastRead = { number: ticket.requestNumber, ...at, ticket };
         return lastRead;
+    };
+    /**
+     * What a pointer's read beside the rows' pictures (rowPictures) says: a bar or a row there is not painted, so it is
+     * no point read, only the bin the place is in (the picture's own edges), as where nothing is.
+     */
+    const besidePictures = (reply: FigureReadResult | null, asked: { x: number; row: string | null }): FigureReadResult | null => {
+        const bins = reply?.status === 'point' && asked.row === null && options.rowPictures?.() ? current()?.lanes.find(lane => lane.id === reply.lane)?.bins : undefined;
+        if (!reply || !bins || (reply.line !== bins.bars && reply.line !== bins.rows)) return reply;
+        const index = bins.edges.slice(1, -1).filter(edge => edge <= asked.x).length;
+        const { point: _point, line: _line, ...rest } = reply;
+        return { ...rest, status: 'no-point', bin: { index, low: bins.edges[index], high: bins.edges[index + 1] } };
     };
     /** A read's "no-picture" (redraw, at most twice in a row) or its failure; true when the reply is taken no further. */
     const retried = (reply: FigureReadResult): boolean => {
@@ -1014,6 +1206,22 @@ export function createFigure(options: FigureOptions): Figure {
         }
         return '';
     };
+    /** The point the Δ lane's headline names (第 5 節 オ) with its lane; null while there is none to name. */
+    const headlinePeak = (): { lane: PictureLane; peak: Picture['headlines'][number] } | null => {
+        const picture = current();
+        const lane = picture?.lanes.find(item => item.axis.quantity === 'delta');
+        if (!picture || !lane || !lane.lines.length) return null;
+        // Of an answer gone stale (either side of the Δ: its compared recording or its base), not shown, as the readout
+        // and the mark are not: the same check (readable) as every read of the line.
+        if (!lane.lines.every(line => readable(line.id))) return null;
+        const peak = picture.headlines.find(item => item.lane === lane.id);
+        return peak ? { lane, peak } : null;
+    };
+    /** The band the headline's point stands in, as the picture says it (the figure service's: figures/headline.py). */
+    const headlineBand = (): [number, number] | null => {
+        const band = headlinePeak()?.peak.band;
+        return band ? [band.low, band.high] : null;
+    };
     /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
     const headlineText = (): string => {
         const picture = current();
@@ -1022,20 +1230,21 @@ export function createFigure(options: FigureOptions): Figure {
         // the Δ for good (another unit or reference, another axis or sample rate), the headline says why there is none.
         if (!picture) return '';
         if (!lane || !lane.lines.length) return noDeltaReason(picture);
-        // Of an answer gone stale (either side of the Δ: its compared recording or its base), not shown, as the readout
-        // and the mark are not: the same check (readable) as every read of the line.
         if (!lane.lines.every(line => readable(line.id))) return '';
-        const peak = picture.headlines.find(item => item.lane === lane.id);
+        const peak = headlinePeak()?.peak;
         if (!peak) return words.stageNoDelta;
         // A time signal's Δ: its sample's time (to its sample period) and its value, signed, in the signal's unit.
         const named = deltaWords();
         if (lane.kind === 'band') return named.stageMaxDelta.replace('{at}', secondsText(peak.x, spacingDecimals(peak.xStep, 2, 6))).replace('{delta}', signedText(peak.value, false, lane.axis.unit));
-        return named.stageMaxDelta.replace('{at}', acrossText(lane, peak.x, peak.xStep)).replace('{delta}', lineValueText(lane, peak.value));
+        const text = named.stageMaxDelta.replace('{at}', acrossText(lane, peak.x, peak.xStep)).replace('{delta}', lineValueText(lane, peak.value));
+        // The band its point stands in, where it is over frequency: its ends as the picture says them.
+        const band = peak.band;
+        return band ? text + words.stageMaxDeltaBand.replace('{band}', () => `${frequencyText(band.low)}–${frequencyText(band.high)}`) : text;
     };
     /** A lane's level words (its colour axis on an image lane, its axis up on a lane of level lines). */
     const levelName = (lane: PictureLane): string => (lane.kind === 'image' && lane.axis.quantity !== 'level' ? colourAxisName(lane.axis.quantity === 'delta' ? deltaWords() : words, lane.axis) : levelAxisName(words, lane.axis.referenceLabel, lane.axis.calibration));
     /** An image lane of signed values (a cepstrogram's coefficients, a trend's differences from usual) is coloured about zero. */
-    const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && (lane.axis.of === 'cepstrum' || lane.axis.quantity === 'delta') ? 'signed' : options.imagePalette ?? 'grey');
+    const paletteOf = (lane: PictureLane): ImagePalette => (lane.kind === 'image' && (lane.axis.of === 'cepstrum' || lane.axis.quantity === 'delta') ? 'signed' : 'level');
     /** A lane's axis names, a frequency axis on its place's own scale saying so (#1049). */
     const axisNames = (lane: PictureLane): { x: string; y: string } => {
         const names = sharedAxisNames(lane);
@@ -1089,7 +1298,7 @@ export function createFigure(options: FigureOptions): Figure {
         if (failure === 'too-large') return words.stageTooLarge;
         if (failure === 'busy') return words.stageBusy;
         if (failure) return words.stageCombineFailed;
-        if (waiting) return '';
+        if (waiting || keptOver) return '';
         const mark = markNow();
         if (mark) {
             const lane = last?.lanes.find(item => item.id === mark.lane);
@@ -1115,25 +1324,31 @@ export function createFigure(options: FigureOptions): Figure {
         values.map((value, at) => (value === null || value === undefined ? null : [xPx(lane, edges[at]), xPx(lane, edges[at + 1]), lane.y.yOf(value)]));
     const inspect = (): FigureInspection => {
         const lanes = laneViews();
-        const mark = markNow();
+        const mark = markNow(), rowsPictured = !!options.rowPictures?.();
         const markLane = mark ? lanes.find(lane => lane.id === mark.lane) : undefined;
         return {
-            figureId: requests.figureId, generation, pictureId: current()?.pictureId ?? null, waiting, mapped: waiting && mapped && lanes.length > 0, held: held(), failure,
-            readout: readoutText(), headline: headlineText(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
+            figureId: requests.figureId, generation, pictureId: current()?.pictureId ?? null, waiting: waiting || keptOver, mapped: ((waiting && mapped) || keptOver) && lanes.length > 0, held: held(), failure,
+            readout: readoutText(), headline: headlineText(), headlineBand: headlineBand(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
             box: box ? { left: Math.min(box.from.x, box.to.x), top: Math.min(box.from.y, box.to.y), width: Math.abs(box.to.x - box.from.x), height: Math.abs(box.to.y - box.from.y) } : null,
             boxLabel: box?.label ?? null,
+            stacks: ((waiting ? (mapped ? last : null) : last)?.lanes ?? []).flatMap(lane => {
+                const stack = lane.stack;
+                if (!stack) return [];
+                const rows = stack.rows ?? [];
+                return [{ lane: lane.id, status: stack.status, ...(stack.status === 'drawn' && stack.gone !== null && stack.full !== null ? { gone: stack.gone, full: stack.full, rows: rows.length, over: rows.filter(row => (row ?? 0) > 0).length, under: rows.filter(row => (row ?? 0) < 0).length } : {}) }];
+            }),
             lanes: lanes.map(lane => {
                 const order = drawOrder(lane.lane.lines, mark?.lane === lane.id ? mark.line : null);
                 return {
-                    id: lane.id, frame: lane.frame, range: lane.range, wholeY: wholeOf(lane, 'y'), part: partOf(lane), axisNames: axisNames(lane.lane), xLog: lane.x.log, yLog: lane.up.log,
+                    id: lane.id, frame: lane.frame, range: lane.range, wholeY: wholeOf(lane, 'y'), part: partOf(lane), axisNames: rowsPictured && lane.lane.bins ? { ...axisNames(lane.lane), y: '' } : axisNames(lane.lane), xLog: lane.x.log, yLog: lane.up.log,
                     // The axis across is shared: its ticks are written under the last lane, at its places on each.
                     xTicks: options.acrossAxis === false ? [] : (lane.lane.axis.x === 'date' ? dateAxisTicks(lane.range.x[0], lane.range.x[1]) : alongAxisTicks(lane.range.x[0], lane.range.x[1], lane.x.log)).map(tick => ({ ...tick, px: xPx(lane, tick.value) })),
-                    yTicks: lane.up.log
+                    yTicks: rowsPictured && lane.lane.bins ? [] : lane.up.log
                         ? logRowTicks(alongAxisTicks(lane.range.y[0], lane.range.y[1], true).map(tick => ({ ...tick, px: lane.y.yOf(tick.value) })), lane.frame)
                         : valueAxisTicks({ min: lane.range.y[0], max: lane.range.y[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: lane.y.yOf(tick.value) })),
                     ...(imageOf(lane) ? { image: imageOf(lane) } : {}),
                     ...(options.acrossGrid ? { grid: gridOf(lane.frame) } : {}),
-                    ...(lane.lane.bins ? { bins: colouredMarks(placeBins(lane.lane.bins, lane.frame, lane.x, lane.y)), tag: binsTag(lane.lane, lane.lane.bins) } : {}),
+                    ...(lane.lane.bins ? { bins: colouredMarks(placeBins(lane.lane.bins, lane.frame, lane.x, lane.y)), tag: binsTag(lane.lane, lane.lane.bins), ...(rowsPictured ? { pictured: true } : {}) } : {}),
                     order: order.map(line => line.id),
                     guides: lane.lane.guides.map(guide => ({ ...guide, px: guide.axis === 'x' ? xPx(lane, guide.at) : lane.y.yOf(guide.at), ...(guide.up !== undefined ? { upPx: lane.y.yOf(guide.up) } : {}) })),
                     ...(lane.lane.spans ? { spans: lane.lane.spans.map(span => ({ ...span, left: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.start))), right: Math.max(lane.frame.left, Math.min(lane.frame.left + lane.frame.width, xPx(lane, span.end))) })) } : {}),
@@ -1146,6 +1361,7 @@ export function createFigure(options: FigureOptions): Figure {
                     }),
                 };
             }),
+            names,
             // On a line at its point's value; on an image at its cell's place up the axis.
             mark: mark && markLane ? {
                 lane: mark.lane, line: mark.line, index: mark.index, x: mark.point.x, value: mark.point.value, px: xPx(markLane, mark.point.x),
@@ -1232,8 +1448,9 @@ export function createFigure(options: FigureOptions): Figure {
         const [nameEl, valuesEl] = Array.from(readout.children) as HTMLElement[];
         if (options.readout && nameEl && valuesEl) {
             const at = text.indexOf(' / ');
-            nameEl.textContent = at < 0 ? '' : text.slice(0, at);
-            valuesEl.textContent = at < 0 ? text : text.slice(at);
+            // Words with no value (why nothing is read) give way at the row's end as a name does; only a value is never cut.
+            nameEl.textContent = at < 0 ? text : text.slice(0, at);
+            valuesEl.textContent = at < 0 ? '' : text.slice(at);
         } else {
             readout.textContent = text;
         }
@@ -1243,6 +1460,8 @@ export function createFigure(options: FigureOptions): Figure {
     const context = (): CanvasRenderingContext2D | null => {
         try { return canvas.getContext('2d'); } catch { return null; }
     };
+    /** Pixels made for the plot's part alone are of where the image is, both its ends: its place is in their key. */
+    const acrossKey = (pixels: ImagePixels, image: DrawnImage, x: AxisScale): string => (pixels.whole ? '' : `${x.fraction(image.columnEdges[0])}–${x.fraction(image.columnEdges.at(-1) ?? 0)}`);
     /**
      * An image lane's cells as pixels, kept: the pixels are of the image itself (imagePixelsOf), so a read's mark
      * moving over it, and the image moved across while the time shown is scrolled, put the kept pixels again and
@@ -1252,10 +1471,13 @@ export function createFigure(options: FigureOptions): Figure {
     const imagePixels = new Map<string, { image: unknown; key: string; canvas: HTMLCanvasElement }>();
     const putImage = (ctx: CanvasRenderingContext2D, slot: string, image: DrawnImage, frame: { left: number; top: number; width: number; height: number }, x: AxisScale, up: AxisScale, colour: readonly [number, number], ratio: number, palette: ImagePalette): void => {
         const pixels = imagePixelsOf(image, Math.max(1, Math.round(frame.width * ratio)), Math.max(1, Math.round(frame.height * ratio)), x, up, colour, palette);
-        // (Pixels made for the plot's part alone are of where the image is: its place is in their key.)
-        const key = [pixels.width, pixels.height, pixels.whole ? '' : x.fraction(image.columnEdges[0]), up.fraction(image.rowEdges[0]), up.fraction(image.rowEdges.at(-1) ?? 0), colour[0], colour[1], palette].join(' ');
+        const key = [pixels.width, pixels.height, acrossKey(pixels, image, x), up.fraction(image.rowEdges[0]), up.fraction(image.rowEdges.at(-1) ?? 0), colour[0], colour[1], palette, levelColorsAreLight()].join(' ');
+        putPixels(ctx, slot, image, key, pixels, frame, ratio);
+    };
+    /** Kept pixels put on the canvas: made again only when `key` or what they are of (`of`) is another. */
+    const putPixels = (ctx: CanvasRenderingContext2D, slot: string, of: unknown, key: string, pixels: ImagePixels, frame: { left: number; top: number }, ratio: number): void => {
         let kept = imagePixels.get(slot);
-        if (!kept || kept.image !== image || kept.key !== key) {
+        if (!kept || kept.image !== of || kept.key !== key) {
             const canvas = kept?.canvas ?? doc.createElement('canvas');
             canvas.width = pixels.width;
             canvas.height = pixels.height;
@@ -1264,11 +1486,23 @@ export function createFigure(options: FigureOptions): Figure {
             const made = own.createImageData(pixels.width, pixels.height);
             made.data.set(pixels.data());
             own.putImageData(made, 0, 0);
-            kept = { image, key, canvas };
+            kept = { image: of, key, canvas };
             imagePixels.set(slot, kept);
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(kept.canvas, frame.left + pixels.left / ratio, frame.top, pixels.width / ratio, pixels.height / ratio);
+    };
+    /** The paints of a lane of two spectrograms laid over one another: the theme's ground and ink, the screen's two colours. */
+    const stackTints = (): StackTints => stackTintsOf(options.stackColours?.() ?? { under: OTHER_COLOUR, over: OTHER_COLOUR });
+    /** Two spectrograms laid over one another (the picture's `stack`), in place of the lane's one image. */
+    const drawStackLane = (ctx: CanvasRenderingContext2D, id: string, over: DrawnImage, under: DrawnImage, rows: ReadonlyArray<number | null>, frame: { left: number; top: number; width: number; height: number }, x: AxisScale, up: AxisScale, colour: readonly [number, number], ratio: number): void => {
+        const tints = stackTints();
+        ctx.fillStyle = tints.paper;
+        ctx.fillRect(frame.left, frame.top, frame.width, frame.height);
+        const pixels = stackPixelsOf(over, under, rows, Math.max(1, Math.round(frame.width * ratio)), Math.max(1, Math.round(frame.height * ratio)), x, up, colour, tints);
+        const key = [pixels.width, pixels.height, acrossKey(pixels, over, x), up.fraction(over.rowEdges[0]), up.fraction(over.rowEdges.at(-1) ?? 0), colour[0], colour[1], JSON.stringify(tints)].join(' ');
+        // (Of the picture's own `rows`: another picture's fading is another array.)
+        putPixels(ctx, `${id} stack`, rows, key, pixels, frame, ratio);
     };
     /** The images kept under the lanes' own (FigureOptions.imageUnder), by lane. */
     const unders = new Map<string, DrawnImage>();
@@ -1344,10 +1578,11 @@ export function createFigure(options: FigureOptions): Figure {
     const tellRead = (mark: { lane: string; line: string } | null): void => {
         // (The point read stays while the pointer is on an axis; a click there is the axis's, not the point's.)
         const nearNow = !!selected && (selected.by === 'keys' || (!!selected.near && !!pointer && !!laneAt(laneViews(), pointer.x, pointer.y)));
-        const readNow = mark ? `${mark.lane} ${mark.line} ${nearNow}` : '';
+        const row = mark && selected?.key !== undefined && current()?.lanes.find(lane => lane.id === mark.lane)?.bins ? { row: selected.key } : {};
+        const readNow = mark ? `${mark.lane} ${mark.line} ${nearNow}${row.row !== undefined ? ` ${row.row}` : ''}` : '';
         if (readNow === toldRead) return;
         toldRead = readNow;
-        for (const listener of [...listeners.read]) listener(mark ? { lane: mark.lane, line: mark.line, near: nearNow } : null);
+        for (const listener of [...listeners.read]) listener(mark ? { lane: mark.lane, line: mark.line, near: nearNow, ...row } : null);
     };
     /** Tells the screen the place across read now, when it is another than the one told last (FigureSignals.across). */
     const tellAcross = (mark: { x: number } | null): void => {
@@ -1392,7 +1627,8 @@ export function createFigure(options: FigureOptions): Figure {
      * and ends are said too). Whatever the painting reads that may change between two paintings is in it.
      */
     const layerKeyOf = (seen: FigureInspection, views: readonly LaneView[], ratio: number): string => JSON.stringify([
-        numberOf(last), keptCount, size.width, size.height, ratio, seen.waiting, seen.mapped, seen.failure,
+        numberOf(last), keptCount, size.width, size.height, ratio, seen.waiting, seen.mapped, seen.failure, levelColorsAreLight(),
+        options.stackColours?.() ?? null,
         views.map(view => [view.id, scaleKey(view), paletteOf(view.lane), options.laneLabel?.(view.id) ?? null, options.laneTitle?.(view.id) ?? null, options.imageUnder?.(view.id) ?? null, gridOf(view.frame), wholeOf(view, 'x')]),
         // (Of the lines in their declared order and their own style: which is read, so drawn last and wider, is the
         // layer's own name, not its key.)
@@ -1400,7 +1636,7 @@ export function createFigure(options: FigureOptions): Figure {
             ...lane,
             guides: lane.guides.map(guide => ({ ...guide, label: options.guideLabel?.(lane.id, guide) ?? null })),
             lines: [...lane.lines].sort((one, other) => (one.id < other.id ? -1 : one.id > other.id ? 1 : 0)).map(({ points, colour: _colour, width: _width, ...line }) => ({ ...line, count: points.length, first: points.find(Boolean) ?? null, last: lastPoint(points) })),
-            styles: views.find(view => view.id === lane.id)?.lane.lines.map(line => [line.id, styleOf(line, false)]) ?? [],
+            styles: views.find(view => view.id === lane.id)?.lane.lines.map(line => [line.id, styleOf(line, false), options.lineName?.({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) }, lane.id) ?? null]) ?? [],
             ...(lane.bins ? { colours: lane.bins.marks.map(mark => markColour(mark)) } : {}),
         })),
     ]);
@@ -1421,10 +1657,10 @@ export function createFigure(options: FigureOptions): Figure {
         const frame = laneViews().find(item => item.id === laneId)?.frame;
         if (!frame) return;
         ctx.save();
-        ctx.font = '11px sans-serif';
+        ctx.font = PLOT_TEXT_FONT;
         ctx.setLineDash([]);
         const textWidth = Math.min(ctx.measureText(text).width, frame.width - 8);
-        const plateHeight = 16;
+        const plateHeight = PLATE_PX;
         const x = Math.max(frame.left + 2, Math.min(left + width / 2 - textWidth / 2 - 4, frame.left + frame.width - textWidth - 10));
         const y = top - plateHeight - 2 >= frame.top ? top - plateHeight - 2 : top + 2;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
@@ -1435,9 +1671,58 @@ export function createFigure(options: FigureOptions): Figure {
         ctx.fillText(text, x + 4, y + plateHeight / 2 + 0.5, textWidth);
         ctx.restore();
     };
+    /** The names beside the lines, placed when the lanes are painted anew. */
+    let names: FigureInspection['names'] = [];
+    const NAME_FONT = PLOT_TEXT_FONT, NAME_PAD = { left: 9, right: 4 }, NAME_MOST = 200;
+    /** Places a lane's names, by its lines in their declared order: which one is read does not move them. */
+    const nameLines = (ctx: CanvasRenderingContext2D, lane: FigureInspection['lanes'][number], view: LaneView): FigureInspection['names'] => {
+        if (!options.lineName || view.lane.kind !== 'lines' || options.laneTitle?.(lane.id)) return [];
+        ctx.save();
+        ctx.font = NAME_FONT;
+        const most = Math.min(NAME_MOST, lane.frame.width * 0.45);
+        const texts = new Map<string, string>();
+        const lines = view.lane.lines.flatMap(own => {
+            const drawn = lane.lines.find(line => line.id === own.id);
+            const text = options.lineName?.({ id: own.id, ...(own.role !== undefined ? { role: own.role } : {}), ...(own.key !== undefined ? { key: own.key } : {}) }, lane.id);
+            if (!drawn || !text) return [];
+            const cut = fitted(ctx, text, most);
+            texts.set(own.id, cut);
+            return [{ id: own.id, points: drawn.points, ...(drawn.bars ? { bars: drawn.bars } : {}), width: Math.ceil(ctx.measureText(cut).width) + NAME_PAD.left + NAME_PAD.right }];
+        });
+        ctx.restore();
+        return placeLineNames(lines, lane.frame).map(name => ({ ...name, lane: lane.id, text: texts.get(name.line) ?? '' }));
+    };
+    const paintNames = (ctx: CanvasRenderingContext2D, of: FigureInspection['names'], colourOf: (line: string) => string): void => {
+        if (!of.length) return;
+        const ink = levelInk();
+        ctx.save();
+        ctx.font = NAME_FONT;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 1;
+        for (const name of of) if (name.joined) {
+            ctx.strokeStyle = ink.ink;
+            ctx.beginPath();
+            ctx.moveTo(name.left, name.top + name.height / 2);
+            ctx.lineTo(name.joined.x, name.joined.y);
+            ctx.stroke();
+        }
+        for (const name of of) {
+            ctx.fillStyle = ink.plate;
+            ctx.fillRect(name.left, name.top, name.width, name.height);
+            ctx.fillStyle = colourOf(name.line);
+            ctx.fillRect(name.left + 2, name.top + 1, 3, name.height - 2);
+            ctx.fillStyle = ink.plateText;
+            ctx.fillText(name.text, name.left + NAME_PAD.left, name.top + name.height / 2 + 0.5);
+        }
+        ctx.restore();
+    };
     const paint = (): void => {
         if (disposed) return;
+        syncLate();
         const seen = inspect();
+        const waitingWords = late ? waitingSaid(seen.lanes.length > 0) : undefined;
+        canvas.dataset.figureLate = waitingWords ?? '';
         const ownReadout = writeReadout(seen.readout);
         tellRead(seen.mark);
         // A drag under way tells the place under the pointer itself (onMove): a paint meanwhile (the loop drawn as it is
@@ -1466,12 +1751,16 @@ export function createFigure(options: FigureOptions): Figure {
         if (!ctx) return;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.clearRect(0, 0, size.width, size.height);
-        ctx.font = '10px sans-serif';
+        ctx.font = PLOT_TEXT_FONT;
         const views = laneViews();
         // The lanes as painted last time, copied back when nothing of them is another (a pointer's move, a box being
         // dragged): only the marks over them are drawn again. Stroking a dense signal again took 100 ms and more.
         const layerKey = layerKeyOf(seen, views, ratio);
-        if (layerKey !== layers.key) { layers.key = layerKey; layers.byRead.clear(); }
+        if (layerKey !== layers.key) {
+            layers.key = layerKey;
+            layers.byRead.clear();
+            names = seen.lanes.flatMap(lane => { const view = views.find(item => item.id === lane.id); return view ? nameLines(ctx, lane, view) : []; });
+        }
         const readKey = seen.mark ? `${seen.mark.lane} ${seen.mark.line}` : '';
         const keptLayer = layers.byRead.get(readKey);
         if (keptLayer) {
@@ -1488,15 +1777,19 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.beginPath();
                 ctx.rect(frame.left, frame.top, frame.width, frame.height);
                 ctx.clip();
-                drawImageLane(ctx, lane.id, viewed.lane.image, frame, viewed.x, viewed.up, lane.image.colour, ratio, paletteOf(viewed.lane), wholeOf(viewed, 'x'), viewed.lane.axis.x);
+                const stack = viewed.lane.stack?.under && viewed.lane.stack.rows ? { under: viewed.lane.stack.under, rows: viewed.lane.stack.rows } : null;
+                if (stack) drawStackLane(ctx, lane.id, viewed.lane.image, stack.under, stack.rows, frame, viewed.x, viewed.up, lane.image.colour, ratio);
+                else drawImageLane(ctx, lane.id, viewed.lane.image, frame, viewed.x, viewed.up, lane.image.colour, ratio, paletteOf(viewed.lane), wholeOf(viewed, 'x'), viewed.lane.axis.x);
                 // The shared axis's ticks across, over the image (faint: a time is read down the rows).
-                ctx.fillStyle = GRID_COLOUR;
+                ctx.fillStyle = levelColorsAreLight() ? GRID_COLOUR_LIGHT : GRID_COLOUR;
                 for (const px of gridOf(frame)) ctx.fillRect(px, frame.top, 1, frame.height);
                 ctx.restore();
                 if (options.colourBar !== false) {
-                    paintColourBar(ctx, frame, lane.image.colour, paletteOf(viewed.lane));
+                    // (Two laid over one another: each side's own paint from none to full, and beside the frame the heights that stay.)
+                    if (stack) { paintStackBars(ctx, frame, stackTints()); paintStackRows(ctx, frame, viewed.lane.image.rowEdges, stack.rows, viewed.up, stackTints()); }
+                    else paintColourBar(ctx, frame, lane.image.colour, paletteOf(viewed.lane));
                     const bar = colourBarBox(frame);
-                    ctx.fillStyle = '#888';
+                    ctx.fillStyle = axisInk();
                     ctx.textAlign = 'left';
                     // The ends' labels inside the bar's span (the top one hangs, the bottom one stands), the others centred (#601).
                     for (const tick of lane.image.colourTicks) {
@@ -1508,11 +1801,11 @@ export function createFigure(options: FigureOptions): Figure {
                     ctx.translate(bar.left + bar.width + COLOUR_BAR.labels + COLOUR_BAR.name / 2, frame.top + frame.height / 2);
                     ctx.rotate(-Math.PI / 2);
                     ctx.textAlign = 'center';
-                    drawName(ctx, lane.image.colourName, 0, -5, frame.height, 1);
+                    drawName(ctx, lane.image.colourName, 0, 0, frame.height, 1);
                     ctx.restore();
                 }
                 // Whose image the lane is (images are a lane each, never overlaid): its recording's name in the corner, with its colour.
-                const title = options.laneLabel?.(lane.id);
+                const title = stack ? undefined : options.laneLabel?.(lane.id);
                 if (title) {
                     const own = viewed.lane.image;
                     paintLaneTitle(ctx, frame, title, options.lineStyle?.({ id: own.line, ...(own.role !== undefined ? { role: own.role } : {}), key: own.key })?.colour ?? OTHER_COLOUR);
@@ -1521,7 +1814,7 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.strokeStyle = '#555';
             ctx.lineWidth = 1;
             ctx.strokeRect(frame.left, frame.top, frame.width, frame.height);
-            ctx.fillStyle = '#888';
+            ctx.fillStyle = axisInk();
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             // (A name at the lane's end is kept in the canvas and out of the next lane: tickNameAt.)
@@ -1544,23 +1837,24 @@ export function createFigure(options: FigureOptions): Figure {
                     day = tick.day;
                 }
                 // Its name fitted to the room across the plot (R4: never drawn outside the canvas).
-                drawName(ctx, lane.axisNames.x, frame.left + frame.width / 2, frame.top + frame.height + 16, Math.min(frame.width, size.width - 4), 1);
+                drawName(ctx, lane.axisNames.x, frame.left + frame.width / 2, frame.top + frame.height + 17, Math.min(frame.width, size.width - 4), 1);
             }
             if (options.upAxis !== false) {
                 ctx.save();
-                ctx.translate(12, frame.top + frame.height / 2);
+                ctx.translate(8, frame.top + frame.height / 2);
                 ctx.rotate(-Math.PI / 2);
                 ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
                 // Up the lane, fitted to its height (two lines where it is short).
-                drawName(ctx, lane.axisNames.y, 0, -5, frame.height, 2);
+                drawName(ctx, lane.axisNames.y, 0, 0, frame.height, 2);
                 ctx.restore();
             }
             // Whose distribution a bins lane is: its group's name and its n (the picture's count), above its frame
             // (in the room between two lanes, so it covers no bar).
             if (lane.bins && lane.tag) {
                 ctx.save();
-                ctx.font = '11px sans-serif';
-                ctx.fillStyle = '#c8ccd2';
+                ctx.font = PLOT_TEXT_FONT;
+                ctx.fillStyle = axisInk();
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'bottom';
                 ctx.fillText(lane.tag, frame.left + 2, frame.top - 1, frame.width - 4);
@@ -1572,10 +1866,10 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.clip();
             // A faint line at every value tick of a lane of lines, under the lines: a value is read off the axis across the plot.
             if (!lane.bins && !lane.image) {
-                ctx.fillStyle = GRID_COLOUR;
+                ctx.fillStyle = levelColorsAreLight() ? GRID_COLOUR_LIGHT : GRID_COLOUR;
                 for (const tick of lane.yTicks) ctx.fillRect(frame.left, Math.round(tick.px), frame.width, 1);
             }
-            if (lane.bins) paintBins(ctx, lane.bins, frame, markColour);
+            if (lane.bins) paintBins(ctx, lane.pictured ? { ...lane.bins, bars: [], dots: [], ticks: [] } : lane.bins, frame, markColour);
             // Each line, after the points kept under it (lineUnder) in the stretches it leaves.
             const painted = lane.lines.map(line => {
                 const own = viewed?.lane.lines.find(item => item.id === line.id);
@@ -1650,7 +1944,7 @@ export function createFigure(options: FigureOptions): Figure {
             // The lines down at every tick of the axis across, over the lines (as the old plots drew them): a dense
             // signal fills its lane (a waveform), and lines under it were hidden, so no time could be read down it.
             if (!lane.bins && !lane.image) {
-                ctx.fillStyle = ACROSS_GRID_COLOUR;
+                ctx.fillStyle = levelColorsAreLight() ? ACROSS_GRID_COLOUR_LIGHT : ACROSS_GRID_COLOUR;
                 for (const tick of lane.xTicks) ctx.fillRect(Math.round(tick.px), frame.top, 1, frame.height);
                 for (const px of gridOf(frame)) ctx.fillRect(px, frame.top, 1, frame.height);
             }
@@ -1680,29 +1974,36 @@ export function createFigure(options: FigureOptions): Figure {
                     continue;
                 }
                 ctx.setLineDash(guide.axis === 'x' ? [] : [4, 3]);
-                ctx.strokeStyle = guide.axis === 'x' ? (guide.out ? 'rgba(136, 136, 136, 0.25)' : 'rgba(136, 136, 136, 0.6)') : '#bbb';
-                ctx.beginPath();
-                if (guide.axis === 'x') { ctx.moveTo(guide.px, frame.top); ctx.lineTo(guide.px, frame.top + frame.height); } else { ctx.moveTo(frame.left, guide.px); ctx.lineTo(frame.left + frame.width, guide.px); }
-                ctx.stroke();
+                const onImage = !!lane.image;
+                ctx.globalAlpha = onImage && guide.out ? 0.35 : 1;
+                strokeMark(ctx, onImage, onImage ? null : guide.axis === 'x' ? (guide.out ? 'rgba(136, 136, 136, 0.25)' : 'rgba(136, 136, 136, 0.6)') : '#bbb', () => {
+                    if (guide.axis === 'x') { ctx.moveTo(guide.px, frame.top); ctx.lineTo(guide.px, frame.top + frame.height); } else { ctx.moveTo(frame.left, guide.px); ctx.lineTo(frame.left + frame.width, guide.px); }
+                });
+                ctx.globalAlpha = 1;
                 const named = options.guideLabel?.(lane.id, guide);
                 if (named && guide.axis === 'x') {
                     // Beside the line at the lane's top (a harmonic line: its multiple), left of it where it would pass the frame.
-                    ctx.font = '10px sans-serif';
+                    ctx.font = PLOT_TEXT_FONT;
                     const box = guideLabelBox(guide.px, ctx.measureText(named).width, frame, labelled);
                     if (box) {
                         labelled.push(box);
-                        ctx.fillStyle = '#bbb';
                         ctx.textAlign = 'left';
                         ctx.textBaseline = 'top';
+                        if (onImage) {
+                            // (Over an image: on a plate of its own, as a label over a signal is.)
+                            ctx.fillStyle = levelInk().plate;
+                            ctx.fillRect(box.left - 2, frame.top + 1, box.right - box.left + 4, PLOT_TEXT_PX + 2);
+                        }
+                        ctx.fillStyle = onImage ? levelInk().plateText : axisInk();
                         ctx.fillText(named, box.left, frame.top + 2);
                     }
                 }
                 if (named && guide.axis === 'y') {
                     // (On a dark ground of its own: it is written over the signal.)
-                    ctx.font = '11px sans-serif';
+                    ctx.font = PLOT_TEXT_FONT;
                     const wide = Math.min(frame.width - 8, ctx.measureText(named).width + 8);
                     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-                    ctx.fillRect(frame.left + frame.width - 4 - wide, guide.px - 17, wide, 15);
+                    ctx.fillRect(frame.left + frame.width - 4 - wide, guide.px - PLATE_PX - 1, wide, PLATE_PX - 1);
                     ctx.fillStyle = '#fff';
                     ctx.textAlign = 'right';
                     ctx.textBaseline = 'bottom';
@@ -1710,28 +2011,31 @@ export function createFigure(options: FigureOptions): Figure {
                 }
             }
             ctx.restore();
+            paintNames(ctx, names.filter(name => name.lane === lane.id), id => lane.lines.find(line => line.id === id)?.colour ?? OTHER_COLOUR);
             // Whose signal a trigger's lane is (a lane a recording): its recording's name in the corner, with its colour.
             const whose = lane.spans ? options.laneLabel?.(lane.id) : undefined;
             if (whose) {
                 const own = viewed?.lane.lines[0];
                 const chip = (own && options.lineStyle?.({ id: own.id, ...(own.role !== undefined ? { role: own.role } : {}), ...(own.key !== undefined ? { key: own.key } : {}) })?.colour) ?? OTHER_COLOUR;
                 ctx.save();
-                ctx.font = '11px sans-serif';
+                ctx.font = PLOT_TEXT_FONT;
                 const wide = Math.min(frame.width - 12, ctx.measureText(whose).width + 16);
                 ctx.fillStyle = 'rgba(0,0,0,0.6)';
-                ctx.fillRect(frame.left + 4, frame.top + frame.height - 20, wide, 16);
+                ctx.fillRect(frame.left + 4, frame.top + frame.height - 4 - PLATE_PX, wide, PLATE_PX);
                 ctx.fillStyle = chip;
-                ctx.fillRect(frame.left + 4, frame.top + frame.height - 20, 3, 16);
+                ctx.fillRect(frame.left + 4, frame.top + frame.height - 4 - PLATE_PX, 3, PLATE_PX);
                 ctx.fillStyle = '#fff';
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(whose, frame.left + 12, frame.top + frame.height - 12, wide - 12);
+                ctx.fillText(whose, frame.left + 12, frame.top + frame.height - 4 - PLATE_PX / 2, wide - 12);
                 ctx.restore();
             }
             ctx.restore();
         });
         if (!keptLayer) keepLayer(readKey);
-        if (seen.mark) {
+        // (A row shown as a picture is marked on it, by the screen.)
+        const pictured = !!seen.mark && seen.lanes.some(lane => lane.pictured && lane.id === seen.mark?.lane);
+        if (seen.mark && !(pictured && !readMark)) {
             // The cross through the point read (R7): down the lane at its x, across it at its value in the colour of the
             // line read, so where the point is on both axes is seen at once. The dot alone left both to be guessed.
             const cross = seen.mark.cross, px = seen.mark.px, py = seen.mark.py;
@@ -1740,16 +2044,9 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.save();
                 ctx.lineWidth = 1;
                 ctx.setLineDash([3, 3]);
-                ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-                ctx.beginPath();
-                ctx.moveTo(px, cross.top);
-                ctx.lineTo(px, cross.bottom);
-                ctx.stroke();
-                ctx.strokeStyle = readLine?.colour ?? 'rgba(255,255,255,0.7)';
-                ctx.beginPath();
-                ctx.moveTo(cross.left, py);
-                ctx.lineTo(cross.right, py);
-                ctx.stroke();
+                const onImage = !!seen.lanes.find(lane => lane.id === seen.mark?.lane)?.image;
+                strokeMark(ctx, onImage, onImage ? null : 'rgba(255,255,255,0.7)', () => { ctx.moveTo(px, cross.top); ctx.lineTo(px, cross.bottom); });
+                strokeMark(ctx, onImage, onImage ? null : readLine?.colour ?? 'rgba(255,255,255,0.7)', () => { ctx.moveTo(cross.left, py); ctx.lineTo(cross.right, py); });
                 ctx.restore();
             }
             ctx.fillStyle = '#ffffff';
@@ -1763,43 +2060,48 @@ export function createFigure(options: FigureOptions): Figure {
             const px = followedPx(lane);
             if (px === null) continue;
             ctx.save();
-            ctx.strokeStyle = '#c8ccd2';
             ctx.lineWidth = 1;
             ctx.setLineDash([4, 3]);
-            ctx.beginPath();
-            ctx.moveTo(px, lane.frame.top);
-            ctx.lineTo(px, lane.frame.top + lane.frame.height);
-            ctx.stroke();
+            strokeMark(ctx, !!lane.lane.image, lane.lane.image ? null : '#c8ccd2', () => { ctx.moveTo(px, lane.frame.top); ctx.lineTo(px, lane.frame.top + lane.frame.height); });
             ctx.restore();
         }
+        if (waitingWords) paintWaiting(ctx, seen.lanes[0]?.frame ?? { left: 0, top: 0, width: size.width }, waitingWords);
         if (box) {
             const left = Math.min(box.from.x, box.to.x), top = Math.min(box.from.y, box.to.y), width = Math.abs(box.to.x - box.from.x), height = Math.abs(box.to.y - box.from.y);
             if (box.band) {
                 // A stretch picked (not a zoom): shaded and dashed as the band picked is drawn, so it does not read as a box zoom (R17).
                 ctx.save();
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+                const lane = views.find(item => item.id === box?.lane), onImage = !!lane?.lane.image;
+                // (A frame reaching out of the part shown is drawn on its own lane alone.)
+                if (lane) { ctx.beginPath(); ctx.rect(lane.frame.left, lane.frame.top, lane.frame.width, lane.frame.height); ctx.clip(); }
+                ctx.fillStyle = onImage && levelColorsAreLight() ? 'rgba(26, 16, 35, 0.1)' : 'rgba(255, 255, 255, 0.12)';
                 ctx.fillRect(left, top, width, height);
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
                 ctx.setLineDash([4, 3]);
-                ctx.strokeRect(left, top, width, height);
+                strokeMark(ctx, onImage, onImage ? null : 'rgba(255, 255, 255, 0.85)', () => ctx.rect(left, top, width, height));
                 ctx.restore();
                 if (box.label) paintPickedLabel(ctx, box.label, box.lane, left, top, width);
             } else {
-                ctx.strokeStyle = '#4a90d9';
-                ctx.strokeRect(left, top, width, height);
+                strokeMark(ctx, !!views.find(lane => lane.id === box?.lane)?.lane.image, '#4a90d9', () => ctx.rect(left, top, width, height));
             }
         }
     };
+
+    // A theme switched while shown: the level images and what is drawn over them are painted again in its palette (R5).
+    const stopLevelColors = onLevelColors(() => paint());
 
     // ── Generations ───────────────────────────────────────────────────────────────────────────────────────────────
 
     /** Advance the generation and ask for a picture; `map`: the range or the size alone changed. */
     const redraw = (map: boolean, retry = false): void => {
         if (!spec || disposed) return;
+        // Held for the next spec: a picture of the conditions before, asked again for a new size, would come in as if
+        // it were the answer (read, exported, and no longer said to be waited for). It is only drawn on the new size.
+        if (keptOver) { owed = true; paint(); return; }
         generation += 1;
         if (!retry) requests.resetRetries();
-        const keep = map || !!options.keepWhileWaiting;
-        if (!map) movedFrom = generation;
+        const kept = options.keepWhileWaiting;
+        const keep = map || (typeof kept === 'function' ? kept() : !!kept);
+        if (!map) { movedFrom = generation; otherSpec = true; }
         mapped = keep && !!last;
         if (!keep) last = null;
         waiting = true;
@@ -1829,19 +2131,20 @@ export function createFigure(options: FigureOptions): Figure {
             // A picture of the same spec asked for a moment ago, while the range or the size went on changing: shown
             // on the newest view until the newest comes (never one older than the one shown, never read).
             const meanwhile = waiting && asked >= movedFrom && asked > shownFrom && reply?.status === 'picture' && reply.generation === asked ? pictureOf(reply) : null;
-            if (meanwhile) { last = meanwhile; keepUnder(meanwhile); shownFrom = asked; mapped = true; paint(); }
+            if (meanwhile) { last = meanwhile; keepUnder(meanwhile); shownFrom = asked; mapped = true; otherSpec = false; paint(); }
             return;
         }
         if (reply && reply.generation !== generation) return;
         if (reply?.status === 'superseded') return;
         const picture = reply ? pictureOf(reply) : null;
-        if (!picture) { failure = reply?.status === 'too-large' || reply?.status === 'busy' ? reply.status : 'failed'; waiting = false; mapped = false; last = null; paint(); tellPicture(); return; }
+        if (!picture) { failure = reply?.status === 'too-large' || reply?.status === 'busy' ? reply.status : 'failed'; waiting = false; mapped = false; otherSpec = false; last = null; paint(); tellPicture(); return; }
         last = picture;
         keepUnder(picture);
         shownFrom = generation;
         drawnGeneration = generation;
         waiting = false;
         mapped = false;
+        otherSpec = false;
         paint();
         tellPicture();
         // The pointer still where it was: what it can do there is said again on what is now drawn.
@@ -1946,7 +2249,8 @@ export function createFigure(options: FigureOptions): Figure {
         if (!asked?.ticket) return { state: 'in', read: null, generation };
         if (shownNumber === asked.number) return { state: 'in', read: hitOf(selected) ?? underNow(), generation };
         const waitingRead: PressRead = { state: 'waiting', arrive: null };
-        asked.ticket.claimForClick(reply => {
+        asked.ticket.claimForClick(came => {
+            const reply = besidePictures(came, asked);
             const bin = binOf(reply);
             const got = hitOf(selectionOf(reply, asked.number, 'pointer')) ?? (bin ? { range: bin.range } : null);
             if (waitingRead.state !== 'waiting') return;
@@ -1980,6 +2284,96 @@ export function createFigure(options: FigureOptions): Figure {
         const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, undefined) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y));
         return `${acrossSpan} · ${rowText(lane.up.at(y0))}–${rowText(lane.up.at(y1))}`;
     };
+    /**
+     * The part of the screen's frame under a place on a lane (FigureOptions.frame), with the frame's box there (CSS
+     * px; an axis it has no stretch on: the lane's whole side). An edge is grabbed within FRAME_GRIP_PX of it, less far
+     * inwards on a small frame so its inside can still be grabbed; the inside only of a frame with a stretch on both
+     * axes (a stretch across alone is a loop: a press inside it picks anew).
+     */
+    /** Where up a lane a value is (CSS px). On a logarithmic axis a value of 0 or less has no place: it is taken at the foot of the whole axis (out of view when zoomed in above it). */
+    const upPx = (lane: LaneView, value: number): number => lane.frame.top + (1 - lane.up.fraction(lane.up.log && value <= 0 ? wholeScale(lane, 'y').at(0) : value)) * lane.frame.height;
+    /** The frame on a lane with its box there; an axis it has no stretch on is null. None: no frame, or none on this lane. */
+    const frameOn = (lane: LaneView): Pick<FrameGrip, 'x' | 'y' | 'frame'> | null => {
+        const frame = options.frame?.(lane.id);
+        if (!frame) return null;
+        const x: FrameGrip['x'] = frame.x ? [xPx(lane, frame.x[0]), xPx(lane, frame.x[1])] : null;
+        const y: FrameGrip['y'] = frame.y && lane.lane.image ? [upPx(lane, frame.y[1]), upPx(lane, frame.y[0])] : null;
+        return x || y ? { x, y, frame } : null;
+    };
+    const frameGripAt = (lane: LaneView, at: { x: number; y: number }): FrameGrip | null => {
+        const on = frameOn(lane);
+        if (!on) return null;
+        const { x, y } = on;
+        const box = lane.frame;
+        const left = x ? x[0] : box.left, right = x ? x[1] : box.left + box.width, top = y ? y[0] : box.top, bottom = y ? y[1] : box.top + box.height;
+        const out = FRAME_GRIP_PX;
+        if (at.x < left - (x ? out : 0) || at.x > right + (x ? out : 0) || at.y < top - (y ? out : 0) || at.y > bottom + (y ? out : 0)) return null;
+        const inX = Math.min(out, (right - left) / 3.2), inY = Math.min(out, (bottom - top) / 3.2);
+        const part: FigureFramePart = { left: !!x && at.x <= left + inX, right: !!x && at.x >= right - inX, top: !!y && at.y <= top + inY, bottom: !!y && at.y >= bottom - inY };
+        if (part.left && part.right) { part.left = at.x - left < right - at.x; part.right = !part.left; }
+        if (part.top && part.bottom) { part.top = at.y - top < bottom - at.y; part.bottom = !part.top; }
+        const edge = part.left || part.right || part.top || part.bottom;
+        if (!edge && !(x && y)) return null;
+        return { part, ...on };
+    };
+    /** The pointer a press on that part of the frame is shown with. */
+    const gripCursor = (part: FigureFramePart): string => {
+        const across = part.left || part.right, up = part.top || part.bottom;
+        if (across && up) return (part.left && part.top) || (part.right && part.bottom) ? 'nwse-resize' : 'nesw-resize';
+        return across ? 'ew-resize' : up ? 'ns-resize' : 'move';
+    };
+    /**
+     * The frame a drag of `grip` makes with the pointer `dx`, `dy` px from its press: the box on screen, and its
+     * values. `lock`: a move whole keeps to the axis it went further along (Shift held).
+     */
+    const framed = (lane: LaneView, grip: FrameGrip, dx: number, dy: number, lock: boolean): { box: { left: number; right: number; top: number; bottom: number }; x: [number, number] | null; y: [number, number] | null } => {
+        const box = lane.frame, part = grip.part;
+        const whole = !part.left && !part.right && !part.top && !part.bottom;
+        if (whole && lock) { if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0; }
+        let left = grip.x ? grip.x[0] : box.left, right = grip.x ? grip.x[1] : box.left + box.width;
+        let top = grip.y ? grip.y[0] : box.top, bottom = grip.y ? grip.y[1] : box.top + box.height;
+        // (A frame already smaller than the least is not made larger by the drag: it is drawn in to half of itself.)
+        const least = (size: number): number => Math.min(FRAME_MIN_PX, size / 2);
+        if (grip.x) {
+            const min = least(right - left);
+            if (whole) { left += dx; right += dx; }
+            else if (part.left) left = Math.min(left + dx, right - min);
+            else if (part.right) right = Math.max(right + dx, left + min);
+        }
+        // (An end held that did not move stays: a foot at 0 Hz has no place of its own on a logarithmic axis.)
+        const wasTop = top, wasBottom = bottom;
+        let movedUp = false;
+        if (grip.y) {
+            // Up, the frame stays inside the lane's whole axis: moved whole it keeps its height on screen. A frame that
+            // already reaches over an end (a band placed on a recording of a higher rate) is not pushed back inside by it.
+            const ends = wholeOf(lane, 'y') ?? lane.range.y;
+            const highest = upPx(lane, Math.max(ends[0], ends[1])), lowest = upPx(lane, Math.min(ends[0], ends[1]));
+            if (whole) {
+                const by = Math.max(Math.min(0, highest - top), Math.min(Math.max(0, lowest - bottom), dy));
+                top += by; bottom += by;
+                movedUp = by !== 0;
+            } else {
+                const min = least(bottom - top);
+                if (part.top) top = Math.max(highest, Math.min(top + dy, bottom - min));
+                if (part.bottom) bottom = Math.min(lowest, Math.max(bottom + dy, top + min));
+            }
+        }
+        // An edge that did not move keeps its value as the screen gave it.
+        const across = (px: number): number => lane.x.at((px - box.left) / box.width);
+        const up = (px: number): number => lane.up.at(1 - (px - box.top) / box.height);
+        const was = grip.frame;
+        const x: [number, number] | null = grip.x && was.x ? [(whole && dx !== 0) || part.left ? across(left) : was.x[0], (whole && dx !== 0) || part.right ? across(right) : was.x[1]] : null;
+        const y: [number, number] | null = grip.y && was.y ? [movedUp || bottom !== wasBottom ? up(bottom) : was.y[0], movedUp || top !== wasTop ? up(top) : was.y[1]] : null;
+        return { box: { left, right, top, bottom }, x, y };
+    };
+    /** What a frame dragged reads: its stretch across, and its stretch up where it has one (as a stretch picked is written). */
+    const framedText = (lane: LaneView, x: [number, number] | null, y: [number, number] | null): string => {
+        const picture = lane.lane;
+        const rows = picture.axis.y;
+        const rowText = (value: number): string => (rows === 'quefrency' ? quefrencyText(value, undefined) : rows === 'bark' ? amountText(value, 'Bark') : frequencyText(value));
+        return [x ? (picture.axis.x === 'date' ? `${dateText(x[0])}–${dateText(x[1])}` : secondsSpanText(x[0], x[1])) : '', y ? `${rowText(y[0])}–${rowText(y[1])}` : ''].filter(text => text).join(' · ');
+    };
+    const tellFraming = (drag: Parameters<FigureSignals['framing']>[0]): void => { for (const listener of [...listeners.framing]) listener(drag); };
     const onMove = (event: MouseEvent): void => {
         if (disposed) return;
         lastClient = { clientX: event.clientX, clientY: event.clientY };
@@ -1987,6 +2381,23 @@ export function createFigure(options: FigureOptions): Figure {
             if (event.buttons === 0) { abandon(); return; }
             const at = placeOf(event);
             if (!press.isDrag && exceedsDragThreshold(event.clientX - press.clientX, event.clientY - press.clientY)) { press.isDrag = true; presses.dragging = true; }
+            // A drag begun on the screen's frame moves it, or the edges grabbed: told as it goes; its box is drawn
+            // where its stretch up changes (across, the screen shows the stretch itself: R17).
+            if (press.isDrag && press.grip) {
+                press.to = at;
+                pointer = at;
+                const lane = press.lane, grip = press.grip;
+                const made = framed(lane, grip, at.x - press.x, at.y - press.y, event.shiftKey);
+                tellAcross({ x: lane.x.at(Math.max(0, Math.min(1, (at.x - lane.frame.left) / lane.frame.width))) });
+                tellFraming({ lane: lane.id, part: grip.part, x: made.x, y: made.y, done: false });
+                if (made.y && !((grip.part.left || grip.part.right) && !grip.part.top && !grip.part.bottom)) {
+                    box = { lane: lane.id, from: { x: made.box.left, y: made.box.top }, to: { x: made.box.right, y: made.box.bottom }, band: true };
+                    const label = framedText(lane, made.x, made.y);
+                    if (label) box.label = label;
+                }
+                paint();
+                return;
+            }
             // Shift+drag where the screen takes one: told how far, and no box is drawn (nothing is zoomed).
             if (press.isDrag && press.shift) { press.to = at; tellShift(press, false); return; }
             // Alt+drag where the screen shows the stretch itself (ranging): told the stretch, and no box is drawn.
@@ -2076,8 +2487,15 @@ export function createFigure(options: FigureOptions): Figure {
         if (options.pressFocuses && doc.activeElement !== canvas) canvas.focus({ preventScroll: true });
         const read = pressRead(at);
         pressBegan(presses);
-        const alt = event.altKey || (listeners.range.size > 0 && options.picksRange?.() === true);
-        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift: !alt && event.shiftKey && listeners.shift.size > 0, read, ...(alt && !event.altKey ? { armed: true } : {}) };
+        // Shift+drag is the screen's where it takes one; else the drag picks a stretch or zooms: Alt picks, unless the
+        // screen's plain drag picks (picksRange), where Alt zooms.
+        const shift = event.shiftKey && !event.altKey && listeners.shift.size > 0;
+        const swapped = listeners.range.size > 0 && options.picksRange?.() === true;
+        const alt = !shift && (swapped ? !event.altKey : event.altKey);
+        const armed = !shift && !alt && !event.altKey && listeners.range.size > 0 && options.picksRange?.() === false;
+        // A picking drag pressed on the screen's frame grabs it.
+        const grip = alt && listeners.framing.size > 0 ? frameGripAt(lane, at) : null;
+        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift, read, ...(armed ? { armed: true } : {}), ...(grip ? { grip } : {}) };
         event.preventDefault();
     };
     const abandon = (): void => {
@@ -2086,7 +2504,8 @@ export function createFigure(options: FigureOptions): Figure {
         box = null;
         presses.dragging = false;
         if (done?.isDrag && done.shift) tellShift(done, true, true);
-        rangingDropped(done);
+        if (done?.isDrag && done.grip) tellFraming(null);
+        else rangingDropped(done);
         // Its release lost: nothing is done; a click waiting is no longer current.
         if (done && !done.isDrag) tap(done.read, () => false);
         paint();
@@ -2099,6 +2518,7 @@ export function createFigure(options: FigureOptions): Figure {
         if (!done) return;
         press = null;
         presses.dragging = false;
+        if (!done.isDrag && done.handle) return;
         if (!done.isDrag) {
             clickReleased(presses, token, event.detail, current => (listeners.place.size ? placeTap(done, current) : tap(done.read, current)), resetView);
             // Let go a few pixels from the press (within the drag threshold): what is read from now is read where it was let go.
@@ -2108,6 +2528,15 @@ export function createFigure(options: FigureOptions): Figure {
         }
         box = null;
         if (done.shift) { tellShift(done, true); return; }
+        if (done.grip) {
+            const made = framed(done.lane, done.grip, done.to.x - done.x, done.to.y - done.y, event.shiftKey);
+            tellFraming({ lane: done.lane.id, part: done.grip.part, x: made.x, y: made.y, done: true });
+            paint();
+            // Begun on the handle and let go off the canvas: the pointer was never on the plot to leave it.
+            if (done.handle && event.target !== canvas) { onLeave(); return; }
+            readWhereLetGo(event);
+            return;
+        }
         const lane = done.lane, to = done.to;
         const fx = (x: number): number => Math.max(0, Math.min(1, (x - lane.frame.left) / lane.frame.width));
         const fy = (y: number): number => Math.max(0, Math.min(1, 1 - (y - lane.frame.top) / lane.frame.height));
@@ -2121,6 +2550,7 @@ export function createFigure(options: FigureOptions): Figure {
             const boxedUp = !!lane.lane.image && !done.acrossOnly && (y1 - y0) * lane.frame.height > RANGE_UP_MIN_PX && !(y0 < RANGE_UP_EDGE && y1 > 1 - RANGE_UP_EDGE);
             tellRange({ ...rangeOf(lane.id, across[0], across[1]), from: across[fx(done.x) <= fx(to.x) ? 0 : 1], ...(boxedUp ? { y: [lane.up.at(y0), lane.up.at(y1)] as [number, number] } : {}) });
             paint();
+            readWhereLetGo(event);
             return;
         }
         const wx = wholeScale(lane, 'x'), wy = wholeScale(lane, 'y');
@@ -2133,6 +2563,21 @@ export function createFigure(options: FigureOptions): Figure {
             next.lanes = withY(lane.id, endsOf(wy, { start: Math.max(0, wy.fraction(up[0])), end: Math.min(1, wy.fraction(up[1])) }));
         }
         setView(next);
+        if (done.armed) options.dragZoomed?.();
+    };
+    /**
+     * A drag that changed no view was let go: what is read from now is read where it was let go (R7), and the screen
+     * is told that place again (what the drag picked may have written over its own readout of it).
+     */
+    const readWhereLetGo = (event: MouseEvent): void => {
+        if (event.target !== canvas) return;
+        const at = placeOf(event);
+        const lane = laneAt(laneViews(), at.x, at.y);
+        if (!lane) return;
+        pointer = at;
+        toldAcross = null;
+        tellAcross({ x: lane.x.at(Math.max(0, Math.min(1, (at.x - lane.frame.left) / lane.frame.width))) });
+        readAt(at.x, at.y);
     };
     const onSecondPress = (event: MouseEvent): void => {
         if (event.detail > 1) secondPress(presses, plot => plot === token && event.target === canvas);
@@ -2172,7 +2617,8 @@ export function createFigure(options: FigureOptions): Figure {
             horizontal: axis === 'x', current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid, outside: words.range.outside,
             // Up a waveform or a lane of lines any values may be typed: wider than the automatic range too (to full
             // scale, a level range fixed for every comparison). Frequency up an image, and counts, end where they do.
-            past: axis === 'y' && ['band', 'lines', undefined].includes(spec?.lanes.find(item => item.id === lane.id)?.kind),
+            // So may a picture's colours of levels: their automatic range leaves out levels the picture has.
+            past: axis === 'y' ? ['band', 'lines', undefined].includes(spec?.lanes.find(item => item.id === lane.id)?.kind) : axis === 'colour' && lane.lane.axis.quantity === 'level',
             set: part => {
                 openField = null;
                 const made = endsOf(wholeNow(), part);
@@ -2215,13 +2661,18 @@ export function createFigure(options: FigureOptions): Figure {
         return true;
     };
     /** The lane under (x, y), or under the axis there (the axis across under the last lane, a lane's own axis up). */
-    let onBar = false;
-    /** What the pointer is over, for the page's hint; over a colour bar the pointer shows it can be pressed. */
+    let shownCursor = '';
+    /**
+     * What the pointer is over, for the page's hint; over a colour bar the pointer shows it can be pressed, and over
+     * the screen's frame what a press there would grab (while a plain drag picks: FigureOptions.picksRange).
+     */
     const hintAt = (at: { x: number; y: number } | null): void => {
         const under = at ? laneOrAxisAt(at.x, at.y) : null;
         const bar = !!at && !under && laneViews().some(lane => !!lane.lane.image && at.x > lane.frame.left + lane.frame.width && at.y >= lane.frame.top && at.y <= lane.frame.top + lane.frame.height);
-        // Only the bar's own pointer is put on and taken off here: any other cursor on the canvas is its screen's.
-        if (bar !== onBar) { onBar = bar; canvas.style.cursor = bar ? 'pointer' : ''; }
+        const grip = at && under && !under.axis && listeners.framing.size > 0 && options.picksRange?.() !== false ? frameGripAt(under.lane, at) : null;
+        // Only these pointers are put on and taken off here: any other cursor on the canvas is its screen's.
+        const cursor = bar ? 'pointer' : grip ? gripCursor(grip.part) : '';
+        if (cursor !== shownCursor) { shownCursor = cursor; canvas.style.cursor = cursor; }
         options.hint?.(bar ? 'colour' : under ? (under.axis ? 'axis' : 'plot') : null);
     };
     const laneOrAxisAt = (x: number, y: number): { lane: LaneView; axis: boolean } | null => {
@@ -2261,8 +2712,8 @@ export function createFigure(options: FigureOptions): Figure {
         layer: 'plot',
         keydown: event => {
             // Esc while a drag of this Figure is held lets it go: nothing is zoomed or picked, and what a ranging drag
-            // showed is put back. One Esc closes one thing: the key is the Figure's, except for a drag the screen armed
-            // (FigureOptions.picksRange), whose mode the screen ends with the same Esc.
+            // showed is put back. One Esc closes one thing: the key is the Figure's, except for a zoom drag the screen
+            // armed (FigureOptions.picksRange saying no), whose mode the screen ends with the same Esc.
             if (event.key === 'Escape' && press?.isDrag) {
                 const armed = press.armed === true;
                 abandon();
@@ -2348,10 +2799,13 @@ export function createFigure(options: FigureOptions): Figure {
             const lanesSame = sameJson(spec.lanes, nextSpec.lanes);
             const keys = keysChange(spec.keys, nextSpec.keys);
             const viewSame = sameJson(view, nextViewNorm);
+            const redrawn = owed;
+            keptOver = false;
+            owed = false;
             spec = nextSpec;
             view = nextViewNorm;
             unusable = unusableKeys(nextSpec.keys);
-            if (lanesSame && keys !== 'changed' && viewSame && selectionSame) { paint(); return; }
+            if (lanesSame && keys !== 'changed' && viewSame && selectionSame && !redrawn) { paint(); return; }
             redraw(lanesSame && keys !== 'changed');
         },
         zoom(action) { zoomBy(action); },
@@ -2359,6 +2813,11 @@ export function createFigure(options: FigureOptions): Figure {
             if (disposed || (glide === x || (glide && x && glide[0] === x[0] && glide[1] === x[1]))) return;
             glide = x ? [x[0], x[1]] : null;
             paint();
+        },
+        hold() {
+            if (disposed || !last) return false;
+            if (!keptOver) { keptOver = true; paint(); }
+            return true;
         },
         follow(x) {
             if (x === followed || disposed) return;
@@ -2395,12 +2854,33 @@ export function createFigure(options: FigureOptions): Figure {
             return () => { set.delete(listener); };
         },
         inspect,
+        frameBox(id) {
+            const lane = laneViews().find(item => item.id === id);
+            const frame = lane ? options.frame?.(id) : null;
+            if (!lane || !frame) return null;
+            const up = frame.y && lane.lane.image ? frame.y : null;
+            return { left: frame.x ? xPx(lane, frame.x[0]) : null, right: frame.x ? xPx(lane, frame.x[1]) : null, top: up ? upPx(lane, up[1]) : null, bottom: up ? upPx(lane, up[0]) : null };
+        },
+        grabFrame(id, event) {
+            const lane = laneViews().find(item => item.id === id);
+            const on = lane ? frameOn(lane) : null;
+            if (disposed || event.button !== 0 || !lane || !on || !listeners.framing.size) return false;
+            const at = placeOf(event);
+            press = {
+                ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt: true, shift: false, handle: true,
+                read: { state: 'in', read: null, generation }, grip: { part: { left: false, right: false, top: false, bottom: false }, ...on },
+            };
+            return true;
+        },
         dispose() {
             if (disposed) return;
+            if (press?.isDrag && press.grip) tellFraming(null);
             // An Alt+drag shown as it went ends with its Figure (the row scrolled away): the screen puts back what it showed.
             rangingDropped(press);
             disposed = true;
             press = null;
+            syncLate();
+            stopLevelColors();
             imagePixels.clear();
             unders.clear();
             lineUnders.clear();

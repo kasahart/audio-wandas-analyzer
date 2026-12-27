@@ -19,7 +19,7 @@ export interface PlacedBins {
     bars: Array<{ bin: number; left: number; right: number; top: number; bottom: number; count: number; picked?: number; pickedTop?: number }>;
     /** Each row drawn as a dot (a group of few), or as a tick at the lane's foot under the bars. */
     dots: Array<{ key: string; px: number; py: number; picked: boolean }>;
-    ticks: Array<{ key: string; px: number }>;
+    ticks: Array<{ key: string; px: number; picked?: boolean }>;
     /** Each row holding a role: a line the lane's height at its value. */
     marks: Array<{ id: string; role?: string; key: string; px: number; colour?: string }>;
     /** The group's rows with no number, as the picture counts them (not drawn). */
@@ -45,7 +45,7 @@ export function placeBins(bins: PictureBins, frame: Box, x: AxisScale, y: ValueS
     return {
         bars,
         dots: dotted ? bins.members.map(member => ({ key: member.key, px: px(member.value), py: y.yOf(member.at ?? 0), picked: member.picked === true })) : [],
-        ticks: dotted ? [] : bins.members.map(member => ({ key: member.key, px: px(member.value) })),
+        ticks: dotted ? [] : bins.members.map(member => ({ key: member.key, px: px(member.value), ...(member.picked !== undefined ? { picked: member.picked } : {}) })),
         blank: bins.blank,
         n: bins.n,
         ...(bins.nPicked !== undefined ? { nPicked: bins.nPicked } : {}),

@@ -290,8 +290,9 @@ def _level_image(key: str, seconds: float, top: float, label: str = "dBFS") -> I
 
 def test_images_of_one_figure_show_the_same_part_and_share_a_colour_range() -> None:
     """A short quiet recording, a long loud one and one against another reference: the two in dBFS are over the
-    longer's time and share one colour range (the loud one's top, so the quiet one reads darker); the third is not
-    drawn, and counted left out with why (仕様 2: a level against another reference is never laid on that scale)."""
+    longer's time and share one colour range (from just under their ordinary levels to the louder's loud one); the
+    third is not drawn, and counted left out with why (仕様 2: a level against another reference is never laid on that
+    scale)."""
     answers = {
         "quiet": _level_image("quiet", 1.0, -30.0),
         "loud": _level_image("loud", 2.0, -6.0),
@@ -301,7 +302,7 @@ def test_images_of_one_figure_show_the_same_part_and_share_a_colour_range() -> N
     quiet, loud, other = picture["lanes"]
     assert quiet["range"]["x"] == loud["range"]["x"] == pytest.approx([0.0, 1.9])
     assert quiet["range"]["y"] == loud["range"]["y"] == [20.0, 1000.0]
-    assert quiet["range"]["colour"] == loud["range"]["colour"] == [-70.0, -5.0]
+    assert quiet["range"]["colour"] == loud["range"]["colour"] == [-62.0, -30.0]
     assert "image" not in other and other["lines"] == []
     assert picture["members"]["shown"]["excluded"] == [{"key": "other", "reason": "other-reference"}]
     # The short recording's cells end where its answer does: nothing is drawn past it.
@@ -323,8 +324,8 @@ def test_image_lanes_on_an_axis_of_their_own_are_each_drawn_and_share_a_colour_r
     quiet, loud, other = picture["lanes"]
     assert picture["members"]["shown"]["excluded"] == []
     assert quiet["range"]["x"] == loud["range"]["x"] == other["range"]["x"] == pytest.approx([0.0, 1.9])
-    assert quiet["range"]["colour"] == loud["range"]["colour"] == [-70.0, -5.0]
-    assert other["range"]["colour"] == [34.0, 74.0]
+    assert quiet["range"]["colour"] == loud["range"]["colour"] == [-62.0, -30.0]
+    assert other["range"]["colour"] == [30.0, 56.0]
     assert "image" in other
 
 

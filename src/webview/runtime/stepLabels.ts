@@ -28,8 +28,10 @@ export function invalidReason(step: RecipeStep, strings: StepBarStrings, steps: 
         case 'above': return strings.stepNeedAbove.replace('{min}', limit);
         case 'integer': return strings.stepNeedInteger;
         case 'frame': return strings.stepNeedFrame.replace('{op}', stepChipLabel(step, strings)).replace('{frame}', reason.text ?? '');
+        case 'metric': return strings.stepNeedSound.replace('{op}', stepChipLabel(step, strings));
         case 'after': { const before = steps.find(item => item.id === reason.text); return strings.stepAfterBroken.replace('{op}', before ? stepChipLabel(before, strings) : reason.text ?? ''); }
-        case 'failed': return strings.stepFailedOn.replace('{reason}', reason.text ?? '');
+        // (ScanResult.misfit of a failed step: the app's own words.)
+        case 'failed': return reason.text === 'window-overlap' ? strings.stepNeedOverlap : strings.stepFailedOn.replace('{reason}', reason.text ?? '');
         case 'rate': return strings.stepNeedRate.replace('{op}', stepChipLabel(step, strings)).replace('{rate}', hzLabel(reason.limit)).replace('{here}', hzLabel(Number(reason.text)));
         default: return strings.stepNeedBelow.replace('{max}', limit);
     }
@@ -57,10 +59,9 @@ export const fromShown = (param: StepParam, value: number): number => (!(param.k
 export const hzLabel = (value: number | undefined): string => (value === undefined || !Number.isFinite(value) ? '?' : value >= 1000 ? `${Math.round(value / 100) / 10} kHz` : `${Math.round(value)} Hz`);
 
 const hzText = (value: unknown): string => (typeof value === 'number' ? (value >= 1000 ? `${Math.round(value / 100) / 10} kHz` : `${Math.round(value)} Hz`) : '');
-const bandRange = (p: Record<string, unknown>): string => (p['fmin'] !== undefined ? `${hzText(p['fmin'])}–${hzText(p['fmax'])}` : '');
 
-/** A step's chip label; `expanded` (the bar opened with …) adds a band range to the 1/3-octave chip. */
-export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick<StepBarState, 'regionRange' | 'region' | 'channels'>, expanded: boolean): string {
+/** A step's chip label: its name and one value. */
+export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick<StepBarState, 'regionRange' | 'region' | 'channels'>): string {
     const p = step.params;
     // Measured against the base slot's recording: the chip says so (a channel reference has its pair chip after it).
     if (step.reference === 'slot') return `${step.name} · ${strings.stagePairBase}`;
@@ -77,11 +78,8 @@ export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick
         // Source ids ("c1") are named as wandas has them; indices as channels from 1.
         case 'select_pair': return typeof p['output'] === 'string' || typeof p['input'] === 'string' ? `${String(p['output'])} / ${String(p['input'])}`
             : strings.stepPair.replace('{output}', channelText(p['output'], step.channels ?? state.channels)).replace('{input}', channelText(p['input'], step.channels ?? state.channels));
-        case 'noct_spectrum': {
-            const octave = p['n'] !== undefined && p['n'] !== 3 ? `1/${formatNumber(p['n'])} oct` : strings.stepOctave;
-            return expanded && bandRange(p) ? `${octave} ${bandRange(p)}` : octave;
-        }
-        default: return step.name;
+        case 'noct_spectrum': return p['n'] !== undefined && p['n'] !== 3 ? `1/${formatNumber(p['n'])} oct` : strings.stepOctave;
+        default: return stepNamed(step.name, strings);
     }
 }
 
@@ -96,11 +94,20 @@ export function stepShortName(name: string, strings: StepBarStrings): string | u
         case 'bandpass_filter': return strings.stepBandpass;
         case 'welch': return strings.stepAverage;
         case 'trigger': return strings.stepTrigger;
+        case 'loudness_zwtv': return strings.stepLoudness;
+        case 'roughness_dw': return strings.stepRoughness;
+        case 'roughness_dw_spec': return strings.stepRoughnessBands;
+        case 'sharpness_din': return strings.stepSharpness;
         default: return undefined;
     }
 }
 
+/** An operation as a sentence of the page names it: its short name, else its wandas name. */
+export function stepNamed(name: string, strings: StepBarStrings): string {
+    return stepShortName(name, strings) ?? name;
+}
+
 /** A step's chip label, as the bar names it (the comparison's headline names bypassed steps by it too). */
 export function stepChipLabel(step: RecipeStep, strings: StepBarStrings, regionRange?: RegionRange | null): string {
-    return stepLabel(step, strings, { regionRange }, false);
+    return stepLabel(step, strings, { regionRange });
 }

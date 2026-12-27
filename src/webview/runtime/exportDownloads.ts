@@ -1,6 +1,9 @@
 import { graphemes } from '../../shared/utils/graphemes';
+import { axisInk, levelColorsAreLight } from '../shell/levelColours';
 
-const EXPORT_BACKGROUND = '#1e1e1e';
+/** The image's ground and its names, in the theme its canvases were drawn in (a light theme's axis words are dark). */
+const exportGround = (): string => (levelColorsAreLight() ? '#f5f5f5' : '#1e1e1e');
+const exportName = (): string => (levelColorsAreLight() ? '#1e1e1e' : '#cccccc');
 
 export function triggerAnchorDownload(document: Document, href: string, fileName: string): void {
     const anchor = document.createElement('a');
@@ -9,6 +12,29 @@ export function triggerAnchorDownload(document: Document, href: string, fileName
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
+}
+
+/** A box on the page (CSS px, from the window's top left). */
+export interface PageBox { left: number; top: number; width: number; height: number }
+
+/**
+ * A part of a canvas already drawn, as a canvas of its own: the pixels of `box` (on the page, inside `source`), at
+ * `ratio` device pixels a CSS px, shown at the box's own size. A copy of what is on screen: nothing is drawn anew.
+ * Null where the source has nothing drawn or no 2D context can be had.
+ */
+export function canvasPart(document: Document, source: HTMLCanvasElement, box: PageBox, ratio: number): HTMLCanvasElement | null {
+    const rect = source.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1 || source.width < 1 || source.height < 1) return null;
+    const copy = document.createElement('canvas');
+    copy.width = Math.max(1, Math.round(box.width * ratio));
+    copy.height = Math.max(1, Math.round(box.height * ratio));
+    const context = copy.getContext('2d');
+    if (!context) return null;
+    const acrossScale = source.width / rect.width, upScale = source.height / rect.height;
+    context.drawImage(source, (box.left - rect.left) * acrossScale, (box.top - rect.top) * upScale, box.width * acrossScale, box.height * upScale, 0, 0, copy.width, copy.height);
+    copy.style.width = `${box.width}px`;
+    copy.style.height = `${box.height}px`;
+    return copy;
 }
 
 /** The words a row says in place of what it cannot draw (waiting, failed, too short), where they are on show. */
@@ -57,9 +83,6 @@ export function fittedText(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, t
 
 /** The height (CSS px) of the line a row's name is written on, above its Figure in the image. */
 const NAME_LINE_PX = 18;
-const NAME_COLOUR = '#cccccc';
-
-const SAYS_COLOUR = '#9d9d9d';
 
 /** A canvas's pixels per CSS px (1 where it is not laid out). */
 const ratioOf = (canvas: HTMLCanvasElement): number => (canvas.clientWidth > 0 ? canvas.width / canvas.clientWidth : 1);
@@ -98,12 +121,12 @@ export function composeTrackCanvases(document: Document, pieces: HTMLElement[], 
     if (!ctx) {
         return null;
     }
-    ctx.fillStyle = EXPORT_BACKGROUND;
+    ctx.fillStyle = exportGround();
     ctx.fillRect(0, 0, offscreen.width, offscreen.height);
     let y = 0;
     named.forEach(({ canvas, name, says, ratio, width, height, room, x }) => {
         if (room) {
-            ctx.fillStyle = NAME_COLOUR;
+            ctx.fillStyle = exportName();
             ctx.font = `${Math.round(12 * ratio)}px sans-serif`;
             ctx.textBaseline = 'middle';
             ctx.textAlign = 'left';
@@ -119,7 +142,7 @@ export function composeTrackCanvases(document: Document, pieces: HTMLElement[], 
             // In the middle of the piece, or of the lane the page lays them over; a line of the page's words a line.
             const middle = says.top !== null && says.height !== null ? (says.top + says.height / 2) * ratio : height / 2;
             const lines = says.text.split('\n').map(line => line.trim()).filter(Boolean), step = Math.round(15 * ratio);
-            ctx.fillStyle = SAYS_COLOUR;
+            ctx.fillStyle = axisInk();
             ctx.font = `${Math.round(11 * ratio)}px sans-serif`;
             ctx.textBaseline = 'middle';
             ctx.textAlign = 'center';

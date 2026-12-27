@@ -5,6 +5,7 @@
  * the last ten characters showed the same for each. The tail starts at the word (between separators) of the last
  * character where the names differ, so the date stays in sight; the head gives way first.
  */
+import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
 import { graphemes } from '../../shared/utils/graphemes';
 
 /** The least of a name kept at its end: the run number and the extension. */
@@ -14,6 +15,22 @@ const TAIL_MOST = 24;
 /** The least head a cut name keeps (shorter, the name is shown whole). */
 export const HEAD_LEAST = 4;
 const SEPARATOR = /^[_\-\s.]$/u;
+
+/** The most of a name with its folder kept in sight, and of that folder's own end. */
+const TITLE_MOST = 32;
+const FOLDER_TAIL = 6;
+
+/**
+ * How many last characters of a name with its folder before it (line-A / fan-01.wav, recordingTitles.ts) stay in
+ * sight: from the end of the outermost folder, which is what tells two such names apart. 0 for another name, and for
+ * one too long to keep so.
+ */
+export function titleTail(characters: readonly string[]): number {
+    const at = characters.findIndex((_, index) => characters.slice(index, index + FOLDER_JOIN.length).join('') === FOLDER_JOIN);
+    if (at < 0) return 0;
+    const tail = characters.length - Math.max(0, at - FOLDER_TAIL);
+    return tail <= TITLE_MOST ? tail : 0;
+}
 
 /** How many characters (as seen) every one of `names` ends with: 0 for fewer than two different names. */
 export function sharedEnd(names: Iterable<string>): number {
@@ -38,6 +55,8 @@ export function sharedEnd(names: Iterable<string>): number {
  */
 export function tailLength(characters: readonly string[], shared: number): number {
     const length = characters.length;
+    const titled = titleTail(characters);
+    if (titled) return titled;
     const lastDifferent = length - shared - 1;
     const fits = (tail: number): boolean => tail <= TAIL_MOST && length - tail > HEAD_LEAST;
     if (lastDifferent >= 0) {
@@ -46,4 +65,16 @@ export function tailLength(characters: readonly string[], shared: number): numbe
         for (const tail of [length - start, length - lastDifferent]) if (fits(Math.max(NAME_TAIL, tail))) return Math.max(NAME_TAIL, tail);
     }
     return Math.min(length, NAME_TAIL);
+}
+
+/**
+ * As tailLength, for a name too short to keep NAME_TAIL and a head: cut at its end it would read as every other one
+ * ("fan-…" for fan-01.wav to fan-12.wav), so the word of the last difference and the shared end ("01.wav") stay in
+ * sight and what stands before gives way. 0 where the names listed say nothing of where they differ, or no head is left.
+ */
+export function shortTailLength(characters: readonly string[], shared: number): number {
+    if (shared <= 0) return 0;
+    let start = characters.length - shared - 1;
+    while (start > 0 && !SEPARATOR.test(characters[start - 1])) start--;
+    return start > 0 ? characters.length - start : 0;
 }

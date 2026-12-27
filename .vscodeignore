@@ -25,6 +25,8 @@ package-lock.json
 .editorconfig
 .gitattributes
 test-results/**
+manual-check-files/**
+e2e-files/**
 playwright-report/**
 media/debug.wav
 media/readme-*.png

@@ -5,6 +5,7 @@ import { expect, settled, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { readTimingText, startReadTiming } from './readTiming';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
+import { pressStepTool } from './stepTools';
 
 /**
  * The sound itself in the comparison: the time signals overlaid by the one Figure of the new path, a
@@ -213,7 +214,7 @@ test('a trigger\'s events are lines of the one Figure of the new path: each even
     test.setTimeout(180_000);
     const stop = await openComparison(page);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: 'Average spectrum' }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: 'Average spectrum' }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('trigger');
     await bar.locator('.step-menu-item[data-op="wandas.audio.trigger"]').click();

@@ -278,6 +278,61 @@ class DrawnImage:
             rows = sent.tolist()
         return [float(x) for x in self._column_edges.tolist()], [float(y) for y in self._row_edges.tolist()], rows
 
+    def wire_fade(self, xs: np.ndarray, values: np.ndarray, *, log_cells: bool, log_rows: bool) -> list[float | None]:
+        """How strongly each drawn row is drawn where two spectrograms are laid over one another (``fade_rows`` of
+        its own row edges, by the Δ ``xs``, ``values``), as the picture sends it: a row with no Δ as None. Called
+        by picture.py only."""
+        strengths = np.round(fade_rows(xs, values, self._row_edges, log_cells=log_cells, log_rows=log_rows), 3)
+        return [float(value) + 0.0 if math.isfinite(value) else None for value in strengths.tolist()]
+
+
+#: Two spectrograms laid over one another are faded by the Δ of their average spectra (dB, compare − base), a
+#: height at a time: at or under ``FADE_GONE_DB`` of |Δ| a height is drawn faint, at or over ``FADE_FULL_DB`` at
+#: its full strength, in between in proportion. A drawing rule (配置): it makes no Δ and changes none.
+FADE_GONE_DB = 3.0
+FADE_FULL_DB = 9.0
+
+
+def fade_point(xs: np.ndarray, values: np.ndarray, low: float, high: float, *, log_cells: bool, log_rows: bool) -> int:
+    """The point of a Δ (its answer ``xs``, ``values``, over frequency) a height from ``low`` to ``high`` is faded
+    by: of the points inside it (``low`` included, ``high`` not) that have a value, the one of the largest |Δ|, the
+    first at a tie (a narrow difference is not thinned away, as a drawn cell is its loudest); with no point inside,
+    the point whose own cell (``cell_edges``) the height's middle lies in (its geometric middle on a log axis).
+    -1 where that point has no value, or the middle is in no point's cell."""
+    inside = np.flatnonzero((xs >= low) & (xs < high) & np.isfinite(values))
+    if inside.size:
+        return int(inside[int(np.argmax(np.abs(values[inside])))])
+    if not xs.size:
+        return -1
+    middle = math.sqrt(low * high) if log_rows and low > 0 else (low + high) / 2
+    usable = xs > 0 if log_cells else np.ones(xs.size, dtype=bool)
+    first = int(np.argmax(usable)) if bool(usable.any()) else xs.size
+    edges = cell_edges(xs[first:], log_cells)
+    if edges.size < 2 or not edges[0] <= middle < edges[-1]:
+        return -1
+    index = first + int(np.searchsorted(edges[1:-1], middle, side="right"))
+    return index if math.isfinite(float(values[index])) else -1
+
+
+def fade_rows(
+    xs: np.ndarray, values: np.ndarray, row_edges: np.ndarray, *, log_cells: bool, log_rows: bool
+) -> np.ndarray:
+    """How strongly each drawn row between ``row_edges`` (ascending, Hz) is drawn, by the Δ's point of its height
+    (``fade_point``): 0 at or under ``FADE_GONE_DB`` of |Δ|, 1 at or over ``FADE_FULL_DB``, in proportion between,
+    with the Δ's sign (above 0: the compared recording has more there; under 0: the base). NaN: no Δ there."""
+    xs = np.asarray(xs, dtype=np.float64)
+    values = np.asarray(values, dtype=np.float64)
+    edges = np.asarray(row_edges, dtype=np.float64)
+    out = np.full(max(0, edges.size - 1), np.nan)
+    for row in range(out.size):
+        at = fade_point(xs, values, float(edges[row]), float(edges[row + 1]), log_cells=log_cells, log_rows=log_rows)
+        if at < 0:
+            continue
+        delta = float(values[at])
+        share = (abs(delta) - FADE_GONE_DB) / (FADE_FULL_DB - FADE_GONE_DB)
+        out[row] = math.copysign(min(1.0, max(0.0, share)), delta)
+    return out
+
 
 def image_blocks(frames: int, width: float, cell_px: int = 2) -> np.ndarray:
     """The edges of the column blocks ``frames`` columns are pooled in for a frame ``width`` CSS px wide: at most

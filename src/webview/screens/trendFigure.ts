@@ -144,12 +144,12 @@ export interface TrendFigureDeps {
 
 export interface TrendFigure {
     /**
-     * Shows `lines` and, under them, `images` (as `bands` says) in a Figure `width` wide, each lane `lane` high (CSS
-     * px); no lane at all hides it.
+     * Shows `lines` and, under them, `images` (as `bands` says) in a Figure `width` wide, its lanes in sight in a
+     * `room` so high where they can be (CSS px); no lane at all hides it.
      */
-    show(lines: readonly TrendLine[], images: readonly TrendImage[], width: number, lane: number, bands?: TrendBands): void;
-    /** The room across changed: the Figure shown is made `width` wide, its lanes as high as they were. */
-    widen(width: number): void;
+    show(lines: readonly TrendLine[], images: readonly TrendImage[], width: number, room: number, bands?: TrendBands): void;
+    /** The room changed: the Figure shown is made to fit it. */
+    fit(width: number, room: number): void;
     /** Paints the Figure shown once more, asking for nothing: its lines' marks changed (the theme's colours). */
     repaint(): void;
     /** Marks a place across (a picked recording's column, s since 1970) with a line down every lane, or takes it away (null). */
@@ -164,6 +164,8 @@ export interface TrendFigure {
 
 /** The Figure's own room around its lanes (its axis below, the gap between two lanes): figure.ts MARGIN and LANE_GAP. */
 const AROUND = 46, BETWEEN = 22;
+/** A lane's height: as high as the room lets all of them stand in sight with the dates under them, between these (CSS px). */
+const LANE_LEAST = 90, LANE_MOST = 150;
 
 /** A line before its colour is known (none is drawn then), and a line's width as the Figure draws one by itself. */
 const NO_COLOUR = '#7f7f7f', LINE_WIDTH = 1.25;
@@ -173,6 +175,8 @@ export interface TrendLineMark { colour: string; dash: readonly number[] }
 
 /** How high a Figure of `lanes` lanes `lane` high is. */
 export const trendHeight = (lanes: number, lane: number): number => AROUND + lanes * lane + Math.max(0, lanes - 1) * BETWEEN;
+/** How high each of `lanes` lanes is in a `room` so high (0: not known, as high as they get). */
+export const trendLaneIn = (lanes: number, room: number): number => (room > 0 && lanes ? Math.max(LANE_LEAST, Math.min(LANE_MOST, Math.floor((room - trendHeight(lanes, 0)) / lanes))) : LANE_MOST);
 
 /**
  * A zoom kept as the same images change what they show (levels ↔ differences from usual): each lane's own range goes
@@ -213,15 +217,15 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
         deps.host.hidden = true;
     };
     return {
-        show(lines, images, width, lane, bands = 'level') {
+        show(lines, images, width, room, bands = 'level') {
             const lanes = trendLanes(lines);
             const pictures = trendImages(images, bands);
             if (!lanes.length && !pictures.length) { leave(); return; }
-            const height = trendHeight(lanes.length + pictures.length, lane);
+            const count = lanes.length + pictures.length, height = trendHeight(count, trendLaneIn(count, room));
             deps.host.hidden = false;
             if (!figure) {
                 figure = createFigure({
-                    document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, size: { width, height }, label: deps.label,
+                    document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, waitingWords: true, size: { width, height }, label: deps.label,
                     ...(deps.readout ? { readout: deps.readout } : {}),
                     // A recording is a point: where recordings are far apart the line between them is only a join.
                     pointMarks: true,
@@ -235,7 +239,6 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
                     laneTitle: id => shown?.lanes.get(id),
                     // An image lane's name in its corner (the Figure writes an image lane's label there).
                     laneLabel: id => shown?.lanes.get(id) ?? id,
-                    imagePalette: 'viridis',
                 });
                 figure.on('view', next => { view = next; if (shown) figure?.show(shown.spec, view); });
             } else figure.resize(width, height);
@@ -262,10 +265,12 @@ export function createTrendFigure(deps: TrendFigureDeps): TrendFigure {
             view = next;
             figure.show(shown.spec, view);
         },
-        widen(width) {
-            if (!figure || !shown || shown.width === width) return;
-            shown = { ...shown, width };
-            figure.resize(width, shown.height);
+        fit(width, room) {
+            if (!figure || !shown) return;
+            const count = shown.lanes.size, height = trendHeight(count, trendLaneIn(count, room));
+            if (shown.width === width && shown.height === height) return;
+            shown = { ...shown, width, height };
+            figure.resize(width, height);
         },
         hide: leave,
         shown: () => shown !== null,
@@ -331,7 +336,7 @@ export function createTrendDiff(deps: TrendDiffDeps): TrendDiff {
             deps.host.hidden = false;
             if (!figure) {
                 figure = createFigure({
-                    document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, size: { width, height }, label: deps.label,
+                    document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, waitingWords: true, size: { width, height }, label: deps.label,
                     ...(deps.readout ? { readout: deps.readout } : {}),
                     lineStyle: () => ({ colour: deps.colour(), width: LINE_WIDTH }),
                 });

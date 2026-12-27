@@ -34,25 +34,73 @@
   - 答えを覚えておくこと、失敗した読み取りを 5 秒の間を置いて出し直すことは、ほかの読み値と同じ決まり（`answerStore.ts`）に任せます。ここに別のキャッシュや出し直しを足しません。
   - サンプルを読みに行くのは、トリガーを足せるときだけです。＋ のメニューを開いてトリガーが選べるときと、トリガーを足すときに、ステップバーが読みます（`StepBarState.peak` は値ではなく読む関数です）。グラフを描き直すたびには読みません。読むのは比較しているスロットのチャンネルだけで、トラックに並んでいるほかのファイルは読みません。
   - 30 本を超える録音を、頼まれずにまとめて計算しない、というこのプロジェクトの決まりは、ここでも同じです。ピークを出すのに 30 本を超える録音のサンプルが要るときは、1 本も読みません（`regionPeak.ts` の `tooMany`。上限は基準の群を止めるのと同じ定数 `trackStageMode.ts` の `LARGE_BASE` で、別の定数は作りません）。そのときに足したトリガーは処理そのものの既定値で始まり、フッターに「録音が多いのでピークを読んでいない」と書きます（`stepPeakTooMany`）。
+- **先に用意する小さな絵。** どの並べ方にいても、画面が 1.2 秒何もしないでいると、表の今の順で先頭から 30 本まで（`trackStageMode.ts` の `withinUnasked`：`LARGE_BASE` と `LARGE_BASE_S`）の録音のうち、まだ絵のないものの小さな絵を、1 本ずつ頼んで取り置きます（`src/webview/runtime/aheadPictures.ts`）。並べ方の間を移るとき（R10）、録音が無地の札にならないためです。頼むのはタイルと同じ絵で、取り置きも同じ場所（`tilePanel.ts`）です。頼んだものが 1 つでも返っていない間、ファイルを読んでいる間は頼みません。押下、キー、ホイール、ほかの依頼のどれかがあれば、そこでやめて、また 1.2 秒待ちます（読み始めた 1 本だけは読み終わります）。条件の行の「絵」がオフなら何も読みません。ブラウザー版では頼みません（計算が 1 列で、頼まれた計算を待たせるためです）。
+- テスト: `src/test/aheadPictures.test.ts` › at rest, the pictures not had are asked for in the order given, one after another's answer; nothing before the page has rested
+- テスト: `src/test/aheadPictures.test.ts` › a request of anything else, a file being read, or a hand on the page puts it off until the page has rested again
+- テスト: `src/test/aheadPictures.test.ts` › what may be read unasked is the first of the recordings, up to the project's limits of number and of length
 - テスト: `src/test/regionPeak.test.ts` › the peak of more recordings than the limit is not read at all: 31 recordings start no read and say so, 30 are read; channels of one recording count once (R1)
 - テスト: `src/test/uiSmoke/triggerDefault.spec.ts` › opened from the tracks with 31 recordings and no slot chosen, the comparison is of two of them and only those two are read for a trigger's level: never all 31 (R1)
 - テスト: `src/test/uiSmoke/triggerDefault.spec.ts` › a trigger added on a region starts at half the region's true peak, read from every sample by the real backend; added while that read is on its way it keeps its own level and the footer says so (R1)
 - テスト: `src/test/uiSmoke/triggerDefault.spec.ts` › with a hundred files open and thirty of them on the tracks, the samples for a trigger's level are asked only when ＋ offers a trigger, and only of the two compared slots (R1)
 - **聞く音も同じです。** カーソルのスペクトルを Alt+ドラッグして帯を選ぶと、▶ はその帯だけを通した音を鳴らします。その音はバックエンドが wandas のフィルタ（`band_pass_filter`、帯が 0 Hz からなら低域通過、上の端までなら高域通過）で作ります（`analysis_service.py` の `band_audio`、命令は `band-audio`）。画面は頼んで鳴らすだけで、自分ではフィルタをかけません（`src/webview/runtime/bandAudio.ts`、Web Audio のフィルタは使いません）。サンプルはファイルのまま（校正せず、音量も足さない）なので、狭い帯は小さく聞こえます。帯は図のサービスがスペクトルに網かけと両端の線で描きます（`figures/service.py` の `_line_guides`）。
-  - トラックのスペクトログラムを Alt+ドラッグで四角く囲んでも選べます。横の幅がループ、縦の幅が帯です（`figure.ts` の `FigureRange.y`、`trackRowsScreen.ts` の `ranged`）。上から下まで囲んだとき、高さが 8 px 以下のとき（横に動かす手の上下のぶれ）、ループの端をつかんで動かしたときはループだけで、帯は変わりません（端をつかんだときは四角も描きません）。囲んでいる間は枠を描きます。離しても鳴らさず、▶ で鳴ります。
-  - 操作バーの「範囲を選んで聴く」を押すと、Alt なしの普通のドラッグで同じように選べます（スペクトログラムを囲む、下のスペクトルを横にドラッグする）。選ぶか、Esc か、もう一度押すと終わります（ドラッグの途中の Esc は、そのドラッグも取りやめて何も選びません。図の部品は押している途中の Esc で、どのドラッグも放します。1 回の Esc で閉じるのは 1 つなので、その Esc は図のものになり、画面の Esc（最大化を戻す、選んだ範囲を外す）には渡しません。「範囲を選んで聴く」で始めたドラッグだけは画面にも渡し、モードも終えます）（`comparisonRuntime.ts` の `setListenPicking`、図は `FigureOptions.picksRange` を押すたびに聞きます）。押している間はポインタが十字になり、フッターに囲み方を出します。範囲を選ぶドラッグの途中は、四角の上に選んでいる範囲の数値を出します（スペクトログラムでは時間の幅と、帯になる高さのときは帯の上下端「0.90–1.80 s · 2.417 kHz–3.333 kHz」、下のスペクトルでは周波数の幅）。離すまで帯の位置が分からず、狙いがずれやすかったためです（`figure.ts` の `pickedText`、離したときと同じ 8 px・縦いっぱいの判定）。Alt+ドラッグを知らない人にも、選ぶ操作があると見えるようにするためです。
+  - トラックのスペクトログラムをドラッグで四角く囲んでも選べます（枠）。横の幅がループ、縦の幅が帯です（`figure.ts` の `FigureRange.y`、`trackRowsScreen.ts` の `ranged`）。上から下まで囲んだとき、高さが 8 px 以下のとき（横に動かす手の上下のぶれ）、ループの端をつかんで動かしたときはループだけで、帯は変わりません（端をつかんだときは四角も描きません）。置いた枠は中や辺をつかんで直せます（R17）。波形の上のドラッグはループだけです。囲んでいる間は枠を描きます。離しただけでは鳴らしません（鳴っている間に置いた枠は、その音で鳴り続けます：R17）。鳴らすのは ▶、Space、枠の中のクリックです。
+  - 枠を置くのは修飾キーなしの普通のドラッグです。Tracks の行だけ、ドラッグの意味がほかの図と入れ替わっています（R13）。枠に意味があるのは時間と周波数の絵だけだからです。下のスペクトルでは、帯を選ぶのは Alt+ドラッグのまま、普通のドラッグは矩形ズームです。範囲を選ぶドラッグの途中は、四角の上に選んでいる範囲の数値を出します（スペクトログラムでは時間の幅と、帯になる高さのときは帯の上下端「0.90–1.80 s · 2.417 kHz–3.333 kHz」、下のスペクトルでは周波数の幅）。離すまで帯の位置が分からず、狙いがずれやすかったためです（`figure.ts` の `pickedText`、離したときと同じ 8 px・縦いっぱいの判定）。
   - 範囲を選ぶドラッグは、ドラッグの間から網かけで見せます。スペクトルでは横の幅だけ（上から下まで）、スペクトログラムでは囲んだ四角です。拡大の青い枠とは見え方を変えます。
+  - **触れると鳴ります。** Tracks の行の絵（波形でもスペクトログラムでも）をクリックすると、その時刻にカーソルを置いて、その録音をそこから鳴らします。鳴っている録音がほかの行のものでも、同じ録音の別の場所でも、押した行の録音が押した所から鳴ります（1 度に鳴るのは 1 つ）。ループ（枠）の時間の中をクリックしたときは、カーソルもループも動かさず、その録音で枠を鳴らします（ループを、帯があれば帯を通して）。その録音が枠を鳴らしている（または音を待っている）ときは、枠の中のクリックで止まります。録音の終わりより後ろ（短い録音の行の右の空いたところ）には音がないので、クリックするとカーソルだけ動き、鳴っている音は止まります。枠が録音の終わりより後ろにあるときも、枠の中のクリックでは鳴りません（`playbackController.ts` の `soundsFrom`）。枠の外のクリックは、今までどおりループを外します（帯は残り、音は帯を通ります）。鳴らす道は ▶ と同じです（`comparisonRuntime.ts` の `rowTouched`、`playbackController.ts` の `playFrom`）。帯を通した音は wandas が作るので、届くまでその行の ▶ は「…」です。待っている間に、同じ ▶、Space、下のバーのボタン、■、Esc のどれを押しても、その音をやめます。タイルは、絵をクリックすると選んで鳴り、鳴っているタイルの絵をもう一度クリックすると止まります（`tilePanel.ts` の `touched`。見出しとボタンのクリックは、今までどおり音なしで選びます）。
+    - 音を出すのはクリック（動かずに離した押下。図の部品の `place`）だけです。画面を開いたとき、ポインタを乗せたとき、フォーカスが移ったとき、キーでカーソルを動かしたとき（← →）、ドラッグ（枠を置く・動かす・拡大・時間ずらし）では鳴らしません。利用者の操作より前に音は出ません。Space、Esc、▶ は今までどおりです。
+    - 下のバーの「触れると鳴る」は初めはオンで、1 回押すとオフになります。オフのクリックは今までどおりで、カーソルを置いてループを外すだけです（タイルは選ぶだけ）。オン・オフは覚えておき、パネルを閉じても VS Code を再起動しても、次に開いたときに同じです。VS Code ではパネルを閉じるとページの状態も消えるので、周波数解析の設定と同じく拡張機能がワークスペースごとに持ちます（`src/shared/analysis/savedViewSettings.ts`。下のスペクトルのピークの印と、周波数の目盛りの対数・線形も同じ）。行の上のフッターのヒントも、設定のとおりに書きます。
+    - ダブルクリックは今までどおり拡大を戻すだけです（R13）。1 回目のクリックが鳴らしはじめた音は、2 回目の押下が止め、カーソルとループも押す前に戻します。2 回目の押下では鳴らしません。1 回目のクリックが止めた音は、取り消しても鳴らし直しません。だから 1 回の操作で音が 2 度出ることはありません。タイルのダブルクリック（大きく見る）も同じです。
+  - **鳴らす操作は、下のバーに 1 つずつ。** いちばん下の行（ヒント）のすぐ上の 1 行（`src/webview/runtime/bottomControls.ts`）に、どの並べ方でも同じ順で、鳴らす／止める、鳴らし方（くり返す・通して聴く・追いかける）、「触れると鳴る」、役割 0–3、ループの時刻と再生位置、「詳しく」を置きます。録音が 1 本もないとき（フォルダもトラックもないとき）は出しません。上の操作バーとタイルの上の行には置きません。同じ操作を 2 か所に出さないためです。バーは状態を持たず、自分では鳴らしません。画面が持つ状態を写し、押下を画面に渡すだけです（`comparisonRuntime.ts` の `bottomState`、`bottomAct`）。
+    - 鳴らす／止める：鳴っているもの（タイルの音でもトラックでも）があれば止めます（トラックは Space と同じ一時停止）。なければ、その並べ方の Space と同じものを鳴らします（推移・分布・表・タイルは選んだ行、並べるは最後に鳴らしたトラック、重ねるは比べている録音。`playAtHand`）。鳴らす録音が選ばれていなければ、理由を言います。並べると重ねるの Space も、鳴っているものがあれば、どの行にフォーカスがあっても、まずそれを止めます（別の録音は鳴らしません）。カーソルの見えない推移・分布・表・タイルでは、行の ▶ も下のバーも録音の始めから鳴らします（枠があれば枠の始めから）。見えない前のカーソルから鳴ると、終わりぎわの一瞬だけになることがあるためです。一時停止した録音だけは続きから鳴ります（`toggleFromStart`）。重ねるの「最大 Δ」の見出しも、同じ理由で録音の始めから鳴らします（下の項。こちらは一時停止した録音でも始めから）。並べると、重ねるのほかの ▶ は、カーソルの続きから鳴らします。
+    - 鳴らし方は言葉で書き、今の状態を押された形で見せます。「くり返す」はループがあるとき、「通して聴く」はないときです。ループがあるときに「通して聴く」を押すと、ループを外します（枠のそばの「時間ぜんぶ」と同じで、帯は残ります）。「くり返す」を押すと、最後に外したループ（枠の外のクリック、「時間ぜんぶ」、「通して聴く」で外したもの）を戻します（`setLoopRegion` が覚える `loopTakenAway`）。時間の全体が変わったあと（トラックが増えた・減ったあと）は戻しません。外したループがないときと同じく、枠の置き方を言います。「追いかける」は F キーと同じ設定です。タイルは表示中の時間を 1 回鳴らし、重ねるは比較の範囲を鳴らすので、この 2 つの並べ方では「くり返す」「通して聴く」を薄くして（状態は見せたまま）、押すと理由を言います。
+    - 役割 0–3 は、番号と、その役割の録音の名前です（名前どうしが違う終わりの部分を残し、頭から切ります。`nameTail.ts`）。狭いときは番号だけになります。入っている役割を押すと、その録音が「選んだ録音」になります（表の行、タイル、トラックの印、重ねるで見せる比較が従います。`roleAtHand`）。「触れると鳴る」がオンなら、並べると重ねるでは、移ったうえでその録音を鳴らします。タイルでは、移らずに今の場所のまま鳴らします（選んだタイルもスクロールもそのままで、続けて次へは進みません。基準と比較を聴き比べるためです）。鳴っている役割を押すと止めます。空の役割を押すと、選んでいる録音にその役割を付けます。選んでいる録音がなければ、理由を言います。
+    - 「詳しく」には、あまり使わないもの（止めて鳴らし始めに戻る＝トラックの ■、タイルの「続けて再生する」）を置きます。「続けて再生する」は図一覧を見ている間だけ続きます。並べるや重ねるへ移ると、鳴っている図は終わりまで鳴り、次へは進みません（`tilePanel.ts` の `left`）。1 行に入りきらないものもここで待ちます。狭い幅では、要らない順（触れると鳴る、ループの時刻、鳴らし方、再生位置）に「詳しく」へ移り、広げると戻ります。鳴らす／止めると役割は、いつも行にあります。バーは 1 行で、高さは 40 px です。
+    - キーは今までどおりです（Space、F、表とタイルの 0–3、重ねるの 1–3）。バーのボタンにフォーカスがあるときの Space と Enter は、そのボタンの押下です。
   - 選んだ帯は、どのトラックのスペクトログラムにも、両端の高さに横の破線で描きます。線の位置は図のサービスが決めます（`figures/service.py` の `_image_guides`、見えている周波数の外の端は描きません。縦軸が周波数でない絵（Bark、ケフレンシー）には描きません）。画面は帯を図の仕様に載せるだけです（`charts/trackRow.ts` の `listen`）。
+  - 重ねる画面（Compare）では、Δ の段の上の「最大 Δ」の見出しがボタンです。押すと、その Δ の山が立っている帯が聞く帯になり、比較の録音をその帯で、いつも録音の始めから再生します（区間があれば区間の始めから）。前にどこで止めたかにはよりません（`listenFromStart`）。鳴っている間にもう一度押すと止まり、止めたあとや終わりまで鳴ったあとに押すと、また始めから鳴ります（キーでは Tab で見出しに移り、Enter か Space。帯は残ります。見出しの横の帯の印か、Tracks の ✕ で元の音に戻ります）。再生の道は上と同じで、音は wandas が作ります。帯の両端は見出しと一緒に図のサービスが決め（`python-backend/figures/headline.py` の `peak_band`）、見出しの後ろに書きます。画面は来た値をそのまま聞く帯にするだけで、丸めません。同じ帯が Tracks の行の印とスペクトログラムの破線にも出ます。
+    - 帯の決まり：山の点から左右へ、Δ が山と同じ符号で、山の高さの半分以上ある点が続くかぎり広げます。dB の Δ では、3 dB 未満の点は入れません（山が 3 dB 未満なら、山と同じ高さの点だけ）。値のない点と 0 Hz 以下の点で止まります。帯の端は、入った最初と最後の点のマスの外側の端です。FFT のビンならビンの半分ずつ外、1/N オクターブ帯ならその帯の端（棒を描く端と同じ、`thinning.py` の `cell_edges`）です。山の位置と Δ の値は今までと同じです。
+    - 周波数の上の Δ でないとき（時間信号、時間の上のレベル、ケフレンシー、ラグ）は帯がないので、見出しは押せず、理由をヒントに書きます。
 - テスト: `python-backend/test_band_audio.py` › test_band_keeps_the_tone_inside_it_and_takes_away_the_one_outside
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a click on a row plays from there; inside the frame it plays the frame and a click on the playing frame stops it; the frame placed or moved while it plays asks for its sound once, at the release; a double click takes its click back; the keys, the focus and a click with "touch plays" off are silent (R1)
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › a click on a tile's picture picks it and plays it, again stops it; its caption picks without a sound; a double click opens the larger view and leaves nothing playing; with "touch plays" off a click only picks (R1)
+- テスト: `src/test/playbackController.test.ts` › a press on a recording's picture plays it from the cursor whatever plays: itself elsewhere, or another recording, which stops (playFrom)
+- テスト: `src/test/bottomControls.test.ts` › the bar shows what the screens say: what plays, the loop, follow, touch plays, who has a role
+- テスト: `src/test/bottomControls.test.ts` › a choice the arrangement does not offer is dimmed, keeps showing its state, and its hint says why
+- テスト: `src/test/bottomControls.test.ts` › every press is handed to the screens, once, as what it is; the bar keeps nothing itself
+- テスト: `src/test/bottomControls.test.ts` › Esc closes Details; Space and Enter on a focused control of the bar are that control's press, not the playback key of the screen behind
+- テスト: `src/test/uiSmoke/bottomControls.spec.ts` › the bar is one line right above the footer, 40 px high, at 1400 and 900 px in Tracks and Compare; narrower, what has no room waits under Details and nothing is lost
+- テスト: `src/test/uiSmoke/bottomControls.spec.ts` › Play / Stop plays as Space does and stops what sounds; a loop is Repeat, Play through takes it away and Repeat brings it back; Follow is F; Touch plays is the setting
+- テスト: `src/test/uiSmoke/bottomControls.spec.ts` › an empty role's chip gives the role to the picked recording; a filled one goes to its recording in every arrangement; Touch plays and the roles are reachable over the maximized table and the tiles
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › a tile plays only the time shown; a filled role plays from its chip in the bar at the bottom, the picked tile staying and nothing following
+- テスト: `src/test/toolbarHtml.test.ts` › the toolbar's Box zoom arms a drag on the tracks; the playback parts are not in the toolbar: they are at hand in the bar at the bottom
+- テスト: `src/test/playbackController.test.ts` › a touch through a band asks for the stretch from where it was touched, and one that comes after a later touch is not played
+- テスト: `src/test/playbackController.test.ts` › two quick presses through a band: the first one's stretch failing to load, or its late play event, does not drop the press that waits
+- テスト: `src/test/playbackController.test.ts` › two quick presses through a band: the first play() refused late (its source was replaced) does not stop the second
+- テスト: `src/test/playbackController.test.ts` › a second press of ▶ while its sound is being made takes the press back, and the sound that arrives is not played
+- テスト: `src/test/playbackController.test.ts` › past the end of a recording there is nothing to play: said of a place, and the frame moved there while it plays ends its sound
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a sound being made is taken back by ▶, Space, the bar's Play, ■ and Esc, and by the track's ×, after which Play plays another (R1)
+- テスト: `src/test/layoutSettings.test.ts` › a press on a picture plays it until that is switched off: on by default, and what was set is kept and comes back
+- テスト: `src/test/uiSmoke/bottomControls.spec.ts` › Touch plays off is handed to the extension to keep, and a new panel opens with it off
+- テスト: `src/test/uiSmoke/bottomControls.spec.ts` › in the table, which shows no cursor, a row's ▶ plays the recording from its start; in Tracks ▶ plays from the cursor
+- テスト: `python-backend/test_figures_service.py` › test_the_peaks_band_runs_out_to_where_the_delta_falls_under_half_its_height
+- テスト: `python-backend/test_figures_service.py` › test_the_peaks_band_never_takes_in_a_delta_under_three_decibels
+- テスト: `python-backend/test_figures_service.py` › test_the_peaks_band_ends_at_a_point_with_no_value_and_above_zero_hertz_and_is_none_without_a_height
+- テスト: `python-backend/test_figures_service.py` › test_the_peaks_band_of_octave_bands_ends_at_the_bands_own_edges_as_their_bars_are_drawn
+- テスト: `python-backend/test_figures_service.py` › test_every_point_of_the_peaks_band_keeps_the_height_and_the_point_past_each_end_does_not
+- テスト: `python-backend/test_figures_service.py` › test_the_headline_of_a_delta_over_frequency_carries_its_band_and_one_over_time_carries_none
+- テスト: `src/test/figureComponent.test.ts` › the Δ headline writes the band its point stands in as the picture says it, and says it to the screen; with none in the picture neither is there; a stale answer hides both
+- テスト: `src/test/playbackController.test.ts` › a press heard from the start plays from the first second wherever the recording was paused or stopped, a loop from its start; pressed while it sounds, or while its sound is made, it stops
+- テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › the largest Δ is always heard from the recording's start, wherever a sound was last stopped: by mouse, Enter and Space alike; the ordinary ▶ still goes on from there
+- テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, Tracks shows the same band; a Δ over time has no button
 - テスト: `python-backend/test_harmonic_guides.py` › test_the_band_listened_to_is_shaded_with_a_line_at_each_edge
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_the_band_listened_to_is_a_line_across_a_spectrogram_at_each_edge_inside_its_range
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_the_band_listened_to_is_no_line_on_an_image_whose_axis_up_is_not_frequency
 - テスト: `src/test/uiSmoke/listenBand.spec.ts` › an Alt+drag on the cursor spectrum picks the band every ▶ plays through, and ✕ plays the whole sound again
-- テスト: `src/test/uiSmoke/listenBand.spec.ts` › 「範囲を選んで聴く」 arms a plain drag: on the cursor spectrum it picks the band and ends; Esc (even mid-drag) and the button again end it unpicked
-- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › 「範囲を選んで聴く」 armed, a plain box on a row's spectrogram picks the loop and the band and ends the picking
+- テスト: `src/test/uiSmoke/listenBand.spec.ts` › a plain drag on the cursor spectrum is its box zoom and picks no band: only a track's row places what is listened to with a plain drag (R13)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the toolbar's Box zoom armed, the next plain drag on a row zooms into its box and ends it; Esc and the button again end it too; Alt+drag zooms at any time (R13)
 - テスト: `src/test/figureComponent.test.ts` › Esc while a drag is held lets it go: an Alt+drag picks nothing (ranging is told null) and a plain drag zooms nothing
-- テスト: `src/test/figureComponent.test.ts` › while the screen arms picking (picksRange), a plain drag picks a range as an Alt+drag does; a drag that picks is shaded the lane's whole height as it goes, not boxed as a zoom
-- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag a box on a row's spectrogram: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release; a loop end moved there keeps the band; the band is drawn across the spectrogram
+- テスト: `src/test/figureComponent.test.ts` › where the screen's plain drag picks (picksRange), a plain drag picks a range and an Alt+drag zooms; while it says no they change back, and a plain drag's zoom is told (dragZoomed); a drag that picks is shaded the lane's whole height as it goes, not boxed as a zoom (R13)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a box dragged on a row's spectrogram is the frame: its width is the loop, its height the band ▶ plays through, the box shows while dragged, and nothing plays on the release (R1); a loop end moved there keeps the band; the band is drawn across the spectrogram
 - テスト: `src/test/trackRowFigure.test.ts` › a screen that says the Alt+drag moves an end of its loop (ranging returns false) gets no box drawn and no band
 - テスト: `src/test/trackRowFigure.test.ts` › Alt+drag a box on the spectrogram: its width is the stretch of time, its height the band (Hz), drawn while dragged; the whole height, a few px of drift or the waveform tells time only
 - テスト: `src/test/regionPeak.test.ts` › a region's peak is one answer of the backend's: asked once with every compared recording's channels and stretch, its number kept as sent, nothing computed of it here (R1)
@@ -76,7 +124,7 @@
 - 伝達関数の値は、描くペア（ch2 / ch1）の単位の比を基準にしているので、その Δ と中央値はチャンネルのレベルではなくその比の同一性で分けます（同じ単位どうしの利得は Pa の録音でも V の録音でも比べ、Pa/V と V/V は比べません。`stage_combine.py` の `_calibration`）。
 - webview は、図の外に書く言葉のために同じ同一性を名乗ります。伝達関数の線はペアの単位の比の同一性で、基準スロットに対するクロススペクトルの線はペアの基準（wandas の pair domain。バックエンドが `unit` に書く）で名乗ります（`figureModel.ts` の `pictureLevelOf`）。数えるのは図のサービスです（`python-backend/figures/members.py`）。
 - ペアの段（伝達関数・クロススペクトル）で、絵がまだ届いていない録音は計算中です。チャンネルのレベルで「別の基準」とは決めません。表の答えが別の基準・別の軸で外した基準群の録音も、ペアの段では問い合わせて、その絵の同一性で数えます（`trackStageMode.ts`）。段の集合の各録音の同一性は、答えの置き場が絵と一緒に持つものです（`stageSource.identity`）。画面は自分で作りません。
-- 時間軸の線は、始まりと刻みが同じものだけを 1 つの軸として数えます（図のサービスの `figures/members.py` が、答えの軸で決めます）。長さが違うだけなら共通の部分で比べます。チャンネル数の違う録音（全チャンネルをまとめて比べるとき）は、理由を付けて除きます（「チャンネル数の違う n 本は除外」）。値のない答え（イベントのないトリガー、ナイキストを超える帯）は「値のない n 本は除外」と言います。「失敗」とは言いません。
+- 時間軸の線は、始まりと刻みが同じものだけを 1 つの軸として数えます（図のサービスの `figures/members.py` が、答えの軸で決めます）。長さが違うだけなら共通の部分で比べます。時間オフセットのある録音の始まりは、オフセットの分を除いて数えます（R6 の「時間オフセット」）。チャンネル数の違う録音（全チャンネルをまとめて比べるとき）は、理由を付けて除きます（「チャンネル数の違う n 本は除外」）。値のない答え（イベントのないトリガー、ナイキストを超える帯）は「値のない n 本は除外」と言います。「失敗」とは言いません。
 - テスト: `python-backend/test_stage_view.py` › test_a_cross_spectrum_of_two_units_is_named_by_its_pairs_reference_never_a_channels
 
 ## R2 線の間引きは区間ごとの最小と最大
@@ -118,6 +166,8 @@
 - テスト: `src/test/figureComponent.test.ts` › with pointMarks a point that stands apart from both its neighbours gets a dot; points closer together, and a Figure without the option, get none
 - テスト: `python-backend/test_figures_thinning.py` › test_a_line_with_a_stretch_of_no_values_is_drawn_with_a_break_there_at_every_zoom
 - テスト: `python-backend/test_figures_thinning.py` › test_a_thinned_line_keeps_a_break_at_each_gap_in_either_scale_and_buckets_stay_where_they_are
+- **推移の段の高さは、窓に合わせる。** 全部の段と、その下の日付が、送らずに見える高さにします（90〜150 px。`screens/trendFigure.ts` の `trendLaneIn`）。名前から読んだ時刻の例は 1 行にまとめます。
+- テスト: `src/test/trendPanel.test.ts` › the trend's lanes are as high as lets all of them and their dates stand in the room, between 90 and 150 px
 - **推移の「ふだんとの差」は、推移に入っている録音の中央値から測る。** ふだんは、帯域ごとに、その熱図の録音（表で絞り込んだフォルダの録音）のうちその帯域の値を持つ録音の、帯域レベルの中央値です。サンプルレートの低い録音はナイキスト周波数より上の帯域を持たないので、その帯域のふだんには入らず、ほかの録音の差と遠さはその帯域でも測れます。値を持つ録音が 3 件より少ない帯域にはふだんがありません。録音の差は「その録音の帯域レベル − ふだん」[dB]、遠さはその差の、帯域についての二乗平均平方根 [dB] です（#954）。どの録音をふだんに入れるかは、表の絞り込みで決めます。数は 1 層目の `python-backend/services/combine_ops.py`（`median_of_present`、`level_delta`、`delta_rms`）で作り、差は熱図と同じ列の熱図として残し（`summary_trend.py` の `_spread`）、図のサービスは 0 を中心に色を付けて描くだけです（`figures/answers.py` の `SIGNED`）。録音が 3 件より少ないときは、ふだんを作りません。一覧の録音を押すと、その録音の列に縦線を引き、帯ごとの差を別の図に描きます（0 がふだん、熱図のその列と同じ数）。
 - テスト: `python-backend/test_summary_trend.py` › test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named
 - テスト: `python-backend/test_summary_trend.py` › test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands
@@ -151,11 +201,15 @@
 - **再生中のカーソルスペクトル**は、1 枚の絵の線がすべて同じ時刻のものです。答えは録音 1 つずつ順に頼むので、頼むたびにその時のカーソルで頼むと、録音の数だけ違う時刻の線が 1 枚に並びます。そこで、時刻を 1 つ決めて全録音をその時刻で頼み、全部届くまで前の絵を残し、届いたら 1 回で描き替えます（`comparisonRuntime.ts` の `playbackSpectrumRound`）。次の時刻は、前の時刻の答えが出そろってから決めます（答えが来ない録音があれば 2 秒で次へ進みます）。
 - テスト: `src/test/uiSmoke/analysisWindow.spec.ts` › while playing, every picture of the cursor spectrum has the lines of every recording at one time
 - **届くまでの代わりの絵は描きません。** 新しい絵が届くまで、図は前の本当の絵をそのまま出しておき、その間は読み値を出しません（`figure.ts` の `keepWhileWaiting`。再生中のカーソルスペクトルは、前の時刻の本当の線を残します）。粗い絵から作った代わりの線は描きません。Tracks の行のスペクトログラムは、ファイル全体のレベルを描いた本当の絵のうち一番広いものを下に残します（`figure.ts` の `imageUnder`）。横に大きく動かして今の絵の外へ出たところや、拡大用の細かいレベルが届いていないところには、それが粗く見えます。これも描くだけで、読み値には使いません。Tracks の行の波形も同じで、録音全体を描いた本当の線のうち一番広いものを残し、今の線が図の端まで届いていないところにだけ描きます（`figure.ts` の `lineUnder`）。行は 1 枚ずつ順に絵を頼むので、行が多いと速いスクロールでは絵が届くまで時間がかかります。その間、波形が空になる代わりに録音全体の粗い波形が見えます。
+- **待つ間。** 絵を待つ間が 0.2 秒（`figure.ts` の `LATE_MS`）を超えたら、図の上に何を待っているかを書きます。それより短い待ちには何も書きません。すぐ消える字はちらつきに見えるからです。解析の条件が変わって新しい答えを待つときも、同じ録音の比較なら前の絵を残し、「前の条件の絵・3 本中 2 本を解析中」と書きます（`figure.ts` の `hold`）。この間は読み値も出力もありません。図の位置と高さは変えません。
+- テスト: `src/test/figureComponent.test.ts` › while the answers of other conditions are on their way the last picture stays, read by nothing; past 0.2 s the plot says so, before it nothing (D19)
+- テスト: `src/test/figureComponent.test.ts` › a picture held for other conditions is still held when the plot changes size: it is not asked again, and not read or exported (D19)
+- テスト: `src/test/figureComponent.test.ts` › with nothing drawn yet there is no picture to hold
 - テスト: `src/test/figureBandLane.test.ts` › a line's widest picture is kept under it and drawn where the line drawn now does not reach: of its answer alone
 - **録音のないところは塗りません。** スペクトログラムの段で値のない色（一番低い色）を塗るのは、録音の始まりから終わりまでだけです。録音の終わりより後ろを塗ると、無音が続いているように読めるからです（`figure.ts` の `groundOf`）。
 - テスト: `src/test/figureImageLane.test.ts` › past its whole axis across (a recording's end) an image lane paints nothing: the colour of no value is the recording's alone
 - **Tracks の行には、時間の目盛りの位置に薄い縦線を引きます。** 行は自分の時間軸の目盛りを持たないので、画面の上の時間の目盛り（`timeRuler.ts`）の位置を画面から受け取り、波形とスペクトログラムの両方に同じ位置で引きます（`figure.ts` の `acrossGrid`）。時刻を行の上から下へたどって読むためです。
-- **線の段の横軸の目盛りの縦線は、線の上に引きます。** 波形のように段を塗りつぶす線の下に引くと隠れて、時刻を上から下へたどれないからです（前の図も線の上に引いていました）。色は暗い灰色で、データの線と見間違えません。値の軸の横線は線の下のままです（`figure.ts` の `ACROSS_GRID_COLOUR`）。テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a row on the Figure path draws its waveform and spectrogram from the answers the backend keeps
+- **線の段の横軸の目盛りの縦線は、線の上に引きます。** 波形のように段を塗りつぶす線の下に引くと隠れて、時刻を上から下へたどれないからです（前の図も線の上に引いていました）。色は、暗い配色では暗い灰色、明るい配色では明るい灰色で、データの線と見間違えません。値の軸の横線は線の下のままです（`figure.ts` の `ACROSS_GRID_COLOUR` と `ACROSS_GRID_COLOUR_LIGHT`）。テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a row on the Figure path draws its waveform and spectrogram from the answers the backend keeps
 - テスト: `src/test/figureImageLane.test.ts` › the screen's own ticks across are drawn down an image lane too, where the screen says they are (acrossGrid)
 - 同じ実際の録音で、狭い音の上に拡大すると、比較台のスペクトルの重ね図とその Δ の段は、範囲のビンを取り寄せません。図のサービス（`python-backend/figures/`）がすべてのビンを持っていて、指定範囲の中を、枠の幅の 1 px ごとの区画の最小と最大で描き直します（`figures/thinning.py`）。全体を間引いた線がその範囲に持っていた点の 2 倍より多くなり、一番高い点はその音で、全体のときと同じ高さです。範囲のビンが区画より少なくなるまで拡大すると、範囲の中のビンを 1 つ残らず、ビンの間隔（16000/8192 Hz）で描きます。範囲の外のもっと大きい音は図に出ません。差の段も同じ答え（すべてのビンの Δ）から描きます。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a narrow tone is drawn at its full level on the thinned whole spectrum, and zoomed onto it the window is drawn from every one of its own bins (R2, R3)
@@ -201,11 +255,65 @@
 - テスト: `src/test/axisNames.test.ts` › a fitted axis name is never longer than the room it was given, at any size and on one line or two; and the font is never rounded up (R4)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › every ui-smoke test fails on an axis name drawn outside the Figure's canvas, each line of a name on two lines too (R4)
 
+**表の行の小さな絵。** 入口の表の各行の左の小さなスペクトログラム（`runtime/rowThumbs.ts`）は、その録音を見分けるための目印です。タイルの絵（`runtime/tilePanel.ts` が取り置き、図のサービスが描く絵）を小さく出したもので、軸もカラーバーも読み値も持ちません。値を読む図ではないので、「両軸に量・単位・基準」の外に置きます。色の範囲はタイルと同じ 1 つで（R9「1 つの範囲を、いつ取り直すか」）、同じ録音は表でもタイルでも同じ色です。色の範囲の両端はタイルの上の 1 行が書きます。絵を頼むのは、表が止まったあと（スクロールや並べ替えが止まって 250 ms）、見えている行だけです。頼まれずに一度に読む録音は、プロジェクトの決まり（R1、`LARGE_BASE` と `LARGE_BASE_S`）の 30 本、合わせて 30 分までで、見えていない行の録音は読みません。条件の行の「絵」を外すと列ごと消え、表は録音を読みません（フォルダごとに覚えます）。トラックの横の狭い表には出しません。広げた表でも、絵の列を置くとファイル名の列が 180 px を割る幅では出しません（「絵」は選んだまま薄くなり、ヒントに理由を書きます。広げれば戻ります）。絵を置けるかどうかは、表の幅ごとに 1 度だけ決めます（狭い表では、絵の列があるときとないときで列の幅の測り方が変わるので、同じ幅で出したり消したりを繰り返さないようにします）。絵があっても行の高さは同じです（R10）。
+- テスト: `src/test/rowThumbs.test.ts` › the rows asked a picture for have none kept, in the rows' order, of no more recordings than the limit; a recording's channels count once
+- テスト: `src/test/rowThumbs.test.ts` › a row keeps its height with a picture: the picture is lower than a row, in a column of its own
+- テスト: `src/test/uiSmoke/rowThumbs.spec.ts` › the rows in view have their recording's small spectrogram; no row out of view is read, never more than the limit at a time; Pictures takes them off and is remembered
+- テスト: `src/test/uiSmoke/rowThumbs.spec.ts` › a table too narrow for the pictures beside the file names shows none and says why; widened, they are back
+- テスト: `src/test/uiSmoke/rowThumbs.spec.ts` › at any width of a narrow window the table settles on pictures or none, and the page goes on answering
+
+**分布の小さな絵。** 上のボタンの列の「分布」（窓いっぱいの分布図）では、見えている録音が 60 本（`screens/distributionFigure.ts` の `PICTURED_MOST`）までで、段に入るとき、点と棒の代わりに、録音ごとの小さなスペクトログラムを値の軸の上のその値の所に立てます（絵の横の真ん中が値）。重なる所では上に積み、段の高さに入らなければ絵を小さくし、それでも入らなければ下の絵の頭が見えるだけ重ねます。60 本より多いか、それでも入らないときは、これまでどおり点と棒です。どちらで出しているかは、読み値の行が言います（読んでいる点がないとき）。点で出しているときは、点 1 つが録音 1 本で、押すと選べることを書きます。拡大して見えている録音が減れば絵になります。
+
+- 図、軸、目盛り、読み値、役割の線、Alt+ドラッグの範囲選び、拡大は Python の図のままです。絵は、図のサービスが答えた各録音の位置（`inspect().lanes[].bins`）に置くだけで、画面は値も位置も計算しません。拡大や移動では、新しい答えの位置へ動きます。
+- 絵で出している間は、描いていないものを読みません。点、棒、目盛り、本数の軸は描かず、絵の上ではその録音を名前で読みます（どこに乗っていても同じ録音）。絵のない所を押すと、これまでどおりその区間を選びます。役割の線は絵の上に描き、読めます。
+- 絵を押すと、その録音を選び、「触れると鳴る」がオンならその場で鳴らします（もう一度押すと止まります）。タイルを押したときと同じです。範囲から外れた録音の絵は薄くします。役割のある録音の絵には役割の色の縁を付けます。
+- 条件の行の「絵」は、表と分布で同じ 1 つの選択です。外すと点と棒になり、録音を読みません。読むのは、絵で出している録音だけです。表の横の小さな分布図と、ブラウザー版は点と棒のままです。
+- テスト: `src/test/distributionPictures.test.ts` › each picture's middle is at its row's value, on the lane's foot, or on another where it would cover it; none leaves its lane
+- テスト: `src/test/distributionPictures.test.ts` › stacks too high for a lane take smaller pictures, then lie over one another in part; where not even their edges would show there are none
+- テスト: `src/test/figureBinsLane.test.ts` › rows the screen shows as pictures: no bar, dot, tick or count axis is painted; under a picture its row is read by its name, beside them only a role's line is a point, and an empty place picks its bin
+- テスト: `src/test/uiSmoke/distributionPictures.spec.ts` › each recording stands on the value axis as its picture: the pointer names it, a press picks and plays it, zooming moves them with the axis, and Pictures off is dots and bars again
+- テスト: `src/test/uiSmoke/distributionPictures.spec.ts` › more than 60 recordings in view are counts, and the readout says so; zoomed in to fewer they are pictures
+
 ## R5 色は役割を表し、役割のない録音は録音ごとの色
 
 基準は青、比較 1 は黄、比較 2 は紫、比較 3 はマゼンタ、差は緑、手順バーに置いた手順のうち動かないもの（実行して失敗した、サンプルレートや値が合わない、前の手順が動かない）と、入口の表で読めない録音や CSV の行と合わない録音の理由はオレンジです（`src/shared/gui/roleColors.ts`）。役割のない録音は、録音ごとに自分の色（青緑・茶・オリーブ・砂色、役割・差・失敗の色と重ならない）を持ち、比較台でもトラック表示でもカーソルスペクトルとペアスペクトルでも同じ色です。どのピークがどの録音の線かを色でたどれるようにするためです。ほかの録音の役割が変わっても、録音が足されても色は変わりません。役割を付けると役割の色になります。解析窓の帯は灰色です。＋ で選べない操作はオレンジにせず、灰色にして理由を書きます（R8）。
 
 推移の図では、線は録音ではなくチャンネルです。チャンネルごとに自分の色（上と同じ 4 色）を持ち、どの段でも同じ色で、図の上の凡例に同じ印で出します。5 つ目からのチャンネルは同じ 4 色を破線で、9 つ目からは点線で描き、凡例の印も同じ線の種類にします。1 つの段で見分けられるのは 12 チャンネルまでで、13 個目からは最初の印に戻ります（`src/shared/gui/trendChannelStyle.ts`）。テーマを明暗で切り替えると、開いたままの凡例と線もそのテーマの色になります。
+
+**レベルの絵の色。** レベルを色で描く絵（Tracks の行のスペクトログラム、タイル、推移の 1/3 オクターブ帯の絵、比較台の熱図、録音中の帯、書き出した PNG）は、どの画面でも同じ色見本で描きます。色見本はテーマごとに 1 つです（`src/webview/shell/levelColours.ts`）。明るいテーマでは、小さいレベルが淡い黄、大きいレベルが濃い紫です（淡い黄 → 黄 → 朱 → 濃い紫）。暗いテーマでは、小さいレベルが濃い紫、大きいレベルが淡い黄です（濃い紫 → 紫 → 朱 → 淡い黄）。どちらのテーマでも、静かな側がページの地の色に近い側です。途中の色は色の範囲の 30 % と 68 % の位置にあります。色の帯とタイルの色の見本も同じ色で、両端の値は今までどおり帯が書きます（R4）。値がない所（無音）は、そのテーマの小さい側の色です。色は値ではないので、色見本を替えても値、範囲、読み値は変わりません。自動の色の範囲は、ふつうの背景が静かな側、大きい音がもう一方の側の色になるように決めます（R9「スペクトログラムの色」）。VS Code でテーマを明暗で切り替えると、開いたままの絵と色の帯を、絵を取り直さずにそのテーマの色で描き直します。ブラウザ版は暗いテーマです。符号つきの絵（ケプストログラム、ふだんとの差の赤と青）は、どちらのテーマでも今までどおり 0 が白です。書き出した PNG は、画面と同じテーマの色です。
+
+レベルの絵には色見本のどの明るさの所もあるので、絵の上に描く線（再生カーソル、読んでいる点の十字、聞く帯の破線、囲んでいる枠、目安の線）は、そのテーマのインク（明るいテーマでは濃い色、暗いテーマでは白）に反対の明るさの縁取りを付けて描きます。絵の上のラベルは、自分の地の上に書きます。ループの外側は、暗いテーマでは暗くし、明るいテーマでは白へ薄くします（明るいテーマで暗くすると、大きいレベルに見えるためです）。
+
+- テスト: `src/test/figureImageLane.test.ts` › a level is coloured in the theme's level palette: dark theme from dark purple (small) to pale yellow (large), light theme from pale yellow (small) to dark purple (large), held at the ends (R5)
+- テスト: `src/test/figureImageLane.test.ts` › the level palette's middle stops are at 30 % and 68 % of the colour range, in either theme (R5)
+- テスト: `src/test/figureImageLane.test.ts` › the place of no cell is the quiet end of the theme's palette; signed values keep white at zero in either theme (R5)
+- テスト: `src/test/figureImageLane.test.ts` › a Figure shown is painted again when the theme is switched, asking for no picture, and no more once disposed (R5)
+- テスト: `src/test/canvasOverlays.test.ts` › the cursor over a spectrogram is the theme's ink on a halo, and the loop's outside is darkened on the dark palette and faded on the light one (R5)
+- テスト: `src/test/renderScript.integration.test.ts` › the tiles' colour key is the theme's level palette: the dark one by default, the light one under every light theme's body class (R5)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a theme switched while open paints the spectrogram, its colour bar and the cursor over it in that theme's level colours, asking for no picture (R5)
+
+**字と地の明るさの比。** 字と数字は、明るいテーマ、暗いテーマ、2 つの高コントラストのテーマのどれでも、地との明るさの比を 4.5 以上にします（WCAG 2 の数え方）。補助の字は `--muted`、アクセントの色で書く字は `--accent-text`（`--accent` は、オンのボタンの地に使う色です）、図の目盛り・軸の名前・色見本の数字は `axisInk`（`src/webview/shell/levelColours.ts`）で書きます。トラックを 1 枚に書き出す画像の地は、描いたときのテーマに合わせます。失敗と外れ値のオレンジは字にも使うので、テーマごとに値を持ちます（暗いテーマは `FLAG_COLOR` の #e8833a、明るいテーマは `LIGHT_FLAG_COLOR` の #a84400、`src/shared/gui/roleColors.ts`）。#e8833a は白い地で 2.7 しかありません。使えない項目の灰色と、録音の役割の色は除きます。理由：目盛りの数字が明るいテーマで 3.2、見出しの字が暗いテーマで 3.0 しかなく、狭い画面で読みづらいという記録があったためです。
+
+塗ったボタン（重ねて比べる、再生、適用）の上の字は、キーの印（Enter など）も補助の字も、ボタンの字と同じ色で書きます。VS Code は Webview のすべての `kbd` に、キー割り当ての字と地の色を付けます。それはページの地の上の色なので、塗ったボタンの上では字が地に沈みます（重ねて比べるの Enter が、明るいテーマで 1.86、暗いテーマで 1.13 でした）。確かめる試験は、VS Code が付ける書式とテーマの色を付けた画面で、実際に塗られた字と地を測ります（`src/test/uiSmoke/vscodeThemes.ts`）。
+
+オンのもの（押されたボタン、開いているメニューのボタン、鳴っている ▶）の字は、`--accent` の地の上に `--accent-ink` で書きます。明るいテーマと暗いテーマでは白です。高コントラストでは `--accent` がテーマのフォーカスの色（暗いほうはオレンジ `#f38518`）なので、白い字は 2.57 しかなく、読めませんでした。フォーカスの色は、テーマがページの地から浮き立つように選んだ色なので、ページの地の色（暗いほうは黒、明るいほうは白）で書きます。オレンジや青の地は残すので、オンであることは今までどおり見えます。録音中の ● も同じ決まりです（`--recording` と `--recording-ink`）。指している項目や、鳴っている役割のチップの控えめな地は `--rest` です。明るいテーマと暗いテーマでは線の色（`--line`）ですが、高コントラストの線は字と同じくらい明るい境界線の色なので、字の色をうすく混ぜた地にして、オンのものには字の色の枠を付けます。
+
+**ブラウザ版のテーマ。** ブラウザ版には VS Code のテーマがないので、OS の明暗の設定に従い、開いたまま設定が変わったときも追います。設定が分からないときは暗いテーマです（`src/webview/runtime/systemTheme.ts`）。役割の色もレベルの絵の色も、VS Code の同じ明暗と同じ値です。
+
+**部品の境界とフォーカス。** 押すものと入力欄の枠は `--edge` で描き、地との比を 3 以上にします。`--line` は画面を区切る線の色で、薄いままです。両方を濃くすると、押せる所が区切りの線に紛れます。主な操作のボタンの地は `--accent`、その上の字は `--accent-ink` です。フォーカスは太さ 2、すき間 2 の枠で、色は `--focus`（VS Code のフォーカスの色）です。
+
+- テスト: `src/test/systemTheme.test.ts` › the browser version is light while the operating system is, changes with it, and is dark where nothing is said (D06)
+- テスト: `src/test/uiSmoke/standardSizes.spec.ts` › at ${width}×${height}, in the four kinds of theme, every arrangement keeps its controls inside the page and its words readable (D23)
+- テスト: `src/test/uiSmoke/standardSizes.spec.ts` › at 320 px nothing runs over the page's side in any arrangement (D23)
+
+**字と押す場所の大きさ。** 字は 12 px 以上、押すものは縦横とも 28 px 以上です（`docs/design-spec.md` の D09、D10）。図の中の字は `PLOT_TEXT_PX`（`src/webview/figure/ticks.ts`）で書き、部屋に入らない軸の名前だけを R4 のとおり小さくします。例外は 2 つです。一覧の幅や行の高さを変える細い境目は、線のまま残します。太くすると隣の行を押せなくなるからで、代わりに矢印キーで動かせます。トリガーの印の ▶ と × は 24 px です。図の上に並ぶので、大きくすると波形を隠すからです。
+
+- テスト: `src/test/uiSmoke/sizes.spec.ts` › no word is under 12 px and nothing to press under 28 px, in every arrangement at ${width}×${height} (D09, D10)
+- テスト: `src/test/renderScript.integration.test.ts` › words are read at 4.5:1 or more on every ground of the light and the dark theme: the secondary words, the accent as words, a figure's axis numbers (R5)
+- テスト: `src/test/figureImageLane.test.ts` › every number and name beside a Figure's lanes and its colour bar is written in the theme's axis ink (R5)
+- テスト: `src/test/exportDownloads.test.ts` › the rows' image stands on the ground of the theme its canvases were drawn in, so their axis words are read on it (R5)
+- テスト: `src/test/uiSmoke/themeContrast.spec.ts` › a key's mark, and every other word, on a filled button is read at 4.5:1 or more in VS Code's light, dark and high-contrast themes, whatever VS Code's own style gives a kbd (R5)
+- テスト: `src/test/uiSmoke/themeContrast.spec.ts` › every word of a control that is on is read at 4.5:1 or more in VS Code's light, dark and high-contrast themes, and on is still plain to see: buttons, menus, the switch and the bottom bar of every arrangement (R5)
 
 - テスト: `src/test/uiSmoke/stageReturn.spec.ts` › in Compare, colour is the role's: a recording without one has its own colour, its name in the legend
 - テスト: `src/test/uiSmoke/roleChips.spec.ts` › in the track view, each recording without a role has its own colour on its lane and its chip, as in Compare; a role gives it the role's colour
@@ -228,7 +336,94 @@
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › the spectrum overlay is one Figure on the new path: the old overlay and Δ canvases are not shown, its lines are in the declared order and the roles' colours
   - このテストは、Figure が言う順（`inspect()`）だけでなく、キャンバスに実際に線を引いた順（基準、比較 1）も確かめます。
 
+**重ねるの PNG は条件も書きます。** 線の図でも、2 つのスペクトログラムを重ねた絵でも同じです。 録音の名前の上に、入力から見ている手順までの並びと、区間（なければ「全体」）を書きます。ファイルから開いたレシピは、ボタンにそのファイルの名前を出し、直したら「変更あり」と付けます。
+- テスト: `src/test/stepBar.test.ts` › the conditions a figure is of are said in words, for its PNG: the steps that run up to the one shown, and the region (D15)
+- テスト: `src/test/stepBar.test.ts` › a chain opened from a file is named after the file, and after it as edited once changed; ↶ brings the name before it back
+
+**線のそばの名前。** 比較台の線の図では、線のそばに、役割の番号と録音の名前を書きます。色の違いだけでは、どの線がどの録音かを言えない人がいるからです。凡例は残します。録音が 6 本以下なら全部に、7 本以上なら役割のある線だけに付けます（`compareOverlay.ts` の `NAMED_MOST`）。名前は、ほかの線とほかの名前に重ねません。線が離れた山を持てば山の横に、なければ線の離れた所に、どちらもなければ図の右端に並べて細い線で結びます（`src/webview/figure/lineNames.ts`）。指している間は動かず、読み値の十字が名前より手前です。PNG にも残ります。差の段、イベントの線、1 本ずつの段には付けません（段の名前が録音の名前だからです）。Tracks のカーソルスペクトルにも付けません。再生中に線が動き続けるので、名前も動いて読めないからです（すぐ横の凡例が名前を言います）。
+- テスト: `src/test/lineNames.test.ts` › a name stands beside its own line, nearer to it than to any other, on no line and on no other name (R6)
+- テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › each line of the overlay has its recording's name beside it, which a pointer over the figure does not move (R6)
+
+**同じ名前の録音。** 開いた録音の中に同じファイル名があるときだけ、フォルダを前に付けて「line-A / fan-01.wav」と書きます。フォルダも同じなら、違いが出る所まで上のフォルダを足します。絞り込む前の全部の録音で決めるので、絞り込んでも名前は変わりません。決めるのは 1 か所（`src/shared/dataset/recordingTitles.ts`）で、一覧、凡例、線のそばの名前、読み値、下のバー、知らせ、タイル、PNG、レポートがそれを使います。短く切るときも、フォルダの終わりは残します（`nameTail.ts` の `titleTail`）。絞り込みと CSV の突き合わせは、これまでどおりファイル名とパスで行います。
+- テスト: `src/test/recordingTitles.test.ts` › a recording is written with its folder only where another opened one has its name (R6)
+- テスト: `src/test/recordingTitles.test.ts` › a name cut short keeps the folder that tells it from the other (R6)
+
 線を重ねる図（比較台の重ね図、カーソルスペクトル、ペアの図）は、どれも図のサービスの絵を Figure が描きます。線を描く順は図の指定の順（Tracks では行の順）で、レベルでは並べ替えません。色は役割の色のままで、順によって変わりません。マウスで強調した線は、この順とは別に、上の層に太く描きます。
+
+**時間オフセット。** 比較台の時間は、並べる（Tracks）が見せている共通の時間軸です。トラックに時間オフセットがあれば、その録音は比較台でも同じ位置にあります（符号も同じ）。オフセットは、scan が録音の Frame に 1 回だけ付ける wandas の `source_time_offset` です（`with_source_time_offset`）。区間の切り出し（`trim(reference="source")`。一番近いサンプルに丸める）も、結果の時刻も、wandas が運ぶこの値から出します。アプリが持つのは、wandas に無い、重なる範囲の求め方と列の刻みのそろえ方だけです（`python-backend/services/timeline.py`）。オフセットがどれも 0 なら、頼む内容も答えもオフセットのないときと 1 バイトも違いません（`trackStageModel.ts` の `placedSpec`）。
+
+- **時間が横軸の図**（入力、フィルター後の波形、スペクトログラム、時間変化のレベル、トリガーの時刻）は、録音をそれぞれの位置に描きます。STFT のように列で計算する手順は、録音の切り始めを 1 列より短い分だけ後ろへずらして計算し、列の時刻をオフセット 0 の録音の列にそろえます。値を動かしたり補間したりはしません。中央値、Δ、重ねたスペクトログラムは、結果の時刻がいちばん近い列（サンプル）どうしで、どの録音にもある部分だけから作ります（`figures/answers.py` の `shared_points`。時刻の差は半サンプルまでです）。共通の部分がなければ描かず、理由を言います。
+- **2 本を使う手順**（基準スロットに対する相互相関、コヒーレンス、クロススペクトル、伝達関数）は、共通の時間軸で重なる部分で計算します。範囲の求め方は、並べるの下のペアの図と同じ関数です（`timeline.py` の `common_span`）。始まりは、区間の始まり以後で最初の、基準の録音のサンプルの時刻にそろえます（`at_base_sample`。区間の前の手順がサンプルレートや始まりを変えていれば（リサンプル、レベルの推移、トリム）、そのあとの音のサンプルで、2 本ともまだ音がある所からです）。区間をどこに置いても、2 本のずれが 1 サンプル変わったりしないためです。サンプルへの丸めは、ここは wandas の規則（始めも終わりも一番近いサンプル）、ペアの図は長さを切り捨てる前からの規則なので、終わりが 1 サンプル違うことがあります。B を A にそろえるオフセットを入れると、相互相関の山はラグ 0 に来ます。
+- **時間の軸がない 1 本の手順**（平均スペクトル、1/N オクターブ）は、録音全体の値なので、オフセットでは変わりません。同じ値なので計算もし直しません。
+- **区間**は共通の時間軸の秒です。録音はそれぞれ自分の部分（区間からオフセットを引いた範囲のうち、録音にある所）を出します。区間はアプリ全体で 1 つです（下の「区間は一つ」）。手順の設定にある時刻（trim など）は、録音の中の秒のままです。カーソルも、オフセットを変えたときは同じ秒のままです（`comparisonRuntime.ts` の `keepTimes`）。トラックを足したり外したりして時間軸の長さが変わるときは、カーソルは軸の中の位置（割合）を保ち、区間は秒のままです。テスト: `src/test/uiSmoke/compareOffset.spec.ts` › the frame and the cursor stay at the times they were set at when a track's offset changes, there and back。`src/test/uiSmoke/trackIdentity.spec.ts` › span-changing selection keeps the region's seconds, and refreshes cursor labels while retaining normalized cursor and zoom
+- **区間は一つ。** 区間（時間の範囲）はアプリ全体で 1 つだけです。並べる（Tracks）の枠の横幅（ループ）も、重ねる（Compare）の手順バーの区間のチップも、同じ 1 つの区間です。どちらの画面で作っても、変えても、消しても、図、計算、再生、書き出し（WAV、レポート）に同じように効きます。消すと、どこでも録音全体に戻ります。同じ録音を見ているのに、画面によって違う区間の図や音になると、気づかずに別の所を比べてしまうからです。
+  - 区間は共通の時間軸の秒で、1 か所だけが持ちます（`comparisonRuntime.ts` の `timesHeld.region`、変えるのは `setRegion` だけ）。並べるのループ（`viewState.loop`）は、それを今の時間軸で描くための割合です。録音がある所までしか描かず、計算も、いま比べている録音（比較 1〜3 のうち選んだもの）がある所までです（`regionReached`）。別の枠の録音が短くても、選んだ録音の区間は短くなりません。
+  - 重ねるの ↶ ↷ は、手順と区間を一緒に戻します。戻した区間は並べるでも同じです。並べるで変えた区間は、重ねるを開いたときに 1 回の変更として ↶ に入ります。下のバーの「くり返す」は、最後に消した区間を戻します。
+  - 重ねるの区間のチップに「一時的に外す」はありません。重ねるだけ録音全体、という状態を作らないためです。外すのは × です。
+  - トリガーのイベントの ▶ は、そのイベントの長さだけ鳴らします。区間は変わりません。
+  - 枠の外をクリックすると、区間はどの画面でも消えます（「くり返す」で戻ります）。
+  - 時間の範囲が入ったレシピを開くと、その範囲が区間になります。↶ で前の手順と区間に戻ります。範囲のないレシピなら、今の区間のままです。区間の手順が 2 つ以上あるレシピは、理由を出して開きません（`recipeOpen.ts`）。範囲の始まりが録音の終わりより後のレシピも、録音がどこまでかを言って開きません（`comparisonRuntime.ts` の `openRecipe`）。
+  - 別のフォルダを開くか一覧を空にすると、区間と帯は外れます。前の録音のために選んだ秒と周波数だからです。
+  - トリガーで外したイベントは、外したときに計算していた部分（その録音の中の秒）でだけ外れます。イベントの番号はその部分の始まりから数えるので、ほかの録音に切り替えたり、時間オフセットを変えたりして部分が変わると、同じ番号が別のイベントを指すからです。部分が変わると外したイベントは戻り、そのことを言います。同じ部分に戻すと、また外れます（`eventExclusion.ts` の `eventsPart`）。
+  - テスト: `src/test/uiSmoke/compareOffset.spec.ts` › an event left out is the one picked, whichever recording is compared and wherever a track is moved: in another part of it all are in again, and said to be
+  - 表の値（CSV の列）とタイルは録音ごとの値と絵なので、区間では変わりません。
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › a region made, changed or taken away in Tracks is so in Compare
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › a region made, changed or taken away in Compare is so in Tracks, and nothing sets it aside there
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › ↶ and ↷ in Compare put the region back for every screen, one set in Tracks too
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › the region keeps its seconds when a track is moved in time
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › the region compared ends with the recording being compared, not with a shorter one in slot 1
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › a Recipe opened with a range makes it the region on every screen, ↶ takes it back; one without leaves the region
+  - テスト: `src/test/uiSmoke/oneRegion.spec.ts` › a Recipe with two regions does not open and says why: the chain and the region stay
+- 基準の群の録音は、トラックになっていればそのオフセット、なっていなければ 0 です。▶、Δ の帯、区間の再生も、描いた位置と同じ時刻から鳴ります。
+- 凡例は、オフセットのある録音の名前の後ろに「−0.100 s」と書きます。0 なら何も書きません。読み値、録音ごとの段、PNG と CSV の線の名前にも入れます。レポートは、報告.csv の列と 定義.json の `timeOffsets` に書きます（オフセットのある録音がないときは、列も項目もありません）。レポートの Recipe は全部の録音に 1 つなので、オフセットを持ちません。区間があるときは、手順の区間を元の時刻（`reference: source`）で切るように書くので、各ファイルの Frame に `timeOffsets` の値を `with_source_time_offset` で付けてから Recipe をかけると、比較台と同じ数字になります。
+- テスト: `python-backend/test_scan_timeline.py` › test_with_no_offset_a_scan_on_the_timeline_is_the_scan_of_the_files_own_seconds
+- テスト: `python-backend/test_scan_timeline.py` › test_an_offset_that_aligns_two_recordings_moves_their_correlation_peak_to_lag_0
+- テスト: `python-backend/test_scan_timeline.py` › test_a_recording_over_the_base_gives_the_numbers_of_the_pair_view_under_the_tracks
+- テスト: `python-backend/test_scan_timeline.py` › test_a_step_in_columns_is_computed_at_the_columns_of_a_recording_with_no_offset
+- テスト: `python-backend/test_scan_timeline.py` › test_the_sound_and_its_events_stand_at_the_recordings_place
+- テスト: `python-backend/test_scan_timeline.py` › test_a_step_with_no_time_axis_is_of_the_whole_recording_whatever_its_offset
+- テスト: `python-backend/test_scan_timeline.py` › test_a_region_is_of_the_timeline_and_each_recording_gives_its_own_part
+- テスト: `python-backend/test_scan_timeline.py` › test_with_no_common_part_the_scan_says_so_for_good
+- テスト: `python-backend/test_scan_timeline.py` › test_a_difference_over_time_is_of_the_same_times
+- テスト: `python-backend/test_scan_timeline.py` › test_a_median_over_time_is_of_the_part_every_recording_has_and_none_without_one
+- テスト: `src/test/trackStageModel.test.ts` › a time offset set on a track goes with the scans it bears on; with none set, every scan is asked as it was
+- テスト: `src/test/trackStagePainter.test.ts` › a recording with a time offset says so beside its name, a group how many of its have one; with none, the legend is as it was
+- テスト: `src/test/benchReport.test.ts` › a report says the time offset of each recording that has one, and its Recipe, which holds none, cuts by source time; with none, no file of it changes
+- テスト: `python-backend/test_scan_timeline.py` › test_a_scan_is_plain_wandas_on_the_frame_with_the_offset
+- テスト: `python-backend/test_scan_timeline.py` › test_the_reports_recipe_on_frames_with_their_offsets_gives_the_numbers_of_the_comparison
+- テスト: `src/test/uiSmoke/compareOffset.spec.ts` › a track's time offset is in effect in Compare: the two waveforms meet, their correlation peaks at lag 0, and the offset stands beside the name
+- テスト: `src/test/uiSmoke/compareOffset.spec.ts` › ▶ in Compare plays the region of the tracks' time axis: a recording with a time offset from its own part of it
+
+**スペクトログラムを重ねる（比較台の選択肢）。** 手順が音そのもののスペクトル（平均スペクトル、全体のスペクトル、1/N オクターブ）のとき、比較台は、線の重ね図の上に、基準の録音 1 本のスペクトログラムを下、比較の録音のスペクトログラムを上にして、1 つの段に重ねて描きます。はじめから出ていて、「重ねた絵を隠す」を押すと消え、何も計算しなくなります。もう一度押すと（「スペクトログラムを重ねる」）また出ます。選んだほうは覚えておき、パネルを閉じても VS Code を再起動しても同じです（`touchPlays` と同じ仕組み）。押さずに出すのは、本当に重ねられるときだけです。重ねられないとき（下の「重ねないとき」）は、枠も理由も出さず、線の重ね図だけです。長さ（どちらにも時間オフセットがないとき）やサンプリング周波数が違う 2 本は、頼む前に分かるので頼みません。ボタンを押したときは、重ねられない理由を書きます。線の重ね図はこの絵を待ちません。低いウィンドウでは、2 つの図を押しつぶさず、それぞれ読める高さを保って、比較台が縦にスクロールします。熱図に Δ の段が無いことは変わりません。時間×周波数の差は計算しません。
+
+- **使う答え。** 高さ（周波数）ごとの薄さを決めるのは、下の Δ の段と同じ Δ です（比較 − 基準、スペクトルの点ごと。図のサービスが、Δ の段と同じ宣言、同じ手順で、同じ答えから作る：`python-backend/figures/service.py`）。絵は、同じ手順の並びのうちスペクトルの手順だけを wandas の STFT に替えて走査したスペクトログラムです（`src/webview/runtime/trackStageModel.ts` の `spectrogramSpec`）。区間、フィルター、チャンネルはスペクトルと同じで、平均スペクトルの FFT 点数と窓も同じなので、絵は Δ を出した音そのものの絵です。スペクトル、Δ、見出し、読み値の数は何も変わりません。
+- **描き方の決まり（配置）。** 描く行ごとに、その高さに入る Δ の点のうち |Δ| が最大の点を取ります（同じなら先の点。点が 1 つも入らない細い行は、行の中央が入るセルの点）。|Δ| が 3 dB 以下なら強さ 0、9 dB 以上なら強さ 1、その間は比例です。符号は Δ の符号で、正なら比較のほうが、負なら基準のほうが大きい高さです（`python-backend/figures/thinning.py` の `fade_rows`、`fade_point`）。Figure は、どの高さにも両方の録音のセルを薄い無彩色で描き、強さのある高さには、大きいほうの録音のセルをその役割の色で、強さの分だけ重ねます（`src/webview/figure/imageLane.ts` の `stackPixelsOf`）。地はレベルの色見本ではなく無地です。枠の右に、残った高さの印と、2 つの役割の色の帯を描きます。3 dB と 9 dB は図のサービスの定数で、絵に入れて返します。
+- **薄い高さは無音ではありません。** 強さ 0 の高さも、そこにある音を薄く描きます（消しません）。薄いのは「平均スペクトルの差が小さい」ことだけを表します。平均では同じでも、一瞬だけ違う音（1 回の打音など）は薄い高さに隠れます。絵のすぐ上の行に、下と上の録音の名前、2 つの dB、残った行の数、「薄い所も無音ではない」ことを必ず書きます（数は絵が言う値）。PNG にも録音の名前と同じ決まりを書きます。
+- **スペクトログラムにない録音。** 重ねた絵は基準と比較の 2 本だけです。線の図に出ているのに絵に入っていない録音は、役割があってもなくても、絵の上に「スペクトログラムにない録音: fan-04.wav」と書きます。細い山を持つ録音があっても、絵だけを見ると違いがないように読めるからです。3 本以上なら 2 本の名前と残りの本数を書き、押すと全部を開けます。「この録音と重ねる」を押すと、絵の比較の側がその録音に替わります。役割がなければ空いている比較に入れ、空きがなければどの比較と替えるかを選びます。PNG にも名前を残します（`src/webview/runtime/stageStack.ts`）。
+- **狭い幅の注意書き。** 絵の場所の幅が 560 px 未満のときは、注意書きを 1 行（上と下の録音、残った行の数、薄くても無音ではないこと）にし、2 つの dB だけを「見方」に入れます。PNG には全部を残します。
+- **重ねないとき。** 重ねるかどうかは図のサービスが決めて、理由を返します（`python-backend/figures/members.py` の `laid_over`）。2 つの録音の長さが違う（始めか終わりが 1 列より離れている。時間オフセットのある録音が入るときは長さによらず、両方にある列だけを重ね、1 列も無いときだけ重ねない）、周波数の行が違う（サンプリング周波数が違う）、単位・基準・チャンネル数が違う、Δ が出せない（Δ の段が Δ を出さないのと同じ規則）ときは重ねず、2 つの絵を録音ごとの段に、いつもの色でそのまま描き、理由を言葉で書きます。答えを待っている間は、どちらとも決めません。基準が録音の群のとき（1 枚の絵が無い）と、基準か比較が選ばれていないときは、理由だけを書きます。
+- **残った高さを押す。** その高さの Δ の点が立つ帯で、比較の録音を再生します。帯の決まりは最大 Δ の見出しと同じです（`python-backend/figures/headline.py` の `height_band`）。薄い高さには帯が無く、そう言います。
+- テスト: `python-backend/test_scan_timeline.py` › test_two_spectrograms_are_laid_over_one_another_over_the_part_both_have
+- テスト: `python-backend/test_figure_stack_cases.py` › test_the_comparison_still_answers_the_recorded_delta_and_the_recorded_spectrograms
+- テスト: `python-backend/test_figures_stack.py` › test_the_pictures_laid_over_one_another_are_the_recorded_ones_and_the_fading_is_of_the_recorded_delta
+- テスト: `python-backend/test_figures_stack.py` › test_a_height_that_differs_stays_and_the_rest_is_faint_with_its_cells_whole
+- テスト: `python-backend/test_figures_stack.py` › test_where_nothing_differs_every_height_is_faint_and_none_is_missing
+- テスト: `python-backend/test_figures_stack.py` › test_the_delta_lane_answers_the_same_before_and_after_the_pictures_are_laid_over_one_another
+- テスト: `python-backend/test_figures_stack.py` › test_the_fading_follows_the_two_levels_for_any_delta
+- テスト: `python-backend/test_figures_stack.py` › test_recordings_of_other_lengths_are_not_laid_over_one_another
+- テスト: `python-backend/test_figures_stack.py` › test_recordings_of_other_sampling_rates_are_not_laid_over_one_another
+- テスト: `python-backend/test_figures_stack.py` › test_a_height_pressed_stands_in_the_band_the_delta_stands_out_in_and_a_faint_one_in_none
+- テスト: `src/test/figureStackLane.test.ts` › a faint row paints both recordings' sound without colour; a row that stays is painted in the colour of the side the picture says; nothing is painted of silence
+- テスト: `src/test/stageStack.test.ts` › pressed: both recordings in one lane, and the row says who is under and over, the picture's two levels, how many rows stay and that faint is not silent
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › a recording whose line is drawn but not its picture is named over the picture, and a press lays it there (R6)
+- テスト: `src/test/stageStack.test.ts` › turned off, the choice asks for nothing, and is not offered where there is nothing to offer
+- テスト: `src/test/stageStack.test.ts` › kept on, the two are laid over one another with no press; where they cannot be, there is no box and no word, and nothing is tried again
+- テスト: `src/test/layoutSettings.test.ts` › the two spectrograms are laid over one another in Compare until that is switched off: on by default, and what was set is kept and comes back
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › Compare opens with the two spectrograms laid over one another, its lines not waiting for them; turned off it stays off
+- テスト: `src/test/trackStageModel.test.ts` › the spectrogram of the sound a spectrum is made of: the same chain with that step taken by wandas' STFT, an average spectrum's FFT length kept
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › a pair of which two heights differ: both spectrograms in one lane, the heights the Δ shows stay, a click on one plays its band, the PNG is written
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › a pair of which nothing differs on average: no height stays, both recordings are still drawn, and the row says faint is not silent
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › recordings of other lengths are not laid over one another: shown a lane each, as they are, with the reason in words
 
 
 
@@ -254,6 +449,14 @@
 読み値の数字は、どのグラフでも間引く前のデータから読みます。間引いたデータは線や絵を描くためだけに使います（R1、R2）。どの図（比較台のすべての図、入口の分布図、Tracks の行、カーソルスペクトル、ペアの図。一覧は `docs/figure-list.md`）も、図のサービス（`python-backend/figures/`）が全解像度の答えから読む点を選び（`figures/pick.py`）、Figure（`src/webview/figure/`）がそれを書きます。webview は点の一覧を持たず、点を選びません。マウスが読む点も ← / → が進む先も、描いた点ではなく全解像度の点です。間引いて線から消えた点も、マウスに一番近ければその点の値を読みます。熱図とスペクトログラムは、画面のために平均したマスではなく、本当のマス（1 フレーム・1 ビン）の値を読みます（`pick.py` の `pick_cell`）。Tracks の行の波形は、サンプルを 1 つずつ読みます（`pick_sample`）。読みはポインターが動くたびに 1 往復し、Figure はポインターの位置と画面の縮尺を送り、返ってきた 1 点だけを書きます。← / → は読んでいる点の名前から、押した回数ぶん先の値のある点を 1 回の往復で聞きます。値のない点（無音）がどれだけ続いても 1 回で越えます。縦軸を拡大して軸の外に出た点も、← / → は止まらずに 1 点ずつ進み、図の上下の端で読みます（マウスがどの点を読むかは、下の表の決まりです）。新しい絵が届くまでは読み値を出しません。届く前のクリック（トリガーのイベントの線を外す・戻す）は捨てず、届いてから決めます（その間に次の押下やダブルクリックがあれば、そちらが代わります。`src/webview/figure/pendingClick.ts`）。
 
 読み値は、どのグラフでもグラフに重ねず、グラフの外の決まった行に出します。重ねると、読みたい線のまわりが隠れるからです。読み値は、グラフのすぐ上の行に出します。比較の図は操作ボタンの行、その下の差の欄は差の見出しの行、トリガーのイベントの図の下に並ぶレーンはそのすぐ上の読み値だけの行、カーソルスペクトルとペアの図はそれぞれの見出しの行、見出しの行がない Tracks の行はツールバーの行です。どの図も Figure（`src/webview/figure/`）が図のサービスの読み値を書きます。この行は空のときも場所を取っておくので、マウスを乗せてもグラフは動きません。比較の図のこの行には、差が最大の点（見出し）は出しません。数字はマウスの読み値だけにして、どの数字が何かを迷わないようにします。Δ を押して開く差の欄は別で、その見出しには差が最大の点（差が出せないときはその理由）を出します。差の欄は差そのものを見る場所だからです。名前が長いときは名前の側を省略し、時刻（周波数）と値は省略しません。行の幅が足りないときは、読み値はボタンの下の段に移ります（グラフの上のままです）。値が行や画面の端からはみ出すことはありません。この決まりは UI テスト全件で確かめます。どのテストでも、読み値がグラフに重なって表示されたり、値が行や画面の端で切れたりしたら、そのテストを失敗にします（`src/test/uiSmoke/canvasAudit.ts`）。
+
+**Tracks と重ねるの上の行は、条件の行です。** Tracks のツールバーは、その並べ方で効く条件（時間の拡大、軸をそろえる、周波数軸、解析設定）を短い言葉で 1 行に並べ、行の終わりにカーソルの時刻とレーンの読み値を置きます（`src/webview/runtime/toolbarHtml.ts`。並べ直しはフォルダの画面の条件の行と同じ部品、`src/webview/runtime/conditionRow.ts`）。条件は、どの並べ方で効くかを自分で持ち（`data-for`）、効かない並べ方では出しません。行の幅が 900 px 以上なら 1 行です（1400 px の窓でフォルダのパネルを横に出していても、日本語でも、読み値ごと 1 行）。それより狭ければ 2 行まで、420 px より狭いパネルでは 3 行までです（`toolbarLines`）。入りきらない条件は、要らない順（軸をそろえる、解析設定、周波数軸、時間の拡大）に行の終わりの「…」へ移り、広げると戻ります。「…」の中でもそのまま使え（使ってもメニューは閉じません）、オンのスイッチがそこにある間は「…」が色で知らせます。カーソルの時刻と読み値は「…」へ移しません。読み値の場所は変えないからです。読み値は名前から先に切り、値は切りません。「…」には、ほかに「枠へ寄る」とすべての書き出しがあります。行のメニューはこの 1 つだけです。重ねる（Compare）では、この行は比較の自分の操作の行（並べ方、差、見出し、読み値）の中に入り、2 つで 1 行になります（`comparisonRuntime.ts` の `placeToolbar`）。そこに出るのは周波数軸と「…」（比較の書き出し）だけです。
+
+- テスト: `src/test/toolbarHtml.test.ts` › every condition of the row says which arrangement it applies to: the Tracks have the time zoom, the linked axes, the frequency axis, the analysis settings and their readouts; Compare the frequency axis
+- テスト: `src/test/toolbarHtml.test.ts` › the readouts never leave the row; the conditions go to the menu the least needed first
+- テスト: `src/test/toolbarHtml.test.ts` › the row has one menu ("…"): the zoom to the frame, every export, and room for the conditions the row cannot hold; heights are dragged, not typed
+- テスト: `src/test/uiSmoke/toolbar.spec.ts` › the Tracks' row of conditions is one line with its readouts at 1400 px, also beside the docked folder panel, two at most at the 900 px window's width; narrower its conditions wait in the "…" menu and work from there (${language})
+- テスト: `src/test/uiSmoke/toolbar.spec.ts` › in Compare the row lies in the comparison's own line of controls: only what applies there, the exports in its "…" menu; back in Tracks it is the bar above the lanes
 
 読み値と見出しの数字は、どのグラフでも同じ書き方です（`src/webview/shell/numberText.ts`）。周波数は 1 kHz 未満は Hz（整数でないときは小数 1 桁）、1 kHz 以上は kHz で 1 Hz まで（「1.016 kHz」「3.15 kHz」）書きます。ビンの間隔が 1 Hz より細かいときは、その間隔を見分けられる桁まで書く（0.73 Hz 間隔なら「1.0027 kHz」）ので、隣のビンが同じ数字になりません。レベルは 0.1 dB まで単位付き（単位はそのレベルの軸やカラーバーと同じ基準の「dBFS」「dB SPL re 20 µPa」で、素の「dB」は差だけ）、時刻は秒で、少なくとも 10 ms まで、点の間隔が細かいときはその間隔を見分けられる桁まで書きます（48 kHz で 256 ずつの熱図の列、5.3 ms 間隔なら「1.008 s」「1.013 s」）。ほかの値は大きさによらず有効数字 3 桁です（「12.3」「1230」、100 万以上と 0.001 未満は指数）。桁の決め方は 1 つで、隣の点（サンプル・ビン・フレーム・ラグ）や隣の目盛りと同じ数にならない桁まで書きます（`numberText.ts` の `spacingDecimals`）。波形の時刻はサンプルの間隔から、ケフレンシーとラグも点の間隔から、軸の目盛りは隣の目盛りとの間隔から（対数の周波数軸を狭く拡大したら窓の中の切りのよい値に目盛りを置き、「1.002k」のようにその位置の値を書く。1 kHz をまたぐ 10 倍未満の窓は全部 k で書き、「1000」と「1k」を混ぜない）、値の軸の目盛りは指数で書くときも隣の目盛りを見分けられる有効数字まで（0.0897 の付近を数百万分の 1 に拡大しても「8.96728e−2」「8.96730e−2」）、軸の範囲の入力欄は範囲の幅の 1/1000 まで、CSV とレポートの領域の始めと終わりは区間の表記と同じく 10 ms まで、短い区間では長さの 1/10 を見分けられる桁まで書きます。桁の上限（時刻・周波数の目盛りは 9 桁）より細かい窓では、同じ数の目盛りを 2 つ書かず 1 つにまとめます。軸の種類と拡大の段階を格子で総当たりして、隣の目盛りや隣の点が同じ数にならないことを単体テストで確かめます（`src/test/plotText.test.ts`）。ラグ・ケフレンシー・Bark・符号付きの差も同じファイルの書き方で、ラグとケフレンシーは軸の名前と同じ秒で書きます（「+0.00125 s」「0.0125 s」。軸が [s] なのに読み値を ms で書かない）。入口の分布図の読み値も表の列の書き方ではなくこの決まりで書きます（ピーク周波数は「3.15 kHz」）。分布図のビンの範囲と読み値は、ビンの幅を見分けられる桁まで書くので、隣のビンが同じ数字になりません。負の数はハイフンではなく本物のマイナス記号（−）で書きます。マイナス記号を手で付けるコード（ハイフンの置き換えや、`'−'` だけの文字列で符号を選ぶもの）は lint で止めます（`scripts/lint-webview-patterns.js`）。Markdown のレポートと、それが比較台と共有する書式（`src/shared/report/`、`src/shared/utils/format.ts`）も同じで、数を文字にするときは `numberText.ts`（`levelText`、`withMinus`）を通し（「−1.8 dBFS」）、通さずに `toFixed` などで書く行は同じ lint で止めます。
 
@@ -338,6 +541,9 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `python-backend/test_operation_catalog.py` › test_the_step_bars_metric_rates_are_the_ones_wandas_gives
 - テスト: `src/test/recipeSteps.test.ts` › after a metric, a filter or an FFT is judged at the metric's series rate and length, not the recording's
 
+**音を測る手順は、1 本に 1 つです。** ラウドネス、ラフネス、シャープネス、音量の時間変化のように音から計算する手順は、別の測った値の後ろには置けません。計算はできてしまいますが、sone や asper の値を音とみなした数になり、意味がないからです。＋ では灰色にし、ファイルから開いたレシピにあれば印を付けて描きません（`recipeSteps.ts` の `measuresSound`）。
+- テスト: `src/test/recipeSteps.test.ts` › a metric after a metric is refused: it would take sones or aspers for a sound (R8)
+
 ## R9 自動の範囲は切りのよい値
 
 カラースケールや dB 軸を自動で決めるときは、端を切りのよい値に広げます。dB でない量（ラフネス、ケプストラム、係数など）の色と値の範囲も、入口の分布図の値軸も同じです。手で入れた値はそのままです。
@@ -345,11 +551,30 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 **比較台のスペクトルの重ね図。** 自動の端は図のサービスが決めます（`python-backend/figures/ranges.py`）。範囲の入力欄やズームで指定した端は、Webview がこれまでの規則（`fieldWindow`、`src/webview/figure/fieldWindow.ts`）で作り、図のサービスはそれを丸め直さずにそのまま使います。123.456789 Hz と打てば、確定範囲は 123.457 Hz です。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a range typed in the axis's popover is the confirmed range today's rule makes, taken by the figure service as given (R9)
 
-**範囲の入力欄に、軸の外の範囲を打ったとき。** データのあるところで終わる軸（時間、熱図の周波数、色）は、打った端を軸の端で止めます。打った範囲がまるごと軸の片側の外にあると、両端が同じ端に止まって長さのない軸になるので、適用せずに「この範囲は軸の外です」と欄に出します。広げられる軸（波形の振幅、線の図の値の軸）は、外の範囲も打ったとおりに描きます（`src/webview/shell/rangePopover.ts` の `openAxisPart`）。
+**範囲の入力欄に、軸の外の範囲を打ったとき。** データのあるところで終わる軸（時間、熱図の周波数、レベルでない色）は、打った端を軸の端で止めます。打った範囲がまるごと軸の片側の外にあると、両端が同じ端に止まって長さのない軸になるので、適用せずに「この範囲は軸の外です」と欄に出します。広げられる軸（波形の振幅、線の図の値の軸、レベルの色）は、外の範囲も打ったとおりに描きます（`src/webview/shell/rangePopover.ts` の `openAxisPart`）。
 - テスト: `src/test/rangeFieldOutside.test.ts` › a range typed wholly past one end of an axis that ends where its data does is refused with a message, not drawn as an axis of no length (R9)
 - テスト: `src/test/rangeFieldOutside.test.ts` › an axis that may be widened takes a range typed wholly past its drawn ends as typed (R9)
 
-自動の範囲の端は、描くために間引いた点や平均したマスではなく、全データ（間引く前のすべての点・すべてのマス）の最小と最大から決めます。dB の熱図（トラックのスペクトログラム、比較の熱図、入口の一覧の帯）の自動の色の範囲は、丸めたあとの幅が 100 dB を超えません。上は全データの最大を切りのよい刻みへ上に丸めた値、下は全データの最小を同じ刻みへ下に丸めた値ですが、丸めた上の端から 100 dB より下にはしません（`python-backend/figures/ranges.py` の `colour_range`）。−240〜−0.4 dB は −100〜0 dB で、−105〜0 dB ではありません。デジタル無音（−240 dB や −300 dB）があっても、下の端はそこまで下がりません。上を先に丸めてから 100 dB で止めるのは、丸める前に 100 dB で止めると、丸めで両端が広がって 100 dB を超える（−100.4〜−0.4 が −105〜0）からです。dB の線の軸も同じく、上を全データの最大、下を max(全データの最小, 上 − 100 dB) として、両端をそれぞれ外へ切りのよい刻みに丸めます（刻みの上にある端はそのまま）。刻みは 5・10・20・25 dB のうち 6 目盛り以下になる一番細かいもので、両端の余りは 1 刻みまでです。ただし幅は 100 dB を超えません。丸めた上の端から下へちょうど 100 dB で止めます（−149.5〜−9.5 dB は −100〜0 dB、−100〜0 dB はそのまま）。100 dB の中の全データの値が軸の外に出ることはなく、余白で図の半分を使うこともありません（−49.5〜−9.5 dB は −50〜0 dB）。
+自動の範囲の端は、描くために間引いた点や平均したマスではなく、全データ（間引く前のすべての点・すべてのマス）の最小と最大から決めます。ただし音のレベルの絵（スペクトログラム）の色の範囲は、次の「スペクトログラムの色」で決めます。ほかの dB の絵（推移の 1/3 オクターブ帯の絵、利得）の自動の色の範囲は、丸めたあとの幅が 100 dB を超えません。上は全データの最大を切りのよい刻みへ上に丸めた値、下は全データの最小を同じ刻みへ下に丸めた値ですが、丸めた上の端から 100 dB より下にはしません（`python-backend/figures/ranges.py` の `colour_range`）。−240〜−0.4 dB は −100〜0 dB で、−105〜0 dB ではありません。デジタル無音（−240 dB や −300 dB）があっても、下の端はそこまで下がりません。上を先に丸めてから 100 dB で止めるのは、丸める前に 100 dB で止めると、丸めで両端が広がって 100 dB を超える（−100.4〜−0.4 が −105〜0）からです。dB の線の軸も同じく、上を全データの最大、下を max(全データの最小, 上 − 100 dB) として、両端をそれぞれ外へ切りのよい刻みに丸めます（刻みの上にある端はそのまま）。刻みは 5・10・20・25 dB のうち 6 目盛り以下になる一番細かいもので、両端の余りは 1 刻みまでです。ただし幅は 100 dB を超えません。丸めた上の端から下へちょうど 100 dB で止めます（−149.5〜−9.5 dB は −100〜0 dB、−100〜0 dB はそのまま）。100 dB の中の全データの値が軸の外に出ることはなく、余白で図の半分を使うこともありません（−49.5〜−9.5 dB は −50〜0 dB）。
+
+**スペクトログラムの色。** 時間に沿った音のレベルの絵（タイル、表の行の小さな絵、Tracks の行、比較台の熱図と重ねたスペクトログラム、録音中の帯）の自動の色の範囲は、いつも鳴っている背景が静かな端の近く、大きい音がもう一方の端の近くになるように決めます（`python-backend/figures/ranges.py` の `sound_colour`）。最小と最大から決めると、いちばん静かなマス（FFT の谷）と一瞬の大きな音が両端を決めて 100 dB に広がり、背景も異音も真ん中の同じ色になるためです。
+- 録音ごとに 3 つの数を数えます（`python-backend/frames/level_spread.py`）。ふつうのレベル（中央値）、大きい所のレベル（98 % がそれ以下になるレベル）、いちばん高いレベルです。絵の 1 画素は受け持つマスの最大を描くので（R2）、全部のマスを、絵と同じくらいの数（縦 128・横 512 まで）の区画に分けて、区画の最大で数えます。元の値が 0 の所（デジタル無音。1 単位に対して −190 dB 以下）は数えません。
+- 一緒に見る録音で範囲は 1 つです。上の端は、いちばん大きい録音の大きい所のレベル。下の端は、録音ごとのふつうのレベルの中央値の 3 dB 下。幅は 24 dB から 80 dB までです。足りないときは、いちばん高いレベルまで上へ広げ（細い純音が 1 本だけ、打音が 1 つだけの録音）、それでも足りなければ下へ広げます（一様な雑音だけの録音）。超えれば下の端を上げます。両端は偶数の dB へ外側に丸めます。1 本だけ大きい、または静かな録音があっても、ほかの録音の背景は静かな端の近くに残ります。
+- 音のない録音（デジタル無音だけ）は範囲に加わらず、全面が静かな端の色です。そればかりのときは、ほかの dB の絵と同じ決め方です。
+- 端の外のレベルは端の色で描きます。値は変わりません。読み値、軸、CSV、見出しは、色の範囲を使いません。全データの最小と最大（`extent`）は今までどおり取り置き、カーソルスペクトルの縦の軸などはそれだけを使います（R16）。
+- 自動の範囲の外にもレベルがあるので、色の範囲の入力欄には、自動の両端より外の数も打てます。打った範囲は打ったままです。
+- Tracks の行は、録音全体の STFT のレベルで決めるので、拡大やスクロールで色は変わりません。「軸をそろえる」のときは、連動するすべての録音で 1 つです。比較台の熱図は、見えているマスで決めます。
+- **1 つの範囲を、いつ取り直すか。** タイルと表の行の小さな絵の範囲は、一覧の録音のうち絵が届いているもの（新しい 256 本まで）で決めます。絵は 1 枚ずつ届きますが、届くたびには取り直しません（`src/webview/runtime/sharedScale.ts`）。取り直すのは、画面の絵が全部そろったとき、数が前の 4 倍になったとき（1、4、16、…）、比べられないレベルの録音が初めて来たときだけです。その間に届いた絵は、前に決めた範囲で描きます（図の宣言の `scaleOwn: false`。自分のレベルで範囲を広げません）。録音が 300 本でも、1 枚の絵を描き直すのは、画面を 1 つ送るごとに 1 回までです。
+- テスト: `python-backend/test_sound_colour.py` › test_a_steady_background_is_near_the_quiet_end_and_the_loud_part_near_the_other
+- テスト: `python-backend/test_sound_colour.py` › test_the_hard_recordings_still_have_a_picture_to_read
+- テスト: `python-backend/test_sound_colour.py` › test_one_range_for_the_recordings_together_whatever_their_order
+- テスト: `python-backend/test_sound_colour.py` › test_a_lane_may_take_its_scale_from_the_named_answers_alone
+- テスト: `python-backend/test_sound_colour.py` › test_a_calibrated_recording_is_coloured_as_it_is_uncalibrated
+- テスト: `python-backend/test_sound_colour.py` › test_a_typed_range_is_the_range_and_changes_no_cell_axis_or_name
+- テスト: `python-backend/test_sound_colour.py` › test_the_extent_other_axes_share_is_still_the_lowest_and_highest_level
+- テスト: `src/test/tilePanel.test.ts` › the colour range of the pictures moves to a larger set a few times only, however many come one by one (R9)
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › while pictures come one by one, and as the tiles are scrolled, all tiles are on one colour range, drawn again a few times only
+
 - 目盛りの数はどれも、その数を絵が描く位置に書きます。熱図の行の軸でも、どの拡大でも同じです（R14「目盛りは、その数を絵が描く位置に置きます」）。
 
 - テスト: `python-backend/test_figures_heatmap.py` › test_the_brightest_drawn_cell_is_the_answers_highest_level_on_screen
@@ -362,9 +587,9 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 - カラーバーは両端の数をいつも書き、その間の切りのよい数は端の数から 1 文字の高さ以上離れたものだけを書きます。上の端の数はバーの上端から下へ、下の端の数はバーの下端から上へ書くので、低い段でもキャンバスで切れません（#601、`src/webview/figure/ticks.ts` の `colourBarTicks`）。
   - テスト: `src/test/figureTicks.test.ts` › a colour bar says both its ends, whatever its height, and no label of it touches another (#601)
-- 自動の色の範囲は、図のサービスが 1 か所で決めます（`figures/ranges.py` の `image_colour`、dB は `colour_range`）。dB の絵は、上の端を答えの一番高い値から切りのよい目盛りへ切り上げ、下の端は切り下げます（幅は丸めたあとで最大 100 dB）。符号つきの絵（ケプストラム）は 0 を中心にして、絶対値を同じく外へ広げます。ほかの値（ラフネス）は、値の幅の 5 % の余白を足して切りのよい端にします。
+- 自動の色の範囲は、図のサービスが 1 か所で決めます（`figures/ranges.py` の `image_colour`、音のレベルの絵は `sound_colour`、ほかの dB は `colour_range`）。音のレベルの絵は上の「スペクトログラムの色」です。ほかの dB の絵は、上の端を答えの一番高い値から切りのよい目盛りへ切り上げ、下の端は切り下げます（幅は丸めたあとで最大 100 dB）。符号つきの絵（ケプストラム）は 0 を中心にして、絶対値を同じく外へ広げます。ほかの値（ラフネス）は、値の幅の 5 % の余白を足して切りのよい端にします。
 - マスの色、カラーバーの帯、両端の数、範囲の入力欄は、絵が確定したこの範囲だけから描いて書きます（`src/webview/figure/imageLane.ts`）。塗る範囲と書く数が食い違うことはありません。書く関数は書くだけで、数を丸め直しません。
-- 手で入れた端（⚙ の設定、範囲の入力欄）は、入れたとおりの数で塗ります（図のサービスは指定された端を丸め直しません）。書くときは、その数に読み戻せる一番短い書き方にします（「1000000.5」）。
+- 手で入れた端（「…」の設定、範囲の入力欄）は、入れたとおりの数で塗ります（図のサービスは指定された端を丸め直しません）。書くときは、その数に読み戻せる一番短い書き方にします（「1000000.5」）。
 - 範囲の入力欄はどれも、軸を描いた端をそのまま書きます。書く関数は 1 つ（`src/webview/shell/numberText.ts` の `exactFieldText`：読み戻すとその数になる一番短い書き方）です。入力欄は数を入れる所なので、長いことを理由に丸めません。波形の振幅、スペクトログラムの周波数（箱で拡大したときも）と色、行の時間、カーソルスペクトルの周波数・dB、ペアの図、比較台、入口の図と分布図の、横の軸も縦の軸も同じです（開くのは `shell/rangePopover.ts` の `openAxisPart`、入れた数を窓にするのは `figure/fieldWindow.ts`）。
 - 書く数が長くなるのは、範囲そのものが計算のかけら（拡大の窓の割合×幅、振幅の割合×ピーク、自動の範囲）のときです。そのときは文字ではなく範囲を、作る場所で入力欄の桁にします（`src/webview/figure/fieldWindow.ts` の `fieldWindow`、`figureModel.ts` の `laneAmplitudeRange`）。自動の振幅の範囲は、入力欄が書く桁まで外へ広げます（ピーク 0.73 なら ±0.830。0.8295454… から描いて「0.8295」と書くことはしません）。拡大した窓の端は、入力欄が書く桁（窓の幅の 1/1000、最低 0.001）に丸めてから描きます。どの図も Figure（`src/webview/figure/`）が描き、範囲の欄には絵（図のサービスの返事）の端をそのまま書きます。そのため、拡大した窓に手で入れた数も、その桁までで描いて書きます。窓の幅の 1/1000 より細かい桁は丸めます。それでも、書いた数と描いた数は同じです。
 - 入力欄をそのまま適用すると、範囲は変わりません。端ごとに、入れた数が欄に書いた数と同じなら（`value === shown`、文字でなく数で比べる）、その端の設定（自動、拡大の窓、ナイキストに合わせた上の端）をそのまま残します。
@@ -382,10 +607,59 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `src/test/uiSmoke/visibility.spec.ts` › a row's Figure follows layout changes without a window resize event
 - テスト: `src/test/uiSmoke/trackCompare.spec.ts` › a trigger added from ＋ fires at half the tracks' peak, draws each event of each recording over the time from its trigger, and is followed only by what takes events
 
-録音の情報（ヘッダから読む長さ・サンプルレート・校正）が届いても、入口の表の行は動きません（#781）。フォルダを読み込む間、ポインタの下の行が別の行に変わらないようにするためです。行の高さは中身によらず一つ（`ENTRY_ROW_HEIGHT`、行のボタンもこれより低い）で、見えている行だけを描く計算も同じ数を使います。列の幅は列の定義（`col`）が決め、値の文字では変わりません。見出しは広げた表で最初から `ENTRY_HEAD_LINES` 行の高さです。列の名前はこの行数に収まる幅にし、収まらない名前は切ってヒントで全体を見せます。トラックの横で表の上にたたんだ分布も、情報が届く前から同じ高さです（選択欄は選択肢によらない幅、件数とヘッダの読み取りの進みはそれぞれ 1 行、群の帯はプールの群の数で決まる高さ）。表は行を書き直さず、まだ描いている行とそのセルをそのまま使って中身だけを替えます（`keptRows.writeKeptRows`）。値はそのセルの文字として届きます。残したボタンのヒントが変わったときは、ポインタがその上にあればフッタも新しいヒントにします（`HINT_CHANGED_EVENT`。書き直していたときは新しい要素への mouseover がこれをしていました）。▾ とその場所は ▾ の字と余白の幅だけを取ります。固定の幅にすると、字の広いフォントで「ch」が 2 行に折れます。
+**タイルは場所の幅いっぱいに並べる。** 小・中・大は、幅いっぱいの画面で 1 行におよそ何枚（7・4・2）並べるかです。1 行のタイルは、その行の幅を同じ大きさで分け合い、右に空きの帯を残しません（余りは 1 行で列の数の px より小さい。`src/webview/runtime/tilePanel.ts` の `tileLayout`）。幅の広い画面では枚数を増やし、1 枚が大きくなりすぎないようにします。狭い所では、どの大きさにも最小の幅（120・180・270 px）があり、入る枚数に減らします。絵の高さは幅の半分で、最小の高さより低くはなりません。
+- ウィンドウの端をドラッグしている間、タイルはすぐ新しい幅に並び直り、絵はその大きさに引き伸ばして見せます。新しい大きさの絵は、幅が 150 ms 止まってから 1 度だけ頼みます。1 px ごとには頼みません。止まったあとに引き伸ばしたままの絵は残りません。
+- 広げた画面のタイルの横には、分布を出しません。分布はボタンの列にある並べ方の 1 つで、窓いっぱいに見られます。範囲を囲みながらタイルを見たいときは、条件の行の「分布」で横に出せます（フォルダごとに覚えます）。
+- 縦のスクロールバーの場所はいつも空けておきます。出たり消えたりで幅が変わると、タイルの高さも変わり、行き来が止まらなくなるためです。
+- テスト: `src/test/tilePanel.test.ts` › the tiles of a line share its whole width: no empty strip at the right, at any width and size
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › the tiles fill the width of their area at any width; dragged, they are stretched and asked for again once it rests; the distribution stands beside them when asked for
+
+**並べ方の間を移る動き。** 上のボタンの列で、選ばれているボタンの板を横に引くと、録音の絵が 1 枚ずつ、前の並べ方の場所から次の並べ方の場所へ、指について動きます。板の位置は 0（推移）から 5（重ねる）までの切れ目のない数で、どの位置でも、各録音は両隣の並べ方での場所を結んだ線の上にいます（`src/webview/runtime/arrangeLayout.ts`）。途中で止めれば途中のまま止まります。離すと、行けるいちばん近い並べ方へ落ち着きます。ボタンを押す、`[` と `]`、表の Enter、重ねるの Esc も、間の並べ方を通って同じように動きます。どの録音がどこへ行ったかを目で追えるようにするためです。
+
+- **6 つの並べ方が全部入ります。** 推移では名前の日時の所の細い列、分布では値の軸の上のその値の所、表では行の小さな絵、図一覧ではタイル、並べるでは広い段、重ねるでは基準と比較の 2 枚が同じ所に重なります。並べると重ねるの横にフォルダの一覧（表かタイル）が出ているときは、それも並べ方の一部です。トラックでない録音は一覧の中の自分の行かタイルへ動き、トラックの録音は、段へ行く 1 枚と一覧へ行く 1 枚に分かれます。一覧の枠は静かな線で描きます。一覧を畳んでいるときは、トラックでない録音はその場で薄れます。日時や値のない録音のように、行き先に場所のない録音は、その場で薄れて消えます。どの録音も場所を持たない並べ方では、その並べ方が自分で言う理由の文を出します。
+- **動く絵は写しで、図ではありません**（`src/webview/runtime/arrangeTravel.ts`）。図が描き終えた絵の写しに、表に書いてあるとおりの名前と値を添えたものです。録音ごとに見えた中でいちばん細かい絵を 1 枚、320 本まで取り置きます。引き伸ばすのは動いている間だけです。動く絵から数値、軸、読み値は出しません。絵をまだ持たない録音は、名前だけの無地の札です（ふつうは R1 の「先に用意する小さな絵」があります）。並べるから重ねるへの最後は、2 枚が 1 枚の重ねた絵（R6 の「スペクトログラムを重ねる」）に溶けます。その絵の写しを使うだけで、動きのために計算はしません。まだ一度も描いていなければ、2 枚のまま着き、描けたときに替わります。
+- **なぞるだけでは何も計算しません。** 通り過ぎる並べ方は開かず、バックエンドに何も頼みません。落ち着いた並べ方だけを開きます。フォルダの画面の条件の行だけは、板が半分を越えると近いほうの並べ方のものに替わります（`conditionRow.ts` の `preview`。行の高さは変えず、下は動きません）。並べると重ねるの条件の行はその画面の中にあり、開くまで無いので、着いてから替わります。
+- **途中で白くなりません。** 写しは、着いた並べ方の図がそれぞれ描き終わるまでその場所に残り、描けたものから 0.15 秒で図に替わります。重ねるでは、線の図が描けて、重ねた絵がまだなら、2.5 秒だけ待って替わります。画面にない並べ方の場所は、画面の組み方の決まりから求めておき（`src/webview/runtime/arrangeGeometry.ts`）、開いたら本当の場所を読んで、着くまでの間に差をならします。
+- **操作を待たせません。** 写しの層は入力を受けません。動いている途中の押下、キー、ホイールは、動きをその場で終わらせ、着いた並べ方に届きます。ボタンの列の操作だけは、いまの位置から行き先を変えます。
+- 選んだ録音と役割のある録音は、いちばん上に、縁を付けて描きます。下のバーと上のボタンの列は動きません。再生中の音、スクロールの位置、絞り込みはそのままです。
+- OS が動きを減らす設定（`prefers-reduced-motion`）のときは動かしません。板は指につき、離した所の並べ方にすぐ替わります。
+- 写しを描く層は、図ではないキャンバスとして `src/test/uiSmoke/plotRegistry.ts` に載せます（R13）。着いた並べ方の図は、いつもどおり自分の大きさで描き直します。
+
+- テスト: `src/test/arrangeTravel.test.ts` › half-way between two arrangements a recording is half-way between its two places; in one it has no place in, it fades where it is
+- テスト: `src/test/arrangeTravel.test.ts` › with the folder's list docked beside them, a recording that is no track goes to its place in the list, and a track's second sheet to the track's; without the list they have no place
+- テスト: `src/test/uiSmoke/arrangeTravel.spec.ts` › beside the tracks what is no track goes to its place in the docked list, no part of the way is empty, and the two compared end as the picture of both; the row of conditions changes half-way
+- テスト: `src/test/uiSmoke/arrangeTravel.spec.ts` › with the page at rest the recordings have their pictures before they are seen as tiles, and none is a blank sheet on its way
+- テスト: `src/test/arrangeTravel.test.ts` › a stop pressed is travelled to at the motion's pace: longer the farther, the last sheet a little after the first, both exactly at their places at the ends
+- テスト: `src/test/uiSmoke/arrangeTravel.spec.ts` › the recordings go with the switch's plate through all six arrangements, stand half-way while the hand stands, ask for nothing on the way, and settle on the stop it is let go at
+- テスト: `src/test/uiSmoke/arrangeTravel.spec.ts` › from the press on a stop to its own figures there is no frame without the recordings, and they arrive on their places; a press on the way reaches the view
+- テスト: `src/test/uiSmoke/arrangeTravel.spec.ts` › Enter into Compare and Esc back travel as a press on the switch does; the tiles keep their scroll and the chosen recording through a drag
+- テスト: `src/test/uiSmoke/arrangeTravel.spec.ts` › with reduced motion asked of the system nothing travels: the plate goes with the hand, and the stop it is let go at is there at once
+
+並べ方の間をポインタで行き来する道は、上のボタンの列（`runtime/arrangeSwitch.ts`）だけです。ファイルのボタンと同じ行の右端に、推移、分布、表、図一覧、並べる、重ねるを 1 列に並べ、録音を見る 4 つと比べる 2 つの間に線を引きます。選ばれているものは、縁の付いた灰色の板に乗せます。どの並べ方でも同じ場所に出します。表を広げても、この行は隠しません（表は `--top-row-height` の下から始まります）。右端に置くのは、ファイルのボタンが増えたり消えたりしても動かないようにするためです。幅が 1200 px より狭いと絵を省き、840 px より狭いと一番上の独立した行にします。行けない並べ方は薄くし、押すと理由をボタンの下に出します。同じことをする切り替え（表とタイルの切り替え、推移のチップ、表を広げるボタン、「並べる」と「重ねる」の切り替え）は置きません。同じ行き先に 2 つの道があると、どちらが今の状態を言っているのかを見比べることになるためです。キーは前のままです（`[` と `]`、表の Enter、Esc）。ヘルプ、解析設定（⚙）、軸の範囲の窓が開いている間は、`[` と `]` は並べ方を変えません（窓が次の並べ方の上に残るためです）。トラックの横の表を広げるのは、上のボタンの「表」か「図一覧」、条件の行の空いたところのダブルクリック、表の端を幅の 60 % を越えてドラッグ、のどれかで、条件の行のヒントにそう書きます。戻すのは上のボタンの「並べる」か「重ねる」、Esc、同じダブルクリックです。UI のテストとブラウザのスクリプトは、上のボタンを押す 1 つの補助（`src/test/uiSmoke/viewSwitch.ts`）を通して並べ方を変えます。
+
+- テスト: `src/test/viewSwitch.test.ts` › the UI tests' helper goes to every arrangement by its stop on the switch at the top, the only control by pointer
+- テスト: `src/test/viewSwitch.test.ts` › no UI test or browser script presses a switch the switch replaced
+- テスト: `src/test/viewSwitch.test.ts` › no control of the webview carries a switch the switch replaced
+- テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › the switch goes between the folder's arrangements and the tracks by a press or [ and ], follows Esc and a double click on the row of conditions, and the table keeps its slots and picked row
+- テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › with no folder listed the folder's stops are dimmed and say why when pressed; the plate can be dragged to a stop
+- テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › the switch stays at the top right, 32 px high, in the file buttons' row or over it, and cuts no stop's name from a wide window down to a narrow panel, in light and dark (${language})
+- テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › over the maximized table the row at the top stays: the switch is where it was, the file buttons work, and the table starts under the row; in a narrow window the row is the switch alone
+- テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › [ and ] leave the arrangement while the analysis settings are open over it
+
+録音の情報（ヘッダから読む長さ・サンプルレート・校正）が届いても、入口の表の行は動きません（#781）。フォルダを読み込む間、ポインタの下の行が別の行に変わらないようにするためです。行の高さは中身によらず一つ（`ENTRY_ROW_HEIGHT`、行のボタンもこれより低い）で、見えている行だけを描く計算も同じ数を使います。列の幅は列の定義（`col`）が決め、値の文字では変わりません。見出しは広げた表で最初から `ENTRY_HEAD_LINES` 行の高さです。列の名前はこの行数に収まる幅にし、収まらない名前は切ってヒントで全体を見せます。トラックの横で表の上にたたんだ分布も、情報が届く前から同じ高さです（頭は 1 行で、件数、ヘッダの読み取りの進み、役割の凡例が並び、中身が空でも同じ高さです。空の行は取りません。群の帯はプールの群の数で決まる高さ）。表は行を書き直さず、まだ描いている行とそのセルをそのまま使って中身だけを替えます（`keptRows.writeKeptRows`）。値はそのセルの文字として届きます。残したボタンのヒントが変わったときは、ポインタがその上にあればフッタも新しいヒントにします（`HINT_CHANGED_EVENT`。書き直していたときは新しい要素への mouseover がこれをしていました）。▾ とその場所は ▾ の字と余白の幅だけを取ります。固定の幅にすると、字の広いフォントで「ch」が 2 行に折れます。
 
 - テスト: `src/test/uiSmoke/entry.spec.ts` › a row's ✎ under a resting pointer: the footer says its new hint, the memo, once it is written; the button is the same one (#781)
 - テスト: `src/test/keptRows.test.ts` › a file's information that arrives goes into the cells that were drawn while its header was not read: no row or cell is drawn anew (#781)
+- テスト: `src/test/uiSmoke/distribution.spec.ts` › beside the tracks the distribution's head is one line right under the row of conditions, the same height with and without a role's legend, so the table under it stays
+
+窓の幅が変わっても、「重ねる」の 2 つの図は最初の画面にそろって残ります（[design-spec.md](design-spec.md) の D02〜D04）。幅 1200 px 未満では録音の一覧を図の横に置かず、「録音 N 本」から図の上に開きます。開いても図は動きません。録音がまだ 1 本も図に出ていないときは一覧が自分で開き、サンプルのように開いた側が録音を図に出したら、自分で畳みます。手順の列はいつも 1 行で、入りきらない手順は「手順 N」の一覧から開きます。幅 840 px 未満では図の描き方の選択を「表示」に入れます。利用者が畳んだ一覧は、幅を広げても開きません。
+
+- テスト: `src/test/layoutSettings.test.ts` › the list stands beside the figures from 1200 px; narrower it is out of sight until opened, and neither width changes what the user folded (D02)
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › the two figures keep their room at every width: both in the first screen, the steps in one row, nothing past the page's side (D02–D04)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Tracks in a narrow window: a track's name and buttons stand over its figures, which take the width; the ruler's times stay over them (D02)
+- テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › narrower than 1200 px the list opens by itself where nothing is shown yet, and folds when the host shows tracks: they are not covered
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › narrower than 1200 px the recordings' list opens over the figures, and its close, a press beside it and Esc give the keyboard back to its button (D02)
+- テスト: `src/test/stepBar.test.ts` › a step's … holds what is done to it: skip and back, earlier and later (off at an end), a step after it, Remove (D04)
 
 ## R11 凡例が名指すチャンネルを描く
 
@@ -396,7 +670,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 ## R12 チップの設定は wandas の引数どおり
 
-手順の ⚙ は、＋ に出るすべての操作について、wandas が describe() で示す引数を、その型（整数・小数・真偽・文字・選択肢）と None をとるかどうかのとおりに出します。置いたばかりの手順は wandas の既定値で動き、触らずに適用しても Recipe は変わりません。どの欄のどの値も Recipe に書かれ、同じ値として読み戻されます。None をとる引数は None にできます（アプリが値を持つ理由のあるものはテストに理由と一緒に書きます）。Enter で適用するのは入力欄の上だけで、ボタンや「その他」の上ではそのボタンの動きです。選択肢のどれを選んでも結果が描かれ、dB の時系列はレベルとして描かれます。
+手順の「…」は、＋ に出るすべての操作について、wandas が describe() で示す引数を、その型（整数・小数・真偽・文字・選択肢）と None をとるかどうかのとおりに出します。置いたばかりの手順は wandas の既定値で動き、触らずに適用しても Recipe は変わりません。どの欄のどの値も Recipe に書かれ、同じ値として読み戻されます。None をとる引数は None にできます（アプリが値を持つ理由のあるものはテストに理由と一緒に書きます）。Enter で適用するのは入力欄の上だけで、ボタンや「その他」の上ではそのボタンの動きです。選択肢のどれを選んでも結果が描かれ、dB の時系列はレベルとして描かれます。
 
 - テスト: `src/test/stepParamsContract.test.ts` › the contract reaches every kind of field wandas describes
 - テスト: `src/test/stepParamsContract.test.ts` › an untouched form changes nothing: Apply writes the Recipe as it was
@@ -408,7 +682,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 ## R13 グラフは 1 つの部品で描く
 
-どのグラフも、共通の部品（Figure、`src/webview/figure/figure.ts`）で描きます。軸、層、マウス、拡大、読み値の行、空のときの表示は部品が持ち、各グラフはデータと層の種類と軸の名前を渡すだけです。Figure のキャンバスには印（`data-figure`）が付きます。UI テスト全件で、画面に出ているキャンバスが Figure のものでも、画面が自分で描く軸のキャンバス（Tracks の時間の目盛り、`data-plot-axis-canvas`）でも、図の上に重ねる印の層（`src/test/uiSmoke/plotRegistry.ts` の一覧）でもなければ、そのテストを失敗にします（`src/test/uiSmoke/canvasAudit.ts`）。SVG で描いた図も失敗にします。Figure の図には、どれにも同じ操作を加えて確かめます（`plotContract.spec.ts` の `expectFigureContract`）。マウスを乗せると読み値がすぐ上の行に出てグラフは動かない、← / → で読み値が 1 点ずつ動く（読んだ点の番号がちょうど 1 つ進み、戻る）、Ctrl+ホイールで拡大してダブルクリックで戻る、マウスを乗せて + / − でそのグラフの横軸が真ん中を中心に拡大・縮小し 0 で全体に戻る、値の軸の上の Ctrl+ホイールで横軸が真ん中を中心に拡大する（軸の上にはグラフの点がないので、どのグラフも、トラックのレーンと色の帯も同じ）、ドラッグの矩形ズーム（下の軸の種類のとおり）、縦軸と横軸のダブルクリックでその軸の範囲の入力が開く、両軸に名前がある、の 8 つです。グラフの上にないときの + / − / 0 は、その画面の共有の窓（レーンの時間、比較の窓）に効きます。拡大と戻すは、Figure が言う画面の範囲（`__figureInspect` の `part`）で確かめます。軸のキャンバスに、その描き手のほかが描いたもの（別のキャンバスから `drawImage` で写したものも）は失敗にします。ドラッグはどのグラフでも矩形ズームで、囲んだ範囲に横軸と縦軸を合わせます（トラックのレーンも同じ）。入口の分布図の縦軸は群ごとの件数の軸で、どの範囲の値を見ていても 0 からその群の一番多いビンの上まで、いつもすべての件数を表示する軸と決めています。件数が軸の外に出ないためです。分布図の矩形ズームは値の軸（横軸）に効き、件数の軸はいつも全体のままです。これは拡大を省いたのではなく軸の性質で、共通の部品が軸の種類として持ちます（`plotInteraction.ts` の `VerticalAxis`、分布図は `'all-counts'`、ほかのグラフは `'zoom'`）。レーンのループは Alt+ドラッグ、時間ずらしは Shift+ドラッグで、矩形ズームのモード切り替えはありません。入口の分布図は群ごとの行を部品で描き、値の軸を下の帯に共有します。値の範囲選びは Alt+ドラッグで、矩形ズームと同じ共通の部品（`plotInteraction.ts`）が修飾キーで振り分けます。グラフのマウスとキーの扱いは、共通の部品のほかには書きません。トラック表示（時間軸）のレーンも、ドラッグ（矩形ズーム、Alt+ドラッグのループ、Shift+ドラッグの時間ずらし）、ホイール、軸のダブルクリックを共通の部品で受け、全レーンで 1 つの時間の窓を共有します。グラフが新しい操作を要るときは、部品にどのグラフでも使えるオプションとして足します。グラフのクリック（入口の概観の行選び、分布図のビン選び、トリガーのイベント線の除外）も、動かずに離した押下として部品の `tap` で受けます。部品の外でマウス、ポインタ、ホイール、クリック、ダブルクリック、キーを受けるモジュールは、グラフでないもの（境目のドラッグ、ポップオーバー、ボタンなど）に限り、受けるイベントごとに理由と一緒に `src/test/plotGestures.test.ts` の一覧に置きます。部品の下の低レベルのリスナー（`trackPointerEvents.ts`）を付けるのは `plotInteraction.ts` だけです。ペアの図のように 1 本の周波数軸に縦に積んだ段は、段の上の 1 行を読み値の行として共有します。トラック表示の行も 1 本の時間軸に積んだ図で、上のツールバーの行を共有します。Tracks の行の上の時間の目盛り（`#ruler-canvas`）は、行の Figure と同じ目盛りの決まりで別のキャンバスに描き（`src/webview/runtime/timeRuler.ts` の `paintTimeRuler`）、ダブルクリックで時間の範囲の入力が開きます。
+どのグラフも、共通の部品（Figure、`src/webview/figure/figure.ts`）で描きます。軸、層、マウス、拡大、読み値の行、空のときの表示は部品が持ち、各グラフはデータと層の種類と軸の名前を渡すだけです。Figure のキャンバスには印（`data-figure`）が付きます。UI テスト全件で、画面に出ているキャンバスが Figure のものでも、画面が自分で描く軸のキャンバス（Tracks の時間の目盛り、`data-plot-axis-canvas`）でも、図の上に重ねる印の層（`src/test/uiSmoke/plotRegistry.ts` の一覧）でもなければ、そのテストを失敗にします（`src/test/uiSmoke/canvasAudit.ts`）。SVG で描いた図も失敗にします。Figure の図には、どれにも同じ操作を加えて確かめます（`plotContract.spec.ts` の `expectFigureContract`）。マウスを乗せると読み値がすぐ上の行に出てグラフは動かない、← / → で読み値が 1 点ずつ動く（読んだ点の番号がちょうど 1 つ進み、戻る）、Ctrl+ホイールで拡大してダブルクリックで戻る、マウスを乗せて + / − でそのグラフの横軸が真ん中を中心に拡大・縮小し 0 で全体に戻る、値の軸の上の Ctrl+ホイールで横軸が真ん中を中心に拡大する（軸の上にはグラフの点がないので、どのグラフも、トラックのレーンと色の帯も同じ）、ドラッグの矩形ズーム（下の軸の種類のとおり。Tracks の行では Alt+ドラッグ）、縦軸と横軸のダブルクリックでその軸の範囲の入力が開く、両軸に名前がある、の 8 つです。グラフの上にないときの + / − / 0 は、その画面の共有の窓（レーンの時間、比較の窓）に効きます。拡大と戻すは、Figure が言う画面の範囲（`__figureInspect` の `part`）で確かめます。軸のキャンバスに、その描き手のほかが描いたもの（別のキャンバスから `drawImage` で写したものも）は失敗にします。矩形ズームは、囲んだ範囲に横軸と縦軸を合わせます。どのグラフでも普通のドラッグです。ただし Tracks の行（波形とスペクトログラム）だけは、普通のドラッグが聞く範囲の枠を置き（R1、R17）、矩形ズームは Alt+ドラッグです。普通のドラッグと Alt+ドラッグの意味が入れ替わるだけで、どちらも共通の部品が受けます（`figure.ts` の `FigureOptions.picksRange`）。Alt を使えない人のために、操作バーの「囲んで拡大」を押すと、次の普通のドラッグ 1 回が矩形ズームになります（その間は Alt+ドラッグが枠）。拡大するか、Esc か、もう一度押すと終わります（ドラッグの途中の Esc は、そのドラッグも取りやめて何も拡大しません。図の部品は押している途中の Esc で、どのドラッグも放します。1 回の Esc で閉じるのは 1 つなので、その Esc は図のものになり、画面の Esc（最大化を戻す、選んだ範囲を外す）には渡しません。「囲んで拡大」で始めたドラッグだけは画面にも渡し、モードも終えます）（`comparisonRuntime.ts` の `setZoomDragging`、図は `picksRange` を押すたびに聞き、拡大したら `dragZoomed` で知らせます）。押している間はポインタが拡大の形になり、操作バーの下とフッターにやり方を出します。Tracks の行の拡大は、ほかに Ctrl+ホイール、+ / −、操作バーの － ＋ があります。入口の分布図の縦軸は群ごとの件数の軸で、どの範囲の値を見ていても 0 からその群の一番多いビンの上まで、いつもすべての件数を表示する軸と決めています。件数が軸の外に出ないためです。分布図の矩形ズームは値の軸（横軸）に効き、件数の軸はいつも全体のままです。これは拡大を省いたのではなく軸の性質で、共通の部品が軸の種類として持ちます（`plotInteraction.ts` の `VerticalAxis`、分布図は `'all-counts'`、ほかのグラフは `'zoom'`）。レーンのループ（枠）は普通のドラッグ、時間ずらしは Shift+ドラッグです（Shift は Alt なしのとき、枠より先に効きます）。入口の分布図は群ごとの行を部品で描き、値の軸を下の帯に共有します。値の範囲選びは Alt+ドラッグで（分布図は Tracks の行ではないので、入れ替えません）、矩形ズームと同じ共通の部品（`plotInteraction.ts`）が修飾キーで振り分けます。グラフのマウスとキーの扱いは、共通の部品のほかには書きません。トラック表示（時間軸）のレーンも、ドラッグ（枠、Alt+ドラッグの矩形ズーム、Shift+ドラッグの時間ずらし）、ホイール、軸のダブルクリックを共通の部品で受け、全レーンで 1 つの時間の窓を共有します。グラフが新しい操作を要るときは、部品にどのグラフでも使えるオプションとして足します。グラフのクリック（入口の概観の行選び、分布図のビン選び、トリガーのイベント線の除外）も、動かずに離した押下として部品の `tap` で受けます。部品の外でマウス、ポインタ、ホイール、クリック、ダブルクリック、キーを受けるモジュールは、グラフでないもの（境目のドラッグ、ポップオーバー、ボタンなど）に限り、受けるイベントごとに理由と一緒に `src/test/plotGestures.test.ts` の一覧に置きます。部品の下の低レベルのリスナー（`trackPointerEvents.ts`）を付けるのは `plotInteraction.ts` だけです。ペアの図のように 1 本の周波数軸に縦に積んだ段は、段の上の 1 行を読み値の行として共有します。トラック表示の行も 1 本の時間軸に積んだ図で、上のツールバーの行を共有します。Tracks の行の上の時間の目盛り（`#ruler-canvas`）は、行の Figure と同じ目盛りの決まりで別のキャンバスに描き（`src/webview/runtime/timeRuler.ts` の `paintTimeRuler`）、ダブルクリックで時間の範囲の入力が開きます。
 
 押下の調停はページに 1 つ（`src/webview/figure/pressArbiter.ts`）で、2 度押しは 1 度目のクリックを取り消し、ズームを戻すだけです。どの図がどの宣言で描かれるかは `docs/figure-list.md` にあります。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a double click on the overlay resets its zoom only: its first press acts on nothing, and the zoom is undone (R13)
@@ -419,8 +693,8 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › every plot the comparison shows answers the same gestures: readout above it, ← / → step it, Ctrl+wheel zoom, double-click reset, axis range, both axes named (R13)
 - **色の帯（熱図とスペクトログラムのカラーバー）は値の軸です。** 色の帯は Figure が描きます（`src/webview/figure/imageLane.ts` の `paintColourBar`、帯の場所は `colourBarBox`）。帯の上では、ほかの値の軸と同じく、Ctrl+ホイールは横軸を真ん中を中心に拡大し（マウスの位置ではなく）、押してドラッグしても矩形ズームは始まらず、読み値はマスを読みません。+ / − / 0 はそのグラフの横軸に効きます。ダブルクリックは、色の範囲を入力できる図（Tracks の行のスペクトログラム）では、その範囲の入力を、帯が書いている端の数のとおりに開きます。色がデータに従う図（比較の熱図）では拡大を戻し、範囲の入力は開きません。比較の熱図に色の範囲の入力は足しません。
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › every plot the comparison shows answers the same gestures: readout above it, ← / → step it, Ctrl+wheel zoom, double-click reset, axis range, both axes named (R13)
-- **クリックはすぐに動きます。ダブルクリックは拡大を戻すだけです。** 動かずに離した押下はクリックで、離したときにすぐ動きます（その押下のときの絵で決めます）。ダブルクリックかどうかはブラウザが OS の設定の間隔で決め（2 回目の押下の `detail` が 2、そのあと `dblclick`）、部品は自分で時間を測りません（待つタイマーはありません）。ダブルクリックの 2 回目の押下はクリックではなく、1 回目のクリックがしたことを取り消します（あいだにほかの押下がなかったとき）。そのうえでダブルクリックが拡大を戻します（軸の上では範囲の入力を開きます）。1 回目のクリックで画面が動いて（ビンを選ぶと表が絞られる）2 回目の押下がグラフの外に落ちても、それはそのグラフのダブルクリックです（`trackPointerEvents.ts` が文書で 2 回目の押下を聞き、`plotInteraction.ts` の `secondPress` が取り消して、そのグラフの拡大を戻します）。だから、ダブルクリックは、どれほどゆっくりでも OS の間隔の中なら、選んだもの（概観の行、分布図のビンと点の行、レーンの時刻カーソルとループ、外したイベントの線）を押す前のままにし、拡大を戻すだけです。OS の間隔より遅い 2 回目の押下は、2 回目のクリックです。クリックをする側（`plotInteraction.ts` の `tap`）は、したことを取り消す関数を返します（表の選択と並びとスクロール：`entryRuntime.ts` の `tableNow`、時刻カーソルとループ：`src/webview/screens/trackRowsScreen.ts` の `deps.seek`・`deps.loop` が返す取り消し、イベントの線：`stepBar.ts` の `edit` が返す取り消し。↶ の履歴にも残しません）。データを待っているクリックは、2 回目の押下が来ればまだ何もしていないので、何もせずに終わります。新しいクリックの操作を足すときも、取り消しを一緒に返します。ブラウザでは、`src/test/uiSmoke/readoutTransitions.spec.ts` の表の行（レーン、分布図の点、トリガーのイベントの線のダブルクリック）が、本物のダブルクリックで選択が残らないことを確かめます。理由：前は、クリックがダブルクリックを待って決まった 300 ms あとに動きました。それより遅いダブルクリック（OS にとってはダブルクリック）では先にクリックが動き、ダブルクリックでは残らない選択が残りました。どのクリックも遅れて感じました。
-- **クリックは、読み値が読んでいる点に効きます。** クリックで何かを選ぶ・外す・戻す・移るグラフは、どれも、押したときにその場所で読み値が読んでいる点（同じ読み方、同じ点、同じもの：録音のキー、行、イベント、サンプルの時刻）に効きます。クリックが自分で当たり判定をすることはありません（自分の半径も、自分の許しもありません）。読み値が何も読まない所（「値なし」、点がない）では、クリックは何もしません。ただし、Tracks の行のクリックは、点への操作ではなく時刻へのシークです。読み値が点を読んでいるときはその点の時刻へ、何も読まないときはマウスの時刻へシークします。読みがまだ届いていないときは、ほかのグラフと同じく届いてから決めます（`src/webview/figure/pendingClick.ts` の `waitingClick`）。押してから離すまでのあいだ（ドラッグの閾値の中で動いても）、読み値は押した所のままです。だから、クリックが効くのは押したときの読み値です。
+- **クリックはすぐに動きます。ダブルクリックは拡大を戻すだけです。** 動かずに離した押下はクリックで、離したときにすぐ動きます（その押下のときの絵で決めます）。ダブルクリックかどうかはブラウザが OS の設定の間隔で決め（2 回目の押下の `detail` が 2、そのあと `dblclick`）、部品は自分で時間を測りません（待つタイマーはありません）。ダブルクリックの 2 回目の押下はクリックではなく、1 回目のクリックがしたことを取り消します（あいだにほかの押下がなかったとき）。そのうえでダブルクリックが拡大を戻します（軸の上では範囲の入力を開きます）。1 回目のクリックで画面が動いて（ビンを選ぶと表が絞られる）2 回目の押下がグラフの外に落ちても、それはそのグラフのダブルクリックです（`trackPointerEvents.ts` が文書で 2 回目の押下を聞き、`plotInteraction.ts` の `secondPress` が取り消して、そのグラフの拡大を戻します）。だから、ダブルクリックは、どれほどゆっくりでも OS の間隔の中なら、選んだもの（概観の行、分布図のビンと点の行、レーンの時刻カーソルとループ、外したイベントの線）を押す前のままにし、拡大を戻すだけです。OS の間隔より遅い 2 回目の押下は、2 回目のクリックです。クリックをする側（`plotInteraction.ts` の `tap`）は、したことを取り消す関数を返します（表の選択と並びとスクロール：`entryRuntime.ts` の `tableNow`、時刻カーソルとループ、クリックが鳴らしはじめた音：`src/webview/screens/trackRowsScreen.ts` の `deps.seek`・`deps.loop` が返す取り消し（音は `comparisonRuntime.ts` の `rowTouched`）、イベントの線：`stepBar.ts` の `edit` が返す取り消し。↶ の履歴にも残しません）。データを待っているクリックは、2 回目の押下が来ればまだ何もしていないので、何もせずに終わります。新しいクリックの操作を足すときも、取り消しを一緒に返します。ブラウザでは、`src/test/uiSmoke/readoutTransitions.spec.ts` の表の行（レーン、分布図の点、トリガーのイベントの線のダブルクリック）が、本物のダブルクリックで選択が残らないことを確かめます。理由：前は、クリックがダブルクリックを待って決まった 300 ms あとに動きました。それより遅いダブルクリック（OS にとってはダブルクリック）では先にクリックが動き、ダブルクリックでは残らない選択が残りました。どのクリックも遅れて感じました。
+- **クリックは、読み値が読んでいる点に効きます。** クリックで何かを選ぶ・外す・戻す・移るグラフは、どれも、押したときにその場所で読み値が読んでいる点（同じ読み方、同じ点、同じもの：録音のキー、行、イベント、サンプルの時刻）に効きます。クリックが自分で当たり判定をすることはありません（自分の半径も、自分の許しもありません）。読み値が何も読まない所（「値なし」、点がない）では、クリックは何もしません。ただし、Tracks の行のクリックは、点への操作ではなく時刻へのシークです。読み値が点を読んでいるときはその点の時刻へ、何も読まないときはマウスの時刻へシークします。「触れると鳴る」がオンなら、その時刻から鳴らします（R1。枠の中のクリックは枠を鳴らし、時刻は動かしません）。読みがまだ届いていないときは、ほかのグラフと同じく届いてから決めます（`src/webview/figure/pendingClick.ts` の `waitingClick`）。押してから離すまでのあいだ（ドラッグの閾値の中で動いても）、読み値は押した所のままです。だから、クリックが効くのは押したときの読み値です。
 - テスト: `src/test/plotInteraction.test.ts` › a press is read where it is pressed and holds that read until it is let go: a move within the drag threshold reads nothing new, so a click acts on what the readout read at the press (R7, R13)
 - テスト: `src/test/figureBinsLane.test.ts` › where no point is read, a click tells the screen the bin the service said is under the pointer; with none said, nothing
 - **ドラッグの間、窓はドラッグのものです。** 矩形ズーム、Alt+ドラッグ、Shift+ドラッグの間は（どの面のドラッグでも）、ホイール（Ctrl+ホイール、Shift+ホイール、横のスワイプ）も + / − / 0 も ← / → も、どのグラフの窓も読み値も変えません。描いている矩形を、描きはじめた窓の上に置くためです。離せば、どれもまた効きます。決まりを置く場所は 1 か所です（`plotInteraction.ts` の `dragUnderWay`。ホイールはすべて `wheelAt` を通ります）。新しいホイールやキーの操作を足すときも、ここを通します。
@@ -437,7 +711,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `src/test/plotInteraction.test.ts` › during a drag on one surface the keys over another plot step and zoom nothing; let go there, it reads where it was let go without a move (R7)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › a trigger's events plot and the lanes under it answer the same gestures as every plot (R13)
 - テスト: `src/test/uiSmoke/figureDistributionKind.spec.ts` › a table column's distribution is the Figure's, in the distribution's box: its groups, counts, reads and picks are the figure service's
-- テスト: `src/test/uiSmoke/allButtons.spec.ts` › a drag on a row's spectrogram zooms into its time and frequencies; a double-click shows the whole again (R13)
+- テスト: `src/test/uiSmoke/allButtons.spec.ts` › an Alt+drag on a row's spectrogram zooms into its time and frequencies; a double-click shows the whole again (R13)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › the track view's waveform and spectrogram lanes answer the same gestures as every plot: readout in the toolbar above them (R13)
 - テスト: `src/test/plotGestures.test.ts` › no webview module listens for pointer or key events of a plot outside the shared plot gestures, except those listed with why (R7, R13)
 - テスト: `src/test/plotGestures.test.ts` › every plot's gestures are built on plotInteraction.ts: the shared listeners are called from nowhere else, the plots' ← / → context added nowhere else (R7, R13)
@@ -467,7 +741,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 比較台が手順の絵を頼むときのキーは、Recipe、手順、そして送る領域の秒をそのまま持ちます（`compareBasics.regionKey`、`trackStageModel.stageSpec`）。秒が少しでも違う 2 つの領域は別の頼みで、同じ答えを使い回しません。領域の表示用の名前（Webview の `regionLabel`、小数 2 桁）は読むためだけのもので、同一性には使いません。以前は小数 3 桁の名前で条件を決めていたので、48 kHz で 14 サンプル離れた 0.5001 s と 0.5004 s の始まりが同じ条件になっていました（#768）。
 
-- バックエンドは、スキャンの結果に、頼まれた領域の秒をそのまま返します（`ScanInput.region`）。手順の値を持つキー（`StageView.data`）は、読んだファイルの版、Recipe、領域、チャンネル、校正、手順から作るので、領域が違えば別の値です（`scan_service.py`）。
+- バックエンドは、スキャンの結果に、頼まれた領域の秒をそのまま返します（`ScanInput.region`）。手順の値を持つキー（`StageView.data`）は、読んだファイルの版、Recipe、領域、チャンネル、校正、手順、そしてオフセットのある録音ではその位置から作るので、領域が違えば別の値です（`scan_service.py`）。
 - バックエンドが解析条件の ID（`conditionId`）を作っていたのは、入口の決まった解析（Leq など）の結果を見分けるためでした。その解析をなくしたので、ID もありません。ファイルが変わったかは、スキャンが返すファイルの版（`ScanInput.id`）で見分けます（`stageSource.stageBasis`）。
 - テスト: `src/test/trackStageModel.test.ts` › every scan's key holds its region exactly as it is sent: a region imported from a selection and one typed to 0.01 s never share a cache
 - テスト: `python-backend/test_scan_service.py` › test_scan_repeats_exactly_and_names_the_region_asked_for
@@ -498,14 +772,37 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `python-backend/test_figures_signal.py` › test_the_confirmed_range_is_the_signals_whole_length_and_the_largest_magnitude_of_every_sample
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a row zoomed or scrolled onto its quiet half keeps the waveform's range up: the whole recording's (R16)
 
-## R17 Alt+ドラッグのループは、ドラッグの間から見せる
+## R17 行のドラッグのループは、ドラッグの間から見せる
 
-トラックの行で Alt+ドラッグすると、動かしはじめた時点からループ区間の枠が出て、ポインタに合わせて伸び縮みします。矩形ズームの青い枠は出しません。離したところでループ区間が決まります。ループの端を押してドラッグしたときは、その端だけが動き、もう一方の端は動きません。押した場所の近くで離した（何も選ばなかった）とき、離した知らせが届かなかったとき、ドラッグ中にその行が画面から外れて図がなくなったときは、押す前のループに戻します。
+トラックの行でドラッグすると（R13: 行では普通のドラッグ。「囲んで拡大」を押している間は Alt+ドラッグ）、動かしはじめた時点からループ区間の枠が出て、ポインタに合わせて伸び縮みします。矩形ズームの青い枠は出しません。離したところでループ区間が決まります。ループの端を押してドラッグしたときは、その端だけが動き、もう一方の端は動きません（下の「枠はつかめます」）。押した場所の近くで離した（何も選ばなかった）とき、離した知らせが届かなかったとき、ドラッグ中にその行が画面から外れて図がなくなったときは、押す前のループに戻します。
 
 - 離すまで矩形ズームの枠に見えると、ループを作っているのか拡大しているのか分からず、区間も離すまで分かりません。前の実装も、ドラッグの間からループ区間を描いていました（`comparisonRuntime.ts` の `moveLaneDrag`）。
 - スペクトログラムの上では、四角の高さが ▶ で聞く帯になるので、ドラッグの間も四角を描きます。矩形ズームの青い枠とは違う、白い破線と薄い網かけ（選んだ帯をスペクトルに描くのと同じ見え方）にして、拡大と取り違えないようにします。
-- 図の部品（`src/webview/figure/figure.ts`）は、画面が `ranging` を聞いているときだけ、ドラッグの間の区間を知らせて矩形を描きません。聞いていない図（入口の分布図の値の範囲選び）は、今までどおり離したときの `range` だけです。どのループにするかは画面（`src/webview/screens/trackRowsScreen.ts`）が、押したときのループから毎回決めます（`loopDrag.ts` の `loopAfterDrag`）。
-- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Alt+drag on a row shows the loop while it is dragged, never a zoom box; dragging an end moves that end; let go where pressed puts the loop back (R17)
+- 図の部品（`src/webview/figure/figure.ts`）は、画面が `ranging` を聞いているときだけ、ドラッグの間の区間を知らせて矩形を描きません。聞いていない図（入口の分布図の値の範囲選び）は、今までどおり離したときの `range` だけです。どのループにするかは画面（`src/webview/screens/trackRowsScreen.ts`）が、押した所から毎回決めます（`loopDrag.ts` の `loopAfterDrag`）。
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a drag on a row shows the loop while it is dragged, never a zoom box; dragging an end moves that end; let go where pressed puts the loop back (R17)
+- **枠はつかめます。** 置いたあとの枠（ループと聞く帯、R1）は、行の上でつかんで直せます。枠の中を押してドラッグすると、枠ごと動きます。時間と帯が一緒に動き、画面の上の大きさは変わりません（対数の周波数軸では帯の上下の比を保ちます）。ドラッグを始めてから Shift を押すと、押している間は大きく動かした向き（横か縦）だけに動きます（先に Shift を押して始めたドラッグは、枠の上でもトラックの時間ずらしです）。左右の辺はループの端、上下の辺は帯の端で、角は 2 つの辺です。動かしていない辺の値は、画面が持っている値のまま変えません。辺は両側 5 px（幅 10 px）でつかめ（`FRAME_GRIP_PX`。小さい枠では内側を狭くして、中もつかめるようにします）、9 px より狭くも低くもなりません（`FRAME_MIN_PX`）。ポインタは、押すとつかむ場所の形になります（中は移動、辺は ↔ ↕、角は斜め）。帯のないループは端だけがつかめます（中のドラッグは新しい枠）。ループのない帯は上下の線だけです。波形の段ではループの端だけです。Alt+ドラッグ（矩形ズーム）は枠の上でも拡大です。
+  - どこをつかんだかと、ドラッグで枠がどうなるかは、共通の部品が決めます（`figure.ts` の `FigureOptions.frame`、`frameGripAt`、`framed`、合図は `framing`）。画面は枠を行の秒と Hz で渡し、返ってきた枠をループと帯に直します（`trackRowsScreen.ts` の `framing`、時間の端からはみ出さない決まりは `loopDrag.ts` の `loopAfterGrip`。枠ごと動かしたときは長さを保ちます）。帯は周波数軸の全体の中に収めます（枠ごと動かしたときは高さを保ちます）。サンプリング周波数の高い録音で置いた帯が、低い録音の軸の上へはみ出しているときは、押し戻さず、動かした分だけ動かします。
+  - ループはドラッグの間から動きます。帯は離したときに 1 回だけ決めます。帯を通した音は wandas が作るので（R1）、動かすたびに頼むと往復が続くからです。帯を通した音が鳴っている間に枠を置いたり動かしたりしても、離すまでは元の区間のまま鳴り続け（`playbackController.ts` の `holdsLoop`）、離したところで新しい枠の音を 1 回だけ頼んで鳴らし直します。動かしている間に別の録音を鳴らしたとき、止めたときは、離しても元の録音に戻しません。待っている間、その行の ▶ と枠の取っ手は「…」です。ドラッグの間、帯が動く枠は四角で描き、時間の幅と帯の上下端を書きます（左右の辺だけのときは描きません。ループが自分で見えているからです）。Esc、離した知らせが届かないとき、図がなくなったときは、押す前に戻します。
+  - スペクトログラムの上では、ループと帯が重なる所（枠）を線で囲みます（`canvasOverlays.ts` の `paintFrameOutline`、色は R5 の絵の上の線）。ドラッグの間は部品の四角が代わりです。
+  - 枠のそばに、枠の操作を置きます（`src/webview/runtime/frameControls.ts`）。✥（枠を動かす取っ手。ドラッグすると、枠の中をつかんだときと同じに枠ごと動き、押して離すとフォーカスが載ってキーで動かせます）、「⇔ 枠へ寄る」（時間をループに、スペクトログラムの周波数を帯に合わせて拡大。L キー、操作バーの「…」も同じ）、「音ぜんぶ」（帯を外す。ループは残る）、「時間ぜんぶ」（ループを外す。帯は残る）です。帯がなければ「音ぜんぶ」は出ず、ループがなければ「時間ぜんぶ」は出ません。置く場所は、枠の右上のすぐ上、入らなければ下、右、左の順で、枠の中に置くのはどこにも入らないときだけです（`frameControlsPlace`。辺と中をつかめるように）。枠を最後に置いたか動かした行に出し、その行が画面にないときは最初の行に出します。ドラッグの間は隠します。
+  - キーでも同じことができます。✥ にフォーカスを置いて（Tab で届きます）、← → ↑ ↓ で枠ごと、Shift を足すと右端と上端だけ、Ctrl か Alt を足すと左端と下端だけが動きます。1 回で、見えている時間の 2 %、見えている周波数軸の 2 % です（`loopDrag.ts` の `frameAfterKey`、`FRAME_KEY_STEP`）。鳴っている音は、キーを放して 0.2 秒たったところで 1 回だけ新しい枠の音を頼みます（`comparisonRuntime.ts` の `frameKeysRun`）。Delete は枠を外します。枠がなくなったら、フォーカスは行の図に移ります。修飾キーが 2 通りあるのは、Alt+← を戻るに使う OS と、Ctrl+← をデスクトップの切り替えに使う OS があるからです。キーは取っ手のボタンのもので、グラフのキーではありません（`plotGestures.test.ts` の一覧）。ヘルプの「Arrows (frame handle)」の行に書きます。
+- テスト: `src/test/figureImageLane.test.ts` › a drag pressed inside the screen's frame moves it whole: told at every move and at the release, its size on screen kept, its stretch up held inside the axis (R17)
+- テスト: `src/test/figureImageLane.test.ts` › a frame reaching over the lane's axis (a band placed on a recording of a higher rate) moves by what it is dragged, and is not pushed back inside (R17)
+- テスト: `src/test/figureImageLane.test.ts` › a drag pressed on an edge of the frame moves that edge alone, a corner its two; an edge is grabbed within 5 px on either side, and never dragged past the other (R17)
+- テスト: `src/test/figureImageLane.test.ts` › a frame with a stretch across only (a loop) is grabbed by its ends, not inside; one up only (a band) by its top and foot; an Alt+drag on the frame is still the box zoom; Esc and a lost release tell null (R17)
+- テスト: `src/test/figureImageLane.test.ts` › a drag from the screen's handle beside the frame moves it whole, as one from its inside does; a press let go there does nothing on the plot (R17)
+- テスト: `src/test/figureImageLane.test.ts` › the pointer over the frame shows what a press there grabs, and where the frame is drawn is told to the screen (R17)
+- テスト: `src/test/loopDrag.test.ts` › an end of the frame dragged moves that end and keeps the other; past the other it stops short of it, and at the whole time's end (screens/loopDrag.ts)
+- テスト: `src/test/loopDrag.test.ts` › the frame moved whole keeps its length: pushed past an end of the whole time it stops there, as long as it was
+- テスト: `src/test/loopDrag.test.ts` › the arrow keys on the frame's handle move it whole a step of what is on screen; with far or near they move one edge alone (R17)
+- テスト: `src/test/loopDrag.test.ts` › the keys keep the frame inside the time and the frequencies there are, at its size when moved whole; a part the frame lacks is not made
+- テスト: `src/test/frameControls.test.ts` › the frame's controls go over its top, right-aligned to it; with no room there under its foot, then beside it, and inside it only as the last resort (R17)
+- テスト: `src/test/frameControls.test.ts` › the frame's controls stay inside the lane whatever the frame, also one scrolled out of view
+- テスト: `src/test/playbackController.test.ts` › while the loop is dragged (holdsLoop) a band clip plays on over the stretch it was made for, and the new stretch is asked for once, at the release
+- テスト: `src/test/playbackController.test.ts` › a sound that arrives while the frame is being moved plays over the stretch it was made for; the new stretch is asked for once, at the release
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a recording of a lower rate and a shorter length under another: its frame moves by what it is dragged though it reaches over its axis (R17), and past its end a click plays nothing (R1)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frame moved by a run of arrow keys asks for its sound once, when the keys rest; Space stops what sounds whichever row has the focus, and another row played during a drag of the frame keeps playing; the focus stays with the row when the frame goes (R17)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frame on a row is grabbed: a drag inside moves its loop and band together, an edge alone; the controls beside it zoom to it and take its band or its loop away; its handle moves it by a drag and with the arrow keys (R17)
 - テスト: `src/test/figureComponent.test.ts` › an Alt+drag where the screen listens to ranging is told at every move with no box, and ends in a range, or in null when it picks nothing, its release is lost or its Figure goes (R17)
 
 ## R18 周波数軸は 1 つの設定で、どの図も同じ目盛り

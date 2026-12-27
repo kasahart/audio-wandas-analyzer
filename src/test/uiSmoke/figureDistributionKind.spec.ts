@@ -4,6 +4,7 @@ import { expect, settled, test, type Page } from './canvasAudit';
 import { backendRequired, entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { readTimingText, startReadTiming } from './readTiming';
 import { bridgeComparison, RealBackend } from './realBackend';
+import { getStrings } from '../../shared/i18n/strings';
 
 /**
  * The entry screen's distribution of a table column (a bins lane of the Figure per group, counted and
@@ -153,6 +154,17 @@ test('a table column\'s distribution is the Figure\'s, in the distribution\'s bo
     const lit = await drawn(page, now => now.lanes.some(each => each.bins!.nPicked !== undefined));
     expect(lit.lanes.reduce((sum, each) => sum + (each.bins!.nPicked ?? 0), 0), 'the figure lights the rows the table keeps').toBe(above);
 
+    // A range typed with its low end only (temp_c ≥ x): the distribution stays, lit from there up.
+    await page.locator('[data-testid="fchip"] [data-action="entry-fchip-clear"]').click();
+    await expect.poll(async () => (await snapshot(page)).dist?.range).toBeNull();
+    await drawn(page, now => now.lanes[0].bins!.bars.every(item => item.picked === undefined));
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:temp_c');
+    await page.locator('[data-entry-flow]').fill(String((old.low + old.high) / 2));
+    await page.locator('[data-action="entry-fok"]').click();
+    const half = await drawn(page, now => now.lanes.some(each => (each.bins!.nPicked ?? 0) > 0));
+    testInfo_note(half.lanes.reduce((sum, each) => sum + (each.bins!.nPicked ?? 0), 0), new Set((await snapshot(page)).visibleKeys.map(key => key.split('#')[0])).size);
+
     // The range off; a row's tick goes to its row.
     await page.locator('[data-testid="fchip"] [data-action="entry-fchip-clear"]').click();
     await expect.poll(async () => (await snapshot(page)).dist?.range).toBeNull();
@@ -188,6 +200,74 @@ test('a table column\'s distribution is the Figure\'s, in the distribution\'s bo
     expect(ungrouped.lanes[0].bins!.blank).toBe(first.lanes.reduce((sum, each) => sum + each.bins!.blank, 0) + 1);
     expect(ungrouped.lanes[0].tag).toBe('All · 98 recordings');
 
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
+test('the switch\'s Distribution shows the distribution alone over the window, larger, with the same counts; a range dragged there narrows the table, which is there again with it', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the entry100 fixture: ${backendError}`);
+    test.setTimeout(180_000);
+    const STR = getStrings('en');
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEntry(page, scanned!, { language: 'en', recipe });
+    const stop = await bridgeComparison(page, backend!, recipe);
+    const switcher = page.locator('#arrange-switch');
+    const toDistribution = page.locator('#arrange-switch [data-stop="distribution"]');
+    // No CSV yet: nothing to draw a distribution of, and the stop says so in the words its own place does.
+    await expect(toDistribution).toHaveAttribute('aria-disabled', 'true');
+    await toDistribution.click({ force: true });
+    await expect(page.locator('#arrange-switch [data-arrange-note]')).toHaveText(STR.dsDistNoCsv);
+    await expect(switcher).toHaveAttribute('data-stop', 'table');
+
+    await pickCsv(page, 'motor.csv', entry100Metadata());
+    await page.locator('[data-action="entry-value"]').selectOption('csv:temp_c');
+    await page.locator('[data-action="entry-group"]').selectOption('csv:line');
+    const beside = await drawn(page, now => now.lanes.length === 3);
+    const besideBox = (await page.locator(PREVIEW).boundingBox())!;
+    await expect(toDistribution).not.toHaveAttribute('aria-disabled', 'true');
+    const rows = (await snapshot(page)).visible;
+
+    await toDistribution.click();
+    await expect(switcher).toHaveAttribute('data-stop', 'distribution');
+    await expect(page.locator('[data-entry-table]')).toBeHidden();
+    await expect(page.locator(HOST)).toBeVisible();
+    const RULE = 'Rule: on its own the distribution takes the window\'s width and its groups higher lanes, the table out of the way. Fix: entryRuntime.ts setDistributionOnly and comparisonDocument.ts .is-dist-only';
+    await expect.poll(async () => (await page.locator(PREVIEW).boundingBox())!.width, { timeout: 30_000, message: RULE }).toBeGreaterThan(besideBox.width * 2);
+    const alone = await drawn(page, now => now.lanes.length === 3 && now.lanes[0].frame.width > beside.lanes[0].frame.width * 2);
+    expect(alone.lanes[0].frame.height, RULE).toBeGreaterThan(beside.lanes[0].frame.height * 1.3);
+    const aloneBox = (await page.locator(PREVIEW).boundingBox())!;
+    expect(aloneBox.x + aloneBox.width, 'inside the window').toBeLessThanOrEqual(1400);
+    expect(aloneBox.y + aloneBox.height, 'above the bar of controls').toBeLessThanOrEqual((await page.locator('#bottom-controls').boundingBox())!.y);
+    // The same rows counted: only the picture's size is another.
+    expect(alone.lanes.map(lane => lane.bins!.n)).toEqual(beside.lanes.map(lane => lane.bins!.n));
+    expect((await snapshot(page)).dist!.groups.map(group => group.n)).toEqual([55, 22, 21]);
+
+    // A range dragged on it (Alt) narrows the recordings, as beside the table; the chip says it over the distribution.
+    const area = alone.lanes[0].frame;
+    await page.keyboard.down('Alt');
+    await page.mouse.move(aloneBox.x + area.left + area.width * 0.6, aloneBox.y + area.top + area.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(aloneBox.x + area.left + area.width * 0.9, aloneBox.y + area.top + area.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect.poll(async () => (await snapshot(page)).dist?.range ?? null, { timeout: 15_000 }).not.toBeNull();
+    await expect(page.locator('[data-testid="fchip"]')).toBeVisible();
+    const narrowed = await snapshot(page);
+    expect(narrowed.visible).toBeLessThan(rows);
+
+    // ] goes on to the table: there again, narrowed the same, the distribution beside it at its old width.
+    await page.keyboard.press(']');
+    await expect(switcher).toHaveAttribute('data-stop', 'table');
+    await expect(page.locator('[data-entry-table]')).toBeVisible();
+    expect((await snapshot(page)).visible).toBe(narrowed.visible);
+    expect((await snapshot(page)).dist!.range).toEqual(narrowed.dist!.range);
+    await expect.poll(async () => Math.round((await page.locator(PREVIEW).boundingBox())!.width), { timeout: 30_000 }).toBe(Math.round(besideBox.width));
+    // From Distribution to the tracks: beside them the distribution is the strip over the table, as always.
+    await toDistribution.click();
+    await expect(switcher).toHaveAttribute('data-stop', 'distribution');
+    await page.locator('#arrange-switch [data-stop="tracks"]').click();
+    await expect(switcher).toHaveAttribute('data-stop', 'tracks');
+    await expect(page.locator('#entry-screen')).not.toHaveClass(/is-dist-only|is-max/);
+    await expect(page.locator('[data-entry-table]')).toBeVisible();
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 

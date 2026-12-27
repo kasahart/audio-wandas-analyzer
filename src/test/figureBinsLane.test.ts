@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FigureDrawPayload, FigureDrawResult, FigureReadPayload, FigureReadResult, FigureSpec } from '../shared/protocol/generated/backendProtocolSchema';
-import type { FigurePick, FigureRange } from '../webview/figure/index';
+import type { FigureOptions, FigurePick, FigureRange } from '../webview/figure/index';
 import { figurePage, type FigurePage } from './helpers/figureStandIn';
 
 const SIZE = { size: { width: 56 + 600 + 14, height: 16 + 200 + 22 + 200 + 30 } };
@@ -50,8 +50,8 @@ function picture(draw: FigureDrawPayload, id: string, picked?: number[]): Figure
     };
 }
 const NAMES: Record<string, string> = { r2: 'two.wav', r3: 'three.wav' };
-function shown(page: FigurePage, selection: readonly [number, number] | null = null, picked?: number[]) {
-    const figure = page.figure(undefined, { ...SIZE, columnName: () => 'temp [°C]', lineStyle: line => ({ colour: line.role === 'compare1' ? '#d4b20f' : '#3b82f6', width: 1.25 }), lineLabel: line => (line.key !== undefined ? NAMES[line.key] ?? line.key : line.id) });
+function shown(page: FigurePage, selection: readonly [number, number] | null = null, picked?: number[], options: Partial<FigureOptions> = {}) {
+    const figure = page.figure(undefined, { ...SIZE, ...options, columnName: () => 'temp [°C]', lineStyle: line => ({ colour: line.role === 'compare1' ? '#d4b20f' : '#3b82f6', width: 1.25 }), lineLabel: line => (line.key !== undefined ? NAMES[line.key] ?? line.key : line.id) });
     figure.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: SIZE.size.width, height: SIZE.size.height, right: SIZE.size.width, bottom: SIZE.size.height, x: 0, y: 0, toJSON: () => ({}) });
     figure.show(SPEC, null, selection);
     const [draw] = page.draws();
@@ -266,4 +266,44 @@ test('an Alt+drag across a distribution picks a range of the column\'s values an
     assert.equal(figure.inspect().boxLabel, null, 'no span written');
     page.mouse(page.document, 'mouseup', xPx(70), yPx('A', 1), { altKey: true });
     assert.equal(ranges.length, 1, 'the range is still picked');
+});
+
+test('rows the screen shows as pictures: no bar, dot, tick or count axis is painted; under a picture its row is read by its name, beside them only a role\'s line is a point, and an empty place picks its bin', () => {
+    const page = figurePage();
+    // r2's picture stands from 40 to 0 px over the lane's foot, 60 wide about its value.
+    const at = (lane: string, x: number, y: number): string | null => (lane === 'A' && Math.abs(x - xPx(10)) <= 30 && y >= yPx('A', 0) - 40 && y <= yPx('A', 0) ? 'r2' : null);
+    const { figure } = shown(page, null, undefined, { rowPictures: () => ({ at }) });
+    const [a] = figure.inspect().lanes;
+    assert.equal(a.pictured, true);
+    assert.deepEqual([a.yTicks, a.axisNames.y], [[], ''], 'Rule: a picture stands where it fits, not at a count: no count axis (docs/display-rules.md R4). Fix: src/webview/figure/figure.ts inspect');
+    assert.deepEqual(a.bins?.ticks.map(tick => tick.key), ['r1', 'r2', 'r4', 'r3', 'r5', 'r6'], 'where the rows are is said for the screen to lay the pictures at');
+    const { ranges, picks } = signals(figure);
+    const reads: unknown[] = [];
+    figure.on('read', line => { reads.push(line); });
+    // Anywhere on the picture, its own row is asked for, by its name.
+    page.mouse(figure.canvas, 'mousemove', xPx(10) + 25, yPx('A', 0) - 35, { buttons: 0 });
+    const [read] = page.reads(), payload = read.message.payload as FigureReadPayload;
+    assert.equal(payload.pointer, undefined);
+    assert.deepEqual([payload.name?.lane, payload.name?.line, payload.name?.key, payload.name?.x], ['A', 'A:rows', 'r2', 10], 'Rule: a picture is its row, wherever on it the pointer is (R7). Fix: figure.ts readAt');
+    read.answer(reply(payload, { line: 'A:rows', point: { index: 1, x: 10, value: 0, key: 'r2' } }));
+    assert.equal(figure.inspect().readout, 'A / two.wav / 10.0');
+    assert.deepEqual(reads.at(-1), { lane: 'A', line: 'A:rows', near: false, row: 'r2' });
+    page.mouse(figure.canvas, 'mousedown', xPx(10) + 25, yPx('A', 0) - 35);
+    page.mouse(page.document, 'mouseup', xPx(10) + 25, yPx('A', 0) - 35);
+    assert.deepEqual([picks.map(item => item.point.key), ranges], [['r2'], []]);
+    // Beside the pictures the service still answers the bar there; it is not on the picture, so nothing is read, and a click picks the bin.
+    hover(page, figure, 'A', 62, 2, { line: 'A:bars', point: { index: 2, x: 62.5, value: 3, xStep: 25 } });
+    assert.equal(figure.inspect().readout, '', 'Rule: what is not drawn is not read (R7). Fix: figure.ts besidePictures');
+    // The same for a read answered once the pointer has gone on and asked again.
+    page.mouse(figure.canvas, 'mousemove', xPx(85), yPx('A', 0.5), { buttons: 0 });
+    page.mouse(figure.canvas, 'mousemove', xPx(86), yPx('A', 0.5), { buttons: 0 });
+    const [before] = page.reads();
+    before.answer(reply(before.message.payload as FigureReadPayload, { line: 'A:bars', point: { index: 3, x: 87.5, value: 1, xStep: 25 } }));
+    assert.equal(figure.inspect().readout, '', 'Rule: what is not drawn is not read, by an earlier read either (R7). Fix: figure.ts readAt, besidePictures');
+    for (const last of page.reads()) last.answer(reply(last.message.payload as FigureReadPayload, { status: 'no-point' }));
+    hover(page, figure, 'A', 62, 2, { line: 'A:bars', point: { index: 2, x: 62.5, value: 3, xStep: 25 } });
+    click(page, figure, 'A', 62, 2);
+    assert.deepEqual(ranges, [{ lane: 'A', x: [50, 75] }]);
+    hover(page, figure, 'A', 60, 3.9, { line: 'A:compare1', role: 'compare1', point: { index: 1, x: 60, value: 4, key: 'r3' } });
+    assert.equal(figure.inspect().readout, 'three.wav / 60.0', 'a role\'s line is drawn over the pictures, and read');
 });

@@ -15,7 +15,17 @@ from figures.answers import Answer, ImageAnswer, LevelIdentity, SignalAnswer, Va
 from figures.headline import Headline
 from figures.members import Excluded, Members, MemberSet
 from figures.ranges import ConfirmedRange, ImageRange
-from figures.thinning import Drawn, dot_places, drawn_band, drawn_bars, drawn_image, drawn_line
+from figures.thinning import (
+    FADE_FULL_DB,
+    FADE_GONE_DB,
+    Drawn,
+    DrawnImage,
+    dot_places,
+    drawn_band,
+    drawn_bars,
+    drawn_image,
+    drawn_line,
+)
 
 
 @dataclass(frozen=True)
@@ -51,6 +61,19 @@ class LanePlan:
     named: Answer | None = None
     #: Stretches across shaded under the guide lines: the band the recordings are listened to through.
     spans: tuple[tuple[float, float], ...] = ()
+    #: In place of an image lane of two spectrograms laid over one another that is not drawn so: why (計算ア's
+    #: reason; ``waiting`` while an answer of it is on its way).
+    stack: str | None = None
+
+
+@dataclass(frozen=True)
+class Fade:
+    """The Δ an image lane's heights are faded by: its answer (layer 1's: compare − the base's median, every point
+    over frequency) and whether its points' cells meet at their geometric mean (1/N-octave bands)."""
+
+    xs: Values
+    values: Values
+    log_cells: bool
 
 
 @dataclass(frozen=True)
@@ -67,6 +90,10 @@ class ImagePlan:
     whole: ImageRange
     #: Its guide lines across (the ▶ band's edges, up its frequency axis), only those inside the range it shows.
     guides: tuple[Guide, ...] = ()
+    #: Two spectrograms laid over one another: the image drawn under this one (the base's, ranged with it), and the
+    #: Δ their heights are faded by. Both or neither.
+    under: ImagePlan | None = None
+    fade: Fade | None = None
 
 
 @dataclass(frozen=True)
@@ -236,6 +263,7 @@ def headline_json(lane: str, headline: Headline) -> dict[str, Any]:
         "x": headline.x,
         **({"xStep": headline.x_step} if headline.x_step is not None else {}),
         "value": headline.value,
+        **({"band": {"low": headline.band[0], "high": headline.band[1]}} if headline.band is not None else {}),
     }
 
 
@@ -274,12 +302,10 @@ def drawn_across(x_range: tuple[float, float], width: float, ahead: float) -> tu
     return (low - more, high + more), width * (1.0 + 2.0 * max(0.0, ahead))
 
 
-def _image_lane(lane: ImagePlan, calibration: str, width: float, height: float, ahead: float = 0.0) -> dict[str, Any]:
-    """An image lane of the picture: its axes, its confirmed ranges (across, up, colour) and the cells to draw with
-    their edges (配置)."""
+def _image_cells(lane: ImagePlan, width: float, height: float, ahead: float) -> DrawnImage:
     answer = lane.answer
     across, drawn_width = drawn_across(lane.range.x, width, ahead)
-    column_edges, row_edges, cells = drawn_image(
+    return drawn_image(
         answer.xs,
         answer.ys,
         answer.values,
@@ -292,21 +318,47 @@ def _image_lane(lane: ImagePlan, calibration: str, width: float, height: float, 
         pooling=answer.pooling,
         cell_px=answer.cell_px,
         x_edges=answer.x_edges,
-    ).wire_points()
+    )
+
+
+def _image_json(lane: ImagePlan, drawn: DrawnImage) -> dict[str, Any]:
+    column_edges, row_edges, cells = drawn.wire_points()
+    return {
+        "line": lane.line,
+        **({"role": lane.role} if lane.role is not None else {}),
+        "key": lane.key,
+        "columnEdges": column_edges,
+        "rowEdges": row_edges,
+        "cells": cells,
+    }
+
+
+def _image_lane(lane: ImagePlan, calibration: str, width: float, height: float, ahead: float = 0.0) -> dict[str, Any]:
+    """An image lane of the picture: its axes, its confirmed ranges (across, up, colour) and the cells to draw with
+    their edges (配置). Of two spectrograms laid over one another (``stack``): the one under too, and how strongly
+    each of this image's drawn rows is drawn (配置: the fading, with the two levels of Δ it goes between)."""
+    drawn = _image_cells(lane, width, height, ahead)
+    stack: dict[str, Any] = {}
+    if lane.under is not None and lane.fade is not None:
+        stack = {
+            "stack": {
+                "status": "drawn",
+                "gone": FADE_GONE_DB,
+                "full": FADE_FULL_DB,
+                "rows": drawn.wire_fade(
+                    lane.fade.xs, lane.fade.values, log_cells=lane.fade.log_cells, log_rows=lane.answer.y_log
+                ),
+                "under": _image_json(lane.under, _image_cells(lane.under, width, height, ahead)),
+            }
+        }
     return {
         "id": lane.id,
         "kind": "image",
         "axis": image_axis_json(lane, calibration),
         "lines": [],
         "guides": [guide_json(guide) for guide in lane.guides],
-        "image": {
-            "line": lane.line,
-            **({"role": lane.role} if lane.role is not None else {}),
-            "key": lane.key,
-            "columnEdges": column_edges,
-            "rowEdges": row_edges,
-            "cells": cells,
-        },
+        "image": _image_json(lane, drawn),
+        **stack,
         "range": {
             "x": _ends_json(lane.range.x),
             "y": _ends_json(lane.range.y),
@@ -497,6 +549,7 @@ def assemble(
             "lines": lines,
             "guides": [guide_json(guide) for guide in lane.guides],
             **({"spans": [{"start": start, "end": end} for start, end in lane.spans]} if lane.spans else {}),
+            **({"stack": {"status": lane.stack}} if lane.stack is not None else {}),
         }
         if lane.range is not None:
             out["range"] = {

@@ -13,10 +13,10 @@
  *
  * It holds no answer, counts nothing of one and draws nothing.
  */
-import { grabsLoopEnd, loopAfterDrag } from './loopDrag';
+import { loopAfterDrag, loopAfterGrip } from './loopDrag';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
-import type { FigureInspection, FigurePlacedLane, FigureTypedAxis, FigureView, FigureWords } from '../figure/index';
+import type { FigureFrame, FigureInspection, FigurePlacedLane, FigureTypedAxis, FigureView, FigureWords } from '../figure/index';
 import { createTrackRows, type TrackRowSaid, type TrackRowsFailures, type TrackRowsLinkedTrack, type TrackRowsMessage, type TrackRowsReply, type TrackRowsRequest, type TrackRowsTrack } from './trackRows';
 
 type Ends = readonly [number | null, number | null];
@@ -63,10 +63,10 @@ export interface TrackRowsScreenDeps {
     linked: () => readonly TrackRowsLinkedTrack[] | null;
     /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
     listen?: () => { low: number; high: number } | null;
-    /** A plain drag on a row picks as an Alt+drag does while this says so (「範囲を選んで聴く」 armed). */
+    /** A plain drag on a row picks its loop (and band) and an Alt+drag zooms while this says so; no: the other way round (Zoom armed). */
     picksRange?: () => boolean;
-    /** A drag on a row picked a loop (and maybe a band): 「範囲を選んで聴く」 ends. */
-    picked?: () => void;
+    /** A plain drag zoomed into its box while `picksRange` said no: the screen's Zoom ends. */
+    dragZoomed?: () => void;
     /** The screen's state, changed by a gesture on a row. `null`: back to the automatic range. */
     setTime: (range: SharedTime) => void;
     setAmplitude: (row: ScreenRow, channel: number, ends: Ends | null) => void;
@@ -75,13 +75,18 @@ export interface TrackRowsScreenDeps {
     setColour: (row: ScreenRow, channel: number, ends: Ends | null) => void;
     resetZoom: () => void;
     /** The cursor put at a time, the loop set to a stretch: each returns how to take it back. */
-    seek: (norm: number) => () => void;
+    seek: (norm: number, row: ScreenRow) => () => void;
     loop: (start: number, end: number) => () => void;
     /** A spectrogram boxed: ▶ plays through the frequencies it took (Hz, low to high); returns how to take it back. */
     band?: (hz: readonly [number, number]) => () => void;
-    /** The loop there is now (null: none) and the part of the whole time on screen: a drag begun on an end of the loop moves that end. */
+    /** The loop there is now (null: none): with the band (`listen`) the frame a drag begun on it moves. */
     loopNow: () => { start: number; end: number } | null;
-    viewSpan: () => number;
+    /**
+     * A drag that places or moves the frame began on this recording's row (true) or ended (false: placed, moved, or
+     * abandoned). While it goes the loop follows the pointer, and whatever plays is the screen's to hold; the band is
+     * set once, at the release.
+     */
+    adjusting?: (on: boolean, row: ScreenRow | null) => void;
     offset: (row: ScreenRow) => number;
     setOffset: (row: ScreenRow, seconds: number, done: boolean) => void;
     /** The time a row reads (null: none), for the screen's time display. */
@@ -110,6 +115,10 @@ export interface TrackRowsScreen {
     /** Whether a row shown waits for its answers or its picture (an export of the rows waits for them). */
     busy(): boolean;
     inspect(trackId: string, channel: number): FigureInspection | null;
+    /** Where the frame is on a row's lane as drawn (CSS px in the row's box; null: an axis it has no stretch on), for the controls beside it. */
+    frameBox(trackId: string, channel: number, lane: string): { left: number | null; right: number | null; top: number | null; bottom: number | null } | null;
+    /** A press on the handle beside the frame of a row's lane: a drag from there moves the frame as one inside it does. */
+    grabFrame(trackId: string, channel: number, lane: string, event: MouseEvent): boolean;
     /** What a recording's rows are drawn from now, for tests. */
     held(trackId: string): { whole: TrackRowsReply | null } | null;
 }
@@ -134,9 +143,19 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
     const placed = new Map<string, readonly FigurePlacedLane[]>();
     /** A recording's offset when its Shift+drag began. */
     const shifting = new Map<string, number>();
-    /** An Alt+drag under way: the loop there at its press, and how to put that loop back. */
+    /** A drag that places or moves the frame under way: how to put the loop at its press back. */
     const noPutBack = (): void => undefined;
-    let looping: { atPress: { start: number; end: number } | null; putBack: () => void } | null = null;
+    let looping: { putBack: () => void; /** How long the loop was as the drag began. */ length?: number } | null = null;
+    const began = (row: ScreenRow): NonNullable<typeof looping> => { deps.adjusting?.(true, row); const now = deps.loopNow(); return { putBack: noPutBack, ...(now ? { length: now.end - now.start } : {}) }; };
+    const ended = (row: ScreenRow | null): void => { if (looping) { looping = null; deps.adjusting?.(false, row); } };
+    /** The frame on a row's lane, in the recording's own seconds and Hz: the loop, and on the spectrogram the band. */
+    const frameOf = (track: TrackRowsTrack, lane: string): FigureFrame | null => {
+        const row = rowOf(track);
+        const loop = deps.loopNow(), band = lane === TRACK_SPECTROGRAM_LANE ? deps.listen?.() ?? null : null;
+        if (!row || (!loop && !band)) return null;
+        const seconds = (norm: number): number => ((norm - row.start) / row.length) * row.durationSeconds;
+        return { x: loop ? [seconds(loop.start), seconds(loop.end)] : null, y: band ? [band.low, band.high] : null };
+    };
     let width: number | null = null;
     const key = (track: string, channel: number): string => `${track}\u0000${channel}`;
     const rowOf = (track: TrackRowsTrack): ScreenRow | null => rows.find(row => row.id === track.id) ?? null;
@@ -173,7 +192,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         host: (track, channel) => deps.host(track.index, channel),
         readout: deps.readout, heights: deps.heights, analysisId: deps.analysisId, settingsSignature: deps.settingsSignature,
         requestId: track => deps.requestId(track),
-        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.listen } : {}), ...(deps.picksRange ? { picksRange: deps.picksRange } : {}),
+        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.listen } : {}), ...(deps.picksRange ? { picksRange: deps.picksRange } : {}), ...(deps.dragZoomed ? { dragZoomed: deps.dragZoomed } : {}),
         zoomWindow: (track, whole, width) => (rowOf(track)?.changed ? null : deps.zoomWindow(track, whole, width)),
         serves: deps.serves,
         ranges: (track, channel) => {
@@ -194,36 +213,48 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             words.style.height = lane ? `${lane === TRACK_WAVE_LANE ? heights.wave : heights.spec}px` : '';
         },
         viewed,
-        placed: (track, seconds) => { const row = rowOf(track); return row ? deps.seek(normOf(row, seconds)) : undefined; },
-        // An Alt+drag shows its loop while it is dragged (R11): each move makes the loop from the one there at the press
-        // (a new loop, or that loop with the end pressed moved); the release makes it once more; a drag that picks
-        // nothing puts the loop at the press back.
+        placed: (track, seconds) => { const row = rowOf(track); return row ? deps.seek(normOf(row, seconds), row) : undefined; },
+        frame: frameOf,
+        // A drag on a row shows its loop while it is dragged (R17): each move makes the loop anew from the press; the
+        // release makes it once more; a drag that picks nothing puts the loop at the press back.
         ranging: (track, drag) => {
             const row = rowOf(track);
-            if (!drag || !row) { looping?.putBack(); looping = null; return; }
-            if (!looping) looping = { atPress: deps.loopNow(), putBack: noPutBack };
-            const next = loopAfterDrag(looping.atPress, normOf(row, drag.from), normOf(row, drag.to), deps.viewSpan());
+            if (!drag || !row) { looping?.putBack(); ended(row); return; }
+            if (!looping) looping = began(row);
+            const next = loopAfterDrag(normOf(row, drag.from), normOf(row, drag.to));
             const putBack = next ? deps.loop(next.start, next.end) : undefined;
             // The first loop shown keeps how to put back the one at the press.
             if (putBack && looping.putBack === noPutBack) looping.putBack = putBack;
-            // An end of the loop grabbed: the drag moves it, and boxes no band on the spectrogram.
-            return !grabsLoopEnd(looping.atPress, normOf(row, drag.from), deps.viewSpan());
         },
         ranged: (track, from, to, band) => {
             const row = rowOf(track);
-            const atPress = looping ? looping.atPress : deps.loopNow();
             const putBack = looping?.putBack;
-            looping = null;
-            if (!row) return undefined;
-            const next = loopAfterDrag(atPress, normOf(row, from), normOf(row, to), deps.viewSpan());
-            if (!next) { putBack?.(); return undefined; }
+            if (!row) { ended(null); return undefined; }
+            const next = loopAfterDrag(normOf(row, from), normOf(row, to));
+            if (!next) { putBack?.(); ended(row); return undefined; }
             const undo = deps.loop(next.start, next.end);
             const loopBack = putBack && putBack !== noPutBack ? putBack : undo;
-            // A box on the spectrogram: its height is the band ▶ plays through (nothing plays on the release). A drag
-            // that moved an end of the loop picks no band.
-            const bandBack = band && deps.band && !grabsLoopEnd(atPress, normOf(row, from), deps.viewSpan()) ? deps.band(band) : undefined;
-            deps.picked?.();
+            // A box on the spectrogram: its height is the band ▶ plays through.
+            const bandBack = band && deps.band ? deps.band(band) : undefined;
+            ended(row);
             return bandBack ? () => { bandBack(); loopBack(); } : loopBack;
+        },
+        // A drag begun on the frame moves it, or the edges grabbed (the Figure says which). The loop follows as it
+        // goes; the band is set at the release, so its sound is asked for once.
+        framing: (track, drag) => {
+            const row = rowOf(track);
+            if (!drag || !row) { looping?.putBack(); ended(row); return; }
+            if (!looping) looping = began(row);
+            if (drag.x) {
+                const next = loopAfterGrip({ start: normOf(row, drag.x[0]), end: normOf(row, drag.x[1]) }, drag.part, looping.length);
+                const putBack = deps.loop(next.start, next.end);
+                if (looping.putBack === noPutBack) looping.putBack = putBack;
+            }
+            if (!drag.done) return;
+            const across = drag.part.left || drag.part.right, up = drag.part.top || drag.part.bottom;
+            const band = deps.listen?.();
+            if (drag.y && deps.band && (up || !across) && !(band && band.low === drag.y[0] && band.high === drag.y[1])) deps.band(drag.y);
+            ended(row);
         },
         shifted: (track, by, done) => {
             const row = rowOf(track);
@@ -265,6 +296,8 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         plotWidth: () => width,
         busy: () => controller.busy(),
         inspect: (trackId, channel) => controller.inspect(trackId, channel),
+        frameBox: (trackId, channel, lane) => controller.frameBox(trackId, channel, lane),
+        grabFrame: (trackId, channel, lane, event) => controller.grabFrame(trackId, channel, lane, event),
         held: trackId => controller.held(trackId),
     };
 }

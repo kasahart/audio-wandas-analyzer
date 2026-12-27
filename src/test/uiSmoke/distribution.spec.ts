@@ -3,6 +3,7 @@ import { expect, test, type Page } from './canvasAudit';
 import { ROLE_COLORS } from '../../shared/gui/roleColors';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { showView } from './viewSwitch';
 
 /**
  * The entry screen's distribution (the mock's tasks I1–I4, I9–I15, I17 on the entry100 fixture): the value
@@ -75,4 +76,38 @@ test('a CSV value counts recordings once; slot 1 keeps its line when another val
     // The lanes scroll in the box (their axis is at the foot of them: the readout says a value wherever the box is scrolled to).
     const scroll = await page.locator('[data-entry-dist-figure]').evaluate(element => [element.scrollHeight, element.clientHeight]);
     expect(scroll[0]).toBeGreaterThan(scroll[1]);
+});
+
+test('beside the tracks the distribution\'s head is one line right under the row of conditions, the same height with and without a role\'s legend, so the table under it stays', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEntry(page, scanned!, { language: 'ja' });
+    await pickCsv(page, 'motor.csv', entry100Metadata());
+    await page.locator('[data-action="entry-value"]').selectOption('csv:temp_c');
+    await page.locator('[data-action="entry-group"]').selectOption('csv:line');
+    await page.locator('[data-entry-table]').focus();
+    await page.keyboard.press('1');
+    await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
+    await showView(page, 'tracks');
+    await expect(page.locator('#entry-screen')).toHaveClass(/is-dist-strip/);
+    await expect(page.locator(DIST_FIGURE)).toBeVisible();
+    const RULE = 'Rule: folded beside the tracks, the distribution\'s head is one line (count, progress, legend) of one height, with no empty lines kept above the picture. Fix: comparisonDocument.ts .is-dist-strip .entry-dist-head';
+    const laid = (): Promise<{ head: number; gap: number; table: number; legend: string }> => page.evaluate(() => {
+        const box = (selector: string): DOMRect => document.querySelector(`#entry-screen ${selector}`)!.getBoundingClientRect();
+        return {
+            head: box('.entry-dist-head').height, gap: box('[data-entry-dist-figure]').top - box('[data-entry-conds]').bottom,
+            table: box('.entry-table-wrap').top, legend: document.querySelector('#entry-screen [data-entry-dist-legend]')!.textContent ?? '',
+        };
+    });
+    const withRole = await laid();
+    expect(withRole.legend, 'the role\'s legend is in the head').not.toBe('');
+    expect(withRole.head, RULE).toBeLessThanOrEqual(24);
+    expect(withRole.gap, RULE).toBeLessThanOrEqual(56);
+    // The role taken away: the legend is empty, the head and the table are where they were.
+    await page.locator('#entry-screen [data-entry-table]').focus();
+    await page.keyboard.press('1');
+    await expect.poll(async () => (await snapshot(page)).slots[1] ?? null).toBeNull();
+    const without = await laid();
+    expect(without.head, RULE).toBe(withRole.head);
+    expect(without.table, 'Rule: the table under the folded distribution does not move when its head\'s words change (#781). Fix: the head\'s fixed height').toBe(withRole.table);
 });

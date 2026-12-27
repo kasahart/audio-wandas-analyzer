@@ -20,7 +20,7 @@
  */
 import { answersLetGo } from '../answers/figureKeys';
 import type { FigureAnswers } from '../answers/figureRequests';
-import { createFigure, type Figure, type FigureInspection, type FigurePlacedLane, type FigureSpec, type FigureTypedAxis, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureFrame, type FigureFramePart, type FigureInspection, type FigurePlacedLane, type FigureSpec, type FigureTypedAxis, type FigureView, type FigureWords } from '../figure/index';
 
 export interface TrackRowFigureDeps {
     document: Document;
@@ -61,10 +61,15 @@ export interface TrackRowFigureDeps {
      * `band`: the spectrogram boxed, the stretch of frequency (Hz, low to high) the box took too.
      */
     ranged?(from: number, to: number, band?: [number, number]): (() => void) | void;
-    /** A plain drag picks as an Alt+drag does while this says so (「範囲を選んで聴く」 armed: FigureOptions.picksRange). */
+    /** A plain drag picks (`ranged`) and an Alt+drag zooms while this says so; no: the other way round (FigureOptions.picksRange). */
     picksRange?(): boolean;
-    /** Alt+drag under way: the stretch from the press (`from`) to the pointer (`to`), s; null when it ends picking nothing. */
+    /** A plain drag zoomed into its box while `picksRange` said no (FigureOptions.dragZoomed). */
+    dragZoomed?(): void;
+    /** A picking drag under way: the stretch from the press (`from`) to the pointer (`to`), s; null when it ends picking nothing. */
     ranging?(drag: { from: number; to: number } | null): boolean | void;
+    /** The frame the screen shows on a lane, and a drag begun on it: the frame as the drag makes it (FigureOptions.frame, FigureSignals.framing). */
+    frame?(lane: string): FigureFrame | null;
+    framing?(drag: { part: FigureFramePart; x: [number, number] | null; y: [number, number] | null; done: boolean } | null): void;
     /** Shift+drag: how far (s) from the press; null when abandoned. */
     shifted?(by: number | null, done: boolean): void;
     /** The time the pointer or the keys read here, or none: for the other rows to mark. */
@@ -95,6 +100,10 @@ export interface TrackRowFigureScreen {
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;
+    /** Where the screen's frame is on a lane as drawn (Figure.frameBox); null when hidden or it has none. */
+    frameBox(lane: string): ReturnType<Figure['frameBox']>;
+    /** A press on the screen's handle beside the frame, whose drag moves the frame (Figure.grabFrame). */
+    grabFrame(lane: string, event: MouseEvent): boolean;
 }
 
 /** As the rows' waveform has always been drawn: a thinner line leaves a short peak (a click, a burst) fainter than the signal around it. */
@@ -129,12 +138,13 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
     const make = (): Figure => {
         const made = createFigure({
             document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
-            margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0 }, acrossAxis: deps.timeAxis === true, imagePalette: 'viridis', pressFocuses: true, leaveForgets: true,
-            laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepWhileWaiting: true, ahead: ROW_AHEAD, lineUnder: true,
+            margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0 }, acrossAxis: deps.timeAxis === true, pressFocuses: true, leaveForgets: true,
+            laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepWhileWaiting: true, waitingWords: true, ahead: ROW_AHEAD, lineUnder: true,
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),
             ...(deps.under ? { imageUnder: () => deps.under?.() } : {}),
-            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true } : {}),
+            ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true, dragZoomed: () => deps.dragZoomed?.() } : {}),
+            ...(deps.frame ? { frame: (lane: string) => deps.frame?.(lane) ?? null } : {}),
             ...(deps.grid ? { acrossGrid: () => deps.grid?.() ?? [] } : {}),
             lineLabel: () => deps.name(),
             lineStyle: () => ({ colour: deps.colour(), width: LINE_WIDTH }),
@@ -146,6 +156,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
         if (deps.placed) made.on('place', at => deps.placed?.(at.x));
         if (deps.ranged) made.on('range', range => (range.from === range.x[1] ? deps.ranged?.(range.x[1], range.x[0], range.y) : deps.ranged?.(range.x[0], range.x[1], range.y)));
         if (deps.ranging) made.on('ranging', drag => deps.ranging?.(drag ? { from: drag.from, to: drag.to } : null));
+        if (deps.framing) made.on('framing', drag => deps.framing?.(drag ? { part: drag.part, x: drag.x, y: drag.y, done: drag.done } : null));
         if (deps.shifted) made.on('shift', drag => deps.shifted?.(drag.by, drag.done));
         made.on('picture', members => {
             const gone = answersLetGo(members?.shown.excluded ?? [], spec?.keys ?? []);
@@ -200,5 +211,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
             return true;
         },
         inspect: () => figure?.inspect() ?? null,
+        frameBox: lane => figure?.frameBox(lane) ?? null,
+        grabFrame: (lane, event) => figure?.grabFrame(lane, event) ?? false,
     };
 }

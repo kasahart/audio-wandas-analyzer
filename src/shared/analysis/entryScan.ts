@@ -47,7 +47,7 @@ export type EntryProbePublication =
     | { type: 'entry-probe-done'; requestId: string };
 
 /** Webview → host: keep this condition table for the next session (null forgets it). */
-/** Seconds into each file; the comparison scans its files over a region of its own. */
+/** Seconds of the timeline the tracks share (each file's own where no track has a time offset); the comparison scans its files over a region of its own. */
 export interface EntryRegion {
     start: number;
     end: number;
@@ -67,17 +67,22 @@ export interface CompareScanMessage {
     stage: string;
     /** The recording a cross-channel step (`step`) pairs each scanned one with (the base slot's), and its own Recipe. */
     reference?: ScanReference;
+    /** Where these files stand on the tracks' timeline (their track's time offset, s): the region and the step's times are then of it. */
+    offsetSeconds?: number;
 }
 
 export interface ScanReference {
     filePath: string;
     step: string;
     recipe: RecipeDocument;
+    /** Its own place on the tracks' timeline. */
+    offsetSeconds?: number;
 }
 
-/** Webview → host: the comparison's report, written as one folder of these files. */
+/** Webview → host: the comparison's report, written as one folder of these files; answered by a `save-file-result`. */
 export interface SaveReportFolderMessage {
     type: 'save-report-folder';
+    requestId: string;
     folder: string;
     files: Array<{ name: string; base64?: string; text?: string }>;
 }
@@ -130,7 +135,7 @@ export const compareScanAsker = (requestId: string): string => requestId.replace
 export interface EntryScanPorts {
     /** Whether the file has a calibration now (its levels are in a physical unit); absent where the host has no calibration: every file is uncalibrated there. */
     calibrated?(filePath: string): boolean;
-    scan(filePath: string, stage: string, region?: EntryRegion, recipe?: RecipeDocument, reference?: ScanReference): Promise<ScanResult>;
+    scan(filePath: string, stage: string, region?: EntryRegion, recipe?: RecipeDocument, reference?: ScanReference, offsetSeconds?: number): Promise<ScanResult>;
     /**
      * One request of the figure service (figure-draw / read / export / release / count), handed to the backend as it is,
      * under the webview's request id (by which a superseded draw is cancelled: cancelFigure).
@@ -227,7 +232,7 @@ export async function runCompareScan(
         if (!isCurrent()) return;
         let result: ScanResult;
         try {
-            result = await ports.scan(filePath, message.stage, message.region, message.recipe, message.reference);
+            result = await ports.scan(filePath, message.stage, message.region, message.recipe, message.reference, message.offsetSeconds);
         } catch (error) {
             result = { ok: false, reason: reason(error) };
         }
@@ -257,7 +262,8 @@ export async function runFigureRequest(
     await publish(reply);
 }
 
+/** (Before 0 too: a recording with a time offset may start there. A scan of a file's own seconds refuses it.) */
 export function isEntryRegion(value: unknown): value is EntryRegion {
     return isRecord(value) && typeof value['start'] === 'number' && typeof value['end'] === 'number'
-        && Number.isFinite(value['start']) && Number.isFinite(value['end']) && value['start'] >= 0 && value['end'] > value['start'];
+        && Number.isFinite(value['start']) && Number.isFinite(value['end']) && value['end'] > value['start'];
 }

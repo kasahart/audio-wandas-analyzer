@@ -24,7 +24,7 @@ test('results pane places the supplied toolbar, tracks and audio markup', () => 
 
 test('results pane escapes the empty message and sizes the ruler spacer to the axis', () => {
     const html = resultsPaneHtml(parts, strings);
-    assert.ok(html.includes('<div id="empty-state"><p>No &lt;tracks&gt;</p></div>'));
+    assert.ok(html.includes('<div id="empty-state"><p>No &lt;tracks&gt;</p>'));
     assert.ok(html.includes('id="ruler-axis-spacer" style="width:64px;flex:none"'));
 });
 

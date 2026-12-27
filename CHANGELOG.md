@@ -2,22 +2,114 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
-## Unreleased
+## 0.3.0
 
-- Tracks: while a reference channel is chosen, **Export** writes the transfer function and coherence as PNG (the three plots, with the lines named and the averaging conditions) or CSV (every frequency). Neither was in any export (#1086).
-- Tracks: the line over the transfer function says the step between its frequency points ("Δf 7.8 Hz"), since coherence reads low at a resonance sharper than it; pointing at it says that a larger FFT size makes it finer. The values and the default settings are as before (#1086).
-- Compare: **Export** offers the figure on screen as PNG, and the folder's item says what it holds: **Export folder (figure, values, recipe)** (#1086).
-- Tracks: when a track has played to its end, the cursor goes back to where playback started, as a stop does, so its spectrum is there; it stayed at the very end, where there is nothing left to analyze (#1085).
-- Compare first opens on the last step of the chain (the average spectrum, unless the steps were changed) instead of the input, so the difference between the recordings is on screen at once. Later openings keep the step shown last, as before (#1085).
-- Table: **Exclude** stands at the right end of the file's cell, away from its name, and what was just taken out can be brought back with **Undo** over the foot of the table (for 10 s; **Excluded n** still lists every one). A press meant for the row used to take the recording out without a word (#1083).
-- Table: the value picked (such as a CSV's score) shows in the side panel's table too, and a press on a column's name sorts by it, a value from its highest; again turns the order. Sorting was only in the ▾ menu, and the score only in the maximized table (#1083).
-- Tracks: the **CLIP** badge says a recording is clipped when 3 or more samples of a channel are at full scale (32767/32768) before calibration; 1 or 2 are **CLIP?**. It used to stand on every recording whose peak was 0.99 or more, clipped or just loud. A float file that goes over 1 says **Over 1** (a float file can hold that; playback or a 16-bit file cuts it), and a CSV has none, as before. The badge's hint says the rule and how many samples (#132).
-- Browser version: **ⓘ About the browser version** shows its list again (limits, what is not available, how audio is handled): the footer row cut the whole panel away, so a press showed nothing (#1080).
-- The toolbar's **Export** and **⋯** menus open leftwards near the window's right edge, so their items are whole in a narrow window (#1080).
-- Tracks: while **Pick what to hear** is armed, what to do next stands under the toolbar until a pick or Esc; it was only in the footer, cut and gone at the next move of the pointer (#1080).
-- Trend view, **Difference from usual**: press a recording in the list of the farthest to mark its column with a line down every plot and to see its difference from the usual band by band (0 = usual); press it again to take both away (#954).
-- VS Code: with two analysis panels open, or another folder opened in a panel still computing, a figure or a selection's peak no longer gets an answer meant for the other page while its own never comes (#1059).
-- Calibration: a recording replaced on disk at the moment it is read is read again, so a calibration confirmed for the new recording is never applied to the old one's samples (#958).
+**New ways to work**
+
+- **A row of buttons at the top right goes between the arrangements of the recordings**: Trend, Distribution, Table, Tiles, Tracks, Compare, in the same place in all of them. Press one, drag the chosen one sideways, or press **[** and **]**. One that cannot be gone to yet is dimmed and says why.
+- **The frame: what is listened to, on the picture.** A drag on a track's spectrogram places it: its width is the loop, its height the band ▶ plays through. Drag inside it, or its handle **✥**, to move it, an edge to change it. Beside it stand **⇔ Zoom to frame** (**L**: time and band), **Whole sound** and **Whole time**.
+- The frame from the keyboard: Tab to its handle **✥**. The arrow keys move it, with Shift its right end or top, with Ctrl or Alt its left end or foot; Delete takes it away. While it plays, its new sound is made once, when the frame is let go or the keys rest.
+- **Touch plays**: a click on a track plays it from there, a click inside the frame plays the frame, and a click on a tile plays the tile. A click on what is already playing in the frame or the tile stops it. One press on **Touch plays** at the bottom turns this off, and it stays off.
+- **Playback and roles are in one bar at the bottom, the same everywhere**: Play / Stop, **Repeat · Play through · Follow**, Touch plays, the roles 0–3, the loop's times and the playing position. A role's chip goes to its recording (and plays it while Touch plays is on); an empty one gives the role to the recording chosen.
+- **Distribution** of a CSV column of numbers can fill the window, its groups in higher lanes. Each recording stands at its value as a small spectrogram (VS Code; up to 60 in view, more are counted as before): point at it to read its name and value, click it to pick and play it. **Pictures** turns them off. Alt+drag across it narrows the recordings, as beside the table.
+- The recording chosen stays chosen from one arrangement to the next: its row, its tile, a mark on its track, and the comparison that holds it.
+- Table: a **small spectrogram** in each row (VS Code). They are on the one colour range the tiles use; **Pictures** takes them off.
+- Table and Tiles: **Sort** in the row over them; the tiles can be sorted without going back to the table. In the panel beside the tracks the value picked (such as a CSV's score) is a column too, and a press on a column's name sorts by it (#1083).
+- Table: the **file's name is in sight at every width**. Where the table has little room (a window under about 1300 px with a CSV's score or group), the length, the sampling rate and the calibration are not shown.
+- Table: a recording just excluded can be brought back with **Undo** for 10 s (#1083).
+- Compare: the **largest Δ** headline is a button. It plays the compared recording from its start (a region's, when one is set) through the band where that difference stands, and stops it when pressed again; the band is written beside it. From the keyboard: **Tab** to it, **Enter**.
+- Compare, on a step that is a spectrum: the compared recording's **spectrogram is laid over the base's**, above the lines, wherever the two can be (same length and sampling rate), with the frequencies where the Δ of their spectra is small drawn faint. Faint is not silent: a difference that lasts an instant can hide there. It is a way of drawing only; no value changes. **Hide the overlay** turns it off, and it stays off.
+- Compare: each line has its **recording's name beside it** (every line with up to six recordings, those with a role beyond that), on the PNG too.
+- Compare, over the two spectrograms laid over one another: the **recordings that are not in the picture** are named, and **Overlay this recording** puts one there. In a narrow window the notes are one line, the rest under **How to read**.
+- **Narrow windows**: under 1200 px the list of recordings opens over the figures from **Recordings: N** and closes by a press beside it or Esc, so the figures have the whole width. In Compare both figures are in the first screen down to a width of 390 px. In Tracks a track's name and buttons stand over its figures up to 600 px, so the figures have the width.
+- Compare, the steps: **one row at any width**, each step its name and one value. Everything done to a step is in its **…**: settings, Skip, Earlier, Later, Add a step after this, Remove. Where the row is short, **Steps: N** lists them all.
+- Trend: the lanes are as high as the window lets them be, so the dates under the last one are in sight. Distribution: a line says that a dot is a recording and can be pressed.
+- The bar at the bottom shows the end of each chosen recording's name down to a width of 390 px.
+- **Nothing small to read or to press**: every word and number is 12 px or more, the axes' too, and every button at least 28 px each way. A row of the table is a little higher (29 px, was 24). Beside the tracks a row's memo and Exclude are in its **0–3** menu, which leaves the room to the name. In a light theme the orange of a failure is darker, so it can be read.
+- Recordings of the **same file name** in different folders are written with their folder (line-A / fan-01.wav) everywhere: table, legend, tiles, tracks, readouts, PNG and report.
+- **A region and a band by typing**: **Details** at the bottom takes 0.50–1.50 s and 2500–4500 Hz as numbers, and takes either off. A track's row also moves up or down, and the list has three widths, by a press instead of a drag.
+- **Waiting and nothing to show are said**: when conditions change, Compare keeps the picture of the conditions before and says so until the new one is there. Conditions that leave no recording say so, with the button that takes them off, and an empty page has a button to add recordings. The word that Python is starting is in the bottom line and covers nothing.
+- The **browser version is light where your system is**, and follows it while open.
+- Every button and field has an edge that is plain to see, and the main button of a screen is green.
+- Trend, **Difference from usual**: press a recording in the list of the farthest to mark it on every plot and see its difference band by band (#954).
+- Tracks, with a reference channel: the transfer function and coherence can be exported as PNG or CSV, and the line over them says the frequency step (Δf) (#1086).
+
+**Changed: what to do instead**
+
+- **A plain drag on a track places the frame; it used to zoom.** To zoom into a box, hold **Alt** while dragging, or press **Box zoom** and drag once. Ctrl+wheel, **+ −** and a double click are as before, and on every other plot a drag still zooms.
+- **Alt+drag on a track zooms; it used to pick the loop and the band.** Drag without Alt for those, also to move an end of the loop. **Pick what to hear** is gone. On the cursor spectrum Alt+drag still picks the band.
+- **A click on a track or a tile makes a sound**; it used to be silent. Turn **Touch plays** off to have a click only put the cursor or pick the tile.
+- Shift+drag still shifts a track in time, on the frame too. Shift pressed after a drag of the frame has begun keeps it to one direction.
+- **The buttons Table | Tiles, Trend, ⤢ and Tracks | Compare are gone**: use the row of buttons at the top, or **[** and **]**. Enter on the table and Esc work as before. The table beside the tracks still opens over the window by a double click on an empty part of its top row, or by dragging its edge past 60 % of the width.
+- **The buttons over each arrangement are one row of its conditions**; the rest is in the **…** at the row's end. Tracks and Compare: every export, Zoom to frame. Folder: Pick a CSV, Calibrate all, the table's exports. A narrow window moves more there.
+- Follow (**F**), the loop's times and the playing position moved from the toolbar to the bar at the bottom. "Play the next one after" is under its **Details**, as is stop and go back to the start.
+- **Results change in Compare when a track has a time offset**: the offset set in Tracks is now in effect in Compare too. Waveforms, spectrograms, levels over time and events are drawn at that place on the tracks' time axis; medians, Δ, cross-correlation, coherence, cross spectrum and transfer function are taken over the time the recordings share there, as the panel under the tracks takes them; a region is of that axis, and ▶ plays what is drawn. Compare used to ignore the offset. It says it beside the recording's name (**−0.100 s**), in its PNG and CSV and in the report. With every offset at 0, and for the average spectrum of a whole recording, nothing changes. The report's Recipe is one for every recording and holds no offset (`定義.json` does): with a region it cuts by source time, so wandas gives the same numbers on each file's Frame once it has its offset (`with_source_time_offset`).
+- Compare opens first on the last step of the chain (the average spectrum), not the input, so the difference is on screen at once (#1085).
+- When a track has played to its end, the cursor goes back to where playback started, not to the very end (#1085).
+- Table: **Exclude** stands at the right end of the file's cell, away from the name (#1083).
+- In Japanese the names of three arrangements are new: 「トラック」 is 「並べる」, 「比較解析」 is 「重ねる」 and 「タイル」 is 「図一覧」 (one picture in it is still 「タイル」).
+
+**Looks**
+
+- Every spectrogram and level picture has one palette that follows the theme: dark is loud on a light theme, bright is loud on a dark one. Lines over a picture have an outline, so they read on every part of it. No value changes.
+- **Tiles fill the width** of the window, larger than before: S, M and L choose about how many lie across. The distribution no longer takes a third of it; it has its own button at the top, and **Distribution** in the row of conditions puts it beside the tiles again.
+- **Spectrograms stand out**: the automatic colour range now follows the sound. The ordinary background is pale (dark on a dark theme) and what is loud has the strong colours; before, the range was up to 100 dB and most pictures were one middle colour. Tiles and the table's small pictures share one range over the folder's recordings. Its ends are written as before, a range you type is kept as typed and may now reach past the automatic one, and no level, axis, CSV or headline changes.
+- Dragging the chosen button at the top sideways moves every recording with the hand from one arrangement into the next, through all six, and half-way stays half-way; let go, it settles on the nearest stop. With the folder's list open beside the tracks, the recordings that are no track go to their place in it, and the two compared end as their overlay. A pressed name, **[**, **]**, Enter into Compare and Esc go the same way. Nothing goes blank on arrival, and a drag reads nothing (with the system's "reduce motion", the arrangement changes at once).
+- While nothing else runs, the small pictures of the first 30 recordings of the folder are made ready, so that they are there in Table, Tiles and Distribution and on the way between them (VS Code; not with **Pictures** off).
+- **CLIP** says a recording is clipped when 3 or more samples of a channel are at full scale; 1 or 2 are **CLIP?**, and a float file over 1 says **Over 1**. It used to stand on every peak of 0.99 or more (#132).
+
+**Fixed**
+
+- Two recordings with a time offset between them (transfer function, coherence, cross-correlation): moving the region no longer shifts one against the other by a sample now and then. Values can differ from 0.2.0 by about 0.001 dB, a lag by one sample.
+- Two recordings of different sampling rates (transfer function, cross spectrum): the phase no longer depends on where the region starts. In 0.2.0 it could be off by up to half a sample of the lower rate: 67° at 3 kHz between 48 kHz and 8 kHz.
+- Table: file names are read whole at any width; the row's hidden buttons took their room.
+- Compare: the PNG says what it is of: the steps up to the one shown and the region. A recipe opened from a file is named after the file.
+- Roughness with an overlap other than 0 or 0.5 says it is a matter of the settings, and which overlaps work; it was an internal error.
+- Table: a filter with one end only (score ≥ 0.5) no longer takes the distribution away.
+- Tracks and Compare: **Space** stops what sounds, whichever track has the focus. After a drag on another track it started that one.
+- The samples opened before Python had its packages show their recordings as soon as those are installed; they had to be opened again.
+- Compare: the PNG of the two spectrograms laid over one another says the steps and the region too. **Esc** on a step goes back to the table in one press.
+- Compare: a metric (loudness, roughness, sharpness, a level) can no longer be put after another metric. It took that one's values for a sound and gave numbers without meaning.
+- The steps for loudness, roughness and sharpness are called so, not by their names in wandas.
+- "Recordings: N" no longer counts a CSV of conditions beside them.
+- Tracks: moving the loop while ▶ played through a band could end in silence with no message.
+- Tracks: a sound still being made (…) can be stopped by ▶, Space, ■ or Esc, and removing its track no longer leaves it waiting.
+- Tiles: the line that counts the pictures made follows the tiles as they are drawn. It could stay at "0 of 12", with **Make the rest**, under twelve pictures.
+- Tiles: at some window heights the tiles flickered without end and never showed their pictures.
+- Compare opened with **Enter** on the table takes the keyboard's focus along: **Tab** reaches **One lane per track** and the Δ next, where it took more than 20 presses.
+- Trend: a CSV in the folder (the inspector's scores) is no longer counted as a recording to read, and then as one that failed.
+- Table in a narrow window: names that differ only near their end are told apart. The room of the tools not shown goes to the name, and a short name is cut before the part that differs ("f… 11.wav"), not after it ("fan-…" on every row).
+- Table, Trend and Distribution: a row's ▶ and **Play** play the recording from its start (one that was paused goes on). They started at the tracks' cursor, which is not seen there, so a recording could sound for a moment only.
+- Compare in a narrow window: the **…** menu opens where all of it is seen. The bar at the bottom cut it.
+- Compare: the step bar's **…** is now **Details**, so the only **…** over the comparison is the one with the exports. From the keyboard, the focus stays on it when it is pressed, and goes back to the **…** after an export; it was lost.
+- Table: **0**–**3** pressed right after going there with **Enter** on its button is the picked row's role. The key was lost for a moment.
+- Axis and colour-scale numbers, secondary words and the line on a sample set are easier to read, in light and dark themes. The tracks' PNG has a light ground on a light theme; its axis numbers were lost on the dark one.
+- The key written on a filled button (**Enter** on **Open Compare**) is in the button's own colours. VS Code's colours for keys made it nearly unreadable there, in every theme.
+- High-contrast themes: the words of a button that is on, of an open menu's button and of the role playing can be read. They were white on orange, or on the bright colour of the borders. **● Record** while a take is open can be read in every theme.
+- Compare: a step let go in the gap beside another, where the line shows it will land, is moved there. Only a release on the step itself was taken.
+- Table: "No file has the role Compare 1" goes from the bottom line once the role is given.
+- The Markdown report writes a file's name as it is. A full-width space in it became an ordinary one.
+- Tracks: a time before the start, where a recording is moved earlier, reads "−0:00.10"; it read "-1:−0.10".
+- VS Code: **▼ Peaks** and the frequency axes' log or linear stay as you set them after the panel is closed and VS Code is started again, in the same workspace, as **Touch plays** does. They came back at their first setting.
+- Compare: a recording of the folder that is not compared, shorter than the FFT length or at another sampling rate, no longer takes steps out of the comparison once a step is changed. The figure went away and ↶ did not bring it back.
+- Compare: ↶ and ↷ (**Ctrl+Z**, **Ctrl+Shift+Z**) also bring back the step that was on show in the state they go back to. The order of the steps came back, but the picture stayed on the step pressed since (a ⚠ one pressed to read why, say).
+- Calibration: **Reset all channels**, which removes the values saved for the file, is the last entry of the menu, not the first, which **Enter** takes.
+- Samples: the line that says what a sample shows comes once it is shown. While Python was starting it said the table was sorted by score when it still was in the files' order.
+- VS Code: exporting an image or a table says it is exported once it is saved, not while the dialog still asks where, and nothing when that is called off. The dialog is titled with the file's name (it showed `data:image/png;base64,…`).
+- VS Code: a report folder and a bundle of Recipes are said to be saved once they are, by the name they have there, and nothing when the dialog is called off. "Report made" came while the dialog still asked where.
+- Tracks: the region and the cursor stay at their times when a track's time offset changes. They moved by up to the change.
+- One region for the whole app: the frame in Tracks and the region chip in Compare are the same. Made, changed or taken away on either, it is so for the plots, the numbers, the sound and what is written out, and ↶ in Compare puts it back for both. Compare kept a region of its own. Its chip no longer has Bypass (× takes the region away), and the region keeps its seconds when tracks are added or taken away. A recipe opened with a time range makes it the region (↶ takes it back); one that cuts out two regions does not open and says why.
+- Compare: a recording given a role from the bar at the bottom, its row not ticked in the table, is compared. Compare stayed empty, with "This step cannot be shown ()".
+- The **…** menu is whole at the window's right edge. It could be cut by some 6 px.
+- Light themes: the lines down a plot at the ticks across are as faint as in the dark ones; they were nearly black. Those at the ticks up can be seen.
+- The report's `定義.json` says that Compare leaves out the first and last 0.15 s of each recording, which the Recipe file does not: run over a whole recording it gives slightly other numbers.
+- Compare: when no recording can be computed, the reason is said (the recording is too short, the average spectrum stands before a filter, the region is past the end), not always the region.
+- Compare: Esc closes the base group's note before it leaves Compare, and the note's Base choice can be read on a dark theme.
+- A filter with one end open reads "score ≥ 0.5", not "0.5 – Infinity".
+- Narrow windows: menus near the right edge open leftwards, and the table keeps room for the file names (#1080).
+- Browser version: **ⓘ About the browser version** shows its list again (#1080).
+- VS Code: with two analysis panels open, or another folder opened in a panel still computing, a figure no longer waits for an answer that went to the other page (#1059).
+- Calibration: a recording replaced on disk at the moment it is read is read again, so a calibration confirmed for the new recording is never applied to the old one (#958).
 
 ## 0.2.0
 

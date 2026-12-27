@@ -37,6 +37,7 @@ const SETTLE = { frames: 6, ms: 100 };
 const AUDIT = {
     settle: SETTLE,
     others: [...PLOT_LAYERS, 'canvas[data-figure]'].join(', '),
+    layers: PLOT_LAYERS.join(', '),
 };
 /** An SVG this large on both sides is a chart, not an icon. */
 const SVG_CHART_MIN = { width: 64, height: 40 };
@@ -135,7 +136,7 @@ function installSettleTracker(timerMs: number): void {
 }
 
 /** Runs in the page: samples the canvases on screen and records each one that stayed at another size. */
-function installCanvasAudit({ settle, others, svgMin }: { settle: { frames: number; ms: number }; others: string; svgMin: { width: number; height: number } }): void {
+function installCanvasAudit({ settle, others, layers, svgMin }: { settle: { frames: number; ms: number }; others: string; layers: string; svgMin: { width: number; height: number } }): void {
     if (window.__canvasAudit) return;
     // The audit samples every frame on frames of its own, which the page's settling does not wait for.
     const nextFrame = (callback: () => void): void => { if (window.__settle) window.__settle.frame(callback); else window.requestAnimationFrame(callback); };
@@ -298,7 +299,7 @@ function installCanvasAudit({ settle, others, svgMin }: { settle: { frames: numb
         const readouts = Array.from(document.querySelectorAll('[id*="readout"], [class*="readout"]'))
             .filter(element => element.textContent?.trim() && !element.parentElement?.closest('[id*="readout"], [class*="readout"]'));
         if (!readouts.length) return;
-        const canvases = Array.from(document.querySelectorAll('canvas')).filter(canvas => !canvas.classList.contains('track-row-layer')).map(canvas => ({ canvas, box: seenBox(canvas) })).filter(item => item.box);
+        const canvases = Array.from(document.querySelectorAll('canvas')).filter(canvas => !canvas.matches(layers)).map(canvas => ({ canvas, box: seenBox(canvas) })).filter(item => item.box);
         for (const readout of readouts) {
             const box = shownBox(readout);
             if (!box) continue;

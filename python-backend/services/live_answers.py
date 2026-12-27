@@ -122,6 +122,7 @@ def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> L
     # Imported here: the recorder holds the window and loads with the backend; wandas is needed once a picture is asked.
     import wandas as wd
 
+    from frames.level_spread import level_spread
     from services.analysis_engine import compute_spectrogram
     from services.analyzer import resolve_stft_params, spectrogram_frame_centers
     from services.stage_combine import _channel_identity
@@ -160,6 +161,7 @@ def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> L
                 count / rate,
                 level_extent(levels[index]),
                 start,
+                level_spread(levels[index], identities[index][1]),
             )
             if kept:
                 channel["image"] = image_key

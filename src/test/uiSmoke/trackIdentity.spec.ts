@@ -115,7 +115,7 @@ test('directory file remove/re-add keeps surviving offset, cursor and document',
 });
 
 
-test('span-changing selection refreshes cursor labels while retaining normalized cursor and zoom', async ({ page }) => {
+test('span-changing selection keeps the region\'s seconds, and refreshes cursor labels while retaining normalized cursor and zoom', async ({ page }) => {
     await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
     const paths = ['/tmp/session/a.wav', '/tmp/session/sub/b.flac'];
     await showFiles(page, paths, true);
@@ -145,7 +145,8 @@ test('span-changing selection refreshes cursor labels while retaining normalized
         await checkbox.setChecked(false);
         await page.evaluate(dispatchAnalysisUpdate, { paths: [paths[0]], durations: [1] });
         await expect(page.locator('.track-row')).toHaveCount(1);
-        await expect(page.locator('#loop-time-display')).toHaveText('0:00.25 – 0:00.75');
+        // The region is 0.5–1.5 s still: shown as far as the tracks left have it, and whole once they do again.
+        await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.00');
         const shortLabel = '0:00.23';
         await expect(page.locator('#spectrum-cursor-time')).toHaveText('@ ' + shortLabel);
         await expect(page.locator('#cursor-display')).toHaveText(shortLabel);
@@ -158,7 +159,8 @@ test('span-changing selection refreshes cursor labels while retaining normalized
         await expect(page.locator('#spectrum-cursor-time')).toHaveText('@ ' + longLabel);
         expect(await snapshot()).toMatchObject({ cursorNorm: before.cursorNorm, zoomStart: before.zoomStart, zoomEnd: before.zoomEnd });
         await page.evaluate(dispatchAnalysisUpdate, { paths, durations: [1, 1] });
-        await expect(page.locator('#loop-time-display')).toHaveText('0:00.25 – 0:00.75');
+        // The region is 0.5–1.5 s still: shown as far as the tracks left have it, and whole once they do again.
+        await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.00');
         await page.evaluate(dispatchAnalysisUpdate, { paths, durations: [1, 2] });
         await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.50');
     }

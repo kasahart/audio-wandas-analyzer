@@ -4,7 +4,9 @@ import * as path from 'node:path';
 import { runTests } from '@vscode/test-electron';
 import {
     DEVCONTAINER_EXTENSION_HOST_ENV_KEYS,
+    LOCALE_ENV,
     LOCALE_LAUNCH_ARGS,
+    displayLaunchArgs,
     downloadVSCodeForE2E,
     resolveNlsMessagesFile,
     withFilteredStderr,
@@ -48,11 +50,13 @@ async function main(): Promise<void> {
                 '--disable-telemetry',
                 '--disable-updates',
                 ...LOCALE_LAUNCH_ARGS,
+                ...displayLaunchArgs(),
                 `--remote-debugging-port=${cdpPort}`, // Expose CDP port for Playwright
                 '--user-data-dir', userDataDir,
             ],
             extensionTestsEnv: {
                 AUDIO_WANDAS_E2E: '1',
+                ...LOCALE_ENV,
                 UX_AUDIT_CDP_PORT: cdpPort,
                 ...(nlsConfig ? { VSCODE_NLS_CONFIG: nlsConfig } : {}),
             },

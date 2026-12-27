@@ -44,6 +44,7 @@ import {
     saveSpectrogramSettings,
     type SpectrogramSettingsContext,
 } from '../shared/analysis/savedSpectrogramSettings';
+import { loadViewSettings, saveViewSettings, type ViewSettings } from '../shared/analysis/savedViewSettings';
 import {
     buildDirectoryTree,
     MAX_DIRECTORY_ENTRIES,
@@ -107,6 +108,7 @@ export interface PanelFactory {
         results: AnalysisResultWithError[],
         existingPanel: PanelHandle | undefined,
         settings: SpectrogramSettings,
+        viewSettings: ViewSettings,
     ): PanelHandle;
     showDirectory(
         extensionUri: vscode.Uri,
@@ -117,7 +119,8 @@ export interface PanelFactory {
         environment: PythonEnvironmentState,
         existingPanel: PanelHandle | undefined,
         settings: SpectrogramSettings,
-        folderCsv?: FolderCsv,
+        folderCsv: FolderCsv | undefined,
+        viewSettings: ViewSettings,
     ): PanelHandle;
     /** The address the panel's page plays a recording from, as a track's sound has it ('' where it cannot play this kind of file). */
     audioSource?(panel: PanelHandle, filePath: string): string;
@@ -145,11 +148,12 @@ const defaultPanelFactory: PanelFactory = {
     updateDirectoryResults: (results, panel, selectedFilePaths) => ComparisonPanel.updateDirectoryResults(
         results, panel as vscode.WebviewPanel, selectedFilePaths,
     ),
-    showResults: (extensionUri, results, existingPanel, settings) => ComparisonPanel.show(
+    showResults: (extensionUri, results, existingPanel, settings, viewSettings) => ComparisonPanel.show(
         extensionUri,
         results,
         existingPanel as vscode.WebviewPanel | undefined,
         settings,
+        viewSettings,
     ),
     showDirectory: (
         extensionUri,
@@ -161,6 +165,7 @@ const defaultPanelFactory: PanelFactory = {
         existingPanel,
         settings,
         folderCsv,
+        viewSettings,
     ) => ComparisonPanel.showDirectorySelection(
         extensionUri,
         rootPath,
@@ -171,6 +176,7 @@ const defaultPanelFactory: PanelFactory = {
         existingPanel as vscode.WebviewPanel | undefined,
         settings,
         folderCsv,
+        viewSettings,
     ),
 };
 
@@ -230,6 +236,8 @@ export class PanelController implements vscode.Disposable {
      * (a message posted before its listeners exist would be lost; a page reloaded later gets none).
      */
     private readonly pendingSampleOpenings = new Map<PanelSession<PanelHandle>, SampleOpeningMessage>();
+    /** How each page was opened, to open it again (openAgain). */
+    private readonly openings = new Map<PanelSession<PanelHandle>, () => Promise<void>>();
     private readonly calibrationRefreshQueues = new WeakMap<PanelSession<PanelHandle>, Promise<void>>();
     private readonly calibrationChangeDisposable: vscode.Disposable;
     private readonly calibrationAppliedDisposable: vscode.Disposable;
@@ -379,10 +387,20 @@ export class PanelController implements vscode.Disposable {
                 existingPanel,
                 loadSpectrogramSettings(this.context),
                 options.folderCsv,
+                loadViewSettings(this.context),
             );
             const session = this.ensureSession(panel);
             if (options.sampleOpening) this.pendingSampleOpenings.set(session, options.sampleOpening);
             else this.pendingSampleOpenings.delete(session);
+            this.openings.set(session, async () => {
+                const before = session.directorySelection, added = before?.extraFilePaths ?? [], ticked = before?.selectedFilePaths ?? [];
+                await this.analyzeTarget(targetUri, panel, options);
+                const now = session.directorySelection;
+                // (Another folder was opened in the page meanwhile: what was ticked is not of it.)
+                if (session.isDisposed || !now || now === before || now.rootPath !== targetUri.fsPath) return;
+                const again = [...ticked.filter((filePath) => now.allFilePaths.includes(filePath) || added.includes(filePath)), ...added.filter((filePath) => !ticked.includes(filePath))];
+                if (again.length) await this.addFiles(session, again);
+            });
             session.setDirectorySelection({
                 rootPath: targetUri.fsPath,
                 tree,
@@ -403,6 +421,17 @@ export class PanelController implements vscode.Disposable {
         const session = existingPanel ? this.sessions.get(existingPanel) : undefined;
         const revision = session?.beginStateRequest();
         await this.analyzeMultipleFiles(filePaths, existingPanel, revision);
+    }
+
+    /** Opens every page again as it was opened: those opened before Python had its packages hold only failures. */
+    async openAgain(): Promise<void> {
+        const failed: string[] = [];
+        for (const session of [...this.openings.keys()]) {
+            // (Looked up only now: a page closed while another was being opened is not opened again.)
+            try { await this.openings.get(session)?.(); }
+            catch (error) { failed.push(String(error)); }
+        }
+        if (failed.length) throw new Error(failed.join('; '));
     }
 
     getActiveFilePaths(panel: PanelHandle): string[] {
@@ -451,8 +480,10 @@ export class PanelController implements vscode.Disposable {
             results,
             existingPanel,
             loadSpectrogramSettings(this.context),
+            loadViewSettings(this.context),
         );
         const session = this.ensureSession(panel);
+        this.openings.set(session, () => this.analyzeFiles(filePaths, panel));
         session.clearDirectorySelection();
         session.setActiveResults(results.map((result) => result.filePath));
         session.noteRead(under, results.map((result) => result.filePath));
@@ -535,6 +566,7 @@ export class PanelController implements vscode.Disposable {
             void this.tiles.get(session)?.dispose().catch(() => undefined);
             this.disposeWatchers(session);
             this.pendingSampleOpenings.delete(session);
+            this.openings.delete(session);
             session.dispose();
             this.sessions.delete(panel);
         });
@@ -559,6 +591,7 @@ export class PanelController implements vscode.Disposable {
             },
             publish: (message) => session.postMessage(message),
             saveSettings: (settings) => saveSpectrogramSettings(this.context, settings),
+            saveViewSettings: (settings) => saveViewSettings(this.context, settings),
             stftOptions: () => loadPersistedStftOptions(this.context),
             client: this.backend,
             lazyContext: (filePath) => this.displayedCalibration(session, filePath),
@@ -572,6 +605,7 @@ export class PanelController implements vscode.Disposable {
             pickReportFormat: () => this.exports.pickReportFormat(),
             saveReport: (artifact, format, message) => this.exports.saveReport(artifact, format, message),
             saveRecipe: (file) => this.exports.saveRecipe(file),
+            saveFile: (file) => this.exports.saveFile(file),
             selectTarget: (targetKind) => this.handleSelectTarget(session, targetKind),
             showInformation: (message) => this.host.showInformation(message),
             showError: (message) => this.host.showError(message),
@@ -610,7 +644,7 @@ export class PanelController implements vscode.Disposable {
             // The report folder goes inside a folder the user picks; nothing is written if they cancel.
             saveReportFolder: async (folder, files) => {
                 const picked = await this.host.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: this.strings().compareReport });
-                if (!picked?.[0]) return;
+                if (!picked?.[0]) return null;
                 // A folder of its own: one of that name there already (a report made in the same second) is left as
                 // it is, and this one is numbered, so two reports' files are never mixed.
                 let target = path.join(picked[0].fsPath, folder);
@@ -622,13 +656,14 @@ export class PanelController implements vscode.Disposable {
                 }
                 for (const file of files) await fs.writeFile(path.join(target, file.name), file.bytes);
                 this.host.showInformation(this.strings().reportSaved + target);
+                return path.basename(target);
             },
             entry: {
                 calibrated: (filePath) => calibrationApplies(this.calibration, filePath),
-                scan: async (filePath, stage, region, recipe, reference) => {
+                scan: async (filePath, stage, region, recipe, reference, offsetSeconds) => {
                     this.assertListed(session, filePath);
                     if (reference) { this.assertListed(session, reference.filePath); }
-                    return this.backend.scan({ filePath, recipe: recipe ?? await this.entryRecipe(), stage, ...(region ? { region } : {}), ...(reference ? { reference } : {}) });
+                    return this.backend.scan({ filePath, recipe: recipe ?? await this.entryRecipe(), stage, ...(region ? { region } : {}), ...(reference ? { reference } : {}), ...(offsetSeconds !== undefined ? { offsetSeconds } : {}) });
                 },
                 // The figure service's requests as the webview's answers/ sent them; a superseded draw is cancelled (figure-cancel).
                 // Its ids are its page's own (webview/answers/requestIds.ts), so another panel's never collide with them.

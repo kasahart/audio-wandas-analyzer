@@ -15,10 +15,13 @@ const UI_SMOKE = 'src/test/uiSmoke';
 
 /** Fixed waits that test a time, by file and the line's text (trimmed). */
 const TIMED: ReadonlyArray<{ file: string; line: string; why: string }> = [
+    { file: 'arrangeTravel.spec.ts', line: 'await page.waitForTimeout(400);', why: 'the switch\'s plate held still half-way over a span: the sheets stand' },
+    { file: 'arrangeTravel.spec.ts', line: 'await page.waitForTimeout(600);', why: 'past the time a stop pressed before takes to open (LEAVE_MS): it does not' },
     { file: 'laneCulling.spec.ts', line: 'await page.waitForTimeout(5600);', why: 'past the answer store\'s 5 s pause, after which a passing failure would be asked again' },
     { file: 'liveSpectrumExtensionHost.spec.ts', line: 'if (holdRate) await page.waitForTimeout(3000);', why: 'AWA_PERF=1: the response rate is measured over 3 s of playback' },
     { file: 'playbackCursor.spec.ts', line: 'await page.waitForTimeout(400);', why: 'draws counted over a span of playback' },
     { file: 'realBackend.ts', line: 'await new Promise(resolve => setTimeout(resolve, 30));', why: 'the interval at which the bridge to the real backend looks for requests the page posted (settled() waits for their answers)' },
+    { file: 'rowThumbs.spec.ts', line: 'await page.waitForTimeout(600);', why: 'past the table\'s rest (250 ms), after which a row\'s picture would have been asked for: none is' },
     { file: 'trackCompare.spec.ts', line: 'await page.waitForTimeout(300);', why: 'a slot key held longer than a tap' },
     { file: 'trackRowFigures.spec.ts', line: 'await new Promise(resolve => setTimeout(resolve, 60));', why: 'a scroll held on: one move every 60 ms, faster than a picture comes back' },
     { file: 'trackSwipe.spec.ts', line: 'await page.waitForTimeout(300);', why: 'a pause between swipes, which starts a new one' },

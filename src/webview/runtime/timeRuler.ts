@@ -5,12 +5,12 @@
  */
 import { fieldWindow } from './figureModel';
 import type { NormalizedRange } from './waveformInteraction';
-import { alongAxisTicks } from '../figure/ticks';
+import { alongAxisTicks, PLOT_TEXT_FONT } from '../figure/ticks';
 import { axisScale, windowedScale } from '../figure/axisScale';
 import { fitAxisTitle, scaledFont } from '../figure/axisTitle';
 
 /** The text the ruler is written in, as every plot's axes are. */
-const RULER_FONT = '10px sans-serif';
+const RULER_FONT = PLOT_TEXT_FONT;
 /** The least room between two numbers along the ruler. */
 const LABEL_GAP_PX = 4;
 

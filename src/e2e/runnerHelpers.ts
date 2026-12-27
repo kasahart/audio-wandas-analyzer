@@ -11,6 +11,16 @@ import { downloadAndUnzipVSCode } from '@vscode/test-electron';
  */
 export const E2E_LOCALE = 'en-US';
 export const LOCALE_LAUNCH_ARGS = [`--locale=${E2E_LOCALE}`, `--lang=${E2E_LOCALE}`];
+/** The same for what reads the environment (Electron on Linux, the extension host's Intl): LANGUAGE wins over LC_ALL and LANG. */
+export const LOCALE_ENV: Readonly<Record<string, string>> = { LANGUAGE: 'en_US', LC_ALL: 'en_US.UTF-8', LANG: 'en_US.UTF-8' };
+
+/**
+ * The extension host keeps this environment instead of a login shell's (which may name another DISPLAY or language),
+ * and on Linux the window is an X11 one: in a Wayland session it would open there, out of xvfb's and xdotool's reach.
+ */
+export function displayLaunchArgs(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
+    return ['--force-disable-user-env', ...(platform === 'linux' && env.DISPLAY ? ['--ozone-platform=x11'] : [])];
+}
 
 export const VSCODE_VERSION = process.env['AUDIO_WANDAS_E2E_VSCODE_VERSION'] || '1.122.1';
 const VSCODE_DOWNLOAD_ATTEMPTS = 3;

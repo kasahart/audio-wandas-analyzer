@@ -97,3 +97,30 @@ export async function rowRange(page: Page, axis: RowAxis, track = 0, channel = 0
     await expect(popover).toHaveCount(0);
     return range;
 }
+
+/** Answers the band's asks with a short tone as a WAV (16-bit, 8 kHz, of a recording `seconds` long), as the backend would send it. */
+export async function answerBandAsks(page: Page, seconds = 2): Promise<number> {
+    return page.evaluate(seconds => {
+        const win = window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>>; __bandAnswered?: Set<unknown> };
+        const answered = (win.__bandAnswered ??= new Set());
+        let count = 0;
+        for (const message of win.__uiSmokePostedMessages) {
+            if (message.type !== 'request-band-audio' || answered.has(message.requestId)) continue;
+            answered.add(message.requestId);
+            const rate = 8000, frames = rate * seconds;
+            const bytes = new Uint8Array(44 + frames * 2);
+            const view = new DataView(bytes.buffer);
+            const text = (at: number, words: string): void => { for (let i = 0; i < words.length; i++) bytes[at + i] = words.charCodeAt(i); };
+            text(0, 'RIFF'); view.setUint32(4, 36 + frames * 2, true); text(8, 'WAVE'); text(12, 'fmt ');
+            view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, rate, true);
+            view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, frames * 2, true);
+            for (let i = 0; i < frames; i++) view.setInt16(44 + i * 2, Math.round(3000 * Math.sin(2 * Math.PI * 440 * i / rate)), true);
+            let binary = '';
+            bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+            const start = Number(message.startNorm) * seconds;
+            window.postMessage({ type: 'band-audio-result', requestId: message.requestId, wavBase64: btoa(binary), sampleRate: rate, startSeconds: start, durationSeconds: seconds - start }, '*');
+            count += 1;
+        }
+        return count;
+    }, seconds);
+}

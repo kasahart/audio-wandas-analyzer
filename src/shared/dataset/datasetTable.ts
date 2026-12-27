@@ -8,6 +8,7 @@ import type { ScanResult } from '../protocol/backendProtocol';
 import { csvFile } from '../utils/csv';
 import { graphemes } from '../utils/graphemes';
 import { auditAudioMatches, finiteNumber, MAX_CSV_BYTES, parseCSV, profileColumns, resolveAudio, sourceColumns, type DataRow } from './asdData';
+import { recordingTitles } from './recordingTitles';
 
 /** The CSV the user picked, read: its columns (the source columns left out) and which of them are numeric. */
 export interface DatasetCsv {
@@ -83,6 +84,8 @@ export interface DatasetRow {
     key: string;
     filePath: string;
     name: string;
+    /** The name every screen writes for it: `name`, with its folder before it where another opened recording has the same name (recordingTitles.ts). */
+    title?: string;
     ch: number;
     /** The recording's channels; undefined until a result says. */
     channels?: number;
@@ -111,19 +114,24 @@ export function infoText(row: DatasetRow, column: InfoId): string {
     return number === null ? '' : String(number);
 }
 
+/** A row's name as every screen writes it. */
+export const rowTitle = (row: Pick<DatasetRow, 'name' | 'title'>): string => row.title ?? row.name;
+
 export const rowKey = (filePath: string, ch: number, channels: number | undefined): string => ((channels ?? 1) > 1 ? `${filePath}#ch${ch}` : filePath);
 export const fileOfKey = (key: string): string => key.replace(/#ch\d+$/, '');
 
 /** Rows by channel: the channels a file's header said (`headers`), else one row with ch unknown. */
 export function datasetRows(filePaths: readonly string[], rootPath: string, attributes: ReadonlyMap<string, DataRow>, headers: ReadonlyMap<string, number> = new Map(), infoOf?: (filePath: string) => FileInfo | undefined): DatasetRow[] {
+    const titles = recordingTitles(filePaths);
     return filePaths.flatMap(filePath => {
         const channels = headers.get(filePath);
         const relative = recordingKey(filePath, rootPath);
         const folders = relative.split('/').slice(0, -1);
         const name = relative.slice(relative.lastIndexOf('/') + 1);
         const info = infoOf?.(filePath);
+        const title = titles.get(filePath);
         return Array.from({ length: channels ?? 1 }, (_, index) => ({
-            key: rowKey(filePath, index + 1, channels), filePath, name, ch: index + 1, channels, attributes: attributes.get(filePath), folders, ...(info ? { info } : {}),
+            key: rowKey(filePath, index + 1, channels), filePath, name, ...(title ? { title } : {}), ch: index + 1, channels, attributes: attributes.get(filePath), folders, ...(info ? { info } : {}),
         }));
     });
 }
@@ -203,18 +211,20 @@ export function filteredRows(view: Pick<DatasetView, 'rows' | 'filters' | 'exclu
     return view.rows.filter(row => !view.excluded.has(row.key) && view.filters.every(filter => passes(row, filter)));
 }
 
-/** Each name's place in natural order, kept between sorts while the names stay: a sort then compares numbers, not text. */
+/** Each written name's place in natural order, kept between sorts while the names stay: a sort then compares numbers, not text. */
 let nameOrder = new Map<string, number>();
 function nameRanks(rows: readonly DatasetRow[]): ReadonlyMap<string, number> {
-    if (rows.every(row => nameOrder.has(row.name))) return nameOrder;
-    // Code-unit order first, which is cheap and mostly natural already: the collator's sort then confirms long runs.
-    const names = [...new Set(rows.map(row => row.name))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).sort(natural);
+    if (rows.every(row => nameOrder.has(rowTitle(row)))) return nameOrder;
+    // By the file's name, then by the folder written before it. Code-unit order first, which is cheap and mostly
+    // natural already: the collator's sort then confirms long runs.
+    const names = [...new Map(rows.map(row => [rowTitle(row), row.name]))].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([title, name], [otherTitle, otherName]) => natural(name, otherName) || natural(title, otherTitle));
     nameOrder = new Map();
     // Names the collator holds equal share a place, so ties still fall to the channel.
     let place = 0;
-    names.forEach((name, index) => {
-        if (index === 0 || natural(names[index - 1], name) !== 0) place = index;
-        nameOrder.set(name, place);
+    names.forEach(([title], index) => {
+        if (index === 0 || natural(names[index - 1][0], title) !== 0) place = index;
+        nameOrder.set(title, place);
     });
     return nameOrder;
 }
@@ -229,7 +239,7 @@ export function visibleRows(view: DatasetView): DatasetRow[] {
         : by === 'calibration' ? (row.info?.calibrated === undefined ? null : row.info.calibrated ? 0 : 1) : valueOf(row, by === 'value' ? view.value : by));
     const sign = view.sort.descending ? -1 : 1;
     const keyed = rows.map(row => {
-        const place = rank.get(row.name);
+        const place = rank.get(rowTitle(row));
         // nameRanks has just ranked every one of these rows' names.
         if (place === undefined) throw new Error(`nameRanks left out ${row.name}`);
         return { row, key: keyOf(row, place), place };

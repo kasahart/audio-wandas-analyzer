@@ -13,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { FigureReadPayload, FigureView } from '../shared/protocol/generated/backendProtocolSchema';
 import { axisScale } from '../webview/figure/axisScale';
-import { guideLabelBox, markShown, POINT_MARK_GAP, pointMarksOf, specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
+import { guideLabelBox, LATE_MS, markShown, POINT_MARK_GAP, pointMarksOf, specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
 import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
@@ -298,6 +298,57 @@ test('with keepWhileWaiting a changed spec keeps the last picture drawn until th
     answerDraws(page);
     assert.equal(figure.inspect().waiting, false);
     assert.notEqual(figure.inspect().pictureId, null);
+    figure.dispose();
+});
+
+test('while the answers of other conditions are on their way the last picture stays, read by nothing; past 0.2 s the plot says so, before it nothing (D19)', async () => {
+    const page = figurePage();
+    const said: boolean[] = [];
+    const figure = drawn(page, null, { waitingWords: before => { said.push(before); return before ? 'conditions before' : 'drawing'; } });
+    assert.equal(figure.hold(), true);
+    const seen = figure.inspect();
+    assert.equal(seen.waiting, true);
+    assert.equal(seen.pictureId, null, 'nothing is read or exported of a picture of other conditions');
+    assert.equal(seen.lanes[0].lines.length, 3, 'the picture stays');
+    assert.ok(!figure.canvas.dataset.figureLate, 'a short wait says nothing');
+    const at = client('overlay', { x: 300, y: 100 });
+    page.mouse(figure.canvas, 'mousemove', at.x, at.y, { buttons: 0 });
+    assert.equal(page.reads().length, 0);
+    await new Promise(resolve => setTimeout(resolve, LATE_MS + 40));
+    assert.equal(figure.canvas.dataset.figureLate, 'conditions before');
+    assert.deepEqual([...new Set(said)], [true]);
+    figure.show(sceneSpec({}, { cmp: 'v2' }), null);
+    answerDraws(page);
+    assert.equal(figure.inspect().waiting, false);
+    assert.ok(!figure.canvas.dataset.figureLate);
+    figure.dispose();
+});
+
+test('a picture held for other conditions is still held when the plot changes size: it is not asked again, and not read or exported (D19)', async () => {
+    const page = figurePage();
+    const figure = drawn(page, null, { waitingWords: before => (before ? 'conditions before' : 'drawing') });
+    assert.equal(figure.hold(), true);
+    figure.resize(640, 260);
+    assert.equal(page.draws().length, 0, 'the conditions before are not drawn again: their picture would pass for the answer');
+    assert.equal(figure.inspect().waiting, true);
+    assert.equal(figure.inspect().pictureId, null);
+    assert.equal(figure.inspect().lanes[0].lines.length, 3, 'the picture stays, on the new size');
+    await new Promise(resolve => setTimeout(resolve, LATE_MS + 40));
+    assert.equal(figure.canvas.dataset.figureLate, 'conditions before');
+    // Back to the same conditions: drawn once for the size it has now.
+    figure.show(sceneSpec(), null);
+    const again = page.draws();
+    assert.equal(again.length, 1);
+    again[0].answer(scenePicture(TABLE.scenes.spectrum, again[0].message.payload as never, `picture-${++pictures}`));
+    assert.equal(figure.inspect().waiting, false);
+    assert.notEqual(figure.inspect().pictureId, null);
+    figure.dispose();
+});
+
+test('with nothing drawn yet there is no picture to hold', () => {
+    const page = figurePage();
+    const figure = page.figure();
+    assert.equal(figure.hold(), false);
     figure.dispose();
 });
 
@@ -725,10 +776,11 @@ test('Alt+drag tells the stretch across it covers (range), in the axis\'s values
     figure.dispose();
 });
 
-test('while the screen arms picking (picksRange), a plain drag picks a range as an Alt+drag does; a drag that picks is shaded the lane\'s whole height as it goes, not boxed as a zoom', () => {
+test('where the screen\'s plain drag picks (picksRange), a plain drag picks a range and an Alt+drag zooms; while it says no they change back, and a plain drag\'s zoom is told (dragZoomed); a drag that picks is shaded the lane\'s whole height as it goes, not boxed as a zoom (R13)', () => {
     const page = figurePage();
     let armed = true;
-    const figure = drawn(page, null, { picksRange: () => armed });
+    let zoomedByDrag = 0;
+    const figure = drawn(page, null, { picksRange: () => armed, dragZoomed: () => { zoomedByDrag += 1; } });
     const ranges: Array<{ x: [number, number] }> = [];
     const views: FigureView[] = [];
     figure.on('range', range => { ranges.push(range); });
@@ -743,13 +795,22 @@ test('while the screen arms picking (picksRange), a plain drag picks a range as 
     const whole = axisScale(20, 20000, true);
     assert.equal(figure.inspect().boxLabel, `${frequencyText(whole.at(120 / 600))}–${frequencyText(whole.at(420 / 600))}`, 'the stretch\'s ends are written as it is dragged');
     page.mouse(page.document, 'mouseup', to.x, to.y);
-    assert.deepEqual([ranges.length, views.length], [1, 0], 'armed: a range, no zoom');
+    assert.deepEqual([ranges.length, views.length], [1, 0], 'the plain drag picks: a range, no zoom');
+    const drag = (altKey: boolean): void => {
+        page.mouse(figure.canvas, 'mousedown', from.x, from.y, { altKey });
+        page.mouse(page.document, 'mousemove', to.x, to.y, { buttons: 1, altKey });
+        page.mouse(page.document, 'mouseup', to.x, to.y, { altKey });
+    };
+    drag(true);
+    assert.deepEqual([ranges.length, views.length, zoomedByDrag], [1, 1, 0], 'Rule: where the plain drag picks, Alt+drag is the box zoom (docs/display-rules.md R13). Fix: onDown in src/webview/figure/figure.ts.');
     armed = false;
     page.mouse(figure.canvas, 'mousedown', from.x, from.y);
     page.mouse(page.document, 'mousemove', to.x, to.y, { buttons: 1 });
     assert.equal(figure.inspect().boxLabel, null, 'a box zoom writes nothing');
     page.mouse(page.document, 'mouseup', to.x, to.y);
-    assert.deepEqual([ranges.length, views.length], [1, 1], 'not armed: a box zoom as ever');
+    assert.deepEqual([ranges.length, views.length, zoomedByDrag], [1, 2, 1], 'while it says no, a plain drag is a box zoom, and the screen is told its Zoom was used');
+    drag(true);
+    assert.deepEqual([ranges.length, views.length, zoomedByDrag], [2, 2, 1], 'and an Alt+drag picks, as on every other Figure');
     figure.dispose();
 });
 
@@ -1086,6 +1147,25 @@ test('a Δ the service could not take says why in its headline: another unit or 
     figure.dispose();
 });
 
+test('the Δ headline writes the band its point stands in as the picture says it, and says it to the screen; with none in the picture neither is there; a stale answer hides both', () => {
+    const page = figurePage();
+    const figure = page.figure(undefined, SCENE_SIZE);
+    const fix = 'Rule: the band of the largest Δ is the figure service\'s (figures/headline.py peak_band), written as it came. Fix: src/webview/figure/figure.ts headlineText / headlineBand.';
+    const headed = (band?: { low: number; high: number }) => ({ lane: 'delta', line: 'delta', index: 23, x: SCENE.lines.delta.xs[23], value: 16, ...(band ? { band } : {}) });
+    figure.show(sceneSpec(), null);
+    for (const draw of page.draws()) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'banded'), headlines: [headed({ low: 2343.75, high: 2656.25 })] });
+    assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at .* · band 2\.344 kHz–2\.656 kHz$/u, fix);
+    assert.deepEqual(figure.inspect().headlineBand, [2343.75, 2656.25], `the band's ends as they came, unrounded. ${fix}`);
+    // The compared recording's answer went stale: neither the headline nor its band is shown.
+    figure.show(sceneSpec({ cmp: 'stale' }), null);
+    assert.deepEqual([figure.inspect().headline, figure.inspect().headlineBand], ['', null], fix);
+    figure.show(sceneSpec(), null);
+    for (let draws = page.draws(); draws.length; draws = page.draws()) for (const draw of draws) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'bandless'), headlines: [headed()] });
+    assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at [^·]*$/u, 'no band in the picture: none written');
+    assert.equal(figure.inspect().headlineBand, null);
+    figure.dispose();
+});
+
 // ── Later findings: S, P, Q ────────────────────────────────────────────────────────────
 
 test('S: the Δ headline is not shown once the answer of its line goes stale (either side), as the readout and the mark are not', () => {
@@ -1211,12 +1291,12 @@ test('the place across the pointer reads is told while it reads it; a place foll
 test('a value-axis tick is named beside it, but its name is never cut by the canvas nor written into the lane next to it', () => {
     // The Tracks rows: a waveform lane from the canvas's top, a spectrogram lane 6 px under it, to the canvas's bottom.
     const wave = { top: 0, height: 60 }, image = { top: 66, height: 94 };
-    // The waveform's top tick (at px 0) is named 5 px down, wholly in the canvas; its bottom tick (px 60) 2 px up,
-    // above the middle of the gap, where the spectrogram's top tick (px 66) is named 2 px down, below it.
-    assert.equal(tickNameAt(0, wave, undefined, image, 160), 5);
-    assert.equal(tickNameAt(60, wave, undefined, image, 160), 58);
-    assert.equal(tickNameAt(66, image, wave, undefined, 160), 68);
-    assert.equal(tickNameAt(160, image, wave, undefined, 160), 155);
+    // The waveform's top tick (at px 0) is named 6 px down, wholly in the canvas; its bottom tick (px 60) 3 px up,
+    // above the middle of the gap, where the spectrogram's top tick (px 66) is named 3 px down, below it.
+    assert.equal(tickNameAt(0, wave, undefined, image, 160), 6);
+    assert.equal(tickNameAt(60, wave, undefined, image, 160), 57);
+    assert.equal(tickNameAt(66, image, wave, undefined, 160), 69);
+    assert.equal(tickNameAt(160, image, wave, undefined, 160), 154);
     // A tick away from the ends is named beside it.
     assert.equal(tickNameAt(30, wave, undefined, image, 160), 30);
     // With room around the lane (the comparison's Figure: 10 px above, 22 px between, 30 px below) every name is beside its tick.

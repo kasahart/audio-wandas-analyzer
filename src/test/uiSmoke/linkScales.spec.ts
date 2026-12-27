@@ -16,14 +16,17 @@ test('linking the scales gives every track the same amplitude and colour scale; 
     const loud = await rangeAt(page, 'amplitude', 0);
     const quiet = await rangeAt(page, 'amplitude', 1);
     expect(Number(quiet.max)).toBeCloseTo(Number(loud.max) / 4, 3);
-    expect(await rangeAt(page, 'colour', 1)).toEqual({ min: '-110', max: '-20' });
+    // The two hold one sound, the quiet one 20 dB down: so are its colours' ends (R9).
+    const loudColour = await rangeAt(page, 'colour', 0), quietColour = await rangeAt(page, 'colour', 1);
+    expect(quietColour).toEqual({ min: '-102', max: '-36' });
+    expect(loudColour).toEqual({ min: '-82', max: '-16' });
 
     await link.click();
     await expect(link).toHaveAttribute('aria-pressed', 'true');
     expect(await rangeAt(page, 'amplitude', 1)).toEqual(loud);
-    // Linked, the colours reach the loudest track's top and no more than 100 dB under it (R9), not the quiet one's floor.
-    expect(await rangeAt(page, 'colour', 0)).toEqual({ min: '-100', max: '0' });
-    expect(await rangeAt(page, 'colour', 1)).toEqual({ min: '-100', max: '0' });
+    // Linked, the colours go from the middle of the two backgrounds to the loud track's top (R9).
+    expect(await rangeAt(page, 'colour', 0)).toEqual({ min: '-92', max: loudColour.max });
+    expect(await rangeAt(page, 'colour', 1)).toEqual({ min: '-92', max: loudColour.max });
 
     // A range typed on one track's axis shows on the other in the same values.
     const amplitude = await openRowRange(page, 'amplitude', 1);
@@ -35,7 +38,7 @@ test('linking the scales gives every track the same amplitude and colour scale; 
 
     await link.click();
     await expect(link).toHaveAttribute('aria-pressed', 'false');
-    expect(await rangeAt(page, 'colour', 1)).toEqual({ min: '-110', max: '-20' });
+    expect(await rangeAt(page, 'colour', 1)).toEqual(quietColour);
 });
 
 test('linked, the rows in view share the scale of every recording, also of one far below them whose rows were never drawn', async ({ page }) => {
@@ -44,11 +47,12 @@ test('linked, the rows in view share the scale of every recording, also of one f
     await expect(page.locator('.track-row')).toHaveCount(20);
     await expect(page.locator(rowFigure(19))).toHaveCount(0);
     const quiet = await rangeAt(page, 'amplitude', 0);
-    expect(await rangeAt(page, 'colour', 0)).toEqual({ min: '-110', max: '-20' });
+    expect(await rangeAt(page, 'colour', 0)).toEqual({ min: '-102', max: '-36' });
 
     await page.locator('#toolbar [data-action="link-scales"]').click();
     await expect.poll(async () => Number((await rangeAt(page, 'amplitude', 0)).max), { timeout: 15000 }).toBeCloseTo(Number(quiet.max) * 4, 3);
-    await expect.poll(() => rangeAt(page, 'colour', 0), { timeout: 15000 }).toEqual({ min: '-100', max: '0' });
+    // The loud take's top, and 80 dB under it at most, each end then rounded outward to even dB (R9).
+    await expect.poll(() => rangeAt(page, 'colour', 0), { timeout: 15000 }).toEqual({ min: '-98', max: '-16' });
     // Of the take below nothing was asked but its extents: its rows are still not drawn.
     await expect(page.locator(rowFigure(19))).toHaveCount(0);
     const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; trackIndex?: number; extents?: boolean }> }).__uiSmokePostedMessages

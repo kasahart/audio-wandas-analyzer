@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { backendRequired, testPython } from '../helpers/python';
 import { buildUiSmokeEntryHtml } from './buildHtml';
+import { toggleTableSize } from './viewSwitch';
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 export interface ScannedFile { filePath: string; result: Record<string, unknown> }
@@ -64,7 +65,7 @@ export interface OpenEntryOptions {
      * named here is answered with its fixture's own header (`result.input`). `null` leaves the probe running.
      */
     headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: boolean }> | null;
-    /** The table opens beside the tracks; most table checks widen it first (⤢), as a user looking at many rows does. */
+    /** The table opens beside the tracks; most table checks widen it first (the switch's Table), as a user looking at many rows does. */
     docked?: boolean;
 }
 
@@ -87,7 +88,7 @@ export async function openEntry(page: Page, files: ScannedFile[], options: OpenE
     await page.setContent(buildUiSmokeEntryHtml(listed, language), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
-    if (!docked) await page.locator('[data-action="entry-maximize"]').click();
+    if (!docked) await toggleTableSize(page);
     const request = await page.waitForFunction(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId?: string }> })
         .__uiSmokePostedMessages.find(message => message.type === 'entry-open'));
     const { requestId } = await request.jsonValue() as { requestId: string };
@@ -147,7 +148,7 @@ export async function answerProbe(page: Page, headers: Record<string, Header>): 
 }
 
 /**
- * Opens the track view's 比較解析 (the steps view), where the chain is edited: the focused row in slot 1, Enter,
+ * Opens the track view's 重ねる (the steps view), where the chain is edited: the focused row in slot 1, Enter,
  * the host's tracks, and the first stage scan answered with `view`. Returns the slotted file.
  */
 export async function openStepsView(page: Page, files: ScannedFile[], view: Record<string, unknown>): Promise<string> {

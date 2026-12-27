@@ -35,9 +35,10 @@ import pytest
 from figures.answers import ImageAnswer
 from figures.levels import FLOOR_DB
 from figures.pick import CellNameAsk, CellPointerAsk, CellStepAsk, cell_index, pick_cell
-from figures.ranges import Ends, colour_range, image_range
+from figures.ranges import Ends, colour_range, image_range, sound_colour
 from figures.thinning import _band_levels, _loudest, cell_edges, drawn_image, image_blocks
 from frames import stage_view as sv
+from frames.level_spread import level_spread
 from services.stage_combine import STORE, stage_data
 from test_figure_heatmap_cases import numbers, scene_frame
 from transport.command_dispatch import dispatch, validate_request
@@ -471,7 +472,8 @@ def test_a_zoom_between_two_cells_centres_draws_the_cells_it_reads() -> None:
     cut = [float(answer.values[row, column]), float(answer.values[row, column + 1])]
     assert image["cells"][0] == pytest.approx(cut, abs=0.051)
     shown = answer.values[row, column : column + 2]
-    assert lane["range"]["colour"] == list(colour_range(float(shown.min()), float(shown.max())))
+    spread = level_spread(shown[np.newaxis], answer.identity[1])
+    assert spread is not None and lane["range"]["colour"] == list(sound_colour([spread]))
     for number, (x, expected) in enumerate([(1.001, column), (1.003, column + 1)]):
         read = _ask(
             "figure-read",

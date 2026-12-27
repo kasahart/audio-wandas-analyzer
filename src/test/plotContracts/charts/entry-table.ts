@@ -19,8 +19,8 @@ export const entryTable: ChartContract = {
             ],
         },
         {
-            id: 'entry-table.count', value: 'count', what: '見出し・フィルタ・チェックの一覧の数、分布図で範囲を選んだあとの行の数の知らせ',
-            computedIn: ['src/webview/runtime/entryRuntime.ts:pickValueRange', 'src/webview/runtime/entryTableHtml.ts:datasetHeadHtml', 'src/webview/runtime/entryTableHtml.ts:trackHeadHtml', 'src/webview/runtime/entryTableHtml.ts:filterChipsHtml', 'src/webview/runtime/entryTableHtml.ts:checkListHtml', 'src/webview/runtime/entryTableHtml.ts:say'],
+            id: 'entry-table.count', value: 'count', what: '見出し・条件の行（並んでいる録音の数）・フィルタ・チェックの一覧の数、分布図で範囲を選んだあとの行の数の知らせ',
+            computedIn: ['src/webview/runtime/entryRuntime.ts:pickValueRange', 'src/webview/runtime/entryTableHtml.ts:datasetHeadHtml', 'src/webview/runtime/entryTableHtml.ts:trackHeadHtml', 'src/webview/runtime/entryTableHtml.ts:filterChipsHtml', 'src/webview/runtime/entryTableHtml.ts:tracksConfirmHtml', 'src/webview/runtime/entryRuntime.ts:paint', 'src/webview/runtime/entryTableHtml.ts:checkListHtml', 'src/webview/runtime/entryTableHtml.ts:say'],
             from: 'whole', trace: '表のすべての行を数える。（描くのは画面に入る行だけだが、数は描かない行も含む）',
             tests: [
                 t('src/test/uiSmoke/entry.spec.ts', 'a folder of 1000 recordings draws only the rows on screen, but its head and its filter lists count every row, not the rows drawn'),

@@ -61,12 +61,20 @@ export interface OverlayPaint {
     keyOf(path: string): FigureKey;
     /** A recording's name in the legend and the readout. */
     name(path: string): string;
+    /** What is written beside a recording's line in the plot: its slot's number and its name (R6). */
+    beside(path: string): string;
+    /** What is said after a recording's name in the readout, a lane's name and a file written (its time offset), where the legend says it apart. */
+    note?(path: string): string;
     /** The base's heading: its counts as the service made them (null while no picture of what is shown is in). */
     baseName(counts: OverlayCounts | null): string;
     /** A line's colour and width (the recording it is of; null for the base's median and the Δ). */
     style(path: string | null, line: OverlayLineKind): { colour: string; width: number };
     /** Writes the legend: the base's heading and each recording's calibration word as the picture says them; how many memos it holds. */
     legend(written: { baseTitle: string; word: (path: string) => string }): number;
+    /** Answers of these conditions are still on their way (some recording's; asked for or about to be). */
+    pending?: boolean;
+    /** What the plot says of that wait (`before`: over the picture of the conditions before). */
+    waiting?: (before: boolean) => string;
     /** A click on an event's line: leaves it out, or puts it back (`out`: it is left out now). May return how to take it back. */
     eventPicked?(path: string, id: number, out: boolean): (() => void) | void;
     /** The event's line the pointer reads now (a click would pick it), or none; `moved`: the pointer came onto it now (else it is the same line, shown anew). */
@@ -83,6 +91,11 @@ export interface CompareOverlayDeps {
     readout: HTMLElement;
     /** Where the Δ lane's headline is written. */
     headlineHost: HTMLElement;
+    /**
+     * The headline's button (the headline is written inside it): a press listens through the band its point stands
+     * in. What it says when pointed at: with a band, and where the Δ has none (not over frequency, no button to press).
+     */
+    headlineButton?: { element: HTMLElement; listen: string; none: string };
     /** Where the test attributes go: the part of each whole axis shown (data-x-window, …), the lines drawn, the memos. */
     zoomAttributes: HTMLElement;
     drawnAttribute: HTMLElement;
@@ -133,7 +146,8 @@ export interface CompareOverlayScreen {
      * released once drawn), of the same data id as the picture on screen; refused (`changed`) when it is another's.
      */
     /** `purpose`: a newer export of the same purpose takes an older one's place (the report's is not the PNG button's). */
-    exportPng(size: { width: number; height: number }, purpose?: string): Promise<FigurePng>;
+    /** `conditions`: the steps and the region the figure is of, written over it (the page says them beside the figure). */
+    exportPng(size: { width: number; height: number }, purpose?: string, conditions?: string): Promise<FigurePng>;
 }
 
 /** A colour `#rrggbb` at an opacity (an event's line: one left out is faint). */
@@ -143,6 +157,13 @@ const faded = (colour: string, alpha: number): string => {
     const part = (at: number): number => parseInt(hex.slice(at, at + 2), 16);
     return `rgba(${part(0)}, ${part(2)}, ${part(4)}, ${alpha})`;
 };
+
+/** With more recordings drawn than this, only those with a role are named beside their lines (R6). */
+const NAMED_MOST = 6;
+
+/** Whether two comparisons are of the same recordings in the same roles. */
+const sameRecordings = (a: OverlayRecordings, b: OverlayRecordings): boolean =>
+    JSON.stringify([a.others, a.base, a.compare, a.comparedSlot]) === JSON.stringify([b.others, b.base, b.compare, b.comparedSlot]);
 
 /** The Δ lane's share of the plots' height, as the old Δ pane under the overlay had it. */
 const DELTA_SHARE = 0.35;
@@ -162,6 +183,11 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     let eventOfLine = new Map<string, { path: string; id: number; time: number; out: boolean }>();
     /** The line the Figure's pointer reads now. */
     let readLine: string | null = null;
+    /** What the figure draws a line of, by its keys before (the picture kept while the next is on its way is counted by them). */
+    const pathOfKeyBefore = new Map<string, string>();
+    const pathFor = (key: string): string | undefined => pathOfKey.get(key) ?? pathOfKeyBefore.get(key);
+    /** Whether the next spec's lines are the same recordings' as the picture's: its lines may stay under their names meanwhile. */
+    let sameLines = false;
     let recordings: OverlayRecordings = { others: [], base: [], compare: [], delta: false };
     /** The spec last shown, for an export of it. */
     let lastSpec: ReturnType<typeof compareOverlay> | null = null;
@@ -191,7 +217,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     /** The base's counts by recording (its line's, as the service made them). */
     const baseCounts = (members: FigureMembers | null): OverlayCounts | null => {
         const lines = members?.lines.filter(item => isBaseLine(item.line)) ?? [];
-        return lines.length ? { used: lines.flatMap(line => line.used).map(key => pathOfKey.get(key) ?? key), excluded: lines.flatMap(line => line.excluded).map(item => ({ path: pathOfKey.get(item.key) ?? item.key, reason: item.reason })) } : null;
+        return lines.length ? { used: lines.flatMap(line => line.used).map(key => pathFor(key) ?? key), excluded: lines.flatMap(line => line.excluded).map(item => ({ path: pathFor(item.key) ?? item.key, reason: item.reason })) } : null;
     };
     /** A line's calibration word, as the picture says it (計算ア): an uncalibrated line on an axis named calibrated. */
     const wordOf = (members: FigureMembers | null, line: string): string =>
@@ -201,7 +227,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
      * another unit or reference, or failed (no picture of it can be had: a region past its end).
      */
     const leftOut = (members: FigureMembers | null, path: string): string => {
-        const reason = members?.shown.excluded.find(item => pathOfKey.get(item.key) === path)?.reason;
+        const reason = members?.shown.excluded.find(item => pathFor(item.key) === path)?.reason;
         return reason === 'other-reference' ? deps.leftOtherReference ?? '' : reason === 'failed' ? deps.leftFailed ?? '' : '';
     };
     const lineOfPath = (path: string): string | undefined => [...pathOfLine].find(([, of]) => of === path)?.[0];
@@ -232,16 +258,25 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         deps.zoomAttributes.dataset.diffYWindow = part(DELTA_LANE, 'y');
     };
 
+    const noteOf = (path: string | undefined): string => (path !== undefined ? paint?.note?.(path) ?? '' : '');
     const nameOfLine = (line: FigureLineName): string => {
         if (!paint) return line.id;
         if (line.id === OVERLAY_LINE.delta) return 'Δ';
         // Named while a picture is shown only (the readout is empty while one is on its way): its own counts.
-        if (line.id === OVERLAY_LINE.base) return baseName(counted);
+        if (line.id === OVERLAY_LINE.base) return baseName(counted) + noteOf(recordings.base.length === 1 ? recordings.base[0] : undefined);
         const path = pathOfLine.get(line.id);
         // An event: its recording, its number (from 1) and where in the recording it was cut (the plot's time is from the trigger).
         const event = eventOfLine.get(line.id);
         if (event) return `${paint.name(event.path)} #${event.id + 1}${Number.isFinite(event.time) ? ` @ ${secondsText(event.time)}` : ''}`;
-        return path ? paint.name(path) : line.id;
+        return path ? paint.name(path) + noteOf(path) : line.id;
+    };
+    /** What stands beside a line in the plot: whose it is; nothing for the Δ (its headline names it) and for a trigger's events. */
+    const besideLine = (line: FigureLineName): string | undefined => {
+        if (!paint || recordings.events || line.id === OVERLAY_LINE.delta) return undefined;
+        const drawn = recordings.others.length + Math.min(1, recordings.base.length) + recordings.compare.length;
+        const path = pathOfLine.get(line.id);
+        if (path === undefined) return line.id === OVERLAY_LINE.base ? paint.baseName(null) : undefined;
+        return drawn > NAMED_MOST && recordings.others.includes(path) ? undefined : paint.beside(path);
     };
     const styleOfLine = (line: FigureLineName): { colour: string; width: number } => {
         if (!paint) return { colour: '#7f7f7f', width: 1.25 };
@@ -258,6 +293,16 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         return paint.style(path, line.id === OVERLAY_LINE.compare(1) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');
     };
 
+    /** The headline's button says whether its point stands in a band: with none it is not pressable and says why. */
+    const headed = (of: Figure): void => {
+        const button = deps.headlineButton;
+        if (!button) return;
+        const hint = of.inspect().headlineBand ? button.listen : button.none;
+        button.element.setAttribute('aria-disabled', String(hint === button.none));
+        for (const name of ['data-hint', 'aria-description']) button.element.setAttribute(name, hint);
+        // (Its words whole at the pointer too: in a narrow window the headline is cut short.)
+        button.element.setAttribute('title', `${of.inspect().headline}\n${hint}`);
+    };
     /** How far above the Δ lane's frame its headline's box starts (its 18 px, in the Figure's 22 px between lanes). */
     const HEADLINE_ABOVE_LANE = 20;
     const make = (): Figure => {
@@ -266,9 +311,13 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             ...(deps.hint ? { hint: deps.hint } : {}),
             // Filling its box by CSS (createFigure, fill), so it follows the layout at once; told its size here.
             fill: true,
+            narrows: true,
+            keepWhileWaiting: () => sameLines,
+            waitingWords: before => paint?.waiting?.(before) ?? '',
             laneHeights: height => ({ delta: Math.round(height * DELTA_SHARE) }),
             deltaSlot: () => recordings.comparedSlot,
             lineLabel: nameOfLine,
+            lineName: besideLine,
             lineStyle: styleOfLine,
             // An image lane is named by its recording (the lanes are not overlaid: each says whose it is).
             laneLabel: lane => { const line = imageLaneLine(lane); return line ? nameOfLine({ id: line }) : lane; },
@@ -285,12 +334,13 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             range = specified ? { view, under: deps.freshZoom() } : null;
             deps.rerender();
         });
-        made.on('picture', members => { counted = members; written(); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
+        made.on('picture', members => { counted = members; pathOfKeyBefore.clear(); written(); headed(made); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
         made.on('reset', () => deps.wholeZoom?.());
         // The Δ's headline (largest Δ) stands over the Δ lane it is of, in the room the Figure leaves above it (R7),
         // not over the overlay: put where the lane is drawn, out of the layout so the overlay does not move with it.
         made.on('placed', lanes => {
-            const head = deps.headlineHost.parentElement;
+            // (The headline's box: around its button where it has one.)
+            const head = (deps.headlineButton?.element ?? deps.headlineHost).parentElement;
             if (!head) return;
             const delta = lanes.find(lane => lane.id === DELTA_LANE);
             head.dataset.placed = delta ? 'true' : 'false';
@@ -317,9 +367,17 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     };
     return {
         show(next, nextPaint) {
+            // Of the same recordings under other conditions, and some of their answers are not in: the picture stays,
+            // said to be of the conditions before, rather than being drawn a recording at a time (design-spec D19).
+            if (nextPaint.pending && figure && sameRecordings(recordings, next)) {
+                if (paint) paint.waiting = nextPaint.waiting;
+                if (figure.hold()) return;
+            }
+            const linesBefore = JSON.stringify([...pathOfLine]);
             paint = nextPaint;
             recordings = next;
             const keys = new Map<string, FigureKey>();
+            for (const [key, path] of pathOfKey) pathOfKeyBefore.set(key, path);
             pathOfKey = new Map();
             pathOfLine = new Map();
             const keyFor = (path: string): string => {
@@ -370,6 +428,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 figure ??= make();
                 if (!observer) { const size = sizeOf(); figure.resize(size.width, size.height); }
                 lastSpec = compareOverlay({ others: [], base: [], compare: [], delta: false, events: lines, ...(apart ? { apart: [] } : {}), keys: [...keys.values()] });
+                sameLines = linesBefore === JSON.stringify([...pathOfLine]);
                 figure.show(lastSpec, viewFor(lastSpec));
                 // The line under a still pointer may be left out now, or back.
                 const under = readLine ? eventOfLine.get(readLine) : undefined;
@@ -400,6 +459,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // Figure would stay drawn at a size it is not shown at (the flake of figureBaseGroup.spec.ts, a race).
             if (!observer) { const size = sizeOf(); figure.resize(size.width, size.height); }
             lastSpec = compareOverlay(inputs);
+            sameLines = linesBefore === JSON.stringify([...pathOfLine]);
             figure.show(lastSpec, viewFor(lastSpec));
             written();
         },
@@ -422,7 +482,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         },
         inspect: () => figure?.inspect() ?? null,
         exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),
-        exportPng(size, purpose = 'png') {
+        exportPng(size, purpose = 'png', conditions = '') {
             const shown = figure?.inspect();
             if (!figure || !shown || shown.waiting || !shown.dataId || !lastSpec) return Promise.resolve({ status: 'none' as const });
             const dataId = shown.dataId;
@@ -432,7 +492,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 const named: FigureLineName = { id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...('key' in line.of ? { key: line.of.key } : {}) };
                 // With its calibration word, as the page's legend says it (an uncalibrated line on a calibrated axis).
                 const word = line.id === OVERLAY_LINE.base && recordings.signals ? '' : wordOf(counted, line.id);
-                return [line.id, { name: nameOfLine(named) + word, style: styleOfLine(named) }] as const;
+                return [line.id, { name: nameOfLine(named) + word, beside: besideLine(named), style: styleOfLine(named) }] as const;
             })));
             // An image lane's recording, named in the lane as on the page (its lines are none: the strip has no entry of it).
             // With its calibration word, which the page says in its legend beside the canvas.
@@ -445,10 +505,14 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                     laneHeights: height => ({ delta: Math.round(height * DELTA_SHARE) }),
                     deltaSlot: () => recordings.comparedSlot,
                     lineLabel: line => taken.get(line.id)?.name ?? line.id,
+                    lineName: line => taken.get(line.id)?.beside,
                     lineStyle: line => taken.get(line.id)?.style ?? styleOfLine(line),
                     laneLabel: lane => lanesTaken.get(lane) ?? lane,
                 },
-                legend: lines => lines.flatMap(id => { const line = taken.get(id); return line ? [{ name: line.name, colour: line.style.colour }] : []; }),
+                legend: lines => [
+                    ...(conditions ? [{ name: conditions }] : []),
+                    ...lines.flatMap(id => { const line = taken.get(id); return line ? [{ name: line.name, colour: line.style.colour }] : []; }),
+                ],
             });
         },
     };

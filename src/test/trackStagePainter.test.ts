@@ -3,7 +3,9 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { ROLE_COLORS } from '../shared/gui/roleColors';
-import { emptyStageText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/trackStagePainter';
+import { legendHtml } from '../webview/runtime/comparePanes';
+import { offsetText } from '../webview/shell/numberText';
+import { emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/trackStagePainter';
 
 /**
  * The comparison's own markup around its Figure (trackStagePainter.ts): the controls, the headline's notes, the base
@@ -91,6 +93,21 @@ test('the legend names the base (a group with how its curve is made), the compar
     assert.deepEqual(overlayLegendItems({ comparePath: null, referencePath: null, role, named, strings }, [track('two.wav')], base).map(item => item.label), ['· · two.wav']);
 });
 
+test('a recording with a time offset says so beside its name, a group how many of its have one; with none, the legend is as it was', () => {
+    const base = { title: 'Base · n=3', group: true, gated: false, count: 3, held: false, playable: (path: string) => ({ path }) };
+    const moved = (path: string, slot: number | undefined) => ({ ...named(path, slot), ...(path === 'one.wav' ? { offset: { text: '−0.100 s', hint: 'why' } } : {}) });
+    const items = overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named: moved, strings }, [track('two.wav')], { ...base, offset: { text: '2 with a time offset', hint: 'why' } });
+    const html = legendHtml(items, strings);
+    const shown = [...new JSDOM(html).window.document.querySelectorAll('.compare-legend-item')].map(item => item.querySelector('.compare-offset')?.textContent ?? null);
+    assert.deepEqual(shown, ['2 with a time offset', '−0.100 s', null]);
+    assert.match(html, /<\/span> <span class="compare-offset" title="why" data-hint="why">−0\.100 s<\/span>/u, 'after its name, with its hint');
+    assert.doesNotMatch(legendHtml(overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named, strings }, [], base), strings), /compare-offset/u);
+    // Measured against the base slot's recording, which has no line of its own: the note over the plots says its offset.
+    const frame = { strings, waiting: false, referencePath: 'one.wav', comparePath: 'two.wav', named: moved };
+    assert.equal(stageModeHeadline(frame, [], null), strings.stageVsBase.replace('{file}', '0 · one.wav (−0.100 s)'));
+    assert.deepEqual([-0.1, 0.05, 0.0125].map(offsetText), ['−0.100 s', '+0.050 s', '+0.012500 s']);
+});
+
 test('the legend is written only when it changed and no role chip is open, and keeps the focus on its ▶', () => {
     const { document, dom_ } = page();
     (globalThis as unknown as Record<string, unknown>)['CSS'] = { escape: (text: string) => text };
@@ -108,9 +125,24 @@ test('the legend is written only when it changed and no role chip is open, and k
     assert.ok(legend.querySelector('details[open]'));
 });
 
-test('with no figure to show, the comparison says why: a trigger that found no event says to lower its level, any other step that it is not drawn', () => {
-    const words = { stepNotDrawable: 'no {frame}', stageNoEvents: 'lower it' };
+test('with no figure to show, the comparison says why: no recording to compare says how to choose one, a trigger that found no event says to lower its level, any other step that it is not drawn', () => {
+    const words = { stepNotDrawable: 'no {frame}', stageNoEvents: 'lower it', stepOpenCompare: 'choose one' };
     assert.equal(emptyStageText(words, { frame: 'ChannelFrameSegments', kind: 'line', events: [] }), 'lower it');
     assert.equal(emptyStageText(words, { frame: 'X', kind: 'none' }), 'no X');
-    assert.equal(emptyStageText(words, null), 'no ');
+    assert.equal(emptyStageText(words, null), 'choose one');
+});
+
+test('no recording computed: the reason in the app\'s words, the host\'s own where it has none, never a region by default', () => {
+    for (const language of ['en', 'ja']) {
+        const said = getStrings(language);
+        const text = (why: string | undefined): string => nothingComputedText(said, why);
+        assert.equal(text('region-end'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionEnd));
+        assert.equal(text('too-short'), said.stageNothingComputedWhy.replace('{why}', said.stageTooShort));
+        assert.equal(text('region-outside'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionOutside));
+        assert.equal(text('no-overlap'), said.stageNothingComputedWhy.replace('{why}', said.stageNoOverlap));
+        assert.equal(text('order'), said.stepCannotShow.replace('{why}', said.stageOrder));
+        assert.equal(text('Selected channels have different units'), said.stageNothingComputedWhy.replace('{why}', 'Selected channels have different units'));
+        assert.equal(text(undefined), said.stageNothingComputed);
+        for (const why of ['too-short', 'order', undefined]) assert.doesNotMatch(text(why), /region|区間/);
+    }
 });

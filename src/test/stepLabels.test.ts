@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { RecipeStep, StepParam } from '../shared/recipe/recipeSteps';
-import { channelText, formatNumber, fromShown, invalidReason, stepChipLabel, stepLabel } from '../webview/runtime/stepLabels';
+import { channelText, formatNumber, fromShown, invalidReason, stepChipLabel, stepLabel, stepNamed } from '../webview/runtime/stepLabels';
 
 const strings = getStrings('en');
 const step = (name: string, params: RecipeStep['params'] = {}, extra: Partial<RecipeStep> = {}): RecipeStep => ({
@@ -18,6 +18,9 @@ test('chip labels name the step by what it does, with its values', () => {
     assert.equal(stepChipLabel(step('time_slice'), strings), `${strings.stepRegion} ${strings.stepAll}`);
     assert.equal(stepChipLabel(step('time_slice'), strings, { start: 0.5, end: 1.25 }), `${strings.stepRegion} 0.50–1.25 s`);
     assert.equal(stepChipLabel(step('get_channel'), strings), 'get_channel');
+    const ja = getStrings('ja');
+    assert.deepEqual(['loudness_zwtv', 'roughness_dw', 'roughness_dw_spec', 'sharpness_din'].map(name => stepChipLabel(step(name), ja)), ['ラウドネス', 'ラフネス', 'ラフネス（帯域ごと）', 'シャープネス']);
+    assert.deepEqual([stepNamed('welch', ja), stepNamed('stft', ja)], ['平均スペクトル', 'stft'], 'a sentence of the page names a step as its chip does');
     assert.equal(stepChipLabel(step('coherence', {}, { reference: 'slot' }), strings), `coherence · ${strings.stagePairBase}`);
 });
 
@@ -26,8 +29,8 @@ test('channels are shown from 1, a negative index from the last when the channel
     assert.equal(channelText(-1, 4), '4');
     assert.equal(channelText(-1), '-1');
     assert.equal(channelText('c1'), '?');
-    assert.equal(stepLabel(step('select_pair', { output: 1, input: 0 }), strings, {}, false), strings.stepPair.replace('{output}', '2').replace('{input}', '1'));
-    assert.equal(stepLabel(step('select_pair', { output: 'c2', input: 'c1' }), strings, {}, false), 'c2 / c1');
+    assert.equal(stepLabel(step('select_pair', { output: 1, input: 0 }), strings, {}), strings.stepPair.replace('{output}', '2').replace('{input}', '1'));
+    assert.equal(stepLabel(step('select_pair', { output: 'c2', input: 'c1' }), strings, {}), 'c2 / c1');
     assert.equal(fromShown(channelParam, 2), 1);
     assert.ok(Number.isNaN(fromShown(channelParam, 0)));
     assert.equal(fromShown(channelParam, -1), -1);
@@ -36,11 +39,10 @@ test('channels are shown from 1, a negative index from the last when the channel
     assert.equal(formatNumber(undefined), '');
 });
 
-test('the 1/3-octave chip shows its band range only when the bar is opened', () => {
+test('the 1/3-octave chip is its name and one value: its band range is in the step\'s settings', () => {
     const noct = step('noct_spectrum', { fmin: 20, fmax: 5000 });
-    assert.equal(stepLabel(noct, strings, {}, false), strings.stepOctave);
-    assert.equal(stepLabel(noct, strings, {}, true), `${strings.stepOctave} 20 Hz–5 kHz`);
-    assert.equal(stepLabel(step('noct_spectrum', { n: 6 }), strings, {}, false), '1/6 oct');
+    assert.equal(stepLabel(noct, strings, {}), strings.stepOctave);
+    assert.equal(stepLabel(step('noct_spectrum', { n: 6 }), strings, {}), '1/6 oct');
 });
 
 test('the reason a step cannot run names the step it depends on by its chip', () => {

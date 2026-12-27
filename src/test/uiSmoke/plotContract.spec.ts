@@ -8,6 +8,7 @@ import { INPUT_FRAME, isCharted, outputOf, WANDAS_OPERATIONS } from '../../share
 import { reachableFrameKinds } from '../helpers/frameKinds';
 import { DIFF_COLOR, FLAG_COLOR, ROLE_COLORS } from '../../shared/gui/roleColors';
 import { drawnFigure, drawnRow, PAIR_FIGURE, rowFigure, ROW_SPECTROGRAM, ROW_WAVE } from './tracksFigures';
+import { pressStepTool } from './stepTools';
 
 const STR_EN = getStrings('en');
 
@@ -87,11 +88,11 @@ async function figureDrawn(page: Page, lane = 'overlay', canvas = FIGURE): Promi
 }
 const partOf = async (page: Page, lane: string, canvas = FIGURE): Promise<{ x: Part; y: Part }> => (await figureDrawn(page, lane, canvas)).lanes.find(item => item.id === lane)!.part!;
 /** The Figure of the recordings under a trigger's events (a lane a recording), its readout and the row it is in. */
-type FigureOn = { canvas: string; readout: string; row: string; /** The element that holds the axis across, where it is not under the Figure's last lane. */ acrossAxis?: string; /** How far left of a lane its axis up is pressed (30 px by default). */ upAxisLeft?: number };
+type FigureOn = { canvas: string; readout: string; row: string; /** The element that holds the axis across, where it is not under the Figure's last lane. */ acrossAxis?: string; /** How far left of a lane its axis up is pressed (30 px by default). */ upAxisLeft?: number; /** The box zoom is an Alt+drag here (a Tracks row, whose plain drag places what is listened to: R13). */ altZooms?: boolean };
 const LANES_FIGURE: FigureOn = { canvas: '[data-stage-lanes-figure] canvas[data-figure]', readout: '[data-stage-lanes-figure-head] [data-plot-readout]', row: '[data-stage-lanes-figure-head]' };
 const OVERLAY_FIGURE: FigureOn = { canvas: FIGURE, readout: '.track-stage-controls [data-plot-readout]', row: '.track-stage-controls' };
 /** A Tracks row's Figure: its readout is the toolbar's, its axis across the screen's time ruler above the rows (no ticks of its own). */
-const ROW_FIGURE: FigureOn = { canvas: rowFigure(0), readout: '#plot-readout', row: '#toolbar', acrossAxis: '#ruler-canvas', upAxisLeft: 12 };
+const ROW_FIGURE: FigureOn = { canvas: rowFigure(0), readout: '#plot-readout', row: '#toolbar', acrossAxis: '#ruler-canvas', upAxisLeft: 12, altZooms: true };
 const narrower = (part: Part): boolean => part.end - part.start < 0.999;
 
 /**
@@ -114,6 +115,8 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     const image = !!seen.lanes.find(item => item.id === lane)!.image;
     const box = (await page.locator(on.canvas).boundingBox())!;
     const at = (across: number, down: number): { x: number; y: number } => ({ x: box.x + frame.left + frame.width * across, y: box.y + frame.top + frame.height * down });
+    /** Held for a box zoom where the Figure's is an Alt+drag. */
+    const zoomKey = async (down: boolean): Promise<void> => { if (on.altZooms) await (down ? page.keyboard.down('Alt') : page.keyboard.up('Alt')); };
     const whole = async (): Promise<void> => { await page.mouse.move(at(0.5, 0.5).x, at(0.5, 0.5).y); await page.keyboard.press('0'); await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false); };
     // Readout: the point read, in the row above the plots, its mark at it. The pointer on a point drawn near the middle
     // across (a line of a few points has none under most places), one with a point after it for → to step to.
@@ -167,20 +170,24 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     await expect.poll(async () => { const part = (await partOf(page, lane, on.canvas)).x; return narrower(part) && Math.abs((part.start + part.end) / 2 - 0.5) < 0.01; }).toBe(true);
     await whole();
     // A box zoom: both axes of the lane.
+    await zoomKey(true);
     await page.mouse.move(at(0.3, 0.3).x, at(0.3, 0.3).y);
     await page.mouse.down();
     await page.mouse.move(at(0.6, 0.7).x, at(0.6, 0.7).y, { steps: 5 });
     await page.mouse.up();
+    await zoomKey(false);
     await expect.poll(async () => { const part = await partOf(page, lane, on.canvas); return narrower(part.x) && narrower(part.y); }).toBe(true);
     await page.mouse.dblclick(middle.x, middle.y);
     await expect.poll(async () => { const part = await partOf(page, lane, on.canvas); return narrower(part.x) || narrower(part.y); }).toBe(false);
     // A drag whose release never reaches the page (let go outside it): a move with no button ends it, nothing done.
+    await zoomKey(true);
     await page.mouse.move(at(0.3, 0.3).x, at(0.3, 0.3).y);
     await page.mouse.down();
     await page.mouse.move(at(0.5, 0.6).x, at(0.5, 0.6).y, { steps: 3 });
     await page.evaluate(({ x, y }) => document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, buttons: 0, bubbles: true })), at(0.6, 0.7));
     expect((await figureSeen(page, on.canvas)).box, 'the box goes with the press').toBeNull();
     await page.mouse.up();
+    await zoomKey(false);
     await settled(page);
     expect(narrower((await partOf(page, lane, on.canvas)).x), 'a lost release zooms nothing').toBe(false);
     // The axis across's range, typed, then Auto.
@@ -220,10 +227,12 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     await popover.locator('button[id$="-range-apply"]').click();
     await expect.poll(async () => { const part = await partOf(page, lane, on.canvas); return narrower(part.y) && !narrower(part.x); }).toBe(true);
     await ticksAtTheirPlaces('the level axis typed narrower');
+    await zoomKey(true);
     await page.mouse.move(at(0.3, 0.3).x, at(0.3, 0.3).y);
     await page.mouse.down();
     await page.mouse.move(at(0.6, 0.7).x, at(0.6, 0.7).y, { steps: 5 });
     await page.mouse.up();
+    await zoomKey(false);
     await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(true);
     await ticksAtTheirPlaces('a box on both axes');
     await page.mouse.dblclick(onUp.x, onUp.y);
@@ -259,7 +268,7 @@ test('a trigger\'s events plot and the lanes under it answer the same gestures a
     await page.setViewportSize({ width: 1280, height: 1100 });
     await openComparison(page, scanned!);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('trigger');
     await bar.locator('.step-menu-item[data-op="wandas.audio.trigger"]').click();
@@ -346,7 +355,7 @@ for (const [kind, chain] of reachableFrameKinds()) {
         await openComparison(page, scanned!);
         const answered = new Set((await stageScans(page)).map(request => request.requestId));
         const bar = page.locator('.track-stage-bar');
-        await bar.locator('.step-chip', { hasText: STR_EN.stepAverage }).locator('[data-action="step-delete"]').click();
+        await pressStepTool(bar.locator('.step-chip', { hasText: STR_EN.stepAverage }), 'step-remove');
         for (const id of chain) {
             await bar.locator('[data-action="step-add"]').click();
             await bar.locator('[data-step-menu-filter]').fill(id.split('.').pop()!);
@@ -431,7 +440,7 @@ test('the lanes under a trigger zoom on their own (the recording\'s time, not th
     await page.setViewportSize({ width: 1280, height: 1100 });
     await openComparison(page, scanned!);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: getStrings('en').stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: getStrings('en').stepAverage }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('trigger');
     await bar.locator('.step-menu-item[data-op="wandas.audio.trigger"]').click();

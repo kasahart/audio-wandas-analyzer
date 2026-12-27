@@ -2,16 +2,16 @@
  * A tile of the folder table's tile view: one recording's kept picture (python-backend/services/tile_answers.py) as
  * an image lane, drawn by the figure service. The screen draws many of these side by side, so a tile has no axis
  * across and no colour bar of its own; its frequency axis is drawn only where the screen gives it room (the first
- * tile of a row). Tiles share one colour range by naming each other's extents (the spec's `scaleWith`).
+ * tile of a row). Every tile names the same extents (the spec's `scaleWith`), and its colour range is of those alone.
  */
 import type { FigureAnswers } from '../answers/figureRequests';
 import { createFigure, type Figure, type FigureInspection, type FigureSpec, type FigureTypedAxis, type FigureView, type FigureWords } from '../figure/index';
 
-/** What a tile draws: its kept picture, whether it is calibrated, the extents its colour range is shared with, and the frequency range it is shown over. */
+/** What a tile draws: its kept picture, whether it is calibrated, the extents its colour range is of, and the frequency range it is shown over. */
 export interface TilePicture {
     key: string;
     calibrated: boolean;
-    /** The extents of the other tiles on screen (their keys, and whether each one's recording is calibrated); its own is the picture's. */
+    /** The extents every tile's colour range is of (their keys, and whether each one's recording is calibrated); none: the picture's own. */
     scaleWith: ReadonlyArray<{ key: string; calibrated: boolean }>;
     /**
      * The frequency range (Hz) every tile on screen is shown over: recordings of other sample rates end elsewhere, and
@@ -31,7 +31,7 @@ export interface TilePicture {
 export function tileSpec(picture: TilePicture): FigureSpec {
     const others = picture.scaleWith.filter(other => other.key !== picture.key);
     return {
-        lanes: [{ id: 'tile', kind: 'image' as const, lines: [{ id: 'tile', of: { key: picture.key } }], ...(others.length ? { scaleWith: others.map(other => other.key) } : {}) }],
+        lanes: [{ id: 'tile', kind: 'image' as const, lines: [{ id: 'tile', of: { key: picture.key } }], ...(others.length ? { scaleWith: others.map(other => other.key), scaleOwn: false } : {}) }],
         keys: [{ key: picture.key, calibrated: picture.calibrated }, ...others].map(({ key, calibrated }) => ({ key, state: 'usable' as const, version: key, calibrated })),
     };
 }
@@ -79,6 +79,8 @@ export interface TileFigureDeps {
 
 export interface TileFigure {
     show(picture: TilePicture): void;
+    /** Another size of the picture: the one shown is stretched to it until it is drawn at it. */
+    resize(size: { width: number; height: number }): void;
     inspect(): FigureInspection;
     dispose(): void;
 }
@@ -88,7 +90,7 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
     const figure: Figure = createFigure({
         document: deps.document, host: deps.host, requests: deps.answers.figure(), words: deps.words, label: deps.label,
         size: { width: size.axis + size.width + (deps.across ? RIGHT_ROOM : 0), height: size.height + (deps.across ? ACROSS_ROOM : 0) },
-        margin: { left: size.axis, right: deps.across ? RIGHT_ROOM : 0, top: 0, bottom: deps.across ? ACROSS_ROOM : 0 }, acrossAxis: deps.across === true, upAxis: size.axis > 0, colourBar: false, keys: false, imagePalette: 'viridis',
+        margin: { left: size.axis, right: deps.across ? RIGHT_ROOM : 0, top: 0, bottom: deps.across ? ACROSS_ROOM : 0 }, acrossAxis: deps.across === true, upAxis: size.axis > 0, colourBar: false, keys: false,
         ...(deps.readout ? { readout: deps.readout } : {}),
         // The tile's caption names the recording: nothing is written over the picture; the readout names it.
         laneLabel: () => '',
@@ -108,6 +110,7 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
     return {
         // A tile is not zoomed by itself: its ranges are the screen's, for all tiles.
         show: picture => { showing = picture.key; figure.show(tileSpec(picture), tileView(picture)); },
+        resize: ({ width, height }) => figure.resize(size.axis + width + (deps.across ? RIGHT_ROOM : 0), height + (deps.across ? ACROSS_ROOM : 0)),
         inspect: () => figure.inspect(),
         dispose: () => figure.dispose(),
     };

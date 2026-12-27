@@ -32,6 +32,14 @@ test('markdown report is a pure function of tracks, loop region and time', () =>
     assert.match(report, /- long\.wav: \/audio\/long\.wav$/);
 });
 
+test('the markdown report writes a file\'s name as it is: full-width spaces and two spaces in a row stay, a line break or a tab does not', () => {
+    const report = buildMarkdownReport([track('全角\u3000スペース  入り.wav', 0), track('a\r\nb\tc.wav', 0)], undefined, new Date('2026-10-11T00:00:00Z'));
+    const rule = 'Rule: a name in a report is the file\'s own. Fix: analysisReport.ts markdownInline';
+    assert.ok(report.includes('| 全角\u3000スペース  入り.wav |'), rule);
+    assert.ok(report.includes('- 全角\u3000スペース  入り.wav: '), rule);
+    assert.ok(report.includes('| a b c.wav |'), 'a table row stays one line');
+});
+
 test('notebook loads each track from its report source path', () => {
     const exported = track('x.wav', 0);
     exported.result.reportSourcePath = 'audio/01-x.wav';

@@ -60,15 +60,15 @@ test('directory selection uses live result updates with resource URIs, cache reu
         updateResults: (target, results) => ComparisonPanel.updateResults(target, results),
         replaceResult: (target, result) => ComparisonPanel.replaceResult(target, result),
         showResults: () => panel,
-        showDirectory: () => { webview.html = 'initial shell'; return panel; },
+        showDirectory: (...given) => { handed.push(given.at(-1)); webview.html = 'initial shell'; return panel; },
         updateDirectoryResults: (results, target, selectedFilePaths) => ComparisonPanel.updateDirectoryResults(
             results, target as vscode.WebviewPanel, selectedFilePaths,
         ),
     };
-    const writes: string[] = [], errors: string[] = [], analyzed: string[][] = [];
+    const writes: string[] = [], kept = new Map<string, unknown>(), handed: unknown[] = [], errors: string[] = [], analyzed: string[][] = [];
     const context = {
         extensionUri: uri('/extension'),
-        workspaceState: { get: <T>(_key: string, fallback: T) => fallback, update: async (key: string) => { writes.push(key); } },
+        workspaceState: { get: <T>(key: string, fallback: T) => (kept.has(key) ? kept.get(key) as T : fallback), update: async (key: string, value: unknown) => { writes.push(key); kept.set(key, value); } },
     } as unknown as SpectrogramSettingsContext & { extensionUri: vscode.Uri };
     const host: PanelControllerHost = {
         fileSystem: {
@@ -195,5 +195,14 @@ test('directory selection uses live result updates with resource URIs, cache reu
         receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
         await tick();
         assert.deepEqual(openings, [opening]);
+
+        // Touch plays off is kept by the extension: the panel closed (its page's own state gone with it), the next one starts with it.
+        assert.deepEqual(handed.at(-1), {});
+        receive!({ type: 'update-view-settings', settings: { touchPlays: false } });
+        await tick();
+        receive!({ type: 'update-view-settings', settings: { touchPlays: 'no' } });
+        await tick();
+        await controller.analyzeTarget(uri('/retention') as vscode.Uri);
+        assert.deepEqual(handed.at(-1), { touchPlays: false });
     } finally { controller.dispose(); }
 });

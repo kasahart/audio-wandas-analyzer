@@ -40,7 +40,7 @@ test('the ruler names its axis at its right end, fitted as every axis name is, a
     paintTimeRuler(canvas, ticks, 'Time [s]', 500, colors);
     const name = texts[texts.length - 1];
     assert.equal(name.text, 'Time [s]', 'the name is written whole: quantity and unit (R4)');
-    assert.ok(Math.abs(name.x + 8 * 6 + 2 - 500) < 1e-9, `the name ends at the right end of the rows' width (${name.x})`);
+    assert.ok(Math.abs(name.x + 8 * 7.2 + 2 - 500) < 1e-9, `the name ends at the right end of the rows' width (${name.x})`);
     // The tick at 480 px would be written under the name: its number is left out, its line is not this test's.
     assert.deepEqual(texts.slice(0, -1).map(item => item.text), ['0', '1', '2', '3', '4']);
     assert.equal((canvas as unknown as { dataset: Record<string, string> }).dataset.plotAxisCanvas, '', 'the canvas is marked as an axis canvas for the browser audit (canvasAudit.ts)');

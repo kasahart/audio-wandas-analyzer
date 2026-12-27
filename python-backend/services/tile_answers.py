@@ -15,6 +15,7 @@ from typing import NotRequired, TypedDict
 import numpy as np
 
 from frames.level_identity import LevelIdentity
+from frames.level_spread import level_spread
 from frames.stage_view import floored_db
 from services.answer_store import STORE
 from services.tracks_answers import (
@@ -143,7 +144,7 @@ def keep_tile_image(
     """Keeps a channel's tile picture under ``key`` and the extent of its whole STFT levels under ``extent_key``;
     whether the store holds the picture. Across, the lane is the recording's own length; up, to the highest
     frequency of the STFT."""
-    extent = level_extent(levels_db)
+    extent, spread = level_extent(levels_db), level_spread(levels_db, identity[1])
     values, xs, ys = thinned(levels_db, centres, freqs, scale)
     nyquist = float(freqs[-1]) if np.asarray(freqs).size else 0.0
     STORE.put(
@@ -157,9 +158,10 @@ def keep_tile_image(
             x_limits=(0.0, float(duration)),
             y_limits=_limits(scale, nyquist),
             extent=extent,
+            spread=spread,
         ),
     )
-    keep_track_image_extent(extent_key, extent, identity)
+    keep_track_image_extent(extent_key, extent, identity, spread=spread)
     return STORE.has(key)
 
 

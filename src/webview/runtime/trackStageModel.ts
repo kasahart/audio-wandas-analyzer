@@ -4,7 +4,8 @@
  */
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
-import { activeSlotReferenced, recipeKey, recipeSteps, slotReferenced, TIME_SLICE, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
+import { activeSlotReferenced, recipeKey, recipeNodes, recipeSteps, slotReferenced, TIME_SLICE, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
+import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { withChannel } from '../../shared/recipe/channelSelection';
 import { INPUT_STAGE, recipeWithout } from './stepBarModel';
 import type { StageSpec } from './stageSource';
@@ -32,10 +33,8 @@ export interface TrackStageState {
     compared: number;
     held: number | null;
     groupBase: boolean;
-    /** The region set with the step bar's region chip (s; null: the whole file). */
+    /** The app's one region as the step bar last had it (s; null: the whole recordings). */
     regionSet: EntryRegion | null;
-    /** The tracks' selection waiting to be the region chip (set as the comparison opens from the tracks). */
-    pendingRegion: EntryRegion | null;
     /** The step held to see the chain without it. */
     heldStep: RecipeStep | null;
     /** Large base groups the user asked to scan, and the one on screen. */
@@ -47,7 +46,7 @@ export interface TrackStageState {
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };
 
 export function initialStageState(): TrackStageState {
-    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, pendingRegion: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
+    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
 }
 
 /**
@@ -55,13 +54,7 @@ export function initialStageState(): TrackStageState {
  * the result, such as the average spectrum, where a difference can be seen). The rest of what it showed before is forgotten.
  */
 export function openStageState(state: TrackStageState, stage: string | undefined): void {
-    Object.assign(state, { stage: stage ?? state.stage, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true, pendingRegion: null });
-}
-
-/** The part of the files compared: the region chip's, unless it is bypassed. */
-export function liveRegion(recipe: RecipeDocument | undefined, regionSet: EntryRegion | null): EntryRegion | null {
-    const slice = recipe ? recipeSteps(recipe).find(step => step.operation === TIME_SLICE) : undefined;
-    return slice?.bypassed ? null : regionSet;
+    Object.assign(state, { stage: stage ?? state.stage, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true });
 }
 
 /**
@@ -127,3 +120,61 @@ export function holdStageSpec(recipe: StageRecipe | null, id: string | null, ste
     return { key: `hold|${recipeKey(without)}|${regionKey(region)}|${shownOf}`, message: { recipe: without, ...(region ? { region } : {}), stage: shownOf } };
 }
 
+/** The Frames with no time axis: a value of the whole recording, wherever on the timeline it stands. */
+const TIMELESS_FRAMES: readonly string[] = ['SpectralFrame', 'NOctFrame', 'CepstralFrame', 'CoherenceFrame', 'TransferFunctionFrame', 'CrossSpectralFrame', 'CrossCorrelationFrame'];
+
+/** Whether two recordings are paired over what both have on the tracks' timeline (placedSpec asks so): not each over the region's own part. */
+export const pairPlaced = (offsets: ReadonlyMap<string, number> | undefined, region: boolean, own: string, other: string): boolean =>
+    !!offsets?.size && (region || !!offsets.get(own) || !!offsets.get(other));
+
+/**
+ * A recording's scan at its place on the tracks' timeline. `offsets`: the time offsets set on the tracks, by file (none
+ * of 0). A scan no offset bears on is asked as it is: no track has one; or this file (and the one it is paired with) has
+ * none and no region is set; or its step gives one value of the whole recording (`frame`: the Frame the step gives).
+ * With a region every file is asked at its place, 0 too: the region is of the timeline, and each gives the part it has.
+ */
+export function placedSpec(spec: StageSpec, offsets: ReadonlyMap<string, number> | undefined, filePath: string, frame: string | undefined): StageSpec {
+    if (!offsets?.size) return spec;
+    const { region, reference } = spec.message;
+    const own = offsets.get(filePath) ?? 0, theirs = reference ? offsets.get(reference.filePath) ?? 0 : 0;
+    const timeless = !reference && frame !== undefined && TIMELESS_FRAMES.includes(frame);
+    if (reference ? !pairPlaced(offsets, !!region, filePath, reference.filePath) : !region && (!own || timeless)) return spec;
+    return {
+        key: `${spec.key}|at|${own}${reference ? `|${theirs}` : ''}`,
+        message: { ...spec.message, offsetSeconds: own, ...(reference ? { reference: { ...reference, offsetSeconds: theirs } } : {}) },
+    };
+}
+
+/** wandas' STFT: what makes a sound's spectrogram, and the average spectrum (welch) whose FFT it is taken with. */
+const STFT = 'wandas.audio.stft';
+const WELCH = 'wandas.audio.welch';
+/** The steps that make a spectrum of the sound itself: an average spectrum, the whole sound's spectrum, 1/N-octave band levels. */
+const SOUND_SPECTRA: readonly string[] = [WELCH, 'wandas.audio.fft', 'wandas.audio.noct_spectrum'];
+/** What an STFT shares with the average spectrum it stands in for: the same FFT length and window, so their frequency points are the same. */
+const STFT_OF_WELCH: readonly string[] = ['n_fft', 'window', 'win_length'];
+
+/** Whether `step` makes a spectrum of the sound itself (not of another spectrum, a pair of channels or the base slot): the sound it is made of has a spectrogram. */
+export function spectrumOfSound(step: RecipeStep | undefined): boolean {
+    return !!step && step.invalid === undefined && !step.bypassed && step.reference === undefined && step.input === INPUT_FRAME && SOUND_SPECTRA.includes(step.operation);
+}
+
+/**
+ * The scan for the spectrogram of the sound step `id`'s spectrum is made of: `own` (the scan of that step) with the
+ * step itself taken by wandas' STFT, so every step before it (the region, the filters, the channel) is the same and
+ * the picture is of the very sound the spectrum is of. An average spectrum's FFT length and window are the STFT's
+ * too; any other step's STFT is wandas' own. `entry`: the Recipe a scan that names none is run with (the entry's
+ * own). Undefined where there is no Recipe, no such step or no STFT.
+ */
+export function spectrogramSpec(own: StageSpec, id: string, entry?: RecipeDocument): StageSpec | undefined {
+    const stft = catalogOperation(STFT);
+    const recipe = own.message.recipe ?? entry;
+    if (!stft || !recipe || !recipeNodes(recipe).some(node => node.id === id)) return undefined;
+    const copy = JSON.parse(JSON.stringify(recipe)) as RecipeDocument;
+    for (const node of recipeNodes(copy)) {
+        if (node.id !== id) continue;
+        node.params.entries = node.operation === WELCH ? node.params.entries.filter(([name]) => STFT_OF_WELCH.includes(name)) : [];
+        node.operation = STFT;
+        node.version = stft.version;
+    }
+    return { key: `spectrogram|${own.key}`, message: { ...own.message, recipe: copy } };
+}

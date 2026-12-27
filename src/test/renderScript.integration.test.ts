@@ -18,7 +18,8 @@ import assert from 'node:assert/strict';
 import { getRenderScript, getRenderStyles } from './helpers/comparisonScriptLoader';
 import { createWebviewEnv, evalScript } from './helpers/webviewTestEnv';
 import { answerCursorRequests, answerFigures, cursorAnswers, cursorKey, drawnSpecs, figureRequests, lastDrawnKeys, TEST_LINE } from './helpers/tracksFigures';
-import { OWN_COLORS } from '../shared/gui/roleColors';
+import { axisInk, useLightLevelColors } from '../webview/shell/levelColours';
+import { FLAG_COLOR, LIGHT_FLAG_COLOR, OWN_COLORS } from '../shared/gui/roleColors';
 import { csvRecords } from '../shared/utils/csv';
 
 /** テスト用の最小 AnalysisResult JSON */
@@ -212,6 +213,59 @@ test('renderStyles() defaults the panel palette to dark tones', () => {
     assert.match(styles, /--panel:\s*#1[0-9a-f]{5}/i);
     assert.doesNotMatch(styles, /--surface:\s*#fbfbf8/i);
     assert.doesNotMatch(styles, /--panel:\s*#ffffff/i);
+});
+
+test('the tiles\' colour key is the theme\'s level palette: the dark one by default, the light one under every light theme\'s body class (R5)', () => {
+    const styles = getRenderStyles();
+    const fix = 'Rule: docs/display-rules.md R5 (色の見本は絵と同じ色). Fix: src/webview/panels/comparisonDocument.ts .entry-tiles-key-bar, from src/webview/shell/levelColours.ts.';
+    assert.match(styles, /\.entry-tiles-key-bar \{[^}]*linear-gradient\(to right, rgb\(34, 16, 62\) 0%, rgb\(96, 30, 140\) 30%, rgb\(228, 74, 44\) 68%, rgb\(252, 244, 170\) 100%\)/u, fix);
+    assert.match(styles, /body\.vscode-light \.entry-tiles-key-bar, body\.vscode-high-contrast-light \.entry-tiles-key-bar, body\[data-theme-kind="light"\] \.entry-tiles-key-bar \{ background: linear-gradient\(to right, rgb\(255, 246, 196\) 0%, rgb\(250, 214, 72\) 30%, rgb\(226, 69, 42\) 68%, rgb\(52, 12, 84\) 100%\)/u, fix);
+});
+
+/** The contrast of two colours (#rrggbb) as WCAG 2 counts it. */
+function contrastOf(one: string, other: string): number {
+    const light = (colour: string): number => {
+        const [r, g, b] = [1, 3, 5].map(at => parseInt(colour.slice(at, at + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [low, high] = [light(one), light(other)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+}
+
+test('words are read at 4.5:1 or more on every ground of the light and the dark theme: the secondary words, the accent as words, a figure\'s axis numbers (R5)', () => {
+    const styles = getRenderStyles(), rule = 'Rule: docs/display-rules.md R5 (字と地の明るさの比). Fix: ';
+    const blocks = { root: /:root \{([^}]*)\}/u, dark: /body\.vscode-dark, body\[data-theme-kind="dark"\] \{([^}]*)\}/u, light: /body\.vscode-light, body\[data-theme-kind="light"\] \{([^}]*)\}/u,
+        'browser light': /\n +body\[data-theme-kind="light"\] \{([^}]*)\}/u };
+    const coloursOf = (block: RegExp): Map<string, string> => new Map(Array.from((block.exec(styles)?.[1] ?? '').matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6});/gu), item => [item[1], item[2]]));
+    const root = coloursOf(blocks.root), light = coloursOf(blocks.light);
+    try {
+        for (const [theme, block] of Object.entries(blocks)) {
+            const colours = coloursOf(block);
+            useLightLevelColors(theme.endsWith('light'));
+            // (A block that leaves a colour out has :root's; the browser version's light one stands on VS Code's light one.)
+            for (const under of theme === 'root' ? [] : theme === 'browser light' ? [light, root] : [root]) for (const [name, colour] of under) if (!colours.has(name)) colours.set(name, colour);
+            for (const ground of ['--surface', '--panel', '--track-bg', '--track-header-bg']) {
+                const behind = colours.get(ground);
+                assert.ok(behind, `${theme} ${ground}`);
+                for (const words of ['--text', '--muted', '--accent-text']) {
+                    const ratio = contrastOf(colours.get(words) ?? behind, behind);
+                    assert.ok(ratio >= 4.5, `${theme}: ${words} on ${ground} is ${ratio.toFixed(2)}:1. ${rule}comparisonDocument.ts, the theme's block`);
+                }
+                assert.ok(contrastOf(colours.get('--edge') ?? behind, behind) >= 3, `${theme}: the edge of a control on ${ground} is ${contrastOf(colours.get('--edge') ?? behind, behind).toFixed(2)}:1, not 3:1 (docs/design-spec.md D08). Fix: comparisonDocument.ts --edge`);
+                const flag = theme.endsWith('light') ? LIGHT_FLAG_COLOR : FLAG_COLOR;
+                assert.ok(contrastOf(flag, behind) >= 4.5, `${theme}: a failure's words on ${ground} are ${contrastOf(flag, behind).toFixed(2)}:1. ${rule}src/shared/gui/roleColors.ts FLAG_COLOR, LIGHT_FLAG_COLOR`);
+                assert.ok(contrastOf(axisInk(), behind) >= 4.5, `${theme}: the axis numbers on ${ground}. ${rule}levelColours.ts axisInk`);
+            }
+            assert.ok(contrastOf(colours.get('--accent-ink')!, colours.get('--accent')!) >= 4.5, `${theme}: the words on a filled button. ${rule}--accent, --accent-ink`);
+            // (High contrast: a figure stands on the theme's white or black.)
+            assert.ok(contrastOf(axisInk(), theme.endsWith('light') ? '#ffffff' : '#000000') >= 4.5);
+        }
+    } finally { useLightLevelColors(false); }
+    assert.match(styles, new RegExp(`body\\.vscode-light, body\\.vscode-high-contrast-light[^{]*\\{[^}]*--entry-flag: ${LIGHT_FLAG_COLOR}`, 'u'), `${rule}comparisonDocument.ts, the light role colours`);
+    assert.doesNotMatch(styles, /[^-]color:\s*var\(--accent\)/u, `${rule}--accent is a ground for words; as words it is --accent-text`);
+    // A control that is on: its words are the accent's ink. In high contrast the accent is the theme's focus colour and its line the contrast border, so neither may be a ground for just any words.
+    assert.doesNotMatch(styles, /background:\s*var\(--accent\);[^}]*[^-]color:(?!\s*var\(--accent-ink\))/u, `${rule}words on --accent are written in --accent-ink`);
+    assert.doesNotMatch(styles, /(?::hover|\[open\] > summary|\[aria-pressed="true"\]|\.is-current|\.is-picked)[^{}]*\{[^}]*background:\s*var\(--line\)/u, `${rule}the ground of what is pointed at or on is --rest, not --line`);
 });
 
 test('renderStyles() applies an explicit dark background to track areas', () => {
@@ -554,7 +608,7 @@ test('directory selection mode posts an empty selection when the shown file is t
 
 test('renderScript: the track view requests track detail when spectrogram is null', async () => {
     const env = setupEnvWithState(makeLazySpectrogramState());
-    const button = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="content-waveform"]');
+    const button = env.dom.window.document.querySelector<HTMLButtonElement>('#arrange-switch [data-stop="tracks"]');
     assert.ok(button);
     button.click();
     await nextAnimationFrame(env.dom);
@@ -605,7 +659,7 @@ test('renderScript: display-only spectrogram changes do not request fresh track 
     const env = setupEnvWithState(makeLazySpectrogramState());
     await nextAnimationFrame(env.dom);
 
-    const specButton = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="content-waveform"]');
+    const specButton = env.dom.window.document.querySelector<HTMLButtonElement>('#arrange-switch [data-stop="tracks"]');
     assert.ok(specButton, 'spectrogram button should exist');
     specButton.click();
     await nextAnimationFrame(env.dom);
@@ -628,7 +682,7 @@ test('renderScript: display-only spectrogram changes do not request fresh track 
 
 test('renderScript: analysis-update requests fresh spectrogram detail for new settings', async () => {
     const env = setupEnvWithState(makeLazySpectrogramState());
-    const button = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="content-waveform"]');
+    const button = env.dom.window.document.querySelector<HTMLButtonElement>('#arrange-switch [data-stop="tracks"]');
     assert.ok(button);
     button.click();
     await nextAnimationFrame(env.dom);
@@ -753,7 +807,7 @@ test('after an analysis-update a focused row canvas still says its keys in the f
 
 test('lazy detail response cannot attach to a replacement at the same protocol index', async () => {
     const env = setupEnvWithState(makeLazySpectrogramState());
-    const button = env.dom.window.document.querySelector('[data-action="content-waveform"]') as HTMLButtonElement;
+    const button = env.dom.window.document.querySelector('#arrange-switch [data-stop="tracks"]') as HTMLButtonElement;
     button.click();
     await nextAnimationFrame(env.dom);
     const oldRequest = env.postedMessages.find((message: any) => message.type === 'request-track-detail') as any;
@@ -1127,16 +1181,18 @@ test('the time ruler maps its ticks to the rows\' width', async () => {
     const ruler = env.dom.window.document.getElementById('ruler-canvas') as HTMLCanvasElement | null;
     assert.ok(ruler);
 
-    const spectrogramBtn = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="content-waveform"]');
-    assert.ok(spectrogramBtn);
-    spectrogramBtn.click();
+    // The tracks are drawn again at the row's width (the stop of the arrangement on screen draws nothing anew).
+    env.dom.window.dispatchEvent(new env.dom.window.MessageEvent('message', { data: {
+        type: 'comparison-panel-test-action', actionId: 'ruler-ticks', actions: ['content-waveform'],
+    } }));
+    await nextAnimationFrame(env.dom);
     await nextAnimationFrame(env.dom);
 
     const rulerSpy = env.domCanvasContexts.get('ruler-canvas');
     assert.ok(rulerSpy);
     const tick = rulerSpy.fillTextArgs.filter((call) => call.text === '0.4').at(-1);
     assert.ok(tick, '0.4 秒 tick が描画されること: ' + JSON.stringify(rulerSpy.fillTextArgs.map((call) => call.text)));
-    assert.equal(tick.x, 322, 'the ruler\'s 0.4 s tick (of 1 s) is drawn at 40 % of the 800px lane + its label offset');
+    assert.ok(Math.abs(tick.x - (0.4 * 762 + 2)) < 1e-6, `the ruler's 0.4 s tick (of 1 s) is drawn at 40 % of the 762 px lane + its label offset (${tick.x})`);
     env.dom.window.close();
 });
 
@@ -1363,23 +1419,17 @@ test('export-csv writes the table the Figure answers: every answer of the lines 
     const env = setupSpectrumEnv();
     await nextAnimationFrame(env.dom);
     await settleTracksFigures(env);
-    const created: Array<{ download: string; href: string }> = [];
-    const realCreate = env.dom.window.document.createElement.bind(env.dom.window.document);
-    env.dom.window.document.createElement = ((tag: string) => {
-        const element = realCreate(tag);
-        if (tag.toLowerCase() === 'a') { (element as HTMLAnchorElement).click = () => { created.push({ download: (element as HTMLAnchorElement).download, href: (element as HTMLAnchorElement).href }); }; }
-        return element;
-    });
+    const saves = (): Array<{ type: string; name: string; text: string }> => (env.postedMessages as Array<{ type: string; name: string; text: string }>).filter(message => message.type === 'save-file');
     env.dom.window.document.querySelector('[data-action="export-csv"]')?.dispatchEvent(new env.dom.window.MouseEvent('click', { bubbles: true }));
-    for (let round = 0; round < 20 && !created.length; round++) {
+    for (let round = 0; round < 20 && !saves().length; round++) {
         await settleTracksFigures(env);
         await new Promise(resolve => env.dom.window.setTimeout(resolve, 10));
     }
     const exported = figureRequests(env, 'figure-export');
     assert.equal(exported.length, 1, 'the CSV is asked of the figure service, once');
-    const anchor = created.find(item => item.download.endsWith('.csv'));
-    assert.ok(anchor, 'a CSV is downloaded: ' + JSON.stringify(created.map(item => item.download)));
-    const csv = decodeDataUriPayload(anchor.href);
+    const [saved] = saves();
+    assert.match(saved?.name ?? '', /\.csv$/, 'VS Code is asked to save a CSV');
+    const csv = saved.text;
     const rows = csvRecords(csv);
     assert.equal(rows[0].length, 4, 'a frequency and a level column a line: ' + JSON.stringify(rows[0]));
     assert.ok(rows[0][0].includes('spec-0.wav') && rows[0][2].includes('spec-1.wav'), JSON.stringify(rows[0]));
@@ -1514,12 +1564,6 @@ test('renderScript: channel peak metrics use backend-provided levels without rec
     assert.match(msg.markdownContent, /\| 45\.6 dBFS \|/);
     env.dom.window.close();
 });
-
-function decodeDataUriPayload(uri: string): string {
-    const comma = uri.indexOf(',');
-    assert.ok(comma >= 0, 'data URI に payload があること');
-    return decodeURIComponent(uri.slice(comma + 1));
-}
 
 test('renderScript: multichannel report lists peak metrics for every channel', async () => {
     const env = setupMultichannelEnv();
@@ -1684,21 +1728,21 @@ test('renderScript: zoom-to-selection ボタンはループがない状態で di
     env.dom.window.close();
 });
 
-test('renderScript: F キーで follow-cursor ボタンの is-active が切り替わること', () => {
+test('renderScript: F キーで下のバーの「追いかける」の押下状態が切り替わること', () => {
     const env = setupEnv();
-    const followBtn = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="toggle-follow-cursor"]');
-    assert.ok(followBtn, '[data-action="toggle-follow-cursor"] ボタンが存在すること');
-    assert.equal(followBtn.classList.contains('is-active'), false, '初期状態は非アクティブであること');
+    const followBtn = env.dom.window.document.querySelector<HTMLButtonElement>('#bottom-controls [data-action="play-mode"][data-mode="follow"]');
+    assert.ok(followBtn, '下のバーに「追いかける」があること');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, '初期状態は非アクティブであること');
 
     env.dom.window.document.dispatchEvent(
         new env.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'f' }),
     );
-    assert.equal(followBtn.classList.contains('is-active'), true, 'F キー後に is-active になること');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), true, 'F キー後に is-active になること');
 
     env.dom.window.document.dispatchEvent(
         new env.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'f' }),
     );
-    assert.equal(followBtn.classList.contains('is-active'), false, 'F キー再押しで is-active が解除されること');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, 'F キー再押しで is-active が解除されること');
     env.dom.window.close();
 });
 
@@ -1713,12 +1757,12 @@ test('renderScript: L キーはループがある場合に zoom-to-selection を
     assert.equal(zoomBtn.disabled, false, 'ループ作成後は zoom-to-selection ボタンが enabled になること');
 
     // follow-cursor を一旦有効化しておく
-    const followBtn = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="toggle-follow-cursor"]');
+    const followBtn = env.dom.window.document.querySelector<HTMLButtonElement>('#bottom-controls [data-action="play-mode"][data-mode="follow"]');
     assert.ok(followBtn, 'follow-cursor ボタンが存在すること');
     env.dom.window.document.dispatchEvent(
         new env.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'f' }),
     );
-    assert.equal(followBtn.classList.contains('is-active'), true, 'follow-cursor が有効になっていること');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), true, 'follow-cursor が有効になっていること');
 
     // L キーを押下して zoom-to-selection を実行
     env.dom.window.document.dispatchEvent(
@@ -1726,7 +1770,7 @@ test('renderScript: L キーはループがある場合に zoom-to-selection を
     );
 
     // 副作用の検証 1: follow-cursor が無効化されること
-    assert.equal(followBtn.classList.contains('is-active'), false, 'zoom-to-selection により follow-cursor が無効化されること');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, 'zoom-to-selection により follow-cursor が無効化されること');
 
     // テストスナップショットの送信を要求する
     env.dom.window.dispatchEvent(
@@ -1755,27 +1799,27 @@ test('renderScript: L キーはループがある場合に zoom-to-selection を
 
 test('renderScript: ショートカットキーは修飾キー (Ctrl/Meta/Alt) が押されている場合は動作しないこと', () => {
     const env = setupEnv();
-    const followBtn = env.dom.window.document.querySelector<HTMLButtonElement>('[data-action="toggle-follow-cursor"]');
-    assert.ok(followBtn, '[data-action="toggle-follow-cursor"] ボタンが存在すること');
-    assert.equal(followBtn.classList.contains('is-active'), false, '初期状態は非アクティブであること');
+    const followBtn = env.dom.window.document.querySelector<HTMLButtonElement>('#bottom-controls [data-action="play-mode"][data-mode="follow"]');
+    assert.ok(followBtn, '下のバーに「追いかける」があること');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, '初期状態は非アクティブであること');
 
     // Ctrl+F を押下
     env.dom.window.document.dispatchEvent(
         new env.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'f', ctrlKey: true }),
     );
-    assert.equal(followBtn.classList.contains('is-active'), false, 'Ctrl+F キーでは is-active にならないこと');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, 'Ctrl+F キーでは is-active にならないこと');
 
     // Alt+F を押下
     env.dom.window.document.dispatchEvent(
         new env.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'f', altKey: true }),
     );
-    assert.equal(followBtn.classList.contains('is-active'), false, 'Alt+F キーでは is-active にならないこと');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, 'Alt+F キーでは is-active にならないこと');
 
     // Meta+F を押下
     env.dom.window.document.dispatchEvent(
         new env.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'f', metaKey: true }),
     );
-    assert.equal(followBtn.classList.contains('is-active'), false, 'Meta+F キーでは is-active にならないこと');
+    assert.equal((followBtn.getAttribute('aria-pressed') === 'true'), false, 'Meta+F キーでは is-active にならないこと');
 
     env.dom.window.close();
 });
@@ -1975,7 +2019,7 @@ test('tracks without an audio source disable all playback controls', () => {
 
 test('renderScript: a detail error is not asked again on every render until the settings change', async () => {
     const env = setupEnvWithState(makeLazySpectrogramState());
-    const button = env.dom.window.document.querySelector('[data-action="content-waveform"]') as HTMLButtonElement;
+    const button = env.dom.window.document.querySelector('#arrange-switch [data-stop="tracks"]') as HTMLButtonElement;
     button.click();
     await nextAnimationFrame(env.dom);
     const detailRequests = () => env.postedMessages.filter((msg: any) => msg.type === 'request-track-detail') as any[];
@@ -1998,7 +2042,7 @@ test('renderScript: a detail error is not asked again on every render until the 
 
 test('renderScript: a failed spectrogram is asked for again once the retry pause has passed', async () => {
     const env = setupEnvWithState(makeLazySpectrogramState());
-    const button = env.dom.window.document.querySelector('[data-action="content-waveform"]') as HTMLButtonElement;
+    const button = env.dom.window.document.querySelector('#arrange-switch [data-stop="tracks"]') as HTMLButtonElement;
     button.click();
     await nextAnimationFrame(env.dom);
     const detailRequests = () => env.postedMessages.filter((msg: any) => msg.type === 'request-track-detail') as any[];

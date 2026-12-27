@@ -32,11 +32,18 @@ A ``band``, ``image`` or ``lines`` lane may say ``"scaleWith": [k, ...]``: the a
 automatic scale is shared with (the Tracks rows' linked scales: a row a figure; the cursor spectrum's level axis: the
 whole-file STFT extent of each recording it shows, so the axis stays still as the cursor moves). They are no line and
 no member of 計算ア; each is listed in ``keys``. The figure service takes of them only those of the lane's own unit
-and reference (a lines lane: the image extents of its level's identity).
+and reference (a lines lane: the image extents of its level's identity). With ``"scaleOwn": false`` an image lane's
+scale is of those alone, not of its own levels too: the tiles and small pictures that come one by one are all drawn
+over the one colour range their screen has settled on. Where none of them is of its unit and reference, it is its own.
 
 A ``lines`` lane may say ``"harmonics": {"line": id, "at": x}``: the harmonic lines of a point the user picked
 on one of its lines of a key (the cursor spectrum's; HarmonicsSpec), and ``"peaks": false``: its lines' peak marks are
 not drawn (the user turned them off; the answers' peaks are the same).
+An ``image`` lane may say ``"fade": {"compare": k, "base": [k, ...]}`` and then has two lines of a key: two
+recordings' spectrograms laid over one another, the first (the base's) below, the second (the compared one's) over
+it (FadeSpec). The keys ``fade`` names are the answers of the Δ the heights are faded by (the comparison's own Δ
+lane's: lines over frequency); they are no line of this figure and are counted apart, by the same 計算ア. Each is
+listed in ``keys``.
 The Tracks rows name each recording's extent (tracks_answers.py: the smallest signal or image with the recording's
 least and most), so a recording counts whether its samples and levels are kept or not.
 """
@@ -120,6 +127,17 @@ class ListenSpec:
 
 
 @dataclass(frozen=True)
+class FadeSpec:
+    """The Δ an image lane of two recordings' spectrograms is faded by (two pictures laid over one another, the
+    base's below): the compared recording's answer and the base's recordings', as a Δ line names them (lines over
+    frequency, compare − the base's median). The figure service fades the heights where that Δ is small; it makes
+    no Δ of the images."""
+
+    compare: str
+    base: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class LaneSpec:
     id: str
     #: What the lane draws of its lines' answers: ``lines`` (a line each), ``image`` (one recording's image: a
@@ -137,12 +155,16 @@ class LaneSpec:
     own_axis: bool = False
     #: A band, image or lines lane's: the keys of other figures' answers its automatic scale is shared with.
     scale_with: tuple[str, ...] = ()
+    #: An image lane's: whether its own levels count for that shared scale (``"scaleOwn": false``: they do not).
+    scale_own: bool = True
     #: A lines lane's: the harmonic lines the user asked for (its guide lines).
     harmonics: HarmonicsSpec | None = None
     #: A lines lane's: whether its lines' peak marks are drawn (``"peaks": false``: the user turned them off).
     peaks: bool = True
     #: A lines or an image lane's: the band its recordings are listened to through (ListenSpec).
     listen: ListenSpec | None = None
+    #: An image lane's of two recordings laid over one another: the Δ its heights are faded by (FadeSpec).
+    fade: FadeSpec | None = None
 
 
 def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
@@ -193,6 +215,14 @@ class FigureSpec:
         """The keys of the answers guide lines are made of (a trigger's events): no line, no member of 計算ア."""
         return tuple(dict.fromkeys(lane.trigger.events for lane in self.lanes if lane.trigger is not None))
 
+    def fade_keys(self) -> tuple[str, ...]:
+        """The keys of the answers the lanes' heights are faded by (a Δ's): no line of this figure."""
+        return tuple(
+            dict.fromkeys(
+                key for lane in self.lanes if lane.fade is not None for key in (lane.fade.compare, *lane.fade.base)
+            )
+        )
+
     def scale_keys(self) -> tuple[str, ...]:
         """The keys of the answers the lanes' automatic scales are shared with: no line, no member of 計算ア."""
         return tuple(dict.fromkeys(key for lane in self.lanes for key in lane.scale_with))
@@ -238,6 +268,13 @@ def _listen(raw: object, where: str) -> ListenSpec:
     if not 0 <= low < high:
         raise SpecError(f"{where}: expected 0 <= low < high")
     return ListenSpec(low, high)
+
+
+def _fade(raw: object, where: str) -> FadeSpec:
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: expected {{compare, base}}")
+    given = cast(dict[str, object], raw)
+    return FadeSpec(_text(given.get("compare"), f"{where}.compare"), _keys(given.get("base"), f"{where}.base"))
 
 
 def _text(value: object, where: str) -> str:
@@ -326,7 +363,16 @@ def parse_spec(raw: object) -> FigureSpec:
             if line.id in line_ids:
                 raise SpecError(f"{where}: line id {line.id!r} is declared twice")
             line_ids.add(line.id)
-        if kind == "image" and (len(lines) != 1 or lines[0].of != "key"):
+        fade = None
+        if lane.get("fade") is not None:
+            if kind != "image":
+                raise SpecError(f"{where}.fade: only an image lane's heights are faded")
+            fade = _fade(lane.get("fade"), f"{where}.fade")
+        if kind == "image" and fade is not None and (len(lines) != 2 or any(line.of != "key" for line in lines)):
+            raise SpecError(
+                f"{where}.lines: a faded image lane lays two recordings' images over one another (two keys)"
+            )
+        if kind == "image" and fade is None and (len(lines) != 1 or lines[0].of != "key"):
             raise SpecError(f"{where}.lines: an image lane draws one recording's image (one line of a key)")
         if kind == "band" and any(line.of == "delta" and len(line.base) != 1 for line in lines):
             # A Δ is of two recordings, sample by sample. (A median is taken only of a trigger's events' means,
@@ -359,6 +405,11 @@ def parse_spec(raw: object) -> FigureSpec:
         scale_with = tuple(
             dict.fromkeys(_text(item, f"{where}.scaleWith[]") for item in cast(list[object], scale_raw or []))
         )
+        scale_own = lane.get("scaleOwn", True)
+        if not isinstance(scale_own, bool) or (not scale_own and (kind != "image" or not scale_with)):
+            raise SpecError(
+                f"{where}.scaleOwn: true or false, and only an image lane with scaleWith leaves its own out"
+            )
         harmonics = None
         if lane.get("harmonics") is not None:
             harmonics = _harmonics(lane.get("harmonics"), f"{where}.harmonics")
@@ -382,9 +433,11 @@ def parse_spec(raw: object) -> FigureSpec:
                 trigger,
                 axis == "own",
                 scale_with,
+                scale_own,
                 harmonics,
                 peaks,
                 listen,
+                fade,
             )
         )
     if any(lane.kind == "bins" for lane in lanes) and any(lane.kind != "bins" for lane in lanes):
@@ -435,7 +488,7 @@ def parse_spec(raw: object) -> FigureSpec:
             raise SpecError(
                 f"spec.lanes: lane {lane.id!r} is on an axis of its own, but {sorted(shared)} is named elsewhere"
             )
-    named = (*figure.keys_in_order(), *figure.guide_keys(), *figure.scale_keys())
+    named = (*figure.keys_in_order(), *figure.guide_keys(), *figure.scale_keys(), *figure.fade_keys())
     missing = [key for key in named if key not in keys]
     if missing:
         raise SpecError(f"spec.keys: no state and version for {missing}")

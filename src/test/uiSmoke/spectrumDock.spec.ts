@@ -3,14 +3,17 @@ import { buildUiSmokeHtml, buildUiSmokeSelectionHtml } from './buildHtml';
 import { drawnRow, pointOnLane, rowFigure, ROW_WAVE } from './tracksFigures';
 
 
+/** The spectrum ends where the bar of controls begins, and the bar stands on the hint footer. */
 async function expectSpectrumDockedAboveFooter(page: Page): Promise<void> {
     const section = await page.locator('#spectrum-section').boundingBox();
+    const controls = await page.locator('#bottom-controls').boundingBox();
     const footer = await page.locator('#app-footer').boundingBox();
-    if (!section || !footer) throw new Error('spectrum section or footer has no layout box');
-    expect(Math.round(section.y + section.height)).toBe(Math.round(footer.y));
+    if (!section || !controls || !footer) throw new Error('spectrum section, bar of controls, bottom switcher or footer has no layout box');
+    expect(Math.round(section.y + section.height)).toBe(Math.round(controls.y));
+    expect(Math.round(controls.y + controls.height)).toBe(Math.round(footer.y));
 }
 
-test('the power spectrum is docked at the bottom, above the hint footer', async ({ page }) => {
+test('the power spectrum is docked at the bottom, above the bar of controls and the hint footer', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await expectSpectrumDockedAboveFooter(page);

@@ -30,6 +30,7 @@ import numpy as np
 
 from frames import analysis_spec as spec
 from frames.level_identity import LevelIdentity, level_identity
+from frames.level_spread import LevelSpread
 from frames.stage_view import floored_db
 from services.answer_store import EXTENTS, STORE
 
@@ -101,6 +102,9 @@ class ImageData:
     #: range is decided from: a time window's own STFT is coloured as the whole file's is, so a zoom keeps the
     #: colours. None for a recording that is silent throughout.
     extent: tuple[float, float] | None = None
+    #: Where the whole recording's levels lie (frames/level_spread.py), which its automatic colours are chosen from.
+    #: None where no sound was found, and for an image that is not a sound's levels over time (a trend's).
+    spread: LevelSpread | None = None
     #: "time" (s into the file) or "date" (when each column's recording was made, epoch s).
     x_kind: str = "time"
     #: The columns' own edges (one more than the columns) where they are not halfway between neighbouring columns.
@@ -441,12 +445,14 @@ def keep_track_image_extent(
     extent: tuple[float, float] | None,
     identity: LevelIdentity,
     log_extent: object = _UNKNOWN,
+    spread: LevelSpread | None = None,
 ) -> bool:
     """Keeps the extent of a channel's whole-file STFT levels (``level_extent``; None: silent throughout) as an
     image of four cells that carries it (``ImageData.extent``); a silent recording's cells are at the floor, and
     count for no colour range. ``log_extent``: the extent of its bins from 20 Hz up (``level_extent_on_log_axis``),
     which the cursor spectrum's level axis counts on a log frequency axis (#1060); two numbers, so the store keeps
-    every recording's extents together whatever the STFT's size."""
+    every recording's extents together whatever the STFT's size. ``spread``: where those levels lie, for the colours
+    shared with it (none: it has no part in them)."""
     cells = np.array([[extent[0], extent[1]], [extent[0], extent[1]]]) if extent else np.full((2, 2), spec.SILENT_DB)
     known = log_extent is not _UNKNOWN
     EXTENTS.put(
@@ -460,6 +466,7 @@ def keep_track_image_extent(
             x_limits=(0.0, 1.0),
             y_limits=(0.0, 1.0),
             extent=extent,
+            spread=spread,
             log_extent=cast("tuple[float, float] | None", log_extent) if known else None,
             log_extent_known=known,
         ),
@@ -483,10 +490,11 @@ def keep_track_image(
     duration: float,
     extent: tuple[float, float] | None,
     start: float = 0.0,
+    spread: LevelSpread | None = None,
 ) -> bool:
     """Keeps a channel's STFT levels (``levels_db``: rows of frequency × columns of frames). Across, the lane is the
     recording's own length (the first and last cells reach half a frame past it); up, as a spectrum's axis is.
-    ``extent``: the whole recording's lowest and highest level (``ImageData.extent``). ``start``: where the samples
+    ``extent``, ``spread``: of the whole recording's levels (``ImageData``). ``start``: where the samples
     the levels are of begin, s into the recording (``centres`` are already of the recording's time)."""
     nyquist = float(freqs[-1]) if freqs.size else 0.0
     return _keep(
@@ -500,5 +508,6 @@ def keep_track_image(
             x_limits=(float(start), float(start) + float(duration)),
             y_limits=_limits(scale, nyquist),
             extent=extent,
+            spread=spread,
         ),
     )

@@ -89,7 +89,8 @@ export function attachStepDrag(element: HTMLElement, document: Document, deps: {
         if (!dragged || !steps) return;
         const target = (event.target as HTMLElement).closest?.<HTMLElement>('.step-chip, [data-step-input]');
         const id = target?.matches('[data-step-input]') ? null : target?.getAttribute('data-step-id');
-        if (!target) return;
+        // Between the chips (the arrow, where the mark itself stands) the mark stays, so letting go there lands at it.
+        if (!target) { if (dropAfter !== undefined) event.preventDefault(); return; }
         event.preventDefault();
         const box = target.getBoundingClientRect();
         const before = !!id && event.clientX < box.left + box.width / 2;

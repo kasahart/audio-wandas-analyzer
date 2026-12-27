@@ -79,3 +79,82 @@ test('desktop recipe saving writes the chosen destination and says where', async
     assert.deepEqual(writes, [['/work/mine.recipe.json', '{}\n']]);
     assert.deepEqual(notices, ['レシピを保存しました → /work/mine.recipe.json']);
 });
+
+test('an exported image is saved where VS Code\'s dialog says, offered under its own name, and the page hears of it only then', async () => {
+    const dialogs: Array<{ title?: string; defaultUri?: { fsPath: string }; filters?: Record<string, string[]> }> = [];
+    const writes: Array<[string, number[]]> = [];
+    let choose: (uri: { fsPath: string } | undefined) => void = () => undefined;
+    const exports: { ExportFlows?: typeof ExportFlows } = {};
+    const vscodeMock = {
+        env: { language: 'ja' }, Uri: { file: (fsPath: string) => ({ fsPath }) },
+        workspace: { workspaceFolders: [{ uri: { fsPath: '/work' } }], fs: { writeFile: async (uri: { fsPath: string }, bytes: Uint8Array) => { writes.push([uri.fsPath, [...bytes]]); } } },
+        window: { showSaveDialog: (options: typeof dialogs[number]) => { dialogs.push(options); return new Promise(resolve => { choose = resolve; }); } },
+    };
+    runInNewContext(readFileSync(join(__dirname, '../extension/exportFlows.js'), 'utf8'), {
+        exports, Buffer,
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require: (name: string) => name === 'vscode' ? vscodeMock : name.startsWith('.') ? require('../shared/i18n/strings') : require(`node:${name}`),
+    });
+    const flows = new exports.ExportFlows!({ exportWavLoop: async () => { throw new Error('unused'); } });
+    const published: unknown[] = [];
+    const controller = new ComparisonSessionController({
+        scope: () => ({ isCurrent: () => true, canPublish: () => true }),
+        publish: (message: unknown) => { published.push(message); },
+        saveFile: (file: { name: string; bytes: Uint8Array }) => flows.saveFile(file),
+    } as unknown as ComparisonSessionPorts);
+    const send = (requestId: string): Promise<void> => controller.dispatch({ type: 'save-file', requestId, name: 'spectrum-overlay_ab12.png', base64: 'AQID' });
+    const rule = 'Rule: "exported" is said of a file that is written, and its dialog names the file. Fix: ExportFlows.saveFile, ComparisonSessionController.saveFile';
+
+    const saving = send('save-file-1');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(dialogs[0].title, 'spectrum-overlay_ab12.png を保存', rule);
+    assert.equal(dialogs[0].defaultUri?.fsPath, join('/work', 'spectrum-overlay_ab12.png'), rule);
+    assert.deepEqual(JSON.parse(JSON.stringify(dialogs[0].filters)), { PNG: ['png'] });
+    assert.deepEqual([published, writes], [[], []], `${rule} (the dialog is still open)`);
+    choose({ fsPath: '/work/pictures/fan.png' });
+    await saving;
+    assert.deepEqual(writes, [['/work/pictures/fan.png', [1, 2, 3]]]);
+    assert.deepEqual(published, [{ type: 'save-file-result', requestId: 'save-file-1', saved: 'fan.png' }]);
+
+    const cancelled = send('save-file-2');
+    await new Promise(resolve => setImmediate(resolve));
+    choose(undefined);
+    await cancelled;
+    assert.equal(writes.length, 1, 'called off: nothing is written');
+    assert.deepEqual(published.at(-1), { type: 'save-file-result', requestId: 'save-file-2', saved: null });
+});
+
+test('a report folder is answered once it is written, by the name it has there; called off, null; not written, why', async () => {
+    const published: unknown[] = [];
+    let finish: (saved: string | null) => void = () => undefined, fail: (error: Error) => void = () => undefined;
+    const controller = new ComparisonSessionController({
+        scope: () => ({ isCurrent: () => true, canPublish: () => true }),
+        publish: (message: unknown) => { published.push(message); },
+        saveReportFolder: () => new Promise<string | null>((resolve, reject) => { finish = resolve; fail = reject; }),
+    } as unknown as ComparisonSessionPorts);
+    const send = (requestId: string): Promise<void> => controller.dispatch({ type: 'save-report-folder', requestId, folder: 'run', files: [{ name: 'report.csv', text: 'a' }] });
+    const saving = send('save-file-1');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(published, [], 'Rule: a report is said to be saved once it is. Fix: ComparisonSessionController.answerSaved');
+    finish('run-2');
+    await saving;
+    const cancelled = send('save-file-2');
+    finish(null);
+    await cancelled;
+    const refused = send('save-file-3');
+    fail(new Error('disk full'));
+    await refused;
+    assert.deepEqual(published, [
+        { type: 'save-file-result', requestId: 'save-file-1', saved: 'run-2' },
+        { type: 'save-file-result', requestId: 'save-file-2', saved: null },
+        { type: 'save-file-result', requestId: 'save-file-3', error: 'disk full' },
+    ]);
+});
+
+test('save-file carries one file, its bytes or its text, under a plain file name', () => {
+    const file = { type: 'save-file', requestId: 'save-file-1', name: 'a.png', base64: 'AQID' };
+    assert.deepEqual(parsePanelMessage(file), file);
+    assert.equal(parsePanelMessage({ ...file, name: '../a.png' }), undefined);
+    assert.equal(parsePanelMessage({ ...file, text: 'both' }), undefined);
+    assert.equal(parsePanelMessage({ type: 'save-file', requestId: 'save-file-1', name: 'a.png' }), undefined);
+});

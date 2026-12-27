@@ -58,6 +58,12 @@ test('a recording outside the folder is never named to the backend', async () =>
     assert.equal(nameBelow(FOLDER, path.join(FOLDER, '..20260301.wav')), '..20260301.wav', `${FIX}: a name that starts with two dots is a recording of the folder`);
 });
 
+test('a CSV of the folder is not one of its recordings: it is not counted, read or drawn, as the folder\'s table lists none', async () => {
+    const h = host({ files: [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'scores.csv'), path.join(FOLDER, 'line2', 'Notes.CSV')] });
+    for (const op of ['plan', 'start', 'trend'] as const) await h.summary.handle(ask(op));
+    assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav'], ['a.wav']], `${FIX}: recordings()`);
+});
+
 test('status and stop ask after the update this panel started, and say there is none before one was', async () => {
     const h = host();
     assert.deepEqual(await h.summary.handle(ask('status')), {});

@@ -5,6 +5,8 @@ import { getStrings } from '../../shared/i18n/strings';
 import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
+import { showView } from './viewSwitch';
+import { pressStepTool } from './stepTools';
 
 /**
  * The level a new trigger starts at is half the peak of the compared channels over the region, read from every
@@ -70,7 +72,7 @@ async function postAnalysis(page: Page, paths: string[], seconds: number, sample
 /** The chain cut back to the time signal (the average spectrum's step deleted), so ＋ offers a trigger. */
 async function toTimeSignal(page: Page): Promise<void> {
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
 }
 
 /** The region 1.0–1.5 s set with the region chip (＋ → region). */
@@ -184,7 +186,7 @@ test('a trigger added on a region starts at half the region\'s true peak, read f
     await expect.poll(() => triggerLevel(page)).toBe(0.1);
     // The bar is drawn again as each scan of the new chain comes in from the backend, so the × is pressed as one
     // event on the button there now, without waiting for it to stand still.
-    await chip.locator('[data-action="step-delete"]').dispatchEvent('click');
+    await pressStepTool(chip, 'step-remove');
     await expect(chip).toHaveCount(0);
 
     // The real backend answers: the region's true peak, the larger of the two recordings' (0.32 and 0.20), not the
@@ -258,7 +260,7 @@ test('opened from the tracks with 31 recordings and no slot chosen, the comparis
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: envelope }],
     }));
     await page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), results);
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
     await toTimeSignal(page);
     await openAdd(page);

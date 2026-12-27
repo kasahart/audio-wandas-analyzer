@@ -5,6 +5,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { OWN_COLORS, ROLE_COLORS } from '../../shared/gui/roleColors';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { rowFigure, seenFigure } from './tracksFigures';
+import { setCondition, showView } from './viewSwitch';
 
 
 let scanned: ScannedFile[] | undefined;
@@ -96,7 +97,7 @@ test('in the track view, each recording without a role has its own colour on its
 test('opened with no role, the comparison starts with the first two tracks as base and compare 1; the legend\'s chips change the roles there', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first, second] = await twoTracks(page);
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
     const scans = async (): Promise<Posted[]> => (await posted(page)).filter(message => message.type === 'compare-scan' && message.requestId.startsWith('track-stage'));
     /** Answers a steps-mode scan as a host does. */
@@ -156,7 +157,7 @@ test('a role held by a file not shown as a track keeps the comparison from setti
     const otherPath = await slotText(page, 0).getAttribute('data-file-path');
     expect(tracks).not.toContain(otherPath);
     const [first] = tracks;
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
     await expect(page.locator(`[data-stage-legend] details.role-chip[data-file-path="${first}"] summary`)).toHaveText(`${STR.roleChoose} ▾`);
     await expect(slotText(page, 0)).toHaveAttribute('data-file-path', otherPath!);
@@ -166,8 +167,8 @@ test('a role held by a file not shown as a track keeps the comparison from setti
 test('with the rows grouped, the group\'s median is the base already: opening the comparison sets compare 1 alone', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first] = await twoTracks(page);
-    await page.locator('[data-action="entry-group"]').selectOption('ch');
-    await page.locator('[data-action="content-stage"]').click();
+    await setCondition(page, 'entry-group', 'ch');
+    await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
     await expect(slotText(page, 1)).toHaveAttribute('data-file-path', first);
     await expect(page.locator('[data-entry-rows] .entry-badge.entry-slot-0')).toHaveCount(0);

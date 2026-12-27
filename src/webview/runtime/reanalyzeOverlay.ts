@@ -11,9 +11,7 @@ export interface ReanalyzeOverlay {
 }
 
 export function reanalyzeOverlayHtml(defaultMessage: string): string {
-    return '<div id="reanalyze-overlay" style="position:fixed;top:0;left:0;right:0;z-index:60;background:var(--panel);color:var(--text);'
-        + 'padding:8px 14px;border-bottom:1px solid var(--line);font-family:var(--font-ui);font-size:12px;'
-        + 'display:none;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,0.3)">'
+    return '<div id="reanalyze-overlay" style="display:none;flex:none;align-items:center;gap:8px;padding:0 10px;color:var(--text);white-space:nowrap">'
         + '<span class="spinner reanalyze-spinner" style="width:12px;height:12px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%"></span>'
         + '<span id="reanalyze-overlay-msg">' + escapeHtml(defaultMessage) + '</span>'
         + '</div>'
@@ -23,8 +21,10 @@ export function reanalyzeOverlayHtml(defaultMessage: string): string {
         + ' @media (prefers-reduced-motion: reduce) { .reanalyze-spinner { animation: reanalyze-pulse 1.6s ease-in-out infinite; } }</style>';
 }
 
+/** What is computed again, said in the footer while it goes on. */
 export function installReanalyzeOverlay(document: Document, options: ReanalyzeOverlayOptions): ReanalyzeOverlay {
-    document.body.insertAdjacentHTML('beforeend', reanalyzeOverlayHtml(options.defaultMessage));
+    // In the footer's row: over the page it covered the controls at the top (docs/design-spec.md, D01).
+    (document.getElementById('app-footer') ?? document.body).insertAdjacentHTML('afterbegin', reanalyzeOverlayHtml(options.defaultMessage));
     const overlay = document.getElementById('reanalyze-overlay');
     const messageEl = document.getElementById('reanalyze-overlay-msg');
     return {

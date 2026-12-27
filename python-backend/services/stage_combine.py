@@ -20,6 +20,7 @@ from frames.stage_view import FrameReading, StageView
 from services.answer_store import STAGE_DATA_BUDGET_BYTES as STAGE_DATA_BUDGET_BYTES
 from services.answer_store import STORE as _KEPT
 from services.answer_store import AnswerStore
+from services.timeline import Cut
 
 #: How much of the Frames' values the backend keeps for the comparison's medians and differences. The least
 #: recently used go first; a picture asked for again (zooming, another compared recording) uses what is kept.
@@ -51,6 +52,9 @@ class StageData(FrameReading):
     #: channel); 0 where the Frame says none. A median or a difference of recordings of other counts is not taken
     #: (the figure service's 計算ア leaves them out, ``other-channels``).
     channels: int = field(default=0, kw_only=True)
+    #: Over time, asked for on the tracks' timeline (a recording has a time offset): where the points of a recording
+    #: with no offset start, which this one's are among (timeline.Cut). None: asked for in the file's own seconds.
+    axis_start: float | None = field(default=None, kw_only=True)
 
     @property
     def nbytes(self) -> int:
@@ -112,8 +116,21 @@ def _channel_identity(first: object) -> LevelIdentity:
     )
 
 
+def _axis_start(reading: FrameReading, view: StageView, cut: Cut | None) -> float | None:
+    if cut is None or view.get("x") != "time":
+        return None
+    if reading.mode == "signal":
+        return cut.axis_start(reading.start, 1 / reading.rate)
+    return cut.axis_start(float(reading.xs[0]), float(reading.xs[1] - reading.xs[0])) if reading.xs.size > 1 else None
+
+
 def stage_data(
-    frame: object, view: StageView, signal_s: float | None = None, reading: FrameReading | None = None
+    frame: object,
+    view: StageView,
+    signal_s: float | None = None,
+    reading: FrameReading | None = None,
+    *,
+    cut: Cut | None = None,
 ) -> StageData | None:
     """The full-resolution values of ``frame``, with ``view`` (stage_view.describe of it); None for a Frame not
     drawn.
@@ -145,4 +162,5 @@ def stage_data(
         view=_template(view),
         calibration=_calibration(frame),
         channels=int(getattr(frame, "n_channels", 0) or 0),
+        axis_start=_axis_start(reading, view, cut),
     )

@@ -4,7 +4,7 @@
  * the list; only the list is drawn again as it is typed into (stepMenuListHtml), so the field keeps its IME.
  */
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { addableOperations, recipeSteps, TIME_SLICE, type AddableOperation, type RecipeStep } from '../../shared/recipe/recipeSteps';
+import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, type AddableOperation, type RecipeStep } from '../../shared/recipe/recipeSteps';
 import { OPERATION_GROUPS, operationGroup, operationHint, type OperationGroup } from '../../shared/recipe/operationGuide';
 import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
@@ -19,8 +19,6 @@ export interface StepMenuContext {
     recipe: RecipeDocument;
     state: StepBarState;
     strings: StepBarStrings;
-    /** The bar opened with …: chips name more (a hint names the chip an earlier place goes before). */
-    expanded: boolean;
     /** The optional packages the runtime cannot import. */
     lacks: ReadonlySet<string>;
     /** Comparison only: the region is set from the menu. */
@@ -45,7 +43,7 @@ export function stepMenuKey(event: Pick<KeyboardEvent, 'key' | 'target' | 'isCom
 
 /** The menu's list, by group, then the earlier places and the operations that cannot go here. */
 export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext): string {
-    const { recipe, state, strings, expanded, lacks } = context;
+    const { recipe, state, strings, lacks } = context;
     const limits = stepLimits(state);
     const needle = menu.filter.trim().toLowerCase();
     const locale = strings.uiLocale;
@@ -64,11 +62,13 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
         return entries;
     };
     const places = earlierPlaces(recipe, state, menu.after);
+    const measured = recipeSteps(recipe, limits).some(step => step.series !== undefined && !step.bypassed);
     const here: AddableOperation[] = [], earlier: Array<{ entry: AddableOperation; after: string | null; next?: RecipeStep }> = [], off: AddableOperation[] = [];
     for (const entry of at(menu.frame)) {
         if (!matches(entry.name, entry.operation.id, stepShortName(entry.name, strings))) continue;
         if (!entry.off) { here.push(entry); continue; }
-        const place = entry.off === 'frame' ? places.find(item => !at(item.frame, item).find(other => other.operation.id === entry.operation.id)?.off) : undefined;
+        // (Not a metric where the chain holds one: put before it, it would take the sound from that one.)
+        const place = entry.off === 'frame' && !(measured && measuresSound(entry.operation.id)) ? places.find(item => !at(item.frame, item).find(other => other.operation.id === entry.operation.id)?.off) : undefined;
         const there = place ? at(place.frame, place).find(other => other.operation.id === entry.operation.id) : undefined;
         if (place && there) earlier.push({ entry: there, after: place.after, next: place.next });
         else off.push(entry);
@@ -81,13 +81,14 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
     const item = (entry: AddableOperation, after?: { after: string | null; next?: RecipeStep }): string => {
         const output = entry.operation.output === '*' ? menu.frame : entry.operation.output;
         const why = entry.off === 'frame' ? strings.stepOffFrame.replace('{frame}', menu.frame)
+            : entry.off === 'metric' ? strings.stepOffMetric
             : entry.off === 'refuses' ? strings.stepOffRefuses.replace('{frame}', menu.frame).replace('{reason}', entry.why ?? '')
             : entry.off === 'channels' ? strings.stepOffChannels
             : entry.off === 'rate' ? strings.stepOffRate.replace('{rate}', hzLabel(Number(entry.why))).replace('{here}', hzLabel(rate))
             : entry.off === 'unavailable' ? strings.stepOffUnavailable.replace('{packages}', entry.why ?? '')
             : entry.off === 'required' ? strings.stepOffRequired.replace('{params}', entry.operation.params.filter(param => param.required).map(param => param.name).join(', ')) : '';
         const tag = !entry.off && !entry.settable ? `<span class="step-menu-tag">${escapeHtml(strings.stepDefaultsOnly)}</span>` : '';
-        const hint = after ? strings.stepGoesBefore.replace('{step}', after.next ? stepLabel(after.next, strings, state, expanded) : '') : entry.off ? why : operationHint(entry.operation.id, locale);
+        const hint = after ? strings.stepGoesBefore.replace('{step}', after.next ? stepLabel(after.next, strings, state) : '') : entry.off ? why : operationHint(entry.operation.id, locale);
         const place = after ? ` data-after="${escapeHtml(after.after ?? '')}"` : '';
         return `<button type="button" class="step-menu-item${entry.off ? ' is-off' : ''}${after ? ' is-earlier' : ''}" data-action="step-add-op" data-op="${escapeHtml(entry.operation.id)}"${place}${entry.off ? ` aria-disabled="true" ${hintAttr(why)}` : ` ${hintAttr(entry.operation.id)}`}>`
             + `<span class="step-menu-line"><span class="step-dot" data-kind="${escapeHtml(output)}" aria-hidden="true"></span>${nameHtml(entry)}${tag}</span>`
@@ -101,7 +102,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
         const place = places.find(item => item.frame === INPUT_FRAME);
         if (state.regionRange) regionOff = button(` aria-disabled="true" ${hintAttr(strings.stepRegionThere)}`, strings.stepRegionThere, ' is-off');
         else if (menu.frame === INPUT_FRAME) regionHere = button(` ${hintAttr(strings.stepRegionPurpose)}`, strings.stepRegionPurpose);
-        else if (place) regionEarlier = button(` data-after="${escapeHtml(place.after ?? '')}" ${hintAttr(strings.stepRegionPurpose)}`, strings.stepGoesBefore.replace('{step}', place.next ? stepLabel(place.next, strings, state, expanded) : ''), ' is-earlier');
+        else if (place) regionEarlier = button(` data-after="${escapeHtml(place.after ?? '')}" ${hintAttr(strings.stepRegionPurpose)}`, strings.stepGoesBefore.replace('{step}', place.next ? stepLabel(place.next, strings, state) : ''), ' is-earlier');
     }
     const groupName: Record<OperationGroup, string> = { filter: strings.stepGroupFilter, prepare: strings.stepGroupPrepare, time: strings.stepGroupTime, frequency: strings.stepGroupFrequency, other: strings.stepGroupOther };
     const groups = OPERATION_GROUPS.map(group => ({ group, html: (group === 'prepare' ? regionHere : '') + here.filter(entry => operationGroup(entry.operation.id) === group).map(entry => item(entry)).join('') })).filter(group => group.html);

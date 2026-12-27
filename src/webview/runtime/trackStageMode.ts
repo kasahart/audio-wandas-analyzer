@@ -13,9 +13,10 @@
  * Each recording's scan (stageSource.ts) describes the step's result (stage_view.py `describe`: its Frame, kind,
  * axes, events, level identity) and names the key of its kept answer (`data`), with no drawn point.
  */
+import type { ExportedFile } from './hostMessaging';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { roleSlot } from './entrySlots';
-import { secondsSpanText } from '../shell/numberText';
+import { offsetText, secondsSpanText } from '../shell/numberText';
 import type { UiStrings } from '../../shared/i18n/strings';
 import type { CompareScanMessage } from '../../shared/analysis/entryScan';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
@@ -23,13 +24,15 @@ import type { StageView } from '../../shared/protocol/backendProtocol';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
 import type { ReportFigure } from './compareReport';
 import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
-import { eventsKey, excludedOf, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
+import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import { hintAttr } from './hintFooter';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from './pictureSummary';
-import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, liveRegion as liveRegionOf, openStageState, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
-import { colorOf, emptyStageText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from './trackStagePainter';
+import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
+import { createStageStack } from './stageStack';
+import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
 import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from './figureModel';
@@ -48,7 +51,8 @@ import { createTriggerLanesScreen } from '../screens/triggerLanes';
 
 /** The least height (px) a recording's lane under a trigger's events has, with the gap to the next. */
 const LANE_ROOM_PX = 122;
-import { createCompareOverlayScreen } from '../screens/compareOverlay';
+import type { StackRecording } from '../screens/compareStack';
+import { createCompareOverlayScreen, type OverlayPaint, type OverlayRecordings } from '../screens/compareOverlay';
 import { FigureExportDropped, type FigureKey } from '../figure/index';
 import { uncalibratedUnits } from '../../shared/utils/format';
 import { DIFF_COLOR, ROLE_COLORS } from '../../shared/gui/roleColors';
@@ -120,6 +124,8 @@ export interface TrackStageDeps {
     rowInfo?(path: string): { label: string; value: string; memo: string };
     /** A file's role chip for the legend (roleChip.ts): its role set from the comparison. */
     roleChip?(path: string): string;
+    /** Gives a recording a compare slot (a role chip's press): the one the slot held keeps its track. */
+    setRole?(path: string, slot: number): void;
     /** Lists the compared files and their base on the entry table (its "Compared" filter). */
     showCompared(): void;
     /** The table's base choices (its base select's options and the one chosen), offered under the base group's ▾ beside the lines it changes; null while the rows are not grouped. */
@@ -129,21 +135,41 @@ export interface TrackStageDeps {
     openRecipe?(): void;
     /** Whether the track view is the screen in front (the entry table not over it). */
     inFront(): boolean;
+    /** The app's one region (seconds of the tracks' time axis; null: the whole recordings), which the region chip shows and sets. */
+    region(): EntryRegion | null;
+    setRegion(region: EntryRegion | null): void;
+    /** Its part the recordings compared are computed over: as far as the line compared now has it. */
+    regionReached(region: EntryRegion, compared: string | null): EntryRegion;
     /** Esc: back to where the comparison was opened from (the tracks, or the entry table). */
     back(): void;
-    /** ▶ in the legend, or Space: plays the recording itself, over the region when one is set (■ stops it). */
-    play?(path: string, region: EntryRegion | null): void;
+    /**
+     * ▶ in the legend, or Space: plays the recording itself, over the region when one is set (■ stops it), on from
+     * where it was stopped; `event`: a trigger's event, heard over its own stretch, the region left as it is;
+     * `fromStart`: from the recording's (or the region's) start, wherever that was.
+     */
+    play?(path: string, event?: EntryRegion | null, fromStart?: boolean): void;
     /** The recording playing, for the legend's ■. */
     playing?(): string | null;
+    /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. */
+    stopSound?(): boolean;
+    /**
+     * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
+     * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
+     */
+    listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean): void;
+    /** The band every ▶ plays through now (null: the whole sound), for the headline's pressed state. */
+    listenBand?(): { low: number; high: number } | null;
+    /** ▶ plays the whole sound again (the band chip beside the headline). */
+    listenWhole?(): void;
     /** 「レシピをまとめて書き出す」: the chain taken out for the table's rows (its choice of rows opens on the table). */
     batch?(): void;
     /**
      * 報告に: the comparison written as a report folder (its slots, bases, memos and chain, over the region). Called at
-     * the click with what the figure on show is of (the base it is measured against, the step it shows): the words
+     * the click with what the figure on show is of (the base it is measured against, the step it shows, the events left out): the words
      * are taken then, and the function it returns writes the folder with the figure once its exports have come
      * (null: none is drawn, a folder of words). So the words and the figure of a folder are of one moment.
      */
-    report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null }): (figure: ReportFigure | null) => void;
+    report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null; eventsOut: ReadonlySet<string> }): (figure: ReportFigure | null) => void;
     sampleRate(): number | undefined;
     /**
      * What a file's pictures depend on beyond their spec: its version and calibration (stageSource.stageBasis). A
@@ -171,15 +197,26 @@ export interface TrackStageDeps {
      */
     figures: FigureAnswers;
     rerender(): void;
+    /** Another slot's comparison was chosen to be shown (a tap on 1–3): the line it holds. */
+    comparedChanged?(line: string): void;
     hint(text: string): void;
+    /** A recording's length (s) and sample rate (Hz), where they are known. */
+    lengthOf?(filePath: string): { seconds: number; rate: number } | undefined;
+    /**
+     * The time offsets set on the tracks (s), by file, none of 0: the comparison is on the timeline the tracks show, each
+     * recording drawn, compared and played at its own place there, and its region is of that timeline.
+     */
+    offsets?(): ReadonlyMap<string, number>;
+    /** Whether the two spectrograms are laid over one another, as kept beyond the page; without it the choice is the page's, off at first. */
+    stackKept?: { on(): boolean; set(on: boolean): void };
     /** A short notice that stays a moment (the task status): what an edit did besides what was asked. */
     notify?(text: string): void;
     /** The task status while something asked for runs (the report's files measured), until the next notice. */
     busy?(text: string): void;
     /** The task status when what was asked could not be done (a report whose files could not be measured). */
     failed?(text: string): void;
-    /** Hands the user a file of the comparison (the spectrum overlay's PNG, a data URL, or its CSV text). */
-    saveFile?(file: { name: string; kind: 'png'; dataUrl: string } | { name: string; kind: 'csv'; text: string }): void;
+    /** Saves a file of the comparison (the spectrum overlay's PNG, or its CSV); `done` is said, its {name} the name saved under, once it is. */
+    saveFile?(file: ExportedFile, done: string): void;
 }
 
 export interface TrackStageMode {
@@ -196,12 +233,16 @@ export interface TrackStageMode {
     dispose(): void;
     /** The track's role: 0 the base, 1–3 a slot; undefined for a track not slotted. */
     role(filePath: string): number | undefined;
+    /** Shows the comparison of the slot (1–3) that holds a recording, as a tap on its number does; a recording in none of them changes nothing. */
+    showCompared(filePath: string, line?: string): void;
+    /** Plays a line's recording over the comparison's region, as its legend's ▶ does (again stops it); without a line, the recording compared, as Space does. False where there is none to play. */
+    play(line?: string): boolean;
+    /** Whether the comparison has a region of its own (playback keeps to it). */
+    hasRegion(): boolean;
     /** Opens the mode for a comparison from the entry table, on `stage` (the chain's end without one). */
     open(stage?: string): void;
-    /** The tracks' selection (s) taken as the region, once, when the chain has none yet. */
-    importRegion(range: EntryRegion): void;
     /** Puts an opened Recipe in the step bar as one edit (↶ brings the chain before it back) and shows its end. */
-    openRecipe(recipe: RecipeDocument, said: string): void;
+    openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion, file?: string): void;
     /** Writes the comparison as a report folder. */
     report(): void;
     /**
@@ -234,18 +275,32 @@ const TAP_MS = 250;
 /** A base group of more recordings than this, or more audio (s), is not scanned for the comparison's pictures until the user asks. */
 export const LARGE_BASE = 30;
 export const LARGE_BASE_S = 30 * 60;
+/** The first of `rows` that may be read unasked: at most LARGE_BASE recordings, and no more audio than LARGE_BASE_S. */
+export function withinUnasked<T extends { seconds?: number }>(rows: readonly T[]): T[] {
+    let seconds = 0;
+    const past = rows.slice(0, LARGE_BASE).findIndex(row => (seconds += row.seconds ?? 0) > LARGE_BASE_S);
+    return rows.slice(0, past < 0 ? LARGE_BASE : past);
+}
 
 /** The Frames drawn as images (stage_view.py's heatmaps): they are not overlaid, each stays in its track's lane. */
 const IMAGE_FRAMES = new Set(['SpectrogramFrame', 'CepstrogramFrame', 'RoughnessFrame']);
 
 
+/** The same region, exactly: both are the seconds the app holds, and a smaller difference can be another sample. */
+const sameRegion = (one: EntryRegion | null, other: EntryRegion | null): boolean => (one && other ? one.start === other.start && one.end === other.end : one === other);
+
 export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const { strings, document } = deps;
     const state = initialStageState();
+    /** Every plot of the comparison back to its whole. */
+    const wholeZoom = (): void => { Object.assign(state, WHOLE_ZOOM); stack.wholeZoom(); lanesScreen.reset(); };
     const limits = (): StepLimits => stepLimits({ sampleRate: deps.sampleRate(), channels: deps.channels?.(), failed: deps.recipe()?.failed });
-    /** The part of the files compared: the region chip's, unless it is bypassed. */
-    const liveRegion = (): EntryRegion | null => liveRegionOf(deps.recipe()?.recipe, state.regionSet);
+    /** The part of the files compared: the region's, as far as they have it. */
+    // (Of the slots alone: asked for every picture. A line that is hidden or not read gives way in regionReached.)
+    const comparedSlot = (): string | null => { const slots = deps.slots(); return comparedPathOf(slots, slots.filter((line): line is string => !!line), state.held, state.compared); };
+    const liveRegion = (): EntryRegion | null => (state.regionSet ? deps.regionReached(state.regionSet, comparedSlot()) : null);
     const basis = (filePath: string): string => deps.basis?.(filePath) ?? '';
+    const offsetOf = (line: string): number => deps.offsets?.().get(fileOfKey(line)) ?? 0;
     // The comparison's lines are row keys (#1027): its pictures are asked of their files, each line's channel being in
     // its spec's Recipe (the head get_channel), so two lines of one file are two asks and never share a picture.
     const source = linesOnFiles(createStageSource('track-stage', message => deps.post(message), () => deps.rerender(), basis));
@@ -253,14 +308,14 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         document, strings, mode: 'compare',
         onChange: recipe => deps.recipeChanged(recipe),
         notify: text => deps.notify?.(text),
-        onStepSelect: step => { state.stage = step.id; Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
+        onStepSelect: step => { state.stage = step.id; wholeZoom(); deps.rerender(); },
         // A step added or moved is shown at once: its result is what the user wants to see next.
-        onStepShown: id => { state.stage = id; Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
+        onStepShown: id => { state.stage = id; wholeZoom(); deps.rerender(); },
         // Holding a step shows the picture on screen without it (the step before it, when it is the one on screen).
         canHold: step => !!holdSpec(step),
         onStepHold: step => { state.heldStep = step; deps.rerender(); },
-        onRegionSet: next => { state.regionSet = next; Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
-        onInputSelect: () => { state.stage = INPUT_STAGE; Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
+        onRegionSet: next => { state.regionSet = next; wholeZoom(); deps.setRegion(next); },
+        onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
         ...(deps.openRecipe ? { openRecipe: () => deps.openRecipe?.() } : {}),
     });
@@ -268,13 +323,19 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const root = document.createElement('div');
     root.className = 'track-stage';
     root.hidden = true;
-    root.innerHTML = `<div class="track-stage-controls">`
+    // Focused as the comparison opens from the table (not a stop of Tab): the controls are the next ones Tab reaches.
+    root.innerHTML = `<div class="track-stage-controls" role="group" aria-label="${escapeHtml(strings.btnStage)}" tabindex="-1">`
+        // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (comparisonDocument.ts).
+        + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
         + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="true">${escapeHtml(strings.stageLayoutSide)}</button>`
         + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
-        + `<span class="compare-value track-stage-headline" data-stage-headline></span>`
+        + `</span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`
-        // The pointer's readout on the plots below (R7): in this row above them, as the cursor spectrum's is in its header.
-        + `<span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
+        // One place for the row's words, as wide as the controls leave it whatever is written there (the plots never
+        // move for a word): the note, and at its end the pointer's readout on the plots below (R7), in this row above
+        // them as the cursor spectrum's is in its header.
+        + `<span class="track-stage-words"><span class="compare-value track-stage-headline" data-stage-headline></span>`
+        + `<span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></span></div>`
         + `<div class="track-stage-panel" data-stage-panel>`
         + `<div class="compare-pane-head compare-legend" data-stage-legend></div>`
         + `<div class="track-stage-base-info" data-stage-base-info hidden><div data-stage-base-aggregate>${escapeHtml(strings.stageBaseAggregate)}</div>`
@@ -285,7 +346,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
         // The spectrum overlay and its Δ lane, one Figure (screens/compareOverlay.ts), in place of the two canvases.
         // The Δ lane's headline, inside the Figure's box: placed over the Δ lane (compareOverlay.ts, on 'placed').
-        + `<div class="track-stage-figure" data-stage-figure hidden><div class="track-stage-figure-head" data-stage-figure-head hidden><span class="compare-value" data-stage-figure-headline></span></div></div>`
+        + `<div class="track-stage-figure" data-stage-figure hidden><div class="track-stage-figure-head" data-stage-figure-head hidden><button type="button" class="stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"><span class="compare-value" data-stage-figure-headline></span></button><button type="button" class="stage-listen-band" data-action="listen-band-clear"${hintAttr(strings.hintTrackListenBand)} hidden></button></div></div>`
         // Under a trigger's events, each recording as the trigger takes it: a Figure of its own (screens/triggerLanes.ts),
         // its readout row just above it (R7, R13) and each event's controls over it.
         + `<div class="track-stage-lanes-row" data-stage-lanes-figure-head hidden><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
@@ -316,6 +377,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     };
     const overlayScreen = createCompareOverlayScreen({
         document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'), headlineHost: query<HTMLElement>('[data-stage-figure-headline]'),
+        headlineButton: { element: query<HTMLElement>('[data-action="stage-delta-listen"]'), listen: strings.hintStageDeltaListen, none: strings.hintStageDeltaNoBand },
         zoomAttributes: root, drawnAttribute: stepBar.element, legendElement: query<HTMLElement>('[data-stage-legend]'),
         // Where the pointer is says what it can do there, as on every plot of the comparison.
         // (On an event's line of a trigger's, what a click on it does.)
@@ -326,7 +388,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (WHOLE_ZOOM: a step or the region changed, the comparison opened) puts another window in its place.
         zoom: () => state.window,
         freshZoom: () => { state.window = { ...state.window }; return state.window; },
-        wholeZoom: () => { Object.assign(state, WHOLE_ZOOM); lanesScreen.reset(); deps.rerender(); },
+        wholeZoom: () => { wholeZoom(); deps.rerender(); },
         rerender: () => deps.rerender(),
         letGo: askedAgain(),
     });
@@ -337,10 +399,32 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         hint: where => { if (where) deps.hint(where !== 'plot' ? strings.compareHintAxis : strings.compareHintPlot); },
         answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, strings, label: strings.ariaStageOverlayCanvas, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         // A reset is every plot's (R13): the events' plot above goes back to its whole too.
-        wholeZoom: () => { Object.assign(state, WHOLE_ZOOM); deps.rerender(); },
+        wholeZoom: () => { wholeZoom(); deps.rerender(); },
         letGo: askedAgain(),
         drawn: (lanes, part) => { figureLanesWindow = `${part.x} ${part.y}`; if (lanesScreen.shown()) { root.dataset.lanesMarked = String(lanes); root.dataset.lanesWindow = figureLanesWindow; } },
     });
+    // The choice to lay the compared recording's spectrogram over the base's (stageStack.ts): its button after the
+    // comparison's own switches, its picture above the comparison's lines.
+    let stackOn = false;
+    const stack = createStageStack({
+        document, strings, figures: deps.figures, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
+        hint: text => deps.hint(text), rerender: () => deps.rerender(), letGo: askedAgain(),
+        kept: deps.stackKept ?? { on: () => stackOn, set: next => { stackOn = next; } },
+        listen: band => { if (shownCompare.path && deps.listenThrough) { deps.listenThrough(shownCompare.path, band); syncDeltaListen(); } },
+        layOver,
+        ...(deps.saveFile ? { saveFile: (file, done) => deps.saveFile?.(file, done) } : {}),
+        busy: text => deps.busy?.(text), failed: text => deps.failed?.(text), conditions: () => stepBar.conditions(),
+    });
+    query<HTMLElement>('[data-action="stage-diff"]').after(stack.button);
+    query<HTMLElement>('[data-stage-figure]').before(stack.section);
+    /** The row's note; the footer says it whole where the row cuts it. */
+    const headline = (text: string): void => {
+        const note = query<HTMLElement>('[data-stage-headline]');
+        if (note.textContent !== text) note.textContent = text;
+        if (text) note.dataset.hint = text.trim(); else delete note.dataset.hint;
+    };
+    /** Where the timeline starts for the region chip's form: before 0 only where a recording's time offset puts it there. */
+    const earliest = (): { earliestS?: number } => { const first = Math.min(0, ...(deps.offsets?.().values() ?? [])); return first < 0 ? { earliestS: first } : {}; };
     /** What the panel says where the Figure has nothing to draw: files on their way, or why there is no picture. */
     const said = query<HTMLElement>('[data-stage-message]');
     const say = (text: string): void => { said.textContent = text; said.hidden = false; };
@@ -368,25 +452,22 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         deps.busy?.(kind === 'png' ? strings.exportPngBusy : strings.exportCsvBusy);
         const named = (dataId: string, extension: string): string => `spectrum-overlay_${dataId}.${extension}`;
         if (kind === 'png') {
-            void screen.exportPng(FIGURE_PNG_SIZE).then(result => {
+            void screen.exportPng(FIGURE_PNG_SIZE, 'png', stepBar.conditions()).then(result => {
                 if (result.status !== 'png') { refused(result.status); return; }
-                const name = named(result.dataId, 'png');
-                deps.saveFile?.({ name, kind: 'png', dataUrl: result.dataUrl });
-                deps.notify?.(strings.exportPngDone.replace('{name}', name));
+                deps.saveFile?.({ name: named(result.dataId, 'png'), dataUrl: result.dataUrl }, strings.exportPngDone);
             }, dropped);
             return;
         }
         void screen.exportCsv().then(result => {
             if (result.status !== 'rows') { refused(result.status); return; }
-            const name = named(result.dataId, 'csv');
-            deps.saveFile?.({ name, kind: 'csv', text: csvFile(result.header, result.rows) });
-            deps.notify?.(strings.exportCsvDone.replace('{name}', name));
+            deps.saveFile?.({ name: named(result.dataId, 'csv'), csv: csvFile(result.header, result.rows) }, strings.exportCsvDone);
         }, dropped);
     }
     /** The Figure let go (nothing for it to draw, or the comparison left): disposed, its holdings released. */
     const leaveFigure = (): void => {
         root.dataset.figure = 'false';
         root.dataset.figureRows = 'false';
+        stack.paint(null);
         if (!overlayScreen.shown()) return;
         overlayScreen.hide();
         query<HTMLElement>('[data-stage-figure-head]').hidden = true;
@@ -405,10 +486,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (The figure's lines share one base, the active comparison's: every row of the report is written against it.
         // The input shown is no step of the Recipe: said as none.)
         const stage = chosen();
-        const write = deps.report(liveRegion(), { groupBase: state.groupBase, stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()) });
+        const write = deps.report(liveRegion(), { groupBase: state.groupBase, stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut });
         if (!screen.shown()) { write(null); return; }
         deps.busy?.(strings.exportPngBusy);
-        void Promise.all([screen.exportPng(FIGURE_PNG_SIZE, 'report'), screen.exportCsv()]).then(([png, table]) => {
+        void Promise.all([screen.exportPng(FIGURE_PNG_SIZE, 'report', stepBar.conditions()), screen.exportCsv()]).then(([png, table]) => {
             if (png.status !== 'png') { refused(png.status); return; }
             if (table.status !== 'rows') { refused(table.status); return; }
             if (table.dataId !== png.dataId) { refused('changed'); return; }
@@ -419,11 +500,41 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             });
         }, dropped);
     }
+    /** The band the Δ's headline names (the figure service's), while the headline shows it. */
+    const deltaBand = (): { low: number; high: number } | null => {
+        const band = overlayScreen.inspect()?.headlineBand;
+        return band ? { low: band[0], high: band[1] } : null;
+    };
+    /** Whether the compared recording plays through the headline's band now: the headline's button is pressed then. */
+    const listeningToDelta = (): boolean => {
+        const band = deltaBand(), through = deps.listenBand?.();
+        return !!band && !!through && band.low === through.low && band.high === through.high && !!shownCompare.path && deps.playing?.() === fileOfKey(shownCompare.path);
+    };
+    const syncDeltaListen = (): void => { query<HTMLElement>('[data-action="stage-delta-listen"]').setAttribute('aria-pressed', String(listeningToDelta())); };
+    /** The headline pressed: listen to the compared recording through the band of the largest Δ; with no band, say why. */
+    function listenToDelta(): void {
+        const band = deltaBand();
+        if (!band || !shownCompare.path || !deps.listenThrough) { deps.hint(strings.hintStageDeltaNoBand); return; }
+        // From the start: on from where a sound was last stopped, only its last instant might be left to hear.
+        deps.listenThrough(shownCompare.path, band, true);
+        syncDeltaListen();
+    }
+    // 「表示」, where the page is narrow: a choice, a press outside or Esc closes it.
+    const viewButton = query<HTMLElement>('[data-action="stage-view-menu"]');
+    const viewOpen = (): boolean => viewButton.getAttribute('aria-expanded') === 'true';
+    const openView = (open: boolean): void => { viewButton.setAttribute('aria-expanded', String(open)); };
+    const outsideView = (event: Event): void => { if (viewOpen() && !viewButton.parentElement?.contains(event.target as Node | null)) openView(false); };
+    document.addEventListener('pointerdown', outsideView, true);
     root.addEventListener('click', event => {
         const action = (event.target as HTMLElement).closest('[data-action]')?.getAttribute('data-action');
+        if (action === 'stage-view-menu') { openView(!viewOpen()); return; }
+        openView(false);
         if (action === 'stage-layout') { state.overlaid = !state.overlaid; deps.rerender(); }
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
-        else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path, liveRegion()); }
+        else if (action === 'stage-delta-listen') listenToDelta();
+        else if (stack.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'))) return;
+        else if (action === 'listen-band-clear') deps.listenWhole?.();
+        else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path); }
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
         else if (action === 'stage-base-scan') { if (state.gateKey) state.baseAllowed.add(state.gateKey); deps.rerender(); }
         // The base group's ▾ says how its curve is made; "list" shows its files on the table.
@@ -464,7 +575,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (button.dataset.action === 'stage-event-toggle') { toggleEvent({ id, source: path, out: button.dataset.out === 'true' })?.(); return; }
         const cut = marks.events(path)?.find(item => item.id === id);
         if (!cut || !deps.play) return;
-        const start = Math.max(0, cut.time - marks.trigger.pre);
+        // (Never before the recording's first sample, which its time offset may put before 0.)
+        const start = Math.max(offsetOf(path), cut.time - marks.trigger.pre);
         deps.play(path, { start, end: start + marks.trigger.duration });
     });
     /** The compared file: the slot held or tapped, else the first slot among the tracks. */
@@ -473,8 +585,19 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     // the base between the slot-0 file and the group median; + / − / 0 zoom as on the lanes; D fixes the difference
     // as a row of the entry table; Esc goes back to the entry table.
     let pressing: { slot: number; at: number; timer: number } | null = null;
-    const keysLive = (event: KeyboardEvent): boolean => state.on && deps.inFront() && !(event.target as Element | null)?.closest?.('input, select, textarea, [data-step-bar], #track-stage-range-popover, details.role-chip');
+    // (On a step only Esc with nothing of the bar open is the comparison's: the other keys are the step's own.)
+    const keysLive = (event: KeyboardEvent): boolean => state.on && deps.inFront() && !(event.target as Element | null)?.closest?.(`input, select, textarea, ${event.key === 'Escape' && !stepBar.opened() ? '' : '[data-step-bar], '}#track-stage-range-popover, details.role-chip`);
     const router = keyRouterFor(deps.window);
+    const removeViewKeys = router.add({
+        layer: 'step-bar',
+        keydown(event) {
+            if (event.key !== 'Escape' || !viewOpen()) return false;
+            event.preventDefault();
+            openView(false);
+            viewButton.focus();
+            return true;
+        },
+    });
     const removeKeys = router.add({
         layer: 'stage',
         keydown(event) {
@@ -489,7 +612,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 // With the pointer on no plot (over one, the shared plot gestures zoom that plot, plotInteraction.ts): the
                 // shared window, about the horizontal axis's middle as on the lanes. A reset is every plot's.
                 event.preventDefault();
-                if (action === 'zoom-reset') { Object.assign(state, WHOLE_ZOOM); lanesScreen.reset(); }
+                if (action === 'zoom-reset') wholeZoom();
                 else state.window = { ...state.window, x: zoomNormalizedRange(state.window.x, action === 'zoom-out' ? 1 / ZOOM_IN_FACTOR : ZOOM_IN_FACTOR) };
                 // The spectrum overlay's Figure zooms its own axis across (its range is in values, R9).
                 if (action !== 'zoom-reset') overlayScreen.zoomKey(action === 'zoom-out' ? 'out' : 'in');
@@ -502,14 +625,18 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 // A focused button (a legend ▶ among them) takes Space as its own press: the tracks' playback key leaves it alone.
                 return true;
             } else if (action === 'play') {
-                // Space plays the recording compared (the legend's ▶ plays any of them).
+                // Space stops what sounds or is on its way, a tile too, else plays the recording compared (the legend's ▶ plays any of them).
+                if (deps.stopSound?.()) { event.preventDefault(); return true; }
                 const path = comparedPath(deps.tracks());
                 if (!path || !deps.play) return false;
                 event.preventDefault();
-                deps.play(path, liveRegion());
+                deps.play(path);
             } else if (action === 'back') {
                 event.preventDefault();
-                deps.back();
+                // What is open over the plot closes first; the next Esc goes back.
+                const info = query<HTMLElement>('[data-stage-base-info]');
+                if (!info.hidden) info.hidden = true;
+                else deps.back();
             } else {
                 return false;
             }
@@ -519,7 +646,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             if (!pressing || event.key !== String(pressing.slot)) return false;
             deps.window.clearTimeout?.(pressing.timer);
             if (state.held !== null) state.held = null;
-            else state.compared = pressing.slot;
+            else {
+                state.compared = pressing.slot;
+                const line = deps.slots()[pressing.slot];
+                if (line) deps.comparedChanged?.(line);
+            }
             pressing = null;
             deps.rerender();
             return true;
@@ -530,6 +661,17 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const at = deps.slots().indexOf(line);
         return at >= 0 ? at : undefined;
     }
+    /** 「この録音と重ねる」: the recording is compared, from its own slot, `slot`'s, or the first free one. */
+    function layOver(path: string, slot?: number): void {
+        const own = role(path);
+        const at = own ?? slot ?? [1, 2, 3].find(item => !deps.slots()[item]);
+        if (!at) return;
+        if (own === undefined) deps.setRole?.(path, at);
+        state.held = null;
+        state.compared = at;
+        deps.comparedChanged?.(deps.slots()[at] ?? path);
+        deps.rerender();
+    }
     function chosen(): string | null {
         const recipe = deps.recipe()?.recipe;
         return recipe ? chosenStage(recipe, limits(), state.stage) : null;
@@ -539,17 +681,27 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const holdSpec = (step: RecipeStep, ch: number | null = null): StageSpec | undefined => holdStageSpec(deps.recipe(), chosen(), step, limits(), liveRegion(), ch);
     /** The compared file's picture, for tests. */
     let shownCompare: { path: string | null; view: StageView | null | undefined } = { path: null, view: undefined };
-    /** The channel each file was last drawn as, and the trigger whose events are on show, whose events a click leaves out. */
-    let channelOf = (_path: string): number | null => null;
+    /** What the events on show of each file are kept by, which a click leaves out; and their trigger. */
+    let eventsHeld = (_path: string): string | null => null;
     let shownTrigger: string | null = null;
+    /** What the events the comparison on show leaves out are kept by (a report names those). */
+    let eventsOut: ReadonlySet<string> = new Set();
     /** The channel pair the step on show is of ("ch2 / ch1"), where the chain picks one of a recording's own; else null. */
     let shownPair: string | null = null;
+    /** Events left out in another part of their recording are in again (another recording compared, a track moved): said once. */
+    let backSaid = '';
+    function sayEventsBack(keys: readonly string[]): void {
+        const now = keys.join('\n');
+        if (now && now !== backSaid) deps.notify?.(strings.stageEventsBack);
+        backSaid = now;
+    }
     /** A click on an event's line: that event of that recording left out of the steps after the trigger, or put back (↶ too). */
     // The events' trigger and channel are taken when the line is clicked; the edit is returned for the click to make,
     // and it returns how to take it back as if never made (a double click's second press, R13).
     function toggleEvent(event: { id: number; source: string; out: boolean }): (() => (() => void) | undefined) | undefined {
         if (!shownTrigger) return undefined;
-        const key = eventsKey(shownTrigger, fileOfKey(event.source), channelOf(event.source));
+        const key = eventsHeld(event.source);
+        if (key === null) return undefined;
         return () => {
             const editor = deps.recipe()?.recipe;
             if (!editor) return undefined;
@@ -574,13 +726,18 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         return shownPair ? text.replace(/^(.*(?:^|[ ·]))ch\d+(?![\p{L}\p{N}_./])/su, `$1${shownPair}`) : text;
     }
     /** A file in the legend: its role, name and channel, its value on show, ✎ with its memo. */
-    function named(path: string, slot: number | undefined): Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml'> {
+    function named(path: string, slot: number | undefined): Pick<LegendItem, 'label' | 'value' | 'memo' | 'chipHtml' | 'offset'> {
         const row = deps.rowInfo?.(path) ?? { label: baseName(fileOfKey(path)), value: '', memo: '' };
         // A step of one recording's channel pair is of that pair, not of the row's channel: "stereo.wav ch2 / ch1" (#1027).
         const info = shownPair ? { ...row, label: `${row.label.replace(/ ch\d+$/, '')} ${shownPair}` } : row;
         const chipHtml = deps.roleChip?.(path);
         // With its role chip in front, the label is the file's name alone.
-        return { label: chipHtml ? info.label : `${slot ?? '·'} · ${info.label}`, ...(info.value ? { value: info.value } : {}), ...(info.memo ? { memo: info.memo } : {}), ...(chipHtml ? { chipHtml } : {}) };
+        return { label: chipHtml ? info.label : `${slot ?? '·'} · ${info.label}`, ...(info.value ? { value: info.value } : {}), ...(info.memo ? { memo: info.memo } : {}), ...(chipHtml ? { chipHtml } : {}), ...(offsetOf(path) ? { offset: { text: offsetText(offsetOf(path)), hint: strings.hintStageOffset } } : {}) };
+    }
+    /** The offset a recording is drawn at, said after its name where the legend beside it does not (the readout, a lane, a file written); nothing at 0. `against`: the recording it is measured over. */
+    function offsetNote(path: string, against: string | null = null): string {
+        const own = offsetOf(path), theirs = against ? offsetOf(against) : 0;
+        return own || theirs ? ` (${offsetText(own)}${theirs ? ` / ${strings.entryBase} ${offsetText(theirs)}` : ''})` : '';
     }
     /** The tracks under a trigger's events, while they are drawn: its settings and each file's events, for ▶. */
     let marks: { trigger: { threshold: number; channel: number; duration: number; pre: number }; events: (path: string) => NonNullable<StageView['events']> | undefined } | null = null;
@@ -590,13 +747,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const recipe = deps.recipe();
         const id = chosen();
         const shownStage = state.stage && recipe && recipeSteps(recipe.recipe).find(step => step.id === state.stage)?.bypassed ? state.stage : id;
-        stepBar.set({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: state.regionSet, failed: recipe?.failed });
-        // The tracks' selection becomes the region chip once the bar has the chain; a region already there stays.
-        if (state.pendingRegion) {
-            const range = state.pendingRegion;
-            state.pendingRegion = null;
-            if (recipe && !state.regionSet && stepBar.importRegion(range)) return;
-        }
+        stepBar.set({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: state.regionSet, regionReached: liveRegion(), failed: recipe?.failed, ...earliest() });
+        // The region changed on another screen: the bar takes it once it has the chain, as one edit ↶ takes back.
+        if (recipe && !sameRegion(deps.region(), state.regionSet) && stepBar.importRegion(deps.region())) return;
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {
@@ -605,7 +758,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             deps.showLanes(false);
             panel.hidden = false;
             root.dataset.pending = '';
-            query<HTMLElement>('[data-stage-headline]').textContent = '';
+            headline('');
             say(strings.stepOpenCompare);
             return;
         }
@@ -625,7 +778,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             const movable = cannot?.reason?.kind === 'frame' || cannot?.reason?.kind === 'after';
             panel.hidden = false;
             root.dataset.pending = '';
-            query<HTMLElement>('[data-stage-headline]').textContent = '';
+            headline('');
             stepBar.element.dataset.stage = id;
             say(cannot ? `${strings.stepCannotShow.replace('{why}', invalidReason(cannot, strings, steps))}${movable ? ` — ${strings.stepCannotShowFix}` : ''}` : strings.stageNeedBaseFile);
             return;
@@ -658,15 +811,27 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const eventsShown = /Segments$/.test(steps[shownIndex]?.output ?? '');
         const viewTrigger = eventsShown ? triggersHere.at(-1)?.id : undefined;
         const dropping = triggersHere.filter(step => step.id !== viewTrigger).map(step => step.id);
-        const dropsOf = (path: string): EventDrop[] => dropping.map(trigger => ({ trigger, ids: excludedOf(recipe.recipe, eventsKey(trigger, fileOfKey(path), channelFor(path))) }));
+        // The events left out hold in the part of the recording they were found in: the region computed, and for a pair what
+        // both have on the tracks' timeline.
+        const placeOf = (path: string): { offset: number; seconds: number | undefined } => ({ offset: offsetOf(path), seconds: deps.lengthOf?.(fileOfKey(path))?.seconds });
+        const computed = liveRegion(), cutTriggers = triggersHere.map(step => step.id).filter(trigger => eventsInRegion(recipe.recipe, trigger));
+        const eventsOf = (trigger: string, path: string, pairedWith?: string): string => {
+            const paired = pairedWith !== undefined && pairPlaced(deps.offsets?.(), !!computed, fileOfKey(path), fileOfKey(pairedWith));
+            const part = cutTriggers.includes(trigger) ? eventsPart(placeOf(path), [...(computed ? [computed] : []), ...(paired ? [path, pairedWith].map(line => pairedStretch(recipe.recipe, placeOf(line))) : [])]) : '';
+            return eventsKey(trigger, fileOfKey(path), channelFor(path), part);
+        };
+        const dropsOf = (path: string, pairedWith?: string): EventDrop[] => dropping.map(trigger => ({ trigger, ids: excludedOf(recipe.recipe, eventsOf(trigger, path, pairedWith)) }));
         const dropsKey = (drops: readonly EventDrop[]): string => drops.filter(drop => drop.ids.length).map(drop => `${drop.trigger}:${drop.ids.join(',')}`).join(';');
-        const groupOf = (path: string): string => `${channelFor(path) ?? '*'}|${dropsKey(dropsOf(path))}`;
-        const specFor = (path: string): StageSpec => {
+        const partner = slotStep && referencePath ? referencePath : undefined;
+        const groupOf = (path: string): string => `${channelFor(path) ?? '*'}|${dropsKey(dropsOf(path, partner))}|${partner ? dropsKey(dropsOf(partner, path)) : ''}${offsetOf(path) ? `|${offsetOf(path)}` : ''}`;
+        const frameOf = (stage: string): string | undefined => (stage === INPUT_STAGE ? INPUT_FRAME : steps.find(step => step.id === stage)?.output);
+        const specFor = (path: string): StageSpec => { const own = unplaced(path); return placedSpec(own, deps.offsets?.(), fileOfKey(path), frameOf(own.message.stage)); };
+        const unplaced = (path: string): StageSpec => {
             const own = specOf(channelFor(path));
-            const drops = dropsOf(path);
             const reference = own.message.reference;
+            const drops = dropsOf(path, reference ? partner : undefined);
             // Paired with the base slot's recording later on: both Recipes have the drops (each its own events).
-            const theirs = reference && referencePath ? dropsOf(referencePath) : [];
+            const theirs = reference && partner ? dropsOf(partner, path) : [];
             const run = own.message.recipe;
             if (!run || (!dropsKey(drops) && !dropsKey(theirs))) return own;
             const paired = reference ? { reference: { ...reference, recipe: withDroppedEvents(reference.recipe, theirs, true) } } : {};
@@ -737,7 +902,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (!held_) for (const { spec: wanted, paths } of byChannel.values()) {
             for (const path of paths) {
                 const scanned = source.result(wanted, path);
-                if (scanned && !scanned.ok && scanned.failedStep && deps.recipe()?.failed?.[scanned.failedStep] === undefined) deps.stepFailed?.(scanned.failedStep, scanned.reason ?? '');
+                if (scanned && !scanned.ok && scanned.failedStep && deps.recipe()?.failed?.[scanned.failedStep] === undefined) deps.stepFailed?.(scanned.failedStep, scanned.misfit ?? scanned.reason ?? '');
             }
         }
         const region = liveRegion();
@@ -767,6 +932,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // The files in of all asked for, said on the plots while any is missing.
         const done = files.filter(path => coarse(path) !== undefined).length;
         const pending = waiting ? { done, total: files.length, label: strings.dsComputing.replace('{done}', String(done)).replace('{n}', String(files.length)) } : undefined;
+        // On its way with nothing of it in under an earlier version: a failure asked again after a pause is not waited for.
+        const comesIn = (path: string): boolean => ['pending', 'missing'].includes(source.answer(specFor(path), path).state) && !source.previous(specFor(path), path);
         root.dataset.pending = pending ? `${done}/${files.length}` : '';
         // No picture and nothing asked for while files chosen are not read as tracks yet: the comparison waits for
         // them (not that the step cannot be shown, nor to choose recordings), and draws once they are in (#853).
@@ -830,7 +997,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // The tracks under a trigger: each file as the trigger takes it, once the events are in.
         // A whole file (no channel compared) is drawn as the trigger's channel, the one held against its level.
         // An earlier trigger's events left out are left out here too, as the trigger shown takes them.
-        const signalSpec = (path: string): StageSpec | undefined => {
+        const signalSpec = (path: string): StageSpec | undefined => { const own = unplacedSignal(path); return own && placedSpec(own, deps.offsets?.(), fileOfKey(path), undefined); };
+        const unplacedSignal = (path: string): StageSpec | undefined => {
             if (!marked || !signalStage) return undefined;
             const own = spec(signalStage, watchedChannel(channelFor(path), triggerShown?.params.channel));
             const drops = dropsOf(path);
@@ -855,10 +1023,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         paintBaseGate(dom, strings, { gated, count: allBase.length, ms: cost.ms });
         shownCompare = { path: comparePath, view: comparePath && !waiting ? coarse(comparePath) : undefined };
         // The events left out of each recording's, on the trigger's picture (and a step after it that keeps them).
-        const excluded = (path: string): readonly number[] => (viewTrigger ? excludedOf(recipe.recipe, eventsKey(viewTrigger, fileOfKey(path), channelFor(path))) : []);
-        channelOf = channelFor;
+        const excluded = (path: string): readonly number[] => (viewTrigger ? excludedOf(recipe.recipe, eventsOf(viewTrigger, path)) : []);
+        eventsHeld = path => (viewTrigger ? eventsOf(viewTrigger, path) : null);
+        const eventKeys = triggersHere.flatMap(step => files.map(path => eventsOf(step.id, path, step.id === viewTrigger ? undefined : partner)));
+        eventsOut = new Set(eventKeys);
+        sayEventsBack(eventKeys.filter(key => leftOutElsewhere(recipe.recipe, key)));
         const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, state.regionSet));
-        query<HTMLElement>('[data-stage-headline]').textContent = stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region);
+        headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = state.groupBase || !deps.slots()[0] ? 'group' : 'file';
         const aggregate = each ? strings.stageBaseEach : strings.stageBaseAggregate;
@@ -867,23 +1038,24 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             sayNothing();
             // A recording too large to keep is on no line: the headline says how many (the base's heading counts its own).
             const tooLarge = [...new Set([...(comparePath ? [comparePath] : []), ...tracks.map(track => track.key), ...allowed])].filter(path => !!source.result(specFor(path), path)?.stageDataTooLarge).length;
-            if (tooLarge) query<HTMLElement>('[data-stage-headline]').textContent = strings.stageFigureTooLarge.replace('{n}', String(tooLarge));
+            if (tooLarge) headline(strings.stageFigureTooLarge.replace('{n}', String(tooLarge)));
             root.dataset.tooLarge = String(tooLarge || '');
             const eventLines = eventsOnFigure || (apartOnFigure && !!picture?.events);
             // (A recording too large to keep has no event line: its notice stays in place of the counts.)
             // (The counts are the trigger step's own answer's: its events by number, as the scan describes them.)
-            if (eventLines && !tooLarge) query<HTMLElement>('[data-stage-headline]').textContent = strings.stageEventCounts.replace('{base}', allowed.length === 1 && coarse(allowed[0])?.events ? String(coarse(allowed[0])?.events?.length) : '—').replace('{compare}', comparePath && coarse(comparePath)?.events ? String(coarse(comparePath)?.events?.length) : '—');
-            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, specFor, levelOf });
+            if (eventLines && !tooLarge) headline(strings.stageEventCounts.replace('{base}', allowed.length === 1 && coarse(allowed[0])?.events ? String(coarse(allowed[0])?.events?.length) : '—').replace('{compare}', comparePath && coarse(comparePath)?.events ? String(coarse(comparePath)?.events?.length) : '—'));
+            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
+                left: files.filter(path => comesIn(path)).length, of: files.length });
         } else {
             // Nothing the Figure draws yet: the files on their way (how many are in), or why there is no picture (a
             // trigger that found no event, a step whose Frame is not drawn).
             leaveFigure();
-            // No picture and nothing on its way because every file failed for good (a region past each file's end):
-            // said so, not that the step cannot be drawn.
-            const failedAll = !picture && !waiting && !gated && files.some(path => lasting(specFor(path), path));
+            // No picture and nothing on its way because every file failed for good (a region past each file's end, a
+            // recording too short): said with why, not that the step cannot be drawn.
+            const refusedFile = !picture && !waiting ? files.find(path => lasting(specFor(path), path)) : undefined;
             say(waiting ? pending?.label ?? ''
                 : reading ? strings.tracksReading.replace('{done}', String(reading.read)).replace('{n}', String(reading.total))
-                : failedAll ? strings.stageNothingComputed : emptyStageText(strings, picture));
+                : refusedFile !== undefined ? nothingComputedText(strings, source.failure(specFor(refusedFile), refusedFile)) : emptyStageText(strings, picture));
         }
         // Under a trigger's events (or the word that there are none yet): each recording as the trigger takes it.
         if (!marked || !triggerShown) return;
@@ -908,7 +1080,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             lanesScreen.show(tracks.map(track => {
                 const path = track.key, signal = signalSpec(path) ?? specFor(path);
                 return {
-                    path, name: named(path, role(path)).label, colour: colorOf(role, path, track.color),
+                    path, name: named(path, role(path)).label + offsetNote(path), colour: colorOf(role, path, track.color),
                     ...(allowed.includes(path) ? { role: 'base' } : path === comparePath ? { role: 'compare1' } : {}),
                     signal: keyed(signal, path), step: keyed(specFor(path), path), out: excluded(path),
                     unit: source.view(signal, path)?.unit || uncalibratedUnits(!track.input || track.input.fullScale).linear,
@@ -926,7 +1098,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
      * one's key with the state and version the answer store gives it (answers/figureKeys.ts), its name and colour as the
      * legend has them, and the legend written from what the figure service counted (計算ア), never counted here.
      */
-    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined }): void {
+    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
+        /** How many recordings' answers are not in yet, of how many asked for. */ left: number; of: number }): void {
         const screen = overlayScreen;
         const { tracks, comparePath, allowed } = at;
         const others = tracks.filter(track => track.key !== comparePath && !allowed.includes(track.key));
@@ -937,7 +1110,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         root.dataset.figure = 'true';
         query<HTMLElement>('[data-stage-figure-head]').hidden = !withDiff;
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
-        screen.show({
+        const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
             // Every recording of the base group (the table's left-out ones too: asked for above, or not askable), judged by the service.
             // Images are of the recordings on screen only (a lane each): of the base, those that are tracks.
@@ -951,13 +1124,17 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             ...(at.images ? { images: true } : {}),
             ...(at.apart ? { apart: tracks.map(track => track.key) } : {}),
             ...(at.events ? { events: at.events } : {}),
-        }, {
+        };
+        const paint: OverlayPaint & { keyOf(path: string, specOf?: (path: string) => StageSpec): FigureKey } = {
+            pending: at.left > 0,
+            waiting: before => waitingText(strings, before, at.left, at.of),
             // A click on an event's line leaves it out of what follows the trigger, or puts it back (the Recipe's).
             eventPicked: (path, id, out) => toggleEvent({ id, source: path, out })?.(),
             eventRead: (event, moved) => { figureEvent = event; if (event && moved) deps.hint(event.out ? strings.stageEventClickIn : strings.stageEventClickOut); },
-            keyOf(path) {
+            // (`specOf`: of another scan of the same recordings, the spectrograms laid over one another.)
+            keyOf(path: string, specOf: (path: string) => StageSpec = at.specFor): FigureKey {
                 // Its kept values' key (the scan's data key, its version), or its state's while it has none.
-                const wanted = at.specFor(path);
+                const wanted = specOf(path);
                 // A base member is compared as the base's channel; any other recording as its own row's. With its file's
                 // channel count, the service knows a recording without that channel (no-channel).
                 const inBase = at.allowed.includes(path) || at.unreadable.includes(path);
@@ -988,6 +1165,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 });
             },
             name: path => named(path, role(path)).label,
+            beside: path => { const slot = role(path); return `${slot === undefined ? '' : `${slot} `}${pairWords(deps.rowInfo?.(path)?.label ?? baseName(fileOfKey(path)))}`; },
+            note: path => offsetNote(path, at.referencePath),
             // The base's heading: its n and who it left out why, as the figure service counted them; the table's while a
             // picture is on its way.
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
@@ -1003,17 +1182,57 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             },
             legend({ baseTitle, word }) {
                 const namedOnFigure = (path: string, slot: number | undefined): ReturnType<typeof named> => { const name = named(path, slot); const said = word(path); return said ? { ...name, label: `${name.label}${said}` } : name; };
+                const group = !!comparePath && (state.groupBase || !deps.slots()[0]);
+                const moved = group ? allowed.filter(path => offsetOf(path)).length : 0;
                 const items = overlayLegendItems({ comparePath, referencePath: at.referencePath, role, named: namedOnFigure, strings }, others, {
                     title: comparePath ? baseTitle : '',
-                    group: !!comparePath && (state.groupBase || !deps.slots()[0]),
+                    group,
                     // Its role chip says "Base": the heading's own "Base · " is not said twice.
                     ...(allowed.length === 1 && role(allowed[0]) === 0 ? { recording: allowed[0], recordingTitle: baseTitle.startsWith(`${strings.entryBase} · `) ? baseTitle.slice(`${strings.entryBase} · `.length) : baseTitle } : {}),
+                    // A group's recordings are not named here: how many of them stand at a time offset is said by the group.
+                    ...(moved ? { offset: { text: strings.stageOffsetCount.replace('{n}', String(moved)), hint: strings.hintStageOffset } } : {}),
                     aggregate: at.aggregate, gated: at.gated, count: at.count, held: state.held !== null, playable: at.playable,
                 });
                 legendWritten = writeStageLegend(query<HTMLElement>('[data-stage-legend]'), legendHtml(items, strings), legendWritten, document);
+                // (Drawn with the legend's ■: whenever what plays changes.)
+                syncDeltaListen();
                 return items.filter(item => item.memo).length;
             },
-        });
+        };
+        screen.show(recordings, paint);
+        // The spectrograms of the sound the spectrum shown is of, laid over one another: offered where the step shown
+        // makes a spectrum of the sound itself, drawn of one base recording and the compared one, and asked for only
+        // while the choice is on.
+        const sound = at.step, one = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
+        if (!sound || !spectrumOfSound(sound) || at.referencePath) { stack.paint(null); return; }
+        if (!compared || !comparePath || !(allowed.length + at.unreadable.length || at.gated)) { stack.paint({ none: 'roles' }); return; }
+        // (One base recording that cannot be read is no group: the base's heading says why it is left out.)
+        if (!one) { stack.paint(!state.groupBase && deps.slots()[0] ? null : { none: 'group' }); return; }
+        const entry = deps.recipe();
+        const pictureOf = (path: string): StageSpec | undefined => { const own = spectrogramSpec(at.unplaced(path), sound.id, entry?.runRecipe ?? entry?.recipe); return own && placedSpec(own, deps.offsets?.(), fileOfKey(path), undefined); };
+        if (!pictureOf(one) || !pictureOf(comparePath)) { stack.paint(null); return; }
+        const pictured = (path: string): StageSpec => pictureOf(path) ?? at.specFor(path);
+        // (Of other lengths, with no region that cuts them alike, or of other rates: the figure service would say so of their pictures.)
+        const [ours, theirs] = [comparePath, one].map(path => deps.lengthOf?.(fileOfKey(path)));
+        // (With a time offset they are laid over one another where both are, whatever their lengths.)
+        const unlike = !!ours && !!theirs && (ours.rate !== theirs.rate || (!liveRegion() && !offsetOf(comparePath) && !offsetOf(one) && Math.abs(ours.seconds - theirs.seconds) > 0.05));
+        if (stack.wants(unlike)) {
+            // (One asking for both where they are scanned alike, as the comparison's own pictures are asked.)
+            const asked = new Map<string, { wanted: StageSpec; paths: string[] }>();
+            for (const path of [one, comparePath]) { const wanted = pictured(path); asked.set(wanted.key, { wanted, paths: [...(asked.get(wanted.key)?.paths ?? []), path] }); }
+            for (const { wanted, paths } of asked.values()) at.want(wanted, paths);
+        }
+        const recording = (path: string, colour: string): StackRecording => ({ image: paint.keyOf(path, pictured), name: named(path, role(path)).label + offsetNote(path), short: paint.beside(path), colour });
+        const slots = deps.slots(), outside = [...recordings.compare.slice(1), ...recordings.others];
+        stack.paint({ of: {
+            base: recording(one, ROLE_COLORS[0]),
+            compare: recording(comparePath, colorOf(role, comparePath, trackOf(comparePath)?.color ?? ROLE_COLORS[1])),
+            fade: { compare: paint.keyOf(comparePath), base: [paint.keyOf(one)] },
+            waiting: before => waitingText(strings, before, [one, comparePath].filter(path => source.result(pictured(path), path) === undefined).length, 2),
+        }, unlike, missing: {
+            recordings: outside.map(path => ({ path, name: paint.beside(path), slotted: role(path) !== undefined })),
+            full: [1, 2, 3].every(slot => slots[slot]) ? [1, 2, 3].map(slot => ({ slot, name: deps.rowInfo?.(slots[slot] ?? '')?.label ?? baseName(fileOfKey(slots[slot] ?? '')) })) : [],
+        } });
     }
     return {
         root,
@@ -1023,20 +1242,33 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         active: () => state.on,
         // A file's role, for its track beside the comparison: as its role chip reads it (compare slots before the base).
         role: filePath => roleSlot(deps.slots(), filePath),
-        importRegion(range) {
-            state.pendingRegion = range;
-            deps.rerender();
+        showCompared(filePath, line) {
+            const slots = deps.slots(), holds = (at: number): boolean => { const own = slots[at]; return !!own && fileOfKey(own) === filePath; };
+            // (Two channels of one recording in two slots: the row asked for, else the one compared now.)
+            const slot = [1, 2, 3].find(at => !!line && slots[at] === line && holds(at)) ?? [state.compared, 1, 2, 3].find(at => at > 0 && holds(at));
+            if (slot === undefined || slot === state.compared) return;
+            state.compared = slot;
+            if (state.on) deps.rerender();
         },
+        play(line) {
+            const path = line ?? comparedPath(deps.tracks());
+            if (!path || !deps.play) return false;
+            deps.play(path);
+            return true;
+        },
+        hasRegion: () => liveRegion() !== null,
         open(next) {
             openStageState(state, next);
+            stack.wholeZoom();
+            lanesScreen.reset();
             this.setActive(true);
         },
-        openRecipe(recipe, said) {
+        openRecipe(recipe, said, region, file) {
             // Open first, so the bar holds the chain on screen and ↶ can bring it back.
             if (!state.on) this.open();
             // The screen redraws later: the bar is handed the chain on screen now, for ↶ to keep.
             paintNow();
-            stepBar.edit(recipe, said);
+            stepBar.edit(recipe, said, region, file);
             this.open(typeof recipe.output === 'string' ? recipe.output : undefined);
         },
         setActive(next) {
@@ -1048,8 +1280,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // The plain tracks are not repainted by the comparison: its marks on them go when it closes.
             if (!state.on) { root.dataset.lanesMarked = ''; marks = null; lanesScreen.hide(); query<HTMLElement>('[data-stage-lanes-figure-head]').hidden = true; root.dataset.lanesFigure = 'false'; }
             if (!state.on) document.querySelectorAll<HTMLElement>('[data-lane-label]').forEach(canvas => { canvas.setAttribute('aria-label', canvas.dataset.laneLabel ?? ''); delete canvas.dataset.laneLabel; });
-            // A selection not yet taken as the region is not taken later, when the comparison is opened some other way.
-            if (!state.on) state.pendingRegion = null;
             deps.rerender();
         },
         paint() {
@@ -1075,7 +1305,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 invalidSteps: stepBar.element.querySelectorAll('.step-chip.is-invalid').length,
             };
         },
-        dispose() { removeKeys(); overlayScreen.hide(); lanesScreen.hide(); stepBar.dispose(); },
+        dispose() { removeKeys(); removeViewKeys(); document.removeEventListener('pointerdown', outsideView, true); overlayScreen.hide(); lanesScreen.hide(); stack.dispose(); stepBar.dispose(); },
         // The plots are the Figure's own (its gestures are attached to its canvas): nothing is attached to the tracks' surface.
         attach() { /* nothing of the tracks' surface is the comparison's */ },
     };

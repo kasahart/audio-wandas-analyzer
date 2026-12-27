@@ -14,14 +14,15 @@ function page() {
     return { dom, document: dom.window.document, footer };
 }
 
-test('the footer row holds the hidden inputs, status and About before the version, and the Python dot after them', () => {
+test('the footer row holds the word of the boot, the hint, then the hidden inputs, status and About, and the Python dot', () => {
     const { document, footer } = page();
     const row = Array.from(document.getElementById('app-footer')!.children);
-    assert.equal(row.length, 4);
-    assert.equal(row[0].id, 'hint-footer');
-    assert.equal(row[1], footer.bar);
-    assert.equal(row[2].hasAttribute('data-python-indicator'), true);
-    assert.equal(row[3].id, 'app-version');
+    assert.equal(row.length, 5);
+    assert.equal(row[0].hasAttribute('data-python-loading'), true);
+    assert.equal(row[1].id, 'hint-footer');
+    assert.equal(row[2], footer.bar);
+    assert.equal(row[3].hasAttribute('data-python-indicator'), true);
+    assert.equal(row[4].id, 'app-version');
     assert.equal(footer.pick.getAttribute('data-action'), 'browser-open-wav');
     assert.equal(footer.pick.multiple, true);
     assert.match(footer.pick.accept, /\.wav/);
@@ -30,16 +31,15 @@ test('the footer row holds the hidden inputs, status and About before the versio
     assert.equal(document.querySelector('[role="status"]')?.textContent, '3 tracks');
 });
 
-test('the Python state shows on the dot and, while it boots, in a card at the foot of the window', () => {
+test('the Python state shows on the dot and, while it boots, in words in the footer, over nothing of the page', () => {
     const { document, footer } = page();
     const state = document.querySelector('[data-python-state]')!;
     const card = document.querySelector<HTMLElement>('[data-python-loading]')!;
     footer.showPythonState('starting');
     assert.equal(state.textContent, strings.browserPythonStarting);
     assert.equal(card.style.display, 'flex');
-    // Placed from the foot, not the centre: centred, it covered one of the empty view's sample-set buttons (#1014).
-    assert.equal(card.style.bottom, '40px');
-    assert.equal(card.style.top, '');
+    assert.equal(card.parentElement?.id, 'app-footer', 'Rule: a passing word lies over no control (docs/design-spec.md D01). Fix: staticFooter.ts pythonLoading');
+    assert.equal(card.style.position, '');
     footer.showPythonState('starting', true);
     assert.equal(card.style.display, 'none', 'a quiet restart keeps to the dot');
     footer.showPythonState('ready');

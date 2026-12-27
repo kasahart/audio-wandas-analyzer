@@ -60,7 +60,7 @@ export function installHelpOverlay(document: Document, window: Pick<Window, 'add
         returnFocus = document.activeElement as HTMLElement | null;
         const sections = [...HELP_SECTIONS].sort((a, b) => Number(b.view === current) - Number(a.view === current));
         overlay.innerHTML = `<div class="screen-help-box">
-            <div class="screen-help-head"><strong>${escapeHtml(strings.screenHelpTitle)}</strong><button type="button" id="help-close-btn" class="tb-btn" data-action="help-close">${escapeHtml(strings.helpClose)}</button></div>
+            <div class="screen-help-head"><strong>${escapeHtml(strings.screenHelpTitle)}</strong><span data-screen-help-version>${escapeHtml(version?.textContent ?? '')}</span><button type="button" id="help-close-btn" class="tb-btn" data-action="help-close">${escapeHtml(strings.helpClose)}</button></div>
             <ol class="screen-help-flow" data-screen-help-flow>${strings.helpFlow.split(/\r?\n/).filter(line => line.trim()).map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ol>
             <div class="screen-help-tables">
                 ${sections.map(section => `<section data-help-section="${section.view}"${section.view === current ? ' data-screen-help-keys aria-current="true"' : ''}>`

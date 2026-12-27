@@ -46,6 +46,7 @@ function loadActivation(options: {
         analyzedFiles: [] as string[][],
         openedTargets: [] as string[],
         openedCsvs: [] as Array<{ name: string; text: string } | undefined>,
+        openedAgain: 0,
         openedOpenings: [] as Array<SampleOpeningMessage | undefined>,
         informations: [] as string[],
         externals: [] as string[],
@@ -163,6 +164,7 @@ function loadActivation(options: {
             return {
                 PanelController: class {
                     constructor(_context: unknown, _backend: unknown, analysis: PanelAnalysisStub) { state.panelAnalysis = analysis; }
+                    async openAgain(): Promise<void> { state.openedAgain += 1; }
                     async analyzeTarget(uri: { fsPath: string }, _panel?: unknown, options?: { folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage }): Promise<void> { state.openedTargets.push(uri.fsPath); state.openedCsvs.push(options?.folderCsv); state.openedOpenings.push(options?.sampleOpening); }
                     dispose(): void {}
                 },
@@ -497,6 +499,30 @@ test('an analysis waiting on a prompt that reselects the same interpreter takes 
         const later = await harness.state.panelAnalysis!.analyzeFiles(['/audio/b.wav']);
         assert.deepEqual(later, [], 'the stale check must not leave the preparation marked failed');
         assert.deepEqual(harness.state.dependencyChecks, ['python3', 'python3']);
+    } finally {
+        harness.restore();
+    }
+});
+
+test('the pages opened before Python had its packages are opened again the first time it is ready, and only then', async () => {
+    let ready = false;
+    const harness = loadActivation({ checkDependencies: async () => ready, capturePanelAnalysis: true });
+    try {
+        harness.activate();
+        await harness.state.panelAnalysis?.analyzeFiles(['/data/a.wav']);
+        harness.listeners.environment?.({ status: 'warning' });
+        assert.equal(harness.state.openedAgain, 0);
+
+        ready = true;
+        harness.listeners.reselected?.('.venv');
+        await settle();
+        assert.equal(harness.state.openedAgain, 1);
+
+        // A later fault and its repair leave the pages as the user has them.
+        harness.listeners.environment?.({ status: 'warning' });
+        harness.listeners.reselected?.('.venv');
+        await settle();
+        assert.equal(harness.state.openedAgain, 1);
     } finally {
         harness.restore();
     }

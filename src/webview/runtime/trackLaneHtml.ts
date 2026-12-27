@@ -6,6 +6,7 @@ import { frequencyText } from '../shell/numberText';
 import { calibrationBadgeHtml, calibrationButtonHtml, channelMetricSummaryHtml, clipBadgeHtml } from './calibrationDecorations';
 import type { ClipBadgeStrings } from './calibrationDecorations';
 import { trackRowFigureId } from './trackCanvasIds';
+import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
 import { graphemes } from '../../shared/utils/graphemes';
 
 export interface ChannelLaneSpec {
@@ -62,7 +63,7 @@ export interface TrackRowSpec {
 }
 
 export type TrackRowStrings = Pick<UiStrings,
-    | 'ariaDragHandle' | keyof ClipBadgeStrings | 'trackMoreHint' | 'offsetStepUp' | 'offsetStepDown' | 'offsetEdit' | 'offsetReset'
+    | 'ariaDragHandle' | keyof ClipBadgeStrings | 'trackMoreHint' | 'offsetStepUp' | 'offsetStepDown' | 'offsetEdit' | 'offsetReset' | 'trackUp' | 'trackDown'
     | 'trackPlayTitle' | 'trackNoAudio' | 'ariaTrackPlay' | 'trackStopTitle' | 'ariaTrackStop' | 'ariaRemoveTrack'
     | 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria' | 'reanalyzeChanged' | 'reanalyzeChangedHint'
     | 'trackOffsetResetHint' | 'ariaOffsetValue' | 'ariaOffsetUp' | 'ariaOffsetDown' | 'ariaResizeTrackHeight'
@@ -149,7 +150,8 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
             else mark(Math.max(lastFrom, Math.min(last, lastTo - (lastTo === length ? TRACK_NAME_TAIL : PART_INNER))), lastTo);
         }
     }
-    if (!compared) mark(length - TRACK_NAME_TAIL, length);
+    // A name with its folder (line-A / fan-01) is told by the folder; its own end, the run number, stays too.
+    if (!compared || characters.join('').includes(FOLDER_JOIN)) mark(length - TRACK_NAME_TAIL, length);
     const parts: NamePart[] = [];
     for (let index = 0; index < length; index++) {
         const last = parts.at(-1);
@@ -259,6 +261,9 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '      <button class="track-btn" data-action="offset-down" data-track-id="' + trackId + '"' + hintAttr(strings.hintOffsetDown) + ' aria-label="' + escapeHtml(strings.ariaOffsetDown) + '">▼ ' + escapeHtml(strings.offsetStepDown) + '</button>'
         + '      <button class="track-btn" data-action="offset-edit" data-track-id="' + trackId + '"' + hintAttr(strings.offsetEdit) + '>' + escapeHtml(strings.offsetEdit) + '</button>'
         + '      <button class="track-btn" data-action="offset-reset" data-track-id="' + trackId + '"' + hintAttr(strings.offsetReset) + '>' + escapeHtml(strings.offsetReset) + '</button>'
+        // The row's place, as a drag of its ≡ sets it.
+        + '      <button class="track-btn" data-action="track-up" data-track-id="' + trackId + '"' + hintAttr(strings.trackUp) + '>' + escapeHtml(strings.trackUp) + '</button>'
+        + '      <button class="track-btn" data-action="track-down" data-track-id="' + trackId + '"' + hintAttr(strings.trackDown) + '>' + escapeHtml(strings.trackDown) + '</button>'
         + '    </div></details>'
         + '  </div>'
         // While a band is listened to through (picked on the cursor spectrum), its ▶ plays only the band: said here, by

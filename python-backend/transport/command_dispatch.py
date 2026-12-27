@@ -197,6 +197,7 @@ def handle_scan(service: AnalysisService, command: Command) -> Mapping[str, obje
         calibration_profile=command.get("calibration"),
         stage=str(command["stage"]),
         reference=command.get("reference"),
+        offset=command.get("offsetSeconds"),
     )
 
 

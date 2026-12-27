@@ -111,6 +111,9 @@ class ImageAnswer:
     #: row's spectrogram is coloured by its whole recording's levels, so a zoom or a pan keeps the colours. None: the
     #: cells on screen (the comparison bench's heatmaps).
     extent: tuple[float, float] | None = None
+    #: Where those whole levels lie (frames/level_spread.py), with ``extent``: what the automatic colours of a sound's
+    #: levels are chosen from. None where no sound was found, or the image is not a sound's levels over time.
+    spread: tuple[float, float, float] | None = None
     #: What the columns are over: "time" (s into the file) or "date" (the time a recording was made, epoch s: a
     #: column a recording).
     x_kind: str = "time"
@@ -122,12 +125,21 @@ class ImageAnswer:
     #: (``thinning.cell_edges``): columns of unequal width, some of them holding no value (a stretch with no
     #: recording). The one statement of where such a column is drawn, read and counted on screen.
     x_edges: Values | None = None
+    #: Whether it was asked for on the timeline the recordings share, one of them having a time offset: two are then
+    #: laid over one another over the columns both have, whatever their lengths.
+    on_timeline: bool = False
 
     @property
     def y_log(self) -> bool:
         """The rows' axis is logarithmic: a frequency axis drawn so (Bark bands and quefrencies are placed
         linearly)."""
         return self.y_kind == "frequency" and self.y_scale == "log"
+
+    @property
+    def sound_ref(self) -> float | None:
+        """The reference of a sound's levels over time (a spectrogram's), whose automatic colours put the background
+        near the quiet end (ranges.sound_colour); None for any other image: a gain, a recording's bands a column."""
+        return self.identity[1] if self.quantity == "level" and self.x_kind == "time" else None
 
     @property
     def y_positive(self) -> bool:
@@ -203,6 +215,24 @@ class EventsAnswer:
 
 #: Whatever is held under a key. 計算ア reads only what they share: version, identity, axis, channels.
 AnyAnswer = Answer | ImageAnswer | SignalAnswer | ColumnAnswer | EventsAnswer
+
+
+def points_of(answer: Answer | ImageAnswer | SignalAnswer) -> tuple[float, float, int]:
+    """Where an answer's points across are: the first, how far apart they are, and how many."""
+    if isinstance(answer, SignalAnswer):
+        return answer.start, 1 / answer.rate, len(answer.values)
+    return float(answer.xs[0]), float(answer.xs[1] - answer.xs[0]), len(answer.xs)
+
+
+def shared_points(points: Sequence[tuple[float, float, int]]) -> tuple[list[int], int]:
+    """The points several answers of one axis all have (``points_of``), matched by where they are: which of its own
+    points each one's part starts at, and how many there are (0: none, and so where they meet in one point only: as an
+    answer is, their part is drawn from two points on). Recordings start at one place unless a time offset moved them;
+    the times are the recordings' own (wandas' source time), so the nearest point is the same one."""
+    latest = max(first for first, _, _ in points)
+    starts = [round((latest - first) / step) for first, step, _ in points]
+    count = min(count - start for start, (_, _, count) in zip(starts, points, strict=True))
+    return starts, count if count > 1 else 0
 
 
 #: A frequency axis's lower end where nothing is specified, by scale: a log axis starts at 20 Hz (it has no 0 Hz), a

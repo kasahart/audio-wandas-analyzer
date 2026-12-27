@@ -3,6 +3,8 @@ import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { setCondition, showView } from './viewSwitch';
+import { pressStepTool } from './stepTools';
 
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
@@ -84,6 +86,9 @@ async function showTracks(page: Page, paths: string[]): Promise<void> {
 test('a compared recording written again keeps its line on the spectrum overlay, not read, until its new picture is drawn (第 6 節 描き直しの決まり 1)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first] = await openComparison(page);
+    // (The comparison opens on the row picked last, Compare 2's: a tap on 1 shows Compare 1's, the recording written again below.)
+    await page.keyboard.press('1');
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', '1');
     // The legend held at its height: a row of a file being analysed again writes less, and the plot under it would
     // grow, which is a redraw of its own (a size change). Held, a redraw here could only come of the stale answer.
     await page.addStyleTag({ content: `[data-stage-legend] { height: ${(await page.locator('[data-stage-legend]').boundingBox())!.height}px; flex: 0 0 auto; }` });
@@ -195,7 +200,7 @@ test('the base group\'s ▾ in the legend offers the table\'s base choices, and 
     await expect(page.locator('[data-stage-base-choice-row]')).toBeHidden();
     await info.click();
     await pickCsv(page, 'motor.csv', entry100Metadata());
-    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await setCondition(page, 'entry-group', 'csv:rpm');
     await info.click();
     const choice = page.locator('[data-stage-base-choice]');
     await expect(choice).toBeVisible();
@@ -213,9 +218,10 @@ test('under B the legend\'s base ▾ shows no choice as in use, and choosing the
     await openComparison(page, 'en', scanned, true);
     const root = page.locator('.track-stage');
     await pickCsv(page, 'motor.csv', entry100Metadata());
-    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await setCondition(page, 'entry-group', 'csv:rpm');
     await expect(page.locator('[data-action="entry-base"]')).toHaveValue('row');
-    await page.locator('[data-action="entry-group"]').blur();
+    // The focus leaves the table's panel (the group was set in its "…" menu, which keeps the focus), so B is the comparison's key.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('b');
     await expect(root).toHaveAttribute('data-base', 'group');
     await page.locator('[data-action="stage-base-info"]').click();
@@ -231,6 +237,9 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first, second] = await openComparison(page);
     const root = page.locator('.track-stage');
+    // The comparison shown first is the picked row's (the row picked last holds Compare 2); a tap on 1 shows Compare 1's.
+    await expect(root).toHaveAttribute('data-compared', '2');
+    await page.keyboard.press('1');
     await expect(root).toHaveAttribute('data-compared', '1');
     // The base group (more than 30 recordings) is analysed once asked.
     await page.locator('[data-action="stage-base-scan"]').click();
@@ -245,6 +254,11 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     await expect(page.locator('[data-stage-legend] .compare-legend-item').first()).toContainText(new RegExp(STR.entryBaseMedian.replace('{count}', '\\d+')));
     await page.locator('[data-action="stage-base-info"]').click();
     await expect(page.locator('[data-stage-base-info]')).toContainText(STR.stageBaseAggregate);
+    // Esc closes it and stays in the comparison.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-stage-base-info]')).toBeHidden();
+    await expect(root).toBeVisible();
+    await page.locator('[data-action="stage-base-info"]').click();
     await page.locator('[data-action="stage-base-list"]').click();
     await expect(page.locator('[data-stage-base-info]')).toBeHidden();
     // On the list: a filter of the file column (a chip, × takes it off) to the compared files and their base.
@@ -259,9 +273,9 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     await expect(root).toHaveAttribute('data-compared', '2');
     await page.keyboard.press('1');
     // Esc with the toolbar's 書き出し open closes it and stays in the comparison.
-    await page.locator('#tb-export-menu > summary').click();
+    await page.locator('#tb-more-menu > summary').click();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#tb-export-menu')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#tb-more-menu')).not.toHaveAttribute('open', '');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     // Esc: back to the entry table, maximized, slots kept.
     await page.keyboard.press('Escape');
@@ -294,11 +308,12 @@ test('Enter on the entry table compares the slotted files in the track view: ove
 test('the comparison shows a step\'s bands as bars, and hides the lanes\' own controls', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first] = await openComparison(page);
-    // The lanes' time zoom, menus and cursor spectrum do nothing on the steps view; Enter has nothing left to open.
-    for (const action of ['zoom-in', 'zoom-reset', 'toggle-follow-cursor', 'toggle-spectrum-panel', 'entry-open']) {
+    // The lanes' time zoom and cursor spectrum do nothing on the steps view; Enter has nothing left to open.
+    for (const action of ['zoom-in', 'zoom-reset', 'zoom-to-selection', 'toggle-spectrum-panel', 'entry-open']) {
         await expect(page.locator(`[data-action="${action}"]`).first()).toBeHidden();
     }
-    await expect(page.locator('#toolbar details.tb-menu').first()).toBeHidden();
+    // The row's one menu stays: it holds the comparison's exports.
+    await expect(page.locator('#toolbar #tb-more-menu > summary')).toBeVisible();
     await page.locator('.track-stage-bar [data-step-hold="node-2"]').click();
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     await answer(page, { frame: 'NOctFrame', kind: 'bar', x: 'band', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] });
@@ -321,7 +336,7 @@ test('the comparison shows a step\'s bands as bars, and hides the lanes\' own co
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toContain(rowPath);
     void first;
     // Back on the waveform view the lanes' controls return.
-    await page.locator('[data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(page.locator('[data-action="zoom-in"]')).toBeVisible();
 });
 
@@ -338,10 +353,19 @@ test('報告に hands the host one folder at once: the compared files in words, 
     await expect.poll(dataId).not.toBeNull();
     const shown = await dataId();
     // Every export is in the toolbar's 書き出し menu.
-    await page.locator('#tb-export-menu > summary').click();
+    await page.locator('#tb-more-menu > summary').click();
+    // The dialog that asks where is still open: nothing is said to be saved yet.
+    await page.evaluate(() => { (window as unknown as { __uiSmokeSaveDialog?: string }).__uiSmokeSaveDialog = 'open'; });
     await page.locator('[data-action="stage-report"]').click();
-    // Made and handed to the host (which asks where to put it, and says itself when it is saved).
-    await expect(page.locator('#task-status')).toContainText(STR.reportReady.trim());
+    const rule = 'Rule: a report is said to be saved once it is. Fix: sayOnceSaved (comparisonRuntime.ts), HostMessenger.saveReportFolder (hostMessaging.ts)';
+    const status = page.locator('#task-status');
+    await expect.poll(async () => (await posted(page)).some(message => message.type === 'save-report-folder')).toBe(true);
+    await expect(status, rule).toHaveText(STR.exportPngBusy);
+    await page.evaluate(() => {
+        const asked = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; folder: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'save-report-folder').at(-1)!;
+        window.postMessage({ type: 'save-file-result', requestId: asked.requestId, saved: `${asked.folder}-2` }, '*');
+    });
+    await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Standard_\\d{8}-\\d{6}-2$`));
     const report = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
     expect(report.folder).toMatch(/^Standard_\d{8}-\d{6}$/);
     expect(report.files!.map(file => file.name)).toEqual(['report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv']);
@@ -374,7 +398,7 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
-    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await setCondition(page, 'entry-group', 'csv:rpm');
     await page.locator('th[data-column="ch"] [data-action="entry-fhead"]').click();
     await page.locator('[data-entry-fvalue="1"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
@@ -465,6 +489,7 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
     await openEntry(page, scanned!, {});
     const first = page.locator('[data-entry-rows] tr.entry-row').first();
     const filePath = (await first.getAttribute('data-file-path'))!;
+    await first.hover();
     await first.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-action="entry-row-slot-pair"]').click();
     const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
@@ -472,6 +497,7 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
     await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
     await expect(page.locator('[data-entry-slotmenu]')).toHaveCount(0);
     // Pressed again (ch1 already the base, ch2 already Compare 1) the pair stays: it sets the slots, never toggles them.
+    await first.hover();
     await first.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-action="entry-row-slot-pair"]').click();
     await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
@@ -530,7 +556,7 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     // Coherence against the base recording (⚙): the ch-2 row over the base's ch-1 row, both of the one file.
     const STR = getStrings('en');
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('coherence');
     await bar.locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
@@ -704,7 +730,7 @@ test('a region set with its chip compares only that part of the files, shows on 
     const bar = page.locator('.track-stage-bar');
     await expect(bar.locator('.step-chip', { hasText: STR.stepRegion })).toHaveCount(0);
     // 区間 from ＋: the region chip, its form open; Enter applies it and the pictures are scanned over it.
-    await bar.locator('[data-action="step-insert"][data-after="node-1"]').click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('.step-menu-item[data-op="wandas.frame.time_slice"]').click();
     await expect(bar.locator('[data-step-region-param="start"]')).toBeFocused();
     await bar.locator('[data-step-region-param="start"]').fill('0.5');
@@ -750,9 +776,9 @@ test('a region set with its chip compares only that part of the files, shows on 
     await page.mouse.up();
     await expect(root).toHaveAttribute('data-held', '');
     await expect.poll(async () => { const now = await held(); return !now.waiting && now.dataId; }).toBe(own.dataId);
-    // The region chip's ×: the whole files again, and no region chip.
-    await bar.locator('.step-chip', { hasText: STR.stepRegion }).hover();
-    await bar.locator('[data-action="step-region-clear"]').click();
+    // Remove in the region chip's form: the whole files again, and no region chip.
+    await bar.locator('.step-chip', { hasText: STR.stepRegion }).locator('[data-action="step-settings"]').click();
+    await bar.locator('[data-step-form] [data-action="step-region-clear"]').click();
     await expect(root).toHaveAttribute('data-region', 'all');
     await expect(bar.locator('.step-chip', { hasText: STR.stepRegion })).toHaveCount(0);
     // ↶ brings the region back, ↷ takes it away again.
@@ -772,9 +798,8 @@ test('bypass keeps a step in place but runs the chain without it; ↶ ↷ and Ct
     const hpf = bar.locator('.step-chip', { hasText: 'HPF' });
     await expect(bar.locator('[data-action="step-undo"]')).toBeDisabled();
     await hpf.hover();
-    await hpf.locator('[data-action="step-bypass"]').click();
+    await pressStepTool(hpf, 'step-bypass');
     await expect(hpf).toHaveClass(/is-bypassed/);
-    await expect(hpf.locator('[data-action="step-bypass"]')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(lastRecipe).toEqual(['get_channel', 'time_slice', 'welch']);
     await answer(page);
     await expect(page.locator('[data-stage-headline]')).toContainText(STR.stepBypassing.replace('{ops}', 'HPF 20 Hz'));
@@ -792,7 +817,7 @@ test('bypass keeps a step in place but runs the chain without it; ↶ ↷ and Ct
     await page.keyboard.press('Control+Shift+z');
     await expect(hpf).not.toHaveClass(/is-bypassed/);
     // An FFT before the average spectrum: the spectrum cannot take it, stays in place with ⚠ and says why when shown.
-    await bar.locator('[data-action="step-insert"][data-after="node-1"]').click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('[data-step-menu-filter]').fill('fft');
     await bar.locator('.step-menu-item[data-op="wandas.audio.fft"]').click();
     const welch = bar.locator('.step-chip', { hasText: STR.stepAverage });
@@ -820,22 +845,71 @@ test('at 1280×720 the overlaid plot fits: the cursor spectrum folds while compa
     expect(await at(box.x + box.width / 2, box.y + box.height - 6)).toBe('overlay');
     expect(await at(box.x + 20, box.y + box.height / 2)).toBe('overlay');
     // Back to the waveform: the cursor spectrum as it was.
-    await page.locator('[data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(section).not.toHaveClass(/is-collapsed/);
 });
 
-test('a step added at the chain\'s end is shown, × removes one, and the bar holds the Recipe\'s steps only', async ({ page }) => {
+test('from the keyboard a step\'s … opens its settings and Esc gives the focus back to it, and an export gives it back to the "…" of the row', async ({ page }) => {
+    await openComparison(page);
+    const settings = page.locator('.track-stage-bar .step-chip.is-current [data-action="step-settings"]');
+    await page.locator('.track-stage-controls').focus();
+    await expect.poll(async () => { await page.keyboard.press('Shift+Tab'); return settings.evaluate(element => element === document.activeElement); }).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-step-form] [data-step-param]').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-step-form]')).toHaveCount(0);
+    await expect(settings, 'Rule: the place of the keyboard is always seen. Fix: stepBar.ts close').toBeFocused();
+    expect(await settings.evaluate(element => element.matches(':focus-visible'))).toBe(true);
+    const more = page.locator('#tb-more-menu > summary');
+    await expect.poll(async () => { await page.keyboard.press('Tab'); return more.evaluate(element => element === document.activeElement); }).toBe(true);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#tb-more-menu [data-action="stage-png"]')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#tb-more-menu')).not.toHaveAttribute('open', '');
+    await expect(more, 'Rule: a menu closed from the keyboard gives the focus back to its button. Fix: toolbarEvents.ts closeAll').toBeFocused();
+});
+
+for (const [width, height] of [[500, 700], [900, 700], [500, 420]]) {
+    test(`Compare\'s "…" menu is whole over the bar at the bottom, or scrolls in itself, at ${width}×${height}`, async ({ page }) => {
+        await openComparison(page);
+        await page.setViewportSize({ width, height });
+        const more = page.locator('#tb-more-menu > summary');
+        await more.scrollIntoViewIfNeeded();
+        await more.click();
+        const menu = page.locator('#tb-more-menu .tb-menu-popover');
+        await expect(menu).toBeVisible();
+        const rule = 'Rule: every item of an open menu can be seen and pressed. Fix: toolbarEvents.ts keepInWindow';
+        const items = page.locator('#tb-more-menu .tb-menu-popover [data-action]:visible');
+        expect(await items.count()).toBeGreaterThan(1);
+        await expect.poll(() => menu.evaluate(element => {
+            const box = element.getBoundingClientRect(), bar = document.querySelector('.bottom-controls')!.getBoundingClientRect();
+            return box.top >= 0 && box.left >= 0 && box.right <= innerWidth - 7 && box.bottom <= bar.top + 1;
+        }), rule).toBe(true);
+        for (const item of await items.all()) {
+            // (Scrolled into sight within the menu alone, where the window is too low for all of it.)
+            const reached = await item.evaluate(element => {
+                const own = element.closest('.tb-menu-popover') as HTMLElement;
+                own.scrollTop = (element as HTMLElement).offsetTop - 10;
+                const box = element.getBoundingClientRect(), hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                return !!hit && element.contains(hit);
+            });
+            expect(reached, `${rule} (${await item.getAttribute('data-action')})`).toBe(true);
+        }
+    });
+}
+
+test('a step added at the chain\'s end is shown, Remove in a step\'s … takes it out, and the bar holds the Recipe\'s steps only', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openComparison(page);
     const bar = page.locator('.track-stage-bar');
-    // × is plainly there on the chip under the pointer, and removes that step.
+    // Remove is in the step's …, plainly there on the chip under the pointer.
     const average = bar.locator('.step-chip', { hasText: getStrings('en').stepAverage });
     await average.hover();
-    const cross = average.locator('[data-action="step-delete"]');
-    await expect(cross).toHaveCSS('opacity', '1');
-    expect(parseFloat(await cross.evaluate(element => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12);
-    expect((await cross.boundingBox())!.width).toBeGreaterThanOrEqual(18);
-    await cross.click();
+    const more = average.locator('[data-action="step-settings"]');
+    await expect(more).toHaveCSS('opacity', '1');
+    expect((await more.boundingBox())!.width).toBeGreaterThanOrEqual(28);
+    await pressStepTool(average, 'step-remove');
     await expect(bar.locator('.step-chip', { hasText: getStrings('en').stepAverage })).toHaveCount(0);
     // fft at the chain's end: the comparison shows fft.
     await bar.locator('[data-action="step-add"]').click();
@@ -845,7 +919,6 @@ test('a step added at the chain\'s end is shown, × removes one, and the bar hol
     await expect(bar).toHaveAttribute('data-stage', fft!);
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe(fft);
     // No Frame names on the bar, open or not; no chip of the app's own beside the chain.
-    await bar.locator('[data-action="step-expand"]').click();
     await expect(bar).not.toContainText('Frame');
     await expect(bar.locator('.step-branch')).toHaveCount(0);
     await expect(bar.locator('[data-step-hold="node-noct"]')).toHaveCount(0);
@@ -904,13 +977,52 @@ test('the readout row above the comparison keeps the values whole at any width, 
     }
 });
 
+test('a note coming into the comparison\'s row (a step bypassed) moves neither its controls nor the plots at any width: it takes the room they leave, and the footer says it whole', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const STR = getStrings('en');
+    await openComparison(page, 'en', scanned, true);
+    // (The two spectrograms over one another go: no host answers their scans here, and answer() is of the last one asked.)
+    await page.locator('[data-action="stage-stack"][aria-pressed="true"]').click();
+    const hpf = page.locator('.track-stage-bar .step-chip', { hasText: 'HPF' });
+    const places = (): Promise<Record<string, number[]>> => page.evaluate(selectors => Object.fromEntries(selectors.map(selector => {
+        // From the row's own top: the step bar over it may wrap otherwise once its recipe reads "(edited)".
+        const box = document.querySelector(selector)!.getBoundingClientRect(), row = document.querySelector('.track-stage-controls')!.getBoundingClientRect();
+        return [selector, [Math.round(box.left), Math.round(box.top - row.top)]];
+    })), ['.track-stage-controls', '[data-action="stage-diff"]', '#toolbar [data-action="frequency-scale"]', '#tb-more-menu', '[data-stage-legend]', '[data-stage-figure]']);
+    // By its key on the chip, or, where the row leaves the chip out, in the list of the steps.
+    const bypass = async (): Promise<void> => {
+        if (await hpf.isVisible()) { await hpf.locator('[data-step-hold]').focus(); await page.keyboard.press('m'); return; }
+        await page.locator('.track-stage-bar [data-action="step-list"]').click();
+        await page.locator('[data-step-list-menu] .step-list-item').filter({ hasText: 'HPF' }).locator('[data-action="step-settings"]').click();
+        await page.locator('[data-step-form] [data-action="step-bypass"]').click();
+        if (await page.locator('[data-step-form]').count()) await page.keyboard.press('Escape');
+    };
+    for (const width of [1400, 1280, 1100, 900, 700, 600]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.mouse.move(1, 1);
+        await settled(page);
+        const before = await places();
+        await bypass();
+        await answer(page);
+        const note = page.locator('[data-stage-headline]');
+        const words = STR.stepBypassing.replace('{ops}', 'HPF 20 Hz');
+        await expect(note).toHaveText(words);
+        await settled(page);
+        expect(await places(), `Rule: a word in the row over the plots moves nothing (docs/display-rules.md R7) at ${width} px. Fix: comparisonDocument.ts .track-stage-words`).toEqual(before);
+        await note.hover();
+        await expect(page.locator('#hint-footer')).toHaveText(words.trim());
+        await bypass();
+        await expect(note).toHaveText('');
+    }
+});
+
 test('coherence compares two channels of each recording: it comes with its pair (ch2 / ch1), which its settings change, and × takes both', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
     // The fixture's two-channel recordings alone (with its one-channel recording, coherence is against the base slot: the next test).
     const paths = await openComparison(page, 'en', scanned!.filter(file => (file.result.input as { channels?: number[] } | undefined)?.channels?.length === 2));
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
     // The recordings are two-channel, as the host's analysis of them says.
     const lane = { peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } };
     await page.evaluate(({ paths, lane }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
@@ -959,13 +1071,13 @@ test('coherence compares two channels of each recording: it comes with its pair 
     await expect.poll(outputParam).toBe(-1);
     // Bypassing coherence bypasses its pair too; nothing is marked as unable to run.
     const coherence = bar.locator('.step-chip', { hasText: 'coherence' });
-    await coherence.locator('[data-action="step-bypass"]').click();
+    await pressStepTool(coherence, 'step-bypass');
     await expect(pair).toHaveClass(/is-bypassed/);
     await expect(bar.locator('.step-chip.is-invalid')).toHaveCount(0);
-    await coherence.locator('[data-action="step-bypass"]').click();
+    await pressStepTool(coherence, 'step-bypass');
     await expect(pair).not.toHaveClass(/is-bypassed/);
     // × on coherence takes its pair too.
-    await bar.locator('.step-chip', { hasText: 'coherence' }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: 'coherence' }), 'step-remove');
     await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz']);
 });
 
@@ -974,7 +1086,7 @@ test('with a one-channel recording, coherence is measured against the base slot:
     const STR = getStrings('en');
     const [base, compared] = await openComparison(page, 'en', scanned, true);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('coherence');
     await bar.locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
@@ -1016,7 +1128,7 @@ test('with a one-channel recording, coherence is measured against the base slot:
     await bar.locator('[data-action="step-reference"][data-mode="slot"]').click();
     await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', `coherence · ${STR.stagePairBase}`]);
     // The report's Recipe replays it in wandas: a base input through the same steps, one channel of each, the pair.
-    await page.locator('#tb-export-menu > summary').click();
+    await page.locator('#tb-more-menu > summary').click();
     await page.locator('[data-action="stage-report"]').click();
     await expect.poll(async () => (await posted(page)).some(message => message.type === 'save-report-folder')).toBe(true);
     const folder = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
@@ -1031,7 +1143,9 @@ test('the report names the base the figure is measured against: the slot-0 recor
     const root = page.locator('.track-stage');
     const reports = async () => (await posted(page)).filter(message => message.type === 'save-report-folder');
     const baseOf = async (count: number): Promise<string> => {
-        await page.locator('#tb-export-menu > summary').click();
+        // (A report while the group's figure is on its way writes nothing and says so: the figure is waited for.)
+        await expect.poll(async () => page.locator(FIGURE).evaluate(canvas => { const seen = (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; dataId: string | null } }).__figureInspect(); return !seen.waiting && !!seen.dataId; }), { timeout: 60000 }).toBe(true);
+        await page.locator('#tb-more-menu > summary').click();
         await page.locator('[data-action="stage-report"]').click();
         await expect.poll(async () => (await reports()).length, { timeout: 30000 }).toBe(count);
         const files = (await reports()).at(-1)!.files!;
@@ -1041,8 +1155,6 @@ test('the report names the base the figure is measured against: the slot-0 recor
     expect(await baseOf(1)).toBe('file');
     await page.keyboard.press('b');
     await expect(root).toHaveAttribute('data-base', 'group');
-    // (A report while the group's figure is on its way writes nothing and says so: the figure is waited for.)
-    await expect.poll(async () => page.locator(FIGURE).evaluate(canvas => { const seen = (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; dataId: string | null } }).__figureInspect(); return !seen.waiting && !!seen.dataId; }), { timeout: 60000 }).toBe(true);
     expect(await baseOf(2)).toBe('group');
 });
 
@@ -1051,7 +1163,7 @@ test('slots of two conditions, grouped: every row of the report names the one ba
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
-    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await setCondition(page, 'entry-group', 'csv:rpm');
     // The first row in slot 1, the first row of another rpm in slot 2: their own groups are two.
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
     const rpm = (filePath: string): string => /_(\d+rpm)_/.exec(filePath)?.[1] ?? '';
@@ -1063,7 +1175,7 @@ test('slots of two conditions, grouped: every row of the report names the one ba
     await page.keyboard.press('2');
     await page.keyboard.press('Enter');
     await showTracks(page, [drawn[0], drawn[other]]);
-    await page.locator('#tb-export-menu > summary').click();
+    await page.locator('#tb-more-menu > summary').click();
     await page.locator('[data-action="stage-report"]').click();
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'save-report-folder').length, { timeout: 30000 }).toBe(1);
     const files = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files!;
@@ -1101,7 +1213,7 @@ test('the first opening shows the chain\'s end; on the input a base group draws 
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     // Grouped by rpm: the compared row's base is the recordings of its own condition.
-    await page.locator('[data-action="entry-group"]').selectOption('csv:rpm');
+    await setCondition(page, 'entry-group', 'csv:rpm');
     const first = page.locator('[data-entry-rows] tr.entry-row').first();
     const filePath = (await first.getAttribute('data-file-path'))!;
     await page.locator('[data-entry-table]').focus();
@@ -1152,9 +1264,9 @@ test('the first opening shows the chain\'s end; on the input a base group draws 
     await baseEntry.locator('[data-action="stage-base-info"]').click();
     await expect(page.locator('[data-stage-base-aggregate]')).toHaveText(STR.stageBaseEach);
     // Back to the tracks and the comparison opened again: still the input, not the chain's end.
-    await page.locator('[data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(stage).toBeHidden();
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect(stage).toBeVisible();
     await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-input', '');
 });
@@ -1165,7 +1277,7 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     await page.setViewportSize({ width: 1280, height: 1100 });
     await openComparison(page, 'en', scanned, true);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('.step-chip', { hasText: STR.stepAverage }).locator('[data-action="step-delete"]').click();
+    await pressStepTool(bar.locator('.step-chip', { hasText: STR.stepAverage }), 'step-remove');
     await bar.locator('[data-action="step-add"]').click();
     await bar.locator('[data-step-menu-filter]').fill('trigger');
     await bar.locator('.step-menu-item[data-op="wandas.audio.trigger"]').click();
@@ -1258,12 +1370,37 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     await expect(page.locator('.stage-event-mark.is-out')).toHaveCount(0);
     await page.locator('[data-action="stage-event-toggle"]').first().click();
     await expect(page.locator('.stage-event-mark.is-out')).toHaveCount(1);
-    await page.locator('[data-action="stage-event-play"]').first().click();
+    // An event's ▶ is heard over its own stretch; another event's, while it sounds, that one instead; again, it stops.
+    await page.evaluate(() => {
+        for (const id of ['track-audio-0', 'track-audio-1']) {
+            const audio = document.getElementById(id) as HTMLAudioElement | null ?? document.createElement('audio');
+            audio.id = id;
+            if (!audio.isConnected) document.getElementById('audio-host')!.appendChild(audio);
+            let paused = true, at = 0;
+            Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused });
+            Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => at, set: (next: number) => { at = next; } });
+            audio.play = async () => { paused = false; audio.dataset.from = at.toFixed(2); };
+            audio.pause = () => { paused = true; };
+        }
+    });
+    const sounding = (): Promise<string[]> => page.locator('#audio-host audio').evaluateAll(all => all.flatMap(audio => ((audio as HTMLAudioElement).paused ? [] : [(audio as HTMLElement).dataset.from ?? ''])));
+    const plays = page.locator('.stage-event-mark').filter({ has: page.locator('[data-action="stage-event-play"]') }).locator('[data-action="stage-event-play"]');
+    const PLAYS = 'Rule: an event\'s ▶ plays that event. Fix: play of createTrackStageMode in src/webview/runtime/comparisonRuntime.ts';
+    const events = await plays.evaluateAll(all => { const path = (all[0] as HTMLElement).dataset.path; return all.flatMap((button, at) => ((button as HTMLElement).dataset.path === path ? [at] : [])); });
+    expect(events.length).toBeGreaterThan(1);
+    await plays.nth(events[0]).click();
+    const [one] = await sounding();
+    expect(one, PLAYS).toBeDefined();
+    await plays.nth(events[1]).click();
+    const [two] = await sounding();
+    expect(Number(two) - Number(one), PLAYS).toBeCloseTo(0.5, 1);
+    await plays.nth(events[1]).click();
+    await expect.poll(sounding, { message: `${PLAYS}; pressed again it stops` }).toEqual([]);
     await page.screenshot({ path: 'test-results/trigger-lanes.png' });
     // Back to the tracks, the plain tracks have no marks; the comparison again shows them.
-    await page.locator('[data-action="content-waveform"]').click();
+    await showView(page, 'tracks');
     await expect(page.locator('.stage-event-mark')).toHaveCount(0);
-    await page.locator('[data-action="content-stage"]').click();
+    await showView(page, 'compare');
     await expect(page.locator('.stage-event-mark.is-out')).toHaveCount(1);
     // After the trigger, ＋ offers the events' mean, transfer function and coherence; a Frame's step goes before it.
     await bar.locator('[data-action="step-add"]').click();
@@ -1333,7 +1470,7 @@ test('a region past the end of the compared recording leaves its line out, says 
     const root = page.locator('.track-stage');
     const bar = page.locator('.track-stage-bar');
     // 区間 from ＋, then the average spectrum over it.
-    await bar.locator('[data-action="step-insert"][data-after="node-1"]').click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('.step-menu-item[data-op="wandas.frame.time_slice"]').click();
     await bar.locator('[data-step-region-param="start"]').fill('0.5');
     await bar.locator('[data-step-region-param="end"]').fill('1.5');
@@ -1371,7 +1508,7 @@ test('a region past the end of every recording says that none could be computed,
     await openComparison(page, 'en', scanned, true);
     const root = page.locator('.track-stage');
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('[data-action="step-insert"][data-after="node-1"]').click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('.step-menu-item[data-op="wandas.frame.time_slice"]').click();
     await bar.locator('[data-step-region-param="start"]').fill('0.5');
     await bar.locator('[data-step-region-param="end"]').fill('1.5');
@@ -1382,13 +1519,30 @@ test('a region past the end of every recording says that none could be computed,
     const request = (await stageScans(page)).at(-1)!;
     await page.evaluate(request => {
         for (const filePath of request.filePaths) {
-            window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ok: false, reason: 'region ends after the file (5.000 s)', lasting: true } }, '*');
+            window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ok: false, reason: 'region ends after the file (5.000 s)', lasting: true, misfit: 'region-end' } }, '*');
         }
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
     }, request);
     const message = page.locator('.track-stage [data-stage-message]');
-    await expect(message).toHaveText(STR.stageNothingComputed);
+    await expect(message).toHaveText(STR.stageNothingComputedWhy.replace('{why}', STR.stageRegionEnd));
     await expect(message).not.toContainText(STR.stepNotDrawable.split('{frame}')[0].trim());
+});
+
+test('a recording of the folder that is not compared, too short or at another rate, takes no step out of the others\' comparison', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    // Listed first, 100 samples at 1 kHz: shorter than the average spectrum's FFT, its half rate under the lowpass's cutoff.
+    const other: ScannedFile = { filePath: path.join(path.dirname(scanned![0].filePath), 'zz_short.wav'), result: { ok: true, input: { channels: [{}], durationS: 0.1, fs: 1000 } } };
+    await openComparison(page, 'en', [other, ...scanned!], true);
+    const ran = async (): Promise<string[] | undefined> => {
+        const last = (await stageScans(page)).at(-1);
+        return (last?.stage === 'node-2' ? last.recipe : undefined)?.nodes.map(node => node.operation.split('.').at(-1)!);
+    };
+    const bar = page.locator('.track-stage-bar');
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
+    await bar.locator('.step-menu-item[data-op="wandas.audio.lowpass_filter"]').click();
+    await bar.locator('[data-step-hold="node-2"]').click();
+    await expect.poll(ran).toEqual(['get_channel', 'highpass_filter', 'time_slice', 'lowpass_filter', 'welch']);
+    await expect(bar.locator('.step-chip.is-invalid')).toHaveCount(0);
 });
 
 test('while the recordings chosen are still being read, the comparison and the tracks say so, not that the step cannot be shown (#853)', async ({ page }) => {

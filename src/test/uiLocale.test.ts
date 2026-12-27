@@ -69,6 +69,7 @@ test('the VS Code E2E pins the webview\'s locale (Chromium --lang, VS Code --loc
     assert.deepEqual(LOCALE_LAUNCH_ARGS, ['--locale=en-US', '--lang=en-US']);
     for (const runner of ['runVscodeE2E.ts', 'runVscodeUXAudit.ts']) {
         assert.match(readFileSync(path.join(ROOT, 'src', 'e2e', runner), 'utf8'), /launchArgs: \[[^\]]*\.\.\.LOCALE_LAUNCH_ARGS,/u, runner);
+        assert.match(readFileSync(path.join(ROOT, 'src', 'e2e', runner), 'utf8'), /extensionTestsEnv: \{[^}]*\.\.\.LOCALE_ENV,/u, runner);
     }
     // The browser layers' pin, which the E2E matches.
     assert.match(readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8'), new RegExp(`locale: '${E2E_LOCALE}'`, 'u'));

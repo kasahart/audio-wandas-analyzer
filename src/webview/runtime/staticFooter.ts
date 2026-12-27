@@ -5,7 +5,7 @@ import { keyRouterFor } from '../shell/keyRouter';
 import type { PythonState } from './staticWorker';
 
 /** Actions the browser version cannot run: greyed out, and a press says why instead of acting. */
-const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"], [data-action="entry-trend"]';
+const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"]';
 
 /** The Web version's footer controls, beside the runtime's hint text and version. */
 export interface StaticFooter {
@@ -53,11 +53,11 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     const aboutToggle = document.createElement('summary');
     aboutToggle.setAttribute('data-action', 'browser-about');
     aboutToggle.textContent = strings.browserAbout;
-    aboutToggle.style.cssText = 'cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
+    aboutToggle.style.cssText = 'display:flex;align-items:center;min-height:28px;cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
     setHint(aboutToggle, strings.hintBrowserAbout);
     const aboutPanel = document.createElement('ul');
-    // Placed on the window: the footer row cuts whatever stands out of its 22 px, so a panel placed on it was never seen.
-    aboutPanel.style.cssText = 'position:fixed;bottom:28px;right:8px;z-index:60;max-height:calc(100vh - 36px);overflow:auto;width:max-content;max-width:min(480px,calc(100vw - 16px));margin:0;'
+    // Placed on the window: the footer row cuts whatever stands out of its height, so a panel placed on it was never seen.
+    aboutPanel.style.cssText = 'position:fixed;bottom:34px;right:8px;z-index:60;max-height:calc(100vh - 36px);overflow:auto;width:max-content;max-width:min(480px,calc(100vw - 16px));margin:0;'
         + 'padding:10px 14px 10px 28px;display:grid;gap:4px;background:var(--panel);color:var(--text);border:1px solid var(--line);'
         + 'border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.35);font-size:13px;line-height:1.5';
     for (const text of [strings.browserAboutPrivacy, strings.browserAboutFileLimits, strings.browserAboutSessionLimits, strings.browserAboutRecipes, strings.browserAboutRecording, strings.browserAboutUnsupported]) {
@@ -88,26 +88,24 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         + ' .web-unavailable-tip { position: fixed; z-index: 80; max-width: 280px; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); font-family: var(--font-ui); font-size: 12px; pointer-events: none; }'
         + ' @keyframes python-dot-pulse { 50% { opacity: 0.3; } }';
     bar.append(pick, folderPick, status, about, webStyles);
-    // The footer row keeps the version at its right end, after the Web controls.
+    // The Web controls stand before the version (written there for the help, which shows it: not seen in the row).
     const appVersion = document.getElementById('app-version');
     if (appVersion) appVersion.before(bar, pythonIndicator);
     else (document.getElementById('app-footer') ?? document.body).append(bar, pythonIndicator);
-    // The toolbar text alone was easy to miss, so the boot also shows a card. It sits near the foot of the window, above
-    // the footer: the empty view's prompt and sample-set buttons are centred and grow with the window's width, so a card
-    // placed from the centre covered one of them. It ignores pointer events because commands already wait for the boot.
+    // The dot alone is easy to miss, so the boot is said in words too, at the footer's left end in the text's own colour.
+    // In the footer's row and not over the page: a card over it covered the bar of controls and the empty
+    // view's buttons, whichever place it had (docs/design-spec.md, D01).
     const pythonLoading = document.createElement('div');
     pythonLoading.setAttribute('data-python-loading', '');
-    pythonLoading.style.cssText = 'position:fixed;bottom:40px;left:50%;transform:translateX(-50%);z-index:70;pointer-events:none;'
-        + 'display:flex;align-items:center;gap:12px;padding:16px 24px;background:var(--panel);color:var(--text);border:1px solid var(--line);'
-        + 'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.35);font-family:var(--font-ui);font-size:14px';
+    pythonLoading.style.cssText = 'flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--text);white-space:nowrap';
     const pythonSpinner = document.createElement('span');
-    pythonSpinner.style.cssText = 'width:18px;height:18px;border:3px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:python-loading-spin 0.8s linear infinite';
+    pythonSpinner.style.cssText = 'width:12px;height:12px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:python-loading-spin 0.8s linear infinite';
     const pythonLoadingText = document.createElement('span');
     pythonLoadingText.textContent = strings.browserPythonStarting;
     const pythonSpinnerKeyframes = document.createElement('style');
     pythonSpinnerKeyframes.textContent = '@keyframes python-loading-spin { to { transform: rotate(360deg); } }';
     pythonLoading.append(pythonSpinner, pythonLoadingText, pythonSpinnerKeyframes);
-    document.body.prepend(pythonLoading);
+    (document.getElementById('app-footer') ?? document.body).prepend(pythonLoading);
     const pythonStates: Record<PythonState, { text: string; color: string }> = {
         // Yellow and green are the compare and Δ roles on the new screens: the status dot stays neutral (the boot pulses).
         starting: { text: strings.browserPythonStarting, color: 'var(--muted)' },

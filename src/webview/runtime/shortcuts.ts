@@ -24,6 +24,7 @@ const ZOOM_BINDINGS = Object.fromEntries(Object.entries(ZOOM_KEYS).map(([key, ac
 export const GENERAL_KEYS: readonly KeyRow[] = [
     { shortcut: '? / F1', labelKey: 'helpRowQuestion' },
     { shortcut: 'Esc', labelKey: 'helpRowEsc' },
+    { shortcut: '[ / ]', labelKey: 'helpRowArrange' },
     { shortcut: '← / → (over a plot)', labelKey: 'helpRowPlotStep' },
     { shortcut: '+ / − / 0 (over a plot)', labelKey: 'helpRowPlotZoom' },
 ];
@@ -36,9 +37,11 @@ export const LANE_KEYS: readonly KeyRow<GlobalShortcutAction>[] = [
     { shortcut: 'L', labelKey: 'helpRowZoomToSelection', bind: { l: 'zoom-to-selection', L: 'zoom-to-selection' } },
     { shortcut: 'Wheel', labelKey: 'helpRowWheel' },
     { shortcut: 'Ctrl+Wheel', labelKey: 'helpRowCtrlWheel' },
+    { shortcut: 'Click', labelKey: 'helpRowTouch' },
     { shortcut: 'Drag', labelKey: 'helpRowWaveRectZoom' },
     { shortcut: 'Alt+Drag', labelKey: 'helpRowDrag' },
     { shortcut: 'Shift+Drag', labelKey: 'helpRowShiftDrag' },
+    { shortcut: 'Arrows (frame handle)', labelKey: 'helpRowFrameKeys' },
     { shortcut: 'Double-click (resize edge)', labelKey: 'helpRowDoubleClickEdge' },
     { shortcut: 'Arrows (resize edge)', labelKey: 'helpRowResizeKeys' },
     { shortcut: 'Click (on a line of the cursor spectrum)', shortcutKey: 'helpRowHarmonicsKey', labelKey: 'helpRowHarmonics' },
@@ -51,6 +54,7 @@ export const ENTRY_KEYS: readonly KeyRow<EntryKeyAction>[] = [
     { shortcut: '0', labelKey: 'helpEntryBase', bind: { 0: 'slot' } },
     { shortcut: 'Enter', labelKey: 'helpEntryOpen', bind: { Enter: 'open' } },
     { shortcut: 'Space', labelKey: 'helpEntryPlay', bind: { ' ': 'play' } },
+    { shortcut: 'Click (tile)', labelKey: 'helpEntryTouch' },
     { shortcut: 'T', labelKey: 'helpEntryTrack', bind: { t: 'track', T: 'track' } },
     { shortcut: 'M', labelKey: 'helpEntryMemo', bind: { m: 'memo', M: 'memo' } },
     { shortcut: 'Delete', labelKey: 'helpEntryExclude', bind: { Delete: 'exclude' } },

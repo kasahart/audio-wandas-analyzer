@@ -124,11 +124,11 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     pop.id = config.rootId;
     pop.style.cssText = 'display:none;position:fixed;z-index:9999;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:12px;color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.4);min-width:180px;';
     const header = doc.createElement('div');
-    header.style.cssText = 'margin-bottom:8px;font-weight:600;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;';
+    header.style.cssText = 'margin-bottom:8px;font-weight:600;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;';
     header.append(strings.title);
     const badge = doc.createElement('span');
     badge.id = config.badgeId;
-    badge.style.cssText = 'padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;color:#fff;background:#0e639c;';
+    badge.style.cssText = 'padding:1px 6px;border-radius:8px;font-size:12px;font-weight:700;color:#fff;background:#0e639c;';
     header.appendChild(badge);
     const inputs = doc.createElement('div');
     inputs.id = id('inputs');
@@ -138,7 +138,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
         label.id = id(name + '-label');
         label.style.cssText = 'display:flex;align-items:center;gap:6px;';
         const caption = doc.createElement('span');
-        caption.style.cssText = 'width:42px;font-size:11px;color:var(--muted);';
+        caption.style.cssText = 'width:42px;font-size:12px;color:var(--muted);';
         caption.textContent = text;
         const input = doc.createElement('input');
         input.id = id(name);
@@ -170,14 +170,14 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     closeButton.setAttribute('aria-label', strings.close);
     const error = doc.createElement('div');
     error.id = id('error');
-    error.style.cssText = 'color:#f48771;font-size:11px;margin-top:4px;min-height:14px;';
+    error.style.cssText = 'color:#f48771;font-size:12px;margin-top:4px;min-height:14px;';
     // A frequency axis's scale (#882): Shared / Log / Linear, shown only where the request has one.
     const scaleRow = doc.createElement('div');
     scaleRow.id = id('scale');
     scaleRow.setAttribute('role', 'group');
     scaleRow.style.cssText = 'display:none;align-items:center;gap:4px;margin-top:8px;';
     const scaleCaption = doc.createElement('span');
-    scaleCaption.style.cssText = 'font-size:11px;color:var(--muted);margin-right:2px;';
+    scaleCaption.style.cssText = 'font-size:12px;color:var(--muted);margin-right:2px;';
     scaleCaption.textContent = strings.scaleTitle ?? '';
     scaleRow.setAttribute('aria-label', strings.scaleTitle ?? '');
     scaleRow.appendChild(scaleCaption);
@@ -205,7 +205,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     const choiceNote = doc.createElement('div');
     choiceNote.id = id('choices-note');
     choiceNote.setAttribute('aria-live', 'polite');
-    choiceNote.style.cssText = 'font-size:11px;color:var(--muted);max-width:240px;';
+    choiceNote.style.cssText = 'font-size:12px;color:var(--muted);max-width:240px;';
     choiceBox.append(choiceRow, choiceNote);
     const showChoices = (chosen: string, note: string): void => {
         for (const element of choiceRow.querySelectorAll<HTMLButtonElement>('button')) {
@@ -283,7 +283,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             if (request.choices) {
                 const choices = request.choices;
                 const caption = doc.createElement('span');
-                caption.style.cssText = 'font-size:11px;color:var(--muted);margin-right:2px;';
+                caption.style.cssText = 'font-size:12px;color:var(--muted);margin-right:2px;';
                 caption.textContent = choices.title;
                 choiceRow.setAttribute('aria-label', choices.title);
                 choiceRow.appendChild(caption);

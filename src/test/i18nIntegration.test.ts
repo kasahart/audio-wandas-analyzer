@@ -86,15 +86,15 @@ test('i18n: タイトルはどのロケールでもアプリ名 "WaveGaze Audio 
     }
 });
 
-test('i18n: __APP_STRINGS__ に btnWaveform="波形" (ja) が含まれる', () => {
+test('i18n: __APP_STRINGS__ に arrangeTracks="並べる" (ja) が含まれる', () => {
     const html = renderHtmlWith('ja');
-    assert.match(html, /"btnWaveform":\s*"トラック"/);
-    assert.match(html, /"btnStage":\s*"比較解析"/);
+    assert.match(html, /"arrangeTracks":\s*"並べる"/);
+    assert.match(html, /"btnStage":\s*"重ねる"/);
 });
 
-test('i18n: __APP_STRINGS__ に btnWaveform="Waveform" (en) が含まれる', () => {
+test('i18n: __APP_STRINGS__ に arrangeTracks="Tracks" (en) が含まれる', () => {
     const html = renderHtmlWith('en');
-    assert.match(html, /"btnWaveform":\s*"Tracks"/);
+    assert.match(html, /"arrangeTracks":\s*"Tracks"/);
     assert.match(html, /"btnStage":\s*"Compare"/);
 });
 
@@ -106,6 +106,6 @@ test('i18n: __APP_LOCALE__ も注入される', () => {
 test('VS Code panel shows the extension version from package.json in the footer', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { version } = require('../../package.json') as { version: string };
-    assert.ok(renderHtmlWith('en').includes('<span id="app-version">v' + version + '</span>'));
+    assert.ok(renderHtmlWith('en').includes('<span id="app-version" hidden>v' + version + '</span>'));
 });
 

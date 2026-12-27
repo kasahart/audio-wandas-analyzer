@@ -16,8 +16,10 @@ import { csvColumnTitle, type ExclusionReason, type FigureSet } from './figureMo
 import { batchBundle, batchCount } from '../../shared/batch/batchBundle';
 import { compareGroupNames, groupLabels } from '../../shared/dataset/distribution';
 import type { FigureAnswers } from '../answers/figureRequests';
-import { BINS_LANE_ID, createDistributionFigure, distributionHeight, distributionLane } from '../screens/distributionFigure';
+import { BINS_LANE_ID, createDistributionFigure, distributionHeight, distributionLane, type RowsShown } from '../screens/distributionFigure';
 import { createFilterPopover } from './entryFilterPopover';
+import { createEntryConditions, folderStopOf, type FolderStop } from './entryConditions';
+import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from './rowThumbs';
 import { channelOfRow, createEntryBase } from './entryBase';
 import { HostRequests } from './hostRequests';
 import { LARGE_BASE } from './trackStageMode';
@@ -39,10 +41,12 @@ import {
     annotatedCsv, datasetRows, filteredRows, fileOfKey, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
     type ColumnId, type CsvMatch, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
     type ValueRange,
+    rowTitle,
 } from '../../shared/dataset/datasetTable';
+import { recordingTitles } from '../../shared/dataset/recordingTitles';
 import {
     closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, toolsHtml,
-    baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, valueOptionsHtml, ENTRY_ROW_HEIGHT,
+    baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, ENTRY_ROW_HEIGHT,
     type DatasetColumn, type DatasetScreenView, type EntryStrings,
 } from './entryTableHtml';
 import { writeKeptRows } from './keptRows';
@@ -51,6 +55,8 @@ import { writeKeptRows } from './keptRows';
 const REDRAW_MS = 250;
 /** A lane of the distribution's Figure (CSS px): low above the table, between these on the right. */
 const DIST_FIGURE_STRIP_LANE = 40, DIST_FIGURE_LANE_MIN = 64, DIST_FIGURE_LANE_MAX = 150;
+/** On its own (the table out of the way) a group's lane may be this high. */
+const DIST_FIGURE_ALONE_LANE_MAX = 360;
 /** The table's rows are this tall, exactly (CSS: .entry-table tr.entry-row), so only the rows on screen are drawn. */
 const ROW_HEIGHT = ENTRY_ROW_HEIGHT;
 /** A CSV larger than this is read but not kept for the next session (the webview's state would grow too large). */
@@ -67,13 +73,16 @@ interface EntryChoices {
     filters: DatasetFilter[];
     sort: DatasetScreenView['sort'];
     mode: DatasetScreenView['mode'];
-    /** 「トラックのみ」: the table narrowed to the files on a track. */
+    /** 「☑ のみ」: the table narrowed to the files on a track. */
     tracksOnly: boolean;
     /** The group whose median is the base while slot 0 is empty; null: slot 1's group. */
     baseGroup: string | null;
 }
 
 const defaultChoices = (): EntryChoices => ({ value: 'none', group: 'none', filters: [], sort: { column: 'name', descending: false }, mode: 'all', tracksOnly: false, baseGroup: null });
+
+/** What the steps are checked against in a comparison: its recordings' (the fewest channels, the rate), not the folder's. */
+export interface ComparedLimits { channels?: number; sampleRate?: number }
 
 /** What a comparison of the slotted files needs of the entry table (the track view's steps mode, D and the report). */
 export interface CompareData {
@@ -126,6 +135,8 @@ export interface EntryScreenDeps {
     figures?: FigureAnswers;
     window: Pick<Window, 'addEventListener' | 'setTimeout' | 'clearTimeout' | 'requestAnimationFrame'> & { performance: Pick<Performance, 'now'> };
     strings: UiStrings;
+    /** The side panel's width (CSS px), as a drag of its edge sets it. */
+    setListWidth?(width: number): void;
     post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage | EntryCalibrateAllMessage): void;
     loadSlots(): readonly (string | null)[] | undefined;
     saveSlots(slots: (string | null)[]): void;
@@ -145,6 +156,13 @@ export interface EntryScreenDeps {
     painted?(): void;
     /** How many tiles the tile view shows in a row while it is open (the arrow keys then move among tiles); null: the table is shown. */
     tileColumns?(): number | null;
+    /**
+     * The table's rows in view, each with the element its small picture goes in (drawn by the tile panel from the
+     * pictures it keeps); `rest`: the table has come to rest, so the pictures not kept are asked for. None: no pictures.
+     */
+    thumbs?(items: readonly ThumbPlace[], rest: boolean, most?: number): void;
+    /** A recording's picture on the distribution was pressed: it plays where a press on a picture does ("touch plays"); the answer takes it back. */
+    pictureTouched?(row: ThumbRow): (() => void) | void;
     /** Whether the tile view lays the tiles in rows of their own for each group: the tiles are then given group after group. */
     tileGrouped?(): boolean;
     /** The tile above (-1) or under (+1) a tile as the tile view lays them; null where none is. */
@@ -154,7 +172,8 @@ export interface EntryScreenDeps {
     announce(text: string): void;
     download(csv: string, fileName: string): void;
     /** Writes a folder of text files where the user picks (a recipe bundle). */
-    saveFolder?(folder: string, files: Array<{ name: string; text: string }>): void;
+    /** Saves the folder and says `said` of the name it was saved under, once it is. */
+    saveFolder?(folder: string, files: Array<{ name: string; text: string }>, said: (saved: string) => string): void;
     /** Where the table sits while it is not maximized: the track view's side panel (the page's body without one). */
     dock?: HTMLElement | null;
     /** The table was widened to the whole window, or shrunk back into the side panel. */
@@ -185,6 +204,36 @@ export interface EntryScreen {
     addFiles(filePaths: string[]): void;
     /** Whether the table covers the window (maximized); in the side panel it is not "open" over the track view. */
     isOpen(): boolean;
+    /** Whether a folder's recordings are listed at all (maximized or in the side panel). */
+    isListed(): boolean;
+    /** The recording of the row the user picked (a press, the arrow keys, a tile, a point of the distribution); null while none was. */
+    pickedFile(): string | null;
+    /**
+     * Picks a recording chosen elsewhere (a track, the comparison shown): its row `line` where that is listed, else its
+     * first listed row, brought on screen. A recording the filters hide is not picked: the filters stay.
+     */
+    pickFile(filePath: string, line?: string): void;
+    /** Picks the row of the recording of that name in the folder, and of its channel (from 0) where it has a row. */
+    pickNamed(name: string, channel: number): void;
+    /** The picked row's line (its key: a recording, or one channel of it), or null while none is picked. */
+    pickedLine(): string | null;
+    /** Plays the picked row's recording as Space on the table does (again stops it); false, and nothing done, while no row is picked. */
+    playPicked(): boolean;
+    /** The name of the recording in each role 0–3 as its row shows it (null: the role is empty). */
+    roleNames(): Array<string | null>;
+    /** A file's name as every screen writes it: with its folder where another opened recording has the same name (recordingTitles.ts). */
+    fileTitle(path: string): string;
+    /** Maximized, shows the distribution alone over the whole window (the table hidden, its filters and picked row kept), or the table beside it again. */
+    setDistributionOnly(only: boolean): void;
+    distributionOnly(): boolean;
+    /** Whether the recordings' small pictures are wanted (the choice of the folder). */
+    picturesWanted(): boolean;
+    /** The row of conditions is another of the folder's arrangements' while the switch's plate is dragged past half-way to it (null: its own again); that arrangement is not opened. */
+    previewConditions(stop: FolderStop | null): void;
+    /** Why no distribution can be drawn now (no CSV picked, no column of numbers), or null. */
+    distributionRefusal(): string | null;
+    /** Opens the comparison of the slots as Enter on the maximized table does; false, and nothing done, while slots 1–3 are empty. */
+    openCompare(): boolean;
     /** Takes off its key context, its plots' gestures and its step bar's keys (the clean-up promise of keyRouter and attachPlotInteraction). */
     dispose(): void;
     /** Widens the table to the whole window, or shrinks it back into the side panel. */
@@ -252,7 +301,7 @@ export interface EntryScreen {
     /** What the table is narrowed to, for the report. */
     selection(): { value: string; group: string; filters: string[]; excluded: number };
     /**
-     * The files left by the table's filters, exclusions and 「トラックのみ」, whichever list is shown, and the channels (from 0) left
+     * The files left by the table's filters, exclusions and 「☑ のみ」, whichever list is shown, and the channels (from 0) left
      * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these.
      */
     narrowed(): Array<{ file: string; channels?: number[] }> | null;
@@ -273,8 +322,8 @@ export interface EntryScreen {
     baseChoices(): { html: string; value: string } | null;
     /** Chooses on the base select, as a change there does (the comparison's legend offers the same choices, #1050). */
     chooseBase(value: string): void;
-    /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `channels`: the fewest of the files they run on, when not the table's. */
-    recipes(channels?: number): { recipe: RecipeDocument; runRecipe?: RecipeDocument; failed?: Readonly<Record<string, string>> } | null;
+    /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `compared`: the recordings they run on, when not the table's. */
+    recipes(compared?: ComparedLimits): { recipe: RecipeDocument; runRecipe?: RecipeDocument; failed?: Readonly<Record<string, string>> } | null;
     /** Whether the table has settled on the folder last opened: its stored session came back (what is set before is overwritten by it). */
     loaded(): boolean;
     /** Sorts the table by a column (as its ▾ → ascending / descending). */
@@ -314,6 +363,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const valueSelect = query<HTMLSelectElement>('[data-action="entry-value"]');
     const groupSelect = query<HTMLSelectElement>('[data-action="entry-group"]');
     const baseSelect = query<HTMLSelectElement>('[data-action="entry-base"]');
+    const sortSelect = query<HTMLSelectElement>('[data-action="entry-sort"]');
+    const countBox = query<HTMLElement>('[data-entry-count]');
+    const confirmBox = query<HTMLElement>('[data-entry-confirm]');
+    const picturesPick = query<HTMLElement>('[data-entry-pictures]');
+    const picturesInput = query<HTMLInputElement>('[data-action="entry-pictures"]');
+    const besidePick = query<HTMLElement>('[data-entry-dist-beside]');
+    const besideInput = query<HTMLInputElement>('[data-action="entry-dist-beside"]');
+    const thumbsLayer = query<HTMLElement>('[data-entry-thumbs]');
     const basePick = query<HTMLElement>('[data-entry-base-pick]');
     const csvInput = query<HTMLInputElement>('[data-entry-csv-input]');
     const tableWrap = query<HTMLElement>('.entry-table-wrap');
@@ -332,15 +389,29 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         deps.announce(strings.dsDistPicked.replace('{n}', uiNumber(shownRows.length, strings.uiLocale)));
         return back;
     };
-    const pickDistributionRow = (key: string): (() => void) => {
-        const back = tableNow();
+    const pickDistributionRow = (key: string, picture: boolean): (() => void) => {
+        const back = tableNow(), touched = picture ? thumbRowOf(key) : null;
         // The very row the readout read (R7, R13), filters off if they hide it: never another row of its file. A
         // dot of a recording (a value of the file, not of a channel) goes to the file's row (focusFile).
         if (rows.some(row => row.key === key)) {
             if (!shownRows.some(row => row.key === key)) choose({ mode: 'all', filters: [], tracksOnly: false });
             focusRow(key, true);
         } else focusFile(fileOfKey(key));
-        return back;
+        const quiet = touched ? deps.pictureTouched?.(touched) : undefined;
+        return () => { quiet?.(); back(); };
+    };
+    const thumbRowOf = (key: string): ThumbRow | null => { const row = rowOf(key); return row ? { key, filePath: row.filePath, channel: row.ch - 1, name: rowName(key) } : null; };
+    /** The recordings the distribution alone shows as pictures, where each is. */
+    let distPictures: ThumbPlace[] = [];
+    /** How the distribution shows its recordings now, said in the row over it. */
+    let distShown: RowsShown = { as: 'counts', inView: 0 };
+    const writeDistNote = (): void => {
+        const ways = [
+            distShown.as === 'pictures' ? strings.dsDistPictures : distShown.as === 'many' ? strings.dsDistMany.replace('{n}', uiNumber(distShown.inView, strings.uiLocale)) : distShown.as === 'dots' ? strings.dsDistDots : '',
+            valueRange() || screen.classList.contains('is-dist-strip') ? '' : strings.dsDistDrag,
+        ];
+        const note = query<HTMLElement>('[data-entry-dist-note]'), text = ways.filter(Boolean).join(strings.dsDistNoteJoin);
+        if (note.textContent !== text) note.textContent = text;
     };
     // The distribution of a CSV column of numbers is the Figure's (screens/distributionFigure.ts): the figure service
     // bins, counts and reads it, in the distribution's own box. The entry computes no value of its own.
@@ -362,6 +433,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const distFigure = deps.figures ? createDistributionFigure({
         document, host: distHost, ...(distReadout ? { readout: distReadout } : {}), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) },
         pickRange: range => pickValueRange(range), pickRow: pickDistributionRow, roleColour: roleColorOf,
+        pictures: items => {
+            if (!items.length && !distPictures.length) return;
+            distPictures = items.flatMap(({ row, host, size }) => { const own = thumbRowOf(row); if (own) host.dataset.filePath = own.filePath; return own ? [{ row: own, host, size }] : []; });
+            placeThumbs();
+        },
+        shownAs: shown => { distShown = shown; writeDistNote(); },
         drawn: () => {
             if (!distToSlot || !screen.classList.contains('is-dist-strip')) return;
             distToSlot = false;
@@ -415,14 +492,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const legend = query<HTMLElement>('[data-entry-dist-legend]');
         const legendHtml = distributionLegendHtml(slots, strings);
         if (legend.innerHTML !== legendHtml) legend.innerHTML = legendHtml;
-        query<HTMLElement>('[data-entry-dist-note]').textContent = !range && !strip ? strings.dsDistDrag : '';
+        writeDistNote();
         const labels = groupLabels(shown.map(group => group.name));
         const prefix = chosen.group === 'ch' ? `${strings.dsCh} ` : '';
         // On the right the groups share the height; above the table they stay low, two of them in view (the rest scroll),
         // so the table under it is where it was.
         distHost.hidden = false;
-        const available = Math.max(0, query<HTMLElement>('[data-entry-dist-area]').clientHeight - distHost.offsetTop - 16);
-        const lane = strip ? DIST_FIGURE_STRIP_LANE : Math.max(DIST_FIGURE_LANE_MIN, Math.min(DIST_FIGURE_LANE_MAX, distributionLane(available, shown.length)));
+        // (On its own it leaves less room under it: the bar of controls stands right below, and its lanes keep their height.)
+        const available = Math.max(0, query<HTMLElement>('[data-entry-dist-area]').clientHeight - distHost.offsetTop - (distributionOnly ? 4 : 16));
+        const lane = strip ? DIST_FIGURE_STRIP_LANE : Math.max(DIST_FIGURE_LANE_MIN, Math.min(distributionOnly ? DIST_FIGURE_ALONE_LANE_MAX : DIST_FIGURE_LANE_MAX, distributionLane(available, shown.length)));
         distHost.style.height = strip ? `${distributionHeight(Math.min(2, shown.length), lane)}px` : '';
         distHost.style.maxHeight = strip ? '' : `${Math.max(available, distributionHeight(1, DIST_FIGURE_LANE_MIN))}px`;
         distFigure.show({
@@ -431,7 +509,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             groups: shown,
             groupLabel: name => (chosen.group === 'none' ? strings.dsDistAll : `${prefix}${labels.get(name) ?? name}` || strings.dsFilterBlank),
             roles: slots.flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
-            rowName, selection: range, axes: `${value}|${chosen.group}`,
+            rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && !!deps.thumbs, chosen: standIn.get(focus.key ?? '') ?? null,
         }, Math.max(240, distHost.clientWidth || distBox.clientWidth || 400), lane);
         return true;
     };
@@ -446,6 +524,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     } = { standard: null, edited: null, failed: {} };
 
     let filePaths: string[] = [];
+    /** The names with a folder before them, of the files as listed. */
+    let titled: { of: readonly string[]; names: ReadonlyMap<string, string> } | null = null;
     /** What the table asked the host for at open: the folder's session and the host's Recipe (only the latest asking is answered). */
     const requests = new HostRequests<undefined>();
     /** Whether the chain cannot run (a step that cannot, and so nothing after it). */
@@ -608,7 +688,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function datasetView(): DatasetScreenView {
         return {
             rows: shownRows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots, focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
-            unmatched: attached.match?.unmatched ?? [], filtered: new Set(chosen.filters.map(filter => filter.column)),
+            unmatched: attached.match?.unmatched ?? [], filtered: new Set(chosen.filters.map(filter => filter.column)), pictures: picturesOn(),
             columns: {
                 name: { id: 'name', label: strings.entryColFile, numeric: false },
                 ch: { id: 'ch', label: strings.dsCh, numeric: true },
@@ -659,7 +739,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const groups = groupOptions();
         if (!groups.some(option => option.id === chosen.group)) chosen.group = groups.find(option => option.id.startsWith('csv:') && !attached.csv?.numeric[option.id.slice(4)])?.id ?? 'none';
         const onTracks = chosen.tracksOnly ? shownFiles() : null;
-        shownRows = chosen.mode === 'excluded' ? rows.filter(row => excluded.has(row.key))
+        shownRows = chosen.mode === 'excluded' ? visibleRows({ rows: rows.filter(row => excluded.has(row.key)), group: chosen.group, value: chosen.value, filters: [], sort: chosen.sort, excluded: new Set() })
             : visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded }).filter(row => !onTracks || onTracks.has(row.filePath));
         if (!focus.picked || !focus.key || !rows.some(row => row.key === focus.key)) focus.key = shownRows[0]?.key ?? null;
         // An open question about showing the listed files counts the rows listed now.
@@ -675,7 +755,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     let narrowedTold = 'null';
     function narrowed(): Array<{ file: string; channels?: number[] }> | null {
         if (!chosen.filters.length && !excluded.size && !chosen.tracksOnly) return null;
-        // As the table's own list (rebuild), in no order: the filters, the exclusions and 「トラックのみ」.
+        // As the table's own list (rebuild), in no order: the filters, the exclusions and 「☑ のみ」.
         const onTracks = chosen.tracksOnly ? shownFiles() : null;
         const left = filteredRows({ rows, filters: chosen.filters, excluded }).filter(row => !onTracks || onTracks.has(row.filePath));
         if (left.length === rows.length) return null;
@@ -699,8 +779,30 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const groupHtml = groupOptionsHtml(groupOptions(), chosen.group);
         if (groupSelect.innerHTML !== groupHtml) groupSelect.innerHTML = groupHtml;
         groupSelect.value = chosen.group;
-        const chips = filterChipsHtml(chosen.filters, columnLabel, formatColumn, text, chosen.mode === 'all' ? { count: new Set(rows.filter(row => view.shown?.has(row.filePath)).map(row => row.filePath)).size, only: chosen.tracksOnly, confirm: tracks.pending?.length } : undefined);
+        const sortHtml = sortOptionsHtml([view.columns.name, view.columns.ch, ...view.columns.info, ...(view.columns.group ? [{ ...view.columns.group, id: 'group' as const }] : []), ...(view.columns.value ? [{ ...view.columns.value, id: 'value' as const }] : [])]
+            .map(column => ({ id: column.id as DatasetScreenView['sort']['column'], label: column.label })), view.sort);
+        if (written.get(sortSelect) !== sortHtml) { sortSelect.innerHTML = sortHtml; written.set(sortSelect, sortHtml); }
+        sortSelect.value = `${view.sort.column}:${view.sort.descending ? 'down' : 'up'}`;
+        // How many recordings are listed, of how many the folder has where the list is narrowed.
+        const listed = new Set(shownRows.map(row => row.filePath)).size, folder = new Set(rows.map(row => row.filePath)).size;
+        const countText = (listed < folder ? strings.condCountOf : strings.condCount).replace('{n}', uiNumber(listed, strings.uiLocale)).replace('{total}', uiNumber(folder, strings.uiLocale));
+        if (countBox.textContent !== countText) countBox.textContent = countText;
+        // Recordings are listed, and the conditions leave none of them: said in every arrangement of the table, with the way back.
+        query<HTMLElement>('[data-entry-none]').hidden = !folder || listed > 0 || chosen.mode === 'unmatched' || !session.loaded;
+        // The pictures have room only while the table has the window.
+        picturesPick.hidden = !maximized || !deps.thumbs;
+        picturesInput.checked = pictures;
+        // (Beside the tracks the distribution is the strip over the tiles.)
+        besidePick.hidden = !maximized;
+        besideInput.checked = distBeside;
+        screen.classList.toggle('is-dist-beside', distBeside);
+        // Asked for but with no room: the choice stays, greyed, and says why.
+        picturesInput.disabled = pictures && !picturesFit && !distributionOnly;
+        const picturesHint = picturesInput.disabled ? strings.hintCondPicturesNoRoom : distributionOnly ? strings.hintCondPicturesDist : strings.hintCondPictures;
+        if (picturesPick.dataset.hint !== picturesHint) setHint(picturesPick, picturesHint);
+        const chips = filterChipsHtml(chosen.filters, columnLabel, formatColumn, text, chosen.mode === 'all' ? { count: new Set(rows.filter(row => view.shown?.has(row.filePath)).map(row => row.filePath)).size, only: chosen.tracksOnly } : undefined);
         if (chipsBox.innerHTML !== chips) chipsBox.innerHTML = chips;
+        writeHtml(confirmBox, chosen.mode === 'all' ? tracksConfirmHtml(tracks.pending?.length, text) : '');
         renderProbing();
         const unmatchedButton = query<HTMLButtonElement>('[data-action="entry-view-unmatched"]');
         const unmatchedCount = unmatchedItems().length + unreadable().length;
@@ -727,10 +829,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             else if (sortFocused) head.querySelector<HTMLElement>(`[data-action="entry-fsort"][data-sort="${CSS.escape(sortFocused)}"]`)?.focus();
         }
         renderRows(view);
+        fitPictures();
         paintBase();
         screen.dataset.mode = chosen.mode;
         scheduleDistribution();
         session.schedule();
+        conditions.layout();
         deps.painted?.();
     }
     /** The table's rows for the tile view: a recording once, in the table's order (the excluded list is the table's too). */
@@ -793,10 +897,77 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** The 0–3 button lit to show where a recording goes, and when (performance.now()); FLASH_MS is the .is-flash animation's length. */
     let flash: { key: string; at: number } | null = null;
     const FLASH_MS = 900;
+    /** Whether each row has a small picture at its left: asked for, and only while the table has the window (its column has no room beside the tracks). */
+    let pictures = true;
+    /** Whether the distribution stands beside the tiles too (it has an arrangement of its own); the tiles have the window otherwise. */
+    let distBeside = false;
+    /** Whether the table is wide enough for them: the file's name keeps THUMB_NAME_LEAST_PX beside the pictures' column. */
+    let picturesFit = true;
+    const picturesOn = (): boolean => pictures && picturesFit && maximized && !!deps.thumbs && chosen.mode !== 'unmatched';
+    /** The table's width, and its columns, at which the pictures were last found to have no room. */
+    let noRoomAt = '';
+    /**
+     * Measures whether the pictures have room, from the width the name's column and the pictures' column have together;
+     * a table not laid out yet (no width) is taken as wide enough. In a narrow table the two columns do not measure
+     * the same with the pictures and without them, so "no room" stands for the width and the columns it was found at:
+     * the table is measured anew only at another width or with other columns, and never goes back and forth between the two at one.
+     */
+    function fitPictures(): void {
+        const name = head.querySelector<HTMLElement>('th[data-column="name"]');
+        const width = (name?.offsetWidth ?? 0) + (head.querySelector<HTMLElement>('[data-entry-thumb-head]')?.offsetWidth ?? 0);
+        const fit = width === 0 || width >= THUMB_NAME_LEAST_PX + THUMB_COLUMN_PX;
+        if (fit === picturesFit) return;
+        const wide = [tableWrap.clientWidth, ...[...head.querySelectorAll<HTMLElement>('th[data-column]:not([data-entry-thumb-head])')].map(cell => cell.dataset.column)].join(' ');
+        if (fit && wide === noRoomAt) return;
+        if (!fit) noRoomAt = wide;
+        picturesFit = fit;
+        render();
+    }
+    /** The elements the rows' pictures are drawn in, by row: laid over the pictures' column, so a row drawn again keeps its picture. */
+    const thumbHosts = new Map<string, HTMLElement>();
+    let thumbsRest: number | undefined;
+    /**
+     * Lays an element over each row in view for its picture and hands them to the tile panel; once the table has
+     * rested (no scroll, no new rows for THUMB_REST_MS) the pictures not kept are asked for: the rows in view only.
+     */
+    function placeThumbs(rest = false): void {
+        if (thumbsRest !== undefined) { window.clearTimeout(thumbsRest); thumbsRest = undefined; }
+        const headCell = picturesOn() && !screen.hidden && !screen.classList.contains('is-tiles') && !screen.classList.contains('is-trend') && !distributionOnly
+            ? head.querySelector<HTMLElement>('[data-entry-thumb-head]') : null;
+        const lines = headCell && rowsView ? tableLines(rowsView) : [];
+        const headHeight = head.offsetHeight;
+        const { first, last } = rowsInView(tableWrap.scrollTop, tableWrap.clientHeight, headHeight, ROW_HEIGHT, lines.length);
+        thumbsLayer.hidden = !headCell;
+        const items: ThumbPlace[] = [];
+        const keep = new Set<string>();
+        for (let index = first; index < last; index++) {
+            const row = lines[index];
+            keep.add(row.key);
+            let host = thumbHosts.get(row.key);
+            if (!host) {
+                host = document.createElement('div');
+                host.className = 'entry-thumb';
+                host.dataset.key = row.key;
+                host.dataset.filePath = row.filePath;
+                thumbHosts.set(row.key, host);
+                thumbsLayer.append(host);
+            }
+            const top = `${headHeight + index * ROW_HEIGHT + Math.floor((ROW_HEIGHT - THUMB.height) / 2)}px`, left = `${headCell?.offsetLeft ?? 0}px`;
+            if (host.style.top !== top) host.style.top = top;
+            if (host.style.left !== left) host.style.left = left;
+            items.push({ row: { key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), seconds: headers.info.get(row.filePath)?.durationS }, host });
+        }
+        for (const [key, host] of [...thumbHosts]) if (!keep.has(key)) { host.remove(); thumbHosts.delete(key); }
+        // The distribution on its own: its pictures are what was gone to, so all it shows are asked for (as the tiles are).
+        if (distributionOnly && !screen.hidden) items.push(...distPictures);
+        // Whether the person turned the pictures off is in the folder's session: nothing is asked for before it is back.
+        deps.thumbs?.(items, rest && session.loaded, distributionOnly ? items.length : undefined);
+        if (!rest && items.length) thumbsRest = window.setTimeout(() => { thumbsRest = undefined; placeThumbs(true); }, THUMB_REST_MS);
+    }
     /** Only the rows on screen are drawn (rowWindow): the rest are spacers. */
     function renderRows(view = rowsView ?? datasetView()): void {
         rowsView = view;
-        if (chosen.mode === 'unmatched') { writeKeptRows(body, unmatchedRowsHtml(unmatchedItems(), unreadable(), text)); return; }
+        if (chosen.mode === 'unmatched') { writeKeptRows(body, unmatchedRowsHtml(unmatchedItems(), unreadable(), text)); placeThumbs(); return; }
         const { first, last } = rowWindow(tableWrap.scrollTop, tableWrap.clientHeight, tableLines(view).length, ROW_HEIGHT);
         // The rows are drawn again: a focus on a row's ☐/☑ stays on a mark, so a second Space toggles it back
         // instead of falling to the body (and, docked, to the lanes' playback). It follows the focused row, so after
@@ -818,10 +989,16 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (tracks.linked && document.querySelector(`.track-row[data-file-path="${CSS.escape(tracks.linked)}"]`)) {
             body.querySelectorAll(`tr.entry-row[data-file-path="${CSS.escape(tracks.linked)}"]`).forEach(row => row.classList.add('is-linked'));
         }
+        placeThumbs();
+    }
+    /** A file's name as every screen writes it, listed here or not. */
+    function fileTitle(path: string): string {
+        if (titled?.of !== filePaths) titled = { of: filePaths, names: recordingTitles(filePaths) };
+        return titled.names.get(path) ?? baseName(path);
     }
     function rowName(key: string): string {
         const row = rowOf(key);
-        return row ? ((row.channels ?? 1) > 1 ? `${row.name} ch${row.ch}` : row.name) : baseName(fileOfKey(key));
+        return row ? ((row.channels ?? 1) > 1 ? `${rowTitle(row)} ch${row.ch}` : rowTitle(row)) : fileTitle(fileOfKey(key));
     }
     /** The rows a recipe bundle is for: those the table shows through its filters, or every row not excluded. */
     function batchRows(choice: 'filtered' | 'all'): DatasetRow[] {
@@ -846,13 +1023,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const runRoot = rootPath.startsWith('/sources/') ? '' : rootPath;
         const { folder, files } = batchBundle({ recipe, recipeName: strings.stepRecipeName, rows: targets, allRows: rows, rootPath, runRoot, idColumn, now: new Date() });
         closePopovers();
-        deps.saveFolder?.(folder, files);
-        deps.announce(strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', folder));
+        deps.saveFolder?.(folder, files, saved => strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', () => saved));
     }
     function sessionOf(): Record<string, unknown> {
         return {
             version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: chosen.baseGroup, slots, memo: [...memo], excluded: [...excluded],
             ...(recipeState.edited ? { recipe: recipeState.edited } : {}),
+            ...(pictures ? {} : { pictures: false }),
+            ...(distBeside ? { distBeside: true } : {}),
         };
     }
     /** The stored session, as it came back at open: anything that no longer fits these files is left out. */
@@ -867,6 +1045,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (kept.filters) chosen.filters = kept.filters;
         if (kept.sort) chosen.sort = kept.sort;
         chosen.baseGroup = kept.baseGroup;
+        pictures = kept.pictures !== false;
+        distBeside = kept.distBeside === true;
         if (kept.slots) { slots = kept.slots; deps.saveSlots(slots); }
         memo.clear();
         for (const [key, note] of kept.memo) memo.set(key, note);
@@ -881,14 +1061,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const entryBase = createEntryBase({
         strings, slots: () => slots, rows: () => rows, rowOf, pool: () => basePool(), group: () => chosen.group, baseGroup: () => chosen.baseGroup,
         narrowedBy: () => chosen.filters.filter(filter => filter.column !== chosen.value).map(chipText),
-        groupLabel, rowName: key => rowName(key), fileName: path => rows.find(row => row.filePath === path)?.name ?? baseName(path),
+        groupLabel, rowName: key => rowName(key), fileName: fileTitle,
     });
     /** A compared file as the comparison names it: its name and channel, the value on show, its memo. */
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
         const path = fileOfKey(line);
         const row = (line !== path ? rowOf(line) : undefined) ?? entryBase.slotRowOf(path) ?? rows.find(item => item.filePath === path);
-        if (!row) return { label: baseName(path), value: '', memo: '' };
+        if (!row) return { label: fileTitle(path), value: '', memo: '' };
         const number = valueOf(row, chosen.value);
         return { label: rowName(row.key), value: number === null ? '' : `${valueLabel(chosen.value)} ${formatValue(number)}`, memo: memo.get(row.key) ?? '' };
     }
@@ -932,19 +1112,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         for (const path of filePaths) { const rate = headers.info.get(path)?.sampleRate; if (rate) return rate; }
         return undefined;
     }
-    /** The shortest file's samples, by the headers. */
-    function shortestSamples(): number | undefined {
-        let shortest: number | undefined;
-        for (const path of filePaths) {
-            const info = headers.info.get(path);
-            if (info?.durationS === undefined || !info.sampleRate) continue;
-            const samples = Math.floor(info.durationS * info.sampleRate);
-            shortest = shortest === undefined ? samples : Math.min(shortest, samples);
-        }
-        return shortest;
-    }
-    function limits() {
-        return stepLimits({ sampleRate: sampleRate(), shortestSamples: shortestSamples(), channels: channelCount(), failed: recipeState.failed });
+    /**
+     * What the steps are checked against: the folder's rate and channels, or those of the recordings compared. No
+     * file's length is among them: a recording too short for a step says so itself, and the others go on.
+     */
+    function limits(compared?: ComparedLimits) {
+        return stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), channels: compared?.channels ?? channelCount(), failed: recipeState.failed });
     }
     /** The fewest channels of the files whose headers were read, which a channel index must stay below. */
     function channelCount(): number | undefined {
@@ -953,9 +1126,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         return fewest;
     }
     /** The Recipe that runs; undefined is the host's own, unchanged (nothing edited, no step left out). */
-    function runRecipe(channels?: number): RecipeDocument | undefined {
+    function runRecipe(compared?: ComparedLimits): RecipeDocument | undefined {
         const recipe = recipeState.edited ?? (Object.keys(recipeState.failed).length ? recipeState.standard : null);
-        return recipe ? runnableRecipe(recipe, channels ? { ...limits(), channels } : limits()) : undefined;
+        return recipe ? runnableRecipe(recipe, limits(compared)) : undefined;
     }
     function compareData(stage?: string): CompareData {
         return { slots: slotFiles(), recipe: recipeState.edited ?? recipeState.standard, runRecipe: runRecipe(), failed: recipeState.failed, fileEpoch, ...(stage ? { stage } : {}) };
@@ -1107,7 +1280,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         clearTimeout(undoTimer);
         undoable = { keys, focus: focusBack };
         // One channel's row of a file is named with its channel: the file's other rows are still there.
-        const name = keys.length === 1 ? rowName(keys[0]) : byKey.get(keys[0])?.name ?? '';
+        const name = keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : '';
         undoBar.innerHTML = `<span class="entry-undo-text">${escapeHtml(strings.dsExcludedNow.replace('{name}', () => name))}</span>`
             + `<button type="button" data-action="entry-undo-exclude">${escapeHtml(strings.dsUndoExclude)}</button>`;
         undoBar.hidden = false;
@@ -1128,7 +1301,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * it shows (data-cols 1–6); maximized shows everything, the side plots too.
      */
     let maximized = false;
-    const sizeButton = query<HTMLButtonElement>('[data-action="entry-maximize"].entry-size');
+    /** Maximized, the distribution may stand alone: the table gives it the whole window (the switch's Distribution). */
+    let distributionOnly = false;
     const COLUMN_WIDTHS = [0, 300, 380, 480, 560, 900];
     function syncColumns(): void {
         const width = screen.clientWidth;
@@ -1139,7 +1313,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         }
     }
     const Observer = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
-    if (Observer) new Observer(() => { syncColumns(); renderRows(); }).observe(screen);
+    if (Observer) new Observer(() => { syncColumns(); renderRows(); fitPictures(); }).observe(screen);
     // The distribution's Figure takes its width of its box and its lanes' height of the room beside the table: asked
     // again when either is another (a window resized).
     const distArea = query<HTMLElement>('[data-entry-dist-area]');
@@ -1162,16 +1336,27 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         else if (distBox.nextElementSibling !== entryBody) entryBody.before(distBox);
         screen.classList.toggle('is-dist-strip', !max);
     }
+    const conditions = createEntryConditions({
+        document, screen, ...(Observer ? { ResizeObserver: Observer } : {}),
+        ...((globalThis as { MutationObserver?: typeof MutationObserver }).MutationObserver ? { MutationObserver: (globalThis as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver } : {}),
+        stop: () => folderStopOf({ trend: screen.classList.contains('is-trend'), distributionOnly, tiles: screen.classList.contains('is-tiles') }),
+        // Another arrangement: the table's small pictures are there only while the table is.
+        stopChanged: stop => {
+            placeThumbs();
+            // The table's words are not said over the trend, which has no table to widen.
+            query('[data-entry-conds]').setAttribute('data-hint', stop === 'trend' ? '' : strings.hintEntryMaximize);
+        },
+        filtersBrief: () => { const on = chosen.filters.length + (chosen.tracksOnly ? 1 : 0); return on ? strings.condFilters.replace('{n}', String(on)) : strings.dsFilterAdd; },
+    });
     placeDistribution(maximized);
     function setMaximized(next: boolean): void {
-        // The table's 書き出し menu shows only maximized: it does not come back open.
-        if (!next) query<HTMLDetailsElement>('#entry-export-menu').open = false;
+        if (!next) conditions.closeMore();
         maximized = next;
         if (!next) distToSlot = true;
+        // Beside the tracks the distribution is the strip over the table again.
+        if (!next) setDistributionOnly(false);
         placeDistribution(maximized);
         screen.classList.toggle('is-max', next);
-        sizeButton.textContent = next ? '⤡' : '⤢';
-        sizeButton.setAttribute('aria-pressed', String(next));
         syncColumns();
         deps.maximizedChanged?.(next);
         render();
@@ -1182,18 +1367,34 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             else if (screen.contains(document.activeElement)) (document.activeElement as HTMLElement | null)?.blur?.();
         });
     }
-    // A double click on the bar's empty part widens or shrinks the table, like ⤢ / ⤡.
+    function setDistributionOnly(next: boolean): void {
+        if (next === distributionOnly) return;
+        distributionOnly = next;
+        screen.classList.toggle('is-dist-only', next);
+        conditions.layout();
+        render();
+    }
+    /** Why no distribution can be drawn (no CSV, no column of numbers, no figure service), in the words its own place says it; null when one can. */
+    function distributionRefusal(): string | null {
+        if (chosen.value === 'none') return attached.csv ? strings.dsDistNoNumber : strings.dsDistNoCsv;
+        return distFigure ? null : strings.dsDistEmpty;
+    }
+    // A double click on the bar's empty part widens the table over the window or puts it back beside the tracks (its hint says so).
     query('.entry-bar').addEventListener('dblclick', event => {
-        if ((event.target as Element).closest('button, select, input, label')) return;
+        // (The trend has no table to widen: it is over the whole window.)
+        if (screen.classList.contains('is-trend') || (event.target as Element).closest('button, select, input, label, details')) return;
         setMaximized(!maximized);
     });
     const hasCompared = (): boolean => comparedKeys(slots).some(key => rows.some(row => row.key === key));
     /** Open Compare looks unavailable while slots 1–3 are empty, and its hint says how to fill one; a press still flashes slot 1. */
     function markOpenable(): void {
         const open = query<HTMLButtonElement>('[data-action="entry-open"]');
-        const ready = hasCompared();
+        const ready = hasCompared(), why = strings.compareRefuseSlot.replace('{n}', '1');
         open.setAttribute('aria-disabled', String(!ready));
-        setHint(open, ready ? strings.entryOpen : strings.compareRefuseSlot.replace('{n}', '1'));
+        setHint(open, ready ? strings.entryOpen : why);
+        // The reason a press was refused goes once it no longer holds.
+        const footer = ready ? document.getElementById('hint-footer') : null;
+        if (footer?.textContent === why) footer.textContent = '';
     }
     function openSlotted(stage?: string): void {
         // The comparison compares slots 1–3; slot 0 alone has nothing to compare against.
@@ -1279,13 +1480,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         renderPopovers();
     }
     function popAnchor(): HTMLElement | null {
-        if (filterPop.draft()) return filterPop.anchor();
+        // The filters in the "…" menu (a narrow row): their popover opens under the short word that stands for them.
+        if (filterPop.draft()) { const anchor = filterPop.anchor(); return anchor && !anchor.getClientRects().length ? query<HTMLElement>('[data-action="entry-filters-brief"]') : anchor; }
         // In the tile view the row's tools are under its tile.
         const tiles = deps.tileColumns?.() != null;
         if (popovers.slotMenu) return tiles ? screen.querySelector<HTMLElement>(`.entry-tile[data-key="${CSS.escape(popovers.slotMenu)}"] [data-action="entry-row-slotmenu"]`) : body.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(popovers.slotMenu)}"] [data-action="entry-row-slotmenu"]`);
         if (popovers.memoKey) return tiles ? screen.querySelector<HTMLElement>(`.entry-tile[data-key="${CSS.escape(popovers.memoKey)}"] .entry-tile-name`) : body.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(popovers.memoKey)}"] .entry-nm`);
         // The bundle is offered from the toolbar's 書き出し menu; beside the table's bar when that is not on screen.
-        if (popovers.batch) return maximized ? query<HTMLElement>('#entry-export-menu > summary') : document.querySelector<HTMLElement>('#tb-export-menu > summary') ?? query<HTMLElement>('.entry-bar');
+        if (popovers.batch) return maximized ? query<HTMLElement>('#entry-more > summary') : document.querySelector<HTMLElement>('#tb-more-menu > summary') ?? query<HTMLElement>('.entry-bar');
         return null;
     }
     /** The open popover, drawn only when it opens or changes, so what is typed in it is kept while the table redraws. */
@@ -1344,6 +1546,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     };
     const actions: Record<string, (target: HTMLElement) => void> = {
         'entry-pick-csv': () => csvInput.click(),
+        'entry-filters-clear': () => { choose({ mode: 'all', filters: [], tracksOnly: false }, true); query<HTMLElement>('[data-entry-table]').focus({ preventScroll: true }); },
+        'entry-list-width': target => deps.setListWidth?.(Number(target.dataset.width)),
         'entry-view-unmatched': () => choose({ mode: chosen.mode === 'unmatched' ? 'all' : 'unmatched' }, true),
         'entry-view-excluded': () => choose({ mode: chosen.mode === 'excluded' ? 'all' : 'excluded' }, true),
         'entry-probe-cancel': () => cancelProbe(),
@@ -1355,7 +1559,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             deps.download(annotatedCsv(attached.csv, attached.match, filePaths, rootPath, rows, memo, excluded), `${name}-notes.csv`);
         },
         'entry-open': () => openSlotted(),
-        'entry-maximize': () => setMaximized(!maximized),
+        'entry-filters-brief': () => conditions.openMore(),
         'entry-fhead': target => { const column = target.getAttribute('data-column') as ColumnId; if (filterPop.draft()?.column === column) closePopovers(); else openFilter(column, true); },
         'entry-fadd': () => openFilter(filterPop.nextColumn(), false),
         'entry-fchip': target => openFilter(target.getAttribute('data-column') as ColumnId, false),
@@ -1393,7 +1597,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // Under a tile the button is the tile's, as Delete is: the recording goes (every row of it) and the tile
         // beside is picked. In the table it takes its own row and leaves the picked row alone.
         'entry-row-exclude': withKey(key => {
-            if (deps.tileColumns?.() != null) { focus.key = key; excludeFocused(); return; }
+            if (popovers.slotMenu) { popovers.slotMenu = null; renderPopovers(); }
+            // (The picked row's own: the pick goes on to its neighbour, as with Delete, and ▶ plays no recording taken out.)
+            if (deps.tileColumns?.() != null || (chosen.mode === 'all' && focus.picked && key === focus.key)) { focus.key = key; excludeFocused(); return; }
             excluded.add(key); offerUndo([key], focus.key); rebuild();
         }),
         'entry-undo-exclude': () => {
@@ -1422,8 +1628,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     screen.addEventListener('click', event => redraw.batch(() => {
         const target = event.target as HTMLElement;
         const action = target.closest<HTMLElement>('[data-action]');
-        // A choice in the table's 書き出し menu closes it, the focus back on its summary.
-        if (action?.closest('#entry-export-menu')) closeExportMenu();
+        // A choice in the "…" menu closes it, the focus back on its summary; a condition that waits there for room
+        // in the row (a select, a switch) stays to be set again, but a filter's popover opens in the menu's place.
+        if (action?.closest('.entry-more-group') || action?.closest('[data-entry-more-over] [data-entry-chips]')) conditions.closeMore();
         // The second click of a double click on ☑ does not take the track off again.
         const repeated = event.detail > 1;
         const name = action?.getAttribute('data-action') ?? '';
@@ -1437,16 +1644,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (!row) return;
         focusOn(row.getAttribute('data-key'));
     }));
-    /** The maximized table's 書き出し menu: closed by a press outside it and by Esc, like the toolbar's menus. */
-    const exportMenu = query<HTMLDetailsElement>('#entry-export-menu');
-    function closeExportMenu(): boolean {
-        if (!exportMenu.open) return false;
-        // Focus on one of its items would fall to the page as they hide: it goes back to the menu's summary.
-        const hadFocus = exportMenu.contains(document.activeElement);
-        exportMenu.open = false;
-        if (hadFocus) exportMenu.querySelector<HTMLElement>('summary')?.focus();
-        return true;
-    }
+    /** The "…" menu at the end of the conditions: closed by a press outside it and by Esc, like the toolbar's menus. */
+    const moreMenu = query<HTMLDetailsElement>('#entry-more');
+    const closeExportMenu = (): boolean => conditions.closeMore();
     // A row and its file's lane light up together under the mouse (only a file on a track has a lane).
     document.addEventListener('mouseover', event => {
         const filePath = (event.target as Element).closest?.('tr.entry-row[data-file-path], .track-row[data-file-path]')?.getAttribute('data-file-path') ?? null;
@@ -1463,8 +1663,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     // A press outside an open popover closes it (a memo is kept).
     document.addEventListener('pointerdown', event => {
         const target = event.target as Element;
-        if (!exportMenu.contains(target)) closeExportMenu();
-        if (screen.hidden || target.closest?.('[data-entry-pop], [data-action="entry-fhead"], [data-action="entry-fadd"], [data-action="entry-fchip"], [data-action="entry-row-slotmenu"], [data-action="entry-row-memo"], [data-action="entry-batch"], #tb-export-menu, #entry-export-menu')) return;
+        if (!moreMenu.contains(target) && !target.closest?.('[data-entry-pop], #entry-tiles-range-popover')) closeExportMenu();
+        if (screen.hidden || target.closest?.('[data-entry-pop], [data-action="entry-fhead"], [data-action="entry-fadd"], [data-action="entry-fchip"], [data-action="entry-row-slotmenu"], [data-action="entry-row-memo"], [data-action="entry-batch"], #tb-export-menu, #entry-more')) return;
         closePopovers();
     }, true);
     screen.addEventListener('change', event => redraw.batch(() => {
@@ -1478,6 +1678,22 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             choose({ group: groupSelect.value as GroupId, baseGroup: null });
             // With slot 0 empty the base is slot 1's group median: a new grouping changes it, which is said.
             if (!slots[0] && slots[1] && entryBase.text() !== baseBefore) deps.announce(strings.dsBaseReset);
+            return;
+        }
+        if (target === sortSelect) {
+            const [column, way] = sortSelect.value.split(':');
+            filterPop.setSort(column as DatasetScreenView['sort']['column'], way === 'down');
+            return;
+        }
+        if (target === picturesInput) {
+            pictures = picturesInput.checked;
+            render();
+            return;
+        }
+        if (target === besideInput) {
+            distBeside = besideInput.checked;
+            render();
+            scheduleDistribution();
             return;
         }
         if (target === baseSelect) {
@@ -1518,6 +1734,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const keysHere = (event: Event): boolean => !screen.hidden && (maximized || screen.contains(event.target as Node));
     /** A button, a field or a popover takes its own keys (Enter, Space, digits): the table's keys act on rows only. */
     const ownKeys = (event: Event): boolean => !!(event.target as Element | null)?.closest?.('button, summary, select, input, textarea, [data-entry-pop], [data-step-bar], #entry-range-popover');
+    /** The switch's name just pressed has the focus a moment longer, and no use for a digit: a role is the picked row's. */
+    const slotOnRuler = (event: KeyboardEvent): boolean => keyAction(ENTRY_KEYS, event.key) === 'slot' && !!(event.target as Element | null)?.closest?.('[data-action="arrange-stop"]');
     // In front of the comparison and the lanes: a key the table is given goes no further, so one that just
     // switched screens does not act on the other one too.
     const removeKeys = keyRouterFor(window).add({
@@ -1547,7 +1765,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 actions['entry-row-track'](mark);
                 return true;
             }
-            if (ownKeys(event) || event.ctrlKey || event.metaKey || event.altKey) return true;
+            if ((ownKeys(event) && !slotOnRuler(event)) || event.ctrlKey || event.metaKey || event.altKey) return true;
             const action = keyAction(ENTRY_KEYS, event.key);
             const columns = deps.tileColumns?.() ?? null;
             // ← and → are the tile view's: in the table they stay the browser's (its sideways scroll).
@@ -1576,7 +1794,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
 
     return {
-        dispose() { removeKeys(); distFigure?.dispose(); },
+        dispose() { removeKeys(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); },
         open(paths: string[], root = '', maximize = false, csv?: { name: string; text: string }): void {
             filePaths = paths.filter(path => !isMetadataCandidate(path));
             rootPath = root;
@@ -1588,6 +1806,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             memo.clear();
             chosen.filters = [];
             chosen.tracksOnly = false;
+            pictures = true;
+            distBeside = false;
             tracks.pending = null;
             chosen.mode = 'all';
             filterPop.close(); popovers.slotMenu = null; popovers.memoKey = null;
@@ -1608,7 +1828,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 try { attached.csv = readDatasetCsv(new TextEncoder().encode(kept.text), kept.name); } catch { attached.csv = null; deps.saveCsv?.(undefined); }
             }
             screen.hidden = false;
-            // A folder just opened keeps the table beside the tracks; ⤢ widens it when asked.
+            // A folder just opened keeps the table beside the tracks; the switch's Table widens it when asked.
             setMaximized(maximize);
             applyCsv(attached.csv);
             // The folder's session comes back; the headers say each file's channels, length and sample rate. Nothing is computed.
@@ -1619,6 +1839,43 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             table.focus?.();
         },
         isOpen: () => !screen.hidden && maximized,
+        isListed: () => !screen.hidden,
+        pickedFile: () => (!screen.hidden && focus.picked && focus.key ? byKey.get(focus.key)?.filePath ?? null : null),
+        pickFile(filePath, line) {
+            if (screen.hidden) return;
+            if (focus.picked && focus.key && byKey.get(focus.key)?.filePath === filePath && (!line || line === focus.key || !shownRows.some(row => row.key === line))) return;
+            const key = shownRows.find(row => row.key === line)?.key ?? shownRows.find(row => row.filePath === filePath)?.key;
+            if (key) focusRow(key);
+        },
+        pickNamed(name, channel) {
+            if (screen.hidden) return;
+            // (Below one folder, the path of that very name is the shortest that ends with it: a subfolder may have another.)
+            const ends = rows.filter(row => row.filePath === name || row.filePath.replace(/\\/gu, '/').endsWith(`/${name}`));
+            const file = ends.reduce<string | null>((least, { filePath }) => (least === null || filePath.length < least.length ? filePath : least), null);
+            const of = shownRows.filter(row => row.filePath === file);
+            const row = of.find(item => item.ch === channel + 1) ?? of[0];
+            if (row) focusOn(row.key);
+        },
+        pickedLine: () => (!screen.hidden && focus.picked && focus.key && byKey.has(focus.key) ? focus.key : null),
+        playPicked() {
+            // In the tile view the picked tile's row, as the keys there take it.
+            const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? focus.key : focus.key;
+            if (screen.hidden || !key || !byKey.has(key)) return false;
+            deps.play?.(fileOfKey(key));
+            return true;
+        },
+        fileTitle,
+        roleNames: () => slots.map(key => (key ? rowName(key) : null)),
+        setDistributionOnly: next => { if (!screen.hidden) setDistributionOnly(next); },
+        distributionOnly: () => !screen.hidden && maximized && distributionOnly,
+        picturesWanted: () => pictures,
+        previewConditions: stop => conditions.preview(stop),
+        distributionRefusal,
+        openCompare() {
+            if (screen.hidden || !hasCompared()) return false;
+            openSlotted();
+            return true;
+        },
         setMaximized: next => { if (!screen.hidden) setMaximized(next); },
         hasFocus: () => !screen.hidden && screen.contains(document.activeElement),
         addFiles(paths) {
@@ -1638,7 +1895,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             tracks.tried = null;
             const [slot] = slotsOfFile(slots, filePath);
             if (slot !== undefined) setSlot(slot, null, false); else renderIfOpen();
-            // With 「トラックのみ」 on, the row leaves with its lane.
+            // With 「☑ のみ」 on, the row leaves with its lane.
             if (chosen.tracksOnly) rebuild();
         }),
         setRecipe,
@@ -1733,7 +1990,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 setSlots(own === line && line !== filePath ? withSlot(slots, -1, line) : withoutFile(slots, filePath));
                 return;
             }
-            const key = own ?? rows.find(row => row.key === line || row.filePath === filePath)?.key ?? filePath;
+            // (A channel's row named by its key is that row, whichever of the recording's others has a role.)
+            const exact = line !== filePath && rows.some(row => row.key === line) ? line : undefined;
+            const key = exact ?? own ?? rows.find(row => row.filePath === filePath)?.key ?? filePath;
             if (slots[slot] === key) return;
             // The file the slot held before keeps its track: only the roles change.
             setSlot(slot, key, false);
@@ -1789,9 +2048,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const wanted = new Set(compared.flatMap(key => [fileOfKey(key), ...this.basePaths(key).map(fileOfKey)]));
             choose({ filters: [{ column: 'name', kind: 'values', values: [...new Set(rows.filter(row => wanted.has(row.filePath)).map(row => row.name))] }], mode: 'all', tracksOnly: false }, true);
         },
-        recipes(channels) {
+        recipes(compared) {
             const recipe = recipeState.edited ?? recipeState.standard;
-            return recipe ? { recipe, runRecipe: runRecipe(channels), failed: recipeState.failed } : null;
+            return recipe ? { recipe, runRecipe: runRecipe(compared), failed: recipeState.failed } : null;
         },
         snapshot: () => {
             // A table column's distribution, as the Figure drew it: its groups, their n and how many a selected range

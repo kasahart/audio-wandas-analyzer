@@ -214,6 +214,9 @@ test('filter chips speak the panel language', () => {
     assert.equal(filterChipText(range, label, format, getStrings('en')), 'score 0.3 – 0.9');
     assert.equal(filterChipText(values, label, format, getStrings('ja')), 'line = L1 ほか 2');
     assert.equal(filterChipText(range, label, format, getStrings('ja')), 'score 0.3 〜 0.9');
+    // An open end is said by its other end alone, never "Infinity".
+    assert.equal(filterChipText({ ...range, high: Infinity }, label, format, getStrings('en')), 'score ≥ 0.3');
+    assert.equal(filterChipText({ ...range, low: -Infinity }, label, format, getStrings('en')), 'score ≤ 0.9');
 });
 
 test('the rows drawn are those on screen with a margin, within the table, 600 px tall before the height is known', () => {

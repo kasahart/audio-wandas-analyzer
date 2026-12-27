@@ -45,7 +45,7 @@ function fakeFader(): AudioFader & { fades: Array<[number, number]> } {
 const A = 'track-a' as TrackId;
 const B = 'track-b' as TrackId;
 
-function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip> } = {}) {
+function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds?: () => boolean } = {}) {
     const audios = [new FakeAudio(), new FakeAudio()];
     const frames = new Map<number, () => void>();
     let frameId = 0;
@@ -75,6 +75,7 @@ function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?
         syncLoopBadge: () => { calls.push('badge'); },
         requestAnimationFrame: callback => { frames.set(++frameId, callback); return frameId; },
         cancelAnimationFrame: id => { frames.delete(id); },
+        holdsLoop: () => options.holds?.() === true,
         ...(options.band ? {
             bandClip: (idx: number, startNorm: number, endNorm: number) => options.band?.(idx, startNorm, endNorm) ?? null,
             bandState: (state: 'making' | 'failed' | null, trackId: TrackId, why?: string) => { calls.push(`band ${state ?? 'none'} ${trackId}${why ? ' ' + why : ''}`); },
@@ -368,6 +369,304 @@ test('the loop moved while a band clip plays: the new stretch is asked for and p
     assert.equal(audios[0].src, 'blob:2');
     assert.equal(audios[0].paused, false);
     assert.equal(playback.playingTrackId(), A);
+});
+
+test('the loop moved past the recording\'s end while its band clip is made: nothing plays, rather than its first second', async () => {
+    const asked: number[] = [];
+    let arrive: (clip: PlaybackClip) => void = () => undefined;
+    // The recording ends 5 s into the timeline.
+    const options = { offsetSeconds: -5, loop: { start: 0.1, end: 0.2 }, band: (_idx: number, startNorm: number) => { asked.push(startNorm); return new Promise<PlaybackClip>(done => { arrive = done; }); } };
+    const { playback, audios } = setup(options);
+    playback.toggle(A);
+    options.loop = { start: 0.6, end: 0.8 };
+    arrive({ url: 'blob:first', startSeconds: 6, durationSeconds: 1 });
+    await settled();
+    assert.equal(asked.length, 1, 'no other stretch is asked for');
+    assert.deepEqual([audios[0].paused, playback.waitingTrackId], [true, null]);
+});
+
+test('while the loop is dragged (holdsLoop) a band clip plays on over the stretch it was made for, and the new stretch is asked for once, at the release', async () => {
+    const asked: Array<[number, number]> = [];
+    let held = false;
+    const options: { loop: LoopRegion; band: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds: () => boolean } = {
+        loop: { start: 0.5, end: 0.8 },
+        band: async (_idx, startNorm, endNorm) => { asked.push([startNorm, endNorm]); return { url: `blob:${asked.length}`, startSeconds: startNorm * 10, durationSeconds: (endNorm - startNorm) * 10 }; },
+        holds: () => held,
+    };
+    const { playback, audios, runFrame } = setup(options);
+    const rule = 'Rule: the frame moved while it plays asks for its sound once, at the release (docs/display-rules.md R17). Fix: holdsLoop in src/webview/runtime/playbackController.ts.';
+    playback.toggle(A);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(audios[0].src, 'blob:1');
+    // Dragged: the loop moves at every frame, and nothing is asked.
+    held = true;
+    for (const start of [0.45, 0.4, 0.3]) {
+        options.loop = { start, end: start + 0.3 };
+        runFrame();
+        await Promise.resolve();
+    }
+    assert.equal(asked.length, 1, rule);
+    assert.equal(playback.playingTrackId(), A, 'it plays on while dragged');
+    // Past the end of the stretch the clip was made for, it goes back to that stretch's start: not the dragged loop's.
+    audios[0].currentTime = 3.2;
+    runFrame();
+    assert.equal(audios[0].currentTime, 0, `${rule} (the clip's own loop while held)`);
+    // Let go: the loop as it is now is asked for, once, and played.
+    held = false;
+    runFrame();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(asked.map(([a, b]) => [a.toFixed(2), b.toFixed(2)]), [['0.50', '0.85'], ['0.30', '0.65']], rule);
+    assert.equal(audios[0].src, 'blob:2');
+    assert.equal(playback.playingTrackId(), A);
+});
+
+test('a press on a recording\'s picture plays it from the cursor whatever plays: itself elsewhere, or another recording, which stops (playFrom)', () => {
+    const { playback, audios, cursor } = setup();
+    const rule = 'Rule: a touch on a row plays that recording from there (docs/display-rules.md R1). Fix: playFrom in src/webview/runtime/playbackController.ts.';
+    playback.toggle(A);
+    assert.equal(audios[0].currentTime, 2);
+    // The same recording touched elsewhere: it plays on from there.
+    cursor.norm = 0.6;
+    playback.playFrom(A);
+    assert.equal(audios[0].currentTime, 6, rule);
+    assert.equal(audios[0].paused, false, `${rule} (it goes on playing)`);
+    assert.equal(playback.playingTrackId(), A);
+    // Another recording touched: the first stops, the cursor stays where it was put, and the other plays from it.
+    cursor.norm = 0.3;
+    playback.playFrom(B);
+    assert.equal(audios[0].paused, true, `${rule} (one sound at a time)`);
+    assert.equal(audios[1].currentTime, 3, rule);
+    assert.equal(playback.playingTrackId(), B);
+    assert.equal(cursor.norm, 0.3, 'the cursor is not sent back to where the first began');
+    // Nothing playing: it plays.
+    playback.stop(B);
+    cursor.norm = 0.1;
+    playback.playFrom(A);
+    assert.equal(audios[0].currentTime, 1);
+    assert.equal(playback.playingTrackId(), A);
+});
+
+test('a touch through a band asks for the stretch from where it was touched, and one that comes after a later touch is not played', async () => {
+    const asked: number[] = [];
+    const { playback, audios, cursor } = setup({ band: async (_idx, startNorm) => { asked.push(startNorm); return { url: `blob:${asked.length}`, startSeconds: startNorm * 10, durationSeconds: 5 }; } });
+    cursor.norm = 0.2;
+    playback.playFrom(A);
+    cursor.norm = 0.5;
+    playback.playFrom(A);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(asked.map(norm => norm.toFixed(2)), ['0.20', '0.50']);
+    assert.equal(audios[0].src, 'blob:2', 'only the last touch\'s stretch is played');
+    assert.equal(playback.playingTrackId(), A);
+});
+
+test('the track whose press waits for the band\'s sound is said (the ▶ shows it), and no more once it plays or stops', async () => {
+    let resolve: (clip: PlaybackClip) => void = () => undefined;
+    const { playback } = setup({ band: () => new Promise<PlaybackClip>(done => { resolve = done; }) });
+    assert.equal(playback.waitingTrackId, null);
+    playback.toggle(A);
+    assert.equal(playback.waitingTrackId, A);
+    resolve({ url: 'blob:band', startSeconds: 2, durationSeconds: 8 });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(playback.waitingTrackId, null);
+    playback.toggle(B);
+    assert.equal(playback.waitingTrackId, B);
+    playback.stop(B);
+    assert.equal(playback.waitingTrackId, null);
+});
+
+/** Two presses through a band, the first one's stretch given up while its element loads it. */
+async function twoPresses() {
+    const made: Array<(clip: PlaybackClip) => void> = [];
+    const page = setup({ band: () => new Promise<PlaybackClip>(done => { made.push(done); }) });
+    const { playback, audios, cursor } = page;
+    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A);
+    let refuse: (error: Error) => void = () => undefined;
+    audios[0].playResult = new Promise<void>((_done, no) => { refuse = no; });
+    playback.playFrom(A);
+    made[0]({ url: 'blob:first', startSeconds: 2, durationSeconds: 8 });
+    await settled();
+    assert.equal(audios[0].src, 'blob:first');
+    cursor.norm = 0.5;
+    playback.playFrom(A);
+    audios[0].playResult = Promise.resolve();
+    return { ...page, refuse, arrive: () => made[1]({ url: 'blob:second', startSeconds: 5, durationSeconds: 5 }) };
+}
+const settled = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+
+test('two quick presses through a band: the first one\'s stretch failing to load, or its late play event, does not drop the press that waits', async () => {
+    const rule = 'Rule: the last press on a recording is heard (docs/display-rules.md R1). Fix: onError and onPlay in src/webview/runtime/playbackController.ts.';
+    const { playback, audios, arrive } = await twoPresses();
+    // The events of the start given up come late: its play, then the failure of its address, let go with the new ask.
+    audios[0].emit('play');
+    audios[0].emit('error');
+    assert.equal(playback.waitingTrackId, A, rule);
+    arrive();
+    await settled();
+    assert.equal(audios[0].src, 'blob:second', rule);
+    assert.equal(playback.playingTrackId(), A, rule);
+});
+
+test('two quick presses through a band: the first play() refused late (its source was replaced) does not stop the second', async () => {
+    const rule = 'Rule: the last press on a recording is heard (docs/display-rules.md R1). Fix: `starts` in src/webview/runtime/playbackController.ts.';
+    const before = await twoPresses();
+    // Refused while the second press waits for its sound.
+    before.refuse(new Error('AbortError'));
+    await settled();
+    assert.equal(before.playback.waitingTrackId, A, rule);
+    before.arrive();
+    await settled();
+    assert.equal(before.playback.playingTrackId(), A, rule);
+    // Refused once the second plays.
+    const after = await twoPresses();
+    after.arrive();
+    await Promise.resolve();
+    after.refuse(new Error('AbortError'));
+    await settled();
+    assert.equal(after.playback.playingTrackId(), A, rule);
+});
+
+test('a second press of ▶ while its sound is being made takes the press back, and the sound that arrives is not played', async () => {
+    const made: Array<(clip: PlaybackClip) => void> = [];
+    const { playback, audios, calls, changes } = setup({ band: () => new Promise<PlaybackClip>(done => { made.push(done); }) });
+    const rule = 'Rule: a sound being made can be stopped by what would stop it playing (docs/display-rules.md R1). Fix: toggle in src/webview/runtime/playbackController.ts.';
+    playback.toggle(A);
+    changes.length = 0;
+    playback.toggle(A);
+    assert.equal(playback.waitingTrackId, null, rule);
+    assert.equal(calls.at(-1), 'band none track-a', 'the … goes');
+    assert.deepEqual(changes, ['playback']);
+    assert.equal(made.length, 1, 'nothing is asked for again');
+    made[0]({ url: 'blob:late', startSeconds: 2, durationSeconds: 8 });
+    await settled();
+    assert.equal(audios[0].paused, true, rule);
+    // A press on another recording while one waits is that recording's.
+    playback.toggle(A);
+    playback.toggle(B);
+    assert.equal(playback.waitingTrackId, B);
+});
+
+test('a sound that arrives while the frame is being moved plays over the stretch it was made for; the new stretch is asked for once, at the release', async () => {
+    const asked: string[] = [];
+    let held = false;
+    const made: Array<() => void> = [];
+    const options: { loop: LoopRegion; band: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds: () => boolean } = {
+        loop: { start: 0.5, end: 0.8 },
+        band: (_idx, startNorm, endNorm) => { asked.push(startNorm.toFixed(2)); const clip = { url: `blob:${asked.length}`, startSeconds: startNorm * 10, durationSeconds: (endNorm - startNorm) * 10 }; return new Promise(done => { made.push(() => done(clip)); }); },
+        holds: () => held,
+    };
+    const { playback, audios, runFrame } = setup(options);
+    const rule = 'Rule: the frame moved asks for its sound once, at the release (docs/display-rules.md R17). Fix: the clip\'s arrival in toggle, src/webview/runtime/playbackController.ts.';
+    playback.toggle(A);
+    held = true;
+    options.loop = { start: 0.4, end: 0.7 };
+    made[0]();
+    await settled();
+    assert.deepEqual(asked, ['0.50'], rule);
+    assert.equal(playback.playingTrackId(), A);
+    options.loop = { start: 0.3, end: 0.6 };
+    runFrame();
+    assert.deepEqual(asked, ['0.50'], rule);
+    held = false;
+    runFrame();
+    made[1]();
+    await settled();
+    assert.deepEqual(asked, ['0.50', '0.30'], rule);
+    assert.equal(audios[0].src, 'blob:2');
+});
+
+test('past the end of a recording there is nothing to play: said of a place, and the frame moved there while it plays ends its sound', async () => {
+    let made = 0;
+    // The recording is the timeline's 5–15 s seen as 0.5–1.5: its end is at 1.5, its last start 50 ms before.
+    const options = { loop: { start: 0.6, end: 0.8 }, offsetSeconds: 5, band: async (_idx: number, startNorm: number, endNorm: number) => { made += 1; return { url: `blob:${made}`, startSeconds: startNorm * 10, durationSeconds: (endNorm - startNorm) * 10 }; } };
+    const { playback, runFrame } = setup(options);
+    const rule = 'Rule: past a recording\'s end nothing sounds (docs/display-rules.md R1). Fix: soundsFrom in src/webview/runtime/playbackController.ts.';
+    assert.equal(playback.soundsFrom(A, 0.2), true, 'before its start it plays from its start');
+    assert.equal(playback.soundsFrom(A, 1.49), true);
+    assert.equal(playback.soundsFrom(A, 1.498), false, rule);
+    assert.equal(playback.soundsFrom(A, 2), false, rule);
+    playback.toggle(A);
+    await settled();
+    assert.equal(playback.playingTrackId(), A);
+    options.loop = { start: 1.6, end: 1.8 };
+    runFrame();
+    await settled();
+    assert.equal(made, 1, rule);
+    assert.equal(playback.playingTrackId(), null, rule);
+});
+
+test('where no cursor is seen a recording plays from its first second, another one too; the one paused goes on, a loop is played from its start', () => {
+    const rule = 'Rule: from a list a recording is heard from its start (docs/display-rules.md R1). Fix: toggleFromStart in src/webview/runtime/playbackController.ts.';
+    // A recording that stands 1 s into the timeline starts there, not at the timeline's start.
+    const moved = setup({ offsetSeconds: 1 });
+    moved.cursor.norm = 0.97;
+    const moves = moved.calls.length;
+    moved.playback.toggleFromStart(A);
+    assert.equal(moved.audios[0].currentTime, 0, rule);
+    assert.ok(moved.calls.slice(moves).includes('cursor 0.10'), moved.calls.join(' | '));
+    const options: { loop: LoopRegion | null } = { loop: null };
+    const { playback, audios, cursor } = setup(options);
+    cursor.norm = 0.97;
+    playback.toggleFromStart(A);
+    assert.deepEqual([playback.playingTrackId(), audios[0].currentTime], [A, 0], rule);
+    audios[0].currentTime = 6;
+    playback.toggleFromStart(B);
+    assert.deepEqual([playback.playingTrackId(), audios[1].currentTime, audios[0].paused], [B, 0, true], rule);
+    audios[1].currentTime = 4;
+    playback.toggleFromStart(B);
+    assert.equal(playback.playingTrackId(), null, 'pressed again it pauses');
+    const paused = cursor.norm;
+    playback.toggleFromStart(B);
+    assert.equal(playback.playingTrackId(), B);
+    assert.deepEqual([audios[1].currentTime, cursor.norm], [4, paused], `${rule} The one paused goes on where it was.`);
+    options.loop = { start: 0.5, end: 0.8 };
+    playback.toggleFromStart(A);
+    assert.ok(Math.abs(audios[0].currentTime - 5) < 1e-6, `with a loop it plays the loop: ${audios[0].currentTime}`);
+});
+
+test('a press heard from the start plays from the first second wherever the recording was paused or stopped, a loop from its start; pressed while it sounds, or while its sound is made, it stops', async () => {
+    const rule = 'Rule: the largest Δ is always heard from the recording\'s start (docs/display-rules.md R1). Fix: listenFromStart in src/webview/runtime/playbackController.ts.';
+    const options: { loop: LoopRegion | null } = { loop: null };
+    const { playback, audios, cursor } = setup(options);
+    // Paused at 9.3 s by the ordinary ▶, which goes on from there.
+    playback.toggle(A);
+    audios[0].currentTime = 9.3;
+    playback.toggle(A);
+    assert.ok(Math.abs(cursor.norm - 0.93) < 1e-9, String(cursor.norm));
+    playback.listenFromStart(A);
+    assert.deepEqual([playback.playingTrackId(), audios[0].currentTime, cursor.norm], [A, 0, 0], rule);
+    audios[0].currentTime = 4;
+    playback.listenFromStart(A);
+    assert.equal(playback.playingTrackId(), null, `${rule} Pressed while it sounds it stops.`);
+    playback.listenFromStart(A);
+    assert.deepEqual([playback.playingTrackId(), audios[0].currentTime], [A, 0], rule);
+    // Played to its end: from the start again. Another recording playing gives way.
+    audios[0].paused = true;
+    playback.stop(A);
+    playback.listenFromStart(A);
+    assert.deepEqual([playback.playingTrackId(), audios[0].currentTime], [A, 0], rule);
+    playback.listenFromStart(B);
+    assert.deepEqual([playback.playingTrackId(), audios[1].currentTime, audios[0].paused], [B, 0, true], rule);
+    playback.toggle(B);
+    options.loop = { start: 0.5, end: 0.8 };
+    playback.listenFromStart(B);
+    assert.ok(Math.abs(audios[1].currentTime - 5) < 1e-6, `with a loop, from its start: ${audios[1].currentTime}`);
+    // Through a band, whose stretch the backend makes first.
+    const asked: number[] = [];
+    const band = setup({ band: async (_idx, startNorm) => { asked.push(startNorm); return { url: 'blob:band', startSeconds: startNorm * 10, durationSeconds: 10 - startNorm * 10 }; } });
+    band.cursor.norm = 0.93;
+    band.playback.listenFromStart(A);
+    assert.equal(band.playback.waitingTrackId, A);
+    band.playback.listenFromStart(A);
+    assert.equal(band.playback.waitingTrackId, null, `${rule} Pressed while its sound is made, the press is taken back.`);
+    band.playback.listenFromStart(A);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(band.playback.playingTrackId(), A);
+    assert.deepEqual(asked, [0, 0], rule);
 });
 
 test('the time shown while a band clip plays is the time in the recording', async () => {

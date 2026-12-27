@@ -46,6 +46,8 @@ export function shellSnapshot(doc: Document, audioContextState: string | null) {
             viewportHeight: doc.documentElement.clientHeight,
             tracksWrapper: verticalExtent(doc, 'tracks-wrapper'),
             spectrumSection: verticalExtent(doc, 'spectrum-section'),
+            bottomControls: verticalExtent(doc, 'bottom-controls'),
+            arrangeSwitch: verticalExtent(doc, 'arrange-switch'),
             footer: verticalExtent(doc, 'app-footer'),
         },
         waveformRangePopover: popover ? {

@@ -1,3 +1,4 @@
+import { recordingTitles } from '../../shared/dataset/recordingTitles';
 import { createIdbStore } from './idbStore';
 import { SessionRequests, SourceResults } from '../../shared/analysis/analysisSession';
 import { runAnalysisBatch } from '../../shared/analysis/analysisCoordinator';
@@ -187,7 +188,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
      * One file's step: the file is loaded into the Worker only for its scan unless it is already a selected
      * track, so a folder of any size never holds more than one extra file in Pyodide.
      */
-    async function scanEntryFile(path: string, stage: string, region?: { start: number; end: number }, override?: Record<string, unknown>, reference?: ScanReference): Promise<ScanResult> {
+    async function scanEntryFile(path: string, stage: string, region?: { start: number; end: number }, override?: Record<string, unknown>, reference?: ScanReference, offsetSeconds?: number): Promise<ScanResult> {
         const file = folder.get(path);
         if (!file) return { ok: false, reason: strings.entrySourceGone };
         const tooLarge = inputTooLarge(file.size, limit, strings);
@@ -207,7 +208,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             };
             try {
                 const paired = reference && pairedFile ? { ...reference, filePath: await workerPath(reference.filePath, pairedFile) } : undefined;
-                const over = { stage, ...(region ? { region } : {}), ...(paired ? { reference: paired } : {}) };
+                const over = { stage, ...(region ? { region } : {}), ...(paired ? { reference: paired } : {}), ...(offsetSeconds !== undefined ? { offsetSeconds } : {}) };
                 return await analysisClient.scan({ filePath: await workerPath(path, listed), recipe, ...over });
             } finally {
                 for (const into of loaded) await audioWorker.request({ cmd: 'unload', filePath: into }).catch(() => undefined);
@@ -453,9 +454,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         async saveReportFolder(folder, files) {
             downloads.folder(folder, files);
             announce(strings.reportSaved + folder + '.zip');
+            return folder + '.zip';
         },
         entry: {
-            scan: (path, stage, region, recipe, reference) => scanEntryFile(path, stage, region, recipe, reference),
+            scan: (path, stage, region, recipe, reference, offsetSeconds) => scanEntryFile(path, stage, region, recipe, reference, offsetSeconds),
             // In turn with the scans: the values they kept are in the Worker that ran them.
             // The figure service, in turn with the scans in the one Worker (which cannot cancel: a superseded draw runs out).
             figure: (command, payload) => exclusive(() => analysisClient.figure(command, payload), 'first'),
@@ -564,7 +566,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         loading = false; pick.disabled = false; pick.value = '';
         if (!sources.size) dispose();
         snapshot();
-        announce(lead + failures.announcement(strings, files.at(-1)?.file.name ?? '', sources.size));
+        const last = files.at(-1);
+        const lastTitle = last ? recordingTitles(Array.from(folder.keys())).get(`/sources/${last.sourceId}`) ?? last.file.name : '';
+        announce(lead + failures.announcement(strings, lastTitle, sources.size));
     }
     /** Adds individually opened files to the list beside what is already listed and loads them as checked tracks. */
     function openFiles(files: File[], lead = ''): void {

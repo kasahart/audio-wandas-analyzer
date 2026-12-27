@@ -284,18 +284,20 @@ def test_scan_selects_channels_and_applies_calibration(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("payload", "message", "lasting"),
+    ("payload", "message", "lasting", "misfit"),
     [
-        ({"region": {"start": 1.5, "end": 1.0}}, "region must satisfy", True),
-        ({"region": {"start": 0.0, "end": 5.0}}, "region ends after the file", True),
-        ({"region": {"start": 0.0, "end": 0.2}}, "Region is too short", True),
-        ({"channels": [2]}, "channels must be distinct", True),
-        ({"recipe": spectrum_recipe(RecipeSource(1, RATE), n_fft=1024)}, "time signal", True),
+        ({"region": {"start": 1.5, "end": 1.0}}, "region must satisfy", True, None),
+        ({"region": {"start": 0.0, "end": 5.0}}, "region ends after the file", True, "region-end"),
+        ({"region": {"start": 0.0, "end": 0.2}}, "Region is too short", True, "too-short"),
+        ({"channels": [2]}, "channels must be distinct", True, None),
+        ({"recipe": spectrum_recipe(RecipeSource(1, RATE), n_fft=1024)}, "time signal", True, "order"),
         # A Recipe wandas cannot load is a fault, not the user's request on this file: it may pass.
-        ({"recipe": {"schema": "wandas.recipe", "version": 2}}, "", False),
+        ({"recipe": {"schema": "wandas.recipe", "version": 2}}, "", False, None),
     ],
 )
-def test_scan_failures_are_one_line_results(tmp_path: Path, payload: dict, message: str, lasting: bool) -> None:
+def test_scan_failures_are_one_line_results(
+    tmp_path: Path, payload: dict, message: str, lasting: bool, misfit: str | None
+) -> None:
     service = AnalysisService(AnalysisEngine())
     path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5)])
 
@@ -303,7 +305,13 @@ def test_scan_failures_are_one_line_results(tmp_path: Path, payload: dict, messa
 
     # The request does not fit the file: asking again for the same file and request fails the same way (lasting),
     # so the screen does not ask again every few seconds (a region past the file's end made the comparison blink).
-    assert result == {"ok": False, "reason": result["reason"], **({"lasting": True} if lasting else {})}
+    # The screen words the reason itself where `misfit` names it.
+    assert result == {
+        "ok": False,
+        "reason": result["reason"],
+        **({"lasting": True} if lasting else {}),
+        **({"misfit": misfit} if misfit else {}),
+    }
     assert message in result["reason"] and "\n" not in result["reason"]
 
 
@@ -735,6 +743,23 @@ def test_a_step_that_fails_on_a_file_is_named(tmp_path: Path) -> None:
     assert _scan(service, path, stage="node-9")["reason"] == "The Recipe has no step 'node-9'"
 
 
+@pytest.mark.parametrize("overlap", [0.25, 0.75])
+def test_a_roughness_whose_overlap_leaves_its_times_unknown_fails_in_the_screens_own_words(
+    tmp_path: Path, overlap: float
+) -> None:
+    # wandas computes the step before anything reads it: its own failure ("Chunks do not add up to shape") says
+    # nothing of what to change.
+    service = AnalysisService(AnalysisEngine())
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 2.0)])
+    recipe = wd.pipeline.RecipePlan.from_frame(wd.read(path).roughness_dw(overlap=overlap)).to_dict()
+
+    result = _scan(service, path, recipe=recipe, stage=recipe["nodes"][-1]["id"])
+
+    assert (result["ok"], result.get("misfit")) == (False, "window-overlap"), result
+    assert result["failedStep"] == recipe["nodes"][-1]["id"]
+    assert "overlap of 0 or 0.5" in result["reason"]
+
+
 def test_a_steps_description_comes_alone(tmp_path: Path) -> None:
     service = AnalysisService(AnalysisEngine())
     path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5)])
@@ -798,6 +823,23 @@ def test_the_input_and_a_step_before_the_slice_do_not_need_a_region_as_long_as_o
         assert drawn["ok"] is True and drawn["stage"]["signal"] is True and _kept(drawn["stage"]).values.size
     spectrum = _scan(service, path, recipe=recipe)
     assert spectrum["ok"] is False and spectrum["reason"].startswith("Region is too short")
+
+
+def test_a_step_before_the_average_spectrum_is_the_same_with_and_without_the_steps_after_it(tmp_path: Path) -> None:
+    service = AnalysisService(AnalysisEngine())
+    lowpass = {"id": "node-9", "operation": "wandas.audio.lowpass_filter", "version": 1, "inputs": ["node-1"]}
+    chain = json.loads(json.dumps(ENTRY_RECIPE))
+    lowpass["params"] = {**chain["nodes"][0]["params"], "entries": [["cutoff", 1000.0], ["order", 4]]}
+    alone = {**chain, "nodes": [*chain["nodes"][:2], lowpass], "output": "node-9"}
+    whole = {**chain, "nodes": [*chain["nodes"][:2], lowpass, {**chain["nodes"][2], "inputs": ["node-9"]}]}
+    # Long enough for the average spectrum, and with fewer samples left between its ends than one FFT of it.
+    for seconds in (2.0, 0.31):
+        path = _write(tmp_path / f"tone-{seconds}.wav", [_sine(1000, 0.5, seconds=seconds)])
+        with_spectrum, without = (_scan(service, path, recipe=recipe, stage="node-9") for recipe in (whole, alone))
+        assert with_spectrum["ok"] is True and without["ok"] is True, seconds
+        assert np.array_equal(_kept(with_spectrum["stage"]).values, _kept(without["stage"]).values)
+        spectrum = _scan(service, path, recipe=whole)
+        assert spectrum["ok"] is (seconds == 2.0) and (spectrum["ok"] or spectrum["misfit"] == "too-short")
 
 
 def test_the_input_is_the_channel_the_chain_picks_not_the_channels_mean(tmp_path: Path) -> None:

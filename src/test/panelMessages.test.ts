@@ -14,6 +14,8 @@ test('parsePanelMessage returns discriminated messages for controller dispatch',
         },
         { type: 'request-reanalyze', settings: DEFAULT_SPECTROGRAM_SETTINGS },
         { type: 'update-spectrogram-settings', settings: DEFAULT_SPECTROGRAM_SETTINGS },
+        { type: 'update-view-settings', settings: { touchPlays: false, frequencyScaleOwn: { compare: 'log' } } },
+        { type: 'update-view-settings', settings: {} },
         {
             type: 'request-track-detail',
             requestId: 'r1',
@@ -79,12 +81,19 @@ test('parsePanelMessage rejects malformed and unknown messages', () => {
     assert.equal(parsePanelMessage({ type: 'unknown' }), undefined);
 });
 
+test('a comparison\'s scan may name a place on the tracks\' time axis: a number of seconds, its region before 0 too', () => {
+    const scan = { type: 'compare-scan', requestId: 'track-stage-1', filePaths: ['/d/b.wav'], stage: 'node-2', region: { start: -0.1, end: 1 }, offsetSeconds: -0.1 };
+    assert.deepEqual(parsePanelMessage(scan), scan);
+    for (const wrong of [{ offsetSeconds: '1' }, { offsetSeconds: Number.NaN }, { region: { start: 1, end: 1 } }]) assert.equal(parsePanelMessage({ ...scan, ...wrong }), undefined);
+});
+
 test('a report folder or file named . or .. is refused so the report stays inside the chosen folder', () => {
-    const report = (folder: string, name = 'report.md') => ({ type: 'save-report-folder', folder, files: [{ name, text: '# Report' }] });
+    const report = (folder: string, name = 'report.md') => ({ type: 'save-report-folder', requestId: 'save-file-1', folder, files: [{ name, text: '# Report' }] });
 
     assert.equal(parsePanelMessage(report('..'))?.type, undefined);
     assert.equal(parsePanelMessage(report('.'))?.type, undefined);
     assert.equal(parsePanelMessage(report('run', '..'))?.type, undefined);
     assert.equal(parsePanelMessage(report('..run'))?.type, 'save-report-folder');
     assert.equal(parsePanelMessage(report('run'))?.type, 'save-report-folder');
+    assert.equal(parsePanelMessage({ ...report('run'), requestId: undefined }), undefined, 'the page waits for its answer');
 });

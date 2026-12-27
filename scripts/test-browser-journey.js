@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+// Views are switched through the UI tests' one helper (src/test/uiSmoke/viewSwitch.ts, compiled by build:browser).
+const { showView } = require(path.join(__dirname, '..', 'dist/test/uiSmoke/viewSwitch.js'));
 
 /**
  * The whole path a user takes, in one test (issue #849): open a folder, put two recordings in the base and compare
@@ -116,7 +118,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
 
         await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, then pressed Table',
             'src/webview/runtime/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tilePanel.ts', async () => {
-                await page.locator('[data-action="entry-view-tiles"]').click();
+                await showView(page, 'tiles');
                 await page.waitForFunction(() => {
                     const tiles = [...document.querySelectorAll('.entry-tile')];
                     return tiles.length === 2 && tiles.every(tile => {
@@ -126,7 +128,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 }, null, { timeout: 120000 });
                 // The Web version keeps the pictures in memory only: it has no line to make the rest of them.
                 assert.equal(await page.locator('[data-tiles-make]').isVisible(), false, 'the browser version shows no "Make the rest"');
-                await page.locator('[data-action="entry-view-table"]').click();
+                await showView(page, 'table');
                 await row('b-compare.wav').waitFor();
             });
 
@@ -143,7 +145,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         let input;
         await step('compare', 'pressed Compare in the toolbar and waited for the picture',
             'src/webview/runtime/trackStageMode.ts (the comparison and its legend) and the Worker, browser/audio.worker.js', async () => {
-                await page.locator('[data-action="content-stage"]').click();
+                await showView(page, 'compare');
                 const legend = page.locator('[data-stage-legend] .compare-legend-item');
                 await legend.filter({ hasText: 'a-base.wav' }).waitFor({ timeout: 120000 });
                 await legend.filter({ hasText: 'b-compare.wav' }).waitFor({ timeout: 120000 });
@@ -155,12 +157,21 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         // Each step's chip names its wandas operation in its hint, in every language (its label is the page's own words).
         const chips = () => bar.locator('.step-chip:not([data-step-input]) .step-body').evaluateAll(bodies => bodies.map(body => body.getAttribute('data-hint') ?? ''));
         let before, spectrum;
-        await step('add a step in the step bar', 'pressed ＋ after Input, chose lowpass_filter, then pressed the chain\'s last chip',
+        await step('add a step in the step bar', 'added lowpass_filter after the first step from its …, moved it Earlier, then pressed the chain\'s last chip',
             'the step bar, src/webview/runtime/stepBar.ts and stepMenu.ts, and the comparison\'s scan of the chain (compare-scan)', async () => {
                 before = await chips();
-                await bar.locator('[data-action="step-insert"]').first().click();
+                // What is done to a step is in its …: a step after it, and Earlier.
+                const tool = async (chip, action) => {
+                    const button = page.locator(`[data-step-form="${await chip.getAttribute('data-step-id')}"] [data-action="${action}"]`);
+                    if (!await button.count()) await chip.locator('[data-action="step-settings"]').click();
+                    await button.click();
+                };
+                await tool(bar.locator('.step-chip:not([data-step-input])').first(), 'step-insert');
                 await bar.locator('[data-action="step-add-op"][data-op="wandas.audio.lowpass_filter"]').click();
-                await bar.locator('.step-chip.is-current .step-body[data-hint*="lowpass_filter"]').waitFor();
+                const added = bar.locator('.step-chip.is-current').filter({ has: page.locator('.step-body[data-hint*="lowpass_filter"]') });
+                await added.waitFor();
+                await tool(added, 'step-earlier');
+                await bar.locator('.step-chip:not([data-step-input])').first().locator('.step-body[data-hint*="lowpass_filter"]').waitFor();
                 const after = await chips();
                 assert.equal(after.length, before.length + 1, 'one step more on the bar');
                 assert.ok(after[0].includes('lowpass_filter'), `the new step sits first, before the steps that were there: ${after.join(' | ')}`);
@@ -177,7 +188,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         let files;
         await step('export the comparison', 'opened Export and pressed "Export (comparison folder)"',
             'the report in src/webview/runtime/trackStageMode.ts (report) and the download in src/webview/runtime/staticHost.ts (downloadFile)', async () => {
-                await page.locator('#tb-export-menu summary').click();
+                await page.locator('#tb-more-menu summary').click();
                 const [download] = await Promise.all([
                     page.waitForEvent('download', { timeout: 60000 }),
                     page.locator('[data-action="stage-report"]').click(),

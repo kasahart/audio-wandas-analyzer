@@ -128,10 +128,10 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
     const close = (requestId: string, message: { type: string; requestId: string; [field: string]: unknown }): Promise<void> => page.evaluate(postLastAnswer, { data: message, requestId });
     const answer = async (message: Posted): Promise<void> => {
         if (message.type === 'compare-scan') {
-            const { requestId, filePaths, recipe, region, stage, detail, reference } = message as Posted & { filePaths: string[] };
+            const { requestId, filePaths, recipe, region, stage, detail, reference, offsetSeconds } = message as Posted & { filePaths: string[] };
             for (const filePath of filePaths) {
                 // What the host passes on (panelController.ts): the entry Recipe when the request names none.
-                const fields = { recipe: recipe ?? entryRecipe, region, stage, detail, reference };
+                const fields = { recipe: recipe ?? entryRecipe, region, stage, detail, reference, ...(offsetSeconds !== undefined ? { offsetSeconds } : {}) };
                 const result = await backend.request({ cmd: 'scan', filePath, ...fields });
                 if (!stopped) await post({ type: 'compare-scan-result', requestId, filePath, result });
             }

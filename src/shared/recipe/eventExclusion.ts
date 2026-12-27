@@ -4,15 +4,53 @@
  * trigger run with `wandas.segments.drop` of them, as wandas' own chain would hold it.
  */
 import type { RecipeDocument } from './recipeSelection';
-import { bypassedSteps, EXCLUDED_KEY, recipeChain, withoutBypassed, TIME_SLICE, TRIGGER, type RecipeNode } from './recipeSteps';
+import { bypassedSteps, EXCLUDED_KEY, recipeChain, recipeSteps, withoutBypassed, TIME_SLICE, TRIGGER, type RecipeNode } from './recipeSteps';
 
 export { EXCLUDED_KEY };
 export const SEGMENTS_DROP = 'wandas.segments.drop';
 export const DROP_NODE = 'node-excluded';
+/** What a scan leaves out at each end of a recording, where filters ring (s): python-backend/frames/analysis_spec.py EDGE_GUARD_S. */
+export const SKIPPED_ENDS_S = 0.15;
 
-/** What the events of a recording are kept by: their trigger, its path, and the channel it is compared as (`*`: all). */
-export function eventsKey(trigger: string, path: string, ch: number | null): string {
-    return `${trigger}|${path}#${ch ?? '*'}`;
+/**
+ * What the events of a recording are kept by: their trigger, its path, the channel it is compared as (`*`: all), and the
+ * part of it they were found in (eventsPart). An event's number counts from the start of that part, so in another part
+ * it names another event: the ones left out hold in their own part alone, and hold again once that is back.
+ */
+export function eventsKey(trigger: string, path: string, ch: number | null, part = ''): string {
+    return `${trigger}|${path}#${ch ?? '*'}${part ? `@${part}` : ''}`;
+}
+
+/** A stretch of the timeline the tracks share (s). */
+interface Stretch { start: number; end: number }
+
+/**
+ * What a pair can have of a recording that begins at `offset` (scan_service.py's spans): not its ends the scan skips, nor
+ * what a trim or a shorter fixed length before the time slice took.
+ */
+export function pairedStretch(recipe: RecipeDocument, recording: { offset: number; seconds: number | undefined }): Stretch {
+    const steps = recipeSteps(withoutBypassed(recipe)), slice = steps.findIndex(step => step.operation === TIME_SLICE);
+    let start = 0, end = recording.seconds ?? Infinity;
+    for (const step of steps.slice(0, Math.max(0, slice))) {
+        if (step.operation === 'wandas.audio.fix_length' && typeof step.params.duration === 'number') end = Math.min(end, start + step.params.duration);
+        if (step.operation !== 'wandas.audio.trim') continue;
+        const { start: from, end: to } = step.params;
+        if (typeof to === 'number') end = Math.min(end, start + to);
+        if (typeof from === 'number') start += from;
+    }
+    return { start: recording.offset + Math.max(SKIPPED_ENDS_S, start), end: recording.offset + Math.min((recording.seconds ?? Infinity) - SKIPPED_ENDS_S, end) };
+}
+
+/**
+ * The part of a recording its events are found in, in its own seconds: what all of `cuts` (the region computed, what the
+ * pair has: pairedStretch) have of it, without the ends a scan skips. '' for the whole of it.
+ */
+export function eventsPart(recording: { offset: number; seconds: number | undefined }, cuts: readonly Stretch[]): string {
+    const length = recording.seconds ?? Infinity;
+    const first = SKIPPED_ENDS_S, last = length - SKIPPED_ENDS_S;
+    const start = Math.max(first, ...cuts.map(cut => cut.start - recording.offset)), end = Math.min(last, ...cuts.map(cut => cut.end - recording.offset));
+    // (To 10 µs: an offset taken off a time leaves its last digits.)
+    return start < first + 1e-5 && end > last - 1e-5 ? '' : `${start.toFixed(5)}-${end.toFixed(5)}`;
 }
 
 /** The event IDs left out per recording. */
@@ -33,11 +71,11 @@ export function excludedOf(recipe: RecipeDocument | null | undefined, key: strin
 }
 
 /** The events left out, a recording (and the channel it is compared as) of a trigger each, in the keys' order. */
-export function excludedList(recipe: RecipeDocument | null | undefined): Array<{ trigger: string; path: string; channel: number | null; ids: number[] }> {
+export function excludedList(recipe: RecipeDocument | null | undefined): Array<{ trigger: string; path: string; channel: number | null; part: string; ids: number[] }> {
     return Object.entries(excludedEvents(recipe)).map(([key, ids]) => {
         const bar = key.indexOf('|'), hash = key.lastIndexOf('#');
-        const ch = key.slice(hash + 1);
-        return { trigger: key.slice(0, bar), path: key.slice(bar + 1, hash), channel: ch === '*' ? null : Number(ch), ids: [...ids].sort((a, b) => a - b) };
+        const [ch, part = ''] = key.slice(hash + 1).split('@');
+        return { trigger: key.slice(0, bar), path: key.slice(bar + 1, hash), channel: ch === '*' ? null : Number(ch), part, ids: [...ids].sort((a, b) => a - b) };
     });
 }
 
@@ -61,6 +99,20 @@ export function withoutExclusions(recipe: RecipeDocument): RecipeDocument {
     const copy = JSON.parse(JSON.stringify(recipe)) as RecipeDocument;
     delete copy[EXCLUDED_KEY];
     return copy;
+}
+
+/** Whether events of the recording were left out, but in another part of it than `key`'s: they are in again meanwhile. */
+export function leftOutElsewhere(recipe: RecipeDocument | null | undefined, key: string): boolean {
+    const whole = key.slice(0, key.lastIndexOf('#')) + key.slice(key.lastIndexOf('#')).split('@')[0];
+    const all = Object.keys(excludedEvents(recipe));
+    return !all.includes(key) && all.some(other => other === whole || other.startsWith(`${whole}@`));
+}
+
+/** Whether the time slice runs before trigger `trigger`: its events are found in the region, else in the whole recording. */
+export function eventsInRegion(recipe: RecipeDocument, trigger: string): boolean {
+    const chain = recipeChain(withoutBypassed(recipe));
+    const slice = chain.findIndex(node => node.operation === TIME_SLICE);
+    return slice >= 0 && slice < chain.findIndex(node => node.id === trigger);
 }
 
 /** The triggers that run (not bypassed), in the chain's order. */

@@ -17,8 +17,9 @@ export interface ReportLoopRegion {
     globalEndSec: number;
 }
 
+/** On one line, else as it is: a file's name keeps its own spaces (a full-width one, two in a row). */
 function markdownInline(value: unknown): string {
-    return String(value).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(value).replace(/[\t\n\v\f\r\u0085\u2028\u2029]+/g, ' ').trim();
 }
 
 function markdownTableCell(value: unknown): string {

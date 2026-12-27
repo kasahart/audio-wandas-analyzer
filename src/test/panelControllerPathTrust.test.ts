@@ -141,6 +141,35 @@ test('compare scan rejects an unlisted file, as a target or as the reference', a
     assert.deepEqual(last?.['result'], { ok: false, reason: `Not a file this panel lists: ${env.outside}` });
 });
 
+test('opening every page again passes over one closed meanwhile, and one that fails does not keep the rest closed', async () => {
+    const { controller } = folderPanel();
+    const { openings } = controller as unknown as { openings: Map<object, () => Promise<void>> };
+    const opened: string[] = [], closed = {};
+    openings.set({}, async () => { opened.push('first'); openings.delete(closed); throw new Error('no such folder'); });
+    openings.set(closed, async () => { opened.push('closed'); });
+    openings.set({}, async () => { opened.push('last'); });
+    await assert.rejects(controller.openAgain(), /no such folder/u);
+    assert.deepEqual(opened, ['first', 'last'], 'Rule: once Python has its packages every page still open is opened again. Fix: src/extension/panelController.ts openAgain');
+});
+
+test('a folder opened again keeps the recordings ticked and those added; opened over by another folder, it adds nothing there', async () => {
+    const env = folderPanel();
+    await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
+    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { rootPath: string; selectedFilePaths: string[]; extraFilePaths?: string[] } | null }> };
+    const session = sessions.get(env.panel)!, again = [...openings.values()][0];
+    const FIX = 'Fix: this.openings in src/extension/panelController.ts';
+    session.directorySelection = { ...session.directorySelection!, selectedFilePaths: [env.inside], extraFilePaths: [env.outside] };
+    await again();
+    assert.deepEqual(session.directorySelection?.selectedFilePaths, [env.inside, env.outside], FIX);
+    const other = { ...session.directorySelection, rootPath: '/another', selectedFilePaths: [], extraFilePaths: [] };
+    const running = again();
+    // (Another folder answered first.)
+    (session as unknown as { beginStateRequest(): number }).beginStateRequest();
+    session.directorySelection = other;
+    await running;
+    assert.deepEqual([other.selectedFilePaths, other.extraFilePaths], [[], []], FIX);
+});
+
 test('WAV export plans only the listed files and opens no dialog when none are', async () => {
     const env = folderPanel();
     await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);

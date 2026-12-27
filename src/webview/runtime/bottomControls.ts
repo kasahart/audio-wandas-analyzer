@@ -1,0 +1,386 @@
+import type { UiStrings } from '../../shared/i18n/strings';
+import { graphemes } from '../../shared/utils/graphemes';
+import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import type { KeyRouter } from '../shell/keyRouter';
+import { conditionsToMove } from './conditionRow';
+import { hintAttr, setHint } from './hintFooter';
+import { sharedEnd, tailLength } from './nameTail';
+
+/**
+ * The controls at hand, in one bar over the footer, the same in every arrangement: play and stop, how it plays
+ * (repeat, play through, follow), "touch plays", the roles 0–3, and the rarely used under Details, with the app's one
+ * region and the band heard as typed numbers (what a drag on a plot sets, for who does not drag). The bar keeps no
+ * state and plays nothing itself: it shows what the screens say (`state`) and hands each press to them (`act`).
+ * Where it is too narrow for one line, its parts go into Details, the least needed first (`data-keep`), and come back
+ * when there is room; the roles shrink to their numbers before anything leaves.
+ */
+
+/** The bar's height (CSS px), as the style sheet sets it. */
+export const BOTTOM_CONTROLS_HEIGHT_PX = 40;
+/** A control's height, and the room kept between two lines while the bar is measured (the bar shows one line only). */
+const LINE_PX = 28, LINE_GAP_PX = 4;
+
+export type PlayMode = 'repeat' | 'through' | 'follow';
+export const ROLE_SLOTS = [0, 1, 2, 3] as const;
+
+/** Two ends, the lower first. */
+export interface Stretch { from: number; to: number }
+/** What is typed under Details: the region or the band. */
+export type StretchKind = 'region' | 'band';
+
+export interface BottomControlsState {
+    /** Whether there is a recording at all (a folder listed or a track): without one the bar is not shown. */
+    shown: boolean;
+    playing: boolean;
+    /** A press waits for its sound to be made. */
+    waiting: boolean;
+    /** Whether playback goes round a loop (Repeat) or runs on (Play through). */
+    loop: boolean;
+    follow: boolean;
+    /** Why Repeat and Play through cannot be chosen in this arrangement (said when one is pressed), or null. */
+    loopRefused: string | null;
+    touchPlays: boolean;
+    /** The recording in each role 0–3 (its name, whether it is the one playing), or null for a role nobody has. */
+    roles: ReadonlyArray<{ name: string; playing: boolean } | null>;
+    /** In Tiles: whether the next tile plays after one has ended; null in the other arrangements. */
+    chain: boolean | null;
+    /** The app's one region (seconds of the tracks' shared time) and the band every ▶ plays through (Hz); null: none. */
+    region: Stretch | null;
+    band: Stretch | null;
+    /** Where that time begins (s): 0, or before it where a track was moved earlier. A region begins there at the earliest. */
+    earliest: number;
+    /** Whether a track holds the playback (running or paused), so there is something to stop and go back from. */
+    held: boolean;
+}
+
+export type BottomControlsAction =
+    | { kind: 'play' }
+    | { kind: 'mode'; mode: PlayMode }
+    | { kind: 'touch' }
+    | { kind: 'role'; slot: number }
+    | { kind: 'stop-back' }
+    | { kind: 'chain'; on: boolean }
+    /** The two ends typed (null: taken off, the whole recordings or the whole sound). */
+    | { kind: 'stretch'; of: StretchKind; ends: Stretch | null };
+
+type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
+    | 'hintPlayModeRepeat' | 'hintPlayModeThrough' | 'btnFollowCursorTitle' | 'btnTouchPlays' | 'hintTouchPlays' | 'roleBarLabel' | 'roleBarCompare' | 'entryBase' | 'dsSlotCompare'
+    | 'hintRoleBarFilled' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
+    | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded'
+    | 'playbackDisplayTitle' | 'loopBadge' | 'loopTimeDisplayTitle'>;
+
+const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/gu, (whole, key: string) => values[key] ?? whole);
+
+/** A role's own name: the base, or the compared recording of its number. */
+export function roleName(slot: number, strings: Pick<UiStrings, 'entryBase' | 'dsSlotCompare'>): string {
+    return slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot));
+}
+
+/** A recording's name in two parts: the end that tells it from the others (kept whole) and the head before it (cut first). */
+export function roleNameParts(name: string, others: readonly string[]): { head: string; tail: string } {
+    const characters = graphemes(name);
+    const cut = characters.length - tailLength(characters, sharedEnd(new Set([name, ...others])));
+    return { head: characters.slice(0, cut).join(''), tail: characters.slice(cut).join('') };
+}
+
+/** The two ends as typed, or null where they are no stretch: not numbers, below `least`, or the end not after the start. */
+export function typedStretch(from: string, to: string, least = 0): Stretch | null {
+    const read = (text: string): number => (text.trim() === '' ? NaN : Number(text.trim().replace(',', '.')));
+    const ends = { from: read(from), to: read(to) };
+    return Number.isFinite(ends.from) && Number.isFinite(ends.to) && ends.from >= least && ends.to > ends.from ? ends : null;
+}
+
+/** One stretch's row under Details: its two ends, a button that sets it and one that takes it off. */
+function stretchHtml(of: StretchKind, strings: BottomStrings): string {
+    const region = of === 'region';
+    const title = region ? strings.typedRegion : strings.typedBand, unit = region ? 's' : 'Hz';
+    const field = (end: 'from' | 'to', name: string): string => `<input type="text" inputmode="decimal" autocomplete="off" size="6" data-stretch-end="${end}" aria-label="${escapeHtml(`${title}: ${name} [${unit}]`)}">`;
+    const set = region ? 'data-action="play-region-set"' : 'data-action="play-band-set"', clear = region ? 'data-action="play-region-clear"' : 'data-action="play-band-clear"';
+    return `<div class="bc-stretch" role="group" aria-label="${escapeHtml(title)}" data-stretch="${of}"><span class="bc-stretch-name">${escapeHtml(title)}</span>`
+        + `<span class="bc-stretch-ends">${field('from', region ? strings.typedFrom : strings.typedLow)}<span>–</span>${field('to', region ? strings.typedTo : strings.typedHigh)}<span>${unit}</span></span>`
+        + `<button type="button" ${set}${hintAttr(region ? strings.hintTypedRegion : strings.hintTypedBand)}>${escapeHtml(strings.typedSet)}</button><button type="button" ${clear}${hintAttr(region ? strings.hintTypedRegionClear : strings.hintTypedBandClear)}>${escapeHtml(region ? strings.typedRegionClear : strings.typedBandClear)}</button>`
+        + `<span class="bc-stretch-wrong" role="alert" hidden></span></div>`;
+}
+
+export function bottomControlsHtml(strings: BottomStrings): string {
+    const modes = ([['repeat', strings.playModeRepeat, strings.hintPlayModeRepeat], ['through', strings.playModeThrough, strings.hintPlayModeThrough], ['follow', strings.playModeFollow, strings.btnFollowCursorTitle]] as const)
+        .map(([mode, name, hint]) => `<button type="button" data-action="play-mode" data-mode="${mode}" aria-pressed="false"${hintAttr(hint)}>${escapeHtml(name)}</button>`).join('');
+    const roles = ROLE_SLOTS.map(slot => `<button type="button" class="bc-role slot-${slot}" data-action="role-chip" data-slot="${slot}"><b>${slot}</b><span class="bc-role-name"><span class="bc-role-head"></span><span class="bc-role-tail"></span></span></button>`).join('');
+    return '<div class="bc-items" data-bc-items>'
+        + `<button type="button" class="bc-play" data-bc="play" data-action="play-chosen" aria-pressed="false"${hintAttr(strings.hintPlayBar)}><span class="bc-play-mark" aria-hidden="true">▶</span><span class="bc-play-word">${escapeHtml(strings.playBarPlay)}</span></button>`
+        + `<span class="bc-modes" data-bc="modes" data-keep="20" role="group" aria-label="${escapeHtml(strings.playModesLabel)}">${modes}</span>`
+        + `<button type="button" class="bc-touch" data-bc="touch" data-keep="10" data-action="touch-plays" aria-pressed="true"${hintAttr(strings.hintTouchPlays)}>${escapeHtml(strings.btnTouchPlays)}</button>`
+        + `<span class="bc-roles" data-bc="roles" role="group" aria-label="${escapeHtml(strings.roleBarLabel)}">${roles}</span>`
+        // The loop's times (a press copies them) and the playing position: written by the playback's own displays.
+        + `<span class="bc-loop" data-bc="loop" data-keep="15"><span id="loop-badge" role="img" aria-label="${escapeHtml(strings.loopBadge)}"${hintAttr(strings.loopBadge)} style="display:none;">🔁</span><span id="loop-time-display"${hintAttr(strings.loopTimeDisplayTitle)} style="display:none;"></span></span>`
+        + `<span class="bc-time" data-bc="time" data-keep="30"><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
+        + '</div>'
+        + `<details class="bc-more" data-bc-more><summary${hintAttr(strings.hintPlayBarDetails)}>${escapeHtml(strings.playBarDetails)}</summary><div class="bc-pop" data-bc-pop>`
+        + '<div class="bc-over" data-bc-over></div>'
+        + `<label class="bc-chain" data-bc-chain hidden><input type="checkbox" data-action="entry-tiles-chain" checked><span>${escapeHtml(strings.tilesChain)}</span></label>`
+        + stretchHtml('region', strings) + stretchHtml('band', strings)
+        + `<p class="bc-loudness">${escapeHtml(strings.soundAsRecorded)}</p>`
+        + `<button type="button" data-action="play-stop-back"${hintAttr(strings.hintPlayBarStopBack)}>■ ${escapeHtml(strings.playBarStopBack)}</button>`
+        + '</div></details>';
+}
+
+export interface BottomControlsDeps {
+    document: Document;
+    strings: BottomStrings;
+    ResizeObserver?: typeof ResizeObserver;
+    /** The page's key router: Esc closes Details, and a focused control of the bar takes Space and Enter as its own press. */
+    keys: Pick<KeyRouter, 'add'>;
+    /** The element the bar stands before (the footer). */
+    before: HTMLElement | null;
+    state(): BottomControlsState;
+    act(action: BottomControlsAction): void;
+}
+
+export interface BottomControls {
+    element: HTMLElement;
+    /** What plays, how, or who has a role may have changed: the bar follows. */
+    sync(): void;
+    closeMore(): boolean;
+    inspect(): { shown: boolean; lines: number; row: string[]; more: string[]; playing: boolean; modes: Record<PlayMode, boolean>; loopRefused: boolean; touchPlays: boolean; roles: Array<string | null> };
+    dispose(): void;
+}
+
+export function createBottomControls(deps: BottomControlsDeps): BottomControls {
+    const { document, strings, keys } = deps;
+    const element = document.createElement('div');
+    element.id = 'bottom-controls';
+    element.className = 'bottom-controls';
+    element.setAttribute('role', 'toolbar');
+    element.setAttribute('aria-label', strings.bottomControlsLabel);
+    element.hidden = true;
+    element.innerHTML = bottomControlsHtml(strings);
+    if (deps.before?.parentElement) deps.before.parentElement.insertBefore(element, deps.before); else document.body.append(element);
+    const part = <T extends HTMLElement>(selector: string): T => {
+        const found = element.querySelector<T>(selector);
+        if (!found) throw new Error(`bottom controls: no ${selector}`);
+        return found;
+    };
+    const row = part('[data-bc-items]');
+    const more = part<HTMLDetailsElement>('[data-bc-more]');
+    const summary = part('[data-bc-more] > summary');
+    const over = part('[data-bc-over]');
+    const play = part<HTMLButtonElement>('[data-action="play-chosen"]');
+    const playMark = part('.bc-play-mark'), playWord = part('.bc-play-word');
+    const modeButton = (mode: PlayMode): HTMLButtonElement => part(`[data-mode="${mode}"]`);
+    const touch = part<HTMLButtonElement>('[data-action="touch-plays"]');
+    const roleButton = (slot: number): HTMLButtonElement => part(`[data-action="role-chip"][data-slot="${slot}"]`);
+    const chainRow = part('[data-bc-chain]');
+    const chainBox = part<HTMLInputElement>('[data-action="entry-tiles-chain"]');
+    const stopBack = part<HTMLButtonElement>('[data-action="play-stop-back"]');
+    /** An end as its field says it: to a thousandth, and finer where the two ends are closer together than that shows. */
+    const shownEnd = (value: number, { from, to }: Stretch): string => String(Number(value.toFixed(Math.max(3, Math.min(9, 2 - Math.floor(Math.log10(to - from)))))));
+    /** What each field was last written with, and the end that stood for: set again as it stands, the end is that one. */
+    const written = new WeakMap<HTMLInputElement, { text: string; value: number }>();
+    const endField = (of: StretchKind, end: 'from' | 'to'): HTMLInputElement => part(`[data-stretch="${of}"] [data-stretch-end="${end}"]`);
+    /** The fields say what is set now, but for the row being typed in. */
+    const writeStretch = (of: StretchKind, ends: Stretch | null, typing = document.activeElement): void => {
+        const holder = part(`[data-stretch="${of}"]`);
+        part(`[data-action="play-${of}-clear"]`).toggleAttribute('disabled', !ends);
+        if (typing?.matches('input') && holder.contains(typing)) return;
+        for (const end of ['from', 'to'] as const) {
+            const field = endField(of, end);
+            field.value = ends ? shownEnd(ends[end], ends) : '';
+            if (ends) written.set(field, { text: field.value, value: ends[end] }); else written.delete(field);
+        }
+        wrong(of, false);
+    };
+    const leastOf = (of: StretchKind): number => (of === 'region' ? Math.min(0, deps.state().earliest) : 0);
+    const wrong = (of: StretchKind, is: boolean): void => {
+        const said = part(`[data-stretch="${of}"] .bc-stretch-wrong`);
+        if (is) said.textContent = fill(strings.typedInvalid, { least: String(leastOf(of)) });
+        said.hidden = !is;
+        for (const field of element.querySelectorAll(`[data-stretch="${of}"] input`)) field.setAttribute('aria-invalid', String(is));
+    };
+    const setStretch = (of: StretchKind): void => {
+        const value = (end: 'from' | 'to'): string => { const field = endField(of, end), was = written.get(field); return was?.text === field.value ? String(was.value) : field.value; };
+        const ends = typedStretch(value('from'), value('to'), leastOf(of));
+        wrong(of, !ends);
+        if (!ends) { part(`[data-stretch="${of}"] input`).focus(); return; }
+        deps.act({ kind: 'stretch', of, ends });
+        writeStretch(of, deps.state()[of], null);
+    };
+    const all = [...row.querySelectorAll<HTMLElement>(':scope > [data-bc]')];
+    const nameOf = (item: HTMLElement): string => item.dataset.bc ?? '';
+
+    let last = '';
+    let refused: string | null = null;
+    const pressed = (button: HTMLElement, on: boolean): void => { if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on)); };
+    const text = (target: HTMLElement, value: string): void => { if (target.textContent !== value) target.textContent = value; };
+
+    const lines = (): number => Math.max(0, Math.round((row.scrollHeight + LINE_GAP_PX) / (LINE_PX + LINE_GAP_PX)));
+    const place = (item: HTMLElement, to: HTMLElement): void => {
+        if (item.parentElement === to) return;
+        const after = all.slice(all.indexOf(item) + 1).find(next => next.parentElement === to) ?? null;
+        to.insertBefore(item, after);
+    };
+    let laying = false;
+    /** One line: the parts that do not fit wait under Details, the least needed first; they come back when there is room. */
+    const layout = (): void => {
+        if (laying || element.hidden || more.open) return;
+        if (!all.some(item => item.parentElement === over) && lines() <= 1) return;
+        laying = true;
+        const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement : null;
+        try {
+            for (const item of all) place(item, row);
+            const movable = all.map(item => ({ name: nameOf(item), keep: Number(item.dataset.keep ?? NaN) }));
+            const gone = conditionsToMove(movable, 1, set => {
+                for (const item of all) place(item, set.includes(nameOf(item)) ? over : row);
+                return lines();
+            });
+            summary.classList.toggle('is-holding', gone.length > 0);
+            if (focused && document.activeElement !== focused && focused.getClientRects().length) focused.focus({ preventScroll: true });
+        } finally {
+            laying = false;
+        }
+    };
+
+    const sync = (): void => {
+        const state = deps.state();
+        const key = JSON.stringify(state);
+        if (key === last) return;
+        last = key;
+        refused = state.loopRefused;
+        if (element.hidden === state.shown) {
+            element.hidden = !state.shown;
+            document.body.classList.toggle('has-bottom-controls', state.shown);
+        }
+        pressed(play, state.playing);
+        play.classList.toggle('is-waiting', state.waiting && !state.playing);
+        text(playMark, state.playing ? '■' : state.waiting ? '…' : '▶');
+        // (A sound being made is taken back by the press, as one playing is stopped.)
+        text(playWord, state.playing || state.waiting ? strings.playBarStop : strings.playBarPlay);
+        for (const mode of ['repeat', 'through'] as const) {
+            const button = modeButton(mode);
+            pressed(button, mode === 'repeat' ? state.loop : !state.loop);
+            if ((button.getAttribute('aria-disabled') === 'true') !== !!state.loopRefused) {
+                if (state.loopRefused) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled');
+            }
+            const hint = state.loopRefused ?? (mode === 'repeat' ? strings.hintPlayModeRepeat : strings.hintPlayModeThrough);
+            if (button.dataset.hint !== hint) setHint(button, hint);
+        }
+        pressed(modeButton('follow'), state.follow);
+        pressed(touch, state.touchPlays);
+        const names = state.roles.flatMap(role => (role ? [role.name] : []));
+        const filled = String(names.length), rolesBox = part('[data-bc="roles"]');
+        if (rolesBox.style.getPropertyValue('--bc-filled') !== filled) rolesBox.style.setProperty('--bc-filled', filled);
+        ROLE_SLOTS.forEach(slot => {
+            const button = roleButton(slot), role = state.roles[slot] ?? null;
+            const head = button.querySelector<HTMLElement>('.bc-role-head'), tail = button.querySelector<HTMLElement>('.bc-role-tail');
+            if (!head || !tail) return;
+            button.classList.toggle('is-empty', !role);
+            const own = roleName(slot, strings);
+            if (role) {
+                const parts = roleNameParts(role.name, names.filter(name => name !== role.name));
+                // (Isolated as left-to-right: the style cuts the head from its start, and its letters and marks keep their order.)
+                text(head, parts.head ? `\u2066${parts.head}\u2069` : '');
+                text(tail, parts.tail);
+                pressed(button, role.playing);
+            } else {
+                text(head, '');
+                text(tail, slot === 0 ? strings.entryBase : strings.roleBarCompare);
+                button.removeAttribute('aria-pressed');
+            }
+            const hint = fill(role ? strings.hintRoleBarFilled : strings.hintRoleBarEmpty, { slot: String(slot), role: own, name: role?.name ?? '' });
+            if (button.dataset.hint !== hint) setHint(button, hint);
+            const label = role ? `${slot} ${own}: ${role.name}` : `${slot} ${own}`;
+            if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+        });
+        // (The row goes away under the keyboard's focus: it stays in the bar.)
+        if (state.chain === null && chainRow.contains(document.activeElement)) summary.focus();
+        chainRow.hidden = state.chain === null;
+        if (state.chain !== null && chainBox.checked !== state.chain) chainBox.checked = state.chain;
+        stopBack.disabled = !state.held;
+        writeStretch('region', state.region);
+        writeStretch('band', state.band);
+        layout();
+    };
+
+    const closeMore = (): boolean => {
+        if (!more.open) return false;
+        const hadFocus = more.contains(document.activeElement);
+        more.open = false;
+        if (hadFocus) summary.focus();
+        return true;
+    };
+    const onClick = (event: Event): void => {
+        const target = (event.target as Element | null)?.closest<HTMLElement>('[data-action]');
+        if (!target || !element.contains(target)) return;
+        const action = target.dataset.action;
+        // A choice the arrangement does not offer says why, in the footer and to screen readers (the caller's `act` says it).
+        if (action === 'play-chosen') deps.act({ kind: 'play' });
+        else if (action === 'play-mode') deps.act({ kind: 'mode', mode: target.dataset.mode as PlayMode });
+        else if (action === 'touch-plays') deps.act({ kind: 'touch' });
+        else if (action === 'role-chip') deps.act({ kind: 'role', slot: Number(target.dataset.slot) });
+        else if (action === 'play-stop-back') { deps.act({ kind: 'stop-back' }); closeMore(); }
+        else if (action === 'play-region-set') setStretch('region');
+        else if (action === 'play-band-set') setStretch('band');
+        else if (action === 'play-region-clear') deps.act({ kind: 'stretch', of: 'region', ends: null });
+        else if (action === 'play-band-clear') deps.act({ kind: 'stretch', of: 'band', ends: null });
+        else return;
+        sync();
+    };
+    const onChange = (event: Event): void => {
+        if (event.target === chainBox) { deps.act({ kind: 'chain', on: chainBox.checked }); sync(); }
+    };
+    const onOutside = (event: Event): void => { if (more.open && !more.contains(event.target as Node | null)) more.open = false; };
+    const onToggle = (): void => {
+        if (more.open) return;
+        // What was typed and not set goes with the rows: opened again they say what is set.
+        const state = deps.state();
+        writeStretch('region', state.region, null);
+        writeStretch('band', state.band, null);
+        layout();
+    };
+    element.addEventListener('click', onClick);
+    element.addEventListener('change', onChange);
+    more.addEventListener('toggle', onToggle);
+    document.addEventListener('pointerdown', onOutside, true);
+    const removeKeys = keys.add({
+        layer: 'widget',
+        keydown(event) {
+            if (event.ctrlKey || event.metaKey || event.altKey) return false;
+            if (event.key === 'Escape') { if (!closeMore()) return false; event.preventDefault(); return true; }
+            const typed = (event.target as Element | null)?.closest?.<HTMLElement>('#bottom-controls [data-stretch]')?.dataset.stretch;
+            if (event.key === 'Enter' && (event.target as Element).matches('input') && (typed === 'region' || typed === 'band')) { setStretch(typed); sync(); event.preventDefault(); return true; }
+            // Left to the control (its own press): the playback key of the screens behind is not it.
+            return (event.key === ' ' || event.key === 'Enter') && !!(event.target as Element | null)?.closest?.('#bottom-controls :is(button, summary, input)');
+        },
+    });
+    const resized = deps.ResizeObserver ? new deps.ResizeObserver(() => layout()) : null;
+    resized?.observe(element);
+    // (The times are written in by what plays, not by sync: a longer one may leave no room for the rest.)
+    for (const item of all) if (['loop', 'time'].includes(nameOf(item))) resized?.observe(item);
+    sync();
+
+    return {
+        element,
+        sync,
+        closeMore,
+        inspect: () => ({
+            shown: !element.hidden,
+            lines: lines(),
+            row: all.filter(item => item.parentElement === row).map(nameOf),
+            more: all.filter(item => item.parentElement === over).map(nameOf),
+            playing: play.getAttribute('aria-pressed') === 'true',
+            modes: { repeat: modeButton('repeat').getAttribute('aria-pressed') === 'true', through: modeButton('through').getAttribute('aria-pressed') === 'true', follow: modeButton('follow').getAttribute('aria-pressed') === 'true' },
+            loopRefused: refused !== null,
+            touchPlays: touch.getAttribute('aria-pressed') === 'true',
+            roles: ROLE_SLOTS.map(slot => { const button = roleButton(slot); return button.classList.contains('is-empty') ? null : (button.querySelector('.bc-role-name')?.textContent ?? '').replace(/[\u2066\u2069]/gu, ''); }),
+        }),
+        dispose() {
+            element.removeEventListener('click', onClick);
+            element.removeEventListener('change', onChange);
+            removeKeys();
+            more.removeEventListener('toggle', onToggle);
+            document.removeEventListener('pointerdown', onOutside, true);
+            resized?.disconnect();
+            document.body.classList.remove('has-bottom-controls');
+            element.remove();
+        },
+    };
+}

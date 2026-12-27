@@ -49,7 +49,7 @@ function pictureFor(payload: FigureDrawPayload): FigureDrawResult {
 }
 const paint: OverlayPaint = {
     keyOf: filePath => ({ key: filePath, state: 'usable', version: 'v1' }),
-    name: filePath => filePath, baseName: () => 'the base', style: () => ({ colour: '#888888', width: 1.5 }), legend: () => 0,
+    beside: (filePath: string) => filePath, name: filePath => filePath, baseName: () => 'the base', style: () => ({ colour: '#888888', width: 1.5 }), legend: () => 0,
 };
 
 test('the overlay\'s Figure follows its host\'s size as the ResizeObserver tells it: a size read by hand in the middle of a paint never leaves it drawn at another size than it is shown at', () => {

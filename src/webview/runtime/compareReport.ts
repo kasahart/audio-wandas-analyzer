@@ -6,8 +6,9 @@
  * makes no number: it puts what it is handed into files.
  */
 import type { UiStrings } from '../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../shared/recipe/recipeSteps';
+import { recipeNodes, recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../shared/recipe/recipeSteps';
 import { withBaseInput, withChannel } from '../../shared/recipe/channelSelection';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
 import { baseName } from '../../shared/analysis/entryMetadata';
@@ -28,7 +29,7 @@ export interface ReportFigure {
 }
 
 export type ReportStrings = Pick<UiStrings,
-    | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd'
+    | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd' | 'reportOffset'
     | 'reportDefinitions' | 'reportMemo' | 'reportShownValue' | 'dsCh' | 'reportBaseDefinition' | 'reportFigure'>;
 
 /** A compared recording as the entry table has it. */
@@ -67,6 +68,12 @@ export interface ReportInput {
      * recording, so it drops none: the folder says them here, for a reader who runs the Recipe to drop the same.
      */
     excluded?: ReadonlyArray<{ trigger: string; path: string; channel: number | null; ids: readonly number[] }>;
+    /**
+     * The compared recordings and their bases' that stand at a time offset on the tracks' timeline (s; none of 0). The
+     * region is then of that timeline, each recording's own part of it the region less its offset. The Recipe is one
+     * for every recording, so the folder says them here.
+     */
+    offsets?: ReadonlyArray<{ path: string; seconds: number }>;
     /** The figure on show (null or absent: none is, and the folder is of words only). */
     figure?: ReportFigure | null;
 }
@@ -82,12 +89,20 @@ export function reportFolderName(recipeName: string, now: Date): string {
     return `${recipeName}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
-/** The chain with the region compared as its time slice and every default written out, so wandas replays it as asked. */
-export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null): RecipeDocument {
+/**
+ * The chain with the region compared as its time slice and every default written out, so wandas replays it as asked.
+ * `placed`: a recording has a time offset, and the region is of the tracks' timeline. One Recipe is for every recording,
+ * so it holds none of theirs: its slice is of source time, which a Frame given its own offset is cut by at its own part.
+ */
+export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null, placed = false): RecipeDocument {
     const full = withDefaults(recipe);
     const slice = recipeSteps(full).find(step => step.operation === TIME_SLICE);
     if (!slice || !region) return full;
-    return withParam(withParam(full, slice.id, { name: 'start', kind: 'float' }, region.start), slice.id, { name: 'end', kind: 'float' }, region.end);
+    const cut = withParam(withParam(full, slice.id, { name: 'start', kind: 'float' }, region.start), slice.id, { name: 'end', kind: 'float' }, region.end);
+    if (!placed) return cut;
+    const sourced = withParam(cut, slice.id, { name: 'reference', kind: 'str' }, 'source');
+    // (A slice of source times is version 2's.)
+    return { ...sourced, nodes: recipeNodes(sourced).map(node => (node.id === slice.id ? { ...node, version: 2 } : node)) };
 }
 
 const compared = (input: ReportInput): Array<{ slot: number; path: string }> => [1, 2, 3].flatMap(slot => { const path = input.slots[slot]; return path ? [{ slot, path }] : []; });
@@ -99,18 +114,26 @@ const compared = (input: ReportInput): Array<{ slot: number; path: string }> => 
 export function reportCsv(input: ReportInput, strings: ReportStrings): string {
     const header = [
         strings.entryColFile, ...input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
-        strings.reportRegionStart, strings.reportRegionEnd, strings.reportGroupFiles,
+        strings.reportRegionStart, strings.reportRegionEnd, ...(input.offsets?.length ? [strings.reportOffset] : []), strings.reportGroupFiles,
         strings.dsCh, ...(input.selection ? [strings.reportShownValue.replace('{value}', () => input.selection?.value ?? '')] : []), strings.reportMemo, strings.reportBaseDefinition,
     ];
     const lines = compared(input).map(({ path }) => {
         const row = input.row(path);
         return [
-            row.label || baseName(fileOfKey(path)), ...input.columns.map((_, index) => row.cells[index] ?? ''), ...regionCells(input.region),
+            row.label || baseName(fileOfKey(path)), ...input.columns.map((_, index) => row.cells[index] ?? ''), ...regionCells(input.region), ...(input.offsets?.length ? [String(offsetIn(input, path))] : []),
             row.base.files.join(';'), row.channel ? String(row.channel) : '', ...(input.selection ? [row.value] : []), row.memo, baseDefinitionText(row.base, strings),
         ];
     });
     return csvFile(header, lines);
 }
+
+/** A recording's time offset (s) as the comparison took it. */
+const offsetIn = (input: ReportInput, line: string): number => input.offsets?.find(item => item.path === fileOfKey(line))?.seconds ?? 0;
+
+/** What the Recipe files' words add when recordings have time offsets: what a reader who runs them in wandas gives each file. */
+const offsetsNote = (input: ReportInput): string => (input.offsets?.length
+    ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on${input.region && input.region.start < 0 ? `; wandas cuts at no time before 0, where this region starts: add ${-input.region.start} s to the time slice's start and end and to the offsetS of every file (0 for a file not in timeOffsets)` : ''}`
+    : '');
 
 /** 定義.json: what the comparison was of, in words and decimals (the Recipe file's own floats are hex). */
 export function reportDefinitions(input: ReportInput, figureFiles: readonly string[] = [], recipeFiles: readonly string[] = [`${input.recipeName}.recipe.json`]): Record<string, unknown> {
@@ -118,11 +141,13 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         // The answers the figure's files are of: the id the screen's picture had when they were written.
         ...(input.figure ? { figure: { dataId: input.figure.dataId, files: figureFiles } } : {}),
         region: input.region ? { startS: input.region.start, endS: input.region.end } : null,
+        // Where a recording stands on the tracks' timeline (absent: 0), which the region above is then of.
+        ...(input.offsets?.length ? { timeOffsets: input.offsets.map(({ path, seconds }) => ({ file: baseName(path), path, offsetS: seconds })) } : {}),
         // The Recipe files of this folder (one a channel when the slots compare different channels).
-        recipes: Object.fromEntries(recipeFiles.map(name => [name, 'the chain the comparison runs, with the region compared as its time slice'])),
+        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${offsetsNote(input)}`])),
         // Which step's result the comparison showed (the figure is of it): the chain's steps after it were not run for it.
         ...(input.stage !== undefined ? { shownStep: input.stage } : {}),
-        steps: input.recipe ? recipeSteps(reportRecipe(input.recipe, input.region)).map(step => ({ operation: step.operation, params: step.params })) : [],
+        steps: input.recipe ? recipeSteps(reportRecipe(input.recipe, input.region, !!input.offsets?.length)).map(step => ({ operation: step.operation, params: step.params })) : [],
         ...(input.selection ? { selection: input.selection } : {}),
         // Events picked out on the comparison: the figure is without them, the Recipe file (one for all recordings) is not.
         ...(input.excluded?.length ? { excludedEvents: input.excluded.map(item => ({ step: item.trigger, file: baseName(item.path), path: item.path, channel: item.channel, eventIds: [...item.ids] })) } : {}),
@@ -145,7 +170,7 @@ export function reportFiles(input: ReportInput, strings: ReportStrings): { folde
         const baseChannel = input.slots[0] ? input.row(input.slots[0]).channel : null;
         for (const { suffix, ch } of variants) {
             const recipe = ch ? withChannel(input.recipe, ch, slotted.length > 0) : input.recipe;
-            const written = slotted.reduce((paired, id) => withBaseInput(paired, id, { channel: baseChannel }), reportRecipe(recipe, input.region));
+            const written = slotted.reduce((paired, id) => withBaseInput(paired, id, { channel: baseChannel }), reportRecipe(recipe, input.region, !!input.offsets?.length));
             files.push({ name: `${input.recipeName}${suffix}.recipe.json`, text: JSON.stringify(written, null, 2) + '\n' });
         }
     }

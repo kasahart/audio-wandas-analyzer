@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { withStep } from '../shared/recipe/recipeSteps';
+import { recipeSteps, TIME_SLICE, withBypass, withStep } from '../shared/recipe/recipeSteps';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { createStepBar } from '../webview/runtime/stepBar';
@@ -13,7 +13,7 @@ const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'pytho
 const strings = getStrings('en');
 
 /** A step bar on a page of its own (jsdom), with the browser globals the bar reads. */
-function mountBar(mode: 'entry' | 'compare' = 'compare') {
+function mountBar(mode: 'entry' | 'compare' = 'compare', presets = false) {
     const dom = new JSDOM('<!doctype html><body><div id="hint-footer"></div></body>', { pretendToBeVisual: true });
     const globals = globalThis as unknown as Record<string, unknown>;
     globals['CSS'] = { escape: (text: string) => text.replace(/["\\]/g, '\\$&') };
@@ -21,7 +21,8 @@ function mountBar(mode: 'entry' | 'compare' = 'compare') {
     const errors: string[] = [];
     dom.window.addEventListener('error', event => errors.push(event.message));
     const changes: RecipeDocument[] = [];
-    const bar = createStepBar({ document: dom.window.document, strings, mode, onChange: recipe => changes.push(recipe), onRegionSet: () => undefined });
+    const shown: string[] = [];
+    const bar = createStepBar({ document: dom.window.document, strings, mode, presets, onChange: recipe => changes.push(recipe), onRegionSet: () => undefined, onStepSelect: () => undefined, onStepShown: id => shown.push(id) });
     dom.window.document.body.append(bar.element);
     const type = (selector: string, value: string): void => {
         const input = bar.element.querySelector<HTMLInputElement>(selector);
@@ -29,7 +30,7 @@ function mountBar(mode: 'entry' | 'compare' = 'compare') {
         input.value = value;
         input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     };
-    return { dom, bar, errors, changes, type, footer: () => dom.window.document.getElementById('hint-footer')?.textContent ?? '' };
+    return { dom, bar, errors, changes, shown, type, footer: () => dom.window.document.getElementById('hint-footer')?.textContent ?? '' };
 }
 
 test('a cross-channel step\'s form checks its values beside the reference choice, which has none', () => {
@@ -66,6 +67,94 @@ test('a step\'s settings are applied from its form, and the chips take the edit 
     assert.equal(changes[1], entry);
 });
 
+test('↶ and ↷ show the step that was on show in the state they go back to, not the one pressed since', () => {
+    const { dom, bar, changes, shown } = mountBar();
+    const steps = recipeSteps(entry).map(step => step.id);
+    const filter = steps[0], spectrum = steps[steps.length - 1];
+    bar.set({ recipe: entry, sampleRate: 16000, stage: spectrum });
+    bar.element.querySelector(`[data-step-hold="${filter}"]`)?.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    assert.equal(changes.length, 1, 'an edit while the spectrum is on show');
+    // Then the filter's own step is pressed to look at it.
+    bar.set({ recipe: changes[0], sampleRate: 16000, stage: filter });
+    bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')?.click();
+    const rule = 'Rule: what ↶ or ↷ goes back to is on screen as it was. Fix: stepBar.ts travel, the snapshot\'s stage.';
+    assert.deepEqual(shown, [spectrum], rule);
+    bar.element.querySelector<HTMLElement>('[data-action="step-redo"]')?.click();
+    assert.deepEqual(shown, [spectrum, filter], rule);
+    // The step already on show is not shown anew (its zoom would be lost).
+    bar.set({ recipe: changes[0], sampleRate: 16000, stage: spectrum });
+    bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')?.click();
+    assert.deepEqual(shown, [spectrum, filter]);
+});
+
+test('a chain opened from a file is named after the file, and after it as edited once changed; ↶ brings the name before it back', () => {
+    const { bar } = mountBar('compare', true);
+    const name = (): string => bar.element.querySelector('.step-preset-label')?.textContent ?? '';
+    bar.set({ recipe: entry, sampleRate: 16000 });
+    const before = name();
+    const { recipe } = withStep(entry, null, catalogOperation('wandas.audio.remove_dc')!);
+    bar.edit(recipe, 'opened', undefined, 'my chain');
+    assert.equal(name(), strings.stepPresetButton.replace('{name}', 'my chain'));
+    const steps = recipeSteps(recipe);
+    bar.element.querySelector(`[data-step-hold="${steps[0].id}"]`)?.dispatchEvent(new (bar.element.ownerDocument.defaultView!.KeyboardEvent)('keydown', { key: 'm', bubbles: true }));
+    assert.equal(name(), strings.stepPresetButton.replace('{name}', strings.stepPresetEdited.replace('{name}', 'my chain')));
+    for (let step = 0; step < 2; step++) bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')?.click();
+    assert.equal(name(), before);
+});
+
+test('the conditions a figure is of are said in words, for its PNG: the steps that run up to the one shown, and the region (D15)', () => {
+    const { bar } = mountBar();
+    const steps = recipeSteps(entry), chips = (): string[] => Array.from(bar.element.querySelectorAll('.step-chip[draggable="true"] .step-chip-text'), chip => chip.textContent ?? '');
+    bar.set({ recipe: entry, sampleRate: 16000, stage: steps.at(-1)!.id });
+    assert.equal(bar.conditions(), `${[strings.stepInput, ...chips()].join(' → ')} · ${strings.stepRegion} ${strings.stepAll}`);
+    const regionRange = { start: 0.5, end: 1.5 }, slice = steps.find(step => step.operation === TIME_SLICE)!;
+    bar.set({ recipe: entry, sampleRate: 16000, stage: slice.id, regionRange });
+    assert.match(bar.conditions(), new RegExp(` · ${strings.stepRegion} 0\\.50?–1\\.50? s$`, 'u'));
+    // A region longer than the recordings: the stretch computed is the one said.
+    bar.set({ recipe: entry, sampleRate: 16000, stage: slice.id, regionRange, regionReached: { start: 0.5, end: 1.2 } });
+    assert.match(bar.conditions(), new RegExp(` · ${strings.stepRegion} 0\\.50?–1\\.20? s$`, 'u'));
+    // What is of the whole recording says so: the input (as any step before the slice), and a chain with the slice bypassed.
+    const why = 'Rule: a PNG says the conditions its figure was computed under (D15). Fix: conditions in src/webview/runtime/stepBar.ts';
+    bar.set({ recipe: entry, sampleRate: 16000, stage: 'node-input', regionRange });
+    assert.equal(bar.conditions(), `${strings.stepInput} · ${strings.stepRegion} ${strings.stepAll}`, why);
+    bar.set({ recipe: withBypass(entry, slice.id, true), sampleRate: 16000, stage: steps.at(-1)!.id, regionRange });
+    assert.ok(bar.conditions().endsWith(` · ${strings.stepRegion} ${strings.stepAll}`), why);
+});
+
+test('one thing is open in the bar at a time: ＋ or a step\'s … closes the recipe menu, and a chip pressed closes any of them and is marked', () => {
+    const { bar } = mountBar('compare', true);
+    const steps = recipeSteps(entry);
+    bar.set({ recipe: entry, sampleRate: 16000, stage: steps.at(-1)!.id });
+    const press = (selector: string): void => bar.element.querySelector<HTMLElement>(selector)!.click();
+    const presets = (): Element | null => bar.element.querySelector('[data-step-preset-menu]');
+    for (const other of ['[data-action="step-add"]', '[data-action="step-settings"]']) {
+        press('[data-action="step-preset-open"]');
+        assert.ok(presets());
+        press(other);
+        assert.equal(presets(), null, 'Fix: presetOpen in src/webview/runtime/stepBar.ts');
+        bar.close();
+    }
+    press('[data-action="step-preset-open"]');
+    press(`[data-step-hold="${steps[0].id}"]`);
+    assert.deepEqual([presets(), bar.opened()], [null, false]);
+    bar.dispose();
+});
+
+test('a step pressed and ↶ before the screen has drawn it (a busy page): ↶ still shows the step that was on show', () => {
+    const { dom, bar, shown } = mountBar();
+    const steps = recipeSteps(entry).map(step => step.id);
+    const filter = steps[0], spectrum = steps[steps.length - 1];
+    bar.set({ recipe: entry, sampleRate: 16000, stage: spectrum });
+    bar.element.querySelector(`[data-step-hold="${filter}"]`)?.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    // The screen hands the bar its state at its next frame; none comes between the two presses here.
+    bar.element.querySelector<HTMLElement>(`[data-step-hold="${filter}"]`)?.click();
+    bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')?.click();
+    const rule = 'Rule: what ↶ or ↷ goes back to is on screen as it was. Fix: stepBar.ts, a step pressed is the bar\'s state at once (onShow).';
+    assert.deepEqual(shown, [spectrum], rule);
+    bar.element.querySelector<HTMLElement>('[data-action="step-redo"]')?.click();
+    assert.deepEqual(shown, [spectrum, filter], rule);
+});
+
 test('Delete on a chip removes its step, M bypasses it; a button naming no step does nothing', () => {
     const { dom, bar, changes, footer } = mountBar('entry');
     bar.set({ recipe: entry, sampleRate: 16000 });
@@ -81,12 +170,22 @@ test('Delete on a chip removes its step, M bypasses it; a button naming no step 
     assert.equal(changes.length, 2);
     assert.equal(bar.element.querySelector(`[data-step-id="${first}"]`), null);
     const stray = dom.window.document.createElement('button');
-    stray.setAttribute('data-action', 'step-delete');
+    stray.setAttribute('data-action', 'step-remove');
     bar.element.append(stray);
     stray.click();
     assert.equal(changes.length, 2);
 });
 
+
+test('M leaves the region alone: it is on or off for the app, by its ×', () => {
+    const { dom, bar, changes } = mountBar('entry');
+    const slice = recipeSteps(entry).find(step => step.operation === TIME_SLICE)!.id;
+    bar.set({ recipe: entry, sampleRate: 16000, regionRange: { start: 0.5, end: 1.5 } });
+    const chip = bar.element.querySelector(`[data-step-hold="${slice}"]`);
+    assert.ok(chip, 'the region has a chip');
+    chip.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    assert.equal(changes.length, 0, 'Rule: 重ねるの区間のチップに「一時的に外す」はありません (docs/display-rules.md). Fix: bypass in src/webview/runtime/stepBar.ts');
+});
 
 test('the same chain handed in again keeps the bar\'s elements, so a step pressed while playback repaints still gets its click (#960)', () => {
     const { bar } = mountBar();
@@ -100,4 +199,48 @@ test('the same chain handed in again keeps the bar\'s elements, so a step presse
     const id = bar.element.querySelector('[data-step-id]')?.getAttribute('data-step-id') ?? undefined;
     bar.set({ recipe: entry, sampleRate: 16000, stage: id });
     assert.notEqual(bar.element.querySelector('.step-body'), step);
+});
+
+test('a step\'s … holds what is done to it: skip and back, earlier and later (off at an end), a step after it, Remove (D04)', () => {
+    const { bar, changes } = mountBar();
+    bar.set({ recipe: entry, sampleRate: 16000 });
+    const order = (): string[] => Array.from(bar.element.querySelectorAll('.step-chip[draggable="true"]'), chip => chip.getAttribute('data-step-id') ?? '');
+    const [filter, spectrum] = order();
+    const gear = (id: string): void => bar.element.querySelector<HTMLElement>(`.step-chip [data-action="step-settings"][data-step="${id}"]`)!.click();
+    const tool = (action: string): HTMLButtonElement => bar.element.querySelector<HTMLButtonElement>(`[data-step-form] [data-action="${action}"]`)!;
+    gear(filter);
+    assert.equal(tool('step-earlier').disabled, true);
+    assert.equal(tool('step-later').disabled, false);
+    // The region stands in the chain without a chip while none is set: a step added here goes after it.
+    assert.equal(tool('step-insert').getAttribute('data-after'), recipeSteps(entry)[1].id);
+    tool('step-later').click();
+    assert.deepEqual(order(), [spectrum, filter]);
+    assert.ok(bar.element.querySelector(`[data-step-form="${filter}"]`), 'its form stays open, to go on moving it');
+    assert.equal(tool('step-later').disabled, true);
+    tool('step-earlier').click();
+    assert.deepEqual(order(), [filter, spectrum]);
+    assert.deepEqual(recipeSteps(changes.at(-1)!).map(step => step.id), recipeSteps(entry).map(step => step.id), 'back where it was, on its side of the region');
+    assert.equal(tool('step-bypass').textContent, strings.stepBypassStart);
+    tool('step-bypass').click();
+    assert.equal(bar.element.querySelector(`[data-step-id="${filter}"]`)?.classList.contains('is-bypassed'), true);
+    assert.equal(bar.element.querySelector('[data-step-form]'), null);
+    gear(filter);
+    assert.equal(tool('step-bypass').textContent, strings.stepBypassEnd);
+    tool('step-remove').click();
+    assert.deepEqual(order(), [spectrum]);
+});
+
+test('the list of a short row shows a step, or opens its …', () => {
+    const { bar } = mountBar();
+    bar.set({ recipe: entry, sampleRate: 16000 });
+    const press = (selector: string): void => bar.element.querySelector<HTMLElement>(selector)!.click();
+    const filter = recipeSteps(entry)[0].id;
+    press('[data-action="step-list"]');
+    assert.ok(bar.element.querySelector('[data-step-list-menu]'));
+    press(`[data-step-list-menu] [data-action="step-settings"][data-step="${filter}"]`);
+    assert.equal(bar.element.querySelector('[data-step-list-menu]'), null);
+    assert.ok(bar.element.querySelector(`[data-step-form="${filter}"]`));
+    press('[data-action="step-list"]');
+    assert.equal(bar.close(), true, 'Esc closes the list');
+    assert.equal(bar.element.querySelector('[data-step-list-menu]'), null);
 });

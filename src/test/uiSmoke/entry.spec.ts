@@ -5,6 +5,8 @@ import { getStrings } from '../../shared/i18n/strings';
 
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
 import { answerProbe, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
+import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
+import { pressStepTool } from './stepTools';
 
 const SPECTRUM_VIEW = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] };
 
@@ -52,6 +54,10 @@ test('a folder opens as a list of its recordings: no analysis is asked for at op
     await expect(page.locator('[data-action="entry-compute"], [data-action="entry-compute-cancel"], [data-entry-progress]')).toHaveCount(0);
     const analysed = (await posted(page)).map(message => message.type).filter(type => /scan|figure|spectrum|track-detail/u.test(type));
     expect(analysed, 'the entry asks for no scan and no figure: of its own it posts entry-open, entry-probe and its session only').toEqual([]);
+    // What is read unasked is the small picture of each row in view (the tile panel's, rowThumbs.ts): never more
+    // recordings at a time than the project reads unasked, and none of a row that was not in view.
+    const pictured = new Set((await posted(page)).filter(message => message.type === 'tile').map(message => (message as unknown as { file: string }).file));
+    expect(pictured.size, 'Rule: no more than LARGE_BASE recordings are read unasked (docs/display-rules.md R1). Fix: src/webview/runtime/rowThumbs.ts thumbsToAsk').toBeLessThanOrEqual(30);
 });
 
 test('the table shows each file\'s own information from its header (length, sample rate, calibration): it orders the table, a calibration set shows at once, and the table\'s CSV writes it with no analysis value', async ({ page }) => {
@@ -97,8 +103,8 @@ test('the table shows each file\'s own information from its header (length, samp
     const lengths = await rows(page).evaluateAll(items => items.map(row => Number(row.querySelector('.entry-col-info')?.textContent)));
     expect(lengths).toEqual([...lengths].sort((a, b) => b - a));
     // The table's CSV: the file, its channel and information, then the slot, the memo and the exclusion.
-    await page.locator('#entry-export-menu > summary').click();
-    await page.locator('#entry-export-menu [data-action="entry-export-csv"]').click();
+    await page.locator('#entry-more > summary').click();
+    await page.locator('#entry-more [data-action="entry-export-csv"]').click();
     const text = await page.evaluate(async () => {
         const downloads = (window as unknown as { __uiSmokeDownloads: Array<{ download: string; href: string }> }).__uiSmokeDownloads;
         const last = downloads.at(-1)!;
@@ -276,7 +282,7 @@ test('a column not on screen filters through ＋, a name search keeps 1500rpm, �
     await expect(page.locator('[data-entry-rows] .entry-col-group')).not.toContainText(['OK']);
 });
 
-test('beside the tracks the table shows the score picked, a press on its name sorts by it, and 除外 stands away from the file name', async ({ page }) => {
+test('beside the tracks the table shows the score picked, a press on its name sorts by it, and the name keeps its room beside the tools: 外す is in the 0–3 menu', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { language: 'ja' });
     await pickCsv(page, 'scores.csv', scoredCsv(scanned!));
@@ -298,11 +304,20 @@ test('beside the tracks the table shows the score picked, a press on its name so
     expect(await scores()).toEqual([...await scores()].sort((a, b) => a - b));
     const row = rows(page).nth(1);
     await row.hover();
-    const cell = (await row.locator('.entry-name').boundingBox())!;
-    const exclude = (await row.locator('[data-action="entry-row-exclude"]').boundingBox())!;
     const shown = (await row.locator('.entry-nm').boundingBox())!;
     expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: comparisonDocument.ts .entry-rowtools').toBeGreaterThan(50);
-    expect(cell.x + cell.width - (exclude.x + exclude.width), 'Rule: 除外 stands at the right end of the name cell. Fix: comparisonDocument.ts .entry-rbtn-exclude').toBeLessThan(12);
+    await expect(row.locator('[data-action="entry-row-exclude"]')).toBeHidden();
+    const key = (await row.getAttribute('data-key'))!;
+    await row.locator('[data-action="entry-row-slotmenu"]').click();
+    await page.locator('[data-entry-slotmenu] [data-action="entry-row-memo"]').click();
+    await page.locator('[data-entry-memo-text]').fill('x');
+    await page.keyboard.press('Escape');
+    await row.hover();
+    await expect(row.locator('[data-action="entry-row-memo"]'), 'a memo written shows its ✎ in the row').toBeVisible();
+    await row.locator('[data-action="entry-row-slotmenu"]').click();
+    await page.locator('[data-entry-slotmenu] [data-action="entry-row-exclude"]').click();
+    await expect(page.locator('[data-entry-slotmenu]')).toHaveCount(0);
+    await expect(page.locator(`[data-entry-rows] tr.entry-row[data-key="${key}"]`)).toHaveCount(0);
 });
 
 test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back (I6, I7)', async ({ page }) => {
@@ -355,6 +370,22 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     await rows(page).first().locator('[data-action="entry-row-restore"]').click();
     await expect(page.locator('[data-action="entry-view-excluded"]')).toHaveText(STR.dsExcluded.replace('{n}', '0'));
     expect((await snapshot(page))?.visibleKeys).toContain(outKey);
+    // The picked row taken out by its own button: the pick goes on to a row still listed.
+    const picked = rows(page).nth(2), pickedKey = (await picked.getAttribute('data-key'))!, nextKey = (await rows(page).nth(3).getAttribute('data-key'))!;
+    await picked.click();
+    await picked.locator('[data-action="entry-row-exclude"]').click();
+    expect((await snapshot(page))?.visibleKeys).not.toContain(pickedKey);
+    expect((await snapshot(page))?.focused, 'Rule: ▶ plays no recording that was taken out. Fix: entry-row-exclude in src/webview/runtime/entryRuntime.ts').toBe(nextKey);
+    // The excluded are in the order chosen too.
+    await rows(page).nth(5).hover();
+    await rows(page).nth(5).locator('[data-action="entry-row-exclude"]').click();
+    await page.locator('[data-action="entry-view-excluded"]').click();
+    const order = (): Promise<(string | null)[]> => rows(page).evaluateAll(list => list.map(row => row.getAttribute('data-key')));
+    await page.locator('[data-action="entry-sort"]').selectOption('name:up');
+    const up = await order();
+    await page.locator('[data-action="entry-sort"]').selectOption('name:down');
+    expect(up).toHaveLength(2);
+    expect(await order(), 'Rule: Sort orders the rows it stands over. Fix: rebuild in src/webview/runtime/entryRuntime.ts').toEqual([...up].reverse());
 });
 
 test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys on a button stay that button\'s (I8)', async ({ page }) => {
@@ -378,42 +409,50 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.track-stage')).toBeVisible();
+    // The focus goes along: the comparison's controls are the next ones Tab reaches, and Esc takes it back to the table.
+    const rule = 'Rule: Enter on the table leaves the focus in the comparison, not on the page. Fix: comparisonRuntime.ts openFiles';
+    await expect(page.locator('.track-stage-controls'), rule).toBeFocused();
+    expect(await page.locator('.track-stage-controls').evaluate(element => getComputedStyle(element).outlineStyle), 'and is seen there').toBe('solid');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-action="stage-layout"]'), rule).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-entry-table]')).toBeFocused();
 });
 
 test('the entry table speaks Japanese with few words: value and group, the CSV, and the columns of the file and its own information', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');
     await openEntry(page, scanned!, { language: 'ja' });
-    await expect(page.locator('.entry-pick:not([hidden])')).toHaveText([new RegExp(`^${STR.dsValue}`), new RegExp(`^${STR.dsGroup}`)]);
+    await expect(page.locator('.entry-pick:not([hidden])')).toHaveText([new RegExp(`^${STR.dsValue}`), new RegExp(`^${STR.condSort}`), new RegExp(`^${STR.dsGroup}`)]);
     await expect(page.locator('[data-action="entry-value"] option:checked')).toHaveText(STR.dsValueNone);
-    // ☑ (on a track), the file, ch, its length, sample rate and calibration, and the spare end, plus a group column when grouped.
-    await expect(page.locator('[data-entry-head] th')).toHaveCount(7 + (await page.locator('th.entry-col-group, th[data-column^="folder"], th[data-column^="csv"]').count()) );
+    // ☑ (on a track), the row's small picture, the file, ch, its length, sample rate and calibration, and the spare end, plus a group column when grouped.
+    await expect(page.locator('[data-entry-head] th')).toHaveCount(8 + (await page.locator('th.entry-col-group, th[data-column^="folder"], th[data-column^="csv"]').count()) );
     await expect(page.locator('[data-entry-head] th.entry-col-info .entry-th-label')).toHaveText([STR.entryColDuration, STR.entryColRate, STR.entryColCalibration]);
-    await expect(page.locator('[data-entry-head] th').nth(1)).toContainText(STR.entryColFile);
+    await expect(page.locator('[data-entry-head] th').nth(1)).toHaveAttribute('aria-label', STR.thumbHead);
+    await expect(page.locator('[data-entry-head] th').nth(2)).toContainText(STR.entryColFile);
 });
 
 test('a folder of 1000 recordings draws only the rows on screen, but its head and its filter lists count every row, not the rows drawn', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const STR = getStrings('ja');
     const many = Array.from({ length: 1000 }, (_, index) => ({ ...scanned![index % 90], filePath: `/many/f${String(index).padStart(4, '0')}.wav` }));
     const ms = await openEntry(page, many, { language: 'ja' });
     test.info().annotations.push({ type: 'timing', description: `1000 recordings' first rows ${ms.toFixed(1)} ms (target 3000 ms)` });
     // A wall-clock budget, held only with AWA_PERF=1; the row count below is always held.
     if (process.env['AWA_PERF'] === '1') expect(ms).toBeLessThan(3000);
     expect(await page.locator('[data-entry-rows] tr.entry-row').count()).toBeLessThan(80);
-    await expect(page.locator('.entry-th-count')).toHaveText(STR.dsRows.replace('{n}', '1,967'));
+    await expect(page.locator('.entry-th-count')).toHaveText('1,967');
     // The ch filter's list counts every row of each channel, the rows drawn or not.
     await filterBy(page, 'ch');
     const counts = (await page.locator('[data-entry-flist] .entry-ck-n').allTextContents()).map(text => Number(text.replace(/,/g, '')));
     expect(counts.reduce((sum, n) => sum + n, 0)).toBe(1967);
 });
 
-test('the step bar (in 比較解析) shows every step of the scan Recipe; an invalid value keeps Apply off and a valid one is applied; the folder is not scanned', async ({ page }) => {
+test('the step bar (in 重ねる) shows every step of the scan Recipe; an invalid value keeps Apply off and a valid one is applied; the folder is not scanned', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
-    // The table carries no step bar: the chain is edited where the analysis is decided, the track view's 比較解析.
+    // The table carries no step bar: the chain is edited where the analysis is decided, the track view's 重ねる.
     await expect(page.locator('#entry-screen [data-step-bar]')).toHaveCount(0);
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');
@@ -421,10 +460,9 @@ test('the step bar (in 比較解析) shows every step of the scan Recipe; an inv
     await expect(bar.locator('.step-preset')).toHaveText(STR.stepPresetButton.replace('{name}', STR.presetSpectrumName));
     // The whole file is no region: no region chip.
     await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['HPF 20 Hz', `${STR.stepAverage} 1024`]);
-    // Two links and the end's ＋.
     await expect(bar.locator('.step-arrow')).toHaveCount(3);
-    // ＋ is on every link, not only while … is open.
-    await expect(bar.locator('[data-action="step-insert"]')).toHaveCount(2);
+    // One ＋, at the end: a step between two is added from the … of the one before it.
+    await expect(bar.locator('[data-action="step-insert"]')).toHaveCount(0);
     await expect(bar.locator('[data-action="step-undo"]')).toBeDisabled();
     await expect(bar.locator('.step-branch')).toHaveCount(0);
     // The first opening shows the chain's end: the average spectrum.
@@ -437,8 +475,6 @@ test('the step bar (in 比較解析) shows every step of the scan Recipe; an inv
     await page.keyboard.press('Escape');
     await expect(bar.locator('[data-step-menu]')).toHaveCount(0);
     // … unfolds every step: its wandas operation, the Frame types on the links, what is outside the Recipe.
-    await bar.locator('[data-action="step-expand"]').click();
-    await expect(bar.locator('[data-action="step-expand"]')).toHaveAttribute('aria-expanded', 'true');
     // Every step is a chip: pressed, it shows its Frame on the comparison.
     await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['HPF 20 Hz', `${STR.stepAverage} 1024`]);
     // Only ⚙ opens the settings: pressing a chip's body shows that step.
@@ -480,7 +516,7 @@ test('the step bar (in 比較解析) shows every step of the scan Recipe; an inv
     await expect(page.locator('[data-action="entry-compute"]')).toHaveCount(0);
 });
 
-test('Esc shrinks the maximized table into the side panel, which ⤢ widens again', async ({ page }) => {
+test('Esc shrinks the maximized table into the side panel, which Table on the switch widens again', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
@@ -490,7 +526,7 @@ test('Esc shrinks the maximized table into the side panel, which ⤢ widens agai
     await page.keyboard.press('1');
     await page.mouse.move(600, 500);
     await page.keyboard.press('Escape');
-    // Shrunk: the same table in the side panel, with its slot; no step bar (the chain lives in 比較解析).
+    // Shrunk: the same table in the side panel, with its slot; no step bar (the chain lives in 重ねる).
     await expect(screen).not.toHaveClass(/is-max/);
     await expect(screen).toBeVisible();
     await expect(page.locator('#entry-dock #entry-screen')).toHaveCount(1);
@@ -500,13 +536,13 @@ test('Esc shrinks the maximized table into the side panel, which ⤢ widens agai
     // Narrow, it shows the name and the sorted number; the side plots wait for the width.
     await expect(screen).toHaveAttribute('data-cols', /^[1-3]$/);
     await expect(page.locator('.entry-side')).toBeHidden();
-    // ⤢ widens it again.
-    await page.locator('.entry-size').click();
+    // The switch's Table widens it again.
+    await toggleTableSize(page);
     await expect(screen).toHaveClass(/is-max/);
     await expect(screen).toHaveAttribute('data-cols', '6');
-    await page.locator('.entry-size').click();
+    await toggleTableSize(page);
     await expect(screen).not.toHaveClass(/is-max/);
-    await page.locator('.entry-size').click();
+    await toggleTableSize(page);
     await expect(screen).toHaveClass(/is-max/);
 });
 
@@ -565,8 +601,7 @@ test('a step\'s ⚙ offers every value wandas describes: sound_level\'s weightin
     type Scan = { type: string; recipe?: { nodes: Node[] } };
     const lastScan = (): Promise<Scan> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Scan[] })
         .__uiSmokePostedMessages.filter(message => message.type === 'compare-scan' && message.recipe).at(-1)!);
-    await bar.locator('[data-action="step-expand"]').click();
-    await bar.locator('[data-action="step-insert"][data-after="node-1"]').click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('[data-step-menu-filter]').fill('sound_level');
     await bar.locator('.step-menu-item', { hasText: 'sound_level' }).click();
     // Its ⚙ has wandas' values at wandas' defaults, not "no settings".
@@ -641,16 +676,16 @@ for (const language of ['ja', 'en'] as const) {
         await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
         await expect(page.locator('th[data-column="duration"]')).toBeHidden();
         await expect(page.locator('[data-entry-rows] tr.entry-row .entry-col-info').first()).toBeHidden();
-        // The ▾ takes only its glyph and padding, whatever the font: a ▾ of a fixed width took "ch"'s room in its 3.8em
-        // column and broke it where the font's glyphs are wider (#781's first fix, seen in CI only).
+        // The ▾ takes the least a control is pressed at (28 px) or its glyph and padding, no more: a wider one takes
+        // "ch"'s room in its column and breaks it where the font's glyphs are wider (#781's first fix, seen in CI only).
         const chButton = await page.locator('th[data-column="ch"] [data-action="entry-fhead"]').evaluate(button => {
             const range = document.createRange();
             range.selectNodeContents(button);
             return { width: button.getBoundingClientRect().width, glyph: range.getBoundingClientRect().width, padding: parseFloat(getComputedStyle(button).paddingLeft) + parseFloat(getComputedStyle(button).paddingRight) };
         });
-        expect(chButton.width, 'the ▾ is as wide as its glyph and padding').toBeLessThanOrEqual(chButton.glyph + chButton.padding + 0.5);
+        expect(chButton.width, 'the ▾ is no wider than it needs').toBeLessThanOrEqual(Math.max(28, chButton.glyph + chButton.padding) + 0.5);
         expect((await headerFit(page, 'ch')).lines, 'ch docked').toBe(1);
-        await page.locator('.entry-size').click();
+        await toggleTableSize(page);
         await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
         await expect(page.locator('[data-entry-rows] tr.entry-row .entry-col-info').first()).toBeVisible();
         for (const column of ['duration', 'fs', 'calibration']) {
@@ -680,7 +715,7 @@ test('docked beside the tracks, the footer\'s help button lists the table\'s key
 test('a CSV value with a long name with no spaces still stays inside its column maximized', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { language: 'ja', docked: true });
-    await page.locator('.entry-size').click();
+    await toggleTableSize(page);
     for (const name of ['異常度スコアの移動平均値', 'anomaly_score_moving_average']) {
         const readable = scanned!.filter(file => (file.result as { ok?: boolean }).ok);
         await pickCsv(page, `${name}.csv`, [`audio_file,${name}`, ...readable.map((file, index) => `${base(file.filePath)},${(index / 10).toFixed(1)}`)].join('\n') + '\n');
@@ -690,7 +725,7 @@ test('a CSV value with a long name with no spaces still stays inside its column 
     }
 });
 
-test('「トラックのみ」 lists only the files on a track', async ({ page }) => {
+test('「☑ のみ」 lists only the files on a track', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { language: 'ja', docked: true });
     const first = rows(page).first();
@@ -719,12 +754,12 @@ test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps 
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
     await openEntry(page, scanned!);
-    // The track view under the widened table is inert: Tab never reaches its toolbar.
+    // The track view under the widened table is inert: Tab never reaches it. The row above the table is not under it.
     await expect(page.locator('#selection-results-pane')).toHaveAttribute('inert', '');
-    await expect(page.locator('#selection-toolbar')).toHaveAttribute('inert', '');
+    await expect(page.locator('#selection-toolbar')).not.toHaveAttribute('inert', /.*/);
     for (let step = 0; step < 30; step++) {
         await page.keyboard.press('Tab');
-        expect(await page.evaluate(() => !!document.activeElement?.closest('#selection-results-pane, #selection-toolbar'))).toBe(false);
+        expect(await page.evaluate(() => !!document.activeElement?.closest('#selection-results-pane'))).toBe(false);
     }
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('ArrowDown');
@@ -764,7 +799,7 @@ test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps 
     await page.keyboard.press('Escape');
     await expect(help).toBeHidden();
     // Shrunk into the side panel, the track view takes Tab again.
-    await page.locator('[data-action="entry-maximize"]').click();
+    await toggleTableSize(page);
     await expect(page.locator('#selection-results-pane')).not.toHaveAttribute('inert', '');
 });
 
@@ -789,16 +824,16 @@ test('docked, the selected row looks like the others: its name stays readable an
     // Under the mouse its tools are there, as on any row.
     await row.locator('.entry-nm').hover();
     await expect(row.locator('[data-action="entry-row-play"]')).toBeVisible();
-    await expect(row.locator('[data-action="entry-row-exclude"]')).toBeVisible();
     // The keyboard alone still reaches them: Tab from the row's ☐ / ☑ walks its tools, which show while they have the focus.
     await page.mouse.move(0, 0);
     await row.locator('[data-action="entry-row-track"]').focus();
-    const exclude = row.locator('[data-action="entry-row-exclude"]');
-    for (let step = 0; step < 6 && !(await exclude.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press('Tab');
-    await expect(exclude).toBeFocused();
-    expect((await exclude.boundingBox())!.width).toBeGreaterThan(20);
+    const menu = row.locator('[data-action="entry-row-slotmenu"]');
+    for (let step = 0; step < 6 && !(await menu.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press('Tab');
+    await expect(menu).toBeFocused();
+    expect((await menu.boundingBox())!.width).toBeGreaterThan(20);
     const excludedKey = await row.getAttribute('data-key');
     await page.keyboard.press('Enter');
+    await page.locator('[data-entry-slotmenu] [data-action="entry-row-exclude"]').press('Enter');
     await expect(page.locator(`[data-entry-rows] tr.entry-row[data-key="${excludedKey}"]`)).toHaveCount(0);
 });
 
@@ -863,7 +898,7 @@ test('the side panel\'s edge from the keyboard: End past 60 % of the window maxi
     await page.keyboard.press('End');
     await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
     // The panel keeps the width it had.
-    await page.locator('[data-action="entry-maximize"]').click();
+    await toggleTableSize(page);
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     expect(Math.round((await sidebar.boundingBox())!.width)).toBe(Math.round(widened));
 });
@@ -902,7 +937,7 @@ test('the recipe button starts the chain from a preset: its last step is asked f
     await expect(menu).toHaveCount(0);
     await expect(button).toHaveText(STR.stepPresetButton.replace('{name}', STR.presetLoudnessName));
     await expect(page.locator('#hint-footer')).toHaveText(STR.stepPresetApplied.replace('{name}', STR.presetLoudnessName));
-    await expect(bar.locator('.step-chip.is-current')).toContainText('loudness');
+    await expect(bar.locator('.step-chip.is-current')).toContainText(STR.stepLoudness);
     // The comparison asks for the new chain's last step: the loudness over time.
     type Scan = { type: string; requestId: string; stage?: string; recipe?: { output: string; nodes: Array<{ id: string; operation: string }> } };
     await expect.poll(async () => (await posted(page)).slice(before).some(message => {
@@ -921,10 +956,7 @@ test('typing in ＋\'s filter with an IME redraws only the list: the composition
     await openEntry(page, scanned!, { recipe });
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');
-    await bar.locator('[data-action="step-expand"]').click();
-    const link = bar.locator('[data-action="step-insert"][data-after="node-1"]');
-    await link.hover();
-    await link.click();
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     const filter = bar.locator('[data-step-menu-filter]');
     await expect(filter).toBeFocused();
     await filter.evaluate(element => { (window as unknown as { __filter: Element }).__filter = element; });
@@ -957,8 +989,16 @@ test('widened, the name takes the free width and keeps its end in sight; in a na
     const first = rows(page).first();
     const nameCell = first.locator('td.entry-name');
     const tableWidth = (await page.locator('[data-entry-table]').boundingBox())!.width;
-    // The name column has most of the table, not a fixed 21em with empty space beside the value.
-    expect((await nameCell.boundingBox())!.width).toBeGreaterThan(tableWidth * 0.5);
+    // The name column has all the width the other columns leave (the rows' pictures, the channel, the file's
+    // information), not a fixed 21em with empty space beside the value: it is the widest column by far.
+    const others = await first.locator('td:not(.entry-name)').evaluateAll(cells => cells.reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0));
+    const nameWidth = (await nameCell.boundingBox())!.width;
+    expect(nameWidth, 'Rule: the name has the free width. Fix: comparisonDocument.ts col.entry-col-name-w { width: auto } and col.entry-col-fill-w { width: 0 }').toBeGreaterThanOrEqual(tableWidth - others - 1);
+    expect(nameWidth).toBeGreaterThan(tableWidth * 0.4);
+    // Without the rows' pictures it has most of the table.
+    await page.locator('[data-action="entry-pictures"]').uncheck();
+    await expect.poll(async () => (await nameCell.boundingBox())!.width).toBeGreaterThan(tableWidth * 0.5);
+    await page.locator('[data-action="entry-pictures"]').check();
     // Its tooltip is the full path, and a screen reader hears the name whole.
     const filePath = (await first.getAttribute('data-file-path'))!;
     await expect(first.locator('td.entry-name')).toHaveAccessibleName(new RegExp(`^${base(filePath).replace('.', '\\.')}`));
@@ -999,13 +1039,25 @@ test('Open Compare looks unavailable while slots 1–3 are empty and says why; a
     await page.keyboard.press('1');
     await expect(open).toHaveAttribute('aria-disabled', 'false');
     await expect(open).not.toHaveCSS('cursor', 'not-allowed');
+    // Pressed too soon, then given its role by the key, the pointer resting: the reason no longer holds.
+    await rows(page).first().click();
+    await page.keyboard.press('1');
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#hint-footer')).toHaveText(why);
+    await page.keyboard.press('1');
+    await expect(open).toHaveAttribute('aria-disabled', 'false');
+    await expect(page.locator('#hint-footer'), 'Rule: the footer says no reason that no longer holds. Fix: markOpenable in src/webview/runtime/entryRuntime.ts.').not.toHaveText(why);
 });
 
 test('Calibrate all hands the host the recordings listed now: excluded ones left out, each file once (#900)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!);
+    // Calibrate all waits in the row's "…" menu.
     const button = page.locator('.entry-bar [data-action="entry-calibrate-all"]');
+    await page.locator(`${MORE_MENU} > summary`).click();
     await expect(button).toBeVisible();
+    await page.locator(`${MORE_MENU} > summary`).click();
     const listed = async (): Promise<string[]> => [...new Set(await rows(page).evaluateAll(items => items.map(row => row.getAttribute('data-file-path') ?? '')))];
     // A file's rows are its channels: excluding every row of the first file takes it off the list.
     const excludedPath = (await rows(page).first().getAttribute('data-file-path'))!;
@@ -1015,7 +1067,7 @@ test('Calibrate all hands the host the recordings listed now: excluded ones left
         await ofFile.first().locator('[data-action="entry-row-exclude"]').click();
     }
     await expect.poll(async () => (await listed()).includes(excludedPath)).toBe(false);
-    await button.click();
+    await pressInMenu(button);
     const asked = (await posted(page)).filter(message => message.type === 'entry-calibrate-all');
     expect(asked.length, 'Fix: entryRuntime.ts entry-calibrate-all posts one message').toBe(1);
     // The table draws only the rows near the screen: those drawn are among the files handed over, the excluded one is not.

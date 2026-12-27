@@ -117,7 +117,8 @@ export function attachFocusHint(root: HTMLElement, selector: string, footer: Hin
     });
 }
 
-export type TaskStatusState = 'busy' | 'done' | 'failed';
+/** `none`: the task ended with nothing to say (a save the user called off): the line goes at once. */
+export type TaskStatusState = 'busy' | 'done' | 'failed' | 'none';
 
 /**
  * A long task's state at the footer's right end ("Exporting PNG…", then done or failed), which hover hints do not
@@ -133,7 +134,8 @@ export function createTaskStatus(doc: Document, win: Pick<Window, 'setTimeout' |
         timer = undefined;
         el.textContent = text;
         el.dataset.state = state;
-        el.hidden = false;
+        el.hidden = state === 'none';
+        if (state === 'none') return;
         if (state !== 'busy' && announce) announce(text);
         if (state !== 'busy') timer = win.setTimeout(function () { el.hidden = true; timer = undefined; }, state === 'failed' ? 8000 : 4000);
     };

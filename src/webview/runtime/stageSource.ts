@@ -12,7 +12,7 @@ import { HostRequests } from './hostRequests';
 
 export interface StageSpec {
     key: string;
-    message: Pick<CompareScanMessage, 'region' | 'recipe' | 'stage' | 'reference'>;
+    message: Pick<CompareScanMessage, 'region' | 'recipe' | 'stage' | 'reference' | 'offsetSeconds'>;
 }
 
 export interface StageSource {
@@ -22,7 +22,10 @@ export interface StageSource {
     view(spec: StageSpec, filePath: string): StageView | null | undefined;
     /** A file's whole scan result for `spec` (its metrics, for a spec without a step). */
     result(spec: StageSpec, filePath: string): ScanResult | undefined;
-    /** Why a file's scan for `spec` failed, while that failure stands (it is asked again after FAILED_RETRY_MS). */
+    /**
+     * Why a file's scan for `spec` failed, while that failure stands (it is asked again after FAILED_RETRY_MS): the
+     * host's `misfit`, which the screen has words for, else its reason.
+     */
     failure(spec: StageSpec, filePath: string): string | undefined;
     /** Drops a file's picture for `spec`, so it is asked for again (its kept values are gone from the backend). */
     forget(spec: StageSpec, filePath: string): void;
@@ -171,7 +174,7 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
                 // store's pause and is then asked again. Asking again is a scan, which holds the figure's reads in
                 // the browser build, so a lasting failure asked every pause made the figure blink.
                 if (publication.result.ok || publication.result.failedStep) answers.ready(answer, publication.result, { identity: stageIdentity(spec, publication.filePath, publication.result, basis) });
-                else answers.fail(answer, publication.result.reason, publication.result.lasting === true);
+                else answers.fail(answer, publication.result.misfit ?? publication.result.reason, publication.result.lasting === true);
             }
             if (publication.type === 'compare-scan-done') requests.settle(publication.requestId);
             changed();

@@ -15,8 +15,9 @@ test('the spectrum toggle folds the docked spectrum to its header and gives the 
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect((await tracks.boundingBox())!.height).toBeGreaterThan(openTracksHeight + 100);
     const section = (await page.locator('#spectrum-section').boundingBox())!;
-    const footer = (await page.locator('#app-footer').boundingBox())!;
-    expect(Math.round(section.y + section.height)).toBe(Math.round(footer.y));
+    // (The bar of controls, on the footer, is what stands under the spectrum.)
+    const below = (await page.locator('#bottom-controls').boundingBox())!;
+    expect(Math.round(section.y + section.height)).toBe(Math.round(below.y));
 
     // A collapsed panel has no height to drag.
     const handle = (await page.locator('[data-action="spectrum-height-drag"]').boundingBox())!;
@@ -68,18 +69,14 @@ test('the selection toggle hides the file list so the results pane takes the ful
     await expect(sidebar).toBeHidden();
     await expect(page.locator('#tree-resizer')).toBeHidden();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    const rail = page.locator('#selection-sidebar-rail');
-    await expect(rail).toBeVisible();
-    await expect(page.locator('#selection-rail-count')).toHaveText('0/2');
-    const railWidth = (await rail.boundingBox())!.width;
-    await expect.poll(async () => Math.round((await results.boundingBox())!.width)).toBe(Math.round(1200 - railWidth));
-    expect(openWidth).toBeLessThan(1200 - railWidth);
-
-    // Clicking anywhere on the rail brings the list back.
-    const railBox = (await rail.boundingBox())!;
-    await page.mouse.click(railBox.x + railBox.width / 2, railBox.y + railBox.height / 2);
+    // Folded, its button is first in the toolbar with how many recordings it holds, and the figures have the whole width.
+    const button = page.locator('#selection-list-button');
+    await expect(button).toHaveText('Recordings: 2');
+    await expect.poll(async () => Math.round((await results.boundingBox())!.width)).toBe(1200);
+    expect(openWidth).toBeLessThan(1200);
+    await button.click();
     await expect(sidebar).toBeVisible();
-    await expect(rail).toBeHidden();
+    await expect(button).toBeHidden();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(async () => Math.round((await results.boundingBox())!.width)).toBe(Math.round(openWidth));
 
@@ -87,7 +84,7 @@ test('the selection toggle hides the file list so the results pane takes the ful
     await expect(sidebar).toBeHidden();
 });
 
-test('the stacked, empty file list still holds its collapse button', async ({ page }) => {
+test('the empty file list of a narrow page still holds its collapse button', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
     await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => document.getElementById('directory-selection-layout')!.classList.add('is-empty'));
@@ -113,13 +110,14 @@ test('maximizing the spectrum gives its plot the tracks\' room and Esc restores 
     expect(tracksBox.height).toBeLessThanOrEqual(900 * 0.3 + 1);
     await expect(page.locator('[data-action="spectrum-height-drag"]')).toBeHidden();
     const section = (await page.locator('#spectrum-section').boundingBox())!;
-    const footer = (await page.locator('#app-footer').boundingBox())!;
-    expect(Math.round(section.y + section.height)).toBe(Math.round(footer.y));
+    // (The bar of controls, on the footer, is what stands under the spectrum.)
+    const below = (await page.locator('#bottom-controls').boundingBox())!;
+    expect(Math.round(section.y + section.height)).toBe(Math.round(below.y));
 
     // The plot follows the window while maximized.
     await page.setViewportSize({ width: 1200, height: 700 });
     await expect.poll(async () => Math.round((await page.locator('#spectrum-section').boundingBox())!.y + (await page.locator('#spectrum-section').boundingBox())!.height))
-        .toBe(Math.round((await page.locator('#app-footer').boundingBox())!.y));
+        .toBe(Math.round((await page.locator('#bottom-controls').boundingBox())!.y));
 
     // Esc in a text field belongs to that field.
     await page.evaluate(() => {
@@ -170,6 +168,7 @@ test('dragging the spectrum edge can go past the old 320 px cap but keeps a stri
     await page.setViewportSize({ width: 1200, height: 600 });
     await expect.poll(async () => (await page.locator('#tracks-wrapper').boundingBox())!.height).toBeGreaterThanOrEqual(119);
     const section = (await page.locator('#spectrum-section').boundingBox())!;
-    const footer = (await page.locator('#app-footer').boundingBox())!;
-    expect(Math.round(section.y + section.height)).toBe(Math.round(footer.y));
+    // (The bar of controls, on the footer, is what stands under the spectrum.)
+    const below = (await page.locator('#bottom-controls').boundingBox())!;
+    expect(Math.round(section.y + section.height)).toBe(Math.round(below.y));
 });

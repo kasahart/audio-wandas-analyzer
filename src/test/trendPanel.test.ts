@@ -8,7 +8,7 @@ import { createTrendPanel, estimateText, farCells, planText, trendNotes, usualTe
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
-import { movedView, panned, trendDiffSpec, trendImages, trendLanes, trendSpec, TREND_DIFF_LINE, type TrendImage } from '../webview/screens/trendFigure';
+import { movedView, panned, trendDiffSpec, trendHeight, trendImages, trendLaneIn, trendLanes, trendSpec, TREND_DIFF_LINE, type TrendImage } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
 const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
@@ -28,11 +28,18 @@ test('before an update the view says how many recordings it would read, and for 
 test('what the trend leaves out is said with its count, and how the first names\' times were read', () => {
     const trend: SummaryTrendResult = {
         lines: [line('A', false, 'k1'), line('A', true)], images: [], rows: 9, failed: 1, untimed: 2, silent: 1, sourceChanged: 0, invalid: 0, bandsDiffer: 0,
-        examples: [{ path: 'a_20260301.wav', time: '2026-03-01 00:00:00' }],
+        examples: [{ path: 'a_20260301.wav', time: '2026-03-01 00:00:00' }, { path: 'a_20260302.wav', time: '2026-03-02 00:00:00' }],
     };
-    assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 with a silent channel · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00');
+    assert.equal(trendNotes(STR, trend, 3), '2 with no time in the name · 1 with a silent channel · 1 failed · 1 lines of one recording not drawn · 3 files not found\nTime read from the name: a_20260301.wav → 2026-03-01 00:00:00 · a_20260302.wav → 2026-03-02 00:00:00', 'two lines at most: the figure under them keeps its room');
     assert.equal(trendNotes(STR, { ...trend, lines: [], failed: 0, untimed: 0, silent: 0, examples: [] }, 0), '', 'nothing left out: nothing said');
     assert.equal(trendNotes(STR, { ...trend, lines: [], failed: 0, untimed: 0, silent: 0, bandsDiffer: 4, examples: [] }, 0), '4 whose 1/3-octave bands differ: band picture not drawn', 'a band picture left out is said');
+});
+
+test('the trend\'s lanes are as high as lets all of them and their dates stand in the room, between 90 and 150 px', () => {
+    assert.equal(trendLaneIn(4, 0), 150, 'no room known (not laid out)');
+    assert.equal(trendLaneIn(4, 2000), 150);
+    assert.equal(trendLaneIn(4, 200), 90, 'less room than the least lanes need: the panel scrolls');
+    for (const room of [500, 555, 640]) assert.ok(trendHeight(4, trendLaneIn(4, room)) <= room && trendHeight(4, trendLaneIn(4, room) + 1) > room, `Fix: trendFigure.ts trendLaneIn (room ${room})`);
 });
 
 test('a lane is one weighting of one level identity: calibrated and uncalibrated recordings never share an axis, and a line of one recording has no lane', () => {
@@ -73,6 +80,8 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
         window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
     });
     const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
+    /** Opens the trend, or closes it when open: what going to its stop on the switch and away from it does (comparisonRuntime.ts arrangeTo). */
+    const toggle = (): void => { trend.setOpen(!trend.isOpen()); };
     /** Answers every step asked and not answered yet, by its op; the microtasks that follow are run. */
     let answered = 0;
     const answer = async (values: Partial<{ plan: object; trend: object; status: object; start: object; stop: object }>): Promise<string[]> => {
@@ -84,14 +93,14 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
     };
     const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
     const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
-    return { trend, screen, asked, timers, click, answer, update, stop, state: () => trend.inspect().state };
+    return { trend, screen, asked, timers, click, toggle, answer, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, failure: '' };
 
 test('another folder listed while the view is open is counted and read again, and the last folder\'s state is taken off at once (#920)', async () => {
     const p = panel();
-    p.click('entry-trend');
+    p.toggle();
     assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend', 'status']);
     assert.equal(p.state(), 'Summary is up to date (6 recordings)');
     assert.equal(p.update.disabled, true);
@@ -106,7 +115,7 @@ test('another folder listed while the view is open is counted and read again, an
     p.trend.refresh();
     assert.deepEqual(await p.answer({ plan: { ...plan, new: 4 }, trend: NO_TREND }), ['plan', 'trend']);
     assert.equal(p.state(), '4 recordings to read (4 new, 0 changed)');
-    p.click('entry-trend');
+    p.toggle();
     p.trend.refresh(true);
     assert.deepEqual(await p.answer({}), []);
     p.trend.dispose();
@@ -114,7 +123,7 @@ test('another folder listed while the view is open is counted and read again, an
 
 test('a running update is followed by one chain of status asks, also after the view is closed and opened again', async () => {
     const p = panel();
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
     p.click('trend-update');
     // Until the host says which update runs a Stop would name none (or the one before): it is not offered, and asks nothing.
@@ -127,8 +136,8 @@ test('a running update is followed by one chain of status asks, also after the v
     assert.equal(p.timers.length, 1);
     // The timer fires; while its status is on its way the view is closed and opened again.
     p.timers.shift()!();
-    p.click('entry-trend');
-    p.click('entry-trend');
+    p.toggle();
+    p.toggle();
     assert.deepEqual(await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 3 } } }), ['status', 'plan', 'trend', 'status']);
     assert.equal(p.state(), 'Reading 3 / 6');
     assert.equal(p.timers.length, 1, `${FIX}: the chain before the view was closed ends (following); only the new one asks again`);
@@ -145,12 +154,12 @@ test('a running update is followed by one chain of status asks, also after the v
 
 test('an update that ended while the view was closed gives the Update button back when the view is opened again', async () => {
     const p = panel();
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
     p.click('trend-update');
     await p.answer({ start: RUNNING });
-    p.click('entry-trend');
-    p.click('entry-trend');
+    p.toggle();
+    p.toggle();
     assert.equal(p.trend.inspect().updating, true, 'until the host says how the update is');
     await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 6, running: false } } });
     assert.equal(p.trend.inspect().updating, false, `${FIX}: setOpen passes an ended update to follow()`);
@@ -162,7 +171,7 @@ test('an update that ended while the view was closed gives the Update button bac
 
 test('many changes told at once (a bulk calibration tells one per recording) are read once more, not once each', async () => {
     const p = panel();
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan, trend: NO_TREND });
     for (let n = 0; n < 100; n++) p.trend.refresh();
     assert.deepEqual(await p.answer({ plan, trend: NO_TREND }), ['plan', 'trend'], `${FIX}: reread() holds one reading at a time`);
@@ -175,7 +184,7 @@ test('many changes told at once (a bulk calibration tells one per recording) are
 test('two channels drawn are named in a legend, each in its own colour; one channel alone has no legend', async () => {
     const p = panel();
     const legend = (): Array<[string, string]> => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => [item.textContent ?? '', item.style.color]);
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 4, lines: [line('A', false, 'a1'), line('A', false, 'a2', 1), line('Z', false, 'z1'), line('Z', false, 'z2', 1)] } });
     assert.deepEqual(legend().map(([text]) => text), ['ch1', 'ch2'], `${FIX}: showLegend`);
     const [first, second] = legend().map(([, colour]) => colour);
@@ -199,7 +208,7 @@ test('channels past the own colours are told apart by their line: the same colou
     assert.deepEqual(trendChannelStyle(TREND_CHANNELS_APART), trendChannelStyle(0), 'past those the first is repeated');
     // The legend's mark is the line as drawn.
     const p = panel();
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 18, lines: Array.from({ length: 6 }, (_, channel) => line('A', false, `a${channel}`, channel)) } });
     const items = [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')];
     assert.deepEqual(items.map(item => item.textContent), ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6']);
@@ -212,7 +221,7 @@ test('channels past the own colours are told apart by their line: the same colou
 
 test('a theme switched while the trend is shown gives the legend and the lines the new theme\'s own colours, with nothing read again', async () => {
     const p = panel();
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1'), line('A', false, 'a2', 3)] } });
     const legend = (): string[] => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => item.style.color);
     const dark = legend();
@@ -233,7 +242,7 @@ test('a theme switched while the trend is shown gives the legend and the lines t
 test('the trend is of the files the folder table is narrowed to: it says to how many, and reads again when they change, counting no update', async () => {
     let files: Array<{ file: string; channels?: number[] }> | null = [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0] }];
     const p = panel(() => files);
-    p.click('entry-trend');
+    p.toggle();
     const first = p.asked.find(message => message.op === 'trend');
     assert.deepEqual(first?.only, [{ file: '/d/a.wav' }, { file: '/d/b.wav', channels: [0] }], `${FIX}: ask`);
     assert.ok(p.asked.filter(message => message.op !== 'trend').every(message => message.only === undefined), 'only a trend is narrowed');
@@ -264,7 +273,7 @@ test('the trend is of the files the folder table is narrowed to: it says to how 
 test('another folder opened during a reading, then its table\'s narrowing changed, still writes the new folder\'s count', async () => {
     let files: Array<{ file: string }> | null = [{ file: '/d/a.wav' }];
     const p = panel(() => files);
-    p.click('entry-trend');
+    p.toggle();
     // The first reading is under way: another folder is listed, and the old folder's filters go with it.
     p.trend.refresh(true);
     files = null;
@@ -275,7 +284,7 @@ test('another folder opened during a reading, then its table\'s narrowing change
     p.trend.dispose();
     // The other way round: the narrowing changed first, then another folder is listed.
     const q = panel(() => files);
-    q.click('entry-trend');
+    q.toggle();
     q.trend.narrowedChanged();
     q.trend.refresh(true);
     await q.answer({ plan, trend: NO_TREND });
@@ -283,7 +292,7 @@ test('another folder opened during a reading, then its table\'s narrowing change
     assert.equal(q.state(), '3 recordings to read (3 new, 0 changed)', `${FIX}: reread — nor from one asked for after it`);
     // And without another folder: a refresh after a narrowing's reading was queued writes its count too.
     const r = panel(() => files);
-    r.click('entry-trend');
+    r.toggle();
     r.trend.narrowedChanged();
     r.trend.refresh();
     await r.answer({ plan, trend: NO_TREND });
@@ -313,7 +322,7 @@ test('the band pictures switch to each recording\'s difference from the usual: t
 
     const p = panel();
     const bands = p.screen.querySelector<HTMLElement>('[data-trend-bands]')!;
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [image] } });
     assert.equal(bands.hidden, false, `${FIX}: the switch is shown where a difference is kept`);
     assert.deepEqual([p.trend.inspect().bands, p.trend.inspect().usual, p.trend.inspect().far], ['level', '', []], 'levels first, nothing listed');
@@ -345,7 +354,7 @@ test('pressing a recording of the list marks its column on the trend and draws i
 
     const p = panel();
     const rows = (): HTMLElement[] => [...p.screen.querySelectorAll<HTMLElement>('tr[data-trend-far-row]')];
-    p.click('entry-trend');
+    p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [image] } });
     p.click('trend-bands-spread');
     assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked, p.trend.inspect().diffTitle], ['', null, ''], 'nothing picked at first');
