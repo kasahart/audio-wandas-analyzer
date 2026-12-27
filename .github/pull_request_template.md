@@ -4,6 +4,9 @@
 
 -
 
+<!-- The issue this belongs to; CI fails without it. "Part of #…" when more is to come. -->
+Closes #
+
 ## GUI reachability
 
 - [ ] GUI entry point is present for every changed user-facing feature
