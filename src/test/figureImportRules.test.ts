@@ -22,10 +22,10 @@ async function messages(file: string, code: string): Promise<string[]> {
 }
 
 const OLD_IMPORTS = [
-    "import { createStageSource } from '../runtime/stageSource';",
+    "import { createStageSource } from '../runtime/compare/stageSource';",
     "import { attachPlotInteraction } from '../runtime/common/plotInteraction';",
     "import { countedSet } from '../runtime/common/figureModel';",
-    "import { stageSpec } from '../runtime/trackStageMode';",
+    "import { stageSpec } from '../runtime/compare/trackStageMode';",
 ];
 
 test('figure/ and answers/ cannot import runtime/ (the screens\' own code)', async () => {
