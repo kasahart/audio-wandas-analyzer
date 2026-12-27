@@ -250,6 +250,14 @@ test('each step takes the Frame the step before gives; one that cannot is left o
     assert.equal(addableOperations('SpectralFrame', undefined, undefined, 48000).find(item => item.name === 'noct_synthesis')!.off, undefined);
     const slow = addableOperations('SpectralFrame', undefined, undefined, 16000).find(item => item.name === 'noct_synthesis')!;
     assert.deepEqual([slow.off, slow.why], ['rate', '48000']);
+    // Recordings of two rates: all have to be at 48 kHz, whichever is the lowest.
+    const mixed = addableOperations('SpectralFrame', undefined, undefined, 48000, undefined, 96000).find(item => item.name === 'noct_synthesis')!;
+    const RULE = 'Rule: a step that cannot run on every recording is not offered (docs/display-rules.md R8). Fix: wrongRate in src/shared/recipe/recipeSteps.ts';
+    assert.deepEqual([mixed.off, mixed.why], ['rate', '48000'], RULE);
+    const { recipe: synthesis, id: synthesisStep } = withStep(entry, recipeSteps(entry, 48000).find(step => step.output === 'SpectralFrame')!.id, catalogOperation('wandas.spectral.noct_synthesis')!);
+    const judged = (limits: { sampleRate: number; fastestRate?: number }) => recipeSteps(synthesis, limits).find(step => step.id === synthesisStep)!.reason;
+    assert.equal(judged({ sampleRate: 48000, fastestRate: 48000 }), undefined);
+    assert.deepEqual(judged({ sampleRate: 48000, fastestRate: 96000 }), { kind: 'rate', limit: 48000, text: '96000' }, RULE);
     assert.equal(addableOperations('SpectrogramFrame').find(item => item.operation.id === 'wandas.spectrogram.cepstrum')!.off, undefined);
 });
 

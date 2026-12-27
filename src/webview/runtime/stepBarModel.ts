@@ -19,6 +19,8 @@ export const SPECTRAL_ENDS = ['SpectralFrame', 'NOctFrame'];
 export interface StepBarState {
     recipe: RecipeDocument | null;
     sampleRate?: number;
+    /** The highest of the recordings' rates (StepLimits.fastestRate). */
+    fastestRate?: number;
     /** Samples in the folder's shortest file, which bounds the FFT length. */
     shortestSamples?: number;
     /** Channels of the files, which bound a channel index. */
@@ -68,8 +70,8 @@ export function startValues(operation: string, state: { peak?: RegionPeak }, len
 }
 
 /** The limits a Recipe's steps are checked against: the folder's, and the steps that failed on a file. */
-export function stepLimits(state: Pick<StepBarState, 'sampleRate' | 'shortestSamples' | 'failed' | 'channels'>): StepLimits {
-    return { sampleRate: state.sampleRate, shortestSamples: state.shortestSamples, ...(state.channels ? { channels: state.channels } : {}), ...(state.failed ? { failed: state.failed } : {}) };
+export function stepLimits(state: Pick<StepBarState, 'sampleRate' | 'fastestRate' | 'shortestSamples' | 'failed' | 'channels'>): StepLimits {
+    return { sampleRate: state.sampleRate, ...(state.fastestRate !== undefined ? { fastestRate: state.fastestRate } : {}), shortestSamples: state.shortestSamples, ...(state.channels ? { channels: state.channels } : {}), ...(state.failed ? { failed: state.failed } : {}) };
 }
 
 /** The Recipe the scans run: the bar's Recipe without the steps that cannot run. */
@@ -150,7 +152,7 @@ export function currentStepId(recipe: RecipeDocument, state: StepBarState, mode:
  * A place in the chain before ＋'s: after which step (null: the input), the Frame there, its channels and sampling
  * rate (as far as known), and the chip that follows.
  */
-export interface EarlierPlace { after: string | null; frame: string; channels?: number; sampleRate?: number; series?: string; next?: RecipeStep }
+export interface EarlierPlace { after: string | null; frame: string; channels?: number; sampleRate?: number; fastestRate?: number; series?: string; next?: RecipeStep }
 
 /** The places before ＋'s, nearest first. */
 export function earlierPlaces(recipe: RecipeDocument, state: StepBarState, after: string | null): EarlierPlace[] {
@@ -162,7 +164,7 @@ export function earlierPlaces(recipe: RecipeDocument, state: StepBarState, after
         const before = index >= 0 ? steps[index] : undefined;
         places.push({
             after: before ? before.id : null, frame: before ? frameAfter(before) : INPUT_FRAME,
-            channels: before ? before.channels : limits.channels, sampleRate: before ? before.sampleRate : limits.sampleRate,
+            channels: before ? before.channels : limits.channels, sampleRate: before ? before.sampleRate : limits.sampleRate, fastestRate: before ? before.fastestRate : limits.fastestRate,
             ...(before && frameAfter(before) === before.output && before.series ? { series: before.series } : {}),
             next: steps.slice(index + 1).find(step => shownStep(step, state)),
         });

@@ -1096,6 +1096,17 @@ test('a filter is held to half the lowest rate of the recordings compared, which
     await expect(bar.locator('.step-field.is-invalid')).toHaveCount(0);
 });
 
+test('a step that runs at 48 kHz only is not offered while one of the recordings compared is at another rate, whichever is first', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openComparison(page, 'en', scanned, true, [96000, 48000]);
+    const bar = page.locator('.track-stage-bar');
+    await bar.locator('[data-after="node-2"]').first().click();
+    const synthesis = bar.locator('[data-op="wandas.spectral.noct_synthesis"]');
+    const rule = 'Rule: a step that cannot run on every recording is not offered (docs/display-rules.md R8). Fix: comparedFastest in src/webview/runtime/comparisonRuntime.ts';
+    await expect(synthesis, rule).toHaveClass(/is-off/);
+    await expect(synthesis.locator('.step-menu-hint'), rule).toContainText('these are 96 kHz');
+});
+
 test('with a one-channel recording, coherence is measured against the base slot: the compared recording over the base one, and ⚙ switches the reference', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
