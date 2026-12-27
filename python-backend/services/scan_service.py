@@ -303,7 +303,8 @@ def scan_plans(
 ) -> ScanPlans:
     """The Recipe's steps up to its time slice, with the slice set to the region, and each step after it as a plan
     of its own over the frame the step before gave. A Recipe without a slice must end in a time signal and gets a
-    slice after its output. ``offset``: the Frame's own place on the tracks' timeline, which the region is then of."""
+    slice after its output. ``offset``: where the sound the slice cuts starts on the tracks' timeline, which the region
+    is then of (`_slice_begins`)."""
     full = RecipePlan.from_dict(dict(recipe)).to_dict()
     if len([item for item in full["inputs"] if item["kind"] == "frame"]) != 1 or len(full["inputs"]) != 1:
         raise InputError("A scan Recipe needs exactly one frame input")
@@ -429,6 +430,11 @@ def _welch_until(recipe: Mapping[str, object], stage: str) -> bool:
     return any(node["operation"] == WELCH_OPERATION for node in until)
 
 
+def _slice_begins(recipe: Mapping[str, object], picked: wd.ChannelFrame, placed: bool) -> float | None:
+    """`scan_plans`' ``offset``: where the sound the time slice cuts starts, later than the recording after a trim."""
+    return span_of(_at_slice(recipe, picked))[0] if placed else None
+
+
 def _at_slice(recipe: Mapping[str, object], picked: wd.ChannelFrame) -> wd.ChannelFrame:
     """The sound the time slice cuts, lazy (no value is computed): a step before it may have trimmed the recording, or
     given it another rate (a resampling, a trend). ``picked`` itself without such steps, and where one of them fails on
@@ -515,7 +521,8 @@ def scan_cached(
         start = at_base_sample(start, span_of(base_cut)[0], float(base_cut.sampling_rate))
     else:
         start, end = common_span(spans, *region_ends(region))
-    plans = scan_plans(recipe, start, end, sampling_rate, offset)
+    begins = _slice_begins(recipe, picked, offset is not None)
+    plans = scan_plans(recipe, start, end, sampling_rate, begins)
     # The input and the steps before the slice are of the whole file: where the region is says nothing of them.
     whole_file = stage == INPUT_STAGE or stage in plans["upstream"]
     if offset is None and region is not None and not whole_file and float(region["end"]) > duration + 1 / sampling_rate:
@@ -532,7 +539,7 @@ def scan_cached(
         spacing = _step_spacing(plans, picked, stage)
         if spacing is not None:
             start = column_start(start, grid, spacing, sampling_rate)
-            plans = scan_plans(recipe, start, end, sampling_rate, offset)
+            plans = scan_plans(recipe, start, end, sampling_rate, begins)
     if not whole_file:
         # The shortest region is one FFT of the average spectrum at or before the step; without one, one sample. A
         # step after the one asked for says nothing of it: the step's result is the same with and without them.
@@ -871,8 +878,8 @@ def _reference_region(
         raise InputError(
             f"The base recording ({duration:.2f} s) does not reach this region, which starts at {start:.2f} s"
         )
-    offset = span_of(calibrated)[0] if placed else None
-    plans = scan_plans(reference[1]["recipe"], start, end, sampling_rate, offset)
+    begins = _slice_begins(reference[1]["recipe"], calibrated, placed)
+    plans = scan_plans(reference[1]["recipe"], start, end, sampling_rate, begins)
     region = computed_once(plans["region"].apply({plans["region"].inputs[0].name: calibrated}))
     return region, dict(plans["steps"])
 

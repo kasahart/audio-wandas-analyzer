@@ -123,6 +123,10 @@ export function holdStageSpec(recipe: StageRecipe | null, id: string | null, ste
 /** The Frames with no time axis: a value of the whole recording, wherever on the timeline it stands. */
 const TIMELESS_FRAMES: readonly string[] = ['SpectralFrame', 'NOctFrame', 'CepstralFrame', 'CoherenceFrame', 'TransferFunctionFrame', 'CrossSpectralFrame', 'CrossCorrelationFrame'];
 
+/** Whether two recordings are paired over what both have on the tracks' timeline (placedSpec asks so): not each over the region's own part. */
+export const pairPlaced = (offsets: ReadonlyMap<string, number> | undefined, region: boolean, own: string, other: string): boolean =>
+    !!offsets?.size && (region || !!offsets.get(own) || !!offsets.get(other));
+
 /**
  * A recording's scan at its place on the tracks' timeline. `offsets`: the time offsets set on the tracks, by file (none
  * of 0). A scan no offset bears on is asked as it is: no track has one; or this file (and the one it is paired with) has
@@ -134,7 +138,7 @@ export function placedSpec(spec: StageSpec, offsets: ReadonlyMap<string, number>
     const { region, reference } = spec.message;
     const own = offsets.get(filePath) ?? 0, theirs = reference ? offsets.get(reference.filePath) ?? 0 : 0;
     const timeless = !reference && frame !== undefined && TIMELESS_FRAMES.includes(frame);
-    if (!region && !theirs && (!own || timeless)) return spec;
+    if (reference ? !pairPlaced(offsets, !!region, filePath, reference.filePath) : !region && (!own || timeless)) return spec;
     return {
         key: `${spec.key}|at|${own}${reference ? `|${theirs}` : ''}`,
         message: { ...spec.message, offsetSeconds: own, ...(reference ? { reference: { ...reference, offsetSeconds: theirs } } : {}) },

@@ -290,6 +290,8 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
             const label = role ? `${slot} ${own}: ${role.name}` : `${slot} ${own}`;
             if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
         });
+        // (The row goes away under the keyboard's focus: it stays in the bar.)
+        if (state.chain === null && chainRow.contains(document.activeElement)) summary.focus();
         chainRow.hidden = state.chain === null;
         if (state.chain !== null && chainBox.checked !== state.chain) chainBox.checked = state.chain;
         stopBack.disabled = !state.held;

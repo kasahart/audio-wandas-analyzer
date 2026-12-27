@@ -28,11 +28,11 @@ def common_span(
 def source_slice(start: float, end: float, offset: float | None) -> dict[str, Any]:
     """The parameters of a ``trim`` to source times ``[start, end)`` of a Frame that starts at ``offset`` (None: to
     seconds from its start). wandas takes no time below 0, not even a source time: such a range is given from the
-    Frame's own start, as wandas itself computes it."""
+    Frame's own start, as wandas itself computes it (a start before the Frame's is its start)."""
     if offset is None:
         return {"end": end, "start": start}
     if start < 0:
-        return {"end": end - offset, "start": start - offset}
+        return {"end": end - offset, "start": max(0.0, start - offset)}
     return {"end": end, "reference": "source", "start": start}
 
 

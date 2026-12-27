@@ -30,7 +30,7 @@ import { hintAttr } from './hintFooter';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from './pictureSummary';
-import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
+import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { createStageStack } from './stageStack';
 import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
@@ -813,7 +813,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const placeOf = (path: string): { start: number; end: number } => { const at = offsetOf(path); return { start: at, end: at + (deps.lengthOf?.(fileOfKey(path))?.seconds ?? Infinity) }; };
         const computed = liveRegion(), cutTriggers = triggersHere.map(step => step.id).filter(trigger => eventsInRegion(recipe.recipe, trigger));
         const eventsOf = (trigger: string, path: string, pairedWith?: string): string => {
-            const paired = pairedWith !== undefined && (offsetOf(path) !== 0 || offsetOf(pairedWith) !== 0);
+            const paired = pairedWith !== undefined && pairPlaced(deps.offsets?.(), !!computed, fileOfKey(path), fileOfKey(pairedWith));
             const part = cutTriggers.includes(trigger) ? eventsPart({ offset: offsetOf(path), seconds: deps.lengthOf?.(fileOfKey(path))?.seconds }, [...(computed ? [computed] : []), ...(paired ? [placeOf(pairedWith)] : [])]) : '';
             return eventsKey(trigger, fileOfKey(path), channelFor(path), part);
         };

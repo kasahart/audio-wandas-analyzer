@@ -131,7 +131,7 @@ const offsetIn = (input: ReportInput, line: string): number => input.offsets?.fi
 
 /** What the Recipe files' words add when recordings have time offsets: what a reader who runs them in wandas gives each file. */
 const offsetsNote = (input: ReportInput): string => (input.offsets?.length
-    ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on`
+    ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on${input.region && input.region.start < 0 ? `; wandas cuts at no time before 0, where this region starts: add ${-input.region.start} s to the time slice's start and end and to the offsetS of every file (0 for a file not in timeOffsets)` : ''}`
     : '');
 
 /** What a scan leaves out at each end of a recording, where filters ring (s): python-backend/frames/analysis_spec.py EDGE_GUARD_S. */

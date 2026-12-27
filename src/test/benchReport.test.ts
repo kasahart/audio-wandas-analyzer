@@ -140,6 +140,10 @@ test('a report says the time offset of each recording that has one, and its Reci
     const definitions = reportDefinitions(reportInput({ offsets }));
     assert.deepEqual(definitions['timeOffsets'], [{ file: 'run3.wav', path: '/d/run3.wav', offsetS: -0.1 }]);
     assert.match(Object.values(definitions['recipes'] as Record<string, string>)[0], /it holds no time offset/u);
+    // A region that starts before 0 s: wandas takes no such time, so the words say how to move both, by the same time.
+    const words = (region: { start: number; end: number }): string => Object.values(reportDefinitions(reportInput({ offsets: [{ path: '/d/run3.wav', seconds: -2 }], region }))['recipes'] as Record<string, string>)[0];
+    assert.match(words({ start: -1.5, end: 3 }), /add 1\.5 s to the time slice's start and end and to the offsetS of every file/u);
+    assert.doesNotMatch(words({ start: 0, end: 3 }), /before 0/u);
     // One Recipe for every recording: opened again it is the same chain, and carries no file's offset to another.
     const written = JSON.parse(textOf(reportFiles(reportInput({ offsets }), strings).files.find(file => file.name.endsWith('.recipe.json'))!)) as RecipeDocument;
     const opened = openedRecipe(written);

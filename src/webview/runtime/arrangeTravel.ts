@@ -779,6 +779,8 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
             // (Kept until the arrangement is open: the row does not go back between.)
             if (phase !== 'hand' || stopNow === deps.current()) deps.nearing?.(null);
             const there = deps.current();
+            // A stop pressed before is given up, also where the way is not drawn: it would open over this one.
+            if (pending) { window.clearTimeout(pending.timer); pending = null; }
             if (phase === 'arrive' && stopNow !== there && drawable()) again();
             if (!drawable() || (phase === 'idle' && (stopNow === there || !start(there, null)))) {
                 stop();
@@ -787,7 +789,6 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
                 lookSoon();
                 return;
             }
-            if (pending) { window.clearTimeout(pending.timer); pending = null; }
             if (stopNow !== there) {
                 const shown = clamp(weightNow(now()), 0, 1);
                 pending = { stop: stopNow, open, since: now(), shown, timer: window.setTimeout(openPending, LEAVE_MS * shown) };

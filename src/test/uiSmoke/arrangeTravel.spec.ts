@@ -381,7 +381,14 @@ test('with reduced motion asked of the system nothing travels: the plate goes wi
     test.setTimeout(120_000);
     page.setDefaultTimeout(20_000);
     const { done } = await openTiles(page);
+    // A stop on its way as the way stops being drawn is given up for the one pressed after it.
+    await stopOf(page, 'table').evaluate(button => (button as HTMLElement).click());
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await stopOf(page, 'distribution').evaluate(button => (button as HTMLElement).click());
+    await page.waitForTimeout(600);
+    await expect(page.locator('#entry-screen'), `Rule: the stop pressed last is the one that opens. ${FIX} go`).toHaveAttribute('data-stop', 'distribution');
+    await stopOf(page, 'tiles').click();
+    await onStop(page, 'tiles');
     await page.evaluate(() => {
         (window as unknown as { __layers: number }).__layers = 0;
         new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node instanceof HTMLElement && node.classList.contains('arrange-travel')) (window as unknown as { __layers: number }).__layers += 1; }).observe(document.body, { childList: true });
