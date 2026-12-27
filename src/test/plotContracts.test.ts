@@ -514,8 +514,8 @@ test('the detector finds a number written by a primitive, a helper imported unde
         writersIn(file, new Set([...VALUE_HELPERS, `${file}:round1`]), writers);
         assert.deepEqual(Object.fromEntries([...writers].map(([writer, calls]) => [writer, [...calls]])), {
             [`${file}:a`]: ['toFixed'],
-            [`${file}:b`]: ['src/webview/shell/numberText.ts:frequencyText'],
-            [`${file}:c`]: ['src/webview/shell/numberText.ts:frequencyText'],
+            [`${file}:b`]: ['src/shared/utils/numberText.ts:frequencyText'],
+            [`${file}:c`]: ['src/shared/utils/numberText.ts:frequencyText'],
             // Rounding to decimals by arithmetic writes a number, and so does a helper that does it: a pixel's Math.round does not.
             [`${file}:e`]: ['Math.round'],
             [`${file}:round1`]: ['Math.round'],

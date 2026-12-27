@@ -18,7 +18,7 @@ import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog
 import { keyRouterFor } from '../shell/keyRouter';
 import { currentStepId, frameAfter, INPUT_STAGE, orderedSteps, removable, shownStep, startValues, stepFlow, stepLimits, type RegionRange, type StepBarState } from './stepBarModel';
 import { stepLabel, stepNamed } from './stepLabels';
-import { secondsSpanText } from '../shell/numberText';
+import { secondsSpanText } from '../../shared/utils/numberText';
 import { createStepHistory } from './stepHistory';
 import { stepChipsHtml, stepListHtml, stepListKey, type StepChipsContext } from './stepChips';
 import { attachStepDrag, attachStepHold } from './stepGestures';

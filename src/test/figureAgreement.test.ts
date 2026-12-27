@@ -17,7 +17,7 @@ import test from 'node:test';
 import type { FigureReadPayload, FigureReadResult, FigureView } from '../shared/protocol/generated/backendProtocolSchema';
 import type { Figure, FigurePick } from '../webview/figure/figure';
 import { alongAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
-import { frequencyText, levelText } from '../webview/shell/numberText';
+import { frequencyText, levelText } from '../shared/utils/numberText';
 import { figurePage, keysReply, LABELS, pointReply, SCENE_SIZE, scenePicture, sceneSpec, type FigurePage } from './helpers/figureStandIn';
 import type { Scene } from './helpers/figureOverlayRun';
 

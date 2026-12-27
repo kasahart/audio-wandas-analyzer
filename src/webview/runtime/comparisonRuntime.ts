@@ -7,7 +7,7 @@ import { frameControlsHtml, frameControlsPlace } from './frameControls';
 import { frameAfterKey, loopAfterDrag, loopAfterGrip, type FrameKey } from '../screens/loopDrag';
 import { stageBasis } from './stageSource';
 import { PLOT_READOUT_ID } from './plotHover';
-import { frequencyText, secondsText, withMinus, secondsSpanText } from '../shell/numberText';
+import { frequencyText, secondsText, withMinus, secondsSpanText } from '../../shared/utils/numberText';
 import { trackTimelinePlacement } from './waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './offsetInlineEditor';

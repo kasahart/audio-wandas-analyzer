@@ -1,4 +1,4 @@
-import { fieldDecimals } from '../shell/numberText';
+import { fieldDecimals } from '../../shared/utils/numberText';
 import { atDecimals, fieldWindow } from '../figure/fieldWindow';
 
 // The specified range's ends are made by figure/fieldWindow.ts (one rule for the old plots and the Figure).

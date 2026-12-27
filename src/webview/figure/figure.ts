@@ -5,7 +5,7 @@
  *
  * What it does itself, all layer 3's: the transform between values and places (axisScale.ts, one per lane, log across
  * for a spectrum), the ticks (ticks.ts) from the picture's confirmed range, the axis words (axisNames.ts) from the
- * picture's quantity, unit, reference and calibration, the readout's rounding (shell/numberText.ts), the read mark at
+ * picture's quantity, unit, reference and calibration, the readout's rounding (shared/utils/numberText.ts), the read mark at
  * the point read, and the ends of a specified range (fieldWindow.ts, R9). Presses go through the page's one
  * arbitration (pressArbiter.ts, R13); a click waiting for its read follows pendingClick.ts.
  *
@@ -38,7 +38,7 @@ import type { ExportDropReason, FigureRequests, FrequencyScaleChoice } from '../
 import { keysChange, unusableKeys } from '../answers/figureKeys';
 import type { FigureDrawResult, FigureExportResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
 import { isTextEntryTarget, keyRouterFor } from '../shell/keyRouter';
-import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../shell/numberText';
+import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../../shared/utils/numberText';
 import { zoomKeyAction } from '../shell/zoomKeys';
 import { installRangePopover, openAxisPart, type RangePopover, type RangePopoverStrings } from '../shell/rangePopover';
 import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, type ValueScale } from './axisScale';

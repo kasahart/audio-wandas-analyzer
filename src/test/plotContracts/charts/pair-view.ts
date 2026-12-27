@@ -13,7 +13,7 @@ export const pairView: ChartContract = {
     rows: [
         {
             id: 'pair-view.summary', value: 'summary', what: '見出し（H1・平均回数・周波数の刻み幅・時間の範囲）',
-            computedIn: ['src/webview/runtime/pairSpectrum.ts:pairHeader', 'src/webview/shell/numberText.ts:secondsSpanText', 'src/webview/shell/numberText.ts:frequencyText'],
+            computedIn: ['src/webview/runtime/pairSpectrum.ts:pairHeader', 'src/shared/utils/numberText.ts:secondsSpanText', 'src/shared/utils/numberText.ts:frequencyText'],
             from: 'whole', trace: 'バックエンドが返した各応答の平均回数（最少）と範囲、線の点の刻み幅（frequencyStepHz）。（描くために間引いた形はない）',
             tests: [
                 t('src/test/pairSpectrum.test.ts', 'the header shows the fewest averages and the whole averaged range, with the step between frequency points, warning below 8'),

@@ -14,7 +14,7 @@ import type { TileBuildRequestMessage, TileBuildResultMessage, TileRequestMessag
 import type { FigureAnswers } from '../answers/figureRequests';
 import type { FigureInspection } from '../figure/index';
 import { createTileFigure, type TileFigure } from '../screens/tileFigure';
-import { exactFieldText, stepText } from '../shell/numberText';
+import { exactFieldText, stepText } from '../../shared/utils/numberText';
 import { installRangePopover } from '../shell/rangePopover';
 import type { FigureTypedAxis, FigureView } from '../figure/index';
 import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';

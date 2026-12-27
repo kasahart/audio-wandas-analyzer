@@ -13,7 +13,7 @@ import { eventsKey, triggerLaneAt, triggerLanes, TRIGGER_LANE } from '../charts/
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigurePlacedLane, type FigureView, type FigureWords } from '../figure/index';
-import { withMinus } from '../shell/numberText';
+import { withMinus } from '../../shared/utils/numberText';
 
 /** One recording's lane, as the comparison says it. */
 export interface TriggerLaneOf {

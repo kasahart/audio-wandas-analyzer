@@ -87,8 +87,8 @@ const ALLOWED: Sites = {
     // A gain (one unit's ratio) and a Δ are plain dB: 'Gain [dB]', 'Difference Δ [dB]' in each language.
     'shared/i18n/strings.ts': { 'bracket-db': ['STRINGS.en.axisDelta', 'STRINGS.en.axisGain', 'STRINGS.ja.axisDelta', 'STRINGS.ja.axisGain'] },
     // A signed difference's text ("+1.2 dB"): a Δ, not a level.
-    // The number rules moved to shell/numberText.ts (shared by the old plots and the Figure).
-    'webview/shell/numberText.ts': { 'bare-db': ['signedText'] },
+    // The number rules moved to shared/utils/numberText.ts (shared by the old plots and the Figure).
+    'shared/utils/numberText.ts': { 'bare-db': ['signedText'] },
     // The Figure's axis names: the level axis's (levelAxisName) and the other lines' (a metric or a level over time, a
     // cepstrum, a correlation, a gain), and the Δ's dB axis with its pair filled in (withDeltaPair, #848).
     'webview/figure/axisNames.ts': { 'axis-name': ['levelAxisName', 'lineAxisNames.y', 'metricName', 'valueAxisName.name', 'valueAxisName.named', 'valueAxisName.uncal', 'withDeltaPair.axisDelta'] },

@@ -1,6 +1,6 @@
 // Axis range popover shared by the comparison runtime and the recipe ChartSpec renderer.
 
-import { exactFieldText } from './numberText';
+import { exactFieldText } from '../../shared/utils/numberText';
 import { keyRouterFor } from './keyRouter';
 
 export interface RangePopoverStrings {
