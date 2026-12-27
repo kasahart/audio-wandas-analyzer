@@ -59,7 +59,7 @@ function directoryFileSystem(listing: Record<string, Array<[string, number]>>): 
 }
 
 /** A folder panel over a real folder (so an unguarded read would succeed) and a file outside it. */
-function folderPanel(options: { listing?: (root: string) => Record<string, Array<[string, number]>>; withProgress?: PanelControllerHost['withProgress'] } = {}) {
+function folderPanel(options: { listing?: (root: string) => Record<string, Array<[string, number]>>; withProgress?: PanelControllerHost['withProgress']; analysing?: () => void } = {}) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-trust-root-'));
     const outside = path.join(mkdtempSync(path.join(os.tmpdir(), 'awa-trust-outside-')), 'secret.wav');
     writeFileSync(path.join(root, 'a.wav'), Buffer.alloc(64));
@@ -103,7 +103,7 @@ function folderPanel(options: { listing?: (root: string) => Record<string, Array
     } as unknown as SpectrogramSettingsContext & { extensionUri: vscode.Uri };
     const analysis = {
         warmup() {},
-        analyzeFiles: async (filePaths: string[]) => filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
+        analyzeFiles: async (filePaths: string[]) => (options.analysing?.(), filePaths).map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
             durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0 } satisfies AnalysisResultWithError)),
     };
     const controller = new PanelController(context, backend, analysis, exports, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
@@ -152,13 +152,13 @@ test('opening every page again passes over one closed meanwhile, and one that fa
     assert.deepEqual(opened, ['first', 'last'], 'Rule: once Python has its packages every page still open is opened again. Fix: src/extension/panelController.ts openAgain');
 });
 
-test('a folder opened again keeps the recordings ticked and those added; opened over by another folder, it adds nothing there', async () => {
+test('a folder opened again keeps the recordings ticked, and those added whose analysis was cancelled; opened over by another folder, it adds nothing there', async () => {
     const env = folderPanel();
     await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
-    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { rootPath: string; selectedFilePaths: string[]; extraFilePaths?: string[] } | null }> };
+    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { rootPath: string; selectedFilePaths: string[]; extraFilePaths?: string[]; cancelledFilePaths?: string[] } | null }> };
     const session = sessions.get(env.panel)!, again = [...openings.values()][0];
     const FIX = 'Fix: this.openings in src/extension/panelController.ts';
-    session.directorySelection = { ...session.directorySelection!, selectedFilePaths: [env.inside], extraFilePaths: [env.outside] };
+    session.directorySelection = { ...session.directorySelection!, selectedFilePaths: [env.inside], extraFilePaths: [env.outside], cancelledFilePaths: [env.outside] };
     await again();
     assert.deepEqual(session.directorySelection?.selectedFilePaths, [env.inside, env.outside], FIX);
     const other = { ...session.directorySelection, rootPath: '/another', selectedFilePaths: [], extraFilePaths: [] };
@@ -168,6 +168,41 @@ test('a folder opened again keeps the recordings ticked and those added; opened 
     session.directorySelection = other;
     await running;
     assert.deepEqual([other.selectedFilePaths, other.extraFilePaths], [[], []], FIX);
+});
+
+test('an added recording whose analysis was cancelled is shown when the folder is opened again; ticked since and unticked, it is not', async () => {
+    let cancel = true;
+    const env = folderPanel({ analysing: () => { if (cancel) throw new CancellationError(); } });
+    await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
+    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { selectedFilePaths: string[]; allFilePaths: string[]; extraFilePaths?: string[] } | null }> };
+    const session = sessions.get(env.panel)!, again = [...openings.values()][0];
+    const RULE = 'Rule: a page opened again once Python is there shows the added recordings the person did not untick. Fix: cancelledFilePaths in src/extension/panelController.ts';
+    const tick = (requestId: string, filePaths: string[]): Promise<unknown> => env.send({ type: 'analyze-selected-files', requestId, filePaths });
+    session.directorySelection = { ...session.directorySelection!, extraFilePaths: [env.outside], allFilePaths: [env.inside, env.outside] };
+    await tick('1', [env.outside]);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(session.directorySelection?.selectedFilePaths, []);
+    cancel = false;
+    await again();
+    assert.deepEqual(session.directorySelection?.selectedFilePaths, [env.outside], RULE);
+    await tick('2', []);
+    await again();
+    assert.deepEqual(session.directorySelection?.selectedFilePaths, [], RULE);
+});
+
+test('a folder opened again lists an added recording that was unticked, and leaves it unticked', async () => {
+    const env = folderPanel();
+    await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
+    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { selectedFilePaths: string[]; allFilePaths: string[]; extraFilePaths?: string[] } | null }> };
+    const session = sessions.get(env.panel)!, again = [...openings.values()][0];
+    const RULE = 'Rule: a page opened again once Python is there keeps what was ticked and unticked meanwhile. Fix: this.openings in src/extension/panelController.ts';
+    for (const ticked of [[env.inside], []]) {
+        session.directorySelection = { ...session.directorySelection!, selectedFilePaths: ticked, extraFilePaths: [env.outside] };
+        await again();
+        assert.deepEqual(session.directorySelection?.selectedFilePaths, ticked, RULE);
+        assert.deepEqual(session.directorySelection?.extraFilePaths, [env.outside], RULE);
+        assert.ok(session.directorySelection?.allFilePaths.includes(env.outside), RULE);
+    }
 });
 
 test('WAV export plans only the listed files and opens no dialog when none are', async () => {

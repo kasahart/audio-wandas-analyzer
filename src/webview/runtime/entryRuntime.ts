@@ -1137,13 +1137,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (probeBox.innerHTML !== html) probeBox.innerHTML = html;
     }
     /**
-     * The folder's sample rate (its first file's whose header says one), which the steps of a folder handed over are
-     * checked against. Not the lowest, as in a comparison: the bundle runs each recording by itself and says which
-     * failed, so one recording of a low rate must not keep the chain from all the others.
+     * The highest sample rate of the files whose headers were read, which the steps of a folder handed over are checked
+     * against. Not the lowest, as in a comparison: the bundle runs each recording by itself and says which failed, so
+     * one recording of a low rate must not keep the chain from all the others.
      */
     function sampleRate(): number | undefined {
-        for (const path of filePaths) { const rate = headers.info.get(path)?.sampleRate; if (rate) return rate; }
-        return undefined;
+        return filePaths.reduce<number | undefined>((highest, path) => { const rate = headers.info.get(path)?.sampleRate; return rate ? Math.max(highest ?? 0, rate) : highest; }, undefined);
     }
     /**
      * What the steps are checked against: the folder's rate and channels, or those of the recordings compared. No

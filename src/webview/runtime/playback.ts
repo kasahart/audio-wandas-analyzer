@@ -41,9 +41,10 @@ export const END_RESTART_MARGIN_SECONDS = 0.05;
 /** (Of a recording of a few hundredths of a second, a tenth: most of it can still be started from.) */
 export const endMargin = (durationSeconds: number): number => Math.min(END_RESTART_MARGIN_SECONDS, durationSeconds / 10);
 
-export function playbackStartTime(mapping: TrackTimeMapping | null, startNorm: number, durationSeconds: number): number {
+/** `placed`: the start was pointed at (a click on the recording's picture). It is from there however little is left. */
+export function playbackStartTime(mapping: TrackTimeMapping | null, startNorm: number, durationSeconds: number, placed = false): number {
     const startTime = mapping ? trackTimeFromGlobalNorm(mapping, startNorm) : 0;
-    if (durationSeconds > 0 && startTime >= durationSeconds - endMargin(durationSeconds)) {
+    if (durationSeconds > 0 && startTime >= durationSeconds - (placed ? 0 : endMargin(durationSeconds))) {
         return 0;
     }
     return startTime;

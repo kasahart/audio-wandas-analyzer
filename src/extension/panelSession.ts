@@ -20,6 +20,8 @@ export interface DirectorySelectionState {
     allFilePaths: string[];
     /** Files added from outside the folder (＋ Add files): listed and selectable beside the folder's. */
     extraFilePaths?: string[];
+    /** Those not shown because their analysis was cancelled (Python started anew), not because the person unticked them. */
+    cancelledFilePaths?: string[];
     selectedFilePaths: string[];
     cachedResultsByFilePath: Map<string, AnalysisResultWithError>;
     /** What each cached analysis was made under (the STFT asked and the file's version on disk), beside it. */

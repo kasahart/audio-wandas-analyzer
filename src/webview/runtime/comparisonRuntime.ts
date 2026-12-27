@@ -652,7 +652,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = timesHeld.region, clickedBefore = clickedLoop;
         // (On its very end the loop stays too; no sound of it is left after that place, so it plays from its start.)
         const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
-        const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm);
+        const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm, true);
         let started = false;
         // What plays would take the cursor along with it: it stops where the place pressed has no sound of its own.
         if (layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });

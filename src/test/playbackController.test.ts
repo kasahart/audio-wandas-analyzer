@@ -449,6 +449,27 @@ test('a press on a recording\'s picture plays it from the cursor whatever plays:
     assert.equal(playback.playingTrackId(), A);
 });
 
+test('a click in the last 50 ms of a recording plays what is left from there, also through a band; ▶ there begins again from its start', async () => {
+    const rule = 'Rule: a touch on a row plays that recording from there (docs/display-rules.md R1). Fix: playFrom and bandClipFor in src/webview/runtime/playbackController.ts.';
+    const { playback, audios, cursor } = setup();
+    cursor.norm = 0.998;
+    playback.playFrom(A);
+    assert.equal(audios[0].currentTime.toFixed(3), '9.980', rule);
+    assert.equal(playback.playingTrackId(), A, rule);
+    playback.stop(A);
+    cursor.norm = 0.998;
+    playback.toggle(A);
+    assert.equal(audios[0].currentTime, 0);
+    // The band's clip begins 50 ms before the end (a few samples cannot be filtered) and is played from the place clicked.
+    const asked: string[] = [];
+    const band = setup({ band: async (_idx, start, end) => { asked.push(`${start.toFixed(3)}-${end.toFixed(3)}`); return { url: 'blob:end', startSeconds: start * 10, durationSeconds: (end - start) * 10 }; } });
+    band.cursor.norm = 0.998;
+    band.playback.playFrom(A);
+    await settled();
+    assert.deepEqual(asked, ['0.995-1.000'], rule);
+    assert.equal(band.audios[0].currentTime.toFixed(3), '0.030', rule);
+});
+
 test('a place clicked in the loop is where it is played from, and the loop is gone round; through a band the whole loop is made once, and a list plays it from its start', async () => {
     const rule = 'Rule: a click in the frame keeps it and plays from there (docs/display-rules.md R1). Fix: loopPlace in src/webview/runtime/playbackController.ts.';
     const loop = { start: 0.4, end: 0.8 }, place = { at: 0.6 as number | null };
@@ -610,6 +631,8 @@ test('past the end of a recording there is nothing to play: said of a place, and
     assert.equal(playback.soundsFrom(A, 1.49), true);
     assert.equal(playback.soundsFrom(A, 1.498), false, rule);
     assert.equal(playback.soundsFrom(A, 2), false, rule);
+    assert.equal(playback.soundsFrom(A, 1.498, true), true, 'a click there has 20 ms to play');
+    assert.equal(playback.soundsFrom(A, 1.5, true), false, rule);
     playback.toggle(A);
     await settled();
     assert.equal(playback.playingTrackId(), A);

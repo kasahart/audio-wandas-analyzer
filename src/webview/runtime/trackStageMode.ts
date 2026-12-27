@@ -751,13 +751,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     let lanesMarked = false;
     function paintNow(): void {
         if (!state.on) return;
-        source.drawing();
         const recipe = deps.recipe();
         const id = chosen();
         const shownStage = state.stage && recipe && recipeSteps(recipe.recipe).find(step => step.id === state.stage)?.bypassed ? state.stage : id;
         stepBar.set({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: state.regionSet, regionReached: liveRegion(), failed: recipe?.failed, ...earliest() });
         // The region changed on another screen: the bar takes it once it has the chain, as one edit ↶ takes back.
         if (recipe && !sameRegion(deps.region(), state.regionSet) && stepBar.importRegion(deps.region())) return;
+        source.drawing();
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {
