@@ -495,6 +495,15 @@ def test_a_window_shorter_than_its_fft_is_what_a_column_hears(files, service) ->
     assert kept.partial[0] == 1 and np.asarray(kept.values).max(axis=0).min() > -100
 
 
+def test_a_spectrum_made_of_columns_keeps_all_its_frequencies_at_an_offset(files, service) -> None:
+    """A spectrum is over no time: the silence before the recording takes no first point (0 Hz) off it."""
+    trend = _node("wandas.audio.rms_trend", 3, "node-8")
+    recipe = _recipe(trend, _node("wandas.audio.fft", 2, "node-9", "node-8", n_fft=128))
+    plain, moved = (_kept(_scan(service, files["a"], recipe, **over)) for over in ({}, {"offsetSeconds": 0.005}))
+    np.testing.assert_allclose(moved.xs, plain.xs)
+    assert moved.xs[0] == 0.0 and moved.partial == (0, 0)
+
+
 def test_a_first_column_at_the_reference_level_is_no_silence(tmp_path, service) -> None:
     """0 dB is a level: the column is drawn where its window has some of the sound."""
     path = str(tmp_path / "loud.wav")

@@ -1036,11 +1036,15 @@ def _stage_result(
     ``heard``: the sound its columns are of.
     """
     reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
-    if reading is not None and cut is not None and heard is not None and _hears_nothing(frame, reading, heard):
+    view = describe(frame, reading)
+    if reading is None or view.get("x") != "time":
+        # What is made of columns over time and is over no time itself (a spectrum of a trend) has none to leave out.
+        heard = None
+    elif cut is not None and heard is not None and _hears_nothing(frame, reading, heard):
         # Columns further apart than they are long: the one that stands before the recording has none of its sound.
         cut = cut._replace(at=cut.at + float(reading.xs[1] - reading.xs[0]), silence=0.0)
         reading = without_first(reading)
-    view = describe(frame, reading)
+        view = describe(frame, reading)
     # A trigger that found no event has no segment to name its unit: the signal it watched does.
     if watched is not None and view.get("events") == [] and not view.get("unit"):
         view["unit"] = channel_unit(watched)
