@@ -625,6 +625,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     function rowTouched(norm: number, trackId: TrackId): () => void {
         const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = timesHeld.region, clickedBefore = clickedLoop;
+        // (On its very end the loop stays too; no sound of it is left after that place, so it plays from its start.)
         const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
         const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm);
         let started = false;

@@ -818,6 +818,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                     const region = frame.region(row.filePath);
                     if (!region || deps.touchPlays?.() !== true) return () => undefined;
                     const at = seconds >= region.start && seconds < region.end ? seconds : null;
+                    // Past this recording's own end the frame has no sound here: nothing sounds, as on a track's row (R1).
+                    const ends = lengthOf(row);
+                    if (at !== null && ends !== null && region.start < ends && at >= ends) { stopSound(); return () => undefined; }
                     if (playingKey === row.key && at === null) { stopSound(); return () => undefined; }
                     startSound(row.key, false, slot, at);
                     return () => { if (playingKey === row.key) stopSound(); };
@@ -1522,17 +1525,25 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** Where the press of the click now ending began (a press dragged away is no touch), and the tile whose sound the last touch started. */
     let pressedAt: { key: string; x: number; y: number } | null = null;
     let touchStarted: string | null = null;
+    /** Whether a click is one its picture tells with its place (mouse(), touched): on the plot of a picture that is there. */
+    const placeTold = (figure: TileFigure | null, event: MouseEvent): boolean => {
+        const canvas = (event.target as Element | null)?.closest('canvas[data-figure]');
+        if (!figure || !canvas) return false;
+        const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
+        return figure.inspect().lanes.some(({ image, frame }) => !!image && x >= frame.left && x <= frame.left + frame.width && y >= frame.top && y <= frame.top + frame.height);
+    };
     /**
      * A tile touched (a press let go on its picture, with "touch plays" on): it plays, or stops when
-     * it is the one playing (a picture with the frame on it takes its own clicks: mouse()). The second press of a double click (which opens the larger view) takes back what the
-     * first did and starts nothing: one touch never sounds twice.
+     * it is the one playing. With the frame placed its picture tells the click, with its place (mouse()); a tile whose
+     * picture is not there (on its way, or none can be drawn) is played from here. The second press of a double
+     * click (which opens the larger view) takes back what the first did and starts nothing: one touch never sounds twice.
      */
-    const touched = (key: string, event: MouseEvent, slot = false): void => {
+    const touched = (key: string, event: MouseEvent, figure: TileFigure | null, slot = false): void => {
         const pressed = pressedAt;
         pressedAt = null;
         if (deps.touchPlays?.() !== true) return;
         const file = rowOf(key)?.filePath;
-        if (file !== undefined && deps.frame?.region(file) && (event.target as Element | null)?.closest('canvas[data-figure]')) return;
+        if (file !== undefined && deps.frame?.region(file) && placeTold(figure, event)) { touchStarted = null; return; }
         if (event.detail > 1) { if (touchStarted === key && playingKey === key) stopSound(); touchStarted = null; return; }
         if (!pressed || pressed.key !== key || Math.abs(event.clientX - pressed.x) > TOUCH_SLACK_PX || Math.abs(event.clientY - pressed.y) > TOUCH_SLACK_PX) return;
         if (playingKey === key) { stopSound(); touchStarted = null; return; }
@@ -1545,10 +1556,10 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (!open) return;
         // A press on a tile's picture (its caption and its tools pick without a sound).
         const tileKey = target?.closest('.entry-tile-figure')?.closest<HTMLElement>('.entry-tile')?.dataset.key;
-        if (tileKey !== undefined) { touched(tileKey, event as MouseEvent); return; }
+        if (tileKey !== undefined) { touched(tileKey, event as MouseEvent, shown.get(tileKey)?.figure ?? null); return; }
         // On a picture of the larger view: that recording, the base beside it as a slot's (nothing follows it).
         const held = target?.closest('canvas[data-figure]') ? [...largeParts].find(([, item]) => item.element.contains(target)) : undefined;
-        if (held?.[1].row) { touched(held[1].row.key, event as MouseEvent, held[0] === 'base'); return; }
+        if (held?.[1].row) { touched(held[1].row.key, event as MouseEvent, held[1].figure, held[0] === 'base'); return; }
         // The trend view covers the tiles (and the ▶ that stops them): their sound stops.
         if (action === 'entry-tiles-frame') { deps.frame?.clear(); box.focus({ preventScroll: true }); return; }
         if (action === 'entry-tiles-large-close') { closeLarge(); box.focus({ preventScroll: true }); return; }
@@ -1604,8 +1615,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (axis <= 0 || event.clientX - canvas.getBoundingClientRect().left > axis) {
             const tileKey = tile.row.key;
             if (picked !== tileKey) { picked = tileKey; mark(); deps.pick(tileKey); }
-            // (Nothing is left playing: the first press may have been taken back before it stopped what played.)
-            stopSound();
+            // (With "touch plays" nothing is left playing: the first press may have been taken back before it stopped
+            // what played. With it off no press touched the sound, and what plays goes on.)
+            if (deps.touchPlays?.() === true) stopSound();
             openLarge();
             return;
         }

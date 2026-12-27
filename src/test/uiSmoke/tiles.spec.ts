@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { expect, test, type Page } from './canvasAudit';
+import { expect, settled, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { fillTemplate, getStrings } from '../../shared/i18n/strings';
@@ -842,8 +842,10 @@ test('a click on a tile\'s picture picks it and plays it, again stops it; its ca
     await page.setViewportSize({ width: 1280, height: 900 });
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-touch-'));
     const names = ['t_1.wav', 't_2.wav', 't_3.wav'];
-    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, 1)));
-    const files: ScannedFile[] = names.map(name => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
+    // (The third goes on through what is checked while it sounds.)
+    const lasts = [1, 1, 8];
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lasts[index])));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lasts[index], fs: RATE } } }));
     await openEntry(page, files, { language: 'en' });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
@@ -895,6 +897,13 @@ test('a click on a tile\'s picture picks it and plays it, again stops it; its ca
         // Space still plays the picked tile.
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(1);
+        // No press here touched the sound: a double click opens the larger view and what plays goes on.
+        await picture(1).dblclick(on);
+        await expect(page.locator('[data-tiles-large]')).toBeVisible();
+        await expect(tileOf(2), `${rule} (switched off, a double click stops nothing)`).toHaveClass(/is-playing/);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-tiles-large]')).toBeHidden();
+        await picture(2).click(on);
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(0);
     } finally {
@@ -1020,6 +1029,19 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await drag(await at(2, 0.4, 3000), await at(2, 0.4, 3500));
         await expect(chip, rule).toHaveText(/–3\.[45]\d* kHz ✕$/);
         expect((await chip.textContent())?.split(' · ')[0], `${rule}: only the band changed`).toBe(times);
+
+        // A click in the frame, but past the third's own end: nothing sounds there, and no other tile starts.
+        const asked = (await asks()).length;
+        await page.mouse.click(...await at(2, 1, 2000));
+        await settled(page);
+        await expect(playingTiles, `${rule}: past a recording's end its frame has no sound`).toHaveCount(0);
+        expect((await asks()).length, rule).toBe(asked);
+        // A press the picture has no place for (here beside its plot; a picture still on its way likewise): the frame from its start.
+        const beside = (await tileOf(0).locator('canvas[data-figure]').boundingBox())!;
+        await page.mouse.click(beside.x + 8, beside.y + beside.height / 2);
+        await expect(tileOf(0), `${rule}: a press the picture did not hear`).toHaveClass(/is-playing/);
+        await tileOf(0).locator('[data-action="entry-row-play"]').click();
+        await expect(playingTiles).toHaveCount(0);
 
         // An Alt+drag is the box zoom of every tile; the frame stays.
         const said = await chip.textContent();
