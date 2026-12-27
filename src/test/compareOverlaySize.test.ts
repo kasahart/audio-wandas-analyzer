@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FigureDrawPayload, FigureDrawResult } from '../shared/protocol/generated/backendProtocolSchema';
 import { createCompareOverlayScreen, type OverlayPaint } from '../webview/screens/compareOverlay';
-import { figurePage, WORDS } from './helpers/figureStandIn';
+import { figurePage, WORDS, pictureGestures } from './helpers/figureStandIn';
 
 /** A ResizeObserver as the browser's: at each frame, it tells each element it watches whose size is not the one it last told. */
 function fakeObserver(sizeOf: (element: Element) => { width: number; height: number }) {
@@ -62,7 +62,7 @@ test('the overlay\'s Figure follows its host\'s size as the ResizeObserver tells
     Object.defineProperty(host, 'clientHeight', { get: () => height });
     const observer = fakeObserver(() => ({ width: 1034, height }));
     const screen = createCompareOverlayScreen({
-        document: doc, host, readout: el(), headlineHost: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay',
+        document: doc, host, readout: el(), headlineHost: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
         zoom: () => ({}), freshZoom: () => ({}), rerender: () => undefined, ResizeObserver: observer.ResizeObserver,
     });
     const answer = (): void => { for (const draw of page.draws()) draw.answer(pictureFor(draw.message.payload as FigureDrawPayload)); };

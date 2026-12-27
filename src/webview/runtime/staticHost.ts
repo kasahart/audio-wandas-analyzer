@@ -176,6 +176,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     function exclusive<T>(task: () => Promise<T>, rank: TurnRank = 'turn'): Promise<T> {
         return new Promise<T>((resolve, reject) => { enqueueBatch(() => task().then(resolve, reject), rank); });
     }
+    /** A listed recording that is no track, read into the Worker for one answer; `letGo` takes it out again. Inside `exclusive`. */
+    async function loadPassing(at: string, file: File): Promise<string> {
+        return (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await file.arrayBuffer())).filePath;
+    }
+    async function letGo(loaded: string): Promise<void> {
+        await audioWorker.request({ cmd: 'unload', filePath: loaded }).catch(() => undefined);
+    }
     let entryRecipe: Promise<RecipeDocument> | undefined;
     function loadEntryRecipe(): Promise<RecipeDocument> {
         const location = './recipes/entry-scan.recipe.json';
@@ -202,7 +209,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const loaded: string[] = [];
             const workerPath = async (at: string, bytes: File): Promise<string> => {
                 if (sources.get(at)) return at;
-                const into = (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await bytes.arrayBuffer())).filePath;
+                const into = await loadPassing(at, bytes);
                 loaded.push(into);
                 return into;
             };
@@ -211,7 +218,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 const over = { stage, ...(region ? { region } : {}), ...(paired ? { reference: paired } : {}), ...(offsetSeconds !== undefined ? { offsetSeconds } : {}) };
                 return await analysisClient.scan({ filePath: await workerPath(path, listed), recipe, ...over });
             } finally {
-                for (const into of loaded) await audioWorker.request({ cmd: 'unload', filePath: into }).catch(() => undefined);
+                for (const into of loaded) await letGo(into);
             }
         });
     }
@@ -232,8 +239,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             // Cleared or listed again while it waited: the recording asked for may be gone or another file.
             if (myList !== listGeneration || folder.get(message.file) !== listed) throw new Error(strings.entrySourceGone);
             const track = sources.get(message.file);
-            const loaded = track ? undefined
-                : (await audioWorker.request({ cmd: 'load', sourceId: message.file.slice('/sources/'.length), passing: true }, await listed.arrayBuffer())).filePath;
+            const loaded = track ? undefined : await loadPassing(message.file, listed);
             try {
                 const calibrationProfile = track && !('error' in track.result) ? track.result.calibrationProfile : undefined;
                 return await analysisClient.requestTileAnswers(loaded ?? message.file, {
@@ -243,7 +249,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                     ...(calibrationProfile ? { calibrationProfile } : {}),
                 });
             } finally {
-                if (loaded) await audioWorker.request({ cmd: 'unload', filePath: loaded }).catch(() => undefined);
+                if (loaded) await letGo(loaded);
             }
         }, 'last');
     }
@@ -283,6 +289,20 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         protected async request<K extends BackendCommand>(command: K, payload: BackendPayload<K>, requestId?: string, cancellation?: AnalysisCancellationSignal): Promise<BackendResult<K>> {
             return audioWorker.request({ ...payload, cmd: command }, undefined, requestId, cancellation);
         }
+        /** A tile is listened to through the frame's height without being a track (R13): its recording is read for the clip only. */
+        override async requestBandAudio(...[request, requestId]: Parameters<AnalysisClient['requestBandAudio']>): ReturnType<AnalysisClient['requestBandAudio']> {
+            const listed = sources.get(request.filePath) ? undefined : folder.get(request.filePath);
+            if (!listed) return super.requestBandAudio(request, requestId);
+            const tooLarge = inputTooLarge(listed.size, limit, strings);
+            if (tooLarge) throw new Error(tooLarge);
+            const { sourceVersion: _version, ...ask } = request;
+            return exclusive(async () => {
+                if (folder.get(request.filePath) !== listed) throw new Error(strings.entrySourceGone);
+                const loaded = await loadPassing(request.filePath, listed);
+                try { return await super.requestBandAudio({ ...ask, filePath: loaded }, requestId); }
+                finally { await letGo(loaded); }
+            });
+        }
     }({ current: filePath => {
         const result = sources.get(filePath)?.result;
         return result && !('error' in result)
@@ -319,9 +339,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const ports: ComparisonSessionPorts = {
         strings,
         scope(message: PanelMessage): SessionScope {
-            // A tile's picture is of the listed file, not of a track: only a list cleared makes its reply stale
-            // (taking every track off ends the tracks' generation, and the tile view would wait for it forever).
-            if (message.type === 'tile') {
+            // A tile's picture and its sound are of the listed file, not of a track: only a list cleared makes the reply
+            // stale (taking every track off ends the tracks' generation, and the tile view would wait for it forever).
+            if (message.type === 'tile' || (message.type === 'request-band-audio' && !sources.get(message.filePath))) {
                 const myList = listGeneration;
                 const isListed = (): boolean => myList === listGeneration;
                 return { isCurrent: isListed, canPublish: isListed };
@@ -345,6 +365,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!sources.get(filePath)) throw new Error('Source is no longer selected; choose the file again.');
             return {};
         },
+        listed: filePath => folder.has(filePath),
         lazyFailed: (_request, reason) => announce(reason),
         releaseTrackDetail(filePath): PromiseLike<unknown> | void {
             if (audioWorker.running && sources.get(filePath)) return analysisClient.releaseTrackDetail(filePath);

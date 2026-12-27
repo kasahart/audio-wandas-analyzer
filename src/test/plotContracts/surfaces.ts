@@ -11,7 +11,7 @@ export const SURFACES: Readonly<Record<string, { charts: readonly string[] } | s
     'src/webview/runtime/arrangeTravel.ts:give': 'a copy of a small picture a Figure has already drawn out of sight (aheadPictures.ts), for the recording to go from one arrangement to another with (PLOT_LAYERS, canvas.arrange-travel). No data of its own, nothing is read from it',
     'src/webview/runtime/arrangeTravel.ts:drawable': 'whether the page can draw on a canvas at all: nothing is drawn',
     'src/webview/runtime/arrangeSwitch.ts:arrangeSwitchHtml': 'the pictures beside the arrangements\' names on the switch at the top: no data drawn',
-    'src/webview/runtime/canvasOverlays.ts:paintOverPlots': 'the cursor and loop lines on the layer laid over a Tracks row\'s Figure (PLOT_LAYERS, .track-row-layer): no data of its own',
+    'src/webview/runtime/canvasOverlays.ts:paintOverPlots': 'the cursor and loop lines on the layer laid over a Tracks row\'s Figure and over a spectrogram of 比較解析 (PLOT_LAYERS, .track-row-layer, .picture-frame-layer): no data of its own',
     'src/webview/runtime/comparePanes.ts:legendHtml': 'a legend\'s line swatch beside a recording\'s name (its colour and whether it is the active one): no data drawn',
     'src/webview/runtime/pairSpectrum.ts:<module>': 'the reference button\'s icon: no data drawn',
     'src/webview/runtime/resultsPaneHtml.ts:resultsPaneHtml': { charts: ['time-ruler', 'pair-view'] },

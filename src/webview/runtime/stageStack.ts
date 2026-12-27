@@ -19,6 +19,7 @@ import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { FigureExportDropped } from '../figure/index';
 import { createCompareStackScreen, type CompareStackOf, type CompareStackTold } from '../screens/compareStack';
+import type { PictureGestures } from '../screens/pictureFrame';
 import { hintAttr } from './hintFooter';
 
 /** The size the picture's PNG is drawn at (CSS px). */
@@ -49,8 +50,10 @@ export interface StageStackDeps {
     kept: { on(): boolean; set(on: boolean): void };
     /** The choice was turned on or off: the comparison is painted again (and asks for the two spectrograms, or lets them go). */
     rerender(): void;
-    /** A height that stays was clicked: the compared recording is listened to through its band. */
-    listen?(band: { low: number; high: number }): void;
+    /** What a drag and a click on the picture do, as on every spectrogram. */
+    gestures: PictureGestures;
+    /** What the mouse does on a spectrogram, for the hint line. */
+    pictureHint(): string;
     /** 「この録音と重ねる」: this recording becomes the compared one; `slot`: whose place it takes, where none is free. */
     layOver?(path: string, slot?: number): void;
     letGo?(keys: readonly string[]): void;
@@ -73,6 +76,8 @@ export interface StageStack {
     paint(at: StageStackAt | null): void;
     /** Its picture back to its whole, with every plot of the comparison. */
     wholeZoom(): void;
+    /** The frame or the cursor moved. */
+    marks(): void;
     /** A press on the choice's button (`stage-stack`: on or off), on its picture's PNG button (`stage-stack-png`) or on a recording to lay over the base (`stage-stack-with`, `pressed` its button); false for any other action. */
     act(action: string | null | undefined, pressed?: HTMLElement | null): boolean;
     dispose(): void;
@@ -94,7 +99,7 @@ export function createStageStack(deps: StageStackDeps): StageStack {
     /** Whether the two stand on the comparison now (the button then takes them away). */
     let standing = false;
     const quiet = (at: StageStackAt): boolean => !pressed && (!('of' in at) || at.unlike === true || JSON.stringify([at.of.base.image, at.of.compare.image, at.of.fade]) === refused);
-    /** The fading's lower level as the last picture said it, for the words of a faint height clicked. */
+    /** The fading's lower level as the last picture said it, for the words over its PNG. */
     let gone: number | null = null;
     let names = { base: '', compare: '', baseShort: '', compareShort: '' };
     const button = document.createElement('button');
@@ -223,10 +228,10 @@ export function createStageStack(deps: StageStackDeps): StageStack {
     const screen = createCompareStackScreen({
         document, host: part<HTMLElement>('[data-stage-stack-figure]'), readout: part<HTMLElement>('[data-plot-readout]'),
         answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.ariaStageStackCanvas,
-        hint: where => { if (where) deps.hint(where === 'plot' ? strings.hintStageStackPlot : strings.compareHintAxis); },
+        hint: where => { if (where) deps.hint(where === 'plot' ? deps.pictureHint() : strings.compareHintAxis); },
         ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         told,
-        pressed: band => { if (band) deps.listen?.(band); else deps.hint(fillTemplate(strings.stageStackFaint, { gone: gone ?? '' })); },
+        gestures: deps.gestures,
         letGo: keys => deps.letGo?.(keys),
     });
     const notWritten = (status: string): void => { deps.failed?.(status === 'changed' ? strings.stageExportChanged : status === 'too-large' ? strings.stageTooLarge : strings.stageExportNone); };
@@ -246,6 +251,7 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         section,
         wants: unlike => deps.kept.on() && (pressed || !unlike),
         wholeZoom: () => screen.reset(),
+        marks: () => screen.marks(),
         paint(at) {
             const wanted = deps.kept.on() && at !== null && !quiet(at);
             const unseen = wanted && !pressed && !!at && 'of' in at && pairOf(at.of) === doubted;

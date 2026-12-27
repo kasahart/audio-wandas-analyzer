@@ -24,7 +24,6 @@ Figure: its read looks its answer up by key again and reads the part around the 
 
 from __future__ import annotations
 
-import bisect
 import hashlib
 import json
 import math
@@ -50,7 +49,7 @@ from figures.answers import (
     shared_points,
 )
 from figures.budget import Budget, Verdict
-from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, height_band, peak_band, signal_peak
+from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak
 from figures.members import Excluded, Members, bin_counts, laid_over, members, rows_picked, rows_shown
 from figures.pick import (
     Ask,
@@ -166,8 +165,6 @@ class _Holding:
     answers: frozenset[str] = frozenset()
     #: Per bins lane: its plan (the rows, their placement and counts: a read's point is named of them).
     bins: dict[str, BinsPlan] = field(default_factory=dict)
-    #: Per lane of two spectrograms laid over one another: the edges of its drawn rows (Hz, ascending).
-    rows: dict[str, list[float]] = field(default_factory=dict)
 
 
 @dataclass
@@ -1316,7 +1313,6 @@ class FigureService:
             },
             frozenset((*prepared.found.shown.used, *prepared.spec.fade_keys())),
             {plan.id: plan for plan in prepared.lanes if isinstance(plan, BinsPlan)},
-            {lane["id"]: lane["image"]["rowEdges"] for lane in picture["lanes"] if "stack" in lane and "image" in lane},
         )
         if not self._keep(figure_id, holding):
             return {"status": "superseded", **echo}
@@ -1489,16 +1485,6 @@ class FigureService:
         if got.cell is None:
             return {"status": got.status, "lane": plan.id}
         cell = got.cell
-        # Of two spectrograms laid over one another: the band the drawn row there stands out in (the Δ's, 計算オ).
-        band = None
-        edges = holding.rows.get(plan.id, [])
-        if plan.fade is not None and len(edges) > 1:
-            at = ask.y if isinstance(ask, CellPointerAsk) else cell.y
-            row = min(max(bisect.bisect_right(edges, at) - 1, 0), len(edges) - 2)
-            fade = plan.fade
-            band = height_band(
-                fade.xs, fade.values, *edges[row : row + 2], log_cells=fade.log_cells, log_rows=answer.y_log
-            )
         return {
             "status": "point",
             "lane": plan.id,
@@ -1514,7 +1500,6 @@ class FigureService:
                 **({"xStep": cell.x_step} if cell.x_step is not None else {}),
                 **({"yStep": cell.y_step} if cell.y_step is not None else {}),
                 "key": plan.key,
-                **({"band": {"low": band[0], "high": band[1]}} if band is not None else {}),
             },
         }
 

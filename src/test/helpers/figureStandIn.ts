@@ -9,6 +9,7 @@ import { createFigureAnswers, type FigureAnswers, type FigureRequests } from '..
 import { createFigure, type Figure, type FigureOptions, type FigureWords } from '../../webview/figure/figure';
 import type { FigureRequestMessage, FigureCancelMessage } from '../../shared/protocol/figureMessages';
 import type { FigureDrawn, FigureDrawPayload, FigureDrawResult, FigureKey, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec } from '../../shared/protocol/generated/backendProtocolSchema';
+import type { PictureGestures } from '../../webview/screens/pictureFrame';
 import type { Scene } from './figureOverlayRun';
 
 export const WORDS: FigureWords = {
@@ -185,4 +186,17 @@ export function rowPicture(draw: FigureDrawPayload, evicted: string[] = []): Fig
         headlines: [],
         members: { shown: { used: [], n: 0, excluded: evicted.map(key => ({ key, reason: 'evicted' as const })) }, combined: { used: [], n: 0, excluded: [] }, calibration: 'calibrated', lines: [] },
     };
+}
+
+/** A screen's side of a spectrogram's gestures (screens/pictureFrame.ts), holding the region and the band and writing down what it is told. */
+export function pictureGestures(held: { region?: { start: number; end: number }; band?: { low: number; high: number } } = {}) {
+    const told: unknown[][] = [];
+    const gestures: PictureGestures = {
+        region: () => held.region ?? null, band: () => held.band ?? null, cursor: () => 0,
+        framed: (region, band) => { told.push(['framed', region, band]); },
+        moved: (region, band, part) => { told.push(['moved', region, band, part]); },
+        touched: (recording, seconds) => { told.push(['touched', recording, seconds]); return () => { told.push(['untouched', recording]); }; },
+        paint: () => undefined,
+    };
+    return { gestures, told, held };
 }

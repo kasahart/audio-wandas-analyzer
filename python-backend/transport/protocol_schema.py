@@ -1281,9 +1281,6 @@ DEFINITIONS: dict[str, Schema] = {
             "y": _NUMBER,
             "yStep": _NUMBER,
             "key": {"type": "string"},
-            # A cell of two spectrograms laid over one another, at a height that is not faded: the frequency band
-            # (Hz, low then high) the Δ stands out in there (figures/headline.py height_band).
-            "band": {"type": "object", "required": ["low", "high"], "properties": {"low": _NUMBER, "high": _NUMBER}},
         },
     },
     # ``point``: the one point read (never its neighbours: the arrow keys ask a step each time), with its line's

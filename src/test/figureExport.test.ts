@@ -9,7 +9,7 @@ import test from 'node:test';
 import type { FigureDrawPayload, FigureDrawResult, FigureExportPayload, FigureSpec } from '../shared/protocol/generated/backendProtocolSchema';
 import { FigureExportDropped, type Figure, type FigureInspection } from '../webview/figure/figure';
 import { createCompareOverlayScreen, type OverlayPaint } from '../webview/screens/compareOverlay';
-import { figurePage, SCENE_SIZE, scenePicture, sceneSpec, WORDS, type FigurePage } from './helpers/figureStandIn';
+import { figurePage, SCENE_SIZE, scenePicture, sceneSpec, WORDS, type FigurePage, pictureGestures } from './helpers/figureStandIn';
 import type { Scene } from './helpers/figureOverlayRun';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -105,7 +105,7 @@ function overlayScreen(page: FigurePage) {
     Object.defineProperty(host, 'clientHeight', { get: () => 300 });
     page.window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
     const screen = createCompareOverlayScreen({
-        document: doc, host, readout: el(), headlineHost: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay',
+        document: doc, host, readout: el(), headlineHost: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
         zoom: () => ZOOM, freshZoom: () => ZOOM, rerender: () => undefined,
     });
     // The off-page Figure the PNG is drawn by: its canvas, caught as the screen makes it.

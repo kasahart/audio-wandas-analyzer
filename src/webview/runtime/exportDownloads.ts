@@ -57,17 +57,20 @@ export function rowSaysPlaced(piece: Element): PlacedWords {
 
 const isCanvas = (piece: HTMLElement): piece is HTMLCanvasElement => typeof (piece as HTMLCanvasElement).getContext === 'function' || typeof (piece as HTMLCanvasElement).width === 'number';
 
+/** The layers of lines (cursor, region, frame) over a Figure: a row's, and a spectrogram's of 比較解析 (screens/pictureFrame.ts). */
+const LINES_LAYER = '.track-row-layer, .picture-frame-layer';
+
 /**
- * What the image is made of, in the page's order: the canvases on show (not a row's layer of lines, which the composer
- * lays over its Figure), and the box of a row that has no Figure and says why (its answers failed, or have not come):
+ * What the image is made of, in the page's order: the canvases on show (not the layer of lines over a Figure, which the
+ * composer lays over it), and the box of a row that has no Figure and says why (its answers failed, or have not come):
  * the row keeps its place in the image, with its words.
  */
 export function visibleExportCanvases(wrapper: Element | null): HTMLElement[] {
     if (!wrapper) {
         return [];
     }
-    return Array.from(wrapper.querySelectorAll<HTMLElement>('canvas:not(.track-row-layer), .track-row-figure')).filter(piece =>
-        piece.offsetParent !== null && (piece.tagName === 'CANVAS' || (!piece.querySelector('canvas:not(.track-row-layer)') && rowSays(piece) !== '')));
+    return Array.from(wrapper.querySelectorAll<HTMLElement>(`canvas:not(${LINES_LAYER}), .track-row-figure`)).filter(piece =>
+        piece.offsetParent !== null && (piece.tagName === 'CANVAS' || (!piece.querySelector(`canvas:not(${LINES_LAYER})`) && rowSays(piece) !== '')));
 }
 
 /** `text` as it fits in `width`: its middle left out (…) when it is wider, so its end (the channel, a suffix) stays. */
@@ -135,7 +138,7 @@ export function composeTrackCanvases(document: Document, pieces: HTMLElement[], 
         }
         if (canvas) {
             ctx.drawImage(canvas, x, y);
-            const layer = canvas.parentElement?.querySelector<HTMLCanvasElement>('canvas.track-row-layer');
+            const layer = canvas.parentElement?.querySelector<HTMLCanvasElement>(`canvas:is(${LINES_LAYER})`);
             if (layer && layer !== canvas && layer.width > 0 && layer.height > 0) ctx.drawImage(layer, x, y, canvas.width, canvas.height);
         }
         if (says.text) {

@@ -98,6 +98,8 @@ export interface ComparisonSessionPorts {
     client: LazyAnalysisBackend & Pick<AnalysisClient, 'buildRecipe' | 'requestBandAudio'>;
     /** Displayed calibration context for `filePath`; undefined ignores the request, throwing reports it. */
     lazyContext(filePath: string): CalibrationRequestContext | undefined;
+    /** Whether the open folder lists that recording: a tile of it is listened to without being a track. Left out: none is. */
+    listed?(filePath: string): boolean;
     lazyFailed?(request: LazyAnalysisRequest, reason: string): void;
     releaseTrackDetail(filePath: string): PromiseLike<unknown> | void;
     /** Paths currently shown; an empty list skips reanalysis entirely. */
@@ -512,9 +514,12 @@ export class ComparisonSessionController {
             const pending = this.ports.publish({ type: 'band-audio-error', requestId, error });
             if (thenable(pending)) await pending;
         };
-        const context = this.ports.lazyContext(request.filePath);
-        if (!context) return failed('The recording is no longer shown');
-        const current = (): boolean => scope.canPublish(request.filePath, context.analysisRevision);
+        const listed = this.ports.listed?.(request.filePath) ?? false;
+        let context: CalibrationRequestContext | undefined;
+        // (A host may throw for a recording that is no track, the browser version's; a listed one is answered all the same.)
+        try { context = this.ports.lazyContext(request.filePath); } catch (error) { if (!listed) return failed(this.reasonOf(error)); }
+        if (!context && !listed) return failed('The recording is no longer shown');
+        const current = (): boolean => (context ? scope.canPublish(request.filePath, context.analysisRevision) : scope.isCurrent());
         try {
             const made = await this.ports.client.requestBandAudio(ask, requestId);
             if (!current()) return failed('The recording was analysed again; press ▶ again');

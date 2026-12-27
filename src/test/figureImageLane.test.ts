@@ -492,7 +492,9 @@ test('a drag pressed on an edge of the frame moves that edge alone, a corner its
     const page = figurePage();
     const { figure, told, ranges, drag, letGo } = framed(page, () => THE_FRAME);
     assert.ok(2 * FRAME_GRIP_PX >= 8, `${RULE} (an edge's hit area is at least 8 px)`);
-    // The left edge, pressed 5 px outside it, dragged 30 px left: the start alone moves; no box (the loop shows itself).
+    // The left edge, pressed 5 px outside it, dragged 30 px left: the start alone moves; no box where the screen shows
+    // the loop itself as it is dragged (`ranging`: a Tracks row), a box where it does not (a spectrogram of 比較解析).
+    const off = figure.on('ranging', () => undefined);
     drag([EDGE.left - FRAME_GRIP_PX, MIDDLE[1]], [-30, 12]);
     assert.deepEqual(told[0]?.part, { left: true, right: false, top: false, bottom: false }, RULE);
     near(told[0]?.x?.[0] ?? NaN, 0.4, 'the start, 30 px (0.1 s) earlier', 1e-9);
@@ -505,6 +507,10 @@ test('a drag pressed on an edge of the frame moves that edge alone, a corner its
     assert.ok(crossed[0] < crossed[1], `${RULE} (the ends never cross)`);
     near(crossed[1] - crossed[0], (FRAME_MIN_PX / 600) * 2, 'the least width, 9 px', 1e-9);
     letGo([EDGE.right + 80, MIDDLE[1]]);
+    off();
+    drag([EDGE.left, MIDDLE[1]], [-30, 0]);
+    assert.ok(figure.inspect().box, 'nothing else shows the end moving: the box does');
+    letGo([EDGE.left - 30, MIDDLE[1]]);
     // The top edge, pressed 5 px inside it: the band's high end alone, and the box is drawn.
     told.length = 0;
     drag([MIDDLE[0], EDGE.top + FRAME_GRIP_PX], [25, -10]);

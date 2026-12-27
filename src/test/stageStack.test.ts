@@ -5,19 +5,19 @@
  * the two recordings in one lane with the Δ's keys, and writes what the picture says in the UI's words (the two
  * levels of the fading and how many rows stay are the picture's, never worked out here); a picture that says the two
  * are not laid over one another is drawn again a lane each, with the reason in words, and is not asked again until
- * the recordings or their answers are others; a height clicked hands on the band the service read.
+ * the recordings or their answers are others; its mouse is every spectrogram's (screens/pictureFrame.ts).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { FigureDrawPayload, FigureDrawResult, FigureKey, FigureReadPayload } from '../shared/protocol/generated/backendProtocolSchema';
 import { createStageStack, type StageStackAt } from '../webview/runtime/stageStack';
-import { figurePage, type FigurePage } from './helpers/figureStandIn';
+import { figurePage, type FigurePage, pictureGestures } from './helpers/figureStandIn';
 
 const key = (name: string): FigureKey => ({ key: name, state: 'usable', version: name });
 const of = (compare = 'image-c'): StageStackAt => ({ of: {
-    base: { image: key('image-b'), name: 'fan-01.wav', colour: '#3b82f6' },
-    compare: { image: key(compare), name: 'fan-09.wav', colour: '#d4b20f' },
+    base: { path: '/d/fan-01.wav', image: key('image-b'), name: 'fan-01.wav', colour: '#3b82f6' },
+    compare: { path: '/d/fan-09.wav', image: key(compare), name: 'fan-09.wav', colour: '#d4b20f' },
     fade: { compare: key('spectrum-c'), base: [key('spectrum-b')] },
 } });
 const AXIS = { quantity: 'level' as const, unit: 'FS', reference: 1, referenceLabel: 'dBFS', calibration: 'uncalibrated' as const, xScale: 'linear' as const, yScale: 'log' as const, y: 'frequency' };
@@ -35,13 +35,14 @@ function picture(draw: FigureDrawPayload, status: string): FigureDrawResult {
 }
 function made(language = 'en', on = false) {
     const page: FigurePage = figurePage();
-    const told = { kept: on, rerenders: 0, hints: [] as string[], bands: [] as Array<{ low: number; high: number }>, over: [] as Array<[string, number | undefined]> };
-    const stack = createStageStack({ document: page.document, strings: getStrings(language), figures: page.answers, hint: text => { told.hints.push(text); }, kept: { on: () => told.kept, set: next => { told.kept = next; } }, rerender: () => { told.rerenders += 1; }, listen: band => { told.bands.push(band); }, layOver: (path, slot) => { told.over.push([path, slot]); }, conditions: () => 'Input → HPF 200 Hz · Region All' });
+    const mouse = pictureGestures();
+    const told = { kept: on, rerenders: 0, hints: [] as string[], over: [] as Array<[string, number | undefined]> };
+    const stack = createStageStack({ document: page.document, strings: getStrings(language), figures: page.answers, hint: text => { told.hints.push(text); }, kept: { on: () => told.kept, set: next => { told.kept = next; } }, rerender: () => { told.rerenders += 1; }, gestures: mouse.gestures, pictureHint: () => 'the mouse on a spectrogram', layOver: (path, slot) => { told.over.push([path, slot]); }, conditions: () => 'Input → HPF 200 Hz · Region All' });
     page.host.append(stack.button, stack.section);
     const note = (): string => stack.section.querySelector('[data-stage-stack-note]')?.textContent ?? '';
     /** The draws asked since the last look, each answered as `status`; their lanes' ids. */
     const drawn = (status = 'drawn'): string[][] => page.draws().map(draw => { const payload = draw.message.payload as FigureDrawPayload; draw.answer(picture(payload, status)); return payload.spec.lanes.map(lane => lane.id); });
-    return { page, stack, told, note, drawn };
+    return { page, stack, told, note, drawn, mouse };
 }
 
 test('turned off, the choice asks for nothing, and is not offered where there is nothing to offer', () => {
@@ -194,28 +195,42 @@ test('with no two recordings to lay over one another the row says what is missin
     assert.equal(stack.section.querySelector<HTMLElement>('[data-action="stage-stack-png"]')?.hidden, true);
 });
 
-test('a height that stays, clicked, hands on the band the service read there; a faint one says there is none, with the picture\'s level', () => {
-    const { page, stack, told, drawn } = made();
+test('the mouse on the two laid over one another is a track\'s: a drag places the frame, a drag on it moves it, a click is heard from there, an Alt+drag zooms (R13)', () => {
+    const rule = 'Rule: a spectrogram answers the same gestures on every screen (docs/display-rules.md R13). Fix: screens/pictureFrame.ts, FigureOptions.picksRange';
+    const { page, stack, drawn, mouse } = made();
     stack.act('stage-stack');
     stack.paint(of());
     drawn();
-    const canvas = stack.section.querySelector('canvas');
+    const canvas = stack.section.querySelector<HTMLCanvasElement>('canvas[data-figure]');
     assert.ok(canvas);
     canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 240, right: 600, bottom: 240, x: 0, y: 0, toJSON: () => ({}) });
-    const press = (y: number, band: { low: number; high: number } | null): void => {
-        page.mouse(canvas, 'mousemove', 200, y, { buttons: 0 });
-        const read = page.reads().at(-1);
-        assert.ok(read, 'a read was asked');
-        const payload = read.message.payload as FigureReadPayload;
-        read.answer({ status: 'point', figureId: payload.figureId, pictureId: payload.pictureId, requestNumber: payload.requestNumber, lane: 'stack', line: 'compare1', role: 'compare1', version: 'v', near: true, point: { index: 0, row: 1, x: 0.5, y: 1000, value: -40, key: 'image-c', ...(band ? { band } : {}) } });
-        page.mouse(canvas, 'mousedown', 200, y);
-        page.mouse(canvas, 'mouseup', 200, y);
+    const drag = (from: [number, number], to: [number, number], keys: MouseEventInit = {}): void => {
+        page.mouse(canvas, 'mousedown', ...from, keys);
+        page.mouse(canvas, 'mousemove', ...to, { buttons: 1, ...keys });
+        page.mouse(canvas, 'mouseup', ...to, keys);
     };
-    press(60, { low: 900, high: 1100 });
-    assert.deepEqual(told.bands, [{ low: 900, high: 1100 }]);
-    press(120, null);
-    assert.deepEqual(told.bands.length, 1);
-    assert.equal(told.hints.at(-1), 'This height is drawn faint (its Δ is within 3 dB, or there is none): no band to listen through here');
+    drag([200, 60], [300, 120]);
+    const [name, region, band] = mouse.told[0] as [string, { start: number; end: number }, [number, number]];
+    assert.equal(name, 'framed', rule);
+    assert.ok(region.start > 0 && region.end > region.start && region.end < 2 && band[0] > 20 && band[1] > band[0], `${rule}: ${JSON.stringify(mouse.told)}`);
+    assert.deepEqual(page.draws(), [], 'a plain drag zooms nothing');
+    // The frame there now: a drag from its inside moves it whole, by as much in time as the pointer went.
+    Object.assign(mouse.held, { region, band: { low: band[0], high: band[1] } });
+    drag([250, 90], [280, 90]);
+    const [moved, to, , part] = mouse.told[1] as [string, { start: number; end: number }, unknown, object];
+    assert.equal(moved, 'moved', rule);
+    assert.deepEqual(part, { left: false, right: false, top: false, bottom: false });
+    assert.ok(to.start > region.start && Math.abs((to.end - to.start) - (region.end - region.start)) < 1e-9, `${rule}: ${JSON.stringify(to)}`);
+    page.mouse(canvas, 'mousemove', 450, 90, { buttons: 0 });
+    page.mouse(canvas, 'mousedown', 450, 90);
+    page.mouse(canvas, 'mouseup', 450, 90);
+    for (let reads = page.reads(); reads.length; reads = page.reads()) for (const read of reads) { const asked = read.message.payload as FigureReadPayload; read.answer({ status: 'outside', figureId: asked.figureId, pictureId: asked.pictureId, requestNumber: asked.requestNumber, lane: 'stack' }); }
+    const [touched, recording, seconds] = mouse.told[2] as [string, string, number];
+    assert.deepEqual([touched, recording], ['touched', '/d/fan-09.wav'], `${rule}: the compared recording is heard`);
+    assert.ok(seconds > region.end && seconds < 2, String(seconds));
+    drag([200, 60], [300, 120], { altKey: true });
+    assert.equal(mouse.told.length, 3, rule);
+    assert.equal(page.draws().length, 1, `${rule}: an Alt+drag is the box zoom`);
 });
 
 test('the recordings with a line that are not in the picture are named above it, and one can be laid over the base (R6)', () => {

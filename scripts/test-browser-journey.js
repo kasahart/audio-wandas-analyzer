@@ -116,7 +116,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                     'the table lists the two WAVs, one row each, and not the text file');
             });
 
-        await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, then pressed Table',
+        await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, dragged a frame on one and clicked in it, then pressed Table',
             'src/webview/runtime/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tilePanel.ts', async () => {
                 await showView(page, 'tiles');
                 await page.waitForFunction(() => {
@@ -128,6 +128,23 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 }, null, { timeout: 120000 });
                 // The Web version keeps the pictures in memory only: it has no line to make the rest of them.
                 assert.equal(await page.locator('[data-tiles-make]').isVisible(), false, 'the browser version shows no "Make the rest"');
+                // A frame placed by a drag, then a click in it: the recording is no track, and is heard through the frame's height
+                // (docs/display-rules.md R13; requestBandAudio in staticHost.ts).
+                const picture = page.locator('.entry-tile canvas[data-figure]').first();
+                const box = await picture.boundingBox();
+                const frame = await picture.evaluate(canvas => canvas.__figureInspect().lanes[0].frame);
+                const at = (x, y) => [box.x + frame.left + frame.width * x, box.y + frame.top + frame.height * y];
+                await page.mouse.move(...at(0.3, 0.7));
+                await page.mouse.down();
+                await page.mouse.move(...at(0.7, 0.3), { steps: 4 });
+                await page.mouse.up();
+                await page.locator('[data-tiles-frame]').waitFor();
+                await page.mouse.click(...at(0.5, 0.5));
+                await page.waitForFunction(() => {
+                    const sound = document.querySelector('audio[data-tiles-sound]');
+                    return !!sound?.currentSrc && sound.currentTime > 0;
+                }, null, { timeout: 60000 });
+                await page.locator('[data-tiles-frame]').click();
                 await showView(page, 'table');
                 await row('b-compare.wav').waitFor();
             });

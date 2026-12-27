@@ -445,6 +445,7 @@ export function renderComparisonStyles(): string {
         button.entry-tiles-large-close:hover, button.entry-tiles-large-close:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-large-figures { display: flex; gap: 16px; align-items: flex-start; }
         .entry-tiles-large-figures.is-stacked { flex-direction: column; gap: 8px; }
+        [data-large-figure] { position: relative; }
         .entry-tiles-large-part { flex: 1 1 0; min-width: 0; }
         .entry-tiles-large-caption { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 2px 56px; }
         /* The base's name in the text colour (the base blue on the dark ground read poorly), its role a blue mark before it. */
@@ -1226,7 +1227,7 @@ export function renderComparisonStyles(): string {
         /* The Figure draws its bitmap at the device's pixels (fill: true); this rule keeps the canvas at its row's size. */
         .track-row-figure > canvas[data-figure] { display: block; width: 100%; height: 100%; outline: none; cursor: crosshair; }
         .track-row-figure > canvas[data-figure]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-        .track-row-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .track-row-layer, .picture-frame-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
         .track-row-says { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; pointer-events: none; z-index: 1; white-space: pre-line; text-align: center; }
         .track-row-says[hidden] { display: none; }
         /* The keyboard's place: a focused lane, the cursor spectrum or a resize edge has a ring in the theme's focus colour (the mouse's focus has none). */

@@ -24,7 +24,7 @@ numpy を使えるのは、この 5 つのファイルだけです（決まり A
 |---|---|---|---|---|
 | `lines`（スペクトルの重ね描き） | `Answer` | `confirmed_range` | `drawn_line` | `pick` |
 | `image`（スペクトログラム、粗さ、ケプストログラム。1 段に 1 つの録音。同じ図の `image` の段は、横、縦、色の範囲をそろえる） | `ImageAnswer`（行の軸と量から、対数か線形か、まとめ方が決まる） | `image_axes`、`image_extent`、`image_colour`（色の範囲。レベルは `colour_range`、ケプストログラムは 0 を中心に対称、粗さは最小から最大） | `drawn_image`（セルと、その境界＝配置。まとめるセルの中の最大。符号つきは絶対値が最大の値） | `pick_cell` |
-| `image` に 2 本と `fade`（2 つの録音のスペクトログラムを重ねる。1 本目が下、2 本目が上。`fade` は薄さを決める Δ の答えの鍵） | `ImageAnswer` を 2 つと、Δ の `Answer` | 2 つを 1 つの図の 2 つの熱図として、横、縦、色をそろえる | `drawn_image` を 2 回と、行ごとの強さ `fade_rows`（配置：|Δ| が 3 dB 以下で 0、9 dB 以上で 1。Δ の点は `fade_point` が選ぶ） | `pick_cell`（上の絵のセル）と、その高さの帯 `height_band`（オ） |
+| `image` に 2 本と `fade`（2 つの録音のスペクトログラムを重ねる。1 本目が下、2 本目が上。`fade` は薄さを決める Δ の答えの鍵） | `ImageAnswer` を 2 つと、Δ の `Answer` | 2 つを 1 つの図の 2 つの熱図として、横、縦、色をそろえる | `drawn_image` を 2 回と、行ごとの強さ `fade_rows`（配置：|Δ| が 3 dB 以下で 0、9 dB 以上で 1。Δ の点は `fade_point` が選ぶ） | `pick_cell`（上の絵のセル） |
 | `band`（時間信号。録音ごとに 1 本。中央値は取らない） | `SignalAnswer`（標本と、開始時刻、標本化周波数。時刻の配列は持たない） | `band_range`（横は標本の端から端、縦は画面内の標本の最大の絶対値から） | `drawn_band`（2 px に 1 区画、区画ごとの最小と最大の標本。それぞれの標本の時刻に置く） | `pick_sample` |
 | `bins`（分布図。群ごとに 1 段。利用者の表の数の列だけ） | `ColumnAnswer`（列の鍵と版、行の鍵、行ごとの値。空欄は NaN） | `value_axis`（値の軸。全部の段で 1 つ）、`count_axis`（件数の軸）、`bins_range` | 配置：`bin_edges`（48 区間の境界）、`bin_of`（行が入る区間）、`stacked_levels`（点の段） | `pick`（`bin_lines` が棒、行、役割の線を読む線に直す）、`bin_under`（点がない場所の区間） |
 

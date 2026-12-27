@@ -13,9 +13,6 @@ for a Δ in dB never under ``BAND_FLOOR_DB`` (a peak smaller than that: its own 
 at or under 0 Hz, ends it. The band's ends are the outer edges of the first and last such point's cells
 (``thinning.cell_edges``, the edges the bars are drawn between: a 1/N-octave band's own edges; an FFT bin's, half
 a bin either side). Points are chosen and their places said: no value is made.
-
-A height of two spectrograms laid over one another (``height_band``): the band of the Δ's point at that height, by
-the same rule, where the height is drawn at all (its |Δ| over ``thinning.FADE_GONE_DB``).
 """
 
 from __future__ import annotations
@@ -26,7 +23,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from figures.pick import data_step
-from figures.thinning import FADE_GONE_DB, cell_edges, fade_point
+from figures.thinning import cell_edges
 
 #: A Δ in dB under this is not part of its peak's band, however low half the peak's height is.
 BAND_FLOOR_DB = 3.0
@@ -112,18 +109,3 @@ def peak_band(
     edges = cell_edges(xs, log_cells)
     low, high = max(float(edges[first]), 0.0), float(edges[last + 1])
     return (low, high) if math.isfinite(low) and math.isfinite(high) and high > low else None
-
-
-def height_band(
-    xs: np.ndarray, values: np.ndarray, low: float, high: float, *, log_cells: bool, log_rows: bool
-) -> tuple[float, float] | None:
-    """The frequency band a drawn row, from ``low`` to ``high`` (Hz), of two spectrograms laid over one another stands
-    in: ``peak_band`` of the point of the Δ (its answer ``xs``, ``values``) the row is faded by (``fade_point``: what
-    is played is what made the row stand out, wherever in the row the press is). None where the Δ has no value there,
-    or the row is drawn faint (|Δ| at or under ``FADE_GONE_DB``: nothing stands out to listen for)."""
-    xs = np.asarray(xs, dtype=np.float64)
-    values = np.asarray(values, dtype=np.float64)
-    index = fade_point(xs, values, low, high, log_cells=log_cells, log_rows=log_rows)
-    if index < 0 or not abs(float(values[index])) > FADE_GONE_DB:
-        return None
-    return peak_band(xs, values, index, log_cells=log_cells, floor=BAND_FLOOR_DB)

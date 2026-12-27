@@ -42,7 +42,7 @@ import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrenc
 import { zoomKeyAction } from '../shell/zoomKeys';
 import { installRangePopover, openAxisPart, type RangePopover, type RangePopoverStrings } from '../shell/rangePopover';
 import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, type ValueScale } from './axisScale';
-import { inDb, levelAxisName, levelUnitOfName, lineAxisNames, type LineAxisWords, colourAxisName, deltaAxisName, rowsAxisName, withDeltaPair } from './axisNames';
+import { inDb, levelAxisName, levelUnitOfName, lineAxisNames, type LineAxis, type LineAxisWords, colourAxisName, deltaAxisName, rowsAxisName, withDeltaPair } from './axisNames';
 import { BINS_COLOURS, paintBins, placeBins, type PlacedBins } from './binsLane';
 import { fieldWindow } from './fieldWindow';
 import { placeLineNames, type PlacedName } from './lineNames';
@@ -438,9 +438,10 @@ export interface FigureOptions {
      * Where the screen takes a stretch (range) and this says so, a plain drag picks the stretch and an Alt+drag is the
      * box zoom: the two drags change places (the Tracks rows, whose plain drag places what is listened to). While it
      * says no (the screen's Zoom is armed), they are as on every other Figure: a plain drag zooms, an Alt+drag picks.
-     * Not asked where it is left out.
+     * Null: this lane has no stretch and no place to take (a lane of lines beside the spectrograms): its drags and
+     * clicks are those of a Figure whose screen listens to neither. Not asked where it is left out.
      */
-    picksRange?: () => boolean;
+    picksRange?: (lane: string) => boolean | null;
     /** A plain drag zoomed into its box while `picksRange` said no: the screen's Zoom ends with it. */
     dragZoomed?: () => void;
     /**
@@ -637,6 +638,10 @@ export interface Figure {
      * stretch on. Null: no frame, or the lane is not drawn.
      */
     frameBox(lane: string): { left: number | null; right: number | null; top: number | null; bottom: number | null } | null;
+    /** What a lane's axes are of, as its picture says (not said: a frequency), and whether it is a picture (an image); null while none is drawn. */
+    axes(lane: string): { x?: LineAxis['x']; y?: 'frequency' | 'bark' | 'quefrency'; image: boolean } | null;
+    /** Where a value across is on a lane as drawn (canvas CSS px, beyond the plot too); null while it is not drawn. */
+    acrossAt(lane: string, x: number): number | null;
     /**
      * A press on the screen's own handle for its frame on that lane (a control beside it): the drag from there moves the
      * whole frame, as one begun inside it does. A press let go where it was does nothing here (the click is the control's).
@@ -2374,6 +2379,8 @@ export function createFigure(options: FigureOptions): Figure {
         return [x ? (picture.axis.x === 'date' ? `${dateText(x[0])}–${dateText(x[1])}` : secondsSpanText(x[0], x[1])) : '', y ? `${rowText(y[0])}–${rowText(y[1])}` : ''].filter(text => text).join(' · ');
     };
     const tellFraming = (drag: Parameters<FigureSignals['framing']>[0]): void => { for (const listener of [...listeners.framing]) listener(drag); };
+    /** Whether the screen takes a stretch of this lane (FigureOptions.picksRange). */
+    const takesRange = (lane: string): boolean => listeners.range.size > 0 && options.picksRange?.(lane) !== null;
     const onMove = (event: MouseEvent): void => {
         if (disposed) return;
         lastClient = { clientX: event.clientX, clientY: event.clientY };
@@ -2382,7 +2389,7 @@ export function createFigure(options: FigureOptions): Figure {
             const at = placeOf(event);
             if (!press.isDrag && exceedsDragThreshold(event.clientX - press.clientX, event.clientY - press.clientY)) { press.isDrag = true; presses.dragging = true; }
             // A drag begun on the screen's frame moves it, or the edges grabbed: told as it goes; its box is drawn
-            // where its stretch up changes (across, the screen shows the stretch itself: R17).
+            // where its stretch up changes (across, a screen that listens to `ranging` shows the stretch itself: R17).
             if (press.isDrag && press.grip) {
                 press.to = at;
                 pointer = at;
@@ -2390,7 +2397,7 @@ export function createFigure(options: FigureOptions): Figure {
                 const made = framed(lane, grip, at.x - press.x, at.y - press.y, event.shiftKey);
                 tellAcross({ x: lane.x.at(Math.max(0, Math.min(1, (at.x - lane.frame.left) / lane.frame.width))) });
                 tellFraming({ lane: lane.id, part: grip.part, x: made.x, y: made.y, done: false });
-                if (made.y && !((grip.part.left || grip.part.right) && !grip.part.top && !grip.part.bottom)) {
+                if (!listeners.ranging.size || (made.y && !((grip.part.left || grip.part.right) && !grip.part.top && !grip.part.bottom))) {
                     box = { lane: lane.id, from: { x: made.box.left, y: made.box.top }, to: { x: made.box.right, y: made.box.bottom }, band: true };
                     const label = framedText(lane, made.x, made.y);
                     if (label) box.label = label;
@@ -2421,7 +2428,7 @@ export function createFigure(options: FigureOptions): Figure {
                 pointer = at;
                 // An Alt+drag that picks a stretch (range) is shaded as it goes, as the stretch picked is drawn: the
                 // whole height of a lines lane (a stretch across), the box itself on an image lane (across and up).
-                const picking = press.alt && listeners.range.size > 0;
+                const picking = press.alt && takesRange(press.lane.id);
                 const frame = press.lane.frame;
                 box = picking && !press.lane.lane.image
                     ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, band: true }
@@ -2467,9 +2474,9 @@ export function createFigure(options: FigureOptions): Figure {
         else if (pointer) onLeave();
     };
     /** An Alt+drag the screen shows as it goes (FigureSignals.ranging), not as a box. */
-    const showsRanging = (drag: { alt: boolean }): boolean => drag.alt && listeners.range.size > 0 && listeners.ranging.size > 0;
+    const showsRanging = (drag: { alt: boolean; lane: LaneView }): boolean => drag.alt && takesRange(drag.lane.id) && listeners.ranging.size > 0;
     /** An Alt+drag shown as it went ended picking nothing: the screen puts back what it showed. */
-    const rangingDropped = (drag: { isDrag: boolean; alt: boolean } | null): void => {
+    const rangingDropped = (drag: { isDrag: boolean; alt: boolean; lane: LaneView } | null): void => {
         if (drag?.isDrag && showsRanging(drag)) for (const listener of listeners.ranging) listener(null);
     };
     /** How far a Shift+drag is from its press, in the lane's values across (its axis is linear: a time axis). */
@@ -2490,9 +2497,10 @@ export function createFigure(options: FigureOptions): Figure {
         // Shift+drag is the screen's where it takes one; else the drag picks a stretch or zooms: Alt picks, unless the
         // screen's plain drag picks (picksRange), where Alt zooms.
         const shift = event.shiftKey && !event.altKey && listeners.shift.size > 0;
-        const swapped = listeners.range.size > 0 && options.picksRange?.() === true;
+        const taken = takesRange(lane.id);
+        const swapped = taken && options.picksRange?.(lane.id) === true;
         const alt = !shift && (swapped ? !event.altKey : event.altKey);
-        const armed = !shift && !alt && !event.altKey && listeners.range.size > 0 && options.picksRange?.() === false;
+        const armed = !shift && !alt && !event.altKey && taken && options.picksRange?.(lane.id) === false;
         // A picking drag pressed on the screen's frame grabs it.
         const grip = alt && listeners.framing.size > 0 ? frameGripAt(lane, at) : null;
         press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift, read, ...(armed ? { armed: true } : {}), ...(grip ? { grip } : {}) };
@@ -2520,7 +2528,7 @@ export function createFigure(options: FigureOptions): Figure {
         presses.dragging = false;
         if (!done.isDrag && done.handle) return;
         if (!done.isDrag) {
-            clickReleased(presses, token, event.detail, current => (listeners.place.size ? placeTap(done, current) : tap(done.read, current)), resetView);
+            clickReleased(presses, token, event.detail, current => (listeners.place.size && options.picksRange?.(done.lane.id) !== null ? placeTap(done, current) : tap(done.read, current)), resetView);
             // Let go a few pixels from the press (within the drag threshold): what is read from now is read where it was let go.
             const at = placeOf(event);
             if (event.target === canvas && (at.x !== done.x || at.y !== done.y)) { pointer = at; readAt(at.x, at.y); }
@@ -2545,7 +2553,7 @@ export function createFigure(options: FigureOptions): Figure {
         if (x1 - x0 <= 0.005) { rangingDropped(done); paint(); return; }
         const across = [lane.x.at(x0), lane.x.at(x1)] as const;
         // Alt+drag picks a stretch across where the screen takes one (range); elsewhere it is a drag as any (a box zoom).
-        if (done.alt && listeners.range.size) {
+        if (done.alt && takesRange(lane.id)) {
             // An image lane boxed: the stretch up too, unless the box is a thin line or (nearly) the lane's whole height.
             const boxedUp = !!lane.lane.image && !done.acrossOnly && (y1 - y0) * lane.frame.height > RANGE_UP_MIN_PX && !(y0 < RANGE_UP_EDGE && y1 > 1 - RANGE_UP_EDGE);
             tellRange({ ...rangeOf(lane.id, across[0], across[1]), from: across[fx(done.x) <= fx(to.x) ? 0 : 1], ...(boxedUp ? { y: [lane.up.at(y0), lane.up.at(y1)] as [number, number] } : {}) });
@@ -2669,7 +2677,7 @@ export function createFigure(options: FigureOptions): Figure {
     const hintAt = (at: { x: number; y: number } | null): void => {
         const under = at ? laneOrAxisAt(at.x, at.y) : null;
         const bar = !!at && !under && laneViews().some(lane => !!lane.lane.image && at.x > lane.frame.left + lane.frame.width && at.y >= lane.frame.top && at.y <= lane.frame.top + lane.frame.height);
-        const grip = at && under && !under.axis && listeners.framing.size > 0 && options.picksRange?.() !== false ? frameGripAt(under.lane, at) : null;
+        const grip = at && under && !under.axis && listeners.framing.size > 0 && options.picksRange?.(under.lane.id) !== false ? frameGripAt(under.lane, at) : null;
         // Only these pointers are put on and taken off here: any other cursor on the canvas is its screen's.
         const cursor = bar ? 'pointer' : grip ? gripCursor(grip.part) : '';
         if (cursor !== shownCursor) { shownCursor = cursor; canvas.style.cursor = cursor; }
@@ -2860,6 +2868,16 @@ export function createFigure(options: FigureOptions): Figure {
             if (!lane || !frame) return null;
             const up = frame.y && lane.lane.image ? frame.y : null;
             return { left: frame.x ? xPx(lane, frame.x[0]) : null, right: frame.x ? xPx(lane, frame.x[1]) : null, top: up ? upPx(lane, up[1]) : null, bottom: up ? upPx(lane, up[0]) : null };
+        },
+        axes(id) {
+            const lane = laneViews().find(item => item.id === id)?.lane;
+            // (An image's axis across is the file's own time where the picture does not say another.)
+            const x = lane?.axis.x ?? (lane?.kind === 'image' ? 'time' : undefined);
+            return lane ? { ...(x ? { x } : {}), ...(lane.axis.y ? { y: lane.axis.y } : {}), image: !!lane.image } : null;
+        },
+        acrossAt(id, x) {
+            const lane = laneViews().find(item => item.id === id);
+            return lane ? xPx(lane, x) : null;
         },
         grabFrame(id, event) {
             const lane = laneViews().find(item => item.id === id);

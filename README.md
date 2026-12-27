@@ -19,7 +19,7 @@
 5. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation at the end, and a step's **…** adds one right after it; click a step to see its result for every recording.
 6. **Take it with you.** From the **…** at the right end of the row above the figures, export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
-The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0–3, and **Touch plays**, which turns off the sound of a click. To zoom, use Ctrl+wheel, **+ −**, Alt+drag, or **Box zoom** and one drag; on the spectra and in Compare a plain drag zooms.
+The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0–3, and **Touch plays**, which turns off the sound of a click. To zoom, use Ctrl+wheel, **+ −**, Alt+drag, or **Box zoom** and one drag; on the line plots (the spectra, the lines of Compare) a plain drag zooms. The mouse is the same on every spectrogram: a frame can also be placed in Compare and on a tile.
 
 **Tracks:** check a peak's harmonics, play from any moment, and listen to one part of the picture.
 

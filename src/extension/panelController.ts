@@ -596,6 +596,7 @@ export class PanelController implements vscode.Disposable {
             stftOptions: () => loadPersistedStftOptions(this.context),
             client: this.backend,
             lazyContext: (filePath) => this.displayedCalibration(session, filePath),
+            listed: (filePath) => session.directorySelection?.allFilePaths.includes(filePath) ?? false,
             releaseTrackDetail: (filePath) => { void this.backend.releaseTrackDetail(filePath); },
             activeFilePaths: () => session.getActiveFilePaths(),
             reanalyze: (stftOptions, scope) => this.reanalyze(session, stftOptions, scope),

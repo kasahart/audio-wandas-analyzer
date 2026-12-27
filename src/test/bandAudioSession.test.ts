@@ -12,7 +12,7 @@ import { ComparisonSessionController, type ComparisonSessionPorts, type SessionP
 const ask = { type: 'request-band-audio' as const, requestId: 'band-audio-1', filePath: '/a.wav', sourceVersion: 'v1', startNorm: 0, endNorm: 1, lowHz: 200, highHz: 400 };
 const made = { wavBase64: 'UklGRg==', sampleRate: 48000, startSeconds: 0, durationSeconds: 1 };
 
-function controllerWith(options: { context?: boolean; revisionMoves?: boolean; panelGone?: boolean }) {
+function controllerWith(options: { context?: boolean | 'throws'; listed?: boolean; revisionMoves?: boolean; panelGone?: boolean }) {
     const published: SessionPublication[] = [];
     const context = { analysisRevision: 0 };
     const ports = {
@@ -20,7 +20,8 @@ function controllerWith(options: { context?: boolean; revisionMoves?: boolean; p
         scope: () => ({ isCurrent: () => !options.panelGone, canPublish: (_path: string, revision: number | undefined) => revision === 0 }),
         publish: (message: SessionPublication) => { published.push(message); },
         stftOptions: () => undefined,
-        lazyContext: () => (options.context === false ? undefined : context),
+        lazyContext: () => { if (options.context === 'throws') throw new Error('no track'); return options.context === false ? undefined : context; },
+        listed: () => options.listed === true,
         client: { requestBandAudio: async () => { if (options.revisionMoves) context.analysisRevision = 1; return made; } },
     } as unknown as ComparisonSessionPorts;
     return { controller: new ComparisonSessionController(ports), published };
@@ -32,8 +33,17 @@ test('a band clip is answered with its sound', async () => {
     assert.deepEqual(published.map(message => message.type), ['band-audio-result']);
 });
 
+test('a tile of the open folder is answered too: it is listened to without being a track', async () => {
+    // (VS Code gives a recording that is no track no context; the browser version throws.)
+    for (const context of [false, 'throws'] as const) {
+        const { controller, published } = controllerWith({ context, listed: true });
+        await controller.handle(ask);
+        assert.deepEqual(published.map(message => message.type), ['band-audio-result'], 'Rule: docs/display-rules.md R13: a tile plays the frame\'s band. Fix: src/shared/session/comparisonSessionController.ts bandAudio()');
+    }
+});
+
 test('an ask for a file no longer shown, or one analysed again meanwhile, is answered with an error, not dropped', async () => {
-    for (const options of [{ context: false }, { revisionMoves: true }]) {
+    for (const options of [{ context: false }, { context: 'throws' }, { revisionMoves: true }] as const) {
         const { controller, published } = controllerWith(options);
         await controller.handle(ask);
         assert.deepEqual(published.map(message => [message.type, 'requestId' in message && message.requestId]), [['band-audio-error', 'band-audio-1']], JSON.stringify(options));

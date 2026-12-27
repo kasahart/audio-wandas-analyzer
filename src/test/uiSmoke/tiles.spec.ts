@@ -904,6 +904,115 @@ test('a click on a tile\'s picture picks it and plays it, again stops it; its ca
     }
 });
 
+test('a drag on a tile places the frame, drawn on every tile, and every tile then plays it alone, through its band; the frame is grabbed; an Alt+drag zooms every tile; ✕ takes the frame away (R13)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-frame-'));
+    const lengths = [2, 2, 0.5];
+    const names = lengths.map((_, index) => `f_${index + 1}.wav`);
+    names.forEach((name, index) => writeFileSync(path.join(root, name), wav(0.05 * (index + 1), 500 + 200 * index, RATE, 1, lengths[index])));
+    const files: ScannedFile[] = names.map((name, index) => ({ filePath: path.join(root, name), result: { ok: true, input: { channels: [{}], durationS: lengths[index], fs: RATE } } }));
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
+    const rule = 'Rule: every spectrogram answers the same mouse, and a tile plays the frame alone (docs/display-rules.md R13). Fix: mouse() / shownSpan() / begin() in src/webview/runtime/tilePanel.ts, screens/pictureFrame.ts';
+    const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
+    const playingTiles = page.locator('.entry-tile.is-playing');
+    const chip = page.locator('[data-tiles-frame]');
+    const source = (): Promise<string> => page.evaluate(() => document.querySelector('audio[data-tiles-sound]')?.getAttribute('src') ?? '');
+    interface Ask { type: string; requestId: string; filePath: string; startNorm: number; endNorm: number; lowHz: number; highHz: number }
+    const asks = (): Promise<Ask[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Ask[] }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio'));
+    /** A place on a tile's picture, in the recording's seconds and Hz (every tile is shown over 0–2 s, 0–4 kHz). */
+    const at = async (index: number, seconds: number, hz: number): Promise<[number, number]> => {
+        const box = (await tileOf(index).locator('canvas[data-figure]').boundingBox())!;
+        const frame = await tileOf(index).locator('canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { left: number; top: number; width: number; height: number } }> } }).__figureInspect().lanes[0].frame);
+        return [box.x + frame.left + frame.width * seconds / 2, box.y + frame.top + frame.height * (1 - hz / 4000)];
+    };
+    const drag = async (from: [number, number], to: [number, number]): Promise<void> => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(...to, { steps: 4 });
+        await page.mouse.up();
+    };
+    /** Whether the frame's outline is drawn on a tile (any ink on its layer). */
+    const marked = (index: number): Promise<boolean> => tileOf(index).locator('canvas.picture-frame-layer').evaluate(canvas => {
+        const layer = canvas as HTMLCanvasElement;
+        return layer.width > 0 && layer.getContext('2d')!.getImageData(0, 0, layer.width, layer.height).data.some(value => value !== 0);
+    });
+    const ranges = async (): Promise<unknown[]> => (await tilesSeen(page)).map(tile => tile.seen?.lanes[0].range.x);
+    try {
+        await showView(page, 'tiles');
+        await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        await expect(chip).toBeHidden();
+        expect(await marked(0), 'no frame yet').toBe(false);
+        await page.mouse.move(...await at(0, 1, 2000));
+        await expect(page.locator('#hint-footer')).toContainText(STR.hintPictureDrag);
+
+        // A drag on the first tile: the frame, on every tile; nothing zooms and nothing sounds.
+        await drag(await at(0, 0.6, 1000), await at(0, 1.4, 3000));
+        await expect(chip, rule).toHaveText(/^Frame 0\.[56]\d*–1\.[34]\d* s · [\d.]+–[\d.]+ kHz ✕$/);
+        expect([await marked(0), await marked(1)], `${rule}: every tile shows it`).toEqual([true, true]);
+        // (No recording is a track here: the bar says the frame's own seconds, not a part of the tracks' time.)
+        await expect(page.locator('#loop-time-display'), rule).toHaveText(/^0:00\.[56]\d – 0:01\.[34]\d$/);
+        expect(await ranges(), `${rule}: a plain drag zooms nothing`).toEqual([[0, 2], [0, 2], [0, 2]]);
+        await expect(playingTiles).toHaveCount(0);
+
+        // Another tile clicked: it plays the frame alone, through its band (wandas' own, made by the backend).
+        await page.mouse.click(...await at(1, 0.1, 200));
+        await expect(playingTiles).toHaveCount(1);
+        await expect.poll(async () => (await asks()).length).toBe(1);
+        const [ask] = await asks();
+        expect(ask.filePath).toBe(files[1].filePath);
+        expect([ask.startNorm, ask.endNorm].map(part => Math.round(part * 10) / 10), `${rule}: the frame's stretch`).toEqual([0.3, 0.7]);
+        expect([ask.lowHz, ask.highHz].map(hz => Math.round(hz / 500) * 500), `${rule}: the frame's band`).toEqual([1000, 3000]);
+        const made = await backend!.request({ cmd: 'band-audio', filePath: ask.filePath, startNorm: ask.startNorm, endNorm: ask.endNorm, lowHz: ask.lowHz, highHz: ask.highHz });
+        await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: ask.requestId });
+        await expect.poll(source, { message: rule }).toMatch(/^blob:/);
+
+        // The frame grabbed while it sounds, on another tile: it moves whole, and what sounds goes on through it.
+        await drag(await at(0, 1, 2000), await at(0, 1.3, 2000));
+        await expect(chip, rule).toHaveText(/^Frame 0\.[89]\d*–1\.[67]\d* s/);
+        await expect.poll(async () => (await asks()).length, { message: `${rule}: what sounded goes on through the frame as it is now` }).toBe(2);
+        expect(Math.round((await asks())[1].startNorm * 20) / 20).toBe(0.45);
+
+        // The larger view is the same picture: the frame is on it, and a click plays the recording through it.
+        await page.mouse.dblclick(...await at(1, 0.1, 200));
+        const large = page.locator('[data-tiles-large] canvas[data-figure]').first();
+        await expect(large).toBeVisible();
+        await expect(page.locator('[data-tiles-large] canvas.picture-frame-layer')).toHaveCount(1);
+        await expect(playingTiles).toHaveCount(0);
+        await large.click({ position: { x: 120, y: 40 } });
+        await expect(tileOf(1), `${rule} (the larger view)`).toHaveClass(/is-playing/);
+        await large.click({ position: { x: 120, y: 40 } });
+        await expect(playingTiles, `${rule} (the larger view, again)`).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-tiles-large]')).toBeHidden();
+
+        // The third recording (0.5 s) has nothing in the frame, and says so.
+        await page.mouse.click(...await at(2, 0.2, 500));
+        await expect(playingTiles).toHaveCount(0);
+        await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? '')).toContain(STR.tilesNothingInFrame.replace('{name}', '').trim());
+
+        // An Alt+drag is the box zoom of every tile; the frame stays.
+        const said = await chip.textContent();
+        await page.keyboard.down('Alt');
+        await drag(await at(0, 0.5, 500), await at(0, 1.5, 3500));
+        await page.keyboard.up('Alt');
+        await expect.poll(async () => (await tilesSeen(page)).slice(0, 2).every(tile => tile.seen && !tile.seen.waiting && tile.seen.lanes[0].range.x[0] > 0.3), { message: rule }).toBe(true);
+        expect(await chip.textContent(), rule).toBe(said);
+
+        // ✕: no frame, on no tile; a tile plays the time shown again.
+        await chip.click();
+        await expect(chip).toBeHidden();
+        expect(await marked(0), rule).toBe(false);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('a double click on a tile\'s picture shows it larger with the base beside it, on the tiles\' ranges; ← → follow the pick; Esc closes', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
