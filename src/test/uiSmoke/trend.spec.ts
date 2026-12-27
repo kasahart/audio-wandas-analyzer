@@ -8,7 +8,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**
- * The trend view of the folder table (runtime/trendPanel.ts), through the REAL backend and the extension's own
+ * The trend view of the folder table (runtime/trend/trendPanel.ts), through the REAL backend and the extension's own
  * summary host (extension/summaryHost.ts): opening it reads no recording and says what an update would read; Update
  * reads them and the levels are drawn over the time in each name, a lane per weighting, by the figure service;
  * what is left out is said (a name with no time); the table's stop on the switch gives the table back.
@@ -155,7 +155,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await page.locator('[data-action="trend-bands-spread"]').click();
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.failure === null && now.lanes[2]?.range?.x; }, { message: 'Fix: src/webview/screens/trendFigure.ts movedView — the switch keeps the zoom and names only lanes drawn' }).toEqual(zoomed);
     const usual = page.locator('[data-trend-usual]');
-    await expect(usual, 'Rule: the screen says what the usual is (#954). Fix: src/webview/runtime/trendPanel.ts usualText').toHaveText(STR.trendUsual.replace('{n}', '5'));
+    await expect(usual, 'Rule: the screen says what the usual is (#954). Fix: src/webview/runtime/trend/trendPanel.ts usualText').toHaveText(STR.trendUsual.replace('{n}', '5'));
     await expect(page.locator('[data-entry-cond-items] [data-action="trend-bands-level"]'), 'Rule: a switch pressed stays where it was pressed, not moved into the "…" menu. Fix: entryTableHtml.ts data-trend-usual stands outside the row').toBeVisible();
     await expect.poll(async () => (await seen(page)).lanes.slice(2).map(lane => (lane as unknown as { image?: { palette: string } }).image?.palette), { timeout: 30_000, message: 'Fix: src/webview/figure/figure.ts paletteOf — a Δ image is coloured about zero' }).toEqual(['signed', 'signed']);
     for (const lane of (await seen(page)).lanes.slice(2)) {
@@ -186,7 +186,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     // By the keyboard: the recording's name is a button.
     await first.locator('button').press('Enter');
     await expect(first.locator('button')).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(async () => ((await seen(page)) as unknown as { followed: { x: number; px: number } | null }).followed?.px, { message: 'Fix: src/webview/runtime/trendPanel.ts showPicked — the picked recording\'s column is marked' }).toEqual(expect.any(Number));
+    await expect.poll(async () => ((await seen(page)) as unknown as { followed: { x: number; px: number } | null }).followed?.px, { message: 'Fix: src/webview/runtime/trend/trendPanel.ts showPicked — the picked recording\'s column is marked' }).toEqual(expect.any(Number));
     await expect(page.locator('[data-trend-diff-title]')).toHaveText(STR.trendDiffTitle.replace('{name}', name));
     const wide = (x: readonly number[]): number => Math.round(x[1] - x[0]);
     expect(wide((await seen(page)).lanes[2].range!.x), 'the zoom is as wide as it was').toBe(wide(zoomed));
@@ -195,7 +195,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     const diffSeen = (): Promise<DiffSeen> => page.locator(DIFF).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => DiffSeen }).__figureInspect());
     await expect.poll(async () => { const now = await diffSeen(); return !now.waiting && now.failure === null && (now.lanes[0]?.lines[0]?.bars ?? []).filter(Boolean).length; }, { timeout: 30_000, message: 'Fix: src/webview/screens/trendFigure.ts trendDiffSpec — the bars are drawn, one a band' }).toBeGreaterThan(20);
     expect((await diffSeen()).lanes[0].axisNames.y, 'the bars\' axis names what is subtracted').toContain(STR.trendSpreadPair);
-    expect(await page.locator('tr.entry-row.is-focused, tr.entry-row[aria-selected="true"]').first().getAttribute('data-file-path'), 'Rule: the recording chosen is one on every arrangement, so ▶ plays the one picked here. Fix: pick in src/webview/runtime/trendPanel.ts').toContain(name);
+    expect(await page.locator('tr.entry-row.is-focused, tr.entry-row[aria-selected="true"]').first().getAttribute('data-file-path'), 'Rule: the recording chosen is one on every arrangement, so ▶ plays the one picked here. Fix: pick in src/webview/runtime/trend/trendPanel.ts').toContain(name);
     if (process.env.AWA_TREND_PICK_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_PICK_SHOT });
     await first.click();
     await expect(page.locator('[data-trend-diff]')).toBeHidden();
@@ -221,7 +221,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(usual).toBeHidden();
     await expect(rows).toHaveCount(0);
     const colours = levels.map(lane => lane.lines.map(line => line.colour));
-    expect(colours[0], 'Fix: src/webview/runtime/trendPanel.ts lineMark — a channel keeps its colour in every lane').toEqual(colours[1]);
+    expect(colours[0], 'Fix: src/webview/runtime/trend/trendPanel.ts lineMark — a channel keeps its colour in every lane').toEqual(colours[1]);
     expect(new Set(colours[0]).size).toBe(2);
     const notes = page.locator('[data-trend-notes]');
     await expect(notes).toContainText(STR.trendNoteUntimed.replace('{n}', '1'));
@@ -229,10 +229,10 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
 
     // The window made narrower, then wider: the Figure is as wide as the room the panel has.
     const widths = async (): Promise<[number, number]> => [Math.round((await page.locator(FIGURE).boundingBox())!.width), await page.locator('[data-trend-figure]').evaluate(host => host.clientWidth)];
-    expect((([figureWide, room]) => figureWide - room)(await widths()), 'Fix: src/webview/runtime/trendPanel.ts draw() — the Figure first drawn is as wide as its place, not as the box with its padding').toBe(0);
+    expect((([figureWide, room]) => figureWide - room)(await widths()), 'Fix: src/webview/runtime/trend/trendPanel.ts draw() — the Figure first drawn is as wide as its place, not as the box with its padding').toBe(0);
     for (const viewport of [900, 1400]) {
         await page.setViewportSize({ width: viewport, height: 900 });
-        await expect.poll(async () => { const [figureWide, room] = await widths(); return figureWide - room; }, { message: `Fix: src/webview/runtime/trendPanel.ts (its ResizeObserver) — the Figure follows a ${viewport} px window` }).toBe(0);
+        await expect.poll(async () => { const [figureWide, room] = await widths(); return figureWide - room; }, { message: `Fix: src/webview/runtime/trend/trendPanel.ts (its ResizeObserver) — the Figure follows a ${viewport} px window` }).toBe(0);
         const under = (): Promise<number> => page.locator('[data-trend]').evaluate(box => box.querySelector('[data-trend-figure]')!.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom);
         await expect.poll(under, { message: 'Rule: the lanes and the dates under them are in sight without scrolling. Fix: trendPanel.ts room(), trendFigure.ts trendLaneIn' }).toBeLessThanOrEqual(0);
     }

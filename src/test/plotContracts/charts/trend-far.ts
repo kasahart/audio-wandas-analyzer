@@ -10,13 +10,13 @@ const PY = 'python-backend/test_summary_trend.py';
 export const trendFar: ChartContract = {
     chart: {
         id: 'trend-far', name: '推移の「ふだんから遠い順」の一覧と、ふだんの説明',
-        paintedBy: ['src/webview/runtime/trendPanel.ts:farTable', 'src/webview/runtime/trendPanel.ts:showSpread'],
+        paintedBy: ['src/webview/runtime/trend/trendPanel.ts:farTable', 'src/webview/runtime/trend/trendPanel.ts:showSpread'],
         requires: ['summary', 'order', 'count', 'click'],
     },
     rows: [
         {
             id: 'trend-far.distance', value: 'summary', what: '録音の遠さ [dB]（帯ごとのふだんとの差の二乗平均平方根）と、いちばん離れた帯とその差 [dB]',
-            computedIn: ['src/webview/runtime/trendPanel.ts:farCells', 'python-backend/services/summary_trend.py:_spread', 'python-backend/services/combine_ops.py:median_of_present', 'python-backend/services/combine_ops.py:level_delta', 'python-backend/services/combine_ops.py:delta_rms'],
+            computedIn: ['src/webview/runtime/trend/trendPanel.ts:farCells', 'python-backend/services/summary_trend.py:_spread', 'python-backend/services/combine_ops.py:median_of_present', 'python-backend/services/combine_ops.py:level_delta', 'python-backend/services/combine_ops.py:delta_rms'],
             from: 'whole', trace: '要約表の 1/3 オクターブの帯域レベル（熱図と同じ値、間引かない）から、帯ごとの中央値（その帯の値がある録音だけ）を引き、帯について二乗平均平方根を取る。画面は届いた数を 0.1 dB に丸めて書くだけ。',
             tests: [
                 t(PY, 'test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named'),
@@ -32,13 +32,13 @@ export const trendFar: ChartContract = {
         },
         {
             id: 'trend-far.count', value: 'count', what: 'ふだんが何件の録音の中央値か（ふだんの説明と一覧の見出し）',
-            computedIn: ['src/webview/runtime/trendPanel.ts:usualText', 'src/webview/runtime/trendPanel.ts:farTable', 'python-backend/services/summary_trend.py:_spread'],
+            computedIn: ['src/webview/runtime/trend/trendPanel.ts:usualText', 'src/webview/runtime/trend/trendPanel.ts:farTable', 'python-backend/services/summary_trend.py:_spread'],
             from: 'whole', trace: '熱図の録音（表で絞り込んだ録音）の数。帯ごとの中央値はその帯の値がある録音だけから取る。',
             tests: [t(PANEL, SPREAD), SMOKE],
         },
         {
             id: 'trend-far.picked', value: 'click', what: '一覧で押した録音の列の縦線と、その録音の帯ごとの差の図 [dB]（0 = ふだん）',
-            computedIn: ['src/webview/runtime/trendPanel.ts:showPicked', 'src/webview/screens/trendFigure.ts:trendDiffSpec', 'python-backend/services/summary_trend.py:_spread', 'python-backend/services/combine_ops.py:level_delta'],
+            computedIn: ['src/webview/runtime/trend/trendPanel.ts:showPicked', 'src/webview/screens/trendFigure.ts:trendDiffSpec', 'python-backend/services/summary_trend.py:_spread', 'python-backend/services/combine_ops.py:level_delta'],
             from: 'whole', trace: '縦線は、処理部が返した録音の列の位置に引く。図は、残してあるその録音の帯域レベルとふだんの差（熱図のその列と同じ数）を、図のサービスが帯ごとに間引かずに描く。',
             tests: [t(PY, 'test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_its_column'), t(PANEL, PICK), SMOKE],
         },

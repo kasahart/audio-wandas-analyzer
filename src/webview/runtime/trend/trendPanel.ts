@@ -7,16 +7,16 @@
  * Nothing is read from the recordings until the person presses Update: opening the view only counts what an update
  * would read (with an estimate) and draws what the table already holds.
  */
-import { fillTemplate, rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
-import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../shared/protocol/summaryMessages';
-import type { FigureAnswers } from '../answers/figureRequests';
-import type { FigureInspection } from '../figure/index';
-import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
-import { DIFF_COLOR } from '../../shared/gui/roleColors';
-import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../screens/trendFigure';
-import { frequencyText, levelText, signedText } from '../../shared/utils/numberText';
-import { estimateText } from './common/estimateText';
+import { fillTemplate, rangePopoverStrings, type UiStrings } from '../../../shared/i18n/strings';
+import type { SummaryPlanResult, SummaryStatusResult, SummaryTrendResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import type { SummaryNarrowing, SummaryOp, SummaryRequestMessage, SummaryResultMessage, SummaryValues } from '../../../shared/protocol/summaryMessages';
+import type { FigureAnswers } from '../../answers/figureRequests';
+import type { FigureInspection } from '../../figure/index';
+import { trendChannelStyle } from '../../../shared/gui/trendChannelStyle';
+import { DIFF_COLOR } from '../../../shared/gui/roleColors';
+import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../../screens/trendFigure';
+import { frequencyText, levelText, signedText } from '../../../shared/utils/numberText';
+import { estimateText } from '../common/estimateText';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;
