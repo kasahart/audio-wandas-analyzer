@@ -44,7 +44,7 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/common/bottomControls.ts:writeStretch': 'the fields of the region and the band under Details: the setting a drag or a typed number made, said back to six figures and a thousandth; no value of a chart',
     'src/webview/runtime/common/bottomControls.ts:shownEnd': 'an end of the region or the band as its field under Details says it (writeStretch); no value of a chart',
     'src/webview/runtime/compare/recipeFiles.ts:read': 'the refusal of a Recipe whose range begins past the recordings\' end: it says where they end; no value of a chart',
-    'src/webview/runtime/comparisonRuntime.ts:stretchTyped': 'the refusal of a typed region or band that begins past the recordings\' end: it says where they end; no value of a chart',
+    'src/webview/runtime/playback/bottomBar.ts:stretchTyped': 'the refusal of a typed region or band that begins past the recordings\' end: it says where they end; no value of a chart',
     'src/webview/runtime/common/bottomControls.ts:sync': 'the roles\' chips of the bar over the footer: the number written is the role\'s (0–3, the chip\'s own name); no chart value',
     'src/webview/runtime/tiles/tilePanel.ts:stretch': 'how far a tile\'s picture is stretched while its tile has another size than it was drawn at (a CSS scale): a layout number, no value',
     'src/webview/runtime/tiles/tilePanel.ts:writeColours': 'the tiles\' shared colour key: it writes again, once for all tiles, the two ends of the colour range the figure service confirmed for the drawn pictures (the Figure\'s inspect().lanes[].image.colour, whose contract is the Figure\'s); it computes no value of its own',

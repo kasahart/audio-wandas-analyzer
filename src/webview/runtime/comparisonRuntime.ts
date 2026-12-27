@@ -11,6 +11,7 @@ import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionP
 import { followSystemTheme } from './common/systemTheme';
 import { bandText, createBandAudio, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
+import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
 import { createTestActions } from './tracks/testActions';
@@ -19,7 +20,7 @@ import { createFrameControlsBox } from './tracks/frameControlsBox';
 import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';
 import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
-import { frequencyText, secondsText, secondsSpanText } from '../../shared/utils/numberText';
+import { secondsSpanText } from '../../shared/utils/numberText';
 import { trackTimelinePlacement } from './common/waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './tracks/offsetInlineEditor';
@@ -91,7 +92,7 @@ import { installSpectrogramSettingsPopover } from './tracks/spectrogramSettingsP
 import { installReanalyzeOverlay } from './tracks/reanalyzeOverlay';
 import { SpectrogramSettingsStore } from './tracks/spectrogramSettingsStore';
 import { createArrangeSwitch, type ArrangeSwitch, type ArrangeStop } from './arrange/arrangeSwitch';
-import { createBottomControls, type BottomControls, type BottomControlsAction, type BottomControlsState, type Stretch, type StretchKind } from './common/bottomControls';
+import { createBottomControls, type BottomControls } from './common/bottomControls';
 import { createArrangeTravel, type ArrangeTravel } from './arrange/arrangeTravel';
 import { timeInName, type SheetRow } from './arrange/arrangeLayout';
 import { DEFAULT_TILES, trackHeaderBeside } from './arrange/arrangeGeometry';
@@ -823,6 +824,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
         },
     });
+    /** The highest frequency any track has (Hz). */
+    const topFrequency = (): number => Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2));
     const listenedFrame = createListenedFrame({
         window, band: listenBand, playback, trackStore: { get: id => trackStore.get(id), require: id => trackStore.require(id) },
         loop: () => viewState.loop,
@@ -834,7 +837,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const row = frameControls.row();
             return row === null ? undefined : rowsScreen.inspect(row, 0)?.lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE);
         },
-        topFrequency: () => Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)),
+        topFrequency,
         movedOn: trackId => frameControls.movedOn(trackId),
         redraw: scheduleRender,
     });
@@ -1539,129 +1542,22 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         else if (contentType === 'stage') setContentType('waveform');
     }
-    /**
-     * The bar of controls at hand at the bottom (bottomControls.ts) shows what the screens hold and hands its presses
-     * to them: nothing plays, loops or has a role by the bar alone.
-     */
-    function bottomState(): BottomControlsState {
-        const heard = listenBand.now();
-        const stop = arrangement();
-        const tilePlaying = tileSound?.playing() ?? null;
-        const playing = tilePlaying ?? playingPath();
-        const lines = comparison.slots();
-        const names = entryScreen.roleNames();
-        const region = comparison.region();
-        return {
-            shown: entryScreen.isListed() || trackStore.activeIds().length > 0,
-            playing: playing !== null,
-            waiting: playback.waitingTrackId !== null,
-            loop: stop === 'compare' ? !!stageMode?.hasRegion() : !!viewState.loop,
-            follow: playback.follow,
-            loopRefused: stop === 'tiles' ? STR.playModeTiles : stop === 'compare' ? STR.playModeCompare : null,
-            touchPlays: layout.touchPlays,
-            roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
-            chain: stop === 'tiles' && tilePanel ? tilePanel.chains() : null,
-            region: region && { from: region.start, to: region.end },
-            band: heard && { from: heard.low, to: heard.high },
-            event: eventHeard && playing === eventHeard.path ? { from: eventHeard.start, to: eventHeard.end } : null,
-            bandSaid: heard && { text: bandText(heard), making: listenBand.making() },
-            at: atHandPath(playing),
-            earliest: trackStore.activeIds().length ? trackStore.globalSpan().startSec : 0,
-            held: playback.waitingTrackId !== null || (playback.trackId !== null && playback.isActive(playback.trackId)),
-        };
-    }
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
-    /** The track a ▶ that names none plays: the one played last, else the first; never one that is hidden or could not be read. */
-    function trackAtHand(): TrackId | undefined {
-        const shown = (id: TrackId): boolean => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; };
-        return playback.trackId !== null && shown(playback.trackId) ? playback.trackId : trackStore.displayOrder.find(shown);
-    }
-    /** Stops the tile or the track that sounds or waits to; false: none does. */
-    function stopWhatSounds(): boolean {
-        if (tileSound && tileSound.playing() !== null) { tileSound.stopSound(); return true; }
-        const running = soundingTrackId();
-        if (running !== null) playback.toggle(running);
-        return running !== null;
-    }
-    /** The name of the recording the bar's ▶ is of: the one that sounds, else the one playAtHand would play. */
-    function atHandPath(playing: string | null): string | null {
-        const stop = arrangement();
-        const trackId = stop === 'tracks' && playing === null ? trackAtHand() : undefined;
-        const filePath = playing ?? (stop === 'compare' ? stageMode?.playTarget() ?? null : stop === 'tracks' ? (trackId ? trackStore.require(trackId).result.filePath ?? null : null) : entryScreen.playTarget());
-        return filePath === null ? null : entryScreen.fileTitle(filePath);
-    }
-    /** ▶ / ■ of the bar: what sounds stops; else the arrangement's own Space (the picked row or tile, the current track, the recording compared). */
-    function playAtHand() {
-        if (stopWhatSounds()) return;
-        const stop = arrangement();
-        if (stop === 'compare') { if (!stageMode?.play()) sayHere(STR.playBarNothing); return; }
-        if (stop !== 'tracks') { if (!entryScreen.playPicked()) sayHere(STR.playBarNothing); return; }
-        const trackId = trackAtHand();
-        if (trackId) playback.toggle(trackId); else sayHere(STR.playBarNothing);
-    }
-    /** The region or the band as typed under Details: what a drag on a track or a spectrum sets, kept within the recordings read. */
-    function stretchTyped(of: StretchKind, ends: Stretch | null) {
-        if (of === 'region') {
-            const { startSec, spanSec } = trackStore.globalSpan(), last = trackStore.activeIds().length ? startSec + spanSec : Infinity;
-            if (ends && ends.from >= last) { sayHere(STR.typedOutside.replace('{end}', () => secondsText(last))); return; }
-            comparison.setRegion(ends && { start: ends.from, end: Math.min(ends.to, last) });
-        } else {
-            const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)) || Infinity;
-            if (ends && ends.from >= top) { sayHere(STR.typedOutside.replace('{end}', () => frequencyText(top))); return; }
-            listenBand.set(ends && { low: ends.from, high: Math.min(ends.to, top) });
-        }
-        scheduleRender();
-    }
-    function bottomAct(action: BottomControlsAction) {
-        if (action.kind === 'play') playAtHand();
-        else if (action.kind === 'touch') layout.setTouchPlays(!layout.touchPlays);
-        else if (action.kind === 'chain') tilePanel?.setChain(action.on);
-        else if (action.kind === 'stretch') stretchTyped(action.of, action.ends);
-        else if (action.kind === 'stop-back') { const held = playback.waitingTrackId ?? playback.trackId; if (held !== null) playback.stop(held); }
-        else if (action.kind === 'mode') {
-            const refused = bottomState().loopRefused;
-            if (action.mode === 'follow') toggleFollowCursor();
-            else if (refused) sayHere(refused);
-            else if (action.mode === 'through') { if (viewState.loop) { setLoopRegion(null); scheduleRender(); } }
-            else if (!viewState.loop) {
-                const before = comparison.regionTakenAway();
-                if (before) { comparison.setRegion(before); scheduleRender(); }
-                if (!viewState.loop) sayHere(STR.playModeNoLoop);
-            }
-        } else roleAtHand(action.slot);
-    }
-    /**
-     * A role's chip. A filled one goes to its recording, and where a press on a recording plays ("touch plays" on) it
-     * plays it: in Tracks and Compare after going to it, among the tiles in place of going. An empty one gives the role
-     * to the recording chosen.
-     */
-    function roleAtHand(slot: number) {
-        const line = comparison.slots()[slot];
-        if (!line) {
-            // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
-            const chosen = entryScreen.pickedLine() ?? (entryScreen.pickHidden() ? null : chosenRecording.file ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));
-            if (!chosen) { sayHere(STR.roleBarNoChosen); return; }
-            entryScreen.setTrackRole(chosen, slot);
-            // As a role given in the table: Compare draws the recordings that are tracks.
-            setFilesShown([fileOfKey(chosen)], true);
-            scheduleRender();
-            return;
-        }
-        const filePath = fileOfKey(line);
-        const stop = arrangement();
-        // Among the tiles a role is listened to where the person is: the picked tile and the scroll stay.
-        if (stop === 'tiles' && layout.touchPlays) { tilePanel?.playSlot(slot); return; }
-        chooseRecording(filePath, 'bar', line);
-        const record = trackRecordForPath(filePath);
-        if (stop === 'tracks' && record) document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' });
-        if (!layout.touchPlays) return;
-        if (stop === 'compare') stageMode?.play(line);
-        else if (stop === 'tracks' && record && !record.runtime.hidden) playback.toggle(record.id);
-    }
+    const bottomBar = createBottomBar({
+        document, strings: STR, say: sayHere, arrangement, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: trackRecordForPath,
+        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath, sounding: soundingTrackId, eventHeard: () => eventHeard,
+        chosen: () => chosenRecording.file,
+        choose: (filePath, line) => chooseRecording(filePath, 'bar', line),
+        showTrack: filePath => setFilesShown([filePath], true),
+        loop: () => viewState.loop,
+        endLoop: () => setLoopRegion(null),
+        toggleFollow: toggleFollowCursor,
+        topFrequency, redraw: scheduleRender,
+    });
     bottom.controls = createBottomControls({
         document, strings: STR, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
-        keys: keyRouterFor(window), before: document.getElementById('app-footer'), state: bottomState, act: bottomAct,
+        keys: keyRouterFor(window), before: document.getElementById('app-footer'), state: bottomBar.state, act: bottomBar.act,
     });
     /** The recordings as the arrangements place them: the table's, in its order, then the tracks it does not list. */
     function sheetRows(): SheetRow[] {
@@ -1859,7 +1755,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
         },
         playing: () => playingPath(),
-        stopSound: stopWhatSounds,
+        stopSound: bottomBar.stopWhatSounds,
         gestures: pictureGestures, pictureHint,
         listenThrough(line, band, fromStart) {
             // Pressed again while the compared recording plays through that band: it stops (play toggles). Else the
@@ -2645,7 +2541,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 // Else the focused canvas's recording, which is named on the row that holds it.
                 const trackId = soundingTrackId() ?? (target === 'focused-track'
                     ? active && trackIdFromElement(active.closest?.('[data-track-id]') ?? active)
-                    : trackAtHand());
+                    : bottomBar.trackAtHand());
                 if (trackId) {
                     playback.toggle(trackId);
                 }
