@@ -1,6 +1,5 @@
 import { channelLabel, channelsForResult, formatClockTime } from '../../shared/utils/format';
 import { spectrogramFailureText } from './tracks/spectrogramRaster';
-import { slotFiles } from './common/entrySlots';
 import { createFileSaving } from './common/fileSaving';
 import { createTrackExports } from './tracks/trackExports';
 import { createPairExports } from './compare/pairExports';
@@ -19,6 +18,8 @@ import { createPageLayout } from './common/pageLayout';
 import { createSampleNote } from './common/sampleNote';
 import { createLinkedScales } from './tracks/linkedScales';
 import { createRowsWindow } from './tracks/rowsWindow';
+import { createArrangements } from './arrange/arrangements';
+import { createChosenRecording } from './tracks/chosenRecording';
 import { createTrackRowsBox } from './tracks/trackRowsBox';
 import { attachPanelEdges } from './common/panelEdges';
 import { attachClosingKeys, attachTrackKeys } from './tracks/pageKeys';
@@ -90,7 +91,6 @@ import { SpectrogramSettingsStore } from './tracks/spectrogramSettingsStore';
 import { createArrangeSwitch, type ArrangeSwitch, type ArrangeStop } from './arrange/arrangeSwitch';
 import { createBottomControls, type BottomControls } from './common/bottomControls';
 import { createArrangeTravel, type ArrangeTravel } from './arrange/arrangeTravel';
-import { timeInName, type SheetRow } from './arrange/arrangeLayout';
 import { DEFAULT_TILES, trackHeaderBeside } from './arrange/arrangeGeometry';
 import { createEntryScreen } from './entry/entryRuntime';
 import { trackLevelInput } from './compare/comparePanes';
@@ -1011,44 +1011,15 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let trendNarrowed: (() => void) | undefined;
     /** Set with it: the recording picked on another arrangement is the one its lists show as picked. */
     let trendPicked: ((filePath: string) => void) | undefined;
-    /**
-     * The recording chosen: one for every arrangement. A row picked in the table (or its tile), a track pressed or
-     * focused, a comparison shown by its number each choose it, and the others follow: the table's picked row, the
-     * mark on its track, the comparison shown where it holds one of the roles Compare 1–3.
-     */
-    const chosenRecording: { file: string | null; entryPick: string | null } = { file: null, entryPick: null };
-    function chooseRecording(filePath: string, from: 'entry' | 'tracks' | 'compare' | 'bar', line?: string) {
-        // (Another channel of the recording already chosen: its role's chip names the row.)
-        if (filePath === chosenRecording.file) {
-            if (line) { entryScreen.pickFile(filePath, line); stageMode?.showCompared(filePath, line); }
-            return;
-        }
-        chosenRecording.file = filePath;
-        if (from !== 'entry') entryScreen.pickFile(filePath, line);
-        if (from !== 'compare') stageMode?.showCompared(filePath, line);
-        markChosenTrack();
-    }
-    /** The chosen recording's track says so (a bar at its header's edge), whenever the rows are written again. */
-    function markChosenTrack() {
-        document.querySelectorAll<HTMLElement>('.track-row[data-file-path]').forEach(row => {
-            const on = row.dataset.filePath === chosenRecording.file;
-            if (row.classList.contains('is-chosen') === on) return;
-            row.classList.toggle('is-chosen', on);
-            if (on) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
-        });
-    }
-    /** The table's picked row changed (it says so by being drawn again): its recording is the one chosen. */
-    function followEntryPick() {
-        const pick = entryScreen.pickedFile();
-        if (pick === chosenRecording.entryPick) return;
-        chosenRecording.entryPick = pick;
-        if (pick) trendPicked?.(pick);
-        if (pick) chooseRecording(pick, 'entry');
-    }
+    const chosenRecording = createChosenRecording({
+        document, table: { pickedFile: () => entryScreen.pickedFile(), pickFile: (filePath, line) => entryScreen.pickFile(filePath, line) },
+        showCompared: (filePath, line) => stageMode?.showCompared(filePath, line),
+        pickedInTable: filePath => trendPicked?.(filePath),
+    });
     /** The arrangement on screen may be another one: the switch shows it, and the recordings travel to one a key or a button went to. */
     let arrangementLast: ArrangeStop | null = null;
     const arrangementSeen = (): void => {
-        const now = arrangement(), other = now !== arrangementLast;
+        const now = arrangements.now(), other = now !== arrangementLast;
         arrangementLast = now;
         if (other) tilesPictureGone?.();
         if (now !== 'compare' && regionInView.event()) regionInView.show();
@@ -1070,7 +1041,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
         ...(browserHost ? {} : { narrowedChanged: () => trendNarrowed?.() }),
-        painted: () => { tilesPainted?.(); followEntryPick(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilesColumns?.() ?? null,
+        painted: () => { tilesPainted?.(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilesColumns?.() ?? null,
         // The table's small pictures read recordings unasked (the rows in view): not in the Web version, whose one Worker would keep a comparison waiting behind them.
         ...(browserHost ? {} : { thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilesThumbs?.(...args), pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilesGrouped?.() ?? false, tileBeside: (key: string, step: -1 | 1) => tilesBeside?.(key, step) ?? null, closeTileLarge: () => tilesCloseLarge?.() ?? false,
         document,
@@ -1105,7 +1076,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setShownMany: (filePaths, shown) => setFilesShown(filePaths, shown),
         play(filePath) {
             // In the tile view a row's ▶ (and Space) plays its tile, without making the recording a track.
-            if (tileSound && arrangement() === 'tiles') {
+            if (tileSound && arrangements.now() === 'tiles') {
                 // A track still playing from before the tiles opened shows ■ on its row: the press stops it.
                 const trackId = playback.playingTrackId();
                 if (tileSound.playing() === null && trackId !== null && playingPath() === filePath) { playback.stop(trackId, { keepCursor: true }); return; }
@@ -1243,60 +1214,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         });
     }
 
-    /**
-     * The stops of the switch at the top are states the screens already have: the folder table maximized (the trend view, the
-     * distribution alone, the table or its tiles in it), and the track view with its tracks or its comparison. The switch keeps none itself.
-     */
-    function arrangement(): ArrangeStop {
-        if (entryScreen.isOpen()) {
-            if (trendPanel?.isOpen()) return 'trend';
-            if (entryScreen.distributionOnly()) return 'distribution';
-            return tilePanel?.isOpen() ? 'tiles' : 'table';
-        }
-        return contentType === 'stage' ? 'compare' : 'tracks';
-    }
-    function arrangementRefused(stop: ArrangeStop): string | null {
-        if (stop === 'tracks') return null;
-        if (stop === 'compare') {
-            const shown = trackStore.displayOrder.some(id => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; });
-            return shown || comparison.slots().slice(1).some(Boolean) ? null : STR.arrangeNothingToCompare;
-        }
-        if (!entryScreen.isListed()) return STR.arrangeNeedsFolder;
-        if (stop === 'distribution') return entryScreen.distributionRefusal();
-        return stop === 'trend' && !trendPanel ? STR.trendUnavailable : null;
-    }
-    function arrangeTo(stop: ArrangeStop) {
-        if (trendPanel && trendPanel.isOpen() !== (stop === 'trend')) {
-            if (stop === 'trend') tilePanel?.covered();
-            trendPanel.setOpen(stop === 'trend');
-        }
-        if (stop !== 'tracks' && stop !== 'compare') tilesLeft = false;
-        if (stop === 'table' || stop === 'tiles') tilePanel?.setOpen(stop === 'tiles');
-        if (stop === 'distribution') tilePanel?.covered();
-        entryScreen.setDistributionOnly(stop === 'distribution');
-        if (stop !== 'tracks' && stop !== 'compare') { entryScreen.setMaximized(true); return; }
-        // From the maximized table the comparison opens on the slots, as its own Enter does; otherwise as the toolbar does.
-        // (From the tracks too where a role's recording is no track yet, as after a folder's roles came back: it becomes one.)
-        const overTable = entryScreen.isOpen();
-        if (stop === 'compare' && (overTable || slotFiles(comparison.slots()).some(path => path && !trackRecordForPath(path))) && entryScreen.openCompare()) {
-            if (!overTable) { entryScreen.setMaximized(false); stageEntrance = 'tracks'; }
-            return;
-        }
-        entryScreen.setMaximized(false);
-        if (stop === 'compare') {
-            if (contentType !== 'stage') handleToolbarAction('content-stage');
-            // Gone to from the folder's arrangements with no role chosen yet: Esc goes back there all the same.
-            if (overTable) stageEntrance = 'table';
-        }
-        else if (contentType === 'stage') setContentType('waveform');
-    }
+    const arrangements = createArrangements({
+        strings: STR, comparison, tracks: trackStore, isTrack: filePath => !!trackRecordForPath(filePath), entry: entryScreen, trend: trendPanel, tiles: tilePanel,
+        comparing: () => contentType === 'stage',
+        openComparison: () => handleToolbarAction('content-stage'),
+        showTracks: () => setContentType('waveform'),
+        openedFrom(from) { stageEntrance = from; },
+        forgetTilesLeft() { tilesLeft = false; },
+    });
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
-        document, strings: STR, say: sayHere, arrangement, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: trackRecordForPath,
+        document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: trackRecordForPath,
         entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath, sounding: soundingTrackId, eventHeard: regionInView.event,
-        chosen: () => chosenRecording.file,
-        choose: (filePath, line) => chooseRecording(filePath, 'bar', line),
+        chosen: chosenRecording.file,
+        choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
         showTrack: filePath => setFilesShown([filePath], true),
         loop: () => viewState.loop,
         endLoop: () => regionInView.setLoop(null),
@@ -1307,25 +1239,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, strings: STR, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
         keys: keyRouterFor(window), before: document.getElementById('app-footer'), state: bottomBar.state, act: bottomBar.act,
     });
-    /** The recordings as the arrangements place them: the table's, in its order, then the tracks it does not list. */
-    function sheetRows(): SheetRow[] {
-        const tiles = entryScreen.isListed() ? entryScreen.tileRows().tiles : [];
-        const shown = trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error);
-        const tracks = [...new Set(shown.map(record => record.result.filePath))], trackAt = new Map(tracks.map((filePath, index) => [filePath, index] as const));
-        const numberOf = (value: string): number | null => { const read = value === '' ? NaN : Number(value.replace('\u2212', '-')); return Number.isFinite(read) ? read : null; };
-        const base = (filePath: string): string => filePath.replace(/^.*[\\/]/u, '');
-        const rows: SheetRow[] = tiles.map((row, tile) => ({
-            file: row.filePath, key: row.key, channel: row.channel, name: row.name, value: row.value, number: numberOf(row.value), group: row.group, line: row.line, tile,
-            at: timeInName(base(row.filePath)), slot: row.slot, track: trackAt.get(row.filePath) ?? null,
-        }));
-        const has = new Set(rows.map(row => row.file)), slots = slotFiles(comparison.slots());
-        for (const filePath of tracks) if (!has.has(filePath)) rows.push({ file: filePath, key: filePath, channel: 0, name: base(filePath), value: '', number: null, group: '', line: null, tile: null, at: timeInName(base(filePath)), slot: slots.indexOf(filePath), track: trackAt.get(filePath) ?? null });
-        return rows;
-    }
     arrange.travel = createArrangeTravel({
-        document, window, keys: keyRouterFor(window), rows: sheetRows, chosen: () => chosenRecording.file, compared: () => chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
-        nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangementRefused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
-        current: arrangement, moved: position => arrange.switcher?.place(position),
+        document, window, keys: keyRouterFor(window), rows: arrangements.rows, chosen: chosenRecording.file, compared: chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
+        nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangements.refused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
+        current: arrangements.now, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },
         steers: event => !!(event.target instanceof Node && arrange.switcher?.element.contains(event.target)) || (event.type === 'keydown' && ['[', ']'].includes((event as KeyboardEvent).key)),
     });
@@ -1345,9 +1262,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     arrange.switcher = createArrangeSwitch({
         document, window, strings: STR, keys: keyRouterFor(window), row: requiredElementById(document, 'selection-toolbar'), ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
         // The recordings travel from the arrangement on screen to the one gone to, through those between (arrangeTravel.ts).
-        current: arrangement, goal: () => arrange.travel?.goal() ?? null, refused: arrangementRefused,
+        current: arrangements.now, goal: () => arrange.travel?.goal() ?? null, refused: arrangements.refused,
         // (Said once the arrangement has laid itself out and taken the keys, a frame or two on.)
-        go: stop => arrange.travel?.go(stop, () => { arrangeTo(stop); window.requestAnimationFrame(() => window.requestAnimationFrame(() => arrange.switcher?.sync())); }), drag: position => arrange.travel?.drag(position),
+        go: stop => arrange.travel?.go(stop, () => { arrangements.goTo(stop); window.requestAnimationFrame(() => window.requestAnimationFrame(() => arrange.switcher?.sync())); }), drag: position => arrange.travel?.drag(position),
         say(text) { announce(text); hintFooter.show(text); },
         // (The help, the analysis settings, an axis's range: `[` and `]` would leave it open over the next arrangement.)
         covered: pageLayout.covered,
@@ -1365,7 +1282,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     stageMode = createTrackStageMode({
         document,
         window,
-        comparedChanged: line => chooseRecording(fileOfKey(line), 'compare', line),
+        comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
         lengthOf: filePath => { const own = trackRecordForPath(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
         offsets: trackOffsets,
         stackKept: { on: () => layout.stackSpectrograms, set: on => layout.setStackSpectrograms(on) },
@@ -1508,7 +1425,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         state.rootPath = rootPath;
         // Another folder, or the list cleared: what was chosen, the region and the band were of the recordings before.
         if (newFolder || !filePaths.length) {
-            Object.assign(chosenRecording, { file: null, entryPick: null });
+            chosenRecording.forget();
             comparison.forgetRegion();
             listenBand.set(null);
         }
@@ -1562,7 +1479,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         updateVisibility();
         rowsBox.syncOffsets();
         emitWaveformZoom();
-        markChosenTrack();
+        chosenRecording.mark();
         arrangementSeen();
         bottom.controls?.sync();
     }
@@ -1776,7 +1693,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             document, strings: STR, rows: tracksWrapper, tracks: trackStore, playback, trackOf: trackIdFromElement, indexOf: trackIndexFromElement,
             offsetSeconds: index => trackRuntimeAt(index).offsetSeconds,
             setOffset: setTrackOffset, moveTrack: adjustOffset, stepTrack, reorder: reorderTracks, removeTrack,
-            choose: filePath => chooseRecording(filePath, 'tracks'),
+            choose: filePath => chosenRecording.choose(filePath, 'tracks'),
             clearBand: () => listenBand.set(null),
             clearLoop: () => { regionInView.setLoop(null); scheduleRender(); },
             zoomToLoop: rowsWindow.toSelection,
@@ -1879,7 +1796,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The comparison opens on the chosen recording's, where it holds one of the roles Compare 1–3.
         // (Of two channels of one recording in two roles, the row picked.)
         const line = entryScreen.pickedLine();
-        if (next === 'stage' && chosenRecording.file) stageMode?.showCompared(chosenRecording.file, line && fileOfKey(line) === chosenRecording.file ? line : undefined);
+        const chosen = chosenRecording.file();
+        if (next === 'stage' && chosen) stageMode?.showCompared(chosen, line && fileOfKey(line) === chosen ? line : undefined);
         placeToolbar();
         arrange.travel?.noticed();
         scheduleRender();

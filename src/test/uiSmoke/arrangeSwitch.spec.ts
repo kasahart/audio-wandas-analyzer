@@ -12,7 +12,7 @@ import { showView } from './viewSwitch';
  * is as it was after any round trip, and no recording is read again.
  */
 const RULE = 'Rule: the switch at the top shows the arrangement on screen and goes to another without reading anything again.';
-const FIX = 'Fix: src/webview/runtime/arrange/arrangeSwitch.ts and its wiring in comparisonRuntime.ts (arrangement, arrangeTo)';
+const FIX = 'Fix: src/webview/runtime/arrange/arrangeSwitch.ts and arrangements.ts beside it (now, goTo)';
 
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
