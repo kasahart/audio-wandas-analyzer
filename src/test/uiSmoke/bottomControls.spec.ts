@@ -257,6 +257,9 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     await expect(role(page, 3), unseen).toHaveClass(/is-empty/);
     await bar(page).locator('[data-action="play-chosen"]').click();
     await expect(page.locator('#hint-footer'), unseen).toHaveText(STR.playBarNothing);
+    await rows.first().hover();
+    await page.keyboard.press('m');
+    await expect(page.locator('[data-entry-memo-text]'), `${unseen} (M: its memo)`).toBeHidden();
     await excluded.click();
     expect(await picked(), 'shown again, it is still the one picked').toBe(second);
 

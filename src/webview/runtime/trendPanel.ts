@@ -36,6 +36,8 @@ export interface TrendPanelDeps {
     openChanged?(open: boolean): void;
     /** A recording was picked in the list of the farthest (its name in the folder, its channel from 0): it is the one picked on every arrangement. */
     picked?(name: string, channel: number): void;
+    /** The file a recording of the lists is (its name in the folder; two subfolders may hold one of the same name), or null when the folder table has none. */
+    fileOf?(name: string): string | null;
     /** The files, and their channels where not all, the folder table is narrowed to (its filters and exclusions), or null for all: the trend is of these. */
     narrowed?(): SummaryNarrowing[] | null;
 }
@@ -404,8 +406,6 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             void ask('stop').catch(fail);
         }
     };
-    /** Whether a recording of the lists (named by its path in the folder) is that file. */
-    const isFile = (name: string, filePath: string): boolean => filePath === name || filePath.replace(/\\/gu, '/').endsWith(`/${name}`);
     /** A row of a list pressed: its recording is picked, or let go of when it was. */
     const pick = (event: Event): void => {
         const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('tr[data-trend-far-row]');
@@ -429,8 +429,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             else pending.resolve(message.value);
         },
         pickedElsewhere(filePath) {
-            if (picked && isFile(picked.path, filePath)) return;
-            const item = [...rows.values()].find(({ far }) => isFile(far.path, filePath));
+            if (picked && deps.fileOf?.(picked.path) === filePath) return;
+            const item = [...rows.values()].find(({ far }) => deps.fileOf?.(far.path) === filePath);
             picked = item ? { channel: item.image.channel, path: item.far.path } : null;
             if (open) showPicked();
         },

@@ -148,12 +148,13 @@ test('▶ on a recording the region has nothing of plays nothing and says so; on
     const paths = await twoTracks(page, [1, 2], [silence(1), silence(2)]);
     await frame(page, 1.2, 1.8);
     // Audio that says whether it plays, without a sound device.
-    await page.evaluate(() => document.querySelectorAll('audio').forEach(audio => {
+    const quiet = (): Promise<void> => page.evaluate(() => document.querySelectorAll('audio').forEach(audio => {
         let paused = true;
         Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused });
         audio.play = async () => { paused = false; };
         audio.pause = () => { paused = true; };
     }));
+    await quiet();
     const playing = (): Promise<number> => page.evaluate(() => [...document.querySelectorAll('audio')].filter(audio => !audio.paused).length);
     const press = (path: string): Promise<void> => page.locator(`.track-row[data-file-path="${path}"] [data-action="toggle-playback"]`).first().click();
     await press(paths[0]);
@@ -164,6 +165,24 @@ test('▶ on a recording the region has nothing of plays nothing and says so; on
     // The other pressed while this one sounds: it stops, as a press on another recording always does.
     await press(paths[0]);
     await expect.poll(playing, why).toBe(0);
+    // One file as two tracks, the second a second later: each is asked by its own place on the time axis.
+    await page.evaluate(({ path, audioSource }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [0, 1].map(() => ({
+        filePath: path, fileName: path.split('/').at(-1), audioSource, sampleRateHz: 16000, durationSeconds: 1, channelCount: 1, sampleCount: 16000,
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    })) } })), { path: paths[0], audioSource: silence(1) });
+    const twice = page.locator(`.track-row[data-file-path="${paths[0]}"]`);
+    await expect(twice).toHaveCount(2);
+    await twice.nth(1).locator('details.track-more summary').click();
+    await twice.nth(1).locator('[data-action="offset-edit"]').click();
+    await twice.nth(1).locator('.track-offset-input').fill('1000');
+    await page.keyboard.press('Enter');
+    await expect(twice.nth(1).locator('.track-offset-val')).toContainText('1.000');
+    await frame(page, 1.2, 1.8);
+    await quiet();
+    await twice.nth(0).locator('[data-action="toggle-playback"]').click();
+    expect(await playing(), why).toBe(0);
+    await twice.nth(1).locator('[data-action="toggle-playback"]').click();
+    await expect.poll(playing, `${why} (the pressed track's own offset)`).toBe(1);
 });
 
 test('the region keeps its seconds when a track is moved in time', async ({ page }) => {

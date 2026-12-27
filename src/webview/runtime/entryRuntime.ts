@@ -213,6 +213,8 @@ export interface EntryScreen {
      * first listed row, brought on screen. A recording the filters hide is not picked: the filters stay.
      */
     pickFile(filePath: string, line?: string): void;
+    /** The file of the recording Trend names by its path in the folder, or null when the table has none. */
+    fileNamed(name: string): string | null;
     /** Picks the row of the recording of that name in the folder, and of its channel (from 0) where it has a row. */
     pickNamed(name: string, channel: number): void;
     /** The picked row's line (its key: a recording, or one channel of it), or null while none is picked. */
@@ -1781,8 +1783,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (action === 'slot') { const key = listedFocus(); if (!event.repeat && key) setSlot(Number(event.key), key); }
             else if (action === 'open') openSlotted();
             else if (action === 'play') { const key = listedFocus(); if (key) deps.play?.(fileOfKey(key)); }
-            else if (action === 'memo') { if (focus.key) openMemo(focus.key); }
-            else if (action === 'track') { if (focus.key && chosen.mode === 'all') { toggleTrack(focus.key); render(); } }
+            else if (action === 'memo') { const key = listedFocus(); if (key) openMemo(key); }
+            else if (action === 'track') { const key = listedFocus(); if (key && chosen.mode === 'all') { toggleTrack(key); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
             else if (action === 'tile-left' || action === 'tile-right') moveTile(action === 'tile-right' ? 1 : -1);
             else if ((action === 'row-up' || action === 'row-down') && columns !== null) {
@@ -1851,11 +1853,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const key = shownRows.find(row => row.key === line)?.key ?? shownRows.find(row => row.filePath === filePath)?.key;
             if (key) focusRow(key);
         },
-        pickNamed(name, channel) {
-            if (screen.hidden) return;
+        fileNamed(name) {
             // (Below one folder, the path of that very name is the shortest that ends with it: a subfolder may have another.)
             const ends = rows.filter(row => row.filePath === name || row.filePath.replace(/\\/gu, '/').endsWith(`/${name}`));
-            const file = ends.reduce<string | null>((least, { filePath }) => (least === null || filePath.length < least.length ? filePath : least), null);
+            return ends.reduce<string | null>((least, { filePath }) => (least === null || filePath.length < least.length ? filePath : least), null);
+        },
+        pickNamed(name, channel) {
+            if (screen.hidden) return;
+            const file = this.fileNamed(name);
             const of = shownRows.filter(row => row.filePath === file);
             const row = of.find(item => item.ch === channel + 1) ?? of[0];
             if (row) focusOn(row.key);

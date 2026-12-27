@@ -282,7 +282,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         outsideRegion(idx) {
             const result = state.results[idx], region = eventHeard ? null : timesHeld.region;
             if (!result || !region) return false;
-            const start = tileOffset(result.filePath), seconds = result.durationSeconds || 0;
+            // (The pressed track's own offset: one file may be two tracks. A length not known refuses nothing.)
+            const start = trackRuntimeAt(idx).offsetSeconds, seconds = result.durationSeconds;
+            if (!seconds) return false;
             if (region.end > start && region.start < start + seconds - endMargin(seconds)) return false;
             sayHere(STR.nothingInFrame.replace('{name}', () => result.fileName));
             return true;
@@ -2004,7 +2006,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
     const trendPanel = trendScreen && !browserHost
-        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel) })
+        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
         : undefined;
     if (trendPanel) {
         trendNarrowed = () => trendPanel.narrowedChanged();

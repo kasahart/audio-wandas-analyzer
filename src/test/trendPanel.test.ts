@@ -76,7 +76,7 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
     const asked: SummaryRequestMessage[] = [];
     const timers: Array<() => void> = [];
     const trend = createTrendPanel({
-        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); }, ...(narrowed ? { narrowed } : {}),
+        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); }, ...(narrowed ? { narrowed } : {}), fileOf: name => `/plant/line1/${name}`,
         window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
     });
     const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
@@ -343,7 +343,7 @@ test('the band pictures switch to each recording\'s difference from the usual: t
 
 test('pressing a recording of the list marks its column on the trend and draws its difference from usual band by band, 0 being the usual (#954)', async () => {
     const far = (path: string, at: number, key?: string) => ({ path, time: '2026-03-06 06:00:00', distance: 12, band: 1250, difference: 12, at, ...(key ? { key } : {}) });
-    const spread = { key: 'spread-1', usualKey: 'usual-1', usualOf: 6, farthest: [far('m_20260306.wav', 1772776800, 'rec-6'), far('m_20260301.wav', 1772344800, 'rec-1'), far('m_20260302.wav', 1772431200)] };
+    const spread = { key: 'spread-1', usualKey: 'usual-1', usualOf: 6, farthest: [far('m_20260306.wav', 1772776800, 'rec-6'), far('m_20260301.wav', 1772344800, 'rec-1'), far('m_20260302.wav', 1772431200), far('old/m_20260306.wav', 1772863200)] };
     const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: true, count: 6, spread };
     // The bars are the figure service's Δ of the recording's kept band levels and the usual's: no number is made here.
     const spec = trendDiffSpec(spread.farthest[0], spread, true);
@@ -363,12 +363,12 @@ test('pressing a recording of the list marks its column on the trend and draws i
     assert.deepEqual([seen.picked, seen.marked], ['m_20260306.wav', 1772776800], `${FIX}: the row picks its recording and marks its column`);
     assert.equal(seen.diffTitle, 'm_20260306.wav: difference from usual, band by band · 0 = usual (the median of each band)', 'the bars say what 0 is');
     const pressed = (): Array<string | null> => rows().map(row => row.querySelector('button')!.getAttribute('aria-pressed'));
-    assert.deepEqual(pressed(), ['true', 'false', 'false']);
+    assert.deepEqual(pressed(), ['true', 'false', 'false', 'false']);
     assert.notEqual(seen.diff, null, 'its difference is drawn');
     // Its name is a button (what Enter and Space press): another row's picks that one instead.
     rows()[1].querySelector('button')!.dispatchEvent(new p.screen.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true }));
     assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['m_20260301.wav', 1772344800]);
-    assert.deepEqual(pressed(), ['false', 'true', 'false']);
+    assert.deepEqual(pressed(), ['false', 'true', 'false', 'false']);
     // A recording read again (an update) stays picked; shown as levels, nothing is marked.
     p.trend.refresh();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1')], images: [{ ...image, key: 'bands-2' }] } });
@@ -384,6 +384,8 @@ test('pressing a recording of the list marks its column on the trend and draws i
     const one = 'Rule: the recording chosen is one on every arrangement. Fix: pickedElsewhere in src/webview/runtime/trendPanel.ts';
     p.trend.pickedElsewhere('/plant/line1/m_20260306.wav');
     assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['m_20260306.wav', 1772776800], one);
+    p.trend.pickedElsewhere('/plant/line1/old/m_20260306.wav');
+    assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['old/m_20260306.wav', 1772863200], `${one}: the one of the same name in a subfolder is another`);
     p.trend.pickedElsewhere('/plant/line1/m_20260305.wav');
     assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['', null], `${one}: one the list has not leaves none lit`);
     // A recording whose levels were not kept is marked, with no bars.
