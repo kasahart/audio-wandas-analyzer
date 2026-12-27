@@ -497,7 +497,7 @@ test('every function that writes a number in the webview is in the table, a valu
 test('the detector finds a number written by a primitive, a helper imported under another name, a local alias of one, and rounding to decimals by arithmetic', () => {
     const file = 'src/webview/runtime/fake.ts';
     const source = ts.createSourceFile(file, [
-        "import { frequencyText as hz } from '../shell/numberText';",
+        "import { frequencyText as hz } from '../../shared/utils/numberText';",
         'const fmt = hz;',
         'export function a(value: number): string { return value.toFixed(2); }',
         'export const b = (value: number): string => hz(value);',

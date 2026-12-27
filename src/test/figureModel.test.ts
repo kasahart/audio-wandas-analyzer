@@ -347,7 +347,7 @@ test('the figure model\'s import check finds an import and a re-export of a runt
         "import { legendHtml } from './comparePanes';",
         "export { trackLevelInput } from './comparePanes';",
         "import type { AnswerKey } from './answerTypes';",
-        "import { fieldDecimals } from '../shell/numberText';",
+        "import { fieldDecimals } from '../../shared/utils/numberText';",
         "export { fieldWindow } from '../figure/fieldWindow';",
         "import type { UiStrings } from '../../shared/i18n/strings';",
     ].join('\n');

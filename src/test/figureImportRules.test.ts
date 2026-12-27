@@ -35,17 +35,17 @@ test('figure/ and answers/ cannot import runtime/ (the screens\' own code)', asy
     }
 });
 
-test('each new folder imports only its row of 第 8 節', async () => {
+test('each new folder, src/shared/ and src/extension/ import only their row of 第 8 節', async () => {
     const cases: Array<[string, string, boolean]> = [
         ['src/webview/figure/probe.ts', "import { figureKey } from '../answers/figureKeys';", true],
-        ['src/webview/figure/probe.ts', "import { withMinus } from '../shell/numberText';", true],
+        ['src/webview/figure/probe.ts', "import { withMinus } from '../../shared/utils/numberText';", true],
         ['src/webview/figure/probe.ts', "import { graphemes } from '../../shared/utils/graphemes';", true],
         ['src/webview/figure/probe.ts', "import { csvFile } from '../../shared/utils/csv';", false],
         ['src/webview/figure/probe.ts', "import { compareOverlay } from '../charts/compareOverlay';", false],
         ['src/webview/figure/probe.ts', "import { store } from '../state/store';", false],
         ['src/webview/answers/probe.ts', "import type { FigureSpec } from '../../shared/protocol/generated/backendProtocolSchema';", true],
         ['src/webview/answers/probe.ts', "import { createFigure } from '../figure/figure';", false],
-        ['src/webview/answers/probe.ts', "import { withMinus } from '../shell/numberText';", false],
+        ['src/webview/answers/probe.ts', "import { withMinus } from '../../shared/utils/numberText';", false],
         ['src/webview/charts/probe.ts', "import type { FigureSpec } from '../figure';", true],
         ['src/webview/charts/probe.ts', "import { createFigure } from '../figure';", false],
         ['src/webview/charts/probe.ts', "import type { Picture } from '../figure/figure';", false],
@@ -54,9 +54,15 @@ test('each new folder imports only its row of 第 8 節', async () => {
         ['src/webview/screens/probe.ts', "import { createFigure } from '../figure/figure';", false],
         ['src/webview/screens/probe.ts', "import { createFigureAnswers } from '../answers/figureRequests';", true],
         ['src/webview/screens/probe.ts', "import { stageSpec } from '../runtime/trackStageMode';", false],
-        ['src/webview/state/probe.ts', "import { withMinus } from '../shell/numberText';", false],
+        ['src/webview/state/probe.ts', "import { withMinus } from '../../shared/utils/numberText';", false],
         ['src/webview/shell/probe.ts', "import { createFigure } from '../figure';", false],
         ['src/webview/shell/probe.ts', "import { niceTicks } from './ticks';", true],
+        ['src/webview/shell/probe.ts', "import { exactFieldText } from '../../shared/utils/numberText';", true],
+        ['src/shared/utils/probe.ts', "import { withMinus } from './numberText';", true],
+        ['src/shared/utils/probe.ts', "import { createKeyRouter } from '../../webview/shell/keyRouter';", false],
+        ['src/shared/utils/probe.ts', "import { createRecordingHost } from '../../extension/recordingHost';", false],
+        ['src/extension/probe.ts', "import { ComparisonPanel } from '../webview/panels/ComparisonPanel';", true],
+        ['src/extension/probe.ts', "import { floatWavBytes } from '../webview/runtime/recordingWav';", false],
     ];
     for (const [file, line, allowed] of cases) {
         assert.deepEqual(await messages(file, `${line}\nexport const used = 1;\n`), allowed ? [] : ['1:@typescript-eslint/no-restricted-imports'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);

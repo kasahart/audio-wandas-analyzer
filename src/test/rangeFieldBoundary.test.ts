@@ -227,7 +227,7 @@ test('every range box writes the ends it is painted with by exactFieldText, and 
 
 test('the range field scan finds a rounded end: in the field, in a helper, through a local, a destructured const, a spread, another plotText writer, and in openAxisPart\'s shown ends (R9)', () => {
     const file = 'src/webview/shell/rangeFieldViolation.ts';
-    const head = `import type { RangePopover } from './rangePopover';\nimport { linearAxis, openAxisPart } from './rangePopover';\nimport { exactFieldText } from './numberText';\n`;
+    const head = `import type { RangePopover } from './rangePopover';\nimport { linearAxis, openAxisPart } from './rangePopover';\nimport { exactFieldText } from '../../shared/utils/numberText';\n`;
     const request = (min: string, max: string) => `{ axisLabel: '', horizontal: false, min: ${min}, max: ${max}, clientX: 0, clientY: 0, apply() { /* none */ }, auto() { /* none */ } }`;
     const cases: Array<[string, string]> = [
         ['in the field', `export function f(p: RangePopover, v: number): void { p.open(${request('String(v.toPrecision(4))', 'String(Math.round(v))')}); }`],
@@ -235,7 +235,7 @@ test('the range field scan finds a rounded end: in the field, in a helper, throu
         ['through a local', `export function f(p: RangePopover, v: number): void { const end = Math.round(v); p.open(${request('exactFieldText(end)', 'exactFieldText(end)')}); }`],
         ['through a destructured const', `function ends(v: number) { return { min: Number(v.toPrecision(3)), max: v }; }\nexport function f(p: RangePopover, v: number): void { const { min, max } = ends(v); p.open(${request('exactFieldText(min)', 'exactFieldText(max * 2)')}); }`],
         ['in a spread', `class View { fields(v: number) { return { min: v.toFixed(1), max: v.toFixed(1) }; } }\nexport function f(p: RangePopover, v: number): void { p.open({ axisLabel: '', horizontal: false, ...new View().fields(v), clientX: 0, clientY: 0, apply() { /* none */ }, auto() { /* none */ } }); }`],
-        ['by another of plotText\'s writers', `import { stepText } from './numberText';\nexport function f(p: RangePopover, v: number): void { p.open(${request('stepText(v, 0.1)', 'exactFieldText(v)')}); }`],
+        ['by another of plotText\'s writers', `import { stepText } from '../../shared/utils/numberText';\nexport function f(p: RangePopover, v: number): void { p.open(${request('stepText(v, 0.1)', 'exactFieldText(v)')}); }`],
         ['without exactFieldText', `export function f(p: RangePopover, v: number): void { p.open(${request('String(v)', 'String(v)')}); }`],
         ['in openAxisPart\'s shown ends', `export function f(p: RangePopover, v: number): void { openAxisPart(p, { mapping: linearAxis(0, 1, ''), horizontal: true, current: { start: 0, end: 1 }, clientX: 0, clientY: 0, invalid: '', set() { /* none */ }, shown: { min: Math.floor(v), max: v } }); }`],
     ];
