@@ -49,6 +49,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # First, so that it answers in seconds. In this job, because main already requires it to pass.
+      - name: Check that the pull request belongs to an issue
+        if: github.event_name == 'pull_request' && runner.os == 'Linux'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-pr-issue.mjs
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
