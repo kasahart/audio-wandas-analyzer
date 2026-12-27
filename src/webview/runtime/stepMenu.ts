@@ -4,7 +4,7 @@
  * the list; only the list is drawn again as it is typed into (stepMenuListHtml), so the field keeps its IME.
  */
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, type AddableOperation, type RecipeStep } from '../../shared/recipe/recipeSteps';
+import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, wrongRate, type AddableOperation, type RecipeStep } from '../../shared/recipe/recipeSteps';
 import { OPERATION_GROUPS, operationGroup, operationHint, type OperationGroup } from '../../shared/recipe/operationGuide';
 import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
@@ -51,14 +51,14 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
     const byFrame = new Map<string, AddableOperation[]>();
     const placed = menu.after ? recipeSteps(recipe, limits).find(step => step.id === menu.after) : undefined;
     const channels = placed ? placed.channels : limits.channels;
-    const rate = placed ? placed.sampleRate : limits.sampleRate;
+    const { sampleRate, fastestRate } = placed ?? limits;
     const series = placed && frameAfter(placed) === placed.output ? placed.series : undefined;
     // What can go at a place: by its Frame, channels and sampling rate (a resampling step changes the rate), and
     // whether it is a metric's series.
-    const at = (frame: string, where: { channels?: number; sampleRate?: number; series?: string } = { channels, sampleRate: rate, series }): AddableOperation[] => {
-        const key = `${frame}|${where.channels ?? ''}|${where.sampleRate ?? ''}|${where.series ?? ''}`;
+    const at = (frame: string, where: { channels?: number; sampleRate?: number; fastestRate?: number; series?: string } = { channels, sampleRate, fastestRate, series }): AddableOperation[] => {
+        const key = `${frame}|${where.channels ?? ''}|${where.sampleRate ?? ''}|${where.fastestRate ?? ''}|${where.series ?? ''}`;
         let entries = byFrame.get(key);
-        if (!entries) { entries = addableOperations(frame, lacks, where.channels, where.sampleRate, where.series); byFrame.set(key, entries); }
+        if (!entries) { entries = addableOperations(frame, lacks, where.channels, where.sampleRate, where.series, where.fastestRate); byFrame.set(key, entries); }
         return entries;
     };
     const places = earlierPlaces(recipe, state, menu.after);
@@ -84,7 +84,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
             : entry.off === 'metric' ? strings.stepOffMetric
             : entry.off === 'refuses' ? strings.stepOffRefuses.replace('{frame}', menu.frame).replace('{reason}', entry.why ?? '')
             : entry.off === 'channels' ? strings.stepOffChannels
-            : entry.off === 'rate' ? strings.stepOffRate.replace('{rate}', hzLabel(Number(entry.why))).replace('{here}', hzLabel(rate))
+            : entry.off === 'rate' ? strings.stepOffRate.replace('{rate}', hzLabel(Number(entry.why))).replace('{here}', hzLabel(wrongRate(entry.operation.id, sampleRate, fastestRate)?.rate))
             : entry.off === 'unavailable' ? strings.stepOffUnavailable.replace('{packages}', entry.why ?? '')
             : entry.off === 'required' ? strings.stepOffRequired.replace('{params}', entry.operation.params.filter(param => param.required).map(param => param.name).join(', ')) : '';
         const tag = !entry.off && !entry.settable ? `<span class="step-menu-tag">${escapeHtml(strings.stepDefaultsOnly)}</span>` : '';

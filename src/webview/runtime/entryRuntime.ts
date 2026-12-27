@@ -83,8 +83,8 @@ interface EntryChoices {
 
 const defaultChoices = (): EntryChoices => ({ value: 'none', group: 'none', filters: [], sort: { column: 'name', descending: false }, mode: 'all', tracksOnly: false, baseGroup: null });
 
-/** What the steps are checked against in a comparison: its recordings' (the fewest channels, the rate), not the folder's. */
-export interface ComparedLimits { channels?: number; sampleRate?: number }
+/** What the steps are checked against in a comparison: its recordings' (the fewest channels, the lowest and the highest rate), not the folder's. */
+export interface ComparedLimits { channels?: number; sampleRate?: number; fastestRate?: number }
 
 /** What a comparison of the slotted files needs of the entry table (the track view's steps mode, D and the report). */
 export interface CompareData {
@@ -1136,7 +1136,11 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             + `<button type="button" data-action="entry-probe-cancel">${escapeHtml(strings.entryScanCancel)}</button>` : '';
         if (probeBox.innerHTML !== html) probeBox.innerHTML = html;
     }
-    /** The folder's sample rate (its first file's whose header says one), which the steps are checked against. */
+    /**
+     * The folder's sample rate (its first file's whose header says one), which the steps of a folder handed over are
+     * checked against. Not the lowest, as in a comparison: the bundle runs each recording by itself and says which
+     * failed, so one recording of a low rate must not keep the chain from all the others.
+     */
     function sampleRate(): number | undefined {
         for (const path of filePaths) { const rate = headers.info.get(path)?.sampleRate; if (rate) return rate; }
         return undefined;
@@ -1146,7 +1150,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * file's length is among them: a recording too short for a step says so itself, and the others go on.
      */
     function limits(compared?: ComparedLimits) {
-        return stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), channels: compared?.channels ?? channelCount(), failed: recipeState.failed });
+        return stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), fastestRate: compared?.fastestRate, channels: compared?.channels ?? channelCount(), failed: recipeState.failed });
     }
     /** The fewest channels of the files whose headers were read, which a channel index must stay below. */
     function channelCount(): number | undefined {

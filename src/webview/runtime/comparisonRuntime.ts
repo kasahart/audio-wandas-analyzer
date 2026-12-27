@@ -2272,9 +2272,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const comparedTracks = () => trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error);
     const comparedChannels = (): number | undefined => comparedTracks()
         .reduce<number | undefined>((fewest, record) => Math.min(fewest ?? Infinity, record.result.channelCount), undefined);
-    const comparedRate = (): number | undefined => comparedTracks()[0]?.result.sampleRateHz;
+    /** The lowest rate among them: a step's limit (a filter's cutoff) holds for every recording compared. */
+    const comparedRate = (): number | undefined => comparedTracks()
+        .reduce<number | undefined>((lowest, record) => Math.min(lowest ?? Infinity, record.result.sampleRateHz), undefined);
+    /** The highest: a step that runs at one rate only needs every recording at it. */
+    const comparedFastest = (): number | undefined => comparedTracks()
+        .reduce<number | undefined>((highest, record) => Math.max(highest ?? 0, record.result.sampleRateHz), undefined);
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
-    const comparedRecipes = () => entryScreen.recipes({ channels: comparedChannels(), sampleRate: comparedRate() });
+    const comparedRecipes = () => entryScreen.recipes({ channels: comparedChannels(), sampleRate: comparedRate(), fastestRate: comparedFastest() });
     stageMode = createTrackStageMode({
         document,
         window,
@@ -2340,6 +2345,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A file chosen is read once its track is in (or failed): the host answers each analysis with it.
         tracksRead: () => selection.readProgress(trackReady),
         sampleRate: () => comparedRate(),
+        fastestRate: () => comparedFastest(),
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
         basis: stageBasis(() => undefined, path => state.results.find(result => result.filePath === path && !result.error), path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
         // What a trigger sees: the compared slots' channels (a channel row, its own) of the shown tracks, over the region.

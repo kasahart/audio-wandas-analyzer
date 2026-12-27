@@ -269,6 +269,8 @@ export interface RecipeStep {
     channels?: number;
     /** The sampling rate (Hz) after it, when the folder's is known (a resampling step changes it). */
     sampleRate?: number;
+    /** As StepLimits.fastestRate, after it. */
+    fastestRate?: number;
     /**
      * A metric's time series (rms_trend, loudness…) after it: a ChannelFrame, though not a sound signal, whose
      * refusals the catalog names apart (`ChannelFrame:<metric>`, operation_probe.metric_series).
@@ -284,7 +286,10 @@ export interface RecipeStep {
 }
 
 export interface StepLimits {
+    /** The recordings' rate; of several rates the lowest, which bounds a filter's cutoff. */
     sampleRate?: number;
+    /** The highest of several rates (absent: all are `sampleRate`): an operation that runs at one rate only needs every recording at it. */
+    fastestRate?: number;
     /** Samples in the shortest file: an FFT longer than that has nothing to average. */
     shortestSamples?: number;
     /** Channels of the folder's files (the fewest): a channel index must stay below it, a channel pair needs two. */
@@ -339,10 +344,11 @@ function rateAfter(node: RecipeNode, rate: number | undefined): number | undefin
     return typeof target === 'number' && Number.isFinite(target) && target > 0 ? target : undefined;
 }
 
-/** Whether `operation` cannot run at `rate`: it needs another one (FIXED_RATE). Unknown rates are not judged. */
-export function wrongRate(operation: string, rate: number | undefined): number | undefined {
+/** Whether `operation` cannot run at one of `rates`: it needs another (FIXED_RATE). The first such rate is given. Unknown rates are not judged. */
+export function wrongRate(operation: string, ...rates: Array<number | undefined>): { required: number; rate: number } | undefined {
     const required = FIXED_RATE[operation];
-    return required !== undefined && rate !== undefined && Math.round(rate) !== required ? required : undefined;
+    const rate = required === undefined ? undefined : rates.find(item => item !== undefined && Math.round(item) !== required);
+    return rate === undefined ? undefined : { required, rate };
 }
 
 function invalidParam(params: Record<string, ParamValue>, editable: readonly StepParam[], limits: StepLimits, channels: number | undefined): Invalid {
@@ -417,7 +423,7 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
     let broken: string | undefined;
     // The channels the Frame here has, as far as the steps say (get_channel leaves one).
     let channels = bounds.channels;
-    let rate = bounds.sampleRate;
+    let rate = bounds.sampleRate, fastest = bounds.fastestRate;
     // Samples in the shortest file here: a metric's series or a resampling has as many fewer as its rate is lower.
     let samples = bounds.shortestSamples;
     // The step that left one channel, if one did (rather than the files having one).
@@ -432,13 +438,13 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
         const params: Record<string, ParamValue> = Object.fromEntries(editable.flatMap(param => (param.default === undefined ? [] : [[param.name, param.default]])));
         for (const [name, value] of node.params.entries) params[name] = decodeParam(value);
         const output = stepOutput(node.operation, frame);
-        const failed = bounds.failed?.[node.id];
+        const failed = bounds.failed?.[node.id], unfit = skipped.has(node.id) ? undefined : wrongRate(node.operation, rate, fastest);
         const invalid: Invalid = broken !== undefined ? { param: '', reason: { kind: 'after', limit: 0, text: broken } }
             // A bypassed step does not run, so the Frame before it is not its to take (a pair after a bypassed coherence).
             : output === undefined && !skipped.has(node.id) ? { param: '', reason: { kind: 'frame', limit: 0, text: frame } }
             : metric !== undefined && frame === INPUT_FRAME && measuresSound(node.operation) && !skipped.has(node.id) ? { param: '', reason: { kind: 'metric', limit: 0 } }
             : failed !== undefined ? { param: '', reason: { kind: 'failed', limit: 0, text: failed } }
-            : !skipped.has(node.id) && wrongRate(node.operation, rate) !== undefined ? { param: '', reason: { kind: 'rate', limit: wrongRate(node.operation, rate) ?? 0, text: String(rate) } }
+            : unfit ? { param: '', reason: { kind: 'rate', limit: unfit.required, text: String(unfit.rate) } }
             // One channel has nothing to be compared with: its only pair is itself (a channel difference is all zeros). A bypassed step does not run,
             // so the channels there do not bound it.
             : NEEDS_TWO_CHANNELS.has(node.operation) && !skipped.has(node.id) && !slotted.has(node.id) && channels !== undefined && channels < 2 ? { param: '', reason: { kind: 'channels', limit: 2, ...(narrowedBy ? { text: narrowedBy } : {}) } }
@@ -461,12 +467,14 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
             const next = rateAfter(node, rate);
             samples = samples !== undefined && rate !== undefined && next !== undefined ? Math.floor(samples * next / rate) : next === rate ? samples : undefined;
             rate = next;
+            fastest = fastest === undefined ? undefined : rateAfter(node, fastest);
             metric = metricSeries(node.operation) !== undefined ? node.operation : metric;
         }
         const series = metric !== undefined && frame === INPUT_FRAME ? metricSeries(metric) : undefined;
         if (series !== undefined) step.series = series;
         if (channels !== undefined) step.channels = channels;
         if (rate !== undefined) step.sampleRate = rate;
+        if (fastest !== undefined) step.fastestRate = fastest;
         return step;
     });
 }
@@ -532,7 +540,7 @@ const MENU_HIDDEN: ReadonlySet<string> = new Set([TIME_SLICE, 'wandas.numpy.ufun
     // Events cut at given times, and events dropped or picked by their IDs: lists of values the step bar has no field for.
     'wandas.audio.segment', 'wandas.segments.drop', 'wandas.segments.select']);
 
-export function addableOperations(frame: string, lacks?: ReadonlySet<string>, channels?: number, sampleRate?: number, series?: string): AddableOperation[] {
+export function addableOperations(frame: string, lacks?: ReadonlySet<string>, channels?: number, sampleRate?: number, series?: string, fastestRate?: number): AddableOperation[] {
     return WANDAS_OPERATIONS.filter(operation => !MENU_HIDDEN.has(operation.id)).map(operation => {
         const settable = operation.id in STEP_PARAMS || !operation.params.some(param => param.kind !== undefined);
         const known = new Set((STEP_PARAMS[operation.id] ?? []).filter(param => param.kind === 'enum' || initialOf(param) !== undefined || param.default !== undefined).map(param => param.name));
@@ -541,7 +549,7 @@ export function addableOperations(frame: string, lacks?: ReadonlySet<string>, ch
         const refused = (series !== undefined ? operation.refuses?.[series] : undefined) ?? operation.refuses?.[frame];
         // A package the operation needs that the runtime reports it cannot import (the Web version's).
         const lacking = (operation.needs ?? []).filter(name => lacks?.has(name));
-        const required = wrongRate(operation.id, sampleRate);
+        const required = wrongRate(operation.id, sampleRate, fastestRate)?.required;
         const off: AddableOperation['off'] = outputOf(operation, frame) === undefined ? 'frame' : series !== undefined && measuresSound(operation.id) ? 'metric' : refused !== undefined ? 'refuses'
             // One channel: a step that needs two is greyed, except a cross-channel one that can go against the base slot's recording.
             : lacking.length ? 'unavailable' : required !== undefined ? 'rate' : NEEDS_TWO_CHANNELS.has(operation.id) && !SLOT_REFERABLE.has(operation.id) && channels !== undefined && channels < 2 ? 'channels' : needs.length ? 'required' : undefined;
