@@ -175,7 +175,6 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),
     'src/webview/runtime/tiles/tileMaking.ts#let todo': notAnswer('how many tiles the last count left to make: whether Make the rest is offered, set again by each count (a count of tiles, no answer of a file)'),
     'src/webview/runtime/comparisonRuntime.ts#let eventHeard': notAnswer('which trigger event was pressed to be heard, and its stretch: what plays, not an answer'),
-    'src/webview/runtime/comparisonRuntime.ts#let pythonEnvironmentState': notAnswer('the host\'s word on the Python environment, replaced by each: a status shown, not an answer of a file'),
     'src/webview/runtime/tracks/spectrogramSettingsPopover.ts#let reported': notAnswer('the display range last told to the host, so the same one is not told twice (settings, not an answer)'),
     'src/webview/runtime/tracks/spectrogramSettingsStore.ts#this.current.display': notAnswer('the spectrogram\'s display range as the user set it (settings)'),
     'src/webview/runtime/web/staticHost.ts#appState.spectrogramSettings': notAnswer('the browser host\'s spectrogram settings (settings, not an answer)'),

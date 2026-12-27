@@ -10,6 +10,7 @@ import { createStepsState } from '../state/steps';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
 import { bandText, createBandAudio, wavUrl } from './playback/bandAudio';
+import { createSourcesPanel } from './entry/sourcesPanel';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
 import { createFrameControlsBox } from './tracks/frameControlsBox';
@@ -64,7 +65,7 @@ import { attachTrackLaneActions } from './tracks/trackLaneActions';
 import { attachGlobalKeyboardListeners } from './common/globalKeyboardEvents';
 import { keyRouterFor } from '../shell/keyRouter';
 import { attachSeparatorKeys } from './common/separatorKeys';
-import { buildPythonButtonText, buildPythonTooltip, isPythonEnvError } from './common/pythonEnvironmentLabels';
+import { isPythonEnvError } from './common/pythonEnvironmentLabels';
 import { createPlaybackDisplay } from './playback/playbackDisplay';
 import { installLayoutResizeHandling } from './common/layoutResize';
 import { syncPanelToggle, syncSpectrumMaximize } from './common/panelCollapse';
@@ -77,7 +78,6 @@ import { createConditionRow, type ConditionRow } from './common/conditionRow';
 import { LINE_GAP_PX, LINE_PX } from './entry/entryConditions';
 import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from './common/toolbarEvents';
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
-import { selectionFolderButton, selectionLayoutHtml } from './common/selectionLayoutHtml';
 import { createFailureHold } from './common/answerStore';
 import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintListened, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
 import { calibrationRequest, channelMetricSummaryHtml, ensureCalibrationStyles } from './tracks/calibrationDecorations';
@@ -119,7 +119,6 @@ import { createRecordingSession } from './recording/recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
-import { SAMPLE_SET_IDS } from '../../shared/samples/sampleSet';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
 import type { ComparisonBootstrap, ComparisonTrackState, LoopRegion, PersistedWebviewState, TestAction, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
@@ -166,18 +165,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // VS Code drops a webview's own state with its panel: the settings said to stay are handed to the extension.
         if (!browserHost && changesViewSettings(patch)) messaging.post({ type: 'update-view-settings', settings: savedViewSettings(persistedWebviewState) });
     }
-    let pythonEnvironmentState = state.pythonEnvironmentState || DEFAULT_PYTHON_ENVIRONMENT_STATE;
+    /** The Python in use, as the page was opened with. */
+    const shownPython = state.pythonEnvironmentState || DEFAULT_PYTHON_ENVIRONMENT_STATE;
     // A failed spectrogram (the whole file's, a zoom window's) is not asked again until the answer store's pause has
     // passed, so a lane that keeps failing does not loop and a passing failure does not stay.
     const AXIS_W = 64;
-    // The list's width beside the figures (docs/design-spec.md, D02).
-    const SIDEBAR_WIDTH_MIN = 240;
-    const SIDEBAR_WIDTH_MAX = 400;
-    /** A drag may go on past the widest, up to this much from the window's other side: that is how the table is opened over the window. */
-    const SIDEBAR_WIDTH_SPARE = 80;
-    /** Widened past this share of the window (by a drag or by the keys), the side panel's table is maximized instead. */
-    const SIDEBAR_MAXIMIZE_SHARE = 0.6;
-    const sidebarMaximizes = (width: number): boolean => width > window.innerWidth * SIDEBAR_MAXIMIZE_SHARE;
     const LANE_PLOT_MIN = 40;
     // A tall spectrum still leaves the tracks this much room so the cursor stays reachable.
     const TRACKS_MIN_VISIBLE = 120;
@@ -246,10 +238,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** The bar of controls at the bottom, made once the screens it speaks for are. */
     const bottom: { controls?: BottomControls } = {};
     const spectrogramSettings = new SpectrogramSettingsStore(state.spectrogramSettings);
-    /** The list open over the figures opened by itself (offerList), and was not folded since. */
-    let listOffered = false;
-    layout.setPageWidth(window.innerWidth);
-    offerList();
+    const sources = createSourcesPanel({
+        window, document, strings: STR, layout, selection,
+        python: hasPythonEnvironmentPicker ? shownPython : null,
+        records: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
+        samples: samplesOffered,
+        emptyMessage: vscode.emptyMessage,
+        ready: filePath => trackReady(filePath),
+        toolbarAction: action => handleToolbarAction(action),
+        openSamples(set) { if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set }); },
+        pickCsv: () => entryScreen.pickCsv(),
+        record() {
+            const busy = recording?.busy?.();
+            if (busy) recording?.announce(busy); else recording?.session.start();
+        },
+        maximize: () => entryScreen.setMaximized(true),
+    });
+    sources.offer();
     layout.onChange(followLayoutChange);
     const audioFader = createAudioFader();
     const playback = new PlaybackController({
@@ -1164,8 +1169,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (!msg || msg.type !== 'python-environment-state') {
             return;
         }
-        pythonEnvironmentState = pythonEnvironmentStateFromMessage(msg);
-        syncPythonEnvironmentButton();
+        sources.showPython(pythonEnvironmentStateFromMessage(msg));
     });
     testBridge.onActions(function (msg) {
         if (msg.inputValues && typeof msg.inputValues === 'object') {
@@ -1193,7 +1197,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     function handleTestAction(entry: string | TestAction): void {
         if (typeof entry === 'string') {
-            if (handleSelectionAction(entry)) {
+            if (sources.act(entry)) {
                 return;
             }
             handleToolbarAction(entry);
@@ -1242,7 +1246,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'set-all-files-selected': p => {
                 if (p.selected) { selectTracks(allSelectableFilePaths, true); return; }
                 selection.clear();
-                syncSelectionSummary();
+                sources.countListed();
                 postSelectedFiles(true);
             },
             // A key pressed and released where the focus is, as the browser gives it (its target is never the window).
@@ -1314,7 +1318,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // ── Build DOM ──
     const app = requiredElementById(document, 'app');
     app.innerHTML = buildLayout();
-    syncPythonEnvironmentButton();
+    sources.showPython(shownPython);
     attachEvents();
     // The help lists the keys of the view on show first: the entry table, the comparison (the track view's steps mode), or the lanes.
     installHelpOverlay(document, window, STR, () => {
@@ -1330,7 +1334,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             trackStore.allowExplicitSelection(filePath);
             selection.add(filePath);
         });
-        syncSelectionSummary();
+        sources.countListed();
         postSelectedFiles();
     }
     /** Shows files as tracks (each analysed if it is not yet), or takes them off the track view: one request for all of them. */
@@ -1348,7 +1352,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const leaving = filePaths.filter(filePath => selection.has(filePath));
             if (leaving.length) {
                 leaving.forEach(filePath => selection.remove(filePath));
-                syncSelectionSummary();
+                sources.countListed();
                 postSelectedFiles();
             }
         }
@@ -1445,7 +1449,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // Under the maximized table the rest of the layout but the row at the top (its switch goes on to the others) takes neither Tab nor clicks.
             ['tree-resizer', 'selection-results-pane'].forEach(function (id) { document.getElementById(id)?.toggleAttribute('inert', maximized); });
             document.querySelector('#selection-sidebar > .panel-toggle')?.toggleAttribute('inert', maximized);
-            // The list opened over the figures was for them: gone from them, it is folded again (with none shown it stays, offerList).
+            // The list opened over the figures was for them: gone from them, it is folded again (with none shown it stays, sourcesPanel.ts offer).
             if (!maximized && !layout.listBeside && selection.paths.length) layout.setSidebarCollapsed(true);
             arrange.travel?.noticed();
             scheduleRender();
@@ -1789,7 +1793,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     arrange.travel = createArrangeTravel({
         document, window, keys: keyRouterFor(window), rows: sheetRows, chosen: () => chosenRecording.file, compared: () => chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
-        nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangementRefused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? selectionEmptyText() : '')),
+        nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangementRefused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
         current: arrangement, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },
         steers: event => !!(event.target instanceof Node && arrange.switcher?.element.contains(event.target)) || (event.type === 'keydown' && ['[', ']'].includes((event as KeyboardEvent).key)),
@@ -2141,35 +2145,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     function buildLayout() {
         if (isSelectionMode) {
-            return buildDirectorySelectionLayout();
+            return sources.layoutHtml(buildResultsPane(sources.emptyText()));
         }
         // (Files opened by themselves: no file buttons, and the row at the top is the switch's alone.)
         return '<div id="selection-toolbar"></div>' + buildResultsPane(STR.emptyAllExcluded);
-    }
-    // A host with nothing listed yet shows its own start prompt where the tracks will appear.
-    // Files chosen and not read yet (the host reading them, the browser build's Python starting): the tracks are on
-    // their way, so the hint is not to choose them (#853).
-    function selectionEmptyText() {
-        const { read, total } = selection.readProgress(trackReady);
-        if (read < total) return STR.tracksReading.replace('{done}', String(read)).replace('{n}', String(total));
-        return selection.listedCount || !vscode.emptyMessage ? STR.emptyNoTracks : vscode.emptyMessage;
-    }
-    function buildDirectorySelectionLayout(resultsPaneHtml = buildResultsPane(selectionEmptyText())) {
-        const warning = pythonEnvironmentState.status === 'warning';
-        return selectionLayoutHtml({
-            rootPath: selection.rootLabel,
-            isEmpty: !selection.listedCount,
-            sidebarCollapsed: layout.sidebarCollapsed,
-            listOver: !layout.listBeside,
-            resultsPaneHtml,
-            record: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
-            samples: samplesOffered,
-            python: hasPythonEnvironmentPicker ? {
-                text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
-                tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
-                warning,
-            } : undefined,
-        }, STR);
     }
     /**
      * The host's sources: the entry table in the side panel lists them; the tracks shown are chosen there. A folder
@@ -2184,22 +2163,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             listenBand.set(null);
         }
         selection.showListing(label, filePaths, newFolder);
-        const emptyMessage = function (text: string) {
-            const el = document.querySelector('#empty-state p');
-            if (el) {
-                el.textContent = text;
-            }
-        };
-        const folderButton = requiredElementById(document, 'selection-toolbar').querySelector<HTMLElement>('[data-action="open-folder"]');
-        if (folderButton) {
-            const folder = selectionFolderButton(Boolean(selection.rootLabel) || selection.listedCount > 0, STR);
-            folderButton.textContent = folder.text;
-            setHint(folderButton, folder.hint);
-        }
-        requiredElementById(document, 'directory-selection-layout').classList.toggle('is-empty', !selection.listedCount);
-        emptyMessage(selectionEmptyText());
-        syncSelectionSummary();
-        if (newFolder) offerList();
+        sources.listed();
+        if (newFolder) sources.offer();
         scheduleRender();
     }
     function buildTrackRowsHtml() {
@@ -2490,7 +2455,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
             emptyState.classList.toggle('is-visible', visibleRows.length === 0);
             const message = emptyState.querySelector('p');
-            const text = isSelectionMode ? selectionEmptyText() : STR.emptyAllExcluded;
+            const text = isSelectionMode ? sources.emptyText() : STR.emptyAllExcluded;
             if (message && message.textContent !== text) message.textContent = text;
         }
     }
@@ -2601,7 +2566,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         holdForPage(() => { arrange.ahead?.dispose(); arrange.travel?.dispose(); arrange.switcher?.dispose(); });
         holdForPage(() => bottom.controls?.dispose());
         if (isSelectionMode) {
-            attachDirectorySelectionEvents();
+            sources.attach();
         }
         const tracksWrapper = requiredElementById(document, 'tracks-wrapper');
         // Lanes scrolled into view are drawn then.
@@ -2656,7 +2621,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             layer: 'step-bar',
             keydown(e) {
                 if (e.key !== 'Escape' || layout.listBeside || layout.sidebarCollapsed || !!document.querySelector('.entry-screen.is-max:not([hidden])') || hasOpenOverlay() || isTextEntryTag(eventTarget(e)?.tagName)) return false;
-                handleSelectionAction('toggle-selection-sidebar');
+                sources.act('toggle-selection-sidebar');
                 return true;
             },
         }));
@@ -2820,8 +2785,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 if (action === 'spectrum-height-drag') return layout.spectrumCollapsed || layout.spectrumMaximized ? null : { now: layout.spectrumOverlayHeight, min: SPECTRUM_HEIGHT_MIN, max: spectrumHeightLimit(), step: 8 };
                 if (action === 'track-split-drag') return { now: layout.waveShare * 100, min: WAVE_SHARE_MIN * 100, max: WAVE_SHARE_MAX * 100, step: 5 };
                 if (action === 'pair-divider-drag') return { now: pairPanel.split * 100, min: PAIR_SPLIT_MIN * 100, max: PAIR_SPLIT_MAX * 100, step: 5 };
-                const sidebar = handle.id === 'tree-resizer' ? document.getElementById('selection-sidebar') : null;
-                return sidebar ? { now: sidebar.getBoundingClientRect().width, min: SIDEBAR_WIDTH_MIN, max: window.innerWidth - SIDEBAR_WIDTH_SPARE, step: 16 } : null;
+                return handle.id === 'tree-resizer' ? sources.width() : null;
             },
             set(handle, value) {
                 const action = handle.getAttribute('data-action');
@@ -2829,12 +2793,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 else if (action === 'spectrum-height-drag') setSpectrumHeight(value);
                 else if (action === 'track-split-drag') layout.setWaveShare(value / 100, true);
                 else if (action === 'pair-divider-drag') pairPanel.setSplit(value / 100);
-                else {
-                    // As a drag let go past 60 %: the table is maximized and the panel keeps the width it had.
-                    const sidebar = document.getElementById('selection-sidebar');
-                    if (sidebar && sidebarMaximizes(value)) entryScreen.setMaximized(true);
-                    else if (sidebar) sidebar.style.width = Math.min(SIDEBAR_WIDTH_MAX, value) + 'px';
-                }
+                else sources.setWidth(value);
             },
             growKey(handle) {
                 const action = handle.getAttribute('data-action');
@@ -2854,7 +2813,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         const layoutElementIds = ['tracks-wrapper', 'ruler-row', 'spectrum-overlay-wrap', 'pair-spectrum-plot'];
         installLayoutResizeHandling(window, document, layoutElementIds, function () {
-            if (layout.setPageWidth(window.innerWidth)) offerList();
+            if (layout.setPageWidth(window.innerWidth)) sources.offer();
             // A shrinking window takes its height from the tracks first, so give them back their strip.
             if (!layout.spectrumCollapsed && !layout.spectrumMaximized && layout.spectrumOverlayHeight > spectrumHeightLimit()) {
                 setSpectrumHeight(layout.spectrumOverlayHeight);
@@ -2918,119 +2877,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // The cursor spectrum's gestures, marks and readout are its Figure's (screens/tracksFigure.ts).
             pairPanel.attach();
         })();
-    }
-    function attachDirectorySelectionEvents() {
-        const selectionLayout = document.getElementById('directory-selection-layout');
-        if (!selectionLayout) {
-            return;
-        }
-        syncSelectionSummary();
-        // Add ▾ and Export ▾ close like the other menus: a press outside, Esc, or one of their items used.
-        attachExclusiveMenus(document.getElementById('selection-toolbar'));
-        attachToolbarActions(document.getElementById('export-menu'), { onAction: handleToolbarAction });
-        selectionLayout.addEventListener('click', function (event) {
-            const target = eventTarget(event)?.closest?.('[data-action]');
-            const action = target?.getAttribute('data-action');
-            if (action) {
-                handleSelectionAction(action, target?.getAttribute('data-sample-set') ?? undefined);
-            }
-        });
-        // The side panel's edge widens the entry table in it; let go past 60 % of the window, the table is maximized
-        // and the panel keeps the width it had.
-        const resizer = document.getElementById('tree-resizer');
-        const sidebar = document.getElementById('selection-sidebar');
-        if (!resizer || !sidebar) {
-            return;
-        }
-        let startX = 0, startWidth = 0, dragging = false;
-        const move = function (event: PointerEvent) {
-            if (dragging) sidebar.style.width = Math.max(SIDEBAR_WIDTH_MIN, Math.min(window.innerWidth - SIDEBAR_WIDTH_SPARE, startWidth + event.clientX - startX)) + 'px';
-        };
-        const up = function () {
-            dragging = false;
-            resizer.classList.remove('is-dragging');
-            document.removeEventListener('pointermove', move);
-            document.removeEventListener('pointerup', up);
-            document.removeEventListener('pointercancel', up);
-            if (sidebarMaximizes(sidebar.getBoundingClientRect().width)) {
-                sidebar.style.width = startWidth + 'px';
-                entryScreen.setMaximized(true);
-            } else if (sidebar.getBoundingClientRect().width > SIDEBAR_WIDTH_MAX) {
-                sidebar.style.width = SIDEBAR_WIDTH_MAX + 'px';
-            }
-        };
-        resizer.addEventListener('pointerdown', function (event) {
-            if (event.button !== 0) return;
-            dragging = true;
-            startX = event.clientX;
-            startWidth = sidebar.getBoundingClientRect().width;
-            resizer.classList.add('is-dragging');
-            document.addEventListener('pointermove', move);
-            document.addEventListener('pointerup', up);
-            document.addEventListener('pointercancel', up);
-            event.preventDefault();
-        });
-    }
-    function handleSelectionAction(action: string, sampleSet?: string) {
-        if (action === 'open-file' || action === 'open-folder' || action === 'select-python-environment') {
-            handleToolbarAction(action);
-            return true;
-        }
-        if (action === 'open-samples') {
-            const set = SAMPLE_SET_IDS.find(id => id === sampleSet) ?? 'start';
-            if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set });
-            return true;
-        }
-        if (action === 'entry-pick-csv') {
-            entryScreen.pickCsv();
-            return true;
-        }
-        if (action === 'record-audio') {
-            const busy = recording?.busy?.();
-            if (busy) recording?.announce(busy); else recording?.session.start();
-            return true;
-        }
-        if (action === 'toggle-selection-sidebar') {
-            layout.setSidebarCollapsed(!layout.sidebarCollapsed);
-            // The button pressed goes with what it did: the focus stands on the one that takes it back.
-            document.querySelector<HTMLElement>(layout.sidebarCollapsed ? '#selection-list-button' : '#selection-sidebar > .panel-toggle')?.focus();
-            return true;
-        }
-        return false;
-    }
-    /** Files listed and none shown yet: on a page too narrow for the list beside the figures it opens over them, as there is nothing else to do. */
-    function offerList() {
-        if (layout.listBeside || !layout.sidebarCollapsed || !selection.listedCount || selection.paths.length) return;
-        layout.setSidebarCollapsed(false);
-        listOffered = true;
-    }
-    /** The button that shows the folded list says how many recordings it lists. */
-    function syncSelectionSummary() {
-        const button = document.getElementById('selection-list-button');
-        if (button) button.textContent = STR.selectionListButton.replace('{n}', String(selection.listedCount));
-    }
-    function syncPythonEnvironmentButton() {
-        const selectionButton = document.getElementById('selection-python-environment');
-        const toolbarButton = document.getElementById('toolbar-python-environment');
-        const pythonCommand = pythonEnvironmentState && typeof pythonEnvironmentState.pythonCommand === 'string'
-            ? pythonEnvironmentState.pythonCommand
-            : 'python3';
-        const isWarning = pythonEnvironmentState && pythonEnvironmentState.status === 'warning';
-        const buttonText = buildPythonButtonText(pythonCommand, isWarning);
-        const rawTooltip = pythonEnvironmentState && typeof pythonEnvironmentState.tooltip === 'string'
-            ? pythonEnvironmentState.tooltip
-            : 'Click to select Python environment';
-        const tooltip = buildPythonTooltip(pythonCommand, rawTooltip);
-        if (selectionButton) {
-            selectionButton.textContent = buttonText;
-            setHint(selectionButton, tooltip);
-            selectionButton.classList.toggle('is-warning', !!isWarning);
-        }
-        if (toolbarButton) {
-            toolbarButton.textContent = buttonText;
-            setHint(toolbarButton, tooltip);
-            toolbarButton.classList.toggle('is-warning', !!isWarning);
-        }
     }
     function postSelectedFiles(clearAll = false) {
         messaging.post({ type: 'analyze-selected-files', ...selection.nextRequest(runtimeSessionId, clearAll) });
@@ -3122,7 +2968,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 return;
             case 'sidebar-collapsed': {
                 const next = layout.sidebarCollapsed;
-                if (next) listOffered = false;
+                if (next) sources.folded();
                 const selectionLayout = document.getElementById('directory-selection-layout');
                 selectionLayout?.classList.toggle('sidebar-collapsed', next);
                 selectionLayout?.classList.toggle('list-over', !layout.listBeside);
@@ -3471,7 +3317,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         messaging.releaseSource(record.result.filePath);
         // Off the track view is off the entry table's tracks and slots too.
         selection.remove(record.result.filePath);
-        syncSelectionSummary();
+        sources.countListed();
         entryScreen.trackRemoved(record.result.filePath);
         announce((STR.announceTrackRemoved || 'Track {n} removed').replace('{n}', String(n)));
         updateVisibility();
@@ -3662,8 +3508,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const shownByHost = selection.adoptHostSelection(hostSelectedFilePaths);
             for (const path of shownByHost) trackStore.allowExplicitSelection(path);
             // (Such as a sample's: there is something to see now, which the list opened by itself would cover.)
-            if (listOffered && shownByHost.length && !layout.listBeside) layout.setSidebarCollapsed(true);
-            syncSelectionSummary();
+            if (shownByHost.length) sources.shown();
+            sources.countListed();
         }
         setReanalyzeBusy(false);
         cursorAnswers.invalidate();
