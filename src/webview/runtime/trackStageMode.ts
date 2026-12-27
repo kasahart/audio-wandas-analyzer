@@ -587,7 +587,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** The compared file: the slot held or tapped, else the first slot among the tracks. */
     const comparedPath = (tracks: readonly StageTrack[]): string | null => comparedPathOf(deps.slots(), tracks.map(track => track.key), state.held, state.compared);
     // The comparison's keys (COMPARE_KEYS): 1–3 tap = compare that slot, hold = compare it until released; B switches
-    // the base between the slot-0 file and the group median; + / − / 0 zoom as on the lanes; D fixes the difference
+    // the base between the slot-0 file and the group median; + / − / R zoom as on the lanes; D fixes the difference
     // as a row of the entry table; Esc goes back to the entry table.
     let pressing: { slot: number; at: number; timer: number } | null = null;
     // (On a step only Esc with nothing of the bar open is the comparison's: the other keys are the step's own.)

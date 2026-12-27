@@ -31,12 +31,11 @@ export interface CompareStackOf {
 }
 
 /**
- * What the picture says: laid over one another (the two levels of |Δ| the fading goes between, how many rows are
- * drawn and how many are not faint, towards each side); on its way; or not laid over one another, and why (the
- * figure service's word).
+ * What the picture says: laid over one another (the two levels of |Δ| the fading goes between); on its way; or not
+ * laid over one another, and why (the figure service's word).
  */
 export type CompareStackTold =
-    | { state: 'drawn'; gone: number; full: number; rows: number; over: number; under: number }
+    | { state: 'drawn'; gone: number; full: number }
     | { state: 'waiting' }
     /** No picture could be had (the backend failed, or it is over what is kept). */
     | { state: 'failed' }
@@ -121,7 +120,7 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
         // (The last picture shown on a new view or size meanwhile is still of these recordings: its words stay.)
         if ((seen.waiting && !seen.mapped) || !said || said.status === 'waiting') { deps.told({ state: 'waiting' }); return; }
         if (said.status === 'drawn') {
-            deps.told({ state: 'drawn', gone: said.gone ?? 0, full: said.full ?? 0, rows: said.rows ?? 0, over: said.over ?? 0, under: said.under ?? 0 });
+            deps.told({ state: 'drawn', gone: said.gone ?? 0, full: said.full ?? 0 });
             return;
         }
         apart = { of: JSON.stringify(stacked(of)), reason: said.status };

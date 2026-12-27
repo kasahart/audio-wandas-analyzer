@@ -14,7 +14,7 @@ import { answerBandAsks, laneOf, pointOnLane, pointOnRowAxis, seenFigure, type S
  *
  * Checked: the row asks its answers once and draws both lanes beside the rows' axis column; a click puts the cursor
  * at the time of the sample read there; an Alt+drag box on the waveform is the screen's time on screen (the ruler's too),
- * and the 0 key is the screen's reset; Shift+drag shifts the recording's place in time; a row zoomed past the
+ * and the R key is the screen's reset; Shift+drag shifts the recording's place in time; a row zoomed past the
  * whole file's columns, or boxed to a narrow band, shows the frames and the bins that are there (R3); zoomed or
  * scrolled, the waveform's range up stays the whole recording's (R16); a drag shows its loop while dragged (R17).
  */
@@ -223,8 +223,8 @@ test('a click, a box and Shift+drag on a row are the screen\'s cursor, time on s
     await expect.poll(async () => (await seenFigure(page, ROW)).lanes[1].range?.x.map(end => Math.round(end * 100) / 100), { timeout: 15_000, message: 'both lanes show the box\'s time' }).toEqual([0.5, 1]);
     const zoomed = await drawnRow(page);
     expect(zoomed.lanes[0].range?.x.map(end => Math.round(end * 100) / 100)).toEqual([0.5, 1]);
-    // The 0 key over the row is the screen's reset: the whole recording again.
-    await page.keyboard.press('0');
+    // The R key over the row is the screen's reset: the whole recording again.
+    await page.keyboard.press('r');
     await expect.poll(async () => (await seenFigure(page, ROW)).lanes[0].range?.x, { timeout: 15_000 }).toEqual([0, SECONDS]);
     await drawnRow(page);
     // Shift+drag to the right: the recording starts later.
@@ -476,7 +476,7 @@ test('the frame on a row is grabbed: a drag inside moves its loop and band toget
     await expect.poll(async () => { const lane = (await seenFigure(page, ROW)).lanes[1]; return lane.range ? [lane.range.x[0] > 0.9 && lane.range.x[1] < 1.6, lane.range.y[0] > low2 - 300 && lane.range.y[0] <= low2 && lane.range.y[1] >= high2 && lane.range.y[1] < high2 + 300] : null; }, { timeout: 15_000, message: `${rule} (zoom to the frame)` }).toEqual([true, true]);
     await drawnRow(page);
     await expect(controls, 'the controls stay with the frame when zoomed').toBeVisible();
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect.poll(async () => (await seenFigure(page, ROW)).lanes[1].range?.x, { timeout: 15_000 }).toEqual([0, SECONDS]);
     await drawnRow(page);
     // The handle dragged a tenth of the row back: the frame moves whole, as from its inside; no box zoom, no new frame.
@@ -873,7 +873,7 @@ test('with the automatic STFT, a row zoomed past the whole file\'s columns asks 
     expect(asked![1] - asked![0]).toBeLessThan(1);
     // Reset: the whole file's columns again, and no window is asked for.
     const count = (await askings(page)).length;
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect.poll(async () => (await seenFigure(page, ROW)).lanes[1].range?.x, { timeout: 15_000 }).toEqual([0, LONG_SECONDS]);
     await drawnRow(page);
     expect((await askings(page)).length).toBe(count);

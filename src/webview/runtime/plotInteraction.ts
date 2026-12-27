@@ -6,7 +6,7 @@
  * Shift+drag moves what the plot shows along it, where the plot has those; Ctrl+wheel zooms the horizontal axis around
  * the pointer (over an axis, around its middle) and Shift+wheel pans it, by the lanes' steps, and a sideways swipe pans it with the fingers; a double-click resets the zoom, or on an axis
  * opens its range; ← / → step the readout to the next point, read as the pointer on it would read it (R7); + / − zoom
- * the horizontal axis of the plot under the pointer around its middle and 0 shows the whole of it. A press that stays
+ * the horizontal axis of the plot under the pointer around its middle and R shows the whole of it. A press that stays
  * put is a click and acts at once; the second press of a double click takes back what the first did, so a double click
  * resets the zoom only, however slow; a drag under way owns the view, so no wheel or key changes it until it ends (R13).
  * Built on the low-level listeners of trackPointerEvents.ts, which nothing else attaches (src/test/plotGestures.test.ts).

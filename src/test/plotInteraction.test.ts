@@ -131,7 +131,7 @@ test('a plot that keeps the arrows for itself while focused does not step its re
     }
 });
 
-test('+ / − zoom the horizontal axis of the plot under the pointer around its middle and 0 shows it whole; the window it set is named on the plot (R13)', () => {
+test('+ / − zoom the horizontal axis of the plot under the pointer around its middle and R shows it whole; the window it set is named on the plot (R13)', () => {
     const { window, element, mouse, calls } = surface();
     const key = (name: string): boolean => {
         const event = new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: name });
@@ -145,7 +145,8 @@ test('+ / − zoom the horizontal axis of the plot under the pointer around its 
     assert.equal(key('+'), true);
     assert.equal(element('b').dataset.plotWindow, '0.150 0.850 0.000 1.000');
     assert.equal(key('-'), true);
-    assert.equal(key('0'), true);
+    assert.equal(key('0'), false, 'Rule: 0 is the base role, on a plot too (see docs/display-rules.md R13). Fix: src/webview/shell/zoomKeys.ts');
+    assert.equal(key('r'), true);
     assert.deepEqual(calls, ['window:b:0.150-0.850', 'window:b:0.000-1.000', 'window:b:whole']);
     assert.equal(element('b').dataset.plotWindow, '0.000 1.000 0.000 1.000');
 });
@@ -505,7 +506,7 @@ test('after its disposer runs no listener of a plot\'s gestures fires: every one
         doc.dispatchEvent(new window.Event('pointercancel'));
         doc.dispatchEvent(new window.Event('visibilitychange'));
         window.dispatchEvent(new window.FocusEvent('blur'));
-        for (const key of [{ key: 'ArrowRight', code: 'ArrowRight' }, { key: '+', code: 'Equal' }, { key: '0', code: 'Digit0' }]) plot.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...key }));
+        for (const key of [{ key: 'ArrowRight', code: 'ArrowRight' }, { key: '+', code: 'Equal' }, { key: 'r', code: 'KeyR' }]) plot.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...key }));
     };
     every();
     assert.ok(asked.length > 0, 'attached, the gestures answer these events');

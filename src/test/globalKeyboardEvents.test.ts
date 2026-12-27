@@ -29,7 +29,7 @@ function setup(options: { helpHidden?: boolean } = {}) {
 test('attachGlobalKeyboardListeners routes keydown intents and prevents their default', () => {
     const { calls, key, focus } = setup();
     assert.equal(key('keydown', { code: 'Space', key: ' ' }), true);
-    assert.equal(key('keydown', { code: 'Digit0', key: '0' }), true);
+    assert.equal(key('keydown', { code: 'KeyR', key: 'r' }), true);
     focus('.track-row-figure canvas');
     assert.equal(key('keydown', { code: 'ArrowRight', key: 'ArrowRight', shiftKey: true }), true);
     assert.equal(key('keydown', { code: 'Space', key: ' ' }), true);
@@ -73,18 +73,6 @@ test('a context in front of the lanes takes a key first; one that passes leaves 
     key('Escape');
     assert.deepEqual(calls, ['popover:0', 'stage:0', 'popover:+', 'stage:+', 'lanes:zoom-in', 'popover:Escape', 'stage:Escape']);
     assert.deepEqual(router.layers(), ['stage', 'lanes']);
-});
-
-test('a focused role chip keeps its digits from the lanes', () => {
-    const { window } = new JSDOM('<!doctype html><body><details class="role-chip"><summary tabindex="0">c</summary></details></body>');
-    const calls: string[] = [];
-    attachGlobalKeyboardListeners(keyRouterFor(window as unknown as Window), window.document, {
-        helpOverlay: () => null, togglePlayback() {}, stepCursor() {}, arrowReleased() {},
-        runShortcut: (action) => { calls.push(action); },
-    });
-    window.document.querySelector('summary')!.dispatchEvent(new window.KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }));
-    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: '0', cancelable: true }));
-    assert.deepEqual(calls, ['zoom-reset']);
 });
 
 test('two bundles on one window share its router: the help closes before a popover of the other bundle', async () => {

@@ -17,10 +17,6 @@ interface KeyboardDocument<A> {
 export function attachGlobalKeyboardListeners<A extends FocusedElementLike>(router: Pick<KeyRouter, 'add'>, doc: KeyboardDocument<A>, handlers: GlobalKeyboardHandlers<A>): () => void {
     const removeKeys = router.add({ layer: 'lanes', keydown, keyup });
     function keydown(e: KeyboardEvent): boolean {
-        // A focused role chip takes the digits as its slot (roleChip.ts).
-        if (/^[0-3]$/.test(e.key) && (e.target as Element | null)?.closest?.('details.role-chip')) {
-            return false;
-        }
         const active = doc.activeElement;
         const intent = keydownIntent(e, keydownContextFor(active, handlers.helpOverlay()));
         if (!intent) {

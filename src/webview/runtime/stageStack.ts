@@ -220,8 +220,8 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         const found = !standing;
         doubted = null;
         // (The narrow row may cut it: 見方 says it whole.)
-        const short = fillTemplate(strings.stageStackRuleShort, { base: names.baseShort, compare: names.compareShort, n: said.over + said.under, rows: said.rows });
-        say('drawn', fillTemplate(strings.stageStackRule, { base: names.base, compare: names.compare, gone: said.gone, full: said.full, n: said.over + said.under, rows: said.rows }),
+        const short = fillTemplate(strings.stageStackRuleShort, { base: names.baseShort, compare: names.compareShort });
+        say('drawn', fillTemplate(strings.stageStackRule, { base: names.base, compare: names.compare, gone: said.gone, full: said.full }),
             short, [short, fillTemplate(strings.stageStackLevels, { gone: said.gone, full: said.full })].join('\n'));
         if (found) deps.rerender();
     };

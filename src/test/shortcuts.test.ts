@@ -11,7 +11,9 @@ test('globalShortcutAction maps both key variants of each documented shortcut', 
     assert.equal(globalShortcutAction('='), 'zoom-in');
     assert.equal(globalShortcutAction('-'), 'zoom-out');
     assert.equal(globalShortcutAction('_'), 'zoom-out');
-    assert.equal(globalShortcutAction('0'), 'zoom-reset');
+    assert.equal(globalShortcutAction('r'), 'zoom-reset');
+    assert.equal(globalShortcutAction('R'), 'zoom-reset');
+    assert.equal(globalShortcutAction('0'), null, 'Rule: 0 is the base role, wherever the pointer is (see docs/display-rules.md R13). Fix: src/webview/shell/zoomKeys.ts');
     assert.equal(globalShortcutAction('f'), 'toggle-follow-cursor');
     assert.equal(globalShortcutAction('F'), 'toggle-follow-cursor');
     assert.equal(globalShortcutAction('l'), 'zoom-to-selection');

@@ -1,7 +1,7 @@
 /**
  * The comparison's spectrum overlay on the new path: its spec (charts/compareOverlay.ts: the declared order of 仕様 1
  * and the Δ lane), the gestures the old overlay offered that the Figure now takes (R13: Ctrl+wheel zoom about the
- * pointer, Shift+wheel and a swipe pan, + / − / 0, an Alt+drag that is a box zoom where nothing takes a stretch), the
+ * pointer, Shift+wheel and a swipe pan, + / − / R, an Alt+drag that is a box zoom where nothing takes a stretch), the
  * picture's calibration words and Δ headline in the readout's form, and which host messages are a long computation
  * (spec 4). The service is the tests' stand-in (helpers/figureStandIn.ts); nothing here picks or counts.
  */
@@ -122,13 +122,13 @@ test('Ctrl+wheel zooms the axis across about the pointer, over an axis about its
     figure.dispose();
 });
 
-test('+ / − / 0 over the Figure zoom the axis across about its middle or reset every axis; the screen\'s zoom with the pointer elsewhere does the same (R13)', () => {
+test('+ / − / R over the Figure zoom the axis across about its middle or reset every axis; the screen\'s zoom with the pointer elsewhere does the same (R13)', () => {
     const page = figurePage();
     const { figure, views } = drawn(page);
     page.mouse(figure.canvas, 'mousemove', FRAME.left + 10, FRAME.top + 10, { buttons: 0 });
     page.key('+');
     assert.deepEqual(views[0].x, specifiedEnds(WHOLE_X, zoomRangeAroundPivot({ start: 0, end: 1 }, 0.5, ZOOM_IN_FACTOR)));
-    page.key('0');
+    page.key('r');
     assert.deepEqual(views[1], { x: [null, null], lanes: [] });
     figure.zoom('in');
     assert.deepEqual(views[2].x, views[0].x);

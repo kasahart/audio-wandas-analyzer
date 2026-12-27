@@ -134,7 +134,8 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     await expect(note).toContainText('base.wav under, differs.wav over');
     await expect(note).toContainText('|Δ| ≤ 3 dB: faint grey');
     await expect(note).toContainText('≥ 9 dB: full strength');
-    await expect(note).toContainText(`${said.over! + said.under!} of ${said.rows} heights differ`);
+    // How many of the drawn heights differ depends on the picture's height: not a measured value, so not said.
+    await expect(note).not.toContainText('heights differ');
     await expect(note).toContainText('Faint is not silent');
     // The comparison's own lines and Δ are as they were: no value changed.
     const after = await seen(page, LINES);
@@ -283,7 +284,6 @@ test('a pair of which nothing differs on average: no height stays, both recordin
     expect(stack.lanes[0].image!.line).toBe('compare1');
     expect(stack.lanes[0].image!.rows).toBe(said.rows);
     const note = page.locator('[data-stage-stack-note]');
-    await expect(note).toContainText(`0 of ${said.rows} heights differ`);
     await expect(note).toContainText('Faint is not silent: a brief difference can hide there');
     // The picture is painted, not blank: the faint coats show the tones both recordings have.
     const painted = await page.locator(STACK).evaluate((element, frame) => {

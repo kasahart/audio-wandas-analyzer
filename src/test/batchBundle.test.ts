@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { batchBundle, batchCount, batchTargets, scriptWandasRange } from '../shared/batch/batchBundle';
 import { RUN_RECIPE_PY } from '../shared/batch/runRecipeScript';
+import { SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { datasetRows } from '../shared/dataset/datasetTable';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 
@@ -68,4 +69,10 @@ test('a Recipe that compares two channels of a recording runs on whole recording
     const { files } = batchBundle({ recipe: cross, recipeName: 'Pair', rows, allRows: all, rootPath: '/d', idColumn: '', now: new Date(2026, 9, 26) });
     assert.deepEqual(files.map(file => file.name), ['Pair.recipe.json', 'targets.csv', 'run_recipe.py', 'README.txt']);
     assert.equal(files[1].text, '\uFEFFpath,channel,recipe\r\na.wav,,Pair.recipe.json\r\nb.wav,,Pair.recipe.json\r\n');
+});
+
+test('the README says that the Recipe uses the ends of a recording which the plots leave out (R1)', () => {
+    const rows = datasetRows(['/d/a.wav'], '/d', new Map(), new Map([['/d/a.wav', 1]]));
+    const readme = batchBundle({ recipe, recipeName: 'Standard', rows, allRows: rows, rootPath: '/d', now: new Date(2026, 9, 26) }).files.find(file => file.name === 'README.txt')?.text ?? '';
+    for (const said of [`始めと終わりの ${SKIPPED_ENDS_S} 秒を使わない`, `leave out the first and last ${SKIPPED_ENDS_S} s`]) assert.ok(readme.includes(said), `Rule: a Recipe handed over says what it computes otherwise than the plots (see docs/display-rules.md R1). Missing: ${said}. Fix: readme() in batchBundle.ts.`);
 });

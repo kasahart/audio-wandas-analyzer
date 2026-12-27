@@ -100,7 +100,7 @@ export interface TracksFigureScreen {
     follow(x: number | null): void;
     /** Forgets the specified range (another axis: bands for bins, log for linear). */
     whole(): void;
-    /** + / − / 0 with the pointer on no plot. False when hidden. */
+    /** + / − / R with the pointer on no plot. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;

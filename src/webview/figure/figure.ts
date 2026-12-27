@@ -212,7 +212,7 @@ export interface FigureSignals {
      * to hand a figure of the same axis across (Figure.follow), which marks it. Told when it changes only.
      */
     across: (x: number | null) => void;
-    /** The 0 key over the Figure put every axis back to its whole: a reset is every plot's (R13), the screen's others too. */
+    /** The R key over the Figure put every axis back to its whole: a reset is every plot's (R13), the screen's others too. */
     reset: () => void;
     /**
      * The lanes were drawn at other places than told last (a picture, a size, a zoom): each lane's frame, its guide
@@ -611,7 +611,7 @@ export interface Figure {
      * The last picture stays meanwhile, as for a range change.
      */
     refresh(): void;
-    /** + / − / 0 with the pointer on no plot (the screen's keys): the axis across zoomed about its middle, or reset. */
+    /** + / − / R with the pointer on no plot (the screen's keys): the axis across zoomed about its middle, or reset. */
     zoom(action: 'in' | 'out' | 'reset'): void;
     /**
      * Marks a place across given from outside (the point another figure of the same axis reads: FigureSignals.across)

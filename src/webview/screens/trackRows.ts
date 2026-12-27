@@ -179,7 +179,7 @@ export interface TrackRows {
     handle(message: TrackRowsMessage | { type: string; requestId?: unknown }): boolean;
     /** Marks the time another row reads on every row but that one; `seconds` by track id (the recording's own time). */
     follow(times: ReadonlyMap<string, number> | null, but?: { track: string; channel: number }): void;
-    /** + / − / 0 with the pointer on no plot: the first row's Figure takes it. */
+    /** + / − / R with the pointer on no plot: the first row's Figure takes it. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Takes every Figure away and forgets every answer (the rows are not on screen). */
     hide(): void;

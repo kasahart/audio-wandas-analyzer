@@ -6,7 +6,7 @@ import test from 'node:test';
 
 /**
  * R7, R13: every plot answers the pointer and the keys from one place, the shared plot gestures: the listeners in
- * trackPointerEvents.ts, which plotInteraction.ts builds every plot's hover, ← / → step, + / − / 0 zoom, box zoom, Alt+ and
+ * trackPointerEvents.ts, which plotInteraction.ts builds every plot's hover, ← / → step, + / − / R zoom, box zoom, Alt+ and
  * Shift+drag, wheel, double-click and click (a press that stayed put: the `tap` option) on. No other webview module
  * listens for pointer, click or key events of its own for a plot, and none attaches those listeners but
  * plotInteraction.ts: a plot that needs another gesture gets an option there, for every plot.
@@ -71,8 +71,8 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
 
 /**
  * The key contexts (keyRouter layers) outside the shared plot gestures, each with what it takes keys for. Only
- * trackPointerEvents.ts adds the 'plot' layer, and with it + / − / 0 over a plot zoom that plot (plotInteraction.ts,
- * the same on every plot). A context that zooms with + / − / 0 too says what in `offPlots`: only its view's shared
+ * trackPointerEvents.ts adds the 'plot' layer, and with it + / − / R over a plot zoom that plot (plotInteraction.ts,
+ * the same on every plot). A context that zooms with + / − / R too says what in `offPlots`: only its view's shared
  * window, with the pointer on no plot (the plot layer comes first and takes the keys over one).
  */
 const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; offPlots?: string }> = {
@@ -193,7 +193,7 @@ test('no webview module listens for pointer or key events of a plot outside the 
     assert.deepEqual(stale, [], 'listens for it no more: take it off the list');
 });
 
-test('every key context outside the shared plot gestures is listed with what it takes keys for; + / − / 0 over a plot are the shared gestures, and one zooming too zooms its shared window only (R7, R13)', () => {
+test('every key context outside the shared plot gestures is listed with what it takes keys for; + / − / R over a plot are the shared gestures, and one zooming too zooms its shared window only (R7, R13)', () => {
     const contexts = new Map<string, string[]>();
     for (const file of sources(webview)) {
         if (SHARED[file]) continue;
@@ -202,12 +202,12 @@ test('every key context outside the shared plot gestures is listed with what it 
     }
     assert.deepEqual(Object.fromEntries(contexts), Object.fromEntries(Object.entries(KEY_CONTEXTS).map(([file, { layers }]) => [file, sorted(layers)])), 'a key context not listed (or listed no more) in KEY_CONTEXTS');
     assert.ok(![...contexts.values()].some(layers => layers.includes('plot')), 'only the shared listeners add the plot layer');
-    // The key zoom (+ / − / 0) over a plot is the shared gestures' (trackPointerEvents.ts zoomKey); a context zooms
+    // The key zoom (+ / − / R) over a plot is the shared gestures' (trackPointerEvents.ts zoomKey); a context zooms
     // only its shared window, and never looks for the plot under the pointer itself.
     const zooming = sources(webview).filter(file => !SHARED[file] && file !== 'runtime/shortcuts.ts' && /'zoom-(?:in|out|reset)'/.test(read(file)));
     assert.deepEqual(sorted(zooming), sorted(Object.entries(KEY_CONTEXTS).filter(([, context]) => context.offPlots).map(([file]) => file)), 'a key zoom outside the shared plot gestures');
     assert.deepEqual(sources(webview).filter(file => /zoomHovered/.test(read(file))), [], 'the plot under the pointer is zoomed by the shared gestures only');
-    assert.match(read('runtime/trackPointerEvents.ts'), /zoomKeyAction\(e\.key\)/, 'the plot layer takes + / − / 0 over a plot');
+    assert.match(read('runtime/trackPointerEvents.ts'), /zoomKeyAction\(e\.key\)/, 'the plot layer takes + / − / R over a plot');
 });
 
 test('every plot\'s gestures are built on plotInteraction.ts: the shared listeners are called from nowhere else, the plots\' ← / → context added nowhere else (R7, R13)', () => {

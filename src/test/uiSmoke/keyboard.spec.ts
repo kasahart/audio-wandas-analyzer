@@ -164,7 +164,7 @@ test('a focused resize edge moves with the arrows and says its value', async ({ 
     expect(await zoomSpan(page)).toBe(span);
 });
 
-test('the lanes\' zoom keys: + and = zoom in, - and _ zoom out, 0 resets', async ({ page }) => {
+test('the lanes\' zoom keys: + and = zoom in, - and _ zoom out, R resets', async ({ page }) => {
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await page.evaluate(showTrack);
     await page.mouse.click(20, 20);
@@ -175,6 +175,6 @@ test('the lanes\' zoom keys: + and = zoom in, - and _ zoom out, 0 resets', async
     expect(zoomed).toBeLessThan(1);
     await page.keyboard.press('_');
     expect(await zoomSpan(page)).toBeGreaterThan(zoomed);
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     expect(await zoomSpan(page)).toBeCloseTo(1, 9);
 });
