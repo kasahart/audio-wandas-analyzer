@@ -447,7 +447,13 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
 
 - TypeScript は ESLint の標準の規則（`no-restricted-imports`）をフォルダごとに設定します（`eslint.config.mjs`）。Python はフォルダ間の import を調べる短いスクリプト（`scripts/check_figure_imports.py`）を verify に入れています。どちらもファイルの場所だけを見ます。保証するのは置き場所と依存の向きだけです。中身が責務に合っているかは、型（第 2 節の B）、レビュー、わざと誤りを入れるテストで守ります。
 - Canvas に描くコードとポインターを受け取るコードは `figure/` の中だけに置きます。ESLint が調べるのは上の表の新しいフォルダだけで、画面ごとに分ける前の `runtime/` には、まだ Canvas とポインターのコードがあります。
-- `src/webview/runtime/` には、画面ごとに分ける前の画面のコードがあります。上の表のフォルダは `runtime/` を import できません。
+- `src/webview/runtime/` には画面のコードがあり、画面ごとのフォルダへ順に分けています（下の表）。直下に残っているのは、まだ分けていないファイルと、画面を組み立てる `comparisonRuntime.ts` と `comparisonEntry.ts` です。上の表のフォルダは `runtime/` を import できません。
+- 画面のフォルダと `web/` を import できるのは、組み立ての 2 ファイルだけです。画面どうし、共有の部品から画面、への import は ESLint が止めます（`eslint.config.mjs` の `RUNTIME_SCREENS`）。2 つの画面が使うものは、共有のフォルダに置きます。
+
+  | `src/webview/runtime/` のフォルダ | 置くもの |
+  |---|---|
+  | `web/` | Web 版のホスト。VS Code の代わりにファイル、Worker、録音、ダウンロードを受け持つ |
+
 - `src/shared/` は、プロトコルの型と、拡張機能と webview が共有する型・定数・手順の定義、数の書き方を置く場所です。`src/webview/` も `src/extension/` も import しません。拡張機能（`src/extension/`）が import できる `src/webview/` は `panels/` だけです。どちらも、`require()` と `import()` を含めて ESLint が調べます。測定値の算術と図の判断（集まり、範囲、間引き、読む点、見出し）は置きません。
 
 10 年の間に外側で変わるものは、受け止める場所を 1 つずつ決めてあります。
