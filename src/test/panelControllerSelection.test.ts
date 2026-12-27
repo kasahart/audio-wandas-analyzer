@@ -1,6 +1,8 @@
 import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import type * as vscode from 'vscode';
 import type { AnalysisResultWithError, AnalysisUpdateMessage } from '../shared/analysis/analysisTypes';
@@ -11,6 +13,8 @@ import type { SpectrogramSettingsContext } from '../shared/analysis/savedSpectro
 test('directory selection uses live result updates with resource URIs, cache reuse and stale-request protection', async () => {
     const uri = (fsPath: string) => ({ fsPath, toString: () => `file:${fsPath}` });
     class CancellationError extends Error {}
+    let samplesParent: string | undefined;
+    const directories: Array<{ rootPath: string; panel: PanelHandle | undefined }> = [];
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
     const originalLoad = NodeModule._load;
@@ -23,7 +27,12 @@ test('directory selection uses live result updates with resource URIs, cache reu
             CancellationError,
             EventEmitter: class { readonly event = () => ({ dispose() {} }); fire() {} dispose() {} },
             commands: { executeCommand: async () => undefined }, workspace: { fs: {} },
-            window: { showErrorMessage() {}, showInformationMessage() {}, showOpenDialog() {} },
+            env: { language: 'en' },
+            window: {
+                showErrorMessage() {}, showInformationMessage: async () => undefined, showOpenDialog: async () => samplesParent && [uri(samplesParent)],
+                showQuickPick() { throw new Error('The page has named the set: nothing asks for it again. Fix: openSamples.ts named'); },
+                withProgress: (_options: unknown, task: () => unknown) => task(),
+            },
         };
         return originalLoad.call(this, request, parent, isMain);
     };
@@ -60,7 +69,7 @@ test('directory selection uses live result updates with resource URIs, cache reu
         updateResults: (target, results) => ComparisonPanel.updateResults(target, results),
         replaceResult: (target, result) => ComparisonPanel.replaceResult(target, result),
         showResults: () => panel,
-        showDirectory: (...given) => { handed.push(given.at(-1)); webview.html = 'initial shell'; return panel; },
+        showDirectory: (...given) => { handed.push(given.at(-1)); directories.push({ rootPath: given[1], panel: given[6] }); webview.html = 'initial shell'; return panel; },
         updateDirectoryResults: (results, target, selectedFilePaths) => ComparisonPanel.updateDirectoryResults(
             results, target as vscode.WebviewPanel, selectedFilePaths,
         ),
@@ -204,5 +213,21 @@ test('directory selection uses live result updates with resource URIs, cache reu
         await tick();
         await controller.analyzeTarget(uri('/retention') as vscode.Uri);
         assert.deepEqual(handed.at(-1), { touchPlays: false });
+
+        // The page's Samples menu names the set: only the folder to write into is asked, and it opens in this page (#1093).
+        samplesParent = mkdtempSync(path.join(tmpdir(), 'awa-page-samples-'));
+        try {
+            const opened = openings.length, shown = directories.length;
+            receive!({ type: 'open-samples', set: 'shaker' });
+            const folder = path.join(samplesParent, 'audio-analyzer-samples', 'shaker');
+            const until = Date.now() + 10_000;
+            while (directories.length === shown && Date.now() < until) await tick();
+            assert.deepEqual(directories.slice(shown), [{ rootPath: folder, panel }], 'Fix: the openSamples port in panelController.ts');
+            assert.ok(existsSync(path.join(folder, 'input.wav')));
+            receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
+            await tick();
+            assert.partialDeepStrictEqual(openings.at(-1), { type: 'sample-opening', set: 'shaker' });
+            assert.equal(openings.length, opened + 1);
+        } finally { rmSync(samplesParent, { recursive: true, force: true }); }
     } finally { controller.dispose(); }
 });

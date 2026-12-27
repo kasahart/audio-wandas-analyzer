@@ -167,7 +167,7 @@ flowchart LR
 - `package.json` の VS Code コマンド（`analyzeFile`、`analyzeThisTarget`、`analyzeDebugFile`、`selectPythonEnvironment`、`configureCalibration`）を登録する
 - 対象の音声ファイルまたはディレクトリを選択または解決する
 - 受け取った対象を単一ファイル解析導線または比較ビュー導線へ振り分ける
-- Webview から `select-target`、`analyze-selected-files`、`request-track-detail`、`figure-request` を受け取る
+- Webview から `select-target`、`open-samples`、`analyze-selected-files`、`request-track-detail`、`figure-request` を受け取る
 - 設定値 `pythonCommand`、`cacheMemoryMb`、`debugFilePath` を読み込む
 - 常駐の `PythonBackendServer` を起動し、`AnalysisClient` 経由で解析要求を送る（詳細は 2 節）
 - Python は遅延起動する。ウィンドウを開いただけでは環境確認も backend 起動もせず、コマンド・ウェルカムビュー・

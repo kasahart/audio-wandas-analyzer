@@ -2,7 +2,7 @@ import type { UiStrings } from '../../shared/i18n/strings';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 import { panelToggleHtml, type PanelCollapseStrings } from './panelCollapse';
-import { SAMPLE_SETS } from '../../shared/samples/sampleSet';
+import { sampleSetsFor, type SamplesOffered } from '../../shared/samples/sampleSet';
 import { sampleSetText, type SampleSetStrings } from '../../shared/samples/sampleSetText';
 
 export interface SelectionLayoutParts {
@@ -19,7 +19,7 @@ export interface SelectionLayoutParts {
      */
     record?: 'downloads' | 'saves';
     /** The host opens sample sets (the browser): once something is listed, a menu beside the file buttons opens another. */
-    samples?: boolean;
+    samples?: SamplesOffered;
 }
 
 export type SelectionLayoutStrings = Pick<UiStrings,
@@ -34,9 +34,9 @@ export function selectionFolderButton(listed: boolean, strings: SelectionLayoutS
         : { text: strings.btnOpenFolder, hint: strings.hintBrowserOpenFolder };
 }
 
-/** The sample sets the browser offers, as a menu: the empty view lists them, and this opens another later. */
-function sampleSetsMenuHtml(strings: SelectionLayoutStrings): string {
-    const items = SAMPLE_SETS.filter(set => set.browser).map(set => {
+/** The sample sets the host offers, as a menu: the empty view lists them, and this opens another later. */
+function sampleSetsMenuHtml(offered: SamplesOffered, strings: SelectionLayoutStrings): string {
+    const items = sampleSetsFor(offered).map(set => {
         const words = sampleSetText(set.id, strings);
         return '<button type="button" class="tb-btn" data-action="open-samples" data-sample-set="' + escapeHtml(set.id) + '">' + escapeHtml(words.tag + ' · ' + words.title) + '</button>';
     }).join('');
@@ -57,7 +57,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + '    <button class="tb-btn" data-action="open-file"' + hintAttr(strings.hintOpenFile) + '>' + escapeHtml(strings.btnOpenFile) + '</button>'
         + '    <button class="tb-btn" data-action="open-folder"' + hintAttr(folder.hint) + '>' + escapeHtml(folder.text) + '</button>'
         + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(parts.record === 'saves' ? strings.hintRecordSaved : strings.hintRecord) + ' aria-pressed="false">' + escapeHtml(strings.btnRecord) + '</button>' : '')
-        + (parts.samples ? sampleSetsMenuHtml(strings) : '')
+        + (parts.samples ? sampleSetsMenuHtml(parts.samples, strings) : '')
         + pythonButton
         + '  </div>'
         + '  <div id="selection-body">'

@@ -113,6 +113,7 @@ import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './sampleOpening';
+import { SAMPLE_SET_IDS } from '../../shared/samples/sampleSet';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
 import type { ComparisonBootstrap, ComparisonTrackState, CursorAnswers, LazyRequestState, LoopRegion, PersistedWebviewState, TestAction, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
@@ -146,6 +147,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const isSelectionMode = state.mode === 'directory-selection' || vscode.selectionPanel === true;
     // Only a host that opened the page with a directory offers a Python environment picker; the Web host lists its sources without one.
     const hasPythonEnvironmentPicker = state.mode === 'directory-selection';
+    // The browser makes a sample set in the page; VS Code asks where to write it (the message `open-samples`), all of them.
+    const samplesOffered = typeof vscode.openSamples === 'function' ? 'browser' as const : state.mode === 'directory-selection' ? 'all' as const : undefined;
     const selection = new SelectionSync({
         rootLabel: state.mode === 'directory-selection' ? state.rootPath : '',
         listedFilePaths: Array.isArray(state.allFilePaths) ? state.allFilePaths : [],
@@ -2504,7 +2507,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             listOver: !layout.listBeside,
             resultsPaneHtml,
             record: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
-            samples: typeof vscode.openSamples === 'function',
+            samples: samplesOffered,
             python: hasPythonEnvironmentPicker ? {
                 text: buildPythonButtonText(pythonEnvironmentState.pythonCommand, warning),
                 tooltip: buildPythonTooltip(pythonEnvironmentState.pythonCommand, pythonEnvironmentState.tooltip),
@@ -2567,7 +2570,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             toolbarHtml: buildToolbar(),
             audioHtml: buildAudioElements(),
             emptyMessage,
-            samples: typeof vscode.openSamples === 'function',
+            samples: samplesOffered,
             axisWidth: AXIS_W,
             spectrumBandsPerOctave,
             spectrumCollapsed: layout.spectrumCollapsed,
@@ -3427,9 +3430,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return true;
         }
         if (action === 'open-samples') {
+            const set = SAMPLE_SET_IDS.find(id => id === sampleSet) ?? 'start';
             const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
             if (menu) menu.open = false;
-            vscode.openSamples?.(sampleSet ?? 'start');
+            if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set });
             return true;
         }
         if (action === 'record-audio') {

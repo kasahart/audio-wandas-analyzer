@@ -43,6 +43,14 @@ test('the Record button\'s hint says where the host puts a take: downloaded in t
     assert.ok(!/download/iu.test(strings.hintRecordSaved), 'VS Code downloads nothing. ' + fix);
 });
 
+test('the Samples menu offers the sets the host can open: the browser version\'s four, all five in VS Code (#1093)', () => {
+    const offered = (samples?: SelectionLayoutParts['samples']): string[] => [...selectionLayoutHtml({ ...parts, samples }, strings).matchAll(/data-action="open-samples" data-sample-set="([\w-]+)"/gu)].map(found => found[1]);
+    const fix = 'Fix: sampleSetsFor in src/shared/samples/sampleSet.ts';
+    assert.deepEqual(offered(), []);
+    assert.deepEqual(offered('browser'), ['start', 'inspect', 'run-up', 'shaker'], fix);
+    assert.deepEqual(offered('all'), ['start', 'inspect', 'run-up', 'shaker', 'monitor'], fix);
+});
+
 test('selection layout offers "another" folder only while something is listed and marks an empty list', () => {
     assert.deepEqual(selectionFolderButton(true, strings), { text: strings.btnOpenAnotherFolder, hint: strings.hintOpenFolder });
     assert.deepEqual(selectionFolderButton(false, strings), { text: strings.btnOpenFolder, hint: strings.hintBrowserOpenFolder });

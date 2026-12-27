@@ -1,5 +1,6 @@
 export type GuiEntryPointKind =
     | 'welcome-view'
+    | 'walkthrough'
     | 'drag-and-drop'
     | 'explorer-context'
     | 'command'
@@ -349,9 +350,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'welcome-open-samples',
-        label: 'Pick a sample set (getting started, inspection, run-up, shaker, or the monitor\'s months with the calibrator), write it into a picked folder and open it, from the welcome view or the command palette; a notification says where it is and what to try',
-        entryPoints: ['welcome-view', 'command'],
-        triggers: ['audioWandasAnalyzer.openSamples'],
+        label: 'Pick a sample set (getting started, inspection, run-up, shaker, or the monitor\'s months with the calibrator), write it into a picked folder and open it, from VS Code\'s "Get started" page of the extension, the welcome view, the comparison page (its Samples ▾ menu; its empty view lists the sets) or the command palette; a notification says where it is and what to try',
+        entryPoints: ['walkthrough', 'welcome-view', 'selection-toolbar', 'command'],
+        triggers: ['audioWandasAnalyzer.openSamples', 'open-samples'],
         regressionLayers: ['node:test'],
     },
     {
