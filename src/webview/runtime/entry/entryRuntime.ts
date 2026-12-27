@@ -34,7 +34,8 @@ import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
-import { comparedKeys, settledKey, emptySlots, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot, type Slots } from '../common/entrySlots';
+import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
+import type { ComparisonState, Slots } from '../../state/comparison';
 import { setHint } from '../common/hintFooter';
 import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
@@ -65,7 +66,7 @@ const SESSION_SAVE_MS = 600;
 /** How long 「元に戻す」 stays over the table's foot after a row was taken out. */
 const UNDO_SHOWN_MS = 10_000;
 
-/** What the user chose to see: the value, the grouping, the filters and order, which list, and the base group. */
+/** What the user chose to see: the value, the grouping, the filters and order, and which list. */
 interface EntryChoices {
     value: ValueId;
     group: GroupId;
@@ -74,11 +75,9 @@ interface EntryChoices {
     mode: DatasetScreenView['mode'];
     /** 「☑ のみ」: the table narrowed to the files on a track. */
     tracksOnly: boolean;
-    /** The group whose median is the base while slot 0 is empty; null: slot 1's group. */
-    baseGroup: string | null;
 }
 
-const defaultChoices = (): EntryChoices => ({ value: 'none', group: 'none', filters: [], sort: { column: 'name', descending: false }, mode: 'all', tracksOnly: false, baseGroup: null });
+const defaultChoices = (): EntryChoices => ({ value: 'none', group: 'none', filters: [], sort: { column: 'name', descending: false }, mode: 'all', tracksOnly: false });
 
 /** What the steps are checked against in a comparison: its recordings' (the fewest channels, the lowest and the highest rate), not the folder's. */
 export interface ComparedLimits { channels?: number; sampleRate?: number; fastestRate?: number }
@@ -135,6 +134,8 @@ export interface EntryScreenDeps {
     figures?: FigureAnswers;
     window: Pick<Window, 'addEventListener' | 'setTimeout' | 'clearTimeout' | 'requestAnimationFrame'> & { performance: Pick<Performance, 'now'> };
     strings: UiStrings;
+    /** What is compared: its slots and base group are read and set here. */
+    comparison: ComparisonState;
     /** The side panel's width (CSS px), as a drag of its edge sets it. */
     setListWidth?(width: number): void;
     post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage | EntryCalibrateAllMessage): void;
@@ -264,13 +265,6 @@ export interface EntryScreen {
     stepFailed(step: string, reason: string): void;
     /** What the comparison needs of the table: its slots and Recipes. */
     compareData(): CompareData;
-    /** The slots 0–3: the base file (or null for the group median) and the files to compare. */
-    slots(): (string | null)[];
-    /**
-     * The slots 0–3 as the row keys they hold: the comparison's lines (#1027), so two channels of one file in two slots
-     * are two lines. A file of one channel has its path as its key.
-     */
-    slotKeys(): (string | null)[];
     /** Whether the rows are grouped: with slot 0 empty, the base is then the compared file's group median. */
     grouped(): boolean;
     /** A track's role: the slot its file is in (1–3 first, then 0) and that row's channel (null: the channels together). */
@@ -501,7 +495,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // The heading: each lane says its own n (the service's count); many groups are said, as before.
         query<HTMLElement>('[data-entry-dist-count]').textContent = shown.length > 4 ? strings.dsDistGroups.replace('{n}', String(shown.length)) : '';
         const legend = query<HTMLElement>('[data-entry-dist-legend]');
-        const legendHtml = distributionLegendHtml(slots, strings);
+        const legendHtml = distributionLegendHtml(slots(), strings);
         if (legend.innerHTML !== legendHtml) legend.innerHTML = legendHtml;
         writeDistNote();
         const labels = groupLabels(shown.map(group => group.name));
@@ -519,7 +513,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             columnName: csvColumnTitle(value.slice(4), strings),
             groups: shown,
             groupLabel: name => (chosen.group === 'none' ? strings.dsDistAll : `${prefix}${labels.get(name) ?? name}` || strings.dsFilterBlank),
-            roles: slots.flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
+            roles: slots().flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
             rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && !!deps.thumbs, chosen: standIn.get(focus.key ?? '') ?? null,
         }, Math.max(240, distHost.clientWidth || distBox.clientWidth || 400), lane);
         return true;
@@ -580,8 +574,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     } = { slotMenu: null, memoKey: null, batch: null };
 
     let requestCount = 0;
-    /** Row keys in slots 0–3: the base (or null for the group median) and the rows to compare. */
-    let slots: Slots = emptySlots();
+    const { comparison } = deps;
+    const { slots } = comparison;
     /** The focused row; until the user picks one (`picked`), the focus follows the top of the table. */
     const focus: { key: string | null; picked: boolean } = { key: null, picked: false };
     /** The folder's session, kept by the host: saved a moment after each change once the stored one is back. */
@@ -598,7 +592,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const readable = (path: string): boolean => !headers.errors.has(path);
     /** The rows are made again only when the files, their headers or the CSV change, not on every redraw. */
     let rowsDirty = true;
-    const slotFiles = (): (string | null)[] => filesOfSlots(slots);
+    const slotFiles = (): (string | null)[] => filesOfSlots(slots());
     let byKey = new Map<string, DatasetRow>();
     const rowOf = (key: string | null): DatasetRow | undefined => (key ? byKey.get(key) : undefined);
     /** Headers as they arrive: a big table takes longer to draw, so it waits longer. */
@@ -646,8 +640,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     function setSlots(next: Slots, follow = false): void {
         const before = slotFiles();
-        slots = next;
-        deps.saveSlots(slots);
+        comparison.setSlots(next);
+        deps.saveSlots(next);
         if (follow) {
             const { show, hide } = trackChanges(before, slotFiles());
             for (const path of show) deps.setShown?.(path, true);
@@ -701,7 +695,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const formatColumn = (_column: ColumnId, number: number): string => formatValue(number);
     function datasetView(): DatasetScreenView {
         return {
-            rows: shownRows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots, focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
+            rows: shownRows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: slots(), focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
             unmatched: attached.match?.unmatched ?? [], filtered: new Set(chosen.filters.map(filter => filter.column)), pictures: picturesOn(),
             columns: {
                 name: { id: 'name', label: strings.entryColFile, numeric: false },
@@ -729,7 +723,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function followChannels(): void {
         const keys = new Set(rows.map(row => row.key));
         const settled = (key: string): string | null => settledKey(key, keys, headers.channels);
-        slots = slots.map(key => (key ? settled(key) : key));
+        comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
         for (const key of [...excluded]) { const to = settled(key); if (to !== key) { excluded.delete(key); if (to) excluded.add(to); } }
         for (const [key, note] of [...memo]) { const to = settled(key); if (to && to !== key) { memo.delete(key); if (!memo.has(to)) memo.set(to, note); } }
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
@@ -860,7 +854,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const group = grouping === null ? '' : datasetGroupOf(row, chosen.group);
             // The recording's length as its header says it: the tiles' common time range runs to the longest.
             const seconds = headers.info.get(row.filePath)?.durationS;
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, line, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, line, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots().indexOf(row.key), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
         });
         // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
         // order kept inside a group. The groups' names are shown as the distribution shows them.
@@ -873,7 +867,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // The picked row's recording, as the tile that stands for it.
         const pickedFile = focus.key ? byKey.get(focus.key)?.filePath : undefined;
         // The slots' rows, shown among the tiles or not (each can be played by its own button above the tiles).
-        const slotted = slots.map((key, slot): EntryTile | null => {
+        const slotted = slots().map((key, slot): EntryTile | null => {
             const row = key ? byKey.get(key) : undefined;
             if (!key || !row) return null;
             const seconds = headers.info.get(row.filePath)?.durationS;
@@ -896,13 +890,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (basePick.hidden) return;
         // The chosen group stays offered (and shown) when filters or exclusions leave none of its rows.
         const pool = new Set(distributionPool().map(row => datasetGroupOf(row, chosen.group)));
-        if (chosen.baseGroup !== null) pool.add(chosen.baseGroup);
+        const baseGroup = comparison.baseGroup(), [base] = slots();
+        if (baseGroup !== null) pool.add(baseGroup);
         const names = [...pool].sort(compareGroupNames);
         const labels = groupLabels(names);
         const grouping = groupLabel(chosen.group);
-        const html = baseOptionsHtml(names.map(name => ({ name, label: `${grouping} ${labels.get(name) || strings.dsFilterBlank}` })), chosen.baseGroup, slots[0] ? rowName(slots[0]) : null, text);
+        const html = baseOptionsHtml(names.map(name => ({ name, label: `${grouping} ${labels.get(name) || strings.dsFilterBlank}` })), baseGroup, base ? rowName(base) : null, text);
         if (written.get(baseSelect) !== html) { baseSelect.innerHTML = html; written.set(baseSelect, html); }
-        baseSelect.value = slots[0] ? 'row' : chosen.baseGroup === null ? 'auto' : `group:${chosen.baseGroup}`;
+        baseSelect.value = base ? 'row' : baseGroup === null ? 'auto' : `group:${baseGroup}`;
     }
     /** The view the rows on screen were drawn from: scrolling and resizing draw more of it instead of building it again. */
     let rowsView: DatasetScreenView | null = null;
@@ -1053,7 +1048,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     function sessionOf(): Record<string, unknown> {
         return {
-            version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: chosen.baseGroup, slots, memo: [...memo], excluded: [...excluded],
+            version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), slots: slots(), memo: [...memo], excluded: [...excluded],
             ...(recipeState.edited ? { recipe: recipeState.edited } : {}),
             ...(pictures ? {} : { pictures: false }),
             ...(distBeside === null ? {} : { distBeside }),
@@ -1070,10 +1065,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (kept.group !== undefined) chosen.group = kept.group;
         if (kept.filters) chosen.filters = kept.filters;
         if (kept.sort) chosen.sort = kept.sort;
-        chosen.baseGroup = kept.baseGroup;
+        comparison.setBaseGroup(kept.baseGroup);
         pictures = kept.pictures !== false;
         distBeside = kept.distBeside ?? null;
-        if (kept.slots) { slots = kept.slots; deps.saveSlots(slots); }
+        if (kept.slots) { comparison.setSlots(kept.slots); deps.saveSlots(kept.slots); }
         memo.clear();
         for (const [key, note] of kept.memo) memo.set(key, note);
         excluded.clear();
@@ -1085,7 +1080,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const chipText = (filter: DatasetFilter): string => filterChipText(filter, columnLabel, formatColumn, text);
     /** What a compared row is measured against: the slot-0 recording, else a group's recordings. */
     const entryBase = createEntryBase({
-        strings, slots: () => slots, rows: () => rows, rowOf, pool: () => basePool(), group: () => chosen.group, baseGroup: () => chosen.baseGroup,
+        strings, slots, rows: () => rows, rowOf, pool: () => basePool(), group: () => chosen.group, baseGroup: comparison.baseGroup,
         narrowedBy: () => chosen.filters.filter(filter => filter.column !== chosen.value).map(chipText),
         groupLabel, rowName: key => rowName(key), fileName: fileTitle,
     });
@@ -1198,7 +1193,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const filePath = fileOfKey(key);
         if (!shownFiles().has(filePath)) { deps.setShown?.(filePath, true); return; }
         // Off the tracks is out of its slots too, as a lane's × does; the last slot it leaves takes the track off.
-        const held = slotsOfFile(slots, filePath);
+        const held = slotsOfFile(slots(), filePath);
         if (!held.length) { deps.setShown?.(filePath, false); return; }
         for (const slot of held) setSlot(slot, null);
     }
@@ -1218,7 +1213,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (adding.length) { showAll(listed, adding); return; }
         // Off the tracks is out of the slots too, as a row's ☑ does; Tracks only would be left with no rows.
         const off = new Set(listed);
-        slots.forEach((item, slot) => { if (item && off.has(fileOfKey(item))) setSlot(slot, null, false); });
+        slots().forEach((item, slot) => { if (item && off.has(fileOfKey(item))) setSlot(slot, null, false); });
         const wasOnly = chosen.tracksOnly;
         chosen.tracksOnly = false;
         deps.setShownMany?.(listed, false);
@@ -1232,7 +1227,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const notShown = (filePaths: readonly string[]): string[] => { const shown = shownFiles(); return filePaths.filter(filePath => !shown.has(filePath)); };
     /** Puts a row in a slot (out of any other); the same row again takes it out. The comparison open follows, and stays open. */
     function setSlot(slot: number, key: string | null, follow = true): void {
-        setSlots(withSlot(slots, slot, key), follow);
+        setSlots(withSlot(slots(), slot, key), follow);
     }
     /** Asks the host for the folder's session and its Recipe: nothing of a file is read for it. */
     function askSession(): void {
@@ -1417,7 +1412,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (screen.classList.contains('is-trend') || (event.target as Element).closest('button, select, input, label, details')) return;
         setMaximized(!maximized);
     });
-    const hasCompared = (): boolean => comparedKeys(slots).some(key => rows.some(row => row.key === key));
+    const hasCompared = (): boolean => comparedKeys(slots()).some(key => rows.some(row => row.key === key));
     /** Open Compare looks unavailable while slots 1–3 are empty, and its hint says how to fill one; a press still flashes slot 1. */
     function markOpenable(): void {
         const open = query<HTMLButtonElement>('[data-action="entry-open"]');
@@ -1456,7 +1451,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         deps.download(tableCsv(rows, attached.csv?.attributes ?? [], {
             file: strings.entryColFile, ch: strings.dsCh, duration: strings.entryColDuration, rate: strings.entryColRate, calibration: strings.entryColCalibration,
             slot: strings.entryCsvSlot, memo: strings.entryCsvMemo, excluded: strings.entryCsvExcluded,
-        }, key => slots.flatMap((item, slot) => (item === key ? [slotName(slot)] : [])).join(' '), memo, excluded), 'entry-table.csv');
+        }, key => slots().flatMap((item, slot) => (item === key ? [slotName(slot)] : [])).join(' '), memo, excluded), 'entry-table.csv');
     }
 
     // ---- the CSV: picked (or dropped) by the user, read by asd-insight's rules; nothing is looked for by itself.
@@ -1530,7 +1525,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pop.className = 'entry-pop';
         pop.setAttribute('data-entry-pop', '');
         if (filterPop.draft()) pop.innerHTML = filterPop.html();
-        else if (popovers.slotMenu) pop.innerHTML = slotMenuHtml(popovers.slotMenu, slots, text, rowOf(popovers.slotMenu)?.channels ?? 1);
+        else if (popovers.slotMenu) pop.innerHTML = slotMenuHtml(popovers.slotMenu, slots(), text, rowOf(popovers.slotMenu)?.channels ?? 1);
         else if (popovers.memoKey) pop.innerHTML = memoPopHtml(rowName(popovers.memoKey), memo.get(popovers.memoKey) ?? '', text);
         else if (popovers.batch) pop.innerHTML = batchPopHtml(batchCount(batchRows('filtered')), batchCount(batchRows('all')), popovers.batch, text);
         screen.append(pop);
@@ -1618,7 +1613,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (!first || !second) return;
             // Set, never toggled (withSlot takes a row out of the slot it is already in): pressed again, or with ch1
             // already the base, the pair stays. Each row leaves any other slot it was in.
-            const next = slots.map(item => (item === first || item === second ? null : item));
+            const next = slots().map(item => (item === first || item === second ? null : item));
             next[0] = first;
             next[1] = second;
             setSlots(next, true);
@@ -1706,9 +1701,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         }
         if (target === groupSelect) {
             const baseBefore = entryBase.text();
-            choose({ group: groupSelect.value as GroupId, baseGroup: null });
+            comparison.setBaseGroup(null);
+            choose({ group: groupSelect.value as GroupId });
             // With slot 0 empty the base is slot 1's group median: a new grouping changes it, which is said.
-            if (!slots[0] && slots[1] && entryBase.text() !== baseBefore) deps.announce(strings.dsBaseReset);
+            if (!slots()[0] && slots()[1] && entryBase.text() !== baseBefore) deps.announce(strings.dsBaseReset);
             return;
         }
         if (target === sortSelect) {
@@ -1731,8 +1727,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const value = baseSelect.value;
             if (value === 'row') return;
             const group = value === 'auto' ? null : value.slice('group:'.length);
-            if (slots[0]) setSlot(0, null);
-            choose({ baseGroup: group });
+            if (slots()[0]) setSlot(0, null);
+            comparison.setBaseGroup(group);
+            rebuild();
             deps.announce(group === null ? strings.dsBaseSetAuto : strings.dsBaseSet.replace('{group}', `${groupLabel(chosen.group)} ${group || strings.dsFilterBlank}`));
             return;
         }
@@ -1758,7 +1755,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const target = event.target as HTMLElement;
         const key = target.closest<HTMLElement>('tr[data-key]')?.getAttribute('data-key');
         if (!key || chosen.mode !== 'all' || target.closest('button, [data-action="entry-row-track"]')) return;
-        if (!slots.slice(1).includes(key)) setSlot(firstFreeCompareSlot(slots), key);
+        if (!slots().slice(1).includes(key)) setSlot(firstFreeCompareSlot(slots()), key);
         openSlotted();
     }));
     /** Maximized, the table takes the keys; in the side panel, only keys pressed while it has the focus. */
@@ -1844,9 +1841,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             tracks.pending = null;
             chosen.mode = 'all';
             filterPop.close(); popovers.slotMenu = null; popovers.memoKey = null;
-            chosen.baseGroup = null;
+            comparison.setBaseGroup(null);
             session.reset();
-            slots = restoredSlots(deps.loadSlots() ?? [], path => filePaths.includes(path));
+            comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => filePaths.includes(path)));
             focus.key = null; focus.picked = false;
             const savedRecipe = deps.loadRecipe?.();
             recipeState.edited = isRecipeChain(savedRecipe) ? savedRecipe : null;
@@ -1905,7 +1902,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return filePath !== null;
         },
         fileTitle,
-        roleNames: () => slots.map(key => (key ? rowName(key) : null)),
+        roleNames: () => slots().map(key => (key ? rowName(key) : null)),
         setDistributionOnly: next => { if (!screen.hidden) setDistributionOnly(next); },
         distributionOnly: () => !screen.hidden && maximized && distributionOnly,
         picturesWanted: () => pictures,
@@ -1934,7 +1931,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tracksChanged: () => { if (chosen.tracksOnly) rebuild(); else renderIfOpen(); },
         trackRemoved: filePath => redraw.batch(() => {
             tracks.tried = null;
-            const [slot] = slotsOfFile(slots, filePath);
+            const [slot] = slotsOfFile(slots(), filePath);
             if (slot !== undefined) setSlot(slot, null, false); else renderIfOpen();
             // With 「☑ のみ」 on, the row leaves with its lane.
             if (chosen.tracksOnly) rebuild();
@@ -1942,7 +1939,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         setRecipe,
         stepFailed,
         show(next: (string | null)[]): void {
-            slots = slotsForFiles(next, slots);
+            comparison.setSlots(slotsForFiles(next, slots()));
             screen.hidden = false;
             setMaximized(true);
         },
@@ -2014,27 +2011,25 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const recipe = recipeState.edited ?? recipeState.standard;
             openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
         },
-        slots: () => slotFiles(),
-        slotKeys: () => [...slots],
         grouped: () => chosen.group !== 'none',
         trackRole(filePath) {
-            const slot = roleSlot(slots, filePath);
-            return slot === undefined ? undefined : { slot, ch: channelOfRow(rowOf(slots[slot])) };
+            const slot = roleSlot(slots(), filePath);
+            return slot === undefined ? undefined : { slot, ch: channelOfRow(rowOf(slots()[slot])) };
         },
         setTrackRole(line, slot) {
             // A comparison line's chip names its row (#1027: a channel row's key), so it moves that row; a track's
             // chip names its file, and moves the row trackRole shows (compare slots first).
             const filePath = fileOfKey(line);
-            const own = slots.includes(line) ? line : roleKey(slots, filePath);
+            const own = slots().includes(line) ? line : roleKey(slots(), filePath);
             if (slot === null) {
                 if (!own) return;
-                setSlots(own === line && line !== filePath ? withSlot(slots, -1, line) : withoutFile(slots, filePath));
+                setSlots(own === line && line !== filePath ? withSlot(slots(), -1, line) : withoutFile(slots(), filePath));
                 return;
             }
             // (A channel's row named by its key is that row, whichever of the recording's others has a role.)
             const exact = line !== filePath && rows.some(row => row.key === line) ? line : undefined;
             const key = exact ?? own ?? rows.find(row => row.filePath === filePath)?.key ?? filePath;
-            if (slots[slot] === key) return;
+            if (slots()[slot] === key) return;
             // The file the slot held before keeps its track: only the roles change.
             setSlot(slot, key, false);
         },
@@ -2078,7 +2073,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tileTools(key) {
             const row = byKey.get(key);
             if (!row) return '';
-            const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots, memo };
+            const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots: slots(), memo };
             return (chosen.mode === 'excluded' ? '' : markHtml(row, !!deps.shownTracks?.().has(row.filePath), text) + leadHtml(row, view, true, text)) + toolsHtml(row, view, text);
         },
         pickRow: key => { if (byKey.has(key)) focusOn(key); },
@@ -2090,7 +2085,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             baseSelect.dispatchEvent(new Event('change', { bubbles: true }));
         },
         showCompared() {
-            const compared = comparedKeys(slots);
+            const compared = comparedKeys(slots());
             if (!compared.length) return;
             // The compared rows and their base: as a filter on the file column, which a chip shows and × takes off.
             const wanted = new Set(compared.flatMap(key => [fileOfKey(key), ...this.basePaths(key).map(fileOfKey)]));
@@ -2107,7 +2102,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const lanes = seen?.pictureId ? seen.lanes.flatMap(lane => (lane.bins ? [{ id: lane.id, bins: lane.bins }] : [])) : [];
             return {
                 open: !screen.hidden && maximized, docked: !screen.hidden && !maximized, cols: Number(screen.dataset.cols ?? 0), rows: rows.length, visible: shownRows.length,
-                slots: slots.slice(), focused: focus.key, value: chosen.value, group: chosen.group, filters: chosen.filters.map(filter => ({ ...filter })),
+                slots: slots().slice(), focused: focus.key, value: chosen.value, group: chosen.group, filters: chosen.filters.map(filter => ({ ...filter })),
                 sort: { ...chosen.sort }, excluded: [...excluded], memo: Object.fromEntries(memo), mode: chosen.mode, unmatched: unmatchedItems().length + unreadable().length,
                 csv: attached.csv?.name ?? null, playing: deps.playing?.() ?? null, visibleKeys: shownRows.slice(0, 200).map(row => row.key),
                 dist: seen ? {

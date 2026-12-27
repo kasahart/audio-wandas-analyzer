@@ -1,5 +1,7 @@
 import { channelLabel, channelsForResult, formatClockTime } from '../../shared/utils/format';
 import { spectrogramFailureText } from './tracks/spectrogramRaster';
+import { slotFiles } from './common/entrySlots';
+import { createComparisonState } from '../state/comparison';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
 import { bandText, createBandAudio, wavUrl, type ListenBand } from './playback/bandAudio';
@@ -1145,6 +1147,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * fraction of a lane's band, so lanes of different sample rates (different Nyquist tops) show the same frequencies.
      */
     let spectrogramFrequencyView: { lowHz: number; highHz: number } | null = null;
+    /** What is compared, for every screen, playback and the report (state/comparison.ts). */
+    const comparison = createComparisonState();
     /** The region last taken away (a press outside the frame, Region ×, Play through, Compare's ×), in seconds: Repeat brings it back. */
     let regionTakenAway: LoopRegion | null = null;
     /** The trigger's event being listened to: the view's loop is, for now, its stretch and not the region. */
@@ -1207,7 +1211,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * with its reason.
      */
     function regionReached(region: LoopRegion, compared: string | null): LoopRegion {
-        const slotted = entryScreen.slots();
+        const slotted = slotFiles(comparison.slots());
         const visible = (record: ReturnType<typeof trackRecordForPath>) => (record && !record.runtime.hidden && !record.result.error ? record : null);
         const shown = (path: string | null | undefined) => (path ? visible(trackRecordForPath(path)) : null);
         const part = (record: ReturnType<typeof shown>): LoopRegion | null => {
@@ -1887,6 +1891,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document,
         figures,
         window,
+        comparison,
         strings: STR,
         dock: document.getElementById('entry-dock'),
         maximizedChanged(maximized) {
@@ -2068,7 +2073,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (stop === 'tracks') return null;
         if (stop === 'compare') {
             const shown = trackStore.displayOrder.some(id => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; });
-            return shown || entryScreen.slots().slice(1).some(Boolean) ? null : STR.arrangeNothingToCompare;
+            return shown || comparison.slots().slice(1).some(Boolean) ? null : STR.arrangeNothingToCompare;
         }
         if (!entryScreen.isListed()) return STR.arrangeNeedsFolder;
         if (stop === 'distribution') return entryScreen.distributionRefusal();
@@ -2087,7 +2092,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // From the maximized table the comparison opens on the slots, as its own Enter does; otherwise as the toolbar does.
         // (From the tracks too where a role's recording is no track yet, as after a folder's roles came back: it becomes one.)
         const overTable = entryScreen.isOpen();
-        if (stop === 'compare' && (overTable || entryScreen.slots().some(path => path && !trackRecordForPath(path))) && entryScreen.openCompare()) {
+        if (stop === 'compare' && (overTable || slotFiles(comparison.slots()).some(path => path && !trackRecordForPath(path))) && entryScreen.openCompare()) {
             if (!overTable) { entryScreen.setMaximized(false); stageEntrance = 'tracks'; }
             return;
         }
@@ -2107,7 +2112,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const stop = arrangement();
         const tilePlaying = tileSound?.playing() ?? null;
         const playing = tilePlaying ?? playingPath();
-        const lines = entryScreen.slotKeys();
+        const lines = comparison.slots();
         const names = entryScreen.roleNames();
         return {
             shown: entryScreen.isListed() || trackStore.activeIds().length > 0,
@@ -2194,7 +2199,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * to the recording chosen.
      */
     function roleAtHand(slot: number) {
-        const line = entryScreen.slotKeys()[slot];
+        const line = comparison.slots()[slot];
         if (!line) {
             // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
             const chosen = entryScreen.pickedLine() ?? (entryScreen.pickHidden() ? null : chosenRecording.file ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));
@@ -2231,7 +2236,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             file: row.filePath, key: row.key, channel: row.channel, name: row.name, value: row.value, number: numberOf(row.value), group: row.group, line: row.line, tile,
             at: timeInName(base(row.filePath)), slot: row.slot, track: trackAt.get(row.filePath) ?? null,
         }));
-        const has = new Set(rows.map(row => row.file)), slots = entryScreen.slots();
+        const has = new Set(rows.map(row => row.file)), slots = slotFiles(comparison.slots());
         for (const filePath of tracks) if (!has.has(filePath)) rows.push({ file: filePath, key: filePath, channel: 0, name: base(filePath), value: '', number: null, group: '', line: null, tile: null, at: timeInName(base(filePath)), slot: slots.indexOf(filePath), track: trackAt.get(filePath) ?? null });
         return rows;
     }
@@ -2294,7 +2299,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         figures,
         recipe: () => comparedRecipes(),
         // The comparison's lines are the slots' rows (#1027): two channels of one file in two slots are two lines.
-        slots: () => entryScreen.slotKeys(),
+        comparison,
         basePaths: (comparePath, group) => entryScreen.basePaths(comparePath, group),
         baseHeading: (comparePath, group, set, each) => entryScreen.baseHeading(comparePath, group, set, each),
         baseLeft: (comparePath, group) => entryScreen.baseLeft(comparePath, group),
@@ -2304,7 +2309,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         roleChip(line) {
             // The legend's label names the channel already: the chip says the role alone (a named chip has no colour of
             // its own). A line's role is its row's slot (#1027); a file's path, its file's.
-            const slot = entryScreen.slotKeys().indexOf(line);
+            const slot = comparison.slots().indexOf(line);
             const role = slot >= 0 ? { slot } : trackRole(line);
             // The chip names the line (its row key), so its menu moves that row and not its file's first.
             return roleChipHtml(line, role && { slot: role.slot, ch: null }, '', STR, true);
@@ -2324,7 +2329,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tracks() {
             const tracks: StageTrack[] = [];
             // A file is a line for each slot that holds a row of it (#1027), else one line of its own (its path).
-            const slotted = entryScreen.slotKeys().filter((key): key is string => !!key);
+            const slotted = comparison.slots().filter((key): key is string => !!key);
             trackStore.displayOrder.forEach(function (trackId) {
                 const record = trackStore.require(trackId);
                 const result = record.result;
@@ -2353,7 +2358,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // From every sample of each (the lanes' full data, as their readouts read it), never from the envelopes drawn.
         peak: region => {
             const shown = trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error);
-            const compared = entryScreen.slotKeys().filter((key): key is string => !!key);
+            const compared = comparison.slots().filter((key): key is string => !!key);
             const of: PeakOf[] = [];
             for (const record of shown) {
                 const result = record.result;
@@ -2388,7 +2393,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // Esc goes back to where the comparison was opened: the entry table, or the tracks (playback, zoom and
         // selection as they were, the compared recording's lane in sight).
         back() {
-            if (stageEntrance === 'table') { entryScreen.show(entryScreen.slots()); return; }
+            if (stageEntrance === 'table') { entryScreen.show(slotFiles(comparison.slots())); return; }
             const line = stageMode?.snapshot().comparing;
             const path = line ? fileOfKey(line) : null;
             setContentType('waveform');
@@ -2432,7 +2437,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
             // row read here, none when the figure's exports come (the slots or the chain may be others by then).
             // The slots as their rows (#1027): two channels of one file are two compared rows, as they are two lines.
-            const slots = [...entryScreen.slotKeys()];
+            const slots = [...comparison.slots()];
             // (Words of the table, a few: the recording's name, memo, channel and base.)
             const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: entryScreen.reportRow(path, shown.groupBase, shown.compared) }));
             const words = {
@@ -3724,7 +3729,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 // The legend's chips change them.
                 const shownFiles = [...new Set(trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error).map(record => record.result.filePath))];
                 const grouped = entryScreen.grouped();
-                if (contentType !== 'stage' && shownFiles.length >= (grouped ? 1 : 2) && entryScreen.slots().every(path => !path)) {
+                if (contentType !== 'stage' && shownFiles.length >= (grouped ? 1 : 2) && comparison.slots().every(line => !line)) {
                     if (grouped) entryScreen.setTrackRole(shownFiles[0], 1);
                     else {
                         entryScreen.setTrackRole(shownFiles[0], 0);
