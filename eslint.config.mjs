@@ -12,6 +12,8 @@ const SHARED_RULES = {
 
 /** An import a folder may not make: anything but the specifiers its row of 第 8 節 allows (`allowed`, regexes). */
 const only = (allowed, message, options = {}) => ({ regex: `^(?!(?:${allowed.join('|')}))`, message, ...options });
+/** How a number is written (src/shared/utils/numberText.ts): one rule for the page, the report and the Figure. */
+const NUMBER_TEXT = '\\.\\./\\.\\./shared/utils/numberText$';
 const LAYER_MESSAGE = 'docs/figure-design.md 第 8 節: this folder imports only';
 /** The new path's own drawn points (rule B): their type never leaves src/webview/figure/. */
 const DRAWN_POINTS = { regex: '(?:^|/)figure/picturePoints$', message: 'docs/figure-design.md 第 2 節 B: the drawn points of the Figure (figure/picturePoints.ts) are its own; nothing outside src/webview/figure/ imports them.' };
@@ -29,6 +31,11 @@ const NO_CANVAS_OR_POINTER = [
 ];
 /** A folder's refused imports; outside figure/ the Figure's drawn points are refused too (flat config replaces a rule's options). */
 const restricted = (patterns, inFigure = false) => ({ '@typescript-eslint/no-restricted-imports': ['error', { patterns: inFigure ? patterns : [...patterns, DRAWN_POINTS, FIGURE_DRAWN] }] });
+/** Paths a folder may not load in any way: `import … from`, `import()` or `require()` (no-restricted-imports sees the first alone). */
+const refusedPaths = (path, message) => ({
+    ...restricted([{ regex: `(?:^|/)${path}`, message }]),
+    'no-restricted-syntax': ['error', ...["CallExpression[callee.name='require'][arguments.0.value", 'ImportExpression[source.value'].map(load => ({ selector: `${load}=/(?:^|[/])${path}/]`, message }))],
+});
 const LAYER_RULES = [
     {
         // Everything outside the Figure: its drawn points are not reachable.
@@ -36,9 +43,11 @@ const LAYER_RULES = [
         ignores: ['src/webview/figure/**', 'src/webview/answers/protocol.ts'],
         rules: restricted([]),
     },
+    { files: ['src/shared/**/*.ts'], rules: refusedPaths('\\.\\.[/](?:webview|extension)[/]', 'docs/figure-design.md 第 8 節: src/shared/ is what the extension and the webview share, so it imports neither. Fix: move what it needs into src/shared/.') },
+    { files: ['src/extension/**/*.ts'], rules: refusedPaths('\\.\\.[/]webview[/](?!panels[/])', 'docs/figure-design.md 第 8 節: the extension host imports src/webview/panels/ alone, never the code that runs in the page. Fix: move what both need into src/shared/.') },
     {
         files: ['src/webview/figure/**/*.ts'],
-        rules: restricted([only(['\\./', '\\.\\./answers/', '\\.\\./shell/', '\\.\\./\\.\\./shared/utils/(?:ticks|graphemes)$'], `${LAYER_MESSAGE} answers/, shell/ and src/shared's tick values and characters as seen (never runtime/, the screens' own code).`)], true),
+        rules: restricted([only(['\\./', '\\.\\./answers/', '\\.\\./shell/', '\\.\\./\\.\\./shared/utils/(?:ticks|graphemes|numberText)$'], `${LAYER_MESSAGE} answers/, shell/ and src/shared's tick values, characters as seen and number texts (never runtime/, the screens' own code).`)], true),
     },
     {
         files: ['src/webview/answers/**/*.ts'],
@@ -71,7 +80,7 @@ const LAYER_RULES = [
     {
         files: ['src/webview/screens/**/*.ts'],
         rules: {
-            ...restricted([only(['\\./', '\\.\\./charts/', '\\.\\./figure(?:/index)?$', '\\.\\./answers/', '\\.\\./state/', '\\.\\./shell/'], `${LAYER_MESSAGE} charts/, figure/ (its index: making a Figure and its signals), answers/, state/ and shell/.`)]),
+            ...restricted([only(['\\./', '\\.\\./charts/', '\\.\\./figure(?:/index)?$', '\\.\\./answers/', '\\.\\./state/', '\\.\\./shell/', NUMBER_TEXT], `${LAYER_MESSAGE} charts/, figure/ (its index: making a Figure and its signals), answers/, state/, shell/ and src/shared's number texts.`)]),
             'no-restricted-syntax': ['error', ...NO_CANVAS_OR_POINTER],
         },
     },
@@ -81,7 +90,7 @@ const LAYER_RULES = [
     },
     {
         files: ['src/webview/shell/**/*.ts'],
-        rules: { ...restricted([only(['\\./'], `${LAYER_MESSAGE} itself.`)]), 'no-restricted-syntax': ['error', ...NO_CANVAS_OR_POINTER] },
+        rules: { ...restricted([only(['\\./', NUMBER_TEXT], `${LAYER_MESSAGE} itself and src/shared's number texts.`)]), 'no-restricted-syntax': ['error', ...NO_CANVAS_OR_POINTER] },
     },
     {
         // Not a figure's pointer: the axis range popover's own buttons and the press outside it that closes it, and

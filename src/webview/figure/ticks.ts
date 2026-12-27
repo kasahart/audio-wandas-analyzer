@@ -3,7 +3,7 @@
  * place. Ticks are placed from the confirmed range and the plot's size; they never decide a range.
  */
 import { niceTicks } from '../../shared/utils/ticks';
-import { exactFieldText, stepText, withMinus } from '../shell/numberText';
+import { exactFieldText, stepText, withMinus } from '../../shared/utils/numberText';
 
 /** A tick: its text and its place up (or along) the axis, 0 at the frame's low edge and 1 at its high edge. */
 export type AxisTick = Readonly<{ text: string; fraction: number }>;
@@ -115,7 +115,7 @@ export function alongAxisTicks(low: number, high: number, log = false): Array<{ 
 }
 
 /**
- * An axis's tick texts, each to the digits that tell it from its neighbours (shell/numberText.ts spacingDecimals, the rule
+ * An axis's tick texts, each to the digits that tell it from its neighbours (shared/utils/numberText.ts spacingDecimals, the rule
  * every readout's digits follow), so two ticks never read the same and none reads a value it is not at. A log
  * frequency axis writes kHz from 1 kHz ("500", "1k", "1.002k"), all of a window under a decade that crosses 1 kHz
  * in kHz ("0.998k", "1k"), never "1000" beside "1k". A negative tick (a lag, the time from a trigger) with a true minus.

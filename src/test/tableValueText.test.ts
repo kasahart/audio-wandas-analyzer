@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tableValueText } from '../webview/shell/numberText';
+import { tableValueText } from '../shared/utils/numberText';
 
 test('a very small table value is written with its exponent, to the digits that tell values a bin apart', () => {
     // A column in 1e-9s: never a row of zeros, and two bins' ends never the same text.

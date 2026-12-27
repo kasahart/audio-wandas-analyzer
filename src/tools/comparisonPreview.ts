@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { dirname, join } from 'node:path';
-import { getRenderHtml } from '../shared/helpers/comparisonScriptLoader';
+import { getRenderHtml } from './comparisonScriptLoader';
 
 export type ComparisonPreviewMode = 'results' | 'selection';
 

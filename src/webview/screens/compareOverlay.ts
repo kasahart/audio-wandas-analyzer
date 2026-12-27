@@ -12,7 +12,7 @@
  * a new one is made.
  */
 import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, type CompareOverlayInputs } from '../charts/compareOverlay';
-import { secondsText } from '../shell/numberText';
+import { secondsText } from '../../shared/utils/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';

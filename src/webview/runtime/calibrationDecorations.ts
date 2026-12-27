@@ -2,7 +2,7 @@ import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import type { UiStrings } from '../../shared/i18n/strings';
 import { channelsForResult, formatMeasuredLevel, uiNumber, uncalibratedUnits } from '../../shared/utils/format';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { levelText as dbText } from '../shell/numberText';
+import { levelText as dbText } from '../../shared/utils/numberText';
 import { hintAttr } from './hintFooter';
 import type { ComparisonTrackState } from './types';
 

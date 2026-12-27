@@ -15,7 +15,7 @@ import type { FigureInspection } from '../figure/index';
 import { trendChannelStyle } from '../../shared/gui/trendChannelStyle';
 import { DIFF_COLOR } from '../../shared/gui/roleColors';
 import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLanes, type TrendBands, type TrendFar, type TrendImage, type TrendLine } from '../screens/trendFigure';
-import { frequencyText, levelText, signedText } from '../shell/numberText';
+import { frequencyText, levelText, signedText } from '../../shared/utils/numberText';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;

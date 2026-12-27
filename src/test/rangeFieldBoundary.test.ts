@@ -23,7 +23,7 @@ import ts from 'typescript';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 const POPOVER = 'src/webview/shell/rangePopover.ts';
-const TEXT = 'src/webview/shell/numberText.ts';
+const TEXT = 'src/shared/utils/numberText.ts';
 /** The module that may round a range's ends: figureModel makes the ranges at the field's numbers (fieldWindow and the rest). */
 // fieldWindow and atDecimals live in figure/fieldWindow.ts (figureModel.ts names them).
 const ROUNDING_MODULES: ReadonlySet<string> = new Set(['src/webview/runtime/figureModel.ts', 'src/webview/figure/fieldWindow.ts']);
@@ -213,7 +213,7 @@ function scan(scanned: ts.Program): { problems: Problem[]; fields: number } {
 }
 
 const FIX = 'R9 (docs/display-rules.md): a range box writes the very ends the axis is painted with. Write each end with exactFieldText '
-    + '(src/webview/shell/numberText.ts), never rounded; if the exact text is long because the range is an artefact (a zoom\'s float step, '
+    + '(src/shared/utils/numberText.ts), never rounded; if the exact text is long because the range is an artefact (a zoom\'s float step, '
     + 'a norm times a peak, an automatic range), make the range at the field\'s numbers where it is made, in src/webview/runtime/figureModel.ts '
     + '(fieldWindow, windowEnds, laneAmplitudeRange, colourScale), and paint from it.';
 
@@ -227,7 +227,7 @@ test('every range box writes the ends it is painted with by exactFieldText, and 
 
 test('the range field scan finds a rounded end: in the field, in a helper, through a local, a destructured const, a spread, another plotText writer, and in openAxisPart\'s shown ends (R9)', () => {
     const file = 'src/webview/shell/rangeFieldViolation.ts';
-    const head = `import type { RangePopover } from './rangePopover';\nimport { linearAxis, openAxisPart } from './rangePopover';\nimport { exactFieldText } from './numberText';\n`;
+    const head = `import type { RangePopover } from './rangePopover';\nimport { linearAxis, openAxisPart } from './rangePopover';\nimport { exactFieldText } from '../../shared/utils/numberText';\n`;
     const request = (min: string, max: string) => `{ axisLabel: '', horizontal: false, min: ${min}, max: ${max}, clientX: 0, clientY: 0, apply() { /* none */ }, auto() { /* none */ } }`;
     const cases: Array<[string, string]> = [
         ['in the field', `export function f(p: RangePopover, v: number): void { p.open(${request('String(v.toPrecision(4))', 'String(Math.round(v))')}); }`],
@@ -235,7 +235,7 @@ test('the range field scan finds a rounded end: in the field, in a helper, throu
         ['through a local', `export function f(p: RangePopover, v: number): void { const end = Math.round(v); p.open(${request('exactFieldText(end)', 'exactFieldText(end)')}); }`],
         ['through a destructured const', `function ends(v: number) { return { min: Number(v.toPrecision(3)), max: v }; }\nexport function f(p: RangePopover, v: number): void { const { min, max } = ends(v); p.open(${request('exactFieldText(min)', 'exactFieldText(max * 2)')}); }`],
         ['in a spread', `class View { fields(v: number) { return { min: v.toFixed(1), max: v.toFixed(1) }; } }\nexport function f(p: RangePopover, v: number): void { p.open({ axisLabel: '', horizontal: false, ...new View().fields(v), clientX: 0, clientY: 0, apply() { /* none */ }, auto() { /* none */ } }); }`],
-        ['by another of plotText\'s writers', `import { stepText } from './numberText';\nexport function f(p: RangePopover, v: number): void { p.open(${request('stepText(v, 0.1)', 'exactFieldText(v)')}); }`],
+        ['by another of plotText\'s writers', `import { stepText } from '../../shared/utils/numberText';\nexport function f(p: RangePopover, v: number): void { p.open(${request('stepText(v, 0.1)', 'exactFieldText(v)')}); }`],
         ['without exactFieldText', `export function f(p: RangePopover, v: number): void { p.open(${request('String(v)', 'String(v)')}); }`],
         ['in openAxisPart\'s shown ends', `export function f(p: RangePopover, v: number): void { openAxisPart(p, { mapping: linearAxis(0, 1, ''), horizontal: true, current: { start: 0, end: 1 }, clientX: 0, clientY: 0, invalid: '', set() { /* none */ }, shown: { min: Math.floor(v), max: v } }); }`],
     ];

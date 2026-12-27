@@ -46,7 +46,7 @@ function loadComparisonPanelModule(): ComparisonPanelModule {
         };
 
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        cachedModule = require('../../webview/panels/ComparisonPanel') as ComparisonPanelModule;
+        cachedModule = require('../webview/panels/ComparisonPanel') as ComparisonPanelModule;
         return cachedModule;
     } finally {
         // 必ず元に戻す
@@ -56,7 +56,7 @@ function loadComparisonPanelModule(): ComparisonPanelModule {
 
 /** build-webview が生成した通常の TypeScript entry bundle を取得する。 */
 export function getRenderScript(): string {
-    return readFileSync(join(__dirname, '..', '..', 'webview', 'comparisonRuntime.js'), 'utf8');
+    return readFileSync(join(__dirname, '..', 'webview', 'comparisonRuntime.js'), 'utf8');
 }
 
 /** ComparisonPanel.renderStyles() が返す CSS 文字列を取得する */

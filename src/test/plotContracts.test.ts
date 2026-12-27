@@ -497,7 +497,7 @@ test('every function that writes a number in the webview is in the table, a valu
 test('the detector finds a number written by a primitive, a helper imported under another name, a local alias of one, and rounding to decimals by arithmetic', () => {
     const file = 'src/webview/runtime/fake.ts';
     const source = ts.createSourceFile(file, [
-        "import { frequencyText as hz } from '../shell/numberText';",
+        "import { frequencyText as hz } from '../../shared/utils/numberText';",
         'const fmt = hz;',
         'export function a(value: number): string { return value.toFixed(2); }',
         'export const b = (value: number): string => hz(value);',
@@ -514,8 +514,8 @@ test('the detector finds a number written by a primitive, a helper imported unde
         writersIn(file, new Set([...VALUE_HELPERS, `${file}:round1`]), writers);
         assert.deepEqual(Object.fromEntries([...writers].map(([writer, calls]) => [writer, [...calls]])), {
             [`${file}:a`]: ['toFixed'],
-            [`${file}:b`]: ['src/webview/shell/numberText.ts:frequencyText'],
-            [`${file}:c`]: ['src/webview/shell/numberText.ts:frequencyText'],
+            [`${file}:b`]: ['src/shared/utils/numberText.ts:frequencyText'],
+            [`${file}:c`]: ['src/shared/utils/numberText.ts:frequencyText'],
             // Rounding to decimals by arithmetic writes a number, and so does a helper that does it: a pixel's Math.round does not.
             [`${file}:e`]: ['Math.round'],
             [`${file}:round1`]: ['Math.round'],

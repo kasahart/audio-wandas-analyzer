@@ -430,12 +430,12 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
 
 | フォルダ | 置くもの | import できる相手 |
 |---|---|---|
-| `src/webview/screens/` | 画面ごとのモジュール。状態と Figure をつなぐ | `charts`、`figure`（作る関数と合図の型だけ）、`answers`（表の行の答えと集まりの型。読むだけ）、`state`、`shell` |
+| `src/webview/screens/` | 画面ごとのモジュール。状態と Figure をつなぐ | `charts`、`figure`（作る関数と合図の型だけ）、`answers`（表の行の答えと集まりの型。読むだけ）、`state`、`shell`、`src/shared/utils` の数の書き方（`numberText`） |
 | `src/webview/charts/` | 図の宣言。1 図 1 ファイル。データだけ | `figure` の宣言の型、`state` の型 |
-| `src/webview/figure/` | Figure 部品。座標変換、描画、目盛り、印、操作、範囲入力 | `answers`、`shell`、`src/shared/utils` の目盛りの値（`ticks`）と見た目の 1 文字の区切り（`graphemes`。名前を切るとき）。画面や状態は知らない |
+| `src/webview/figure/` | Figure 部品。座標変換、描画、目盛り、印、操作、範囲入力 | `answers`、`shell`、`src/shared/utils` の目盛りの値（`ticks`）、見た目の 1 文字の区切り（`graphemes`。名前を切るとき）、数の書き方（`numberText`）。画面や状態は知らない |
 | `src/webview/answers/` | 2 層目への要求と答え。鍵、鮮度、再試行 | プロトコルの型だけ |
 | `src/webview/state/` | 状態の型、入れ物、操作（まだ無い。画面のコードを分けるときに作る） | なし |
-| `src/webview/shell/` | 文字列、数の書き方、DOM の小道具、ポップオーバー | なし |
+| `src/webview/shell/` | 文字列、DOM の小道具、ポップオーバー | `src/shared/utils` の数の書き方（`numberText`）だけ |
 | `python-backend/figures/` | 図のサービス。第 5 節の 3 つの手順。規則ごとに 1 ファイル（`members`、`ranges`、`thinning`、`pick`、`headline`）と、絵を組み立てる `picture`。答えを引くインターフェース | `frames`、wandas と wandas-extras の演算。numpy を使えるのは、第 1 節の 5 種類の計算のファイルだけ |
 | `python-backend/frames/` | Frame の種類ごとに、値・軸・量・単位・基準を取り出す。算術をしない | wandas |
 | `python-backend/services/` | 走査、解析エンジン（`analysis_engine.py`）、答えの保持。図以外の処理もここ。手順の組み立てと操作の一覧（`recipe_builder.py`、`operation_catalog.py`）、WAV の書き出し、環境の確認 | `frames`、wandas と wandas-extras の演算 |
@@ -448,7 +448,7 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
 - TypeScript は ESLint の標準の規則（`no-restricted-imports`）をフォルダごとに設定します（`eslint.config.mjs`）。Python はフォルダ間の import を調べる短いスクリプト（`scripts/check_figure_imports.py`）を verify に入れています。どちらもファイルの場所だけを見ます。保証するのは置き場所と依存の向きだけです。中身が責務に合っているかは、型（第 2 節の B）、レビュー、わざと誤りを入れるテストで守ります。
 - Canvas に描くコードとポインターを受け取るコードは `figure/` の中だけに置きます。ESLint が調べるのは上の表の新しいフォルダだけで、画面ごとに分ける前の `runtime/` には、まだ Canvas とポインターのコードがあります。
 - `src/webview/runtime/` には、画面ごとに分ける前の画面のコードがあります。上の表のフォルダは `runtime/` を import できません。
-- `src/shared/` は、プロトコルの型と、拡張機能と webview が共有する型・定数・手順の定義を置く場所です。測定値の算術と図の判断（集まり、範囲、間引き、読む点、見出し）は置きません。
+- `src/shared/` は、プロトコルの型と、拡張機能と webview が共有する型・定数・手順の定義、数の書き方を置く場所です。`src/webview/` も `src/extension/` も import しません。拡張機能（`src/extension/`）が import できる `src/webview/` は `panels/` だけです。どちらも、`require()` と `import()` を含めて ESLint が調べます。測定値の算術と図の判断（集まり、範囲、間引き、読む点、見出し）は置きません。
 
 10 年の間に外側で変わるものは、受け止める場所を 1 つずつ決めてあります。
 
