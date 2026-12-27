@@ -1,3 +1,4 @@
+import { PLOT_TEXT_PX } from '../figure/ticks';
 import { levelColorsAreLight, levelInk } from '../shell/levelColours';
 import { type NormalizedRange } from './waveformInteraction';
 
@@ -250,18 +251,56 @@ export function paintLoopRegion(
 }
 
 /**
+ * What is listened to, on a spectrogram lane where the loop and the band cross: one box, all that is outside it
+ * dimmed (over it and under it too), and at two of its corners what it spans (`words`), where they fit in it. `box`:
+ * its edges in the lane's own pixels, `ratio` of them to a CSS pixel.
+ */
+export function paintListened(
+    ctx: CanvasRenderingContext2D, W: number, H: number, box: { left: number; right: number; top: number; bottom: number }, ratio: number, words: { time: string; band: string } | null,
+): void {
+    const left = Math.max(0, Math.min(W, box.left)), right = Math.max(left, Math.min(W, box.right));
+    const top = Math.max(0, Math.min(H, box.top)), bottom = Math.max(top, Math.min(H, box.bottom));
+    ctx.save();
+    ctx.fillStyle = levelLoopOutside();
+    ctx.fillRect(0, 0, W, top);
+    ctx.fillRect(0, bottom, W, H - bottom);
+    ctx.fillRect(0, top, left, bottom - top);
+    ctx.fillRect(right, top, W - right, bottom - top);
+    ctx.restore();
+    paintFrameOutline(ctx, box, ratio);
+    if (!words) return;
+    const plate = (PLOT_TEXT_PX + 4) * ratio, pad = 4 * ratio, edge = 2 * ratio;
+    ctx.save();
+    ctx.font = `${PLOT_TEXT_PX * ratio}px sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const wide = (text: string): number => ctx.measureText(text).width + 2 * pad;
+    // Both or none: the band at the top left, the time at the foot on the right, clear of one another.
+    if (Math.max(wide(words.time), wide(words.band)) + 2 * edge <= right - left && 2 * (plate + edge) <= bottom - top) {
+        const { plate: ground, plateText } = levelInk();
+        for (const [text, x, y] of [[words.band, left + edge, top + edge], [words.time, right - edge - wide(words.time), bottom - edge - plate]] as const) {
+            ctx.fillStyle = ground;
+            ctx.fillRect(x, y, wide(text), plate);
+            ctx.fillStyle = plateText;
+            ctx.fillText(text, x + pad, y + plate / 2);
+        }
+    }
+    ctx.restore();
+}
+
+/**
  * The frame over a spectrogram lane: the box where the loop and the band listened to cross, outlined in the theme's
  * ink for a level picture on its halo (R5), so the frame reads as one thing a press can grab. `box`: its edges in the
  * lane's own pixels (they may lie outside the lane, whose clip cuts them).
  */
-export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number }): void {
+export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number }, ratio = 1): void {
     if (!(box.right > box.left) || !(box.bottom > box.top)) return;
     const { ink, halo } = levelInk();
     ctx.save();
     ctx.setLineDash([]);
-    for (const [colour, width] of [[halo, 3.5], [ink, 1.5]] as const) {
+    for (const [colour, width] of [[halo, 4], [ink, 2]] as const) {
         ctx.strokeStyle = colour;
-        ctx.lineWidth = width;
+        ctx.lineWidth = width * ratio;
         ctx.strokeRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
     }
     ctx.restore();
