@@ -181,7 +181,7 @@ test('a lane with the keyboard focus keeps ← / → for its time cursor, even w
     assert.deepEqual(calls.filter(call => call.startsWith('step')), ['step:track-canvas:1', 'step:track-canvas:1']);
 });
 
-test('+ / − / 0 zoom the plot under the pointer, a lane too, and go on to the view\'s own keys off every plot or on one showing nothing', () => {
+test('+ / − / R zoom the plot under the pointer, a lane too, and go on to the view\'s own keys off every plot or on one showing nothing', () => {
     const { window, doc, calls, at } = setup();
     const key = (name: string, init: KeyboardEventInit = {}, target: EventTarget = doc.body): boolean => {
         const event = new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
@@ -197,11 +197,11 @@ test('+ / − / 0 zoom the plot under the pointer, a lane too, and go on to the 
     assert.equal(key('=', {}), true);
     assert.equal(key('-'), true);
     assert.equal(key('_', { shiftKey: true }), true);
-    assert.equal(key('0'), true);
+    assert.equal(key('r'), true);
     // With Ctrl, in a field, or another key: left alone.
     assert.equal(key('+', { ctrlKey: true }), false);
-    assert.equal(key('0', {}, at('#field')), false);
-    assert.equal(key('9'), false);
+    assert.equal(key('r', {}, at('#field')), false);
+    assert.equal(key('0'), false);
     assert.deepEqual(calls.filter(call => call.startsWith('zoomKey')), ['zoomKey:lane2:in', 'zoomKey:lane2:in', 'zoomKey:lane2:out', 'zoomKey:lane2:out', 'zoomKey:lane2:reset']);
     // The pointer gone, the key goes on.
     at('#tracks').dispatchEvent(new window.MouseEvent('mouseleave'));
@@ -277,7 +277,7 @@ test('an arrow over a plot these gestures do not answer now (another mode\'s ges
     assert.match(cursor, /const under = plotUnderPointer\(document\);\s*if \(under && under !== active\) \{\s*return;/u, 'the lanes\' time cursor leaves a key over another plot alone');
 });
 
-test('a focused plot with the pointer on a header of its surface: → steps the focused plot\'s own point (no pointer place given), and + / − / 0 are not that plot\'s (R7)', () => {
+test('a focused plot with the pointer on a header of its surface: → steps the focused plot\'s own point (no pointer place given), and + / − / R are not that plot\'s (R7)', () => {
     const { window } = new JSDOM('<!doctype html><body><div id="pane"><div id="header">readout</div><canvas class="plot" id="plot" tabindex="0"></canvas></div></body>');
     const doc = window.document;
     const calls: string[] = [];

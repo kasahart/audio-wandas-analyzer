@@ -476,7 +476,7 @@ test('a narrow tone is drawn at its full level on the thinned whole spectrum, an
     // Back to the whole spectrum: the Δ is thinned, and the narrow difference keeps its height (R2).
     const figureBox = (await page.locator(FIGURE).boundingBox())!;
     await page.mouse.move(figureBox.x + deltaFrame.left + deltaFrame.width / 2, figureBox.y + deltaFrame.top + deltaFrame.height / 2);
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes[1].range!.x[1] > 3000; }, { timeout: 30_000 }).toBe(true);
     const wholeDelta = (await hover(page, await highest(page, 'delta'))).mark!;
     expect(Math.abs(wholeDelta.x - 1500), 'thinned, the Δ\'s highest point is still the narrow tone').toBeLessThan(10);
@@ -721,7 +721,10 @@ test('the 書き出し menu offers the figure as PNG beside the report folder, a
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     const stop = await openComparison(page);
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length > 0; }, { timeout: 30_000 }).toBe(true);
-    const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
+    const drawn = (): Promise<string | null> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string | null } }).__figureInspect().dataId);
+    // (No picture is on screen while the lanes come in or the plot is drawn again at another size: the one that stays is meant.)
+    let shown = await drawn();
+    await expect.poll(async () => { const before = shown; shown = await drawn(); return shown !== null && shown === before; }, { timeout: 30_000, intervals: [400] }).toBe(true);
     await page.locator('#export-menu > summary').click();
     const offered = await page.locator('#export-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
     expect(offered.filter(action => action?.startsWith('stage-')), 'Rule: the figure alone, then the folder. Fix: toolbarHtml.ts exportGroupsHtml').toEqual(['stage-png', 'stage-report']);

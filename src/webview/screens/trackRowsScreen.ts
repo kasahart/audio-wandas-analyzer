@@ -169,7 +169,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         if (!row) return;
         const x = endsOf(view.x);
         const lanes = view.lanes ?? [];
-        // No end specified anywhere: the Figure's reset (a double click, the 0 key) is the screen's.
+        // No end specified anywhere: the Figure's reset (a double click, the R key) is the screen's.
         const typedBand = typed?.lane === TRACK_SPECTROGRAM_LANE && typed.axis === 'y';
         if (!given(x) && !lanes.length && !typed) { deps.resetZoom(); return; }
         const now = deps.time();

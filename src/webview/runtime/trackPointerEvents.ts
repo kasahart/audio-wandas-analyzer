@@ -35,7 +35,7 @@ export interface TrackPointerHandlers {
      * same surface do: the lanes' and the steps' view share it), so the key goes on to them.
      */
     step(plot: Element, delta: -1 | 0 | 1, pointer?: { clientX: number; clientY: number } | null): boolean | null;
-    /** + / − / 0 over a plot: its horizontal axis zoomed in or out around its middle, or shown whole. False when the plot shows nothing, so the key goes on. */
+    /** + / − / R over a plot: its horizontal axis zoomed in or out around its middle, or shown whole. False when the plot shows nothing, so the key goes on. */
     zoomKey(plot: Element, action: 'in' | 'out' | 'reset'): boolean;
 }
 
@@ -85,7 +85,7 @@ const TRACK_SELECTORS: PlotSelectors = { plot: '.track-canvas', axis: '.track-ax
  * The analyzer's pointer gestures on its plots, as the track lanes define them: hover, press–drag–release
  * (followed on the document), Ctrl+wheel to zoom, Shift+wheel or a sideways swipe on a plot to pan, double-click
  * to reset (or, on an axis, to set its range), ← / → to step the readout of the plot under the pointer one
- * point at a time (R7), and + / − / 0 to zoom that plot's horizontal axis around its middle or show it whole. plotInteraction.ts attaches every plot, the lanes too, through these listeners, and
+ * point at a time (R7), and + / − / R to zoom that plot's horizontal axis around its middle or show it whole. plotInteraction.ts attaches every plot, the lanes too, through these listeners, and
  * nothing else attaches them (src/test/plotGestures.test.ts).
  *
  * Clean-up promise: the returned disposer takes off every listener added here (the surface's, the document's, the
@@ -186,7 +186,7 @@ export function attachTrackPointerListeners(tracksWrapper: PointerSurface, doc: 
     alsoTakeOff(keys.add({
         layer: 'plot',
         keydown(e) {
-            // + / − / 0 zoom the plot under the pointer (not one only focused: the view's own keys take those).
+            // + / − / R zoom the plot under the pointer (not one only focused: the view's own keys take those).
             const zoom = zoomKeyAction(e.key);
             if (zoom) {
                 const plot = e.ctrlKey || e.metaKey || e.altKey || isTextEntryTarget(e.target) ? null : underPointer();
@@ -197,13 +197,13 @@ export function attachTrackPointerListeners(tracksWrapper: PointerSurface, doc: 
             const delta = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
             if (!delta || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextEntryTarget(e.target)) return false;
             // The plot under the pointer, found again where the one it was over was made anew (a redrawn
-            // distribution row), as + / − / 0 find it: the arrows step the plot the pointer is on (A26).
+            // distribution row), as + / − / R find it: the arrows step the plot the pointer is on (A26).
             // A plot that only has the focus takes the arrows only while the pointer is over no other plot (A47): the
             // plot under the pointer, on another surface too, is the one they step.
             const elsewhere = shared.plot && shared.plot.isConnected && !tracksWrapper.contains(shared.plot);
             // With the pointer on no plot (a header of this surface, a gap), the focused plot steps from its own
             // point, read at its place: the pointer's place there is no point of it, and it does not become the
-            // pointer's plot (+ / − / 0 stay the view's).
+            // pointer's plot (+ / − / R stay the view's).
             const under = underPointer();
             const plot = under ?? (elsewhere ? null : plotOf(e.target));
             if (under && under !== over) over = under;

@@ -52,7 +52,7 @@ export interface TriggerLanesDeps {
     label: string;
     hint?: (where: 'plot' | 'axis' | 'colour' | null) => void;
     ResizeObserver?: typeof ResizeObserver;
-    /** The 0 key over the lanes: the screen's other plots go back to their whole too. */
+    /** The R key over the lanes: the screen's other plots go back to their whole too. */
     wholeZoom?(): void;
     /** How many lanes are drawn, and the part of the whole axes on screen, told when they change (test attributes). */
     drawn?(lanes: number, part: { x: string; y: string }): void;

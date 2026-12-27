@@ -74,7 +74,7 @@ export interface TrackRowFigureDeps {
     shifted?(by: number | null, done: boolean): void;
     /** The time the pointer or the keys read here, or none: for the other rows to mark. */
     read?(seconds: number | null): void;
-    /** The 0 key over the Figure. */
+    /** The R key over the Figure. */
     reset?(): void;
     /** The lanes were drawn at these places: for the screen's layer over them (the cursor, the loop). */
     lanes?(lanes: readonly FigurePlacedLane[]): void;
@@ -96,7 +96,7 @@ export interface TrackRowFigureScreen {
     follow(seconds: number | null): void;
     /** Shows the last picture over this time across without asking for one (Figure.slide); null ends it. */
     slide(x: readonly [number, number] | null): void;
-    /** + / − / 0 with the pointer on no plot. False when hidden. */
+    /** + / − / R with the pointer on no plot. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;

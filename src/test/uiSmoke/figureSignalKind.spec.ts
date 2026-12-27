@@ -158,7 +158,7 @@ test('the sound itself is overlaid by the one Figure of the new path: its sample
 
     // Δ: a lane under the overlay sharing the time axis, compare − base sample by sample, in the signal's unit. The
     // two recordings differ only by a tone of amplitude 0.002 (the narrow fixture): the Δ's largest sample is that.
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await page.locator('[data-action="stage-diff"]').click();
     await expect.poll(async () => (await seen(page)).lanes.map(item => item.id), { timeout: 30_000 }).toEqual(['overlay', 'delta']);
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && (now.lanes[1]?.lines.length ?? 0) === 1; }, { timeout: 30_000 }).toBe(true);

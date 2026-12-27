@@ -1186,9 +1186,11 @@ test('a double click on a tile\'s picture shows it larger with the base beside i
         await expect(large.locator('[data-large-note]:not([hidden])')).toHaveText(STR.tilesLargeNoBase);
         await page.keyboard.press('Escape');
         await expect(large).toBeHidden();
-        // The first recording in the base slot.
+        // The first recording in the base slot, with the pointer on its picture.
         await tileOf(0).locator('[data-tile-caption]').click();
+        await tileOf(0).locator('canvas[data-figure]').hover();
         await page.keyboard.press('0');
+        await expect(tileOf(0).locator('.entry-badge.entry-slot-0'), 'Rule: 0 is the base role, with the pointer on a plot too (see docs/display-rules.md R13). Fix: src/webview/shell/zoomKeys.ts').toHaveText('0');
 
         // A double click on the second tile's picture (right of its frequency axis): it is picked, and seen larger
         // with the base beside it, both over the tiles' frequency and colour ranges.

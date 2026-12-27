@@ -16,7 +16,7 @@ export interface KeyRow<A extends string = string> {
     readonly bind?: Readonly<Record<string, A>>;
 }
 
-// + / − / 0 over a plot: shell/zoomKeys.ts's (one table for the old plots and the Figure), bound here as the actions.
+// + / − / R over a plot: shell/zoomKeys.ts's (one table for the old plots and the Figure), bound here as the actions.
 export { zoomKeyAction } from '../shell/zoomKeys';
 import { ZOOM_KEYS } from '../shell/zoomKeys';
 const ZOOM_BINDINGS = Object.fromEntries(Object.entries(ZOOM_KEYS).map(([key, action]) => [key, `zoom-${action}` as const])) as Readonly<Record<string, 'zoom-in' | 'zoom-out' | 'zoom-reset'>>;
@@ -26,13 +26,13 @@ export const GENERAL_KEYS: readonly KeyRow[] = [
     { shortcut: 'Esc', labelKey: 'helpRowEsc' },
     { shortcut: '[ / ]', labelKey: 'helpRowArrange' },
     { shortcut: '← / → (over a plot)', labelKey: 'helpRowPlotStep' },
-    { shortcut: '+ / − / 0 (over a plot)', labelKey: 'helpRowPlotZoom' },
+    { shortcut: '+ / − / R (over a plot)', labelKey: 'helpRowPlotZoom' },
 ];
 
 export const LANE_KEYS: readonly KeyRow<GlobalShortcutAction>[] = [
     { shortcut: 'Space', labelKey: 'helpRowSpace' },
     { shortcut: '← / →', labelKey: 'helpRowArrow' },
-    { shortcut: '+ / − / 0', labelKey: 'helpRowZoomKeys', bind: ZOOM_BINDINGS },
+    { shortcut: '+ / − / R', labelKey: 'helpRowZoomKeys', bind: ZOOM_BINDINGS },
     { shortcut: 'F', labelKey: 'helpRowFollowCursor', bind: { f: 'toggle-follow-cursor', F: 'toggle-follow-cursor' } },
     { shortcut: 'L', labelKey: 'helpRowZoomToSelection', bind: { l: 'zoom-to-selection', L: 'zoom-to-selection' } },
     { shortcut: 'Wheel', labelKey: 'helpRowWheel' },
@@ -64,7 +64,7 @@ export const ENTRY_KEYS: readonly KeyRow<EntryKeyAction>[] = [
 export const COMPARE_KEYS: readonly KeyRow<CompareKeyAction>[] = [
     { shortcut: '1–3', labelKey: 'helpCompareSlot', bind: { 1: 'slot', 2: 'slot', 3: 'slot' } },
     { shortcut: 'B', labelKey: 'helpCompareBase', bind: { b: 'toggle-base', B: 'toggle-base' } },
-    { shortcut: '+ / − / 0', labelKey: 'helpCompareZoom', bind: ZOOM_BINDINGS },
+    { shortcut: '+ / − / R', labelKey: 'helpCompareZoom', bind: ZOOM_BINDINGS },
     { shortcut: 'Space', labelKey: 'helpComparePlay', bind: { ' ': 'play' } },
     { shortcut: 'Esc', labelKey: 'helpCompareEsc', bind: { Escape: 'back' } },
     { shortcut: 'Compare / Overlay', shortcutKey: 'helpCompareLayoutKey', labelKey: 'helpCompareLayout' },

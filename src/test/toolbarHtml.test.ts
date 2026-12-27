@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { getStrings } from '../shared/i18n/strings';
 import { escapeHtml } from '../shared/utils/webviewEscaping';
 import { resultsPaneHtml } from '../webview/runtime/resultsPaneHtml';
@@ -120,5 +121,12 @@ test('the toolbar\'s Box zoom arms a drag on the tracks; the playback parts are 
         for (const gone of ['data-action="touch-plays"', 'data-action="toggle-follow-cursor"', 'id="playback-display"', 'id="loop-time-display"', 'id="loop-badge"']) {
             assert.ok(!html.includes(gone), `Rule: a control is shown once: play, the loop, follow and "touch plays" are in the bar at the bottom (${gone}). Fix: toolbarHtml in src/webview/runtime/toolbarHtml.ts; the bar is src/webview/runtime/bottomControls.ts.`);
         }
+    }
+});
+
+test('the folder a comparison is handed over in says what its Recipe alone computes otherwise (R1)', () => {
+    for (const language of ['en', 'ja'] as const) {
+        const hint = rowOf(language, { ...spec, exports: true }).bar.querySelector('[data-action="stage-report"]')!.getAttribute('data-hint') ?? '';
+        assert.ok(hint.includes(`${SKIPPED_ENDS_S}`) && hint.includes('.recipe.json'), `Rule: the export of a comparison says that its Recipe alone uses the ends Compare leaves out (see docs/display-rules.md R1). Fix: compareReportHint in strings.ts (${language})`);
     }
 });

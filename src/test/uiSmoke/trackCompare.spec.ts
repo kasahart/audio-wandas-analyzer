@@ -638,10 +638,10 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     await expect(root).toHaveAttribute('data-x-window', '0.150-0.850');
     await page.keyboard.press('-');
     await expect(root).toHaveAttribute('data-x-window', '0.000-1.000');
-    // 0 resets the zoom and _ zooms out, as on the lanes.
+    // R resets the zoom and _ zooms out, as on the lanes.
     await page.keyboard.press('+');
     await page.keyboard.press('+');
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect(root).toHaveAttribute('data-x-window', '0.000-1.000');
     await page.keyboard.press('=');
     await page.keyboard.press('_');
@@ -712,7 +712,7 @@ test('a zoom on the comparison keeps the base\'s heading and the plot where they
     // + zooms: the same spec at another range, so the Figure shows the last picture on the new view until the new one comes.
     await page.keyboard.press('+');
     await expect(root).toHaveAttribute('data-x-window', '0.150-0.850');
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect(root).toHaveAttribute('data-x-window', '0.000-1.000');
     await expect.poll(() => plot.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean } }).__figureInspect().waiting)).toBe(false);
     // The heading kept its count throughout, so the plot under it never moved (a double-click on its axis lands on the axis).
@@ -1183,7 +1183,7 @@ test('slots of two conditions, grouped: every row of the report names the one ba
     expect(comparisons[1].base, 'the second slot is drawn against the same base as the first: the report says that base').toEqual(comparisons[0].base);
 });
 
-test('B switches the base between the slot-0 file and the group median; 0 no longer does', async ({ page }) => {
+test('B switches the base between the slot-0 file and the group median; 0 does not', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openComparison(page, 'en', scanned, true);
     const root = page.locator('.track-stage');

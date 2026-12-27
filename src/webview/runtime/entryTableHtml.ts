@@ -6,7 +6,8 @@
  * the CSV rows and recordings that did not match, with why. Text is limited to names, numbers and short labels;
  * actions are `data-action` attributes handled by entryRuntime.ts.
  */
-import type { UiStrings } from '../../shared/i18n/strings';
+import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
 import { uiNumber } from '../../shared/utils/format';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hoverHintAttr, titledHintAttr as hintAttr } from './hintFooter';
@@ -440,7 +441,7 @@ export function batchPopHtml(filtered: { recordings: number; channels: number },
     const say = (text: string, count: { recordings: number; channels: number }): string => text.replace('{n}', uiNumber(count.recordings, strings.uiLocale)).replace('{m}', uiNumber(count.channels, strings.uiLocale));
     return `<div class="entry-batch" role="dialog" aria-label="${escapeHtml(strings.dsBatch)}" data-entry-batch><b>${escapeHtml(strings.dsBatch)}</b>`
         + option('filtered', say(strings.dsBatchFiltered, filtered)) + option('all', say(strings.dsBatchAll, all))
-        + `<div class="entry-fpop-label">${escapeHtml(strings.dsBatchNote)}</div>`
+        + `<div class="entry-fpop-label">${escapeHtml(fillTemplate(strings.dsBatchNote, { ends: SKIPPED_ENDS_S }))}</div>`
         + `<div class="entry-fpop-bar"><button type="button" class="entry-primary" data-action="entry-batch-go">${escapeHtml(strings.dsBatchGo)}</button><button type="button" data-action="entry-batch-cancel">${escapeHtml(strings.dsCancel)}</button></div></div>`;
 }
 

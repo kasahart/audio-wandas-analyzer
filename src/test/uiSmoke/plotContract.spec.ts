@@ -16,7 +16,7 @@ const STR_EN = getStrings('en');
  * R13: every plot is one Figure (src/webview/figure/), so every plot answers the same gestures the same way. These
  * tests open the screens with plots and give each lane of each Figure the same checks (expectFigureContract): the
  * readout above it under the pointer, ← / → stepping that readout one point at a time, Ctrl+wheel zoom and
- * double-click reset, + / − / 0 over it, Ctrl+wheel over its axis zooming about the middle, a box zoom, a drag whose
+ * double-click reset, + / − / R over it, Ctrl+wheel over its axis zooming about the middle, a box zoom, a drag whose
  * release is lost, each axis's range typed and Auto, both axes named, each tick where its axis paints its value.
  */
 let scanned: ScannedFile[] | undefined;
@@ -97,7 +97,7 @@ const narrower = (part: Part): boolean => part.end - part.start < 0.999;
 
 /**
  * The plot contract (R13) on lane `lane` of a Figure: the
- * readout above it, ← / → step one point and back, Ctrl+wheel zoom about the pointer and over the axis, + / − / 0, a
+ * readout above it, ← / → step one point and back, Ctrl+wheel zoom about the pointer and over the axis, + / − / R, a
  * box zoom and a double click that resets it, a drag whose release is lost doing nothing, the axis's range typed and
  * Auto, both axes named with their quantity and unit, and each tick written at the place its axis paints its value.
  * A spectrum's lane is read in Hz and dB, on a log or a linear axis; any other line's (a cepstrum's, a metric's over time) at its
@@ -117,7 +117,7 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     const at = (across: number, down: number): { x: number; y: number } => ({ x: box.x + frame.left + frame.width * across, y: box.y + frame.top + frame.height * down });
     /** Held for a box zoom where the Figure's is an Alt+drag. */
     const zoomKey = async (down: boolean): Promise<void> => { if (on.altZooms) await (down ? page.keyboard.down('Alt') : page.keyboard.up('Alt')); };
-    const whole = async (): Promise<void> => { await page.mouse.move(at(0.5, 0.5).x, at(0.5, 0.5).y); await page.keyboard.press('0'); await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false); };
+    const whole = async (): Promise<void> => { await page.mouse.move(at(0.5, 0.5).x, at(0.5, 0.5).y); await page.keyboard.press('r'); await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false); };
     // Readout: the point read, in the row above the plots, its mark at it. The pointer on a point drawn near the middle
     // across (a line of a few points has none under most places), one with a point after it for → to step to.
     const points = seen.lanes.find(item => item.id === lane)!.lines.flatMap(line => line.points.slice(0, -1)).filter((point): point is [number, number] => !!point && point[0] > frame.left && point[0] < frame.left + frame.width && point[1] > frame.top && point[1] < frame.top + frame.height);
@@ -147,14 +147,14 @@ async function expectFigureContract(page: Page, lane: string, on: FigureOn = OVE
     await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(true);
     await page.mouse.dblclick(middle.x, middle.y);
     await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false);
-    // + / − / 0 over the plot.
+    // + / − / R over the plot.
     await page.mouse.move(middle.x, middle.y);
     await page.keyboard.press('+');
     await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(true);
     await page.keyboard.press('-');
     await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false);
     await page.keyboard.press('+');
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect.poll(async () => narrower((await partOf(page, lane, on.canvas)).x)).toBe(false);
     // Ctrl+wheel over the axis across (under the last lane): about its middle.
     const last = (await figureSeen(page, on.canvas)).lanes.at(-1)!.frame;
@@ -496,8 +496,8 @@ test('the lanes under a trigger zoom on their own (the recording\'s time, not th
     await page.mouse.up();
     await expect.poll(eventsZoomed).toBe(true);
     await expect(root).toHaveAttribute('data-lanes-window', lanes!);
-    // The keys zoom the plot under the pointer in its own window, and 0 resets every plot's.
-    await page.keyboard.press('0');
+    // The keys zoom the plot under the pointer in its own window, and R resets every plot's.
+    await page.keyboard.press('r');
     await expect(root).toHaveAttribute('data-lanes-window', '0.000-1.000 0.000-1.000');
     await expect.poll(eventsZoomed).toBe(false);
     await page.mouse.move(at(0.6, 0.5).x, at(0.6, 0.5).y);

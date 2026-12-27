@@ -6,6 +6,7 @@
  */
 import type { RecipeDocument } from '../recipe/recipeSelection';
 import { withChannel } from '../recipe/channelSelection';
+import { SKIPPED_ENDS_S } from '../recipe/eventExclusion';
 import { recordingKey, type DatasetRow } from '../dataset/datasetTable';
 import { RUN_RECIPE_PY } from './runRecipeScript';
 import { csvFile } from '../utils/csv';
@@ -120,6 +121,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
 結果
 - outputs/ に録音ごとの出力（WDF。wandas.load で読み戻せます）。
 - outputs/results_index.csv に、録音ごとの成否とエラー。失敗があっても残りは続けます。
+- 録音の始めから終わりまでを計算した値です。アプリの図は始めと終わりの ${SKIPPED_ENDS_S} 秒を使わないので、値が少し違います。
 
 ------------------------------------------------------------------
 
@@ -138,5 +140,6 @@ Run (wandas ${wandas.from} or later, before ${wandas.before}, with wandas[io] fo
 Results
 - outputs/: one output per recording (WDF; read it back with wandas.load).
 - outputs/results_index.csv: per recording, whether it ran and the error if not. A failure does not stop the rest.
+- The values are of each recording whole. The app's plots leave out the first and last ${SKIPPED_ENDS_S} s, so theirs differ a little.
 `;
 }

@@ -184,7 +184,7 @@ test('the recordings\' spectrograms are lanes of the one Figure of the new path:
     if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'heatmap-zoomed.png') });
 
     // The colour bar is an axis: a double click on it opens its range, and typed ends are every lane's colours.
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length === 2 && now.lanes[0].range!.x[0] === first.lanes[0].range!.x[0]; }, { timeout: 30_000 }).toBe(true);
     const whole = (await seen(page)).lanes[0];
     await page.mouse.dblclick(box.x + whole.frame.left + whole.frame.width + 12, box.y + whole.frame.top + whole.frame.height / 2);
@@ -197,7 +197,7 @@ test('the recordings\' spectrograms are lanes of the one Figure of the new path:
     await expect.poll(async () => { const now = await seen(page); return now.waiting ? null : now.lanes.map(item => item.image?.colour); }, { timeout: 30_000 }).toEqual([[-60, -20], [-60, -20]]);
     if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'heatmap-colour-range.png') });
     // A reset (a double click on the plot) takes the colours back with the rest.
-    await page.keyboard.press('0');
+    await page.keyboard.press('r');
     await expect.poll(async () => { const now = await seen(page); return now.waiting ? null : now.lanes.map(item => item.image?.colour); }, { timeout: 30_000 }).toEqual([whole.image!.colour, whole.image!.colour]);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });

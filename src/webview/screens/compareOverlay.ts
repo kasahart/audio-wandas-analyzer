@@ -126,7 +126,7 @@ export interface CompareOverlayDeps {
      */
     zoom(): object;
     freshZoom(): object;
-    /** The 0 key over the Figure: the screen's other plots (the tracks under a trigger's events) go back to their whole too. */
+    /** The R key over the Figure: the screen's other plots (the tracks under a trigger's events) go back to their whole too. */
     wholeZoom?(): void;
     /** The comparison draws again (a range changed). */
     rerender(): void;
@@ -145,7 +145,7 @@ export interface CompareOverlayScreen {
     shown(): boolean;
     /** The frame or the cursor moved: they are painted again over the pictures. */
     marks(): void;
-    /** + / − / 0 with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
+    /** + / − / R with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
     headline(): { text: string; band: [number, number] | null } | null;

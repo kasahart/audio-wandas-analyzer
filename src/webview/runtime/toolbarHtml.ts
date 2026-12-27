@@ -1,4 +1,5 @@
-import type { UiStrings } from '../../shared/i18n/strings';
+import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 
@@ -33,7 +34,7 @@ export function exportGroupsHtml(strings: UiStrings): string {
             // from the step bar's recipe menu, beside the chain it replaces (#1050).
             + item('data-action="save-recipe"', strings.btnSaveRecipe, strings.hintSaveRecipe), ' tb-track-only')
         + group(strings.exportOfCompare, item('data-action="stage-png"', strings.stageExportPng, strings.stageExportPng)
-            + item('data-action="stage-report"', strings.compareReport, strings.compareReport), ' tb-stage-only')
+            + item('data-action="stage-report"', strings.compareReport, fillTemplate(strings.compareReportHint, { ends: SKIPPED_ENDS_S })), ' tb-stage-only')
         + group(strings.exportOfTable, item('data-action="entry-export-csv"', strings.dsExportTable, strings.dsExportTable)
             + item('data-action="entry-export-notes"', strings.dsExportNotes, strings.hintExportNotes)
             + item('data-action="entry-batch"', strings.dsBatch, strings.hintBatch), ' tb-entry-only');

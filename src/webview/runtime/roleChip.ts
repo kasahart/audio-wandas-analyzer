@@ -74,7 +74,7 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
         const slot = item.dataset.slot;
         setRole(chip, slot === '' || slot === undefined ? null : Number(slot), true);
     });
-    // Captured first, so the comparison's and the lanes' own keys (0 resets the zoom, 1–3 compare a slot) leave a focused chip alone.
+    // Captured first, so the comparison's and the lanes' own keys (1–3 compare a slot) leave a focused chip alone.
     root.addEventListener('keydown', event => {
         const chip = chipOf(event.target);
         if (!chip || event.ctrlKey || event.metaKey || event.altKey) return;
