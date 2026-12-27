@@ -7,7 +7,7 @@ import type { FigureInspection } from '../figure/index';
 import type { ArrangeStop } from './arrangeSwitch';
 import { columnWidth, tracksOf, type Box, type Dock, type Geometry, type SheetRow } from './arrangeLayout';
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from './entryTableHtml';
-import { THUMB, THUMB_COLUMN_PX } from './rowThumbs';
+import { THUMB, THUMB_COLUMN_PX } from './common/rowThumbs';
 import { TILE_SIZES, tileLayout, type TileChoice, type TileSection } from './common/tileLayout';
 
 export type InspectedCanvas = HTMLCanvasElement & { __figureInspect?: () => FigureInspection };

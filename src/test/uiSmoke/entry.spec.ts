@@ -58,7 +58,7 @@ test('a folder opens as a list of its recordings: no analysis is asked for at op
     // What is read unasked is the small picture of each row in view (the tile panel's, rowThumbs.ts): never more
     // recordings at a time than the project reads unasked, and none of a row that was not in view.
     const pictured = new Set((await posted(page)).filter(message => message.type === 'tile').map(message => (message as unknown as { file: string }).file));
-    expect(pictured.size, 'Rule: no more than LARGE_BASE recordings are read unasked (docs/display-rules.md R1). Fix: src/webview/runtime/rowThumbs.ts thumbsToAsk').toBeLessThanOrEqual(30);
+    expect(pictured.size, 'Rule: no more than LARGE_BASE recordings are read unasked (docs/display-rules.md R1). Fix: src/webview/runtime/common/rowThumbs.ts thumbsToAsk').toBeLessThanOrEqual(30);
 });
 
 test('the table shows each file\'s own information from its header (length, sample rate, calibration): it orders the table, a calibration set shows at once, and the table\'s CSV writes it with no analysis value', async ({ page }) => {

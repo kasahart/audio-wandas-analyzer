@@ -26,9 +26,9 @@ import { levelIdentityOf } from './figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
 import { createSharedScale } from './sharedScale';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from './common/tileLayout';
-import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from './rowThumbs';
+import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from './common/rowThumbs';
 import { graphemes } from '../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, tailLength } from './nameTail';
+import { HEAD_LEAST, sharedEnd, tailLength } from './common/nameTail';
 
 /** How long the tiles' room rests at a width before their pictures are asked for at it (a window's edge dragged); until then they are stretched. */
 const RESIZE_REST_MS = 150;

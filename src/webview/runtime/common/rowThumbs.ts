@@ -11,10 +11,10 @@
  * frequency range, and coloured over the one range the tiles are (sharedScale.ts), so a recording looks the same in
  * both; the range's ends are written over the tiles alone.
  */
-import type { TileAnswersResult } from '../../shared/protocol/generated/backendProtocolSchema';
-import type { FigureAnswers } from '../answers/figureRequests';
-import type { FigureInspection, FigureWords } from '../figure/index';
-import { createTileFigure, type TileFigure } from '../screens/tileFigure';
+import type { TileAnswersResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import type { FigureAnswers } from '../../answers/figureRequests';
+import type { FigureInspection, FigureWords } from '../../figure/index';
+import { createTileFigure, type TileFigure } from '../../screens/tileFigure';
 
 /** A row's picture (CSS px): lower than a row of the table, so the row's height stays what it is. */
 export const THUMB = { width: 64, height: 20 } as const;
