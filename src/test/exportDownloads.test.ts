@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { useLightLevelColors } from '../webview/shell/levelColours';
-import { composeTrackCanvases, fittedText, rowSays, rowSaysPlaced, triggerAnchorDownload, visibleExportCanvases } from '../webview/runtime/exportDownloads';
-import { HostMessenger } from '../webview/runtime/hostMessaging';
-import type { RuntimeWindow } from '../webview/runtime/types';
+import { composeTrackCanvases, fittedText, rowSays, rowSaysPlaced, triggerAnchorDownload, visibleExportCanvases } from '../webview/runtime/common/exportDownloads';
+import { HostMessenger } from '../webview/runtime/common/hostMessaging';
+import type { RuntimeWindow } from '../webview/runtime/common/types';
 
 test('triggerAnchorDownload clicks a temporary anchor and removes it', () => {
     const dom = new JSDOM('<body></body>');
@@ -44,7 +44,7 @@ test('an exported file goes to the browser as a download at once; in VS Code it 
     assert.equal(clicked.length, 1, 'VS Code gets no download of a data: address');
     // Named after a file whose name a disk elsewhere refuses: asked under a name that the host takes.
     void desktop.saveFile(dom.window.document, { name: 'run:01-notes.csv', csv: 'x' });
-    assert.equal(posted.at(-1)?.name, 'run_01-notes.csv', 'Rule: every file asked to be saved is answered. Fix: saveFile in src/webview/runtime/hostMessaging.ts');
+    assert.equal(posted.at(-1)?.name, 'run_01-notes.csv', 'Rule: every file asked to be saved is answered. Fix: saveFile in src/webview/runtime/common/hostMessaging.ts');
 });
 
 test('visibleExportCanvases skips a row\'s layer of lines (laid over its Figure by the composer) and hidden canvases', () => {

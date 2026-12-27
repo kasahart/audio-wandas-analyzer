@@ -1,5 +1,5 @@
-import { isMetadataCandidate } from '../../shared/analysis/entryMetadata';
-import { OrderedSelection } from '../../shared/utils/directorySelection';
+import { isMetadataCandidate } from '../../../shared/analysis/entryMetadata';
+import { OrderedSelection } from '../../../shared/utils/directorySelection';
 
 export interface SelectionSyncInit {
     rootLabel: string;

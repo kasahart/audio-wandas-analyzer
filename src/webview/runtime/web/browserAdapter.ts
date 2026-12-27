@@ -4,7 +4,7 @@ import type {
     ComparisonState,
     RuntimeWindow,
     WebviewHostApi,
-} from '../types';
+} from '../common/types';
 
 export interface ComparisonWindow extends RuntimeWindow {
     __APP_STATE__?: ComparisonState;

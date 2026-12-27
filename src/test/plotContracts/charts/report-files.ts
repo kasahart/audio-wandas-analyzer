@@ -14,7 +14,7 @@ export const reportFiles: ChartContract = {
     rows: [
         {
             id: 'report-files.csv', value: 'export', what: '報告.csv（録音、条件、区間、基準の録音、チャンネル、表に出している値、メモ、基準の定義）',
-            computedIn: ['src/webview/runtime/compareReport.ts:reportCsv', 'src/webview/runtime/entryBase.ts:regionCells'],
+            computedIn: ['src/webview/runtime/compareReport.ts:reportCsv', 'src/webview/runtime/common/reportRow.ts:regionCells'],
             from: 'input', trace: '入口の表の言葉（録音の名前、CSV のセル、メモ、基準の定義）と利用者の区間。区間は秒で、端が同じ字にならない桁まで書く。解析の値は書かない。',
             tests: [
                 t('src/test/benchReport.test.ts', '報告.csv has one row per compared slot, in words only: the recording, its conditions, the region, its base and its memo'),

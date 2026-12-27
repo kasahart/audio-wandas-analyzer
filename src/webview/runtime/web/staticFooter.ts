@@ -1,6 +1,6 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { SUPPORTED_AUDIO_FILE_EXTENSIONS } from '../../../shared/utils/audioTarget';
-import { setHint } from '../hintFooter';
+import { setHint } from '../common/hintFooter';
 import { keyRouterFor } from '../../shell/keyRouter';
 import type { PythonState } from './staticWorker';
 

@@ -1,4 +1,4 @@
-import type { LoopRegion } from './types';
+import type { LoopRegion } from './common/types';
 
 export interface LaneViewStateHooks {
     scheduleRender(): void;

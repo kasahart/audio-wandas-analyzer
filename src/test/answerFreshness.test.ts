@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLatestAnswers, FAILED_RETRY_MS } from '../webview/runtime/answerStore';
+import { createLatestAnswers, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 
 import { createHeaderProbe } from '../webview/runtime/entryHeaders';
 import { createStageSource, stageBasis } from '../webview/runtime/stageSource';

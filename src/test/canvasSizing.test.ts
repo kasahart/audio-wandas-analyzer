@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { syncCanvasSize, type SizableCanvas } from '../webview/runtime/canvasSizing';
+import { syncCanvasSize, type SizableCanvas } from '../webview/runtime/common/canvasSizing';
 
 function trackedCanvas(width: number, height: number, styleWidth = '', styleHeight = '') {
     const writes: string[] = [];

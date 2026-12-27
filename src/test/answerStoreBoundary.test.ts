@@ -16,7 +16,7 @@ import { ANSWER_DECLARATIONS, answerProgram, findAnswerWrites, findFileKeysWitho
 import { FILELESS_KEYS, LATEST_ANSWERS, NOT_ANSWER_WRITES, NOT_ANSWERS, SCHEDULING_OWNERS, SCHEDULING_OWNERS_CEILING, UNMIGRATED_CEILING, type Listed } from './answerBoundaryAllowlist';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const STORE = new Set(['src/webview/runtime/answerStore.ts', 'src/webview/runtime/answerTypes.ts']);
+const STORE = new Set(['src/webview/runtime/common/answerStore.ts', 'src/webview/runtime/common/answerTypes.ts']);
 
 function webviewSources(): string[] {
     const found: string[] = [];
@@ -98,7 +98,7 @@ test('outside the answer store, no host answer is written into a field of an obj
 });
 
 test('the write check knows an answer by its type, whatever it is called: a field, an element\'s field, an object kept as a cache, a lasting let (mutation)', () => {
-    const file = 'src/webview/runtime/__answerWriteMutant.ts';
+    const file = 'src/webview/runtime/common/__answerWriteMutant.ts';
     const text = `
         import type { HostInboundMessage } from './hostMessaging';
                 type Kept = Extract<HostInboundMessage, { type: 'track-answers-result' }>['channels'][number];
@@ -144,14 +144,14 @@ test('no answer source schedules with a timer of its own: when a failed answer i
     assert.ok(owners <= SCHEDULING_OWNERS_CEILING, `Rule: SCHEDULING_OWNERS only shrinks (docs/plot-layers.md, the answer store). ${owners} answer sources keep timers, more than the ${SCHEDULING_OWNERS_CEILING} allowed. Fix: take the new entry off SCHEDULING_OWNERS and wait through the store (whenFailureEnds for a failure, whenSettled for a pending answer), or move the timer out of the answer source.`);
     assert.equal(SCHEDULING_OWNERS_CEILING, owners, `Rule: SCHEDULING_OWNERS only shrinks, and its ceiling follows it down (docs/plot-layers.md, the answer store). It is down to ${owners}. Fix: lower SCHEDULING_OWNERS_CEILING in src/test/answerBoundaryAllowlist.ts to ${owners}.`);
     // The region peaks are an answer source: the rule holds them.
-    for (const file of ['src/webview/runtime/regionPeak.ts']) {
+    for (const file of ['src/webview/runtime/common/regionPeak.ts']) {
         const source = checked.getSourceFile(path.join(repoRoot, file));
         assert.ok(source && isAnswerSource(source, checked.getTypeChecker()), `${file} is an answer source`);
     }
 });
 
 test('the timer rule knows a wake of its own by the call, whatever it is named: the `wakeAt` the name check let through (mutation)', () => {
-    const file = 'src/webview/runtime/__wakeAtMutant.ts';
+    const file = 'src/webview/runtime/common/__wakeAtMutant.ts';
     // A wake of a source's own, under names no retry pattern matches, and through aliases.
     const text = `
         import { createAnswerStore, answerKey } from './answerStore';
@@ -179,7 +179,7 @@ test('the timer rule knows a wake of its own by the call, whatever it is named: 
     // setTimeout in wakeAt (line 8), the alias taken (10), the destructured frame (11), the aliased calls (14).
     for (const line of [8, 10, 11, 14]) assert.ok(lines.includes(line), `line ${line} schedules: found ${lines.join(', ')}`);
     assert.ok(!lines.includes(5), 'a type of a timer schedules nothing');
-    const plainFile = 'src/webview/runtime/__plainTimer.ts';
+    const plainFile = 'src/webview/runtime/common/__plainTimer.ts';
     const plainProgram = answerProgram(repoRoot, [], { [plainFile]: 'export const f = (r: () => void) => setTimeout(r, 1);' });
     const plain = plainProgram.getSourceFile(path.join(repoRoot, plainFile));
     assert.ok(plain);
@@ -223,7 +223,7 @@ test('the boundary check finds a Map handed to a call, a parameter property\'s M
         export class Session { constructor(private records = new Map<string, number>()) {} }
     `, ts.ScriptTarget.Latest, true);
     assert.deepEqual(findHeldCollections('m.ts', held).map(item => item.name).sort(), ['records', 'results']);
-    const file = 'src/webview/runtime/__answerSetMutant.ts';
+    const file = 'src/webview/runtime/common/__answerSetMutant.ts';
     const text = `
         import type { HostInboundMessage } from './hostMessaging';
         export function createKeeper() {

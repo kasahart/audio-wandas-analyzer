@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { answerKey, createAnswerStore, createLatestAnswers, FAILED_RETRY_MS, UNANSWERED_RETRY_MS, type AnswerKeyParts } from '../webview/runtime/answerStore';
-import type { AnswerIdentity } from '../webview/runtime/answerTypes';
+import { answerKey, createAnswerStore, createLatestAnswers, FAILED_RETRY_MS, UNANSWERED_RETRY_MS, type AnswerKeyParts } from '../webview/runtime/common/answerStore';
+import type { AnswerIdentity } from '../webview/runtime/common/answerTypes';
 
 const parts: AnswerKeyParts = { ask: ['stage', 'welch'], file: 'a.wav', version: { fileVersion: '[100,1,2,3]', calibration: 'cal-1' }, recipe: 'recipe-1', region: '[0,48000]', condition: 'cond-1' };
 const identity: AnswerIdentity = {
@@ -112,7 +112,7 @@ test('the asks wanted now are kept however many they are; the limit is of the ot
     const key = (ask: string) => answerKey({ ask, version: { by: 'request' } });
     for (const ask of ['a', 'b', 'old', 'c', 'new']) store.ready(key(ask), 1);
     const kept = ['a', 'b', 'c', 'old', 'new'].filter(ask => store.state(key(ask)) === 'ready');
-    assert.deepEqual(kept, ['a', 'b', 'c', 'new'], 'Rule: an answer the picture on show needs is never let go for another (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/answerStore.ts evict');
+    assert.deepEqual(kept, ['a', 'b', 'c', 'new'], 'Rule: an answer the picture on show needs is never let go for another (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/common/answerStore.ts evict');
 });
 
 test('a kept handle is made once; forgetWhere lets go the values named', () => {

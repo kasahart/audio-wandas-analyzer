@@ -3,7 +3,7 @@
  * (trackStageMode.ts `snapshot`): no plot, readout or export shows it. It is taken of the Figure's own inspection
  * (the places its one picture's points were drawn at), so it holds nothing the picture does not.
  */
-import type { FigureInspection } from '../figure/index';
+import type { FigureInspection } from '../../figure/index';
 
 /**
  * How many points (or an image's cells) the Figure's first lane draws, and the median of its lines' points as placed

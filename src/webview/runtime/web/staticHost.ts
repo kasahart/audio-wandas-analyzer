@@ -16,10 +16,10 @@ import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../../share
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../../../shared/session/comparisonSessionController';
 import { isRecipeDocument, type RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { createStaticDownloads } from './staticDownloads';
-import type { HostInboundMessage } from '../hostMessaging';
+import type { HostInboundMessage } from '../common/hostMessaging';
 import type { ComparisonWindow } from './browserAdapter';
-import type { ComparisonTrackState, WebviewHostApi } from '../types';
-import { sanitizePersistedState } from '../stateStore';
+import type { ComparisonTrackState, WebviewHostApi } from '../common/types';
+import { sanitizePersistedState } from '../common/stateStore';
 import type { AnalysisResult, AnalysisResultWithError } from '../../../shared/analysis/analysisTypes';
 import type { ScanReference } from '../../../shared/analysis/entryScan';
 import { choose } from './staticDialogs';

@@ -1419,7 +1419,7 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     expect(one, PLAYS).toBeDefined();
     // The bar at the bottom says what is heard: the event's own stretch, and the region again once it stops.
     const heard = page.locator('#bottom-controls [data-bc="region"]');
-    await expect(heard, 'Rule: the bar says what ▶ plays (R1). Fix: src/webview/runtime/bottomControls.ts sync').toContainText(STR.chipEvent);
+    await expect(heard, 'Rule: the bar says what ▶ plays (R1). Fix: src/webview/runtime/common/bottomControls.ts sync').toContainText(STR.chipEvent);
     await expect(heard.locator('[data-bc-region-said]')).toHaveText(/^0:0\d\.\d\d – 0:0\d\.\d\d$/u);
     await plays.nth(events[1]).click();
     const [two] = await sounding();

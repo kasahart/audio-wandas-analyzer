@@ -9,7 +9,7 @@ import {
     wheelStepDirection,
     rangeAroundRegion,
     zoomRangeAroundPivot,
-} from '../webview/runtime/waveformInteraction';
+} from '../webview/runtime/common/waveformInteraction';
 
 function assertRange(actual: { start: number; end: number }, start: number, end: number) {
     assert.ok(Math.abs(actual.start - start) < 1e-12, `start ${actual.start} != ${start}`);

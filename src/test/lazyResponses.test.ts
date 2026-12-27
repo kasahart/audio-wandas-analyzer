@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from '../webview/runtime/lazyResponses';
-import type { LazyRequestState, TrackId } from '../webview/runtime/types';
+import type { LazyRequestState, TrackId } from '../webview/runtime/common/types';
 
 const trackId = 'track-a' as TrackId;
 const pending: LazyRequestState = { trackId, requestId: 'r1', analysisId: 'a1', settingsSignature: 's1' };

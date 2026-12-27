@@ -1,11 +1,11 @@
-import { fieldDecimals } from '../../shared/utils/numberText';
-import { atDecimals, fieldWindow } from '../figure/fieldWindow';
+import { fieldDecimals } from '../../../shared/utils/numberText';
+import { atDecimals, fieldWindow } from '../../figure/fieldWindow';
 
 // The specified range's ends are made by figure/fieldWindow.ts (one rule for the old plots and the Figure).
 export { atDecimals, fieldWindow };
-import { WAVEFORM_HALF_HEIGHT_RATIO } from '../waveform/waveformLayout';
-import type { ScanResult, StageView } from '../../shared/protocol/backendProtocol';
-import type { UiStrings } from '../../shared/i18n/strings';
+import { WAVEFORM_HALF_HEIGHT_RATIO } from '../../waveform/waveformLayout';
+import type { ScanResult, StageView } from '../../../shared/protocol/backendProtocol';
+import type { UiStrings } from '../../../shared/i18n/strings';
 
 /**
  * The figure model (docs/plot-layers.md, part 2): the words and counts a screen writes outside a figure. Which files a

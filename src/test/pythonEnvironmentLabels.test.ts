@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPythonButtonText, buildPythonTooltip, isPythonEnvError } from '../webview/runtime/pythonEnvironmentLabels';
+import { buildPythonButtonText, buildPythonTooltip, isPythonEnvError } from '../webview/runtime/common/pythonEnvironmentLabels';
 
 test('buildPythonButtonText: shows only the executable name for POSIX and Windows paths', () => {
     assert.equal(buildPythonButtonText('/opt/venv/bin/python3', false), 'Python: python3');

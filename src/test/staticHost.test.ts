@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createStaticHost, LONG_TASK_MS, AFTER_LONG_TASK_MS, type StaticHostDeps } from '../webview/runtime/web/staticHost';
 import { withoutResponseEnvelope } from '../shared/protocol/schemaValidation';
-import type { WebviewHostApi } from '../webview/runtime/types';
+import type { WebviewHostApi } from '../webview/runtime/common/types';
 import { getStrings, type UiStrings } from '../shared/i18n/strings';
 
 class MockElement {

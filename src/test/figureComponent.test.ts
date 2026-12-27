@@ -15,7 +15,7 @@ import type { FigureReadPayload, FigureView } from '../shared/protocol/generated
 import { axisScale } from '../webview/figure/axisScale';
 import { guideLabelBox, LATE_MS, markShown, POINT_MARK_GAP, pointMarksOf, specifiedEnds, tickNameAt, type Figure, type FigurePick } from '../webview/figure/figure';
 import { alongAxisTicks, dateAxisTicks, valueAxisTicks } from '../webview/figure/ticks';
-import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/plotInteraction';
+import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotWindow } from '../webview/runtime/common/plotInteraction';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 import { frequencyText } from '../shared/utils/numberText';
 import { pagePresses } from '../webview/figure/pressArbiter';
@@ -747,7 +747,7 @@ test('spec 4 is the browser build\'s: VS Code keeps reading during a long comput
 
 test('the range a typed field gives is one rule: the figure model\'s fieldWindow is figure/fieldWindow\'s', async () => {
     const fieldWindow = await import('../webview/figure/fieldWindow');
-    const figureModel = await import('../webview/runtime/figureModel');
+    const figureModel = await import('../webview/runtime/common/figureModel');
     assert.equal(figureModel.fieldWindow, fieldWindow.fieldWindow);
 });
 

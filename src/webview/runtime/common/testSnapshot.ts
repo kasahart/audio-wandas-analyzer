@@ -1,5 +1,5 @@
-import type { SpectrogramSettings } from '../../shared/analysis/analysisTypes';
-import { runtimeIntlLocale } from '../../shared/utils/format';
+import type { SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
+import { runtimeIntlLocale } from '../../../shared/utils/format';
 
 export interface LatestSpectrogramSnapshot {
     windowSize: number | null;

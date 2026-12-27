@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clampHeight, createHeightResize, type HeightKind } from '../webview/runtime/heightResize';
+import { clampHeight, createHeightResize, type HeightKind } from '../webview/runtime/common/heightResize';
 
 test('clampHeight keeps values inside the bounds', () => {
     assert.equal(clampHeight(10, 40, 400), 40);

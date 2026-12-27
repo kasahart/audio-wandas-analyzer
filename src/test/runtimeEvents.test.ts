@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RuntimeEventFeed, type ComparisonRuntimeEvent } from '../webview/runtime/runtimeEvents';
-import { ComparisonTestBridge } from '../webview/runtime/testBridge';
-import type { HostMessenger } from '../webview/runtime/hostMessaging';
-import type { RuntimeWindow, UiSmokeState } from '../webview/runtime/types';
+import { RuntimeEventFeed, type ComparisonRuntimeEvent } from '../webview/runtime/common/runtimeEvents';
+import { ComparisonTestBridge } from '../webview/runtime/common/testBridge';
+import type { HostMessenger } from '../webview/runtime/common/hostMessaging';
+import type { RuntimeWindow, UiSmokeState } from '../webview/runtime/common/types';
 
 const waveformZoom: ComparisonRuntimeEvent = {
     type: 'waveform-zoom',

@@ -1,12 +1,12 @@
 /**
  * The peak a new trigger's level starts from (display rules R1): one answer of the backend's, of every sample of the
  * compared channels (AnalysisService.region_peak; python-backend/test_full_read.py holds it to every sample). The
- * webview only asks for it and keeps it: see src/webview/runtime/regionPeak.ts (`peak`).
+ * webview only asks for it and keeps it: see src/webview/runtime/common/regionPeak.ts (`peak`).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FAILED_RETRY_MS } from '../webview/runtime/answerStore';
-import { createRegionPeaks, type PeakOf, type PeakTrack } from '../webview/runtime/regionPeak';
+import { FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
+import { createRegionPeaks, type PeakOf, type PeakTrack } from '../webview/runtime/common/regionPeak';
 
 type Asked = { type: string; requestId: string; sources?: Array<{ filePath: string; channels: number[]; startNorm: number; endNorm: number; sourceVersion?: string }> };
 

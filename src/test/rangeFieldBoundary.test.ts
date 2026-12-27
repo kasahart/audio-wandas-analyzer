@@ -26,7 +26,7 @@ const POPOVER = 'src/webview/shell/rangePopover.ts';
 const TEXT = 'src/shared/utils/numberText.ts';
 /** The module that may round a range's ends: figureModel makes the ranges at the field's numbers (fieldWindow and the rest). */
 // fieldWindow and atDecimals live in figure/fieldWindow.ts (figureModel.ts names them).
-const ROUNDING_MODULES: ReadonlySet<string> = new Set(['src/webview/runtime/figureModel.ts', 'src/webview/figure/fieldWindow.ts']);
+const ROUNDING_MODULES: ReadonlySet<string> = new Set(['src/webview/runtime/common/figureModel.ts', 'src/webview/figure/fieldWindow.ts']);
 /** Whether `symbol` is exactFieldText, the one way a range box writes an end: the shortest text that parses back to it. */
 const isExactFieldText = (symbol: ts.Symbol | undefined): boolean => symbol?.name === 'exactFieldText' && declaredIn(symbol, TEXT);
 const ROUNDING_METHODS = new Set(['toFixed', 'toPrecision', 'toExponential']);
@@ -214,7 +214,7 @@ function scan(scanned: ts.Program): { problems: Problem[]; fields: number } {
 
 const FIX = 'R9 (docs/display-rules.md): a range box writes the very ends the axis is painted with. Write each end with exactFieldText '
     + '(src/shared/utils/numberText.ts), never rounded; if the exact text is long because the range is an artefact (a zoom\'s float step, '
-    + 'a norm times a peak, an automatic range), make the range at the field\'s numbers where it is made, in src/webview/runtime/figureModel.ts '
+    + 'a norm times a peak, an automatic range), make the range at the field\'s numbers where it is made, in src/webview/runtime/common/figureModel.ts '
     + '(fieldWindow, windowEnds, laneAmplitudeRange, colourScale), and paint from it.';
 
 test('every range box writes the ends it is painted with by exactFieldText, and nothing on their way there rounds them outside figureModel (R9)', () => {
@@ -244,6 +244,6 @@ test('the range field scan finds a rounded end: in the field, in a helper, throu
         assert.ok(found.length > 0, `R9 scan: a rounded range field ${name} goes unnoticed`);
     }
     // The honest form passes: the ends written exactly, a range made by figureModel.
-    const honest = `import { fieldWindow } from './runtime/figureModel';\nexport function f(p: RangePopover, v: number): void { const ends = fieldWindow(v, v + 1); p.open(${request('exactFieldText(ends.min)', 'exactFieldText(ends.max)')}); }`;
+    const honest = `import { fieldWindow } from '../runtime/common/figureModel';\nexport function f(p: RangePopover, v: number): void { const ends = fieldWindow(v, v + 1); p.open(${request('exactFieldText(ends.min)', 'exactFieldText(ends.max)')}); }`;
     assert.deepEqual(scan(program(new Map([[file, head + honest]]))).problems.filter(problem => problem.at.startsWith(file)), []);
 });

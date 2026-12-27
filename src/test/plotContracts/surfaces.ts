@@ -6,12 +6,12 @@
  * way is found.
  */
 export const SURFACES: Readonly<Record<string, { charts: readonly string[] } | string>> = {
-    'src/webview/runtime/exportDownloads.ts:canvasPart': 'a copy of a part of a canvas a Figure has already drawn (its pixels): the pictures the recordings carry while they go from one arrangement to another (arrangeTravel.ts; PLOT_LAYERS, canvas.arrange-travel). No data of its own, nothing is read from it',
+    'src/webview/runtime/common/exportDownloads.ts:canvasPart': 'a copy of a part of a canvas a Figure has already drawn (its pixels): the pictures the recordings carry while they go from one arrangement to another (arrangeTravel.ts; PLOT_LAYERS, canvas.arrange-travel). No data of its own, nothing is read from it',
     'src/webview/runtime/arrange/arrangeTravel.ts:start': 'the layer the recordings are drawn on while they go from one arrangement to another (PLOT_LAYERS, canvas.arrange-travel): copies of pictures already drawn with the recordings\' names and values as the table writes them, there for the length of the motion; no axis, no reading and no figure of its own',
     'src/webview/runtime/arrange/arrangeTravel.ts:give': 'a copy of a small picture a Figure has already drawn out of sight (aheadPictures.ts), for the recording to go from one arrangement to another with (PLOT_LAYERS, canvas.arrange-travel). No data of its own, nothing is read from it',
     'src/webview/runtime/arrange/arrangeTravel.ts:drawable': 'whether the page can draw on a canvas at all: nothing is drawn',
     'src/webview/runtime/arrange/arrangeSwitch.ts:arrangeSwitchHtml': 'the pictures beside the arrangements\' names on the switch at the top: no data drawn',
-    'src/webview/runtime/canvasOverlays.ts:paintOverPlots': 'the cursor and loop lines on the layer laid over a Tracks row\'s Figure and over a spectrogram of 比較解析 (PLOT_LAYERS, .track-row-layer, .picture-frame-layer): no data of its own',
+    'src/webview/runtime/common/canvasOverlays.ts:paintOverPlots': 'the cursor and loop lines on the layer laid over a Tracks row\'s Figure and over a spectrogram of 比較解析 (PLOT_LAYERS, .track-row-layer, .picture-frame-layer): no data of its own',
     'src/webview/runtime/comparePanes.ts:legendHtml': 'a legend\'s line swatch beside a recording\'s name (its colour and whether it is the active one): no data drawn',
     'src/webview/runtime/pairSpectrum.ts:<module>': 'the reference button\'s icon: no data drawn',
     'src/webview/runtime/resultsPaneHtml.ts:resultsPaneHtml': { charts: ['time-ruler', 'pair-view'] },

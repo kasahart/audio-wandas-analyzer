@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { installLayoutResizeHandling } from '../webview/runtime/layoutResize';
+import { installLayoutResizeHandling } from '../webview/runtime/common/layoutResize';
 
 function setup() {
     const dom = new JSDOM('<!doctype html><body><div id="a"></div><div id="b"></div></body>');

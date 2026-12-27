@@ -6,7 +6,7 @@
 import type { UiStrings } from '../../shared/i18n/strings';
 import { ROLE_COLORS } from '../../shared/gui/roleColors';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hintAttr } from './hintFooter';
+import { hintAttr } from './common/hintFooter';
 
 export type RoleChipStrings = Pick<UiStrings, 'roleChipHint' | 'roleNone' | 'roleChoose' | 'entryBase' | 'dsSlotCompare'>;
 

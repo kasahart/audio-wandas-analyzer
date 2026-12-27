@@ -3,9 +3,9 @@
  * the backend's, of every sample ('request-region-peak', AnalysisService.region_peak; figure-design.md 第 1 節: a
  * first-layer answer). Asked once and kept; nothing is computed of it here.
  */
-import type { RegionPeakRequest } from '../../shared/utils/audioTarget';
+import type { RegionPeakRequest } from '../../../shared/utils/audioTarget';
 import { answerKey, createAnswerStore } from './answerStore';
-import { pageRequestId } from '../answers/requestIds';
+import { pageRequestId } from '../../answers/requestIds';
 
 /** A track as a read names it: its file, and the version and calibration it was analysed under. */
 export interface PeakTrack {
@@ -32,7 +32,7 @@ export interface PeakOf {
  * - 'failed': the read failed, or a recording has no data to read; it is asked again once the answer store's pause is over.
  * - 'tooMany': the peak would need the samples of more recordings than the limit (`limit`, for the message). Nothing
  *   is read: the project never starts a computation over that many files unasked (display rules R1; the limit is
- *   trackStageMode's LARGE_BASE, the same one that holds back a large base group).
+ *   unaskedLimit.ts LARGE_BASE, the same one that holds back a large base group).
  *
  * Only 'ready' carries a number: a caller cannot show an estimate while the others last.
  */

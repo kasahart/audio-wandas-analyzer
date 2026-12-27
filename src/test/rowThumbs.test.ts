@@ -6,7 +6,7 @@ import { datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, typ
 import { ENTRY_ROW_HEIGHT } from '../webview/runtime/common/listSizes';
 import { readStoredSession, SESSION_VERSION } from '../webview/runtime/entrySession';
 import { rowsInView, THUMB, THUMB_COLUMN_PX, thumbsToAsk } from '../webview/runtime/common/rowThumbs';
-import { LARGE_BASE } from '../webview/runtime/trackStageMode';
+import { LARGE_BASE } from '../webview/runtime/common/unaskedLimit';
 
 const STR = getStrings('en');
 const RULE = 'Rule: a row\'s small picture is asked for only while the row is in view, never more recordings at a time than the project reads unasked (docs/display-rules.md R1, LARGE_BASE).';

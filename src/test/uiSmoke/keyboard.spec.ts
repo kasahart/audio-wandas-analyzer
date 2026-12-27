@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { keyText } from '../../webview/runtime/helpOverlay';
-import { HELP_SECTIONS } from '../../webview/runtime/shortcuts';
+import { keyText } from '../../webview/runtime/common/helpOverlay';
+import { HELP_SECTIONS } from '../../webview/runtime/common/shortcuts';
 import { buildUiSmokeHtml } from './buildHtml';
 import { rowFigure } from './tracksFigures';
 

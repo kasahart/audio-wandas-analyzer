@@ -138,8 +138,8 @@ function collectDialogEscapeFindings(source, filePath) {
 // draws must be taken off the list.
 const CANVAS_DRAWING_FILES = [
     'src/shared/gui-core/index.ts',
-    'src/webview/runtime/canvasOverlays.ts',
-    'src/webview/runtime/exportDownloads.ts',
+    'src/webview/runtime/common/canvasOverlays.ts',
+    'src/webview/runtime/common/exportDownloads.ts',
     // The time ruler over the Tracks rows: the ticks and the name of the time axis the rows share. It draws no
     // measured value: only the window on screen (docs/figure-list.md).
     'src/webview/runtime/timeRuler.ts',

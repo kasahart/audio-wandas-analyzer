@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { datasetRows, fileOfKey, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
-import { channelOfRow, createEntryBase, regionCells, type EntryBase } from '../webview/runtime/entryBase';
-import { countedSet } from '../webview/runtime/figureModel';
+import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entryBase';
+import { regionCells } from '../webview/runtime/common/reportRow';
+import { countedSet } from '../webview/runtime/common/figureModel';
 
 const strings = getStrings('en');
 

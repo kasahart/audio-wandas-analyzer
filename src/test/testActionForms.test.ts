@@ -7,8 +7,8 @@ import {
     heightDragFromPayload,
     loopRegionFromPayload,
     testActionTrackId,
-} from '../webview/runtime/testActionForms';
-import type { TrackId } from '../webview/runtime/types';
+} from '../webview/runtime/common/testActionForms';
+import type { TrackId } from '../webview/runtime/common/types';
 
 function field(doc: Document, id: string): HTMLInputElement {
     return doc.getElementById(id) as HTMLInputElement;

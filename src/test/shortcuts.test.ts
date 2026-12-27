@@ -3,8 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { keyText } from '../webview/runtime/helpOverlay';
-import { arrowCursorStep, globalShortcutAction, isTextEntryTag, keydownContextFor, keydownIntent, SHORTCUT_ROWS, type KeydownContext } from '../webview/runtime/shortcuts';
+import { keyText } from '../webview/runtime/common/helpOverlay';
+import { arrowCursorStep, globalShortcutAction, isTextEntryTag, keydownContextFor, keydownIntent, SHORTCUT_ROWS, type KeydownContext } from '../webview/runtime/common/shortcuts';
 
 test('globalShortcutAction maps both key variants of each documented shortcut', () => {
     assert.equal(globalShortcutAction('+'), 'zoom-in');

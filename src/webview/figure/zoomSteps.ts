@@ -1,7 +1,7 @@
 /**
  * The zoom and pan steps every plot takes (R13): + / − and a Ctrl+wheel notch zoom the axis across by a fixed factor
  * about a point of it, Shift+wheel pans it a tenth of what is on screen, a sideways swipe by as far as the fingers went.
- * They work on fractions of the whole axis (0–1). Moved here from runtime/waveformInteraction.ts so the old plots and
+ * They work on fractions of the whole axis (0–1). Moved here from runtime/common/waveformInteraction.ts so the old plots and
  * the Figure take one rule (figure-design.md 第 2 節 D): the old module
  * re-exports them.
  */

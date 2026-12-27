@@ -23,10 +23,10 @@ export const SCHEDULING_OWNERS_CEILING = 2;
  */
 export const NOT_ANSWERS: Record<string, Listed> = {
     // ── Requests on their way (routing: which callback or screen an answer goes to, never the answer) ──
-    'src/webview/runtime/hostRequests.ts#known': inLayer('requests on their way by id (which slot an answer is for)'),
-    'src/webview/runtime/hostRequests.ts#current': inLayer('each slot\'s current request id'),
+    'src/webview/runtime/common/hostRequests.ts#known': inLayer('requests on their way by id (which slot an answer is for)'),
+    'src/webview/runtime/common/hostRequests.ts#current': inLayer('each slot\'s current request id'),
     'src/webview/runtime/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
-    'src/webview/runtime/regionPeak.ts#waiting': notAnswer('region peaks on their way by request id: the callback each answer goes to (the answers are kept in the store beside it)'),
+    'src/webview/runtime/common/regionPeak.ts#waiting': notAnswer('region peaks on their way by request id: the callback each answer goes to (the answers are kept in the store beside it)'),
     'src/webview/runtime/spectrumRequestScheduler.ts#desired': notAnswer('the latest cursor-spectrum request wanted per track, not yet sent'),
     'src/webview/runtime/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
     'src/webview/runtime/entryRedraw.ts#afterwards': notAnswer('callbacks to run after this frame\'s redraws'),
@@ -34,21 +34,21 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entryHeaders.ts#again': notAnswer('paths whose header is to be read again (the file changed on disk); the earlier header shows until the new one is in'),
 
     // ── Listeners ──
-    'src/webview/runtime/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
+    'src/webview/runtime/common/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
     'src/webview/runtime/playbackController.ts#listeners': notAnswer('playback change listeners'),
     'src/webview/runtime/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
     'src/webview/runtime/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
-    'src/webview/runtime/hostMessaging.ts#saving': notAnswer('exported files on their way to disk by request id: the promise each answer settles'),
+    'src/webview/runtime/common/hostMessaging.ts#saving': notAnswer('exported files on their way to disk by request id: the promise each answer settles'),
     'src/webview/runtime/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
-    'src/webview/runtime/runtimeEvents.ts#listeners': notAnswer('runtime event listeners'),
+    'src/webview/runtime/common/runtimeEvents.ts#listeners': notAnswer('runtime event listeners'),
     'src/webview/runtime/web/staticHost.ts#inboundListeners': notAnswer('host message listeners'),
     'src/webview/runtime/web/staticHost.ts#waiting': notAnswer('the Worker tasks waiting their turn (loads, scans, figure requests), not their answers'),
     'src/webview/panels/ComparisonPanel.ts#testMessageDisposables': notAnswer('test bridge listeners per panel, to dispose'),
 
     // ── What is on screen: canvases, drawings, marks, zoom and gestures ──
     'src/webview/runtime/entryRuntime.ts#written': notAnswer('the text last written into each element, to skip unchanged writes'),
-    'src/webview/runtime/bottomControls.ts#written': notAnswer('the region and band last written into the fields under Details, to set them unrounded'),
-    'src/webview/runtime/layoutSettings.ts#canvasSizes': notAnswer('each canvas\'s last size'),
+    'src/webview/runtime/common/bottomControls.ts#written': notAnswer('the region and band last written into the fields under Details, to set them unrounded'),
+    'src/webview/runtime/common/layoutSettings.ts#canvasSizes': notAnswer('each canvas\'s last size'),
     'src/webview/runtime/arrange/arrangeTravel.ts#kept': notAnswer('copies of the pictures drawn on the page, one per recording, moved between the arrangements\' places: a drawing, no value read from it; let go when the pictures are no longer the recordings\' (another folder, version, calibration or theme)'),
     'src/webview/runtime/arrange/arrangeTravel.ts#geometry': notAnswer('where each arrangement\'s rows, tiles and lanes stand on the page during a move'),
     'src/webview/runtime/arrange/arrangeTravel.ts#stops': notAnswer('each recording\'s place in each arrangement during a move'),
@@ -76,8 +76,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entryRuntime.ts#memo': notAnswer('the user\'s memo per row'),
     'src/webview/runtime/entryRuntime.ts#byKey': notAnswer('the table\'s rows by key, made again when the rows are'),
     'src/webview/runtime/entryRuntime.ts#filtered': notAnswer('rows the filter keeps, made again on each filter change'),
-    'src/webview/runtime/selectionSync.ts#hostSelection': notAnswer('the files the host has selected'),
-    'src/webview/runtime/selectionSync.ts#awaiting': notAnswer('the files of the last request to analyse that the host has not answered for yet (paths only; the answers are the tracks)'),
+    'src/webview/runtime/common/selectionSync.ts#hostSelection': notAnswer('the files the host has selected'),
+    'src/webview/runtime/common/selectionSync.ts#awaiting': notAnswer('the files of the last request to analyse that the host has not answered for yet (paths only; the answers are the tracks)'),
     'src/webview/runtime/stepHistory.ts#past': notAnswer('the step bar\'s undo history'),
     'src/webview/runtime/stepHistory.ts#future': notAnswer('the step bar\'s redo history (kept back for an edit taken back, retract)'),
     'src/webview/runtime/trackStore.ts#records': unmigrated('the tracks open: each track\'s answers are its answer slots (range, spectrogram, zoom window, cursor slices); its analysis is the one result the host sent (state.results), which mergeDetailSpectrograms completes with the spectrogram sent later for that analysis, file version and STFT (see NOT_ANSWER_WRITES)'),
@@ -105,7 +105,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tiles/tilePanel.ts#shown': notAnswer('the tiles on screen: each one\'s element and Figure (a drawing, taken off when it scrolls away)'),
     'src/webview/runtime/tiles/tilePanel.ts#thumbsLost': notAnswer('the keys of the table rows\' pictures the figure service let go once (asked again once), not answers'),
     'src/webview/runtime/entryRuntime.ts#thumbHosts': notAnswer('the elements the table\'s rows in view have for their small pictures, by row: elements, no answer'),
-    'src/webview/runtime/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
+    'src/webview/runtime/common/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
     'src/webview/runtime/common/rowThumbs.ts#shown': notAnswer('the table\'s rows in view: each one\'s element and Figure (a drawing of a picture the tile panel keeps, taken off when the row leaves the view)'),
     'src/webview/runtime/common/rowThumbs.ts#wanted': notAnswer('the rows in view a picture was asked for at the table\'s last rest: rows, no answer'),
     'src/webview/runtime/comparisonRuntime.ts#trackNameDrawnFor': notAnswer('per header name element, the other file names it was drawn against: a key, not an answer; it goes with the element'),
@@ -194,7 +194,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
 
 /** answerKey calls that name no file, each with where its versions are instead (answerStoreBoundary.test.ts). */
 export const FILELESS_KEYS: Record<string, Listed> = {
-    'src/webview/runtime/regionPeak.ts#key': inLayer('the request as sent: each track\'s file, its sourceVersion and its calibration signature (a region\'s peak over several recordings)'),
+    'src/webview/runtime/common/regionPeak.ts#key': inLayer('the request as sent: each track\'s file, its sourceVersion and its calibration signature (a region\'s peak over several recordings)'),
     'src/webview/runtime/pairSpectrumPanel.ts#pairKey': inLayer('the request as sent: each file\'s sourceVersion, plus each channel\'s calibration signature'),
 };
 

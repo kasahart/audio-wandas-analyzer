@@ -1,15 +1,15 @@
-import type { PanelMessage, SaveFileResultMessage } from '../../shared/protocol/panelMessages';
+import type { PanelMessage, SaveFileResultMessage } from '../../../shared/protocol/panelMessages';
 import type {
     AnalysisUpdateMessage,
-} from '../../shared/analysis/analysisTypes';
-import type { BandAudioPublication, PairSpectrumPublication, RegionPeakPublication } from '../../shared/session/comparisonSessionController';
-import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication, type SaveReportFolderMessage } from '../../shared/analysis/entryScan';
-import { parseBackendResult } from '../../shared/protocol/backendProtocol';
-import { isFigureCommand, type FigureResultMessage } from '../../shared/protocol/figureMessages';
-import type { RecordingResultMessage } from '../../shared/protocol/recordingMessages';
-import type { SummaryResultMessage } from '../../shared/protocol/summaryMessages';
-import type { TileBuildResultMessage, TileResultMessage } from '../../shared/protocol/tileMessages';
-import { isSampleOpeningMessage, type SampleOpeningMessage } from '../../shared/samples/sampleOpeningMessage';
+} from '../../../shared/analysis/analysisTypes';
+import type { BandAudioPublication, PairSpectrumPublication, RegionPeakPublication } from '../../../shared/session/comparisonSessionController';
+import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication, type SaveReportFolderMessage } from '../../../shared/analysis/entryScan';
+import { parseBackendResult } from '../../../shared/protocol/backendProtocol';
+import { isFigureCommand, type FigureResultMessage } from '../../../shared/protocol/figureMessages';
+import type { RecordingResultMessage } from '../../../shared/protocol/recordingMessages';
+import type { SummaryResultMessage } from '../../../shared/protocol/summaryMessages';
+import type { TileBuildResultMessage, TileResultMessage } from '../../../shared/protocol/tileMessages';
+import { isSampleOpeningMessage, type SampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 import { triggerAnchorDownload } from './exportDownloads';
 import type { RuntimeWindow, WebviewHostApi } from './types';
 
@@ -93,7 +93,7 @@ export type HostInboundMessage =
      * with `csv` as its attribute CSV when the folder brings one (the samples' scores).
      */
     | { type: 'directory-selection'; rootPath: string; rootLabel?: string; filePaths: string[]; entry?: boolean; csv?: { name: string; text: string } }
-    /** A sample set the user just opened: its tracks and what it shows as it opens (runtime/sampleOpening.ts). */
+    /** A sample set the user just opened: its tracks and what it shows as it opens (runtime/common/sampleOpening.ts). */
     | SampleOpeningMessage
     | EntryPublication
     | EntryProbePublication

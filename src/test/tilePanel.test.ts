@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSharedScale, SCALE_MOST } from '../webview/runtime/sharedScale';
+import { createSharedScale, SCALE_MOST } from '../webview/runtime/common/sharedScale';
 import { filledEnds, inOrder, longestOf, tileAcross, type TileRow } from '../webview/runtime/tiles/tilePanel';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/common/tileLayout';
 import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
@@ -113,7 +113,7 @@ test('a tile is an image lane of its kept picture, coloured over the one range o
 });
 
 test('the colour range of the pictures moves to a larger set a few times only, however many come one by one (R9)', () => {
-    const hint = 'Rule: docs/display-rules.md R9: a folder\'s pictures are not drawn again with every picture that comes. Fix: src/webview/runtime/sharedScale.ts settle()';
+    const hint = 'Rule: docs/display-rules.md R9: a folder\'s pictures are not drawn again with every picture that comes. Fix: src/webview/runtime/common/sharedScale.ts settle()';
     const scale = createSharedScale(), names = Array.from({ length: 300 }, (_, at) => `r${at}`), listed = new Set(names);
     const extent = (name: string, level = 'dBFS'): { key: string; calibrated: boolean; level: string } => ({ key: `e-${name}`, calibrated: false, level });
     let sets = 0, last = '';

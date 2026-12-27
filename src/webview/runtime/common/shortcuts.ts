@@ -1,4 +1,4 @@
-import type { UiStrings } from '../../shared/i18n/strings';
+import type { UiStrings } from '../../../shared/i18n/strings';
 
 export type GlobalShortcutAction = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'toggle-follow-cursor' | 'zoom-to-selection';
 export type EntryKeyAction = 'row-up' | 'row-down' | 'tile-left' | 'tile-right' | 'slot' | 'open' | 'play' | 'track' | 'memo' | 'exclude';
@@ -17,8 +17,8 @@ export interface KeyRow<A extends string = string> {
 }
 
 // + / − / R over a plot: shell/zoomKeys.ts's (one table for the old plots and the Figure), bound here as the actions.
-export { zoomKeyAction } from '../shell/zoomKeys';
-import { ZOOM_KEYS } from '../shell/zoomKeys';
+export { zoomKeyAction } from '../../shell/zoomKeys';
+import { ZOOM_KEYS } from '../../shell/zoomKeys';
 const ZOOM_BINDINGS = Object.fromEntries(Object.entries(ZOOM_KEYS).map(([key, action]) => [key, `zoom-${action}` as const])) as Readonly<Record<string, 'zoom-in' | 'zoom-out' | 'zoom-reset'>>;
 
 export const GENERAL_KEYS: readonly KeyRow[] = [

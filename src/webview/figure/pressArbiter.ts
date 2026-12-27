@@ -1,7 +1,7 @@
 /**
  * The one arbitration of presses on the page (R13; figure-design.md 第 6 節「押下の調停はページに 1 つ」): one
  * count of presses, whether a drag is under way, and the last click done with how to take it back. Every plot's
- * gestures share it, the old plots (runtime/plotInteraction.ts) and the Figure alike, so the second press of a double
+ * gestures share it, the old plots (runtime/common/plotInteraction.ts) and the Figure alike, so the second press of a double
  * click takes back the click before it wherever either landed, and a click that waits for its read is no longer
  * current once any later press comes.
  *

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachHoverHints, createHintFooter, createTaskStatus, hintAttr, setHint } from '../webview/runtime/hintFooter';
+import { attachHoverHints, createHintFooter, createTaskStatus, hintAttr, setHint } from '../webview/runtime/common/hintFooter';
 
 function setup(withFooter = true) {
     const dom = new JSDOM(`<!doctype html><body><button id="btn" data-hint="Export PNG"><span id="label">PNG</span></button><canvas class="track-canvas" tabindex="0"></canvas>${withFooter ? '<div id="hint-footer"></div>' : ''}</body>`);

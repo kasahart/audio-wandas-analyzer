@@ -1,6 +1,6 @@
 /**
  * + / − / R over a plot (R13): the keys that zoom the plot under the pointer in, out, or back to its whole axes. One
- * table for the old plots (runtime/shortcuts.ts binds its help rows from it) and the Figure.
+ * table for the old plots (runtime/common/shortcuts.ts binds its help rows from it) and the Figure.
  */
 export const ZOOM_KEYS: Readonly<Record<string, 'in' | 'out' | 'reset'>> = { '+': 'in', '=': 'in', '-': 'out', '_': 'out', r: 'reset', R: 'reset' };
 

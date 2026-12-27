@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { canvasTarget, requiredElementById } from '../webview/runtime/domAdapter';
+import { canvasTarget, requiredElementById } from '../webview/runtime/common/domAdapter';
 
 test('requiredElementById returns the element and names a missing id', () => {
     const doc = new JSDOM('<!doctype html><body><div id="app"></div></body>').window.document;

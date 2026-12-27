@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { isConfigureCalibrationMessage } from '../shared/utils/audioTarget';
 import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, clipBadgeHtml, peakText } from '../webview/runtime/calibrationDecorations';
-import type { ComparisonTrackState } from '../webview/runtime/types';
+import type { ComparisonTrackState } from '../webview/runtime/common/types';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
 import { getStrings } from '../shared/i18n/strings';
 import { calibrationPickerStrings, describeChannelCalibration } from '../shared/analysis/calibrationModel';

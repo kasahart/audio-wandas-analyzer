@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
-import { isHostInboundMessage } from '../webview/runtime/hostMessaging';
+import { isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
 import { ENTRY_SESSION_CSV_KEY, ENTRY_SESSION_KEY, folderKey, type EntryPublication } from '../shared/analysis/entryScan';
 
 test('entry messages are validated on both sides of the panel boundary, and neither side knows an entry scan', () => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { installTrackReorderDrag } from '../webview/runtime/trackReorderDrag';
-import type { TrackId } from '../webview/runtime/types';
+import type { TrackId } from '../webview/runtime/common/types';
 
 function setup() {
     const dom = new JSDOM('<div id="wrap">'

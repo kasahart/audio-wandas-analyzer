@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import type { HeightKind, HeightResize } from '../webview/runtime/heightResize';
-import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from '../webview/runtime/toolbarEvents';
+import type { HeightKind, HeightResize } from '../webview/runtime/common/heightResize';
+import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from '../webview/runtime/common/toolbarEvents';
 
 function el(dom: JSDOM, id: string): HTMLElement {
     return dom.window.document.getElementById(id) as unknown as HTMLElement;

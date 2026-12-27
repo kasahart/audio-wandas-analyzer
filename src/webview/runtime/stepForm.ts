@@ -6,7 +6,7 @@
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { recipeSteps, SLOT_REFERABLE, TIME_SLICE, withParam, type RecipeStep, type StepLimits, type StepParam } from '../../shared/recipe/recipeSteps';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './hintFooter';
+import { titledHintAttr as hintAttr } from './common/hintFooter';
 import { removable, stepLimits, type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
 import { channelText, fieldNumber, fromShown, invalidReason, paramWords } from './stepLabels';
 

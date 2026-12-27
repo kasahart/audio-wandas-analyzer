@@ -10,7 +10,7 @@ import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
 import { uiNumber } from '../../shared/utils/format';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hoverHintAttr, titledHintAttr as hintAttr } from './hintFooter';
+import { hoverHintAttr, titledHintAttr as hintAttr } from './common/hintFooter';
 import { withMinus } from '../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../shared/dataset/asdData';
 import { graphemes } from '../../shared/utils/graphemes';

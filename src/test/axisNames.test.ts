@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { getStrings, type UiStrings } from '../shared/i18n/strings';
 import { axisNameParts, DIMENSIONLESS, fitAxisTitle, fontPixels, scaledFont, shortQuantities } from '../webview/figure/axisTitle';
-import { csvColumnTitle } from '../webview/runtime/figureModel';
+import { csvColumnTitle } from '../webview/runtime/common/figureModel';
 
 const LOCALES = ['en', 'ja'] as const;
 
@@ -157,7 +157,7 @@ test('no absolute level falls back to a bare "dB" unit anywhere in src (a defaul
     for (const name of readdirSync(root)) if (name !== 'test' && statSync(path.join(root, name)).isDirectory()) walk(path.join(root, name));
     // Where a bare dB is a ratio, not an absolute level: the one line, said here with why (never a whole file).
     const RATIOS: Record<string, string> = {
-        "webview/runtime/figureModel.ts: const GAIN_DB = 'dB';": 'a plain gain: one unit over itself, a ratio (R7)',
+        "webview/runtime/common/figureModel.ts: const GAIN_DB = 'dB';": 'a plain gain: one unit over itself, a ratio (R7)',
         "webview/runtime/trend/trendPanel.ts: const DISTANCE_DB = 'dB';": 'a trend recording\'s distance from usual: the RMS of level differences (dB − dB), a ratio (#954)',
     };
     // A bare 'dB' anywhere (a default, an argument, a value), a reference defaulted to dBFS, or a level in "dB(A)".

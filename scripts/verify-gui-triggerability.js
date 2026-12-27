@@ -64,7 +64,7 @@ function collectWebviewActionIds(repoRoot) {
 }
 
 function collectShortcutLabels(repoRoot) {
-    const shortcutsModule = requireBuiltModule(repoRoot, path.join('dist', 'webview', 'runtime', 'shortcuts.js'));
+    const shortcutsModule = requireBuiltModule(repoRoot, path.join('dist', 'webview', 'runtime', 'common', 'shortcuts.js'));
     const shortcutRows = Array.isArray(shortcutsModule.SHORTCUT_ROWS) ? shortcutsModule.SHORTCUT_ROWS : [];
     return sortUnique(shortcutRows
         .map((row) => row?.shortcut)
@@ -170,8 +170,8 @@ const FIXES = {
     unexpectedCommands: `contributed by package.json but not in the inventory. Fix: add it to GUI_TRIGGERABILITY_SCOPED_COMMAND_IDS (user-facing) or GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS (debug only) in ${INVENTORY}.`,
     missingWebviewActions: `in the inventory but no data-action under src/webview/ has it. Fix: remove it from GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS and from the triggers of the feature that names it in ${INVENTORY}.`,
     unexpectedWebviewActions: `a data-action under src/webview/ that the inventory does not list. Fix: add it to GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS and to a feature in ${INVENTORY}.`,
-    missingShortcuts: `in the inventory but not a row of src/webview/runtime/shortcuts.ts. Fix: remove it from GUI_TRIGGERABILITY_SCOPED_SHORTCUTS and from the triggers of the feature that names it in ${INVENTORY}.`,
-    unexpectedShortcuts: `a shortcut row of src/webview/runtime/shortcuts.ts that the inventory does not list. Fix: add it to GUI_TRIGGERABILITY_SCOPED_SHORTCUTS and to a feature in ${INVENTORY}.`,
+    missingShortcuts: `in the inventory but not a row of src/webview/runtime/common/shortcuts.ts. Fix: remove it from GUI_TRIGGERABILITY_SCOPED_SHORTCUTS and from the triggers of the feature that names it in ${INVENTORY}.`,
+    unexpectedShortcuts: `a shortcut row of src/webview/runtime/common/shortcuts.ts that the inventory does not list. Fix: add it to GUI_TRIGGERABILITY_SCOPED_SHORTCUTS and to a feature in ${INVENTORY}.`,
     orphanScopedCommands: `a user-facing command no feature names. Fix: add it to the triggers of a feature in GUI_TRIGGERABILITY_FEATURES (${INVENTORY}).`,
     orphanWebviewActions: `a data-action no feature names. Fix: add it to the triggers of a feature in GUI_TRIGGERABILITY_FEATURES (${INVENTORY}).`,
     orphanScopedShortcuts: `a shortcut no feature names. Fix: add it to the triggers of a feature in GUI_TRIGGERABILITY_FEATURES (${INVENTORY}).`,

@@ -6,12 +6,12 @@ import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
 
 /**
- * The bar of controls at hand over the footer (runtime/bottomControls.ts): play and stop, how it plays, "touch
+ * The bar of controls at hand over the footer (runtime/common/bottomControls.ts): play and stop, how it plays, "touch
  * plays", the roles 0–3 and Details, the same in every arrangement. It shows what the screens hold and hands its
  * presses to them (comparisonRuntime.ts bottomState, bottomAct).
  */
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
-const FIX = 'Fix: src/webview/runtime/bottomControls.ts and its wiring in comparisonRuntime.ts (bottomState, bottomAct, playAtHand, roleAtHand)';
+const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts and its wiring in comparisonRuntime.ts (bottomState, bottomAct, playAtHand, roleAtHand)';
 const STR = getStrings('en');
 
 let scanned: ScannedFile[] | undefined;

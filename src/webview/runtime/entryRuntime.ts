@@ -7,12 +7,12 @@
  * button or a field are that element's own.
  */
 import type { EntryCalibrateAllMessage } from '../../shared/protocol/panelMessages';
-import { createLatestAnswers } from './answerStore';
+import { createLatestAnswers } from './common/answerStore';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
 import { uiNumber } from '../../shared/utils/format';
 import type { EntryOpenMessage, EntryProbeCancelMessage, EntryProbeMessage, EntryProbePublication, EntryPublication, EntrySaveSessionMessage } from '../../shared/analysis/entryScan';
-import { csvColumnTitle, type ExclusionReason, type FigureSet } from './figureModel';
+import { csvColumnTitle, type ExclusionReason, type FigureSet } from './common/figureModel';
 import { batchBundle, batchCount } from '../../shared/batch/batchBundle';
 import { compareGroupNames, groupLabels } from '../../shared/dataset/distribution';
 import type { FigureAnswers } from '../answers/figureRequests';
@@ -21,10 +21,10 @@ import { createFilterPopover } from './entryFilterPopover';
 import { createEntryConditions, folderStopOf, type FolderStop } from './entryConditions';
 import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from './common/rowThumbs';
 import { channelOfRow, createEntryBase } from './entryBase';
-import { HostRequests } from './hostRequests';
-import { LARGE_BASE } from './trackStageMode';
+import { HostRequests } from './common/hostRequests';
+import { LARGE_BASE } from './common/unaskedLimit';
 import { runnableRecipe, stepLimits } from './stepBar';
-import type { ReportRow } from './compareReport';
+import type { ReportRow } from './common/reportRow';
 import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../shared/analysis/entryMetadata';
@@ -34,9 +34,9 @@ import { keyRouterFor } from '../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
-import { comparedKeys, settledKey, emptySlots, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot, type Slots } from './entrySlots';
-import { setHint } from './hintFooter';
-import { ENTRY_KEYS, keyAction } from './shortcuts';
+import { comparedKeys, settledKey, emptySlots, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot, type Slots } from './common/entrySlots';
+import { setHint } from './common/hintFooter';
+import { ENTRY_KEYS, keyAction } from './common/shortcuts';
 import {
     annotatedCsv, datasetRows, filteredRows, fileOfKey, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
     type ColumnId, type CsvMatch, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,

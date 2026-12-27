@@ -8,7 +8,7 @@ import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, wrongRate, t
 import { OPERATION_GROUPS, operationGroup, operationHint, type OperationGroup } from '../../shared/recipe/operationGuide';
 import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './hintFooter';
+import { titledHintAttr as hintAttr } from './common/hintFooter';
 import { earlierPlaces, frameAfter, stepLimits, type StepBarState, type StepBarStrings } from './stepBarModel';
 import { hzLabel, stepLabel, stepShortName } from './stepLabels';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SelectionSync } from '../webview/runtime/selectionSync';
+import { SelectionSync } from '../webview/runtime/common/selectionSync';
 
 function setup(overrides: Partial<ConstructorParameters<typeof SelectionSync>[0]> = {}) {
     return new SelectionSync({ rootLabel: '/data', listedFilePaths: ['a.wav', 'b.wav', 'c.wav'], selectedFilePaths: [], listsFiles: true, ...overrides });

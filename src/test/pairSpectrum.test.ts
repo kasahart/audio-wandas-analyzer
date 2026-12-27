@@ -6,12 +6,12 @@ import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import type { PairAnswersResult } from '../shared/protocol/backendProtocol';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
 import { isRequestPairSpectrumMessage, type PairSpectrumRequest } from '../shared/utils/audioTarget';
-import { isHostInboundMessage } from '../webview/runtime/hostMessaging';
+import { isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
 import { pairHeader, pairLegendHtml, referenceButtonHtml, syncReferenceButtons, type PairAnswer, type PairAnswersMessage, type PairCurve } from '../webview/runtime/pairSpectrum';
 import { PAIR_REQUEST_DELAY_MS, PairSpectrumPanel, type PairChannelSource, type PairPanelHost } from '../webview/runtime/pairSpectrumPanel';
 import type { AcrossRange, SettingsRange, TracksFigureDeps, TracksFigureScreen } from '../webview/screens/tracksFigure';
 import type { FigureInspection, FigureSpec } from '../webview/figure/index';
-import type { TrackId } from '../webview/runtime/types';
+import type { TrackId } from '../webview/runtime/common/types';
 
 const en = getStrings('en');
 const ja = getStrings('ja');

@@ -6,7 +6,7 @@ import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { recipeSteps, TIME_SLICE, type RecipeStep } from '../../shared/recipe/recipeSteps';
 import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './hintFooter';
+import { titledHintAttr as hintAttr } from './common/hintFooter';
 import { currentStepId, INPUT_STAGE, lastRunningStep, orderedSteps, removable, shownStep, stepFlow, stepLimits, type StepBarState, type StepBarStrings } from './stepBarModel';
 import { invalidReason, stepLabel } from './stepLabels';
 import type { StepMenuState } from './stepMenu';

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LIST_BESIDE_FROM, LayoutSettings, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, WAVE_SHARE_DEFAULT, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from '../webview/runtime/layoutSettings';
+import { LIST_BESIDE_FROM, LayoutSettings, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, WAVE_SHARE_DEFAULT, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from '../webview/runtime/common/layoutSettings';
 import { changesViewSettings, savedViewSettings } from '../shared/analysis/savedViewSettings';
-import type { PersistedWebviewState } from '../webview/runtime/types';
+import type { PersistedWebviewState } from '../webview/runtime/common/types';
 
 function setup(persisted: Partial<PersistedWebviewState> = {}) {
     const changes: LayoutChange[] = [];
@@ -91,7 +91,7 @@ test('a canvas is sized again only when its size changed or a lane height or sha
 
 test('a press on a picture plays it until that is switched off: on by default, and what was set is kept and comes back', () => {
     const fresh = setup();
-    assert.equal(fresh.layout.touchPlays, true, 'Rule: "touch plays" is on by default (docs/display-rules.md R1). Fix: LayoutSettings in src/webview/runtime/layoutSettings.ts.');
+    assert.equal(fresh.layout.touchPlays, true, 'Rule: "touch plays" is on by default (docs/display-rules.md R1). Fix: LayoutSettings in src/webview/runtime/common/layoutSettings.ts.');
     fresh.layout.setTouchPlays(false);
     assert.equal(fresh.layout.touchPlays, false);
     assert.deepEqual(fresh.saved, [{ touchPlays: false }], 'one press off is kept');
@@ -104,7 +104,7 @@ test('a press on a picture plays it until that is switched off: on by default, a
 
 test('the two spectrograms are laid over one another in Compare until that is switched off: on by default, and what was set is kept and comes back', () => {
     const fresh = setup();
-    assert.equal(fresh.layout.stackSpectrograms, true, 'Rule: Compare lays the two spectrograms over one another where it can (docs/display-rules.md R6). Fix: LayoutSettings in src/webview/runtime/layoutSettings.ts.');
+    assert.equal(fresh.layout.stackSpectrograms, true, 'Rule: Compare lays the two spectrograms over one another where it can (docs/display-rules.md R6). Fix: LayoutSettings in src/webview/runtime/common/layoutSettings.ts.');
     fresh.layout.setStackSpectrograms(false);
     assert.deepEqual([fresh.layout.stackSpectrograms, fresh.saved, fresh.changes], [false, [{ stackSpectrograms: false }], ['stack-spectrograms']]);
     fresh.layout.setStackSpectrograms(false);
@@ -121,7 +121,7 @@ test('the list stands beside the figures from 1200 px; narrower it is out of sig
     layout.setPageWidth(LIST_BESIDE_FROM);
     assert.deepEqual([layout.listBeside, layout.sidebarCollapsed], [true, false]);
     layout.setPageWidth(LIST_BESIDE_FROM - 1);
-    assert.deepEqual([layout.listBeside, layout.sidebarCollapsed], [false, true], 'Rule: under 1200 px the list opens over the figures (docs/design-spec.md, D02). Fix: LayoutSettings in src/webview/runtime/layoutSettings.ts.');
+    assert.deepEqual([layout.listBeside, layout.sidebarCollapsed], [false, true], 'Rule: under 1200 px the list opens over the figures (docs/design-spec.md, D02). Fix: LayoutSettings in src/webview/runtime/common/layoutSettings.ts.');
     layout.setSidebarCollapsed(false);
     assert.equal(layout.sidebarCollapsed, false);
     assert.deepEqual(saved, [], 'opened over the figures is for now only');

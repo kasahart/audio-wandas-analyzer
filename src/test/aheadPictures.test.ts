@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { AHEAD_REST_MS, createAheadPictures } from '../webview/runtime/aheadPictures';
-import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from '../webview/runtime/trackStageMode';
+import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from '../webview/runtime/common/unaskedLimit';
 import type { ThumbRow } from '../webview/runtime/common/rowThumbs';
 
 const RULE = 'Rule: what is read unasked is read only while nothing the user asked for runs, one recording at a time, and stops at once for the user (docs/display-rules.md R1).';
@@ -103,7 +103,7 @@ test('a scan whose place a newer one took is not waited for, nor one the host ne
 
 test('what may be read unasked is the first of the recordings, up to the project\'s limits of number and of length', () => {
     const rows = Array.from({ length: 80 }, (_, index) => ({ index, seconds: 1 }));
-    assert.deepEqual(withinUnasked(rows).map(row => row.index), Array.from({ length: LARGE_BASE }, (_, index) => index), `${RULE} Fix: src/webview/runtime/trackStageMode.ts withinUnasked`);
+    assert.deepEqual(withinUnasked(rows).map(row => row.index), Array.from({ length: LARGE_BASE }, (_, index) => index), `${RULE} Fix: src/webview/runtime/common/unaskedLimit.ts withinUnasked`);
     assert.equal(withinUnasked(rows.map(row => ({ ...row, seconds: LARGE_BASE_S / 3 }))).length, 3, 'no more audio than the limit');
     assert.equal(withinUnasked([{}, {}]).length, 2, 'of an unknown length: counted by number');
 });

@@ -10,13 +10,13 @@ import type {
     ComparisonResultsState,
     ComparisonState,
     DirectorySelectionState,
-} from '../runtime/types';
+} from '../runtime/common/types';
 import type { ViewSettings } from '../../shared/analysis/savedViewSettings';
 import { hasPlayableAudio } from '../../shared/utils/audioTarget';
 import { renderComparisonDocument } from './comparisonDocument';
 export { renderComparisonStyles } from './comparisonDocument';
 
-export type { ComparisonState } from '../runtime/types';
+export type { ComparisonState } from '../runtime/common/types';
 
 interface ComparisonPanelTestSnapshot {
     title: string;

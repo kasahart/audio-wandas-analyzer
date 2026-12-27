@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trackTimelinePlacement } from '../webview/runtime/waveformCoverage';
+import { trackTimelinePlacement } from '../webview/runtime/common/waveformCoverage';
 
 test('trackTimelinePlacement: 全体タイムライン上の開始位置と長さの比を返す', () => {
     const span = { startSec: -2, endSec: 8, spanSec: 10 };

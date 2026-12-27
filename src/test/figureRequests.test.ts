@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFigureAnswers, type FigureHostChannel } from '../webview/answers/figureRequests';
 import { answersLetGo, figureKey, keysChange, keyState, type AnswerFreshness } from '../webview/answers/figureKeys';
-import type { Answer } from '../webview/runtime/answerTypes';
+import type { Answer } from '../webview/runtime/common/answerTypes';
 import type { FigureCancelMessage, FigureRequestMessage } from '../shared/protocol/figureMessages';
 import type { FigureSpec } from '../shared/protocol/generated/backendProtocolSchema';
 

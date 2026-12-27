@@ -75,7 +75,7 @@ test('with the folder\'s list docked beside them, a recording that is no track g
 test('of a track\'s row the figure taken is the channel\'s the recording is listed as; a channel with no figure has none', () => {
     const { document } = new JSDOM('<div id="row"><div class="track-row-figure"><canvas data-figure="1"></canvas></div><div class="track-row-figure"><canvas data-figure="2"></canvas></div></div>').window;
     const found = [0, 1, 2].map(channel => trackCanvas(document.getElementById('row')!, channel)?.dataset.figure ?? null);
-    assert.deepEqual(found, ['1', '2', null], 'Rule: a sheet is a copy of its own channel\'s picture (docs/display-rules.md R10). Fix: src/webview/runtime/arrangeGeometry.ts trackCanvas');
+    assert.deepEqual(found, ['1', '2', null], 'Rule: a sheet is a copy of its own channel\'s picture (docs/display-rules.md R10). Fix: src/webview/runtime/arrange/arrangeGeometry.ts trackCanvas');
 });
 
 test('on the time axis a recording is a column at the time in its name, one step wide; a name without a time has none', () => {

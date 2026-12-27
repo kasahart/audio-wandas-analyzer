@@ -286,7 +286,7 @@ test('while pictures come one by one, and as the tiles are scrolled, all tiles a
     await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
     const stopFigures = await bridgeComparison(page, backend!, {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession });
-    const hint = 'Rule: docs/display-rules.md R9: one colour range for the folder\'s pictures, taken anew when the screen\'s are all in, not with each. Fix: src/webview/runtime/sharedScale.ts';
+    const hint = 'Rule: docs/display-rules.md R9: one colour range for the folder\'s pictures, taken anew when the screen\'s are all in, not with each. Fix: src/webview/runtime/common/sharedScale.ts';
     // The colour ranges on screen, in one reading: null while a tile there is not drawn yet. `end`: of the list's end, else of its start.
     const colours = async (end: boolean): Promise<string[] | null> => {
         const seen = await tilesSeen(page), there = seen.some(tile => tile.key.includes(end ? 'fan_060' : 'fan_001'));

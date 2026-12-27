@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildTrackSnapshot, type SnapshotTrack, type TrackSnapshotSource } from '../webview/runtime/comparisonSnapshot';
-import type { ComparisonTrackState, TrackId } from '../webview/runtime/types';
+import { buildTrackSnapshot, type SnapshotTrack, type TrackSnapshotSource } from '../webview/runtime/common/comparisonSnapshot';
+import type { ComparisonTrackState, TrackId } from '../webview/runtime/common/types';
 
 function result(filePath: string, durationSeconds = 2): ComparisonTrackState {
     return {

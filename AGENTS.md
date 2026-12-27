@@ -197,7 +197,7 @@ Every browser layer runs in a pinned locale, never the machine's: headless Chrom
 - `scripts/verify-gui-triggerability.js` compares the declared GUI inventory against:
   - contributed VS Code commands in `package.json`
   - `data-action` buttons in any `src/webview/**/*.ts` (a literal attribute or a `setAttribute('data-action', …)` call)
-  - shortcut rows exported from `src/webview/runtime/shortcuts.ts`
+  - shortcut rows exported from `src/webview/runtime/common/shortcuts.ts`
 - The source of truth for the inventory lives in `src/shared/gui/guiTriggerabilityInventory.ts`
 - Scope is **user-facing GUI features only**
 - Explicitly excluded from this audit:
