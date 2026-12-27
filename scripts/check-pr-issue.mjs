@@ -7,9 +7,12 @@ import { pathToFileURL } from 'node:url';
 /** Bots whose pull request says itself what it changes and why. */
 const EXEMPT_AUTHORS = ['dependabot[bot]'];
 
+/** GitHub's longer ways to write "#12" for an issue of this repository. */
+const LONG_REFERENCE = /(?:https:\/\/github\.com\/)?kasahart\/audio-wandas-analyzer(?:\/issues\/|#)(?=\d)/gi;
+
 /** The numbers a description names as its issues: "Closes #12" (any of GitHub's closing words) or "Part of #12". */
 export function namedIssues(description) {
-    const written = (description ?? '').replace(/<!--[\s\S]*?-->/g, '');
+    const written = (description ?? '').replace(/<!--[\s\S]*?-->/g, '').replace(LONG_REFERENCE, '#');
     const named = written.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part(?:\s+\w+)?\s+of):?\s+#(\d+)\b/gi);
     return [...new Set([...named].map(match => Number(match[1])))];
 }

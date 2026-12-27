@@ -22,15 +22,16 @@ function problems(pulls: { login: string; body: string | null }[]): (string | nu
 const by = (body: string | null) => ({ login: 'someone', body });
 
 test('a pull request that closes an issue, or is a part of one, passes', () => {
-    const bodies = ['Closes #12', 'fixes: #12', 'Resolved #12.', 'Part of #12', 'Part 6b of #12.', 'Closes #13, closes #14'];
+    const bodies = ['Closes #12', 'fixes: #12', 'Resolved #12.', 'Part of #12', 'Part 6b of #12.', 'Closes #13, closes #14',
+        'Closes kasahart/audio-wandas-analyzer#12', 'Fixes https://github.com/kasahart/audio-wandas-analyzer/issues/12'];
     assert.deepEqual(problems(bodies.map(by)), bodies.map(() => null), FIX);
 });
 
-test('a pull request that names no issue fails: none, a bare number, the template\'s comment, a pull request, or an empty description', () => {
+test('a pull request that names no issue fails: none, a bare number, the template\'s comment, a pull request, an empty description, or an issue of another repository', () => {
     const none = 'its description names no issue';
     assert.deepEqual(
-        problems(['A change.', 'Like #12', '<!-- Closes #12 -->', 'Closes #', 'Closes #13', null].map(by)),
-        [none, none, none, none, '#13 is no issue of this repository', none], FIX,
+        problems(['A change.', 'Like #12', '<!-- Closes #12 -->', 'Closes #', 'Closes #13', null, 'Closes kasahart/wandas#12'].map(by)),
+        [none, none, none, none, '#13 is no issue of this repository', none, none], FIX,
     );
 });
 
