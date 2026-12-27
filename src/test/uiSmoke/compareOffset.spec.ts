@@ -199,7 +199,7 @@ test('fifty recordings, each at a time offset of its own, are all drawn, and eac
     await act(page, many.map((_, trackIndex) => ({ action: 'set-track-offset', trackIndex, payload: { offsetSeconds: (trackIndex + 1) / 1000 } })));
     await showView(page, 'compare');
     await page.locator('[data-step-input] .step-body').first().click();
-    const rule = 'Rule: every answer the picture on show needs is kept, however many time offsets there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/stageSource.ts drawing';
+    const rule = 'Rule: every answer the picture on show needs is kept, however many time offsets there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/compare/stageSource.ts drawing';
     await expect(page.locator('.track-stage'), rule).toHaveAttribute('data-pending', '', { timeout: 60_000 });
     await drawn(page);
     expect((await seen(page)).lanes[0].lines.length, rule).toBeGreaterThanOrEqual(count);

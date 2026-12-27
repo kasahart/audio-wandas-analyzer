@@ -49,7 +49,7 @@ test('a comparison of more recordings than specs are kept, each at a time offset
         stages.handle({ type: 'compare-scan-done', requestId } as { type: string });
     };
     while (draw() && posted.length <= 2 * count) { const { requestId = '', filePaths = [] } = posted[posted.length - 1]; answer(requestId, filePaths[0]); }
-    assert.equal(posted.length, count, 'Rule: every answer the picture on show needs is kept, however many there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/stageSource.ts drawing');
+    assert.equal(posted.length, count, 'Rule: every answer the picture on show needs is kept, however many there are (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/compare/stageSource.ts drawing');
     // Off the screen they are kept as any other: the latest CACHED_SPECS of them.
     stages.drawing();
     stages.ensure(other, ['/r0.wav']);
