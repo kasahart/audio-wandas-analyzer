@@ -247,7 +247,7 @@ test('every plot that acts on a press that stayed put (plotInteraction\'s tap) a
     // so a double click slower than any wait can never leave a single click's selection.
     // The arbitration moved to figure/pressArbiter.ts: plotInteraction.ts and the Figure both use it.
     const shared = read('figure/pressArbiter.ts');
-    assert.match(read('runtime/common/plotInteraction.ts'), /from '\.\.\/figure\/pressArbiter'/u, 'plotInteraction.ts arbitrates its presses through the page\'s one arbitration');
+    assert.match(read('runtime/common/plotInteraction.ts'), /from '\.\.\/\.\.\/figure\/pressArbiter'/u, 'plotInteraction.ts arbitrates its presses through the page\'s one arbitration');
     const fix = 'Fix: a click acts at once in pressArbiter.ts clickReleased(), and the second press of a double click takes it back; never a wait (R13).';
     assert.match(shared, /if \(!first \|\| first\.at !== presses\.count\) return;\s*presses\.click = null;\s*first\.takeBack\(\);/u, `the second press of a double click takes back its first. ${fix}`);
     assert.match(shared, /const takeBack = typeof action === 'function' \? action\(\) : undefined;/u, `a tap acts at once. ${fix}`);

@@ -18,7 +18,7 @@ const RUNTIME = path.join(SRC, 'webview', 'runtime');
 /** The entry screen's files: every entry*.ts of the runtime, and what writes its report. */
 const ENTRY = [
     ...fs.readdirSync(RUNTIME).filter(name => /^entry[A-Z].*\.ts$/.test(name)).map(name => `webview/runtime/${name}`),
-    'webview/runtime/compareReport.ts', 'webview/runtime/compareBasics.ts', 'webview/runtime/keptRows.ts', 'webview/screens/distributionFigure.ts',
+    'webview/runtime/common/entrySlots.ts', 'webview/runtime/compareReport.ts', 'webview/runtime/compareBasics.ts', 'webview/runtime/keptRows.ts', 'webview/screens/distributionFigure.ts',
     'shared/dataset/datasetTable.ts', 'shared/dataset/distribution.ts',
 ];
 /** Every message a webview may send the host: the cases parsePanelMessage knows. */

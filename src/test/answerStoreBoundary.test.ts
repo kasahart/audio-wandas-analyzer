@@ -98,7 +98,7 @@ test('outside the answer store, no host answer is written into a field of an obj
 });
 
 test('the write check knows an answer by its type, whatever it is called: a field, an element\'s field, an object kept as a cache, a lasting let (mutation)', () => {
-    const file = 'src/webview/runtime/__answerWriteMutant.ts';
+    const file = 'src/webview/runtime/common/__answerWriteMutant.ts';
     const text = `
         import type { HostInboundMessage } from './hostMessaging';
                 type Kept = Extract<HostInboundMessage, { type: 'track-answers-result' }>['channels'][number];
@@ -151,7 +151,7 @@ test('no answer source schedules with a timer of its own: when a failed answer i
 });
 
 test('the timer rule knows a wake of its own by the call, whatever it is named: the `wakeAt` the name check let through (mutation)', () => {
-    const file = 'src/webview/runtime/__wakeAtMutant.ts';
+    const file = 'src/webview/runtime/common/__wakeAtMutant.ts';
     // A wake of a source's own, under names no retry pattern matches, and through aliases.
     const text = `
         import { createAnswerStore, answerKey } from './answerStore';
@@ -179,7 +179,7 @@ test('the timer rule knows a wake of its own by the call, whatever it is named: 
     // setTimeout in wakeAt (line 8), the alias taken (10), the destructured frame (11), the aliased calls (14).
     for (const line of [8, 10, 11, 14]) assert.ok(lines.includes(line), `line ${line} schedules: found ${lines.join(', ')}`);
     assert.ok(!lines.includes(5), 'a type of a timer schedules nothing');
-    const plainFile = 'src/webview/runtime/__plainTimer.ts';
+    const plainFile = 'src/webview/runtime/common/__plainTimer.ts';
     const plainProgram = answerProgram(repoRoot, [], { [plainFile]: 'export const f = (r: () => void) => setTimeout(r, 1);' });
     const plain = plainProgram.getSourceFile(path.join(repoRoot, plainFile));
     assert.ok(plain);
@@ -223,7 +223,7 @@ test('the boundary check finds a Map handed to a call, a parameter property\'s M
         export class Session { constructor(private records = new Map<string, number>()) {} }
     `, ts.ScriptTarget.Latest, true);
     assert.deepEqual(findHeldCollections('m.ts', held).map(item => item.name).sort(), ['records', 'results']);
-    const file = 'src/webview/runtime/__answerSetMutant.ts';
+    const file = 'src/webview/runtime/common/__answerSetMutant.ts';
     const text = `
         import type { HostInboundMessage } from './hostMessaging';
         export function createKeeper() {

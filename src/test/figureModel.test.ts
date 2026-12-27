@@ -211,7 +211,7 @@ const INJECTED_FILE = 'webview/runtime/injectedFigure.ts';
 /** Uses of the guarded functions under other names: what a search for their spelling would miss. */
 const INJECTED_USES = [
     "import { niceRange as nice, heatmapDbRange } from '../../shared/utils/ticks';",
-    "import { levelIdentityOf as keyOf } from './figureModel';",
+    "import { levelIdentityOf as keyOf } from './common/figureModel';",
     'export const renamed = (low: number, high: number) => nice(low, high);',
     'export const handedOn = [heatmapDbRange].map(rule => rule(0, 1));',
     'export const identity = (input: Parameters<typeof keyOf>[0]) => keyOf(input);',
@@ -302,7 +302,7 @@ test('every place that groups lines onto a level axis, range or colour scale goe
     const keyedByLabel = new RegExp(`\\.(?:get|set|has)\\(\\s*[^,()\\n]*\\b${LABEL}\\b|new (?:Set|Map)\\([^\\n]*\\b${LABEL}\\b|statuses\\.(?:get|set)\\(`, 'u');
     const buildsSecondary = /secondary:\s*\{\s*layers:/u;
     const rangesPerGroup = /new Map<string,\s*PaneRange>/u;
-    const grouped = /from '\.\/figureModel'/u;
+    const grouped = /from '[^']*\/figureModel'/u;
     const problems: string[] = [];
     let builders = 0;
     for (const { rel, source } of sources()) {
@@ -321,7 +321,7 @@ test('every place that groups lines onto a level axis, range or colour scale goe
 // ── The figure model is below the screens ────────────────────────────────────────────────────────────────────────
 
 /** The folders of src/webview the figure model may import: none of them imports a screen (runtime/) back. */
-const FIGURE_MODEL_IMPORTS = /^\.\.\/(?:shell|figure|waveform)\/|^\.\.\/\.\.\/shared\//u;
+const FIGURE_MODEL_IMPORTS = /^\.\.\/\.\.\/(?:shell|figure|waveform)\/|^\.\.\/\.\.\/\.\.\/shared\//u;
 
 /** Where a module's imports and re-exports (`export { … } from`) name another module: both make a cycle the same way. */
 function moduleSpecifiers(rel: string, text: string): string[] {
@@ -347,9 +347,9 @@ test('the figure model\'s import check finds an import and a re-export of a runt
         "import { legendHtml } from './comparePanes';",
         "export { trackLevelInput } from './comparePanes';",
         "import type { AnswerKey } from './answerTypes';",
-        "import { fieldDecimals } from '../../shared/utils/numberText';",
-        "export { fieldWindow } from '../figure/fieldWindow';",
-        "import type { UiStrings } from '../../shared/i18n/strings';",
+        "import { fieldDecimals } from '../../../shared/utils/numberText';",
+        "export { fieldWindow } from '../../figure/fieldWindow';",
+        "import type { UiStrings } from '../../../shared/i18n/strings';",
     ].join('\n');
     assert.deepEqual(outsideFigureModelImports(moduleSpecifiers('planted.ts', planted)), ['./comparePanes', './comparePanes', './answerTypes']);
 });

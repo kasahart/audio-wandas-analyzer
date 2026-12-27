@@ -64,7 +64,7 @@ function collectWebviewActionIds(repoRoot) {
 }
 
 function collectShortcutLabels(repoRoot) {
-    const shortcutsModule = requireBuiltModule(repoRoot, path.join('dist', 'webview', 'runtime', 'shortcuts.js'));
+    const shortcutsModule = requireBuiltModule(repoRoot, path.join('dist', 'webview', 'runtime', 'common', 'shortcuts.js'));
     const shortcutRows = Array.isArray(shortcutsModule.SHORTCUT_ROWS) ? shortcutsModule.SHORTCUT_ROWS : [];
     return sortUnique(shortcutRows
         .map((row) => row?.shortcut)

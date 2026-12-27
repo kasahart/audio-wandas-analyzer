@@ -244,6 +244,6 @@ test('the range field scan finds a rounded end: in the field, in a helper, throu
         assert.ok(found.length > 0, `R9 scan: a rounded range field ${name} goes unnoticed`);
     }
     // The honest form passes: the ends written exactly, a range made by figureModel.
-    const honest = `import { fieldWindow } from './runtime/figureModel';\nexport function f(p: RangePopover, v: number): void { const ends = fieldWindow(v, v + 1); p.open(${request('exactFieldText(ends.min)', 'exactFieldText(ends.max)')}); }`;
+    const honest = `import { fieldWindow } from '../runtime/common/figureModel';\nexport function f(p: RangePopover, v: number): void { const ends = fieldWindow(v, v + 1); p.open(${request('exactFieldText(ends.min)', 'exactFieldText(ends.max)')}); }`;
     assert.deepEqual(scan(program(new Map([[file, head + honest]]))).problems.filter(problem => problem.at.startsWith(file)), []);
 });
