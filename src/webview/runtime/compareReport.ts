@@ -6,6 +6,7 @@
  * makes no number: it puts what it is handed into files.
  */
 import type { UiStrings } from '../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../shared/recipe/eventExclusion';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { recipeNodes, recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../shared/recipe/recipeSteps';
 import { withBaseInput, withChannel } from '../../shared/recipe/channelSelection';
@@ -133,9 +134,6 @@ const offsetIn = (input: ReportInput, line: string): number => input.offsets?.fi
 const offsetsNote = (input: ReportInput): string => (input.offsets?.length
     ? `; it holds no time offset: give each file of timeOffsets its own on its Frame, with_source_time_offset(offsetS)${input.region ? ', and the time slice, of source time, cuts it at its own part' : ''}; two recordings are paired over the time both have, from the base's first sample in it on${input.region && input.region.start < 0 ? `; wandas cuts at no time before 0, where this region starts: add ${-input.region.start} s to the time slice's start and end and to the offsetS of every file (0 for a file not in timeOffsets)` : ''}`
     : '');
-
-/** What a scan leaves out at each end of a recording, where filters ring (s): python-backend/frames/analysis_spec.py EDGE_GUARD_S. */
-export const SKIPPED_ENDS_S = 0.15;
 
 /** 定義.json: what the comparison was of, in words and decimals (the Recipe file's own floats are hex). */
 export function reportDefinitions(input: ReportInput, figureFiles: readonly string[] = [], recipeFiles: readonly string[] = [`${input.recipeName}.recipe.json`]): Record<string, unknown> {

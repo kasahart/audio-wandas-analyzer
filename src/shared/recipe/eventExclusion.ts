@@ -4,11 +4,13 @@
  * trigger run with `wandas.segments.drop` of them, as wandas' own chain would hold it.
  */
 import type { RecipeDocument } from './recipeSelection';
-import { bypassedSteps, EXCLUDED_KEY, recipeChain, withoutBypassed, TIME_SLICE, TRIGGER, type RecipeNode } from './recipeSteps';
+import { bypassedSteps, EXCLUDED_KEY, recipeChain, recipeSteps, withoutBypassed, TIME_SLICE, TRIGGER, type RecipeNode } from './recipeSteps';
 
 export { EXCLUDED_KEY };
 export const SEGMENTS_DROP = 'wandas.segments.drop';
 export const DROP_NODE = 'node-excluded';
+/** What a scan leaves out at each end of a recording, where filters ring (s): python-backend/frames/analysis_spec.py EDGE_GUARD_S. */
+export const SKIPPED_ENDS_S = 0.15;
 
 /**
  * What the events of a recording are kept by: their trigger, its path, the channel it is compared as (`*`: all), and the
@@ -23,14 +25,31 @@ export function eventsKey(trigger: string, path: string, ch: number | null, part
 interface Stretch { start: number; end: number }
 
 /**
- * The part of a recording its events are found in, in its own seconds: what all of `cuts` (the region computed, the
- * recording it is paired with) have of it. '' for the whole of it.
+ * What a pair can have of a recording that begins at `offset` (scan_service.py's spans): not its ends the scan skips, nor
+ * what a trim before the time slice took.
+ */
+export function pairedStretch(recipe: RecipeDocument, recording: { offset: number; seconds: number | undefined }): Stretch {
+    const steps = recipeSteps(withoutBypassed(recipe)), slice = steps.findIndex(step => step.operation === TIME_SLICE);
+    let start = 0, end = recording.seconds ?? Infinity;
+    for (const step of steps.slice(0, Math.max(0, slice))) {
+        if (step.operation !== 'wandas.audio.trim') continue;
+        const { start: from, end: to } = step.params;
+        if (typeof to === 'number') end = Math.min(end, start + to);
+        if (typeof from === 'number') start += from;
+    }
+    return { start: recording.offset + Math.max(SKIPPED_ENDS_S, start), end: recording.offset + Math.min((recording.seconds ?? Infinity) - SKIPPED_ENDS_S, end) };
+}
+
+/**
+ * The part of a recording its events are found in, in its own seconds: what all of `cuts` (the region computed, what the
+ * pair has: pairedStretch) have of it, without the ends a scan skips. '' for the whole of it.
  */
 export function eventsPart(recording: { offset: number; seconds: number | undefined }, cuts: readonly Stretch[]): string {
     const length = recording.seconds ?? Infinity;
-    const start = Math.max(0, ...cuts.map(cut => cut.start - recording.offset)), end = Math.min(length, ...cuts.map(cut => cut.end - recording.offset));
-    // (To 10 µs: the ends may come of fractions of a time span.)
-    return start < 1e-5 && end > length - 1e-5 ? '' : `${start.toFixed(5)}-${end.toFixed(5)}`;
+    const first = SKIPPED_ENDS_S, last = length - SKIPPED_ENDS_S;
+    const start = Math.max(first, ...cuts.map(cut => cut.start - recording.offset)), end = Math.min(last, ...cuts.map(cut => cut.end - recording.offset));
+    // (To 10 µs: an offset taken off a time leaves its last digits.)
+    return start < first + 1e-5 && end > last - 1e-5 ? '' : `${start.toFixed(5)}-${end.toFixed(5)}`;
 }
 
 /** The event IDs left out per recording. */

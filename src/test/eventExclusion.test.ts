@@ -5,7 +5,7 @@ import test from 'node:test';
 import { recipeChain, STEP_PARAMS, TIME_SLICE, TRIGGER, withBypass, withoutBypassed, withoutSteps, withParam, withStep } from '../shared/recipe/recipeSteps';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { dropNode, EXCLUDED_KEY, eventCondition, eventsInRegion, eventsKey, eventsPart, excludedList, excludedOf, exclusionsLapse, leftOutElsewhere, withDroppedEvents, withEventExcluded } from '../shared/recipe/eventExclusion';
+import { dropNode, EXCLUDED_KEY, eventCondition, eventsInRegion, eventsKey, eventsPart, excludedList, excludedOf, exclusionsLapse, leftOutElsewhere, pairedStretch, SKIPPED_ENDS_S, withDroppedEvents, withEventExcluded } from '../shared/recipe/eventExclusion';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 // highpass → time_slice → trigger → average: the chain the step bar builds with ＋.
@@ -71,6 +71,14 @@ test('an event left out is left out in the part of the recording it was found in
     assert.equal(held([region, { start: 0, end: 2 }]), held([{ start: 0.5, end: 2 }]), FIX);
     assert.equal(held([]), eventsKey(trigger, '/data/a#1@b.wav', 2), FIX);
     assert.equal(held([{ start: -1, end: 9 }]), held([]), FIX);
+    // A pair has neither what a scan skips at the ends of either recording nor what a trim took: a base moved by 50 ms
+    // starts the pair 50 ms later (1.05 s, 1.10 s), though both recordings have begun where the region does.
+    const pairKey = (recipe: RecipeDocument, base: number): string => held([{ start: 1, end: 2 }, ...[0, base].map(offset => pairedStretch(recipe, { offset, seconds: 4 }))]);
+    assert.notEqual(pairKey(chain, 0.9), pairKey(chain, 0.95), FIX);
+    assert.equal(pairKey(chain, 0.5), pairKey(chain, 0.6), 'the region starts the pair at both');
+    const trim = withStep(chain, 'node-0', catalogOperation('wandas.audio.trim')!), trimmed = withParam(trim.recipe, trim.id, { name: 'start', kind: 'float' }, 0.5);
+    assert.deepEqual(pairedStretch(trimmed, { offset: 0.6, seconds: 4 }), { start: 0.6 + 0.5, end: 0.6 + (4 - SKIPPED_ENDS_S) }, FIX);
+    assert.notEqual(pairKey(trimmed, 0.6), pairKey(trimmed, 0.7), FIX);
     // A report's list reads the key back.
     assert.deepEqual(excludedList(out), [{ trigger, path: '/data/a#1@b.wav', channel: 2, part: '0.50000-2.80000', ids: [0] }], FIX);
     // A trigger before the slice finds its events in the whole recording.

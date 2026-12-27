@@ -71,6 +71,8 @@ Recording from a microphone (**● Record** in the folder view) also needs `soun
 
 Files and folders can also be opened from the **Audio Analyzer** view in the Activity Bar (or by dropping them on it), or with **Audio Analyzer: Analyze File or Folder**.
 
+No recordings at hand? **Open the samples** in the same view (or **Audio Analyzer: Open the Samples**) opens synthetic ones: pick a set and a folder to write it into.
+
 ## Reference
 
 ### Settings

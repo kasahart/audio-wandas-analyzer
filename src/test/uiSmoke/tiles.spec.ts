@@ -512,6 +512,21 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect(playingTiles).toHaveCount(1);
         await showView(page, 'table');
         expect(await source(), 'Rule: leaving the tile view stops its sound. Fix: tilePanel.ts setOpen()').toBe('');
+
+        // Two tiles compared: a tile that plays on into Compare is what Space stops there, and nothing starts beside it.
+        await showView(page, 'tiles');
+        for (const [slot, key] of [order[0], order[1]].entries()) {
+            await page.locator(`.entry-tile[data-key="${key}"] [data-tile-caption]`).click();
+            await page.keyboard.press(String(slot));
+        }
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(1);
+        await page.locator('#arrange-switch [data-stop="compare"]').click();
+        await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'compare');
+        expect(await source(), 'the tile left plays on').not.toBe('');
+        await page.locator('body').press('Space');
+        expect(await source(), 'Rule: Space stops what sounds, wherever it was started. Fix: trackStageMode.ts (Space), comparisonRuntime.ts stopWhatSounds()').toBe('');
+        await expect(page.locator('.track-btn.is-playing')).toHaveCount(0);
     } finally {
         await tiles.stop();
         await stopFigures();

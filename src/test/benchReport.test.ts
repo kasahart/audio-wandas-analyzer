@@ -8,8 +8,8 @@ import { openedRecipe } from '../shared/recipe/recipeOpen';
 import { recipeNodes, recipeSteps } from '../shared/recipe/recipeSteps';
 
 import { getStrings } from '../shared/i18n/strings';
-import { excludedList } from '../shared/recipe/eventExclusion';
-import { SKIPPED_ENDS_S, reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput, type ReportRow } from '../webview/runtime/compareReport';
+import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
+import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput, type ReportRow } from '../webview/runtime/compareReport';
 
 import { testPython } from './helpers/python';
 import { withChannel } from '../shared/recipe/channelSelection';
@@ -160,7 +160,7 @@ test('a report says the time offset of each recording that has one, and its Reci
 
 test('定義.json says what the comparison leaves out at a recording\'s ends, which the Recipe file does not: the length the backend skips', () => {
     const spec = readFileSync(path.join(repoRoot, 'python-backend', 'frames', 'analysis_spec.py'), 'utf8');
-    assert.equal(Number(/^EDGE_GUARD_S = ([\d.]+)$/mu.exec(spec)?.[1]), SKIPPED_ENDS_S, 'Rule: the report names the ends the scan skips. Fix: SKIPPED_ENDS_S in src/webview/runtime/compareReport.ts');
+    assert.equal(Number(/^EDGE_GUARD_S = ([\d.]+)$/mu.exec(spec)?.[1]), SKIPPED_ENDS_S, 'Rule: the report names the ends the scan skips. Fix: SKIPPED_ENDS_S in src/shared/recipe/eventExclusion.ts');
     for (const region of [null, { start: 0.5, end: 1.5 }]) assert.match(Object.values(reportDefinitions(reportInput({ region }))['recipes'] as Record<string, string>)[0], /first and last 0\.15 s of each recording/u);
 });
 

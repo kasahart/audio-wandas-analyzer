@@ -24,7 +24,7 @@ import type { StageView } from '../../shared/protocol/backendProtocol';
 import type { EntryRegion } from '../../shared/analysis/entryScan';
 import type { ReportFigure } from './compareReport';
 import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
-import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
+import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from './stepBar';
@@ -150,6 +150,8 @@ export interface TrackStageDeps {
     play?(path: string, event?: EntryRegion | null, fromStart?: boolean): void;
     /** The recording playing, for the legend's ■. */
     playing?(): string | null;
+    /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. */
+    stopSound?(): boolean;
     /**
      * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
      * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
@@ -284,8 +286,8 @@ export function withinUnasked<T extends { seconds?: number }>(rows: readonly T[]
 const IMAGE_FRAMES = new Set(['SpectrogramFrame', 'CepstrogramFrame', 'RoughnessFrame']);
 
 
-/** The same region, to a microsecond: its ends may come of fractions of a time span. */
-const sameRegion = (one: EntryRegion | null, other: EntryRegion | null): boolean => (one && other ? Math.abs(one.start - other.start) < 1e-6 && Math.abs(one.end - other.end) < 1e-6 : one === other);
+/** The same region, exactly: both are the seconds the app holds, and a smaller difference can be another sample. */
+const sameRegion = (one: EntryRegion | null, other: EntryRegion | null): boolean => (one && other ? one.start === other.start && one.end === other.end : one === other);
 
 export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const { strings, document } = deps;
@@ -623,8 +625,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 // A focused button (a legend ▶ among them) takes Space as its own press: the tracks' playback key leaves it alone.
                 return true;
             } else if (action === 'play') {
-                // Space stops what sounds, else plays the recording compared (the legend's ▶ plays any of them).
-                const path = deps.playing?.() ?? comparedPath(deps.tracks());
+                // Space stops what sounds or is on its way, a tile too, else plays the recording compared (the legend's ▶ plays any of them).
+                if (deps.stopSound?.()) { event.preventDefault(); return true; }
+                const path = comparedPath(deps.tracks());
                 if (!path || !deps.play) return false;
                 event.preventDefault();
                 deps.play(path);
@@ -810,11 +813,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const dropping = triggersHere.filter(step => step.id !== viewTrigger).map(step => step.id);
         // The events left out hold in the part of the recording they were found in: the region computed, and for a pair what
         // both have on the tracks' timeline.
-        const placeOf = (path: string): { start: number; end: number } => { const at = offsetOf(path); return { start: at, end: at + (deps.lengthOf?.(fileOfKey(path))?.seconds ?? Infinity) }; };
+        const placeOf = (path: string): { offset: number; seconds: number | undefined } => ({ offset: offsetOf(path), seconds: deps.lengthOf?.(fileOfKey(path))?.seconds });
         const computed = liveRegion(), cutTriggers = triggersHere.map(step => step.id).filter(trigger => eventsInRegion(recipe.recipe, trigger));
         const eventsOf = (trigger: string, path: string, pairedWith?: string): string => {
             const paired = pairedWith !== undefined && pairPlaced(deps.offsets?.(), !!computed, fileOfKey(path), fileOfKey(pairedWith));
-            const part = cutTriggers.includes(trigger) ? eventsPart({ offset: offsetOf(path), seconds: deps.lengthOf?.(fileOfKey(path))?.seconds }, [...(computed ? [computed] : []), ...(paired ? [placeOf(pairedWith)] : [])]) : '';
+            const part = cutTriggers.includes(trigger) ? eventsPart(placeOf(path), [...(computed ? [computed] : []), ...(paired ? [path, pairedWith].map(line => pairedStretch(recipe.recipe, placeOf(line))) : [])]) : '';
             return eventsKey(trigger, fileOfKey(path), channelFor(path), part);
         };
         const dropsOf = (path: string, pairedWith?: string): EventDrop[] => dropping.map(trigger => ({ trigger, ids: excludedOf(recipe.recipe, eventsOf(trigger, path, pairedWith)) }));

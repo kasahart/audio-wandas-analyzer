@@ -2033,11 +2033,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const shown = (id: TrackId): boolean => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; };
         return playback.trackId !== null && shown(playback.trackId) ? playback.trackId : trackStore.displayOrder.find(shown);
     }
+    /** Stops the tile or the track that sounds or waits to; false: none does. */
+    function stopWhatSounds(): boolean {
+        if (tileSound && tileSound.playing() !== null) { tileSound.stopSound(); return true; }
+        const running = soundingTrackId();
+        if (running !== null) playback.toggle(running);
+        return running !== null;
+    }
     /** ▶ / ■ of the bar: what sounds stops; else the arrangement's own Space (the picked row or tile, the current track, the recording compared). */
     function playAtHand() {
-        if (tileSound && tileSound.playing() !== null) { tileSound.stopSound(); return; }
-        const running = soundingTrackId();
-        if (running !== null) { playback.toggle(running); return; }
+        if (stopWhatSounds()) return;
         const stop = arrangement();
         if (stop === 'compare') { if (!stageMode?.play()) sayHere(STR.playBarNothing); return; }
         if (stop !== 'tracks') { if (!entryScreen.playPicked()) sayHere(STR.playBarNothing); return; }
@@ -2305,6 +2310,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
         },
         playing: () => playingPath(),
+        stopSound: stopWhatSounds,
         listenThrough(line, band, fromStart) {
             // Pressed again while the compared recording plays through that band: it stops (play toggles). Else the
             // band becomes the one every ▶ plays through (what plays stops, setListenBand) and the recording starts.
