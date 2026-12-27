@@ -8,6 +8,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - Going from one arrangement to another, a recording's picture starts from and goes to its own place: also after the tiles were sorted anew, after another column of values was chosen for the distribution, and with a recording listed as its second channel, which no longer travels as its first channel's spectrogram. A press on the row of arrangements let go elsewhere no longer lets a later drag change the arrangement (#1120).
 - Compare: a **sharpness leaves out its first 0.3 s**, where the calculation is still settling and gives values many times the sound's. The lines, the readings, the largest Δ and the exported values are without it, so **they differ from 0.3.0's**; the figure shades that stretch and says why. Recordings and regions too short to leave a value say so. An exported recipe has the same cut as a trim step (#1129).
+- Compare finishes with 49 or more recordings that each have a time offset of their own; it kept computing and never drew them all (#1119).
 
 ## 0.3.0
 

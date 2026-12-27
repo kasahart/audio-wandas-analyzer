@@ -16,6 +16,12 @@ export interface StageSpec {
 }
 
 export interface StageSource {
+    /**
+     * The screen starts to draw: every spec read from here to the next start is one the picture on show needs, and its
+     * answers are kept however many specs there are (each time offset is a spec of its own). Were one let go for
+     * another, the two would be asked for in turn, for ever.
+     */
+    drawing(): void;
     /** Asks for what `spec` lacks of `files` unless it is being scanned; true while any is missing. */
     ensure(spec: StageSpec, files: readonly string[]): boolean;
     /** A file's picture for `spec`: undefined while not in, null when the step could not run on it. */
@@ -53,6 +59,7 @@ export function stageIdentity(spec: StageSpec, filePath: string, result: ScanRes
     return pictureIdentity(filePath, result, { recipeKey: recipeKey(spec.message.recipe), region: JSON.stringify(spec.message.region ?? null), asked: JSON.stringify([spec.key, basis]) });
 }
 
+/** How many specs are kept beyond those the picture on show needs. */
 const CACHED_SPECS = 48;
 
 /**
@@ -91,13 +98,13 @@ const fileKey = (cacheKey: string, filePath: string, basis: string): AnswerKey =
  * not drawn, and asked for again. A file the screen knows nothing of has the basis ''.
  */
 export function createStageSource(prefix: string, post: (message: CompareScanMessage) => void, changed: () => void, basisOf: (filePath: string) => string = () => '', now: () => number = () => Date.now()): StageSource {
-    // The CACHED_SPECS specs last answered, each with every file's answer to it.
+    // The specs the picture on show needs and the CACHED_SPECS others last answered, each with every file's answer to it.
+    let needed = new Set<string>();
     // A failure's pause over, the screen draws again and the picture is asked for anew (the store keeps the time).
-    const answers = createAnswerStore<ScanResult>({ capacity: CACHED_SPECS, evictBy: 'ask', now, retried: () => changed() });
+    const answers = createAnswerStore<ScanResult>({ capacity: CACHED_SPECS, evictBy: 'ask', wanted: ask => needed.has(ask), now, retried: () => changed() });
     // One slot: the pictures being asked for. A superseded request's answers are still kept, under its own spec.
     const requests = new HostRequests<{ key: string; spec: StageSpec; bases: ReadonlyMap<string, string> }>();
     let count = 0;
-    /** A file's answer for this cache key, while it is of the file's current basis. */
     /**
      * What a file's picture for `spec` is of beyond the spec: the file's basis and, for a step measured against
      * another recording (the base slot's: `reference`), that recording's basis too: a new version or calibration of
@@ -107,9 +114,12 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
         const against = spec.message.reference?.filePath;
         return against ? JSON.stringify([basisOf(filePath), against, basisOf(against)]) : basisOf(filePath);
     };
-    const current = (spec: StageSpec, filePath: string): ScanResult | undefined => answers.value(fileKey(spec.key, filePath, basisFor(spec, filePath)));
-    const stateOf = (spec: StageSpec, filePath: string) => answers.state(fileKey(spec.key, filePath, basisFor(spec, filePath)));
+    /** The key of a file's answer to `spec` under its basis now, read for the picture on show. */
+    const read = (spec: StageSpec, filePath: string, basis = basisFor(spec, filePath)): AnswerKey => { needed.add(spec.key); return fileKey(spec.key, filePath, basis); };
+    const current = (spec: StageSpec, filePath: string): ScanResult | undefined => answers.value(read(spec, filePath));
+    const stateOf = (spec: StageSpec, filePath: string) => answers.state(read(spec, filePath));
     return {
+        drawing() { needed = new Set(); },
         ensure(spec, files) {
             const key = spec.key;
             // A failed picture is asked again only once the store's pause is over (then it is missing again).
@@ -124,7 +134,7 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
         },
         result: (spec, filePath) => current(spec, filePath),
         failure(spec, filePath) {
-            const key = fileKey(spec.key, filePath, basisFor(spec, filePath));
+            const key = read(spec, filePath);
             return answers.state(key) === 'failed' ? answers.reason(key) ?? '' : undefined;
         },
         forget(spec, filePath) { answers.forget(fileKey(spec.key, filePath, basisFor(spec, filePath))); },
@@ -139,7 +149,7 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
         },
         answer(spec, filePath) {
             const basis = basisFor(spec, filePath);
-            const found = answers.answer(fileKey(spec.key, filePath, basis), stageIdentity(spec, filePath, undefined, basis));
+            const found = answers.answer(read(spec, filePath, basis), stageIdentity(spec, filePath, undefined, basis));
             if (found.state === 'missing') {
                 // Asked for and on its way, under this spec and basis: pending.
                 const asked = requests.pending('pictures')?.meta;
