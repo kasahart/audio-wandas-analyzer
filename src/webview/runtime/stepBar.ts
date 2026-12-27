@@ -288,16 +288,17 @@ export function createStepBar(deps: {
         const steps = onBar(state.recipe);
         const at = steps.findIndex(item => item.id === stepId);
         if (at < 0 || !steps[at + by]) return;
-        const every = all(state.recipe);
-        const passed = steps[at + by].id;
-        // Going earlier it stands before the region without a chip too (none set): later and earlier again is where it was.
-        let before = every.findIndex(item => item.id === passed) - 1;
-        while (before >= 0 && !steps.some(item => item.id === every[before].id)) before -= 1;
+        // The two change places, and a region without a chip (none set) stays where it stands: before them, between
+        // them or after them. So a step moved and moved back is where it was, and a region set later is cut there.
+        const every = all(state.recipe), place = (id: string): number => every.findIndex(item => item.id === id);
+        const [first, second] = by > 0 ? [stepId, steps[at + 1].id] : [steps[at - 1].id, stepId];
+        const between = every.slice(place(first) + 1, place(second)).find(item => item.operation === TIME_SLICE);
+        const swapped = movedStep(state.recipe, second, every[place(first) - 1]?.id ?? null);
         // What was typed and not applied yet stays in the form.
         const fields = (): Array<HTMLInputElement | HTMLSelectElement> => [...element.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-step-form] :is([data-step-param], [data-step-region-param])')];
         const nameOf = (field: HTMLElement): string | undefined => field.dataset.stepParam ?? field.dataset.stepRegionParam;
         const typed = new Map(fields().map(field => [nameOf(field), { value: field.value, checked: 'checked' in field && field.checked }]));
-        emit(movedStep(state.recipe, stepId, by > 0 ? passed : every[before]?.id ?? null));
+        emit(between ? movedStep(swapped, first, between.id) : swapped);
         show(stepId);
         render();
         for (const field of fields()) {
