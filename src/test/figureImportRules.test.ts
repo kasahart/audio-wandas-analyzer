@@ -93,7 +93,7 @@ test('in runtime/, a screen\'s folder and web/ are imported by the files that pu
 });
 
 /** The folders of runtime/ any part of it may import; every other one is a screen's (or the browser version's host). */
-const SHARED_FOLDERS = ['common'];
+const SHARED_FOLDERS = ['common', 'steps', 'playback', 'recording'];
 
 test('every folder of runtime/ is a shared one or refused to the rest, and docs/figure-design.md says what it holds', async () => {
     const folders = readdirSync(path.join(repoRoot, 'src/webview/runtime'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
