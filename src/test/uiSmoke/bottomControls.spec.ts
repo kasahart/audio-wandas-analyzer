@@ -8,10 +8,10 @@ import { getStrings } from '../../shared/i18n/strings';
 /**
  * The bar of controls at hand over the footer (runtime/common/bottomControls.ts): play and stop, how it plays, "touch
  * plays", the roles 0–3 and Details, the same in every arrangement. It shows what the screens hold and hands its
- * presses to them (comparisonRuntime.ts bottomState, bottomAct).
+ * presses to them (playback/bottomBar.ts state, act).
  */
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
-const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts and its wiring in comparisonRuntime.ts (bottomState, bottomAct, playAtHand, roleAtHand)';
+const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts and src/webview/runtime/playback/bottomBar.ts (state, act, playAtHand, roleAtHand)';
 const STR = getStrings('en');
 
 let scanned: ScannedFile[] | undefined;
@@ -155,11 +155,11 @@ test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, P
     await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'true');
     await expect(mode(page, 'repeat')).toHaveAttribute('aria-pressed', 'false');
     await mode(page, 'repeat').click();
-    await expect(page.locator('#hint-footer'), `Rule: a choice that cannot be made says why. ${FIX} bottomAct`).toHaveText(STR.playModeNoLoop);
+    await expect(page.locator('#hint-footer'), `Rule: a choice that cannot be made says why. ${FIX} act`).toHaveText(STR.playModeNoLoop);
     await expect(mode(page, 'repeat')).toHaveAttribute('aria-pressed', 'false');
     // A loop (the frame's width): Repeat is the one pressed, and its times are in the bar.
     await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actions: [{ action: 'set-loop-region', payload: { start: .25, end: .5 } }] } })));
-    await expect(mode(page, 'repeat'), `${RULE} ${FIX} bottomState (loop)`).toHaveAttribute('aria-pressed', 'true');
+    await expect(mode(page, 'repeat'), `${RULE} ${FIX} state (loop)`).toHaveAttribute('aria-pressed', 'true');
     await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'false');
     const times = await page.locator('#loop-time-display').textContent();
     expect(times).toBeTruthy();
@@ -168,7 +168,7 @@ test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, P
     await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#loop-time-display'), 'Play through takes the loop away').toBeHidden();
     await mode(page, 'repeat').click();
-    await expect(mode(page, 'repeat'), `Rule: Repeat brings the loop last taken away back. ${FIX} bottomAct (loopTakenAway)`).toHaveAttribute('aria-pressed', 'true');
+    await expect(mode(page, 'repeat'), `Rule: Repeat brings the loop last taken away back. ${FIX} act (regionTakenAway, state/comparison.ts)`).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#loop-time-display')).toHaveText(times!);
 
     // Follow is the F key's.

@@ -14,19 +14,18 @@ import { createSourcesPanel } from './entry/sourcesPanel';
 import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
+import { createPictureTouch } from './tracks/pictureTouch';
+import { createRegionInView } from './tracks/regionInView';
 import { createTestActions } from './tracks/testActions';
 import { createTestSnapshots } from './tracks/testSnapshots';
 import { createFrameControlsBox } from './tracks/frameControlsBox';
-import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';
 import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
-import { secondsSpanText } from '../../shared/utils/numberText';
 import { trackTimelinePlacement } from './common/waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './tracks/offsetInlineEditor';
 import { nextRequestId } from './common/hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
-import type { PictureGestures } from '../screens/pictureFrame';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
@@ -77,7 +76,7 @@ import { LINE_GAP_PX, LINE_PX } from './entry/entryConditions';
 import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from './common/toolbarEvents';
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
 import { createFailureHold } from './common/answerStore';
-import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintListened, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
+import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
 import { calibrationRequest, channelMetricSummaryHtml, ensureCalibrationStyles } from './tracks/calibrationDecorations';
 import { laneAmplitudeRange, levelKeyOf } from './common/figureModel';
 import { normalizeRuntimeState, PersistedStateStore } from './common/stateStore';
@@ -118,7 +117,7 @@ import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
-import type { ComparisonBootstrap, ComparisonTrackState, LoopRegion, PersistedWebviewState, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
+import type { ComparisonBootstrap, ComparisonTrackState, PersistedWebviewState, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
     const state = normalizeRuntimeState(injectedState);
@@ -267,7 +266,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         durationSeconds: idx => state.results[idx]?.durationSeconds || 0,
         loopRegion: () => viewState.loop,
         cursorNorm: () => viewState.cursor,
-        loopPlace,
+        loopPlace: () => pictureTouch.loopPlace(),
         moveCursor,
         centerOn: norm => waveformView.centerOn(norm),
         // Playback's (a pause, a seek, the loop's wrap) move the cursor: a cursor action, whose answers are held together.
@@ -287,7 +286,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         holdsLoop: () => listenedFrame.moving(),
         outsideRegion(idx) {
-            const result = state.results[idx], region = eventHeard ? null : comparison.region();
+            const result = state.results[idx], region = regionInView.event() ? null : comparison.region();
             if (!result || !region) return false;
             // (The pressed track's own offset: one file may be two tracks. A length not known refuses nothing.)
             const start = trackRuntimeAt(idx).offsetSeconds, seconds = result.durationSeconds;
@@ -478,7 +477,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function moveCursor(norm: number, playing = false): void {
         if (!playing) cursorAnswers.invalidate(true);
         viewState.setCursor(norm, playing ? 'cursor' : 'all');
-        timesHeld.cursor = secondsAt(viewState.cursor);
+        regionInView.cursorMoved();
         // Where the cursor is on the lanes' time axis (s), for the test that a lane's click moves it to the time read (R7, R13).
         const lanes = document.getElementById('tracks-wrapper');
         const span = trackStore.globalSpan();
@@ -525,22 +524,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return whole.hopSize > 0 && samples > 0 ? { columns: Math.ceil(samples / whole.hopSize), frames: spectrogramSettings.settings.auto ? samples : samples / whole.hopSize } : null;
     }
     const rowFileWindow = (track: TrackRowsTrack): SpectrogramWindow => ({ startNorm: track.window[0] / track.durationSeconds, endNorm: track.window[1] / track.durationSeconds });
-    /** What the frame spans, as its corners say it: `region` in the seconds of the axis under it, and the band. */
-    function frameWords(region: { start: number; end: number } | null = comparison.region()): { time: string; band: string } | null {
-        const band = listenBand.now();
-        return region && band ? { time: secondsSpanText(region.start, region.end), band: bandText(band) } : null;
-    }
-    /**
-     * The frame on a spectrogram's lane, the same on every arrangement (R17): what is heard as one box, all outside it
-     * dimmed. A side it has not (a band with no loop is of the whole time), or one out of view, is past the plot's own edge.
-     */
-    function paintFrameOn(ctx: CanvasRenderingContext2D, width: number, height: number, box: { left: number | null; right: number | null; top: number; bottom: number }, frame: { left: number; top: number; width: number }, words: { time: string; band: string } | null): void {
-        const ratio = window.devicePixelRatio || 1;
-        paintListened(ctx, width, height, {
-            left: (box.left === null ? -frame.width : box.left - frame.left) * ratio, right: (box.right === null ? 2 * frame.width : box.right - frame.left) * ratio,
-            top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio,
-        }, ratio, box.left === null ? null : words);
-    }
     /** A row's layer: the lines that follow the cursor and the loop, over each lane the Figure drew, in the layer's own pixels. */
     function paintRowLayer(row: ScreenRow, channel: number, lanes: ReadonlyArray<{ id: string; frame: { left: number; top: number; width: number; height: number } }>): void {
         const host = document.getElementById(trackRowFigureId(row.index, channel));
@@ -554,95 +537,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, ratio, lanes, (ctx, width, height, lane) => {
             if (lane === TRACK_WAVE_LANE) { drawWaveformCursorLayers(ctx, width, height, row.index, channel); return; }
-            if (spectrogram && box && box.top !== null && box.bottom !== null) paintFrameOn(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, spectrogram, frameWords());
+            if (spectrogram && box && box.top !== null && box.bottom !== null) pictureTouch.paintFrame(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, spectrogram, pictureTouch.frameWords());
             else if (!boxed || !listenBand.now()) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
             drawCursorOnCanvas(ctx, width, height);
         });
         if (channel === 0 && row.id === frameControls.row()) frameControls.place(row, host, lanes);
     }
-    /** The loop a click was made in last, and so put the cursor in: while the loop is that one, it plays from the cursor. */
-    let clickedLoop: { start: number; end: number } | null = null;
-    /** Where in the loop a start is from: the place clicked in it (the cursor, for as long as it is in the loop); null: its start. */
-    function loopPlace(): number | null {
-        const loop = viewState.loop, at = viewState.cursor;
-        return loop && clickedLoop?.start === loop.start && clickedLoop.end === loop.end && at >= loop.start && at < loop.end ? at : null;
-    }
-    /**
-     * A press on a row's picture or waveform (a click: never a drag, a key or a focus). The cursor goes there, and
-     * with "touch plays" on that recording plays on from there, whatever played before; where it has nothing to play
-     * (past its end), nothing sounds. With it off the cursor is put there silently. Inside the loop (the frame) the
-     * loop stays, and is played from there and round (▶ and Space too: loopPlace); outside it the loop goes. Returns
-     * how to take it back, for the second press of a double click (R13): the cursor and the loop as they were, and
-     * the sound this press started stopped (a sound it stopped is not started again: one press never sounds twice).
-     */
-    function rowTouched(norm: number, trackId: TrackId): () => void {
-        const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = comparison.region(), clickedBefore = clickedLoop;
-        // (On its very end the loop stays too; no sound of it is left after that place, so it plays from its start.)
-        const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
-        const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm, true);
-        let started = false;
-        // What plays would take the cursor along with it: it stops where the place pressed has no sound of its own.
-        if (layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });
-        moveCursor(norm);
-        if (inside) clickedLoop = { ...loopBefore }; else setLoopRegion(null);
-        cursorAnswers.schedule('immediate');
-        if (layout.touchPlays && sounds) { playback.playFrom(trackId); started = true; }
-        return () => {
-            if (started && (playback.trackId === trackId || playback.waitingTrackId === trackId)) playback.stop(trackId, { keepCursor: true });
-            clickedLoop = clickedBefore;
-            moveCursor(cursorBefore); comparison.setRegion(regionBefore); cursorAnswers.schedule('immediate');
-        };
-    }
-    /** What the mouse does on a spectrogram outside the rows, for the hint line. */
-    function pictureHint(): string {
-        return [layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces, STR.hintPictureDrag, STR.hintDoubleClickResetZoom].join(' / ');
-    }
-    /** And on a tile: a click there chooses a recording, and a double click sees it larger. */
-    function tileHint(): string {
-        return [layout.touchPlays ? STR.hintTileClickPlays : STR.hintTileClick, STR.hintPictureDrag, STR.hintTileDoubleClick].join(' / ');
-    }
-    /**
-     * A drag and a click on a spectrogram outside the rows (Compare's), as on a row (trackRowsScreen.ts): the frame is
-     * the app's one region and the band ▶ plays through, set at the release; what played through the frame plays on.
-     */
-    const pictureGestures: PictureGestures = {
-        region: () => comparison.region(),
-        band: () => listenBand.now(),
-        cursor: () => secondsAt(viewState.cursor),
-        framed(region, band) {
-            const next = loopAfterDrag(normAt(region.start), normAt(region.end));
-            if (next) listenedFrame.placed(next, band);
-        },
-        moved(region, band, part) {
-            const held = viewState.loop, heard = listenBand.now();
-            const next = region && loopAfterGrip({ start: normAt(region.start), end: normAt(region.end) }, part, held ? held.end - held.start : undefined);
-            // (An edge across alone moves no band, and one up or down no region.)
-            const across = part.left || part.right, up = part.top || part.bottom;
-            listenedFrame.placed(up && !across ? null : next, band && (up || !across) && !(heard && heard.low === band[0] && heard.high === band[1]) ? band : null);
-        },
-        touched(recording, seconds) {
-            const record = trackRecordForPath(fileOfKey(recording));
-            if (!record || record.runtime.hidden) return () => undefined;
-            const undo = rowTouched(normAt(seconds), record.id);
-            scheduleRender();
-            return () => { undo(); scheduleRender(); };
-        },
-        paint(layer, size, lanes, said) {
-            const ratio = window.devicePixelRatio || 1;
-            paintOverPlots(layer, size, ratio, lanes, (ctx, width, height, id) => {
-                const lane = lanes.find(item => item.id === id);
-                if (!lane) return;
-                const { box, frame, cursor } = lane;
-                if (box) {
-                    const left = box.left === null ? -frame.width : box.left - frame.left, right = box.right === null ? 2 * frame.width : box.right - frame.left;
-                    // (Compare draws the region alone, edge to edge: what is outside it is dimmed only where it is on screen.)
-                    if (box.top !== null && box.bottom !== null) paintFrameOn(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, frame, frameWords(said));
-                    else if (box.left !== null && box.right !== null && (left > 1 || right < frame.width - 1)) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
-                }
-                if (cursor !== null) drawDashedTimeLine(ctx, (cursor - frame.left) / frame.width, { start: 0, end: 1 }, width, height, levelCursorLineStyle());
-            });
-        },
-    };
     /** The bottom bar's "touch plays" as the setting is (layoutSettings.ts): pressed while a press on a picture plays it. */
     function syncTouchPlays(): void {
         bottom.controls?.sync();
@@ -735,11 +635,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             setSpectrogramDisplay({ ...spectrogramSettings.display, dbMin: ends ? ends[0] : null, dbMax: ends ? ends[1] : null });
         },
         resetZoom,
-        seek: (norm, row) => rowTouched(norm, row.id as TrackId),
+        seek: (norm, row) => pictureTouch.touched(norm, row.id as TrackId),
         loop: (start, end) => {
             const before = comparison.region();
             disableFollowCursor();
-            setLoopRegion({ start, end });
+            regionInView.setLoop({ start, end });
             return () => comparison.setRegion(before);
         },
         band: hz => listenBand.pick(hz),
@@ -824,7 +724,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const listenedFrame = createListenedFrame({
         window, band: listenBand, playback, trackStore: { get: id => trackStore.get(id), require: id => trackStore.require(id) },
         loop: () => viewState.loop,
-        setLoop(loop) { if (loop) disableFollowCursor(); setLoopRegion(loop); },
+        setLoop(loop) { if (loop) disableFollowCursor(); regionInView.setLoop(loop); },
         sounding: soundingTrackId,
         tileSounds: () => !!tileSound?.playing(),
         viewSpan: () => waveformView.span(),
@@ -854,77 +754,24 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const comparison = createComparisonState();
     /** The steps they are analysed by, the same for every one (state/steps.ts). */
     const steps = createStepsState<RecipeDocument>();
-    /** The trigger's event being listened to: the view's loop is, for now, its stretch and not the region. */
-    let eventHeard: { path: string; start: number; end: number } | null = null;
-    /**
-     * The tracks' time span the view's fractions are of, and the cursor's seconds, for a track's offset to leave the
-     * cursor and the region at their times (keepTimes). The region's seconds are the comparison's (state/comparison.ts);
-     * the view's loop (viewState.loop) is its part of the span, to draw and play by (showRegion).
-     */
-    const timesHeld: { span: TimelineSpan | null; cursor: number } = { span: null, cursor: 0 };
-    function secondsAt(norm: number): number {
-        timesHeld.span ??= trackStore.globalSpan();
-        return timesHeld.span.startSec + norm * timesHeld.span.spanSec;
-    }
-    /** Where a recording begins on the tracks' shared time (s): 0 for one that is no track. */
-    function tileOffset(filePath: string): number { return trackRecordForPath(filePath)?.runtime.offsetSeconds ?? 0; }
-    /** A time of the tracks' shared axis as its place on their time span. */
-    function normAt(seconds: number): number {
-        const { startSec, spanSec } = trackStore.globalSpan();
-        return (seconds - startSec) / spanSec;
-    }
-    /** The region set by its places on the tracks' time span, as a drag on a track gives them. */
-    function setLoopRegion(region: LoopRegion | null): void {
-        comparison.setRegion(region && { start: secondsAt(region.start), end: secondsAt(region.end) });
-    }
-    comparison.onRegionSet(showRegion);
-    /** The view's loop: the region as far as the tracks' time span has it; one it does not reach is out of sight until it does. */
-    function showRegion(): void {
-        // (The span the loop's places are of, for keepTimes to know when it changes.)
-        if (!timesHeld.span) timesHeld.cursor = secondsAt(viewState.cursor);
-        const { startSec, spanSec } = trackStore.globalSpan(), region = comparison.region();
-        const [start, end] = region ? [region.start, region.end].map(at => Math.max(0, Math.min(1, (at - startSec) / spanSec))) : [0, 0];
-        eventHeard = null;
-        viewState.setLoop(end > start ? { start, end } : null);
-        tilesFrame?.();
-        bottom.controls?.sync();
-    }
-    /**
-     * The tracks' time span may have changed: the region keeps its seconds. The cursor keeps them where an offset
-     * changed (`cursorStays`); where tracks were shown or taken away it keeps its place in the span.
-     */
-    function keepTimes(cursorStays: boolean): void {
-        const span = trackStore.globalSpan(), was = timesHeld.span;
-        timesHeld.span = span;
-        if (!was || (was.startSec === span.startSec && was.spanSec === span.spanSec)) return;
-        if (cursorStays) viewState.setCursor((timesHeld.cursor - span.startSec) / span.spanSec);
-        else timesHeld.cursor = secondsAt(viewState.cursor);
-        showRegion();
-    }
-    /**
-     * The part of the region the comparison is computed over: as far as the recording compared now has it, else
-     * the first of slots 1–3 that does;
-     * a recording it does not reach gives way to the next it does. None reached: the region itself, which the scan refuses
-     * with its reason.
-     */
-    function regionReached(region: LoopRegion, compared: string | null): LoopRegion {
-        const slotted = slotFiles(comparison.slots());
-        const visible = (record: ReturnType<typeof trackRecordForPath>) => (record && !record.runtime.hidden && !record.result.error ? record : null);
-        const shown = (path: string | null | undefined) => (path ? visible(trackRecordForPath(path)) : null);
-        const part = (record: ReturnType<typeof shown>): LoopRegion | null => {
-            const own = record && { start: Math.max(region.start, record.runtime.offsetSeconds), end: Math.min(region.end, record.runtime.offsetSeconds + record.result.durationSeconds) };
-            return own && own.end > own.start ? own : null;
-        };
-        // (The first that has it ends the search: this is asked for every picture.)
-        for (const path of [compared && fileOfKey(compared), slotted[1], slotted[2], slotted[3]]) { const own = part(shown(path)); if (own) return own; }
-        for (const id of trackStore.activeIds()) { const own = part(visible(trackStore.require(id))); if (own) return own; }
-        return region;
-    }
     function createTrackRuntime(): TrackRuntimeState {
         return { offsetSeconds: 0, hidden: false };
     }
     // A lane's failed answer is asked again once its pause is over: drawn again then, its requests made anew.
     const trackStore = new TrackStore(state.results, createTrackRuntime);
+    /** Where a recording begins on the tracks' shared time (s): 0 for one that is no track. */
+    function tileOffset(filePath: string): number { return trackRecordForPath(filePath)?.runtime.offsetSeconds ?? 0; }
+    const regionInView = createRegionInView({
+        view: viewState, comparison, tracks: trackStore, recordOf: trackRecordForPath,
+        shown() { tilesFrame?.(); bottom.controls?.sync(); },
+    });
+    const pictureTouch = createPictureTouch({
+        window, strings: STR, layout, view: viewState, comparison, region: regionInView, band: listenBand, playback,
+        sounding: soundingTrackId, recordOf: trackRecordForPath, moveCursor,
+        askAtCursor: () => cursorAnswers.schedule('immediate'),
+        placeFrame: listenedFrame.placed,
+        redraw: scheduleRender,
+    });
     const runtimeSessionId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     let analysisGeneration = 0;
     function createAnalysisId(): string {
@@ -1298,7 +1145,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const now = arrangement(), other = now !== arrangementLast;
         arrangementLast = now;
         if (other) tilesPictureGone?.();
-        if (now !== 'compare' && eventHeard) showRegion();
+        if (now !== 'compare' && regionInView.event()) regionInView.show();
         arrange.travel?.noticed(); arrange.switcher?.sync(); arrange.ahead?.changed();
     };
     /** The folder was left over the window as the tiles. */
@@ -1458,9 +1305,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     scheduleRender();
                 },
                 clip: ask => bandAudio.clip(ask),
-                paint: (layer, size, lanes, said) => pictureGestures.paint(layer, size, lanes, said),
+                paint: (layer, size, lanes, said) => pictureTouch.gestures.paint(layer, size, lanes, said),
             },
-            hint: on => { if (on) hintFooter.show(tileHint()); else hintFooter.clearIfShowing(tileHint()); },
+            hint: on => { if (on) hintFooter.show(pictureTouch.tileHint()); else hintFooter.clearIfShowing(pictureTouch.tileHint()); },
             playingChanged: () => followEntryPlaying(),
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
             after: (run, ms) => { const timer = window.setTimeout(run, ms); return () => window.clearTimeout(timer); },
@@ -1541,12 +1388,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
         document, strings: STR, say: sayHere, arrangement, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: trackRecordForPath,
-        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath, sounding: soundingTrackId, eventHeard: () => eventHeard,
+        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath, sounding: soundingTrackId, eventHeard: regionInView.event,
         chosen: () => chosenRecording.file,
         choose: (filePath, line) => chooseRecording(filePath, 'bar', line),
         showTrack: filePath => setFilesShown([filePath], true),
         loop: () => viewState.loop,
-        endLoop: () => setLoopRegion(null),
+        endLoop: () => regionInView.setLoop(null),
         toggleFollow: toggleFollowCursor,
         topFrequency, redraw: scheduleRender,
     });
@@ -1676,7 +1523,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const record = path ? trackRecordForPath(path) : null;
             if (record) requestAnimationFrame(function () { document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' }); });
         },
-        regionReached,
+        regionReached: regionInView.reached,
         play(line, event, fromStart = false) {
             // A line plays its file (every channel of it).
             const path = fileOfKey(line);
@@ -1685,20 +1532,20 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // Playback keeps to the region (the whole file without one), as in Tracks: the app has the one. A trigger's event is
             // heard over its own stretch, which is no region: the region is as it was, and what plays next keeps to it.
             // Pressed again while it sounds (or its band is being made), a recording or an event stops; an event of the recording sounding is played instead.
-            const sounds = playingPath() === path || playback.waitingTrackId === record.id, stops = sounds && !(fromStart && eventHeard) && (!event || (eventHeard?.path === path && eventHeard.start === event.start && eventHeard.end === event.end));
-            if (!stops && (event || eventHeard)) {
+            const heard = regionInView.event(), sounds = playingPath() === path || playback.waitingTrackId === record.id, stops = sounds && !(fromStart && heard) && (!event || (heard?.path === path && heard.start === event.start && heard.end === event.end));
+            if (!stops && (event || heard)) {
                 if (sounds) playback.stop(record.id, { keepCursor: true });
-                showRegion();
+                regionInView.show();
                 const at = trackOffsets().get(path) ?? 0, i = trackIndexForId(record.id);
                 const start = event ? globalNormFromTrackTime(i, event.start - at) : null, end = event ? globalNormFromTrackTime(i, event.end - at) : null;
-                if (event && start !== null && end !== null && end > start) { viewState.setLoop({ start, end }); eventHeard = { path, start: event.start, end: event.end }; }
+                if (event && start !== null && end !== null && end > start) regionInView.hear({ path, start: event.start, end: event.end }, { start, end });
             }
             if (fromStart) playback.listenFromStart(record.id); else playback.toggle(record.id);
             scheduleRender();
         },
         playing: () => playingPath(),
         stopSound: bottomBar.stopWhatSounds,
-        gestures: pictureGestures, pictureHint,
+        gestures: pictureTouch.gestures, pictureHint: pictureTouch.pictureHint,
         listenThrough(line, band, fromStart) {
             // Pressed again while the compared recording plays through that band: it stops (play toggles). Else the
             // band becomes the one every ▶ plays through (what plays stops: listenBand.ts) and the recording starts.
@@ -2046,7 +1893,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         paintLoopRegion(ctx, W, H, viewState.loop.start, viewState.loop.end, waveformView.start, waveformView.end, outside);
     }
     function updateVisibility() {
-        keepTimes(false);
+        regionInView.keepTimes(false);
         refreshTrackNames();
         // まず各行の display を更新する
         document.querySelectorAll<HTMLElement>('.track-row').forEach(function (row) {
@@ -2285,7 +2132,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'stop-playback': ({ trackId }) => playback.stop(trackId),
             'listen-band-clear': () => listenBand.set(null),
             // The frame's controls, in a row's box (frameControls.ts).
-            'loop-clear': () => { setLoopRegion(null); scheduleRender(); },
+            'loop-clear': () => { regionInView.setLoop(null); scheduleRender(); },
             'zoom-to-selection': zoomToSelection,
             'frame-handle': ({ target }) => { target.focus(); hintFooter.show(STR.hintFrameHandle); },
             'remove-track': ({ trackId }) => removeTrack(trackId),
@@ -2502,7 +2349,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (layout.spectrumCollapsed !== spectrumBeforeStage) setSpectrumCollapsed(spectrumBeforeStage);
             spectrumBeforeStage = null;
         }
-        if (next !== 'stage' && eventHeard) showRegion();
+        if (next !== 'stage' && regionInView.event()) regionInView.show();
         // Not drawn while the comparison showed: the spectra are drawn again, from what is held, with the next frame.
         if (contentType === 'stage' && next !== 'stage') spectraHidden = true;
         contentType = next;
@@ -2940,7 +2787,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** A track's offset changed: spectra asked for at the old offset are stale, and every view of the offset follows. */
     function setTrackOffset(idx: number, seconds: number, refreshSpectrum = true): void {
         trackRuntimeAt(idx).offsetSeconds = seconds;
-        keepTimes(true);
+        regionInView.keepTimes(true);
         cursorAnswers.invalidate();
         updateOffsetDisplays();
         scheduleRender();
@@ -3000,7 +2847,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         moveTrack: adjustOffset,
         setTrackOffset, removeTrack,
         setCursor(norm) { moveCursor(norm); cursorAnswers.schedule('immediate'); },
-        setLoop: setLoopRegion,
+        setLoop: regionInView.setLoop,
         setFilesShown,
         showAllFiles: () => selectTracks(allSelectableFilePaths, true),
         hideAllFiles() { selection.clear(); sources.countListed(); postSelectedFiles(true); },
@@ -3172,7 +3019,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 attachAudioEvents();
             }
         }
-        keepTimes(false);
+        regionInView.keepTimes(false);
         updateCursorDisplay(viewState.hover ?? viewState.cursor);
         announce((STR.announceAnalysisDone || 'Analysis complete: {count} tracks').replace('{count}', String(state.results.length)));
         entryScreen.tracksChanged();

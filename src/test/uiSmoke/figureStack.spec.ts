@@ -146,7 +146,7 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
 
     // The mouse is a track's (R13): a drag places the frame, its stretch across and its band up, and the comparison is
     // of that region, one step; a click is heard from there; an Alt+drag zooms the picture and touches nothing else.
-    const rule = 'Rule: every spectrogram answers the same mouse (docs/display-rules.md R13). Fix: src/webview/screens/pictureFrame.ts, pictureGestures (comparisonRuntime.ts)';
+    const rule = 'Rule: every spectrogram answers the same mouse (docs/display-rules.md R13). Fix: src/webview/screens/pictureFrame.ts, gestures (pictureTouch.ts)';
     const [lane] = stack.lanes;
     const box = (await page.locator(STACK).boundingBox())!;
     const [low, high] = lane.range!.y, [from, to] = lane.range!.x;
