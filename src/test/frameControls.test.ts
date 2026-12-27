@@ -22,6 +22,8 @@ test('the frame\'s controls go over its top, right-aligned to it; with no room t
     assert.deepEqual(frameControlsPlace(LANE, { left: null, right: null, top: 150, bottom: 220 }, SIZE), { left: 1060 - 180, top: 150 - FRAME_CONTROLS_GAP - 20 }, RULE);
     // Nowhere off it in its lane, a waveform over that: on the waveform's foot, so the whole frame can be pressed.
     assert.deepEqual(frameControlsPlace(LANE, { left: 70, right: 1050, top: 72, bottom: 268 }, SIZE, 10), { left: 1050 - 180, top: 70 - FRAME_CONTROLS_GAP - 20 }, RULE);
+    // A loop alone spans the waveform as well: nothing is won there, and the low waveform stays clear.
+    assert.deepEqual(frameControlsPlace(LANE, { left: 70, right: 1050, top: null, bottom: null }, SIZE, 10), { left: 1050 - 180, top: 70 + FRAME_CONTROLS_GAP }, RULE);
     // Nowhere off it (the frame fills the lane): inside its top.
     assert.deepEqual(frameControlsPlace(LANE, { left: 70, right: 1050, top: 72, bottom: 268 }, SIZE), { left: 1050 - 180, top: 72 + FRAME_CONTROLS_GAP }, RULE);
 });
