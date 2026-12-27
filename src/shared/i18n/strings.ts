@@ -998,7 +998,7 @@ export interface UiStrings {
     /** Said when a tile's recording cannot be played in the page (`{name}`: the recording). */
     tilesCannotPlay: string;
     tilesNothingShown: string;
-    tilesNothingInFrame: string;
+    nothingInFrame: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     tilesFrame: string;
@@ -2209,7 +2209,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesCannotPlay: '{name} cannot be played here',
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
-        tilesNothingInFrame: '{name} has no sound in the frame\'s time',
+        nothingInFrame: '{name} has no sound in the frame\'s time',
         tilesFrame: 'Frame {frame} ✕',
         hintTilesFrame: '▶ plays every tile through this frame alone. Press to take it away: whole recordings again',
         hintTileClick: 'Click: pick the recording',
@@ -3395,7 +3395,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesCannotPlay: '{name} はここでは再生できません',
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
-        tilesNothingInFrame: '{name} は枠の時間に録音がありません',
+        nothingInFrame: '{name} は枠の時間に録音がありません',
         tilesFrame: '枠 {frame} ✕',
         hintTilesFrame: '▶ はどの録音も、この枠の中だけを鳴らします。押すと枠を外し、録音の全部を鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',

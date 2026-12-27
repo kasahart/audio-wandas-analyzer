@@ -36,6 +36,8 @@ export interface TrendPanelDeps {
     openChanged?(open: boolean): void;
     /** A recording was picked in the list of the farthest (its name in the folder, its channel from 0): it is the one picked on every arrangement. */
     picked?(name: string, channel: number): void;
+    /** The file a recording of the lists is (its name in the folder; two subfolders may hold one of the same name), or null when the folder table has none. */
+    fileOf?(name: string): string | null;
     /** The files, and their channels where not all, the folder table is narrowed to (its filters and exclusions), or null for all: the trend is of these. */
     narrowed?(): SummaryNarrowing[] | null;
 }
@@ -48,6 +50,8 @@ export interface TrendPanel {
      * update, which reads it when it ends). `reset`: another folder is listed, so what is drawn is taken off first.
      */
     refresh(reset?: boolean): void;
+    /** Another recording is the one picked now, on any arrangement: the lists show that one, or none until they have it. */
+    pickedElsewhere(filePath: string): void;
     /** The theme went light or dark (the own colours were switched): the legend and the lines take the new ones, nothing is read. */
     themeChanged(): void;
     /** The folder table is narrowed to other files: an open view reads the trend of those (no recording is read). */
@@ -136,6 +140,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const diffTitle = part('[data-trend-diff-title]');
     /** The recording picked in a list (its channel and name: the same recording after the trend is read again), if any. */
     let picked: { channel: number; path: string } | null = null;
+    /** The file picked elsewhere (the table, the tiles) that no list has shown yet: it is the one picked here once one does. */
+    let awaited: string | null = null;
     /** Each row of the lists shown, with the recording it names and its image. */
     let rows = new Map<HTMLElement, { image: TrendImage; spread: NonNullable<TrendImage['spread']>; far: TrendFar }>();
     /** Where the trend is marked now (the picked recording's column), for inspect. */
@@ -242,6 +248,11 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
      * picked, and is shown again once it is listed.
      */
     const showPicked = (): void => {
+        const listed = awaited === null ? undefined : [...rows.values()].find(({ far }) => deps.fileOf?.(far.path) === awaited);
+        if (listed) {
+            picked = { channel: listed.image.channel, path: listed.far.path };
+            awaited = null;
+        }
         const found = picked && bands === 'spread' ? [...rows].find(([, item]) => item.image.channel === picked?.channel && item.far.path === picked.path) : undefined;
         for (const row of rows.keys()) {
             const lit = row === found?.[0];
@@ -408,6 +419,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         const item = row ? rows.get(row) : undefined;
         if (!item) return;
         const same = picked?.channel === item.image.channel && picked.path === item.far.path;
+        awaited = null;
         picked = same ? null : { channel: item.image.channel, path: item.far.path };
         if (picked) deps.picked?.(picked.path, picked.channel);
         showPicked();
@@ -424,6 +436,12 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             if ('error' in message) pending.reject(new Error(message.error));
             else pending.resolve(message.value);
         },
+        pickedElsewhere(filePath) {
+            if (picked && deps.fileOf?.(picked.path) === filePath) return;
+            picked = null;
+            awaited = filePath;
+            if (open) showPicked();
+        },
         refresh(reset = false) {
             if (!open) return;
             if (reset) {
@@ -434,6 +452,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 figure.hide();
                 last = null;
                 picked = null;
+                awaited = null;
                 showSpread([]);
                 showPicked();
                 showLegend([]);

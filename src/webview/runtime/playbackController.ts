@@ -73,6 +73,8 @@ export interface PlaybackControllerDeps {
      * until this says no, so the backend is asked for the new stretch once, at the release, not at every move.
      */
     holdsLoop?(): boolean;
+    /** Whether the page's region has none of this recording: a press then plays nothing (the page says why), never another stretch. */
+    outsideRegion?(trackIndex: number): boolean;
 }
 
 /** One track plays at a time: its element, the fades around starts, loops and ends, and the cursor following it. */
@@ -195,9 +197,10 @@ export class PlaybackController {
             this.notify('playback');
             return;
         }
+        this.dropBandPress();
+        if (deps.outsideRegion?.(idx)) { this.notify('playback'); return; }
         const loop = deps.loopRegion();
         const startNorm = from ?? (loop ? deps.loopPlace?.() ?? loop.start : deps.cursorNorm());
-        this.dropBandPress();
         const pressed = this.bandPresses;
         const clip = this.bandClipFor(idx, loop ? loop.start : startNorm);
         const madeFor = loopKey(loop);

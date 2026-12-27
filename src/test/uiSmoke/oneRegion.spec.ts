@@ -24,17 +24,17 @@ const bar = (page: Page) => page.locator('.track-stage-bar');
 const chip = (page: Page) => bar(page).locator('.step-chip', { hasText: STR.stepRegion });
 
 /** Two recordings of 2 s as tracks, the first compared, in Tracks. */
-async function twoTracks(page: Page, seconds: readonly [number, number] = [2, 2]): Promise<string[]> {
+async function twoTracks(page: Page, seconds: readonly [number, number] = [2, 2], audio: readonly [string, string] = ['', '']): Promise<string[]> {
     await openEntry(page, scanned!, { recipe: recipeFile(), docked: true });
     const rows = page.locator('[data-entry-rows] tr.entry-row');
     const paths = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
     await rows.nth(0).locator('[data-action="entry-row-track"]').click();
     await rows.nth(2).locator('[data-action="entry-row-track"]').click();
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toEqual(paths);
-    await page.evaluate(({ paths, seconds }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, at) => ({
-        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: seconds[at], channelCount: 1, sampleCount: 16000 * seconds[at],
+    await page.evaluate(({ paths, seconds, audio }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, at) => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: audio[at], sampleRateHz: 16000, durationSeconds: seconds[at], channelCount: 1, sampleCount: 16000 * seconds[at],
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
-    })) } })), { paths, seconds });
+    })) } })), { paths, seconds, audio });
     await expect(page.locator('.track-row')).toHaveCount(2);
     const role = page.locator(`.track-header details.role-chip[data-file-path="${paths[0]}"]`);
     await role.locator('summary').click();
@@ -133,6 +133,56 @@ test('the region compared ends with the recording being compared, not with a sho
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.00');
     await page.keyboard.press('2');
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
+});
+
+test('▶ on a recording the region has nothing of plays nothing and says so; one it has plays', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    /** Silence of that length, 8 bit at 8 kHz. */
+    const silence = (seconds: number): string => {
+        const head = Buffer.alloc(44), size = 8000 * seconds;
+        head.write('RIFF', 0); head.writeUInt32LE(36 + size, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+        head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(size, 40);
+        return `data:audio/wav;base64,${Buffer.concat([head, Buffer.alloc(size, 128)]).toString('base64')}`;
+    };
+    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/comparisonRuntime.ts';
+    const paths = await twoTracks(page, [1, 2], [silence(1), silence(2)]);
+    await frame(page, 1.2, 1.8);
+    // Audio that says whether it plays, without a sound device.
+    const quiet = (): Promise<void> => page.evaluate(() => document.querySelectorAll('audio').forEach(audio => {
+        let paused = true;
+        Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused });
+        audio.play = async () => { paused = false; };
+        audio.pause = () => { paused = true; };
+    }));
+    await quiet();
+    const playing = (): Promise<number> => page.evaluate(() => [...document.querySelectorAll('audio')].filter(audio => !audio.paused).length);
+    const press = (path: string): Promise<void> => page.locator(`.track-row[data-file-path="${path}"] [data-action="toggle-playback"]`).first().click();
+    await press(paths[0]);
+    await expect(page.locator('#hint-footer'), why).toHaveText(STR.nothingInFrame.replace('{name}', paths[0].split('/').at(-1)!));
+    expect(await playing(), why).toBe(0);
+    await press(paths[1]);
+    await expect.poll(playing, why).toBe(1);
+    // The other pressed while this one sounds: it stops, as a press on another recording always does.
+    await press(paths[0]);
+    await expect.poll(playing, why).toBe(0);
+    // One file as two tracks, the second a second later: each is asked by its own place on the time axis.
+    await page.evaluate(({ path, audioSource }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [0, 1].map(() => ({
+        filePath: path, fileName: path.split('/').at(-1), audioSource, sampleRateHz: 16000, durationSeconds: 1, channelCount: 1, sampleCount: 16000,
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    })) } })), { path: paths[0], audioSource: silence(1) });
+    const twice = page.locator(`.track-row[data-file-path="${paths[0]}"]`);
+    await expect(twice).toHaveCount(2);
+    await twice.nth(1).locator('details.track-more summary').click();
+    await twice.nth(1).locator('[data-action="offset-edit"]').click();
+    await twice.nth(1).locator('.track-offset-input').fill('1000');
+    await page.keyboard.press('Enter');
+    await expect(twice.nth(1).locator('.track-offset-val')).toContainText('1.000');
+    await frame(page, 1.2, 1.8);
+    await quiet();
+    await twice.nth(0).locator('[data-action="toggle-playback"]').click();
+    expect(await playing(), why).toBe(0);
+    await twice.nth(1).locator('[data-action="toggle-playback"]').click();
+    await expect.poll(playing, `${why} (the pressed track's own offset)`).toBe(1);
 });
 
 test('the region keeps its seconds when a track is moved in time', async ({ page }) => {
