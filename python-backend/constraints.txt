@@ -29,7 +29,7 @@ kiwisolver==1.5.1
 lazy-importer==0.1.0 ; python_full_version < '3.12'
 lazy-loader==0.6
 librosa==0.11.0 ; python_full_version < '3.12'
-librosa==1.0.1 ; python_full_version == '3.12.*'
+librosa==1.1.0 ; python_full_version == '3.12.*'
 librosa==1.1.0 ; python_full_version >= '3.13'
 llvmlite==0.50.0
 locket==1.0.0
