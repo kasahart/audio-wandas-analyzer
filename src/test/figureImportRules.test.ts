@@ -23,8 +23,8 @@ async function messages(file: string, code: string): Promise<string[]> {
 
 const OLD_IMPORTS = [
     "import { createStageSource } from '../runtime/stageSource';",
-    "import { attachPlotInteraction } from '../runtime/plotInteraction';",
-    "import { countedSet } from '../runtime/figureModel';",
+    "import { attachPlotInteraction } from '../runtime/common/plotInteraction';",
+    "import { countedSet } from '../runtime/common/figureModel';",
     "import { stageSpec } from '../runtime/trackStageMode';",
 ];
 
@@ -73,7 +73,7 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
 test('in runtime/, a screen\'s folder and web/ are imported by the files that put the screens together alone', async () => {
     const cases: Array<[string, string, boolean]> = [
         ['src/webview/runtime/web/probe.ts', "import { zipBlob } from './zipStore';", true],
-        ['src/webview/runtime/web/probe.ts', "import type { WebviewStateApi } from '../types';", true],
+        ['src/webview/runtime/web/probe.ts', "import type { WebviewStateApi } from '../common/types';", true],
         ['src/webview/runtime/web/probe.ts', "import type { UiStrings } from '../../../shared/i18n/strings';", true],
         ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../comparisonRuntime';", false],
         ['src/webview/runtime/probe.ts', "import { createStaticHost } from './web/staticHost';", false],
