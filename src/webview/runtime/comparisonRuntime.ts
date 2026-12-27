@@ -2272,7 +2272,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const comparedTracks = () => trackStore.displayOrder.map(trackId => trackStore.require(trackId)).filter(record => !record.runtime.hidden && !record.result.error);
     const comparedChannels = (): number | undefined => comparedTracks()
         .reduce<number | undefined>((fewest, record) => Math.min(fewest ?? Infinity, record.result.channelCount), undefined);
-    const comparedRate = (): number | undefined => comparedTracks()[0]?.result.sampleRateHz;
+    /** The lowest rate among them: a step's limit (a filter's cutoff) holds for every recording compared. */
+    const comparedRate = (): number | undefined => comparedTracks()
+        .reduce<number | undefined>((lowest, record) => Math.min(lowest ?? Infinity, record.result.sampleRateHz), undefined);
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
     const comparedRecipes = () => entryScreen.recipes({ channels: comparedChannels(), sampleRate: comparedRate() });
     stageMode = createTrackStageMode({

@@ -49,7 +49,7 @@ async function answer(page: Page, view: Record<string, unknown> = spectrum): Pro
 }
 
 /** Slots the table's two top rows and presses Enter: the track view compares them, as tracks, on the chain's end. */
-async function openComparison(page: Page, language = 'en', files: ScannedFile[] = scanned!, baseSlot = false): Promise<string[]> {
+async function openComparison(page: Page, language = 'en', files: ScannedFile[] = scanned!, baseSlot = false, rates: readonly number[] = []): Promise<string[]> {
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, files, { language, recipe });
     // Rows are a recording's channels, in name order: the first row, and the first of another condition (rpm).
@@ -62,19 +62,19 @@ async function openComparison(page: Page, language = 'en', files: ScannedFile[] 
     for (let step = 0; step < other; step++) await page.keyboard.press('ArrowDown');
     await page.keyboard.press(baseSlot ? '1' : '2');
     await page.keyboard.press('Enter');
-    await showTracks(page, paths);
+    await showTracks(page, paths, rates);
     return paths;
 }
 
 /** After Enter: the host analyses the slotted files as tracks; the steps mode asks for its pictures and gets them. */
-async function showTracks(page: Page, paths: string[]): Promise<void> {
+async function showTracks(page: Page, paths: string[], rates: readonly number[] = []): Promise<void> {
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     // The slotted files are analysed as tracks.
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toEqual(paths);
-    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
-        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+    await page.evaluate(({ paths, rates }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, index) => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: rates[index] ?? 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
-    })) } })), paths);
+    })) } })), { paths, rates });
     await expect(page.locator('.track-stage')).toBeVisible();
     await expect.poll(async () => (await stageScans(page)).length).toBeGreaterThan(0);
     // The first opening shows the chain's end.
@@ -1077,6 +1077,23 @@ test('coherence compares two channels of each recording: it comes with its pair 
     // × on coherence takes its pair too.
     await pressStepTool(bar.locator('.step-chip', { hasText: 'coherence' }), 'step-remove');
     await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz']);
+});
+
+test('a filter is held to half the lowest rate of the recordings compared, whichever is first, as it is typed', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const STR = getStrings('en');
+    await openComparison(page, 'en', scanned, true, [48000, 8000]);
+    const bar = page.locator('.track-stage-bar');
+    await bar.locator('.step-chip', { hasText: 'HPF' }).locator('[data-action="step-settings"]').click();
+    const cutoff = bar.locator('[data-step-param="cutoff"]');
+    await cutoff.fill('5000');
+    const rule = 'Rule: a step\'s limit holds for every recording compared (docs/display-rules.md R1). Fix: comparedRate in src/webview/runtime/comparisonRuntime.ts';
+    await expect(bar.locator('.step-field.is-invalid'), rule).toHaveCount(1);
+    await expect(bar.locator('[data-action="step-apply"]'), rule).toBeDisabled();
+    await bar.locator('.step-field.is-invalid').hover();
+    await expect(page.locator('#hint-footer'), rule).toHaveText(STR.stepNeedBelow.replace('{max}', '4000'));
+    await cutoff.fill('3000');
+    await expect(bar.locator('.step-field.is-invalid')).toHaveCount(0);
 });
 
 test('with a one-channel recording, coherence is measured against the base slot: the compared recording over the base one, and ⚙ switches the reference', async ({ page }) => {

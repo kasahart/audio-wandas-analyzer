@@ -528,11 +528,15 @@ def scan_cached(
     spans = [
         (spec.EDGE_GUARD_S, duration - spec.EDGE_GUARD_S) if offset is None else span_of(picked, spec.EDGE_GUARD_S)
     ]
+    # The same with those ends: whether there is a part at all, where what is left without them is none.
+    whole_spans = [span_of(picked)]
     if offset is not None and reference is not None:
         # Two recordings are paired over what both have on the timeline, and still have where the slice cuts them.
         base = _reference_frame(reference, sampling_rate, True)
         base_cut = _at_slice(reference[1]["recipe"], base)
-        spans += [span_of(base, spec.EDGE_GUARD_S), span_of(_at_slice(recipe, picked)), span_of(base_cut)]
+        cuts = [span_of(_at_slice(recipe, picked)), span_of(base_cut)]
+        spans += [span_of(base, spec.EDGE_GUARD_S), *cuts]
+        whole_spans += [span_of(base), *cuts]
         start, end = common_span(spans, *region_ends(region))
         start = at_base_sample(start, span_of(base_cut)[0], float(base_cut.sampling_rate))
     else:
@@ -543,8 +547,12 @@ def scan_cached(
     whole_file = stage == INPUT_STAGE or stage in plans["upstream"]
     if offset is None and region is not None and not whole_file and float(region["end"]) > duration + 1 / sampling_rate:
         raise MisfitError("region-end", f"region ends after the file ({duration:.3f} s)")
-    if end <= start and not whole_file and len(spans) > 1:
-        raise _no_overlap()
+    if end <= start and not whole_file and offset is not None:
+        first, last = common_span(whole_spans, *region_ends(region))
+        if last > first:
+            raise _too_short()
+        if len(spans) > 1:
+            raise _no_overlap()
     if end <= start and not whole_file and offset is not None and region is not None:
         raise MisfitError("region-outside", f"At its offset the file ({duration:.3f} s) has no part of the region")
     # Where a recording with no offset is cut: a step over time is computed at the same times for every recording.
@@ -567,9 +575,7 @@ def scan_cached(
         averaged = _welch_until(recipe, stage)
         shortest = int(welch_params(recipe)["n_fft"]) if averaged else 1  # type: ignore[call-overload]
         if (end - start) * sampling_rate < shortest:
-            raise MisfitError(
-                "too-short", f"Region is too short once the file's first and last {spec.EDGE_GUARD_S:g} s are skipped"
-            )
+            raise _too_short()
     input_name = plans["region"].inputs[0].name
     described: ScanInput = {
         "id": cached.input_id,
@@ -827,6 +833,12 @@ def _hears_nothing(frame: object, reading: FrameReading, heard: Heard) -> bool:
     if before <= float(reading.xs[1] - reading.xs[0]) / 1000:
         return False
     return heard.half <= before if heard.half else first_is_silence(frame, reading)
+
+
+def _too_short() -> MisfitError:
+    return MisfitError(
+        "too-short", f"Region is too short once the file's first and last {spec.EDGE_GUARD_S:g} s are skipped"
+    )
 
 
 def _no_overlap() -> MisfitError:

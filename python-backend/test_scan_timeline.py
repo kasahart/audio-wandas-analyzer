@@ -365,6 +365,23 @@ def test_with_no_common_part_the_scan_says_so_for_good(files, service) -> None:
     assert (apart["ok"], apart["misfit"], apart["lasting"]) == (False, "no-overlap", True)
 
 
+def test_a_part_of_the_first_or_last_015_s_alone_is_too_short_not_missing(files, service) -> None:
+    rule = (
+        "Rule: a refusal says its own reason: the first and last 0.15 s are there and not used "
+        "(docs/display-rules.md R1). Fix: whole_spans in python-backend/services/scan_service.py"
+    )
+    length = _scan(service, files["b"], SOUND, INPUT)["input"]["durationS"]
+    # Of a recording 5 s later, the region has its first, then its last, 0.1 s.
+    for region in ({"start": 4.0, "end": 5.1}, {"start": 5 + length - 0.1, "end": 6 + length}):
+        edge = _scan(service, files["b"], SOUND, region=region, offsetSeconds=5.0)
+        assert (edge["ok"], edge.get("misfit"), edge.get("lasting")) == (False, "too-short", True), rule
+    # A pair whose recordings meet in the last 0.1 s of the one and the first 0.1 s of the other.
+    base = {"filePath": files["a"], "step": "node-9", "recipe": COHERENCE}
+    meets = _scan(service, files["a"], SOUND, INPUT)["input"]["durationS"] - 0.1
+    pair = _scan(service, files["b"], COHERENCE, reference=base, offsetSeconds=meets)
+    assert (pair["ok"], pair.get("misfit"), pair.get("lasting")) == (False, "too-short", True), rule
+
+
 def test_what_is_before_the_slice_is_of_the_whole_recording_wherever_the_region_is(files, service) -> None:
     """The input and the steps before the slice are drawn whole, also of a recording that has no part of the region."""
     before = _node("wandas.audio.rms_trend", 3, "node-0", "input-0", dB=True)

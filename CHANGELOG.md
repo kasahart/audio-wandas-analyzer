@@ -8,6 +8,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - Going from one arrangement to another, a recording's picture starts from and goes to its own place: also after the tiles were sorted anew, after another column of values was chosen for the distribution, and with a recording listed as its second channel, which no longer travels as its first channel's spectrogram. A press on the row of arrangements let go elsewhere no longer lets a later drag change the arrangement (#1120).
 - Compare finishes with 49 or more recordings that each have a time offset of their own; it kept computing and never drew them all (#1119).
+- Compare: a region that has only the first or last 0.15 s of a recording with a time offset is said to be too short, as those are not used; it was said to have no part of the recording (#1121).
+- Compare: a filter's frequency is held to the lowest sampling rate of the recordings compared as it is typed. With a 48 kHz recording first and an 8 kHz one second, one above 4 kHz was accepted and then failed (#1121).
 
 ## 0.3.0
 
