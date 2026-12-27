@@ -13,6 +13,8 @@ import { bandText, createBandAudio, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
+import { createTestActions } from './tracks/testActions';
+import { createTestSnapshots } from './tracks/testSnapshots';
 import { createFrameControlsBox } from './tracks/frameControlsBox';
 import { loopAfterDrag, loopAfterGrip } from '../screens/loopDrag';
 import { stageBasis } from './compare/stageSource';
@@ -21,10 +23,8 @@ import { frequencyText, secondsText, secondsSpanText } from '../../shared/utils/
 import { trackTimelinePlacement } from './common/waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './tracks/offsetInlineEditor';
-import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSettingsForm, heightDragFromPayload, loopRegionFromPayload, setTestInputValue, testActionTrackId } from './common/testActionForms';
 import { nextRequestId } from './common/hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
-import { cursorLineOf } from '../charts/cursorSpectrum';
 import type { PictureGestures } from '../screens/pictureFrame';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
@@ -52,8 +52,6 @@ import { installRangePopover, linearAxis, openAxisPart } from '../shell/rangePop
 import { rangePopoverStrings } from '../../shared/i18n/strings';
 import { installHelpOverlay } from './common/helpOverlay';
 import { arrowCursorStep, isTextEntryTag, type GlobalShortcutAction } from './common/shortcuts';
-import { domSnapshotBase, latestSpectrogramSnapshot, shellSnapshot } from './common/testSnapshot';
-import { buildTrackSnapshot } from './common/comparisonSnapshot';
 import { syncCanvasSize } from './common/canvasSizing';
 import { trackRowFigureId } from './tracks/trackCanvasIds';
 import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
@@ -117,10 +115,10 @@ import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel } from './trend/trendPanel';
 import { createRecordingSession } from './recording/recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
-import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
+import type { ChannelSummary, SpectrogramDisplaySettings } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
-import type { ComparisonBootstrap, ComparisonTrackState, LoopRegion, PersistedWebviewState, TestAction, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
+import type { ComparisonBootstrap, ComparisonTrackState, LoopRegion, PersistedWebviewState, TimelineSpan, TrackFileView, TrackId, TrackRuntimeState } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
     const state = normalizeRuntimeState(injectedState);
@@ -140,7 +138,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const testBridge = new ComparisonTestBridge(window, messaging);
     const runtimeEvents = new RuntimeEventFeed();
     testBridge.observe(runtimeEvents);
-    testBridge.provide({ build: buildTestSnapshot, fallback: fallbackTestSnapshot });
+    testBridge.provide({ build: () => testSnapshots.build(), fallback: error => testSnapshots.fallback(error) });
     const requestAnimationFrame = window.requestAnimationFrame.bind(window);
     const cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
     const performance = window.performance;
@@ -1170,21 +1168,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         sources.showPython(pythonEnvironmentStateFromMessage(msg));
     });
     testBridge.onActions(function (msg) {
-        if (msg.inputValues && typeof msg.inputValues === 'object') {
-            const inputValues = msg.inputValues;
-            // Tests set the heights the drag handles would: track-height-input / spectrum-height-input.
-            Object.keys(inputValues).forEach(function (action: string) {
-                const height = Number(inputValues[action]);
-                const kind = action === 'track-height-input' ? 'track' : action === 'spectrum-height-input' ? 'spectrum' : null;
-                if (kind && Number.isInteger(height)) setHeight(kind, height);
-            });
-        }
         try {
-            if (Array.isArray(msg.actions)) {
-                msg.actions.forEach(function (entry) {
-                    handleTestAction(entry);
-                });
-            }
+            testActions.run(msg);
         }
         finally {
             testBridge.publishFor(msg.actionId);
@@ -1193,102 +1178,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
         }
     });
-    function handleTestAction(entry: string | TestAction): void {
-        if (typeof entry === 'string') {
-            if (sources.act(entry)) {
-                return;
-            }
-            handleToolbarAction(entry);
-            return;
-        }
-        if (!entry || typeof entry !== 'object' || typeof entry.action !== 'string') {
-            return;
-        }
-        const actionTrackId = testActionTrackId(entry, id => trackStore.protocolIndexForId(id) !== null, trackIdAtIndex);
-        const idx = actionTrackId ? trackIndexForId(actionTrackId) : -1;
-        const payload = entry.payload;
-        const trackActions: Record<string, (trackId: TrackId, trackIndex: number) => void> = {
-            'offset-up': (_, trackIndex) => adjustOffset(trackIndex, 0.01),
-            'offset-down': (_, trackIndex) => adjustOffset(trackIndex, -0.01),
-            'remove-track': trackId => removeTrack(trackId),
-            'set-track-offset': (_, trackIndex) => {
-                const offsetSeconds = Number(payload?.offsetSeconds ?? 0);
-                if (!payload || !Number.isFinite(offsetSeconds)) {
-                    return;
-                }
-                setTrackOffset(trackIndex, offsetSeconds);
-            },
-        };
-        const payloadActions: Record<string, (p: Record<string, unknown>) => void> = {
-            'resize-height-drag': p => {
-                const drag = heightDragFromPayload(p);
-                heightResize.begin(drag.kind, drag.startY);
-                heightResize.update(drag.endY);
-                heightResize.end();
-            },
-            'apply-spectrogram-settings': p => {
-                if (!specSettingsPopover.isOpen()) {
-                    specSettingsPopover.open();
-                }
-                fillSpectrogramSettingsForm(document, p);
-                specSettingsPopover.applyAutoState();
-                requiredElementById(document, 'spec-apply').click();
-            },
-            'set-cursor': p => {
-                moveCursor(Number(p.cursorNorm));
-                cursorAnswers.schedule('immediate');
-            },
-            // A listed file shown as a track or taken off, as the entry table's slots and ＋ do.
-            'set-file-selected': p => setFilesShown([String(p.filePath)], !!p.selected),
-            // Every listed file at once, shown or taken off (the e2e's folder-wide steps).
-            'set-all-files-selected': p => {
-                if (p.selected) { selectTracks(allSelectableFilePaths, true); return; }
-                selection.clear();
-                sources.countListed();
-                postSelectedFiles(true);
-            },
-            // A key pressed and released where the focus is, as the browser gives it (its target is never the window).
-            'press-key': p => {
-                for (const type of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { key: String(p.key), bubbles: true, cancelable: true }));
-            },
-            'mouse-event': p => dispatchTestMouseEvent(document, p),
-            'set-input-value': p => setTestInputValue(document, p),
-            // The spectrum overlay's PNG (the menu's too) or CSV (no menu offers it) from the figure service.
-            'export-figure': p => stageMode?.exportFigure(p.kind === 'csv' ? 'csv' : 'png'),
-            'set-loop-region': p => {
-                const region = loopRegionFromPayload(p);
-                if (region) {
-                    setLoopRegion(region);
-                }
-            },
-            'set-spectrogram-display': p => {
-                if (!specSettingsPopover.isOpen()) {
-                    specSettingsPopover.open();
-                }
-                setSpectrogramDisplay(fillSpectrogramDisplayForm(document, p));
-            },
-        };
-        const trackAction = Object.hasOwn(trackActions, entry.action) ? trackActions[entry.action] : undefined;
-        if (trackAction) {
-            if (actionTrackId && idx >= 0) {
-                trackAction(actionTrackId, idx);
-            }
-            return;
-        }
-        const payloadAction = Object.hasOwn(payloadActions, entry.action) ? payloadActions[entry.action] : undefined;
-        if (payloadAction) {
-            if (payload) {
-                payloadAction(payload);
-            }
-            return;
-        }
-        if (entry.action === 'open-spectrogram-settings') {
-            const gear = buttonMatching(document, '[data-action="spectrogram-settings"]');
-            if (gear) {
-                gear.click();
-            }
-        }
-    }
     function computeTrackFileView(result: ComparisonTrackState, trackIndex: number, offsetSeconds?: number): TrackFileView {
         const offsetSec = offsetSeconds === undefined ? trackRuntimeAt(trackIndex).offsetSeconds : offsetSeconds;
         const { offsetNorm: trackStart, trackDurRatio } = trackTimelinePlacement(offsetSec, result.durationSeconds, trackStore.globalSpan());
@@ -2033,9 +1922,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             }),
         });
     });
-    function isReanalyzeBusy() {
-        return spectrogramSettings.reanalyzeBusy;
-    }
 
     /** A row's waveform amplitude as zoomed into: what it shows from bottom to top, at the range field's numbers (R9). */
     function zoomedAmplitude(result: ComparisonTrackState, channelIndex: number) {
@@ -2049,97 +1935,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const gs = trackStore.globalSpan();
         const ends = linearWindowEnds(gs.startSec, gs.startSec + gs.spanSec, waveformView.timeRange());
         return { start: ends.min, end: ends.max };
-    }
-    function buildTestSnapshot(): Record<string, unknown> {
-        const trackSnapshot = buildTrackSnapshot({
-            tracks: trackStore.activeIds().map(function (trackId) {
-                const record = trackStore.require(trackId);
-                return {
-                    trackId,
-                    trackIndex: record.protocolIndex,
-                    result: record.result,
-                    offsetSeconds: record.runtime.offsetSeconds,
-                    hidden: record.runtime.hidden,
-                };
-            }),
-            globalSpan: trackStore.globalSpan(),
-            zoomStart: waveformView.start,
-            zoomEnd: waveformView.end,
-            spectrogramDisplay: spectrogramSettings.display,
-            spectrumLine: track => !!spectrumPanel.inspect()?.lanes.some(lane => lane.lines.some(line => cursorLineOf(line.id)?.track === track.trackId)),
-            waveformAxisLabels: track => {
-                const lane = rowsScreen.inspect(track.trackId, 0)?.lanes.find(found => found.id === TRACK_WAVE_LANE);
-                return lane ? [...lane.yTicks.map(tick => tick.text), lane.axisNames.y] : [];
-            },
-            waveformLane: track => {
-                const lane = rowsScreen.inspect(track.trackId, 0)?.lanes.find(found => found.id === TRACK_WAVE_LANE);
-                return lane?.range ? { frame: lane.frame, range: [lane.range.y[0], lane.range.y[1]] } : null;
-            },
-            waveformDrawn: track => {
-                const lane = rowsScreen.inspect(track.trackId, 0)?.lanes.find(found => found.id === TRACK_WAVE_LANE);
-                const xs = (lane?.lines ?? []).flatMap(line => line.points.flatMap(point => (point ? [point[0]] : [])));
-                return lane && xs.length ? { minX: Math.min(...xs), maxX: Math.max(...xs), left: lane.frame.left, width: lane.frame.width } : null;
-            },
-            spectrumTexts: () => (spectrumPanel.inspect()?.lanes ?? []).flatMap(lane => [...lane.xTicks.map(tick => tick.text), lane.axisNames.x, ...lane.yTicks.map(tick => tick.text), lane.axisNames.y]),
-            spectrogramTexts: track => {
-                const lane = rowsScreen.inspect(track.trackId, 0)?.lanes.find(found => found.image);
-                return lane?.image ? [...lane.yTicks.map(tick => tick.text), lane.axisNames.y, ...lane.image.colourTicks.map(tick => tick.text), lane.image.colourName] : [];
-            },
-        });
-        let latestSpectrogram;
-        try {
-            const first = trackIdAtIndex(0);
-            latestSpectrogram = latestSpectrogramSnapshot(first ? rowsScreen.held(first)?.whole : null, spectrogramSettings.settings);
-        }
-        catch { /* ignore */ }
-        return {
-            ...domSnapshotBase(document),
-            zoomStart: waveformView.start,
-            zoomEnd: waveformView.end,
-            amplitudeZoomMinNorm: waveformView.amplitudeMin,
-            amplitudeZoomMaxNorm: waveformView.amplitudeMax,
-            cursorNorm: viewState.cursor,
-            visibleSpectrumTrackCount: trackSnapshot.visibleSpectrumTrackCount,
-            contentType: contentType,
-            spectrumBandsPerOctave: spectrumBandsPerOctave,
-            reanalyzeBusy: isReanalyzeBusy(),
-            latestSpectrogram: latestSpectrogram,
-            axisLabels: trackSnapshot.axisLabels,
-            displayOrder: trackStore.displayOrder.slice(),
-            specFreqStart: spectrumPanel.zoomParts().specFreqStart,
-            specFreqEnd: spectrumPanel.zoomParts().specFreqEnd,
-            trackHeight: layout.trackHeight,
-            spectrumOverlayHeight: layout.spectrumOverlayHeight,
-            spectrogramFrequencyView: spectrogramFrequencyView ? { ...spectrogramFrequencyView } : null,
-            lastAnnounce: (function () {
-                const el = document.getElementById('a11y-announce');
-                return el ? (el.textContent || '') : '';
-            })(),
-            tracks: trackSnapshot.tracks,
-            entry: entryScreen.snapshot(),
-            comparison: stageMode?.snapshot() ?? null,
-            ...shellSnapshot(document, audioFader.contextState()),
-            lastPlayRejection: playback.lastPlayRejection,
-        };
-    }
-    function fallbackTestSnapshot(e: unknown): Record<string, unknown> {
-        return {
-            ...domSnapshotBase(document),
-            zoomStart: waveformView.start,
-            zoomEnd: waveformView.end,
-            cursorNorm: viewState.cursor,
-            visibleSpectrumTrackCount: 0,
-            contentType: contentType,
-            reanalyzeBusy: isReanalyzeBusy(),
-            axisLabels: { spectrumOverlay: [], spectrogramPerTrack: [], waveformPerTrack: [] },
-            displayOrder: trackStore.displayOrder.slice(),
-            specFreqStart: 0,
-            specFreqEnd: 1,
-            trackHeight: layout.trackHeight,
-            spectrumOverlayHeight: layout.spectrumOverlayHeight,
-            lastAnnounce: e instanceof Error ? e.message : String(e),
-            tracks: [],
-        };
     }
     function buildLayout() {
         if (isSelectionMode) {
@@ -3378,6 +3173,37 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             spectrogramSettings.applyStft(settings);
             reanalyzeSpectrogram();
         },
+    });
+    const testActions = createTestActions({
+        document,
+        press(action) { if (!sources.act(action)) handleToolbarAction(action); },
+        known: id => trackStore.protocolIndexForId(id) !== null,
+        trackAt: trackIdAtIndex,
+        indexOf: trackIndexForId,
+        moveTrack: adjustOffset,
+        setTrackOffset, removeTrack,
+        setCursor(norm) { moveCursor(norm); cursorAnswers.schedule('immediate'); },
+        setLoop: setLoopRegion,
+        setFilesShown,
+        showAllFiles: () => selectTracks(allSelectableFilePaths, true),
+        hideAllFiles() { selection.clear(); sources.countListed(); postSelectedFiles(true); },
+        setHeight, heightResize,
+        settings: specSettingsPopover,
+        setSpectrogramDisplay,
+        exportFigure: kind => stageMode?.exportFigure(kind),
+    });
+    const testSnapshots = createTestSnapshots({
+        document, trackStore, firstTrack: () => trackIdAtIndex(0), waveformView, spectrumPanel, rowsScreen, spectrogramSettings, layout,
+        cursor: () => viewState.cursor,
+        contentType: () => contentType,
+        audioContext: () => audioFader.contextState(),
+        screens: () => ({
+            spectrumBandsPerOctave,
+            spectrogramFrequencyView: spectrogramFrequencyView ? { ...spectrogramFrequencyView } : null,
+            entry: entryScreen.snapshot(),
+            comparison: stageMode?.snapshot() ?? null,
+            lastPlayRejection: playback.lastPlayRejection,
+        }),
     });
     const reanalyzeOverlay = installReanalyzeOverlay(document, {
         defaultMessage: STR.reanalyzingDefault,

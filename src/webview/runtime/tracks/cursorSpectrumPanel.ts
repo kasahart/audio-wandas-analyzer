@@ -44,6 +44,8 @@ export interface CursorSpectrumPanelDeps {
     keepPeakMarks(on: boolean): void;
 }
 
+export type CursorSpectrumPanel = ReturnType<typeof createCursorSpectrumPanel>;
+
 export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     const { document, strings, trackStore, answers } = deps;
     /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
