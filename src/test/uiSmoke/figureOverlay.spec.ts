@@ -194,6 +194,11 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     await expect.poll(async () => (await roleStrokes()).length, { timeout: 15_000 }).toBe(2);
     expect(await roleStrokes(), 'the lines are stroked in the declared order: the base, then compare 1 over it (R6). Fix: the Figure\'s painter must stroke lane.lines in their order (src/webview/figure/figure.ts)').toEqual(['#3b82f6', '#d4b20f']);
     expect(now.lanes[0].axisNames).toEqual({ x: 'Frequency [Hz]', y: expect.stringMatching(/^Level.*\[dBFS\]$/u) as unknown as string });
+    // Where the two differ most is said from the first look on, the Δ not drawn yet (R7).
+    const said = 'Rule: the largest Δ is said over the plots from the first look on, the Δ lane drawn or not (docs/display-rules.md R7). Fix: src/webview/screens/deltaHeadline.ts, trackStageMode.ts [data-stage-figure-head]';
+    const headline = page.locator('[data-stage-figure-headline]');
+    await expect(headline, said).toHaveText(/^largest Δ \(Compare 1 − Base\) 1\.5\d* kHz \+\d+\.\d dB · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u, { timeout: 30_000 });
+    const [first, before] = [await headline.textContent(), (await page.locator('[data-stage-figure-head]').boundingBox())!];
     // Δ: a lane under the overlay, sharing the axis across.
     await page.locator('[data-action="stage-diff"]').click();
     await expect.poll(async () => (await seen(page)).lanes.map(lane => lane.id), { timeout: 30_000 }).toEqual(['overlay', 'delta']);
@@ -202,18 +207,16 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     expect(both.lanes[1].range!.x).toEqual(both.lanes[0].range!.x);
     expect(both.lanes[1].axisNames.y).toBe('Δ = Compare 1 − Base [dB]');
     // The Δ headline: where the difference is largest, the narrow tone, in the readout's form, then the band it stands in.
-    await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ \(Compare 1 − Base\) 1\.5\d* kHz \+\d+\.\d dB · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u);
-    // It stands over the Δ lane it is of, between the overlay's frame and the Δ's (R7): not over the overlay.
-    const frames = (await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { top: number; height: number } }> } }).__figureInspect().lanes.map(lane => lane.frame)));
+    await expect(headline, 'the same words with the Δ drawn').toHaveText(first!);
+    // It stands in the row of buttons over the plots, where it stood before the Δ was drawn (R7): on no plot.
     const canvasBox = (await page.locator(FIGURE).boundingBox())!;
     const headBox = (await page.locator('[data-stage-figure-head]').boundingBox())!;
-    const rule = 'Rule: the largest Δ is said at the Δ lane (R7, docs/display-rules.md). Fix: src/webview/screens/compareOverlay.ts places [data-stage-figure-head] on the Figure\'s placed lanes';
-    expect(headBox.y, rule).toBeGreaterThanOrEqual(canvasBox.y + frames[0].top + frames[0].height - 1);
-    expect(headBox.y + headBox.height, rule).toBeLessThanOrEqual(canvasBox.y + frames[1].top + 1);
+    expect(headBox.y + headBox.height, said).toBeLessThanOrEqual(canvasBox.y + 1);
+    expect(headBox.y, `${said}. It moves no line when the Δ is drawn`).toBeCloseTo(before.y, 0);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
-test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, Tracks shows the same band; a Δ over time has no button', async ({ page }) => {
+test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, the bottom bar says that band; a Δ over time has no button', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
     const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/trackStageMode.ts listenToDelta, src/webview/runtime/comparisonRuntime.ts listenThrough.';
@@ -243,7 +246,6 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     const band = own.headlines[0].band!;
     expect(band.low, 'the band holds its peak').toBeLessThan(own.headlines[0].x);
     expect(band.high).toBeGreaterThan(own.headlines[0].x);
-    expect((await seen(page) as unknown as { headlineBand: [number, number] | null }).headlineBand, fix).toEqual([band.low, band.high]);
     // Every bin inside the band keeps half the peak's height (and 3 dB), the bin past each end does not: of every value, as the backend writes them out.
     const delta = exported.columns.find(column => column.line === own.headlines[0].line)!;
     const least = Math.max(Math.abs(own.headlines[0].value) / 2, 3);
@@ -267,18 +269,15 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect.poll(async () => (await asks()).length, { message: fix }).toBe(1);
     const [ask] = await asks();
     expect([ask.filePath, ask.lowHz, ask.highHz], fix).toEqual([files![1].filePath, band.low, band.high]);
-    // Beside the headline, and on every track's row, the band ▶ now plays through.
-    const chip = page.locator('[data-stage-figure-head] .stage-listen-band');
-    await expect(chip, fix).toBeVisible();
-    const chipText = await chip.textContent();
-    expect(chipText).toMatch(/^▶ 1\.\d+–1\.\d+ kHz$/u);
-    expect(await page.locator('.track-header .track-listen-band').evaluateAll(chips => chips.map(item => [(item as HTMLElement).hidden, item.textContent])), 'the same band is what Tracks shows').toEqual([[false, chipText], [false, chipText]]);
+    // The bottom bar says the band ▶ now plays through, as on every arrangement (R1).
+    const chip = page.locator('[data-bc-band-said]');
+    await expect(chip, fix).toHaveText(/^1\.\d+–1\.\d+ kHz…?$/u);
     // The sound is wandas' own (the backend's band-audio of that stretch and band); once it plays, the button is pressed.
     const made = await backend!.request({ cmd: 'band-audio', filePath: ask.filePath, startNorm: ask.startNorm, endNorm: ask.endNorm, lowHz: ask.lowHz, highHz: ask.highHz });
     await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: ask.requestId });
     await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(1);
-    // Again: it stops; the band stays until the chip gives the whole sound back.
+    // Again: it stops; the band stays until its × gives the whole sound back.
     await button.click();
     await expect(button, fix).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(0);
@@ -292,9 +291,8 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await page.keyboard.press('Enter');
     await expect(button, fix).toHaveAttribute('aria-pressed', 'false');
-    await chip.click();
+    await page.locator('[data-action="play-band-clear"]').click();
     await expect(chip).toBeHidden();
-    await expect(page.locator('.track-header .track-listen-band').first()).toBeHidden();
 
     // A Δ over time (the input's samples): its headline names a time, no band, and is no button to press.
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
@@ -420,7 +418,7 @@ test('a narrow tone is drawn at its full level on the thinned whole spectrum, an
     // as the figure service exports it unthinned, lies inside the drawn envelope of its own column.
     const lane = zoomed.lanes[0];
     const draw = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: Record<string, unknown> }> }).__uiSmokePostedMessages
-        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)!.payload!);
+        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw' && (message.payload as { spec: { lanes: Array<{ id: string }> } }).spec.lanes.some(lane => lane.id === 'overlay')).at(-1)!.payload!);
     const asked = await backend!.request({ cmd: 'figure-draw', ...draw, figureId: 'r3-check', generation: 1, requestNumber: 1 }) as { dataId: string };
     const exported = await backend!.request({ cmd: 'figure-export', spec: draw.spec, view: draw.view, dataId: asked.dataId, requestNumber: 1 }) as { columns: Array<{ line: string; xs: number[]; values: Array<number | null> }> };
     await backend!.request({ cmd: 'figure-release', figureId: 'r3-check' });

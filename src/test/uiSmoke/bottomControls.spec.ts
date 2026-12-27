@@ -58,9 +58,9 @@ async function soundsWatched(page: Page): Promise<void> {
     });
 }
 const EVERY = ['play-chosen', 'play-moderepeat', 'play-modethrough', 'play-modefollow', 'touch-plays', 'role-chip0', 'role-chip1', 'role-chip2', 'role-chip3', 'entry-tiles-chain', 'play-stop-back',
-    'play-region-set', 'play-region-clear', 'play-band-set', 'play-band-clear'];
+    'play-region-open', 'play-region-set', 'play-region-clear', 'play-band-open', 'play-band-set', 'play-band-clear'];
 
-test('the bar is one line right above the footer, 40 px high, at 1400 and 900 px in Tracks and Compare; narrower, what has no room waits under Details and nothing is lost', async ({ page }) => {
+test('the bar is one line right above the footer, 40 px high, whole at 1400 px and at 900 px but for Touch plays, in Tracks and Compare; what has no room waits under Details and nothing is lost', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row').first()).toBeVisible();
@@ -73,9 +73,11 @@ test('the bar is one line right above the footer, 40 px high, at 1400 and 900 px
         await onStop(page, arrangement);
         for (const width of [1400, 900]) {
             await page.setViewportSize({ width, height: width === 1400 ? 900 : 700 });
-            await expect.poll(async () => (await laid(page)).more, { message: `${RULE} At ${width} px every part is in the row (${arrangement}). Fix: comparisonDocument.ts .bottom-controls / .bc-items` }).toEqual([]);
+            // (Touch plays is a setting, left alone once chosen: the first to give way.)
+            const mayWait = width === 900 ? ['touch'] : [];
+            await expect.poll(async () => (await laid(page)).more.filter(name => !mayWait.includes(name!)), { message: `${RULE} At ${width} px every other part is in the row (${arrangement}). Fix: comparisonDocument.ts .bottom-controls / .bc-items` }).toEqual([]);
             const seen = await laid(page);
-            expect(seen.row).toEqual(['play', 'modes', 'touch', 'roles', 'loop', 'time']);
+            expect(seen.row).toEqual(['play', 'at', 'modes', 'touch', 'roles', 'region', 'band'].filter(name => !seen.more.includes(name)));
             expect(seen.oneLine, `${RULE} One line at ${width} px (${arrangement}).`).toBe(true);
             expect(seen.height, 'the bar is 40 px high').toBe(40);
             expect(seen.above, 'the bar stands right above the footer').toBe(true);
@@ -87,7 +89,7 @@ test('the bar is one line right above the footer, 40 px high, at 1400 and 900 px
     await expect.poll(async () => (await laid(page)).more.length, { message: 'at 320 px some parts wait under Details' }).toBeGreaterThan(0);
     const narrow = await laid(page);
     expect(narrow.row.slice(0, 1).concat(narrow.row.filter(name => name === 'roles')), `${RULE} Play / Stop and the roles never leave the row.`).toEqual(['play', 'roles']);
-    expect([...narrow.row, ...narrow.more].sort(), 'no part is lost').toEqual(['loop', 'modes', 'play', 'roles', 'time', 'touch']);
+    expect([...narrow.row, ...narrow.more].sort(), 'no part is lost').toEqual(['at', 'band', 'modes', 'play', 'region', 'roles', 'touch']);
     expect(narrow.oneLine, 'what stays is on one line inside the bar').toBe(true);
     expect(narrow.actions.sort(), 'every control is there, once').toEqual([...EVERY].sort());
     await expect(bar(page).locator('[data-bc-more] > summary'), 'Details says it holds parts of the row').toHaveClass(/is-holding/);
@@ -99,6 +101,21 @@ test('the bar is one line right above the footer, 40 px high, at 1400 and 900 px
         await page.keyboard.press('Escape');
         await expect(bar(page).locator('[data-bc-more]')).not.toHaveAttribute('open', '');
     }
+    // A region set while its words wait under Details: Details says so (it decides what is heard), and no longer once it is cleared.
+    const details = bar(page).locator('[data-bc-more] > summary');
+    await expect(details).not.toHaveClass(/is-limiting/);
+    await details.click();
+    const ends = bar(page).locator('[data-stretch="region"] input');
+    await ends.nth(0).fill('0.2');
+    await ends.nth(1).fill('0.6');
+    await bar(page).locator('[data-action="play-region-set"]').click();
+    await page.keyboard.press('Escape');
+    await expect(details, 'Rule: a region or band set is said in the bar at every width (R17). Fix: bottomControls.ts tellLimits()').toHaveClass(/is-limiting/);
+    await expect(details).toHaveAttribute('aria-label', STR.playBarDetailsLimits);
+    await details.click();
+    await bar(page).locator('[data-action="play-region-clear"]').click();
+    await page.keyboard.press('Escape');
+    await expect(details).not.toHaveClass(/is-limiting/);
     await page.setViewportSize({ width: 1400, height: 900 });
     await expect.poll(async () => (await laid(page)).more, { message: 'with room again every part is back in the row' }).toEqual([]);
 });
@@ -234,12 +251,12 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     await expect(page.locator('#hint-footer'), `${FIX} roleAtHand`).toHaveText(STR.roleBarNoChosen);
     const rows = page.locator('[data-entry-rows] tr.entry-row');
     const [first, second] = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
-    await rows.nth(0).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+    await rows.nth(0).locator('.entry-nm').click();
     await role(page, 1).click();
     await expect.poll(async () => ((await rendered(page)).entry.slots[1] ?? '').split('#')[0], { message: `Rule: an empty role's chip gives the role to the recording chosen. ${FIX} roleAtHand` }).toBe(first);
     await expect(role(page, 1)).not.toHaveClass(/is-empty/);
     await expect(role(page, 1)).toHaveAttribute('aria-label', new RegExp(`^1 ${STR.dsSlotCompare.replace('{n}', '1')}: `, 'u'));
-    await rows.nth(2).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+    await rows.nth(2).locator('.entry-nm').click();
     await role(page, 2).click();
     await expect.poll(async () => ((await rendered(page)).entry.slots[2] ?? '').split('#')[0]).toBe(second);
     const picked = async (): Promise<string | null> => ((await rendered(page)).entry.focused ?? '').split('#')[0] || null;
@@ -338,7 +355,7 @@ test('a recording given a role from the bar in Tracks, its row not ticked, is a 
     const rows = page.locator('[data-entry-rows] tr.entry-row');
     // Rows are channels, two to a recording: the third is the next recording's.
     for (const [slot, row] of [[0, 0], [1, 2]]) {
-        await rows.nth(row).locator('td.entry-name').click({ position: { x: 12, y: 10 } });
+        await rows.nth(row).locator('.entry-nm').click();
         await page.evaluate(() => { (window as unknown as { __uiSmokePostedMessages: unknown[] }).__uiSmokePostedMessages.length = 0; });
         await role(page, slot).click();
         const line = (await rendered(page)).entry.slots[slot];

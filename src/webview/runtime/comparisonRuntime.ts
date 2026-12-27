@@ -143,7 +143,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const setTimeout = (handler: () => void, timeout?: number) => window.setTimeout(handler, timeout);
     const clearTimeout = (timeoutId: number) => window.clearTimeout(timeoutId);
     const performance = window.performance;
-    const navigator = window.navigator;
     const ResizeObserver = window.ResizeObserver;
     const getComputedStyle = window.getComputedStyle.bind(window);
     const isSelectionMode = state.mode === 'directory-selection' || vscode.selectionPanel === true;
@@ -269,7 +268,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         scheduleRender,
         refreshSpectrum: scheduleSpectrumRefresh,
         showTime: seconds => updatePlaybackDisplay(seconds),
-        syncLoopBadge: updateLoopBadge,
+        syncLoopBadge: updateLoopTimeDisplay,
         requestAnimationFrame,
         cancelAnimationFrame,
         // Through the band picked on the cursor spectrum: the stretch made by wandas in the backend (bandAudio.ts).
@@ -291,7 +290,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         bandState: (now, _trackId, why) => {
             listenBandState = now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) };
-            writeListenBand();
+        bottom.controls?.sync();
             updatePlaybackButtons();
             scheduleRender();
             if (now === 'failed' && listenBand) {
@@ -1064,7 +1063,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         playback.bandChanged();
         tilesFrame?.();
         bottom.controls?.sync();
-        writeListenBand();
         updateZoomToSelectionBtn();
         renderOverlaySpectrum();
         // Every row's spectrogram draws the band's edges across it.
@@ -1080,26 +1078,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const low = round(Math.max(0, Math.min(x[0], x[1]))), high = round(Math.max(x[0], x[1]));
         if (high > low) setListenBand({ low, high });
         return () => setListenBand(before);
-    }
-    /**
-     * While a band is listened to through, the spectrum's header says which (with its ✕), and each track's row says it
-     * by its ▶: the ▶ no longer plays the whole sound. A press waiting for the band's sound says so there too.
-     */
-    function writeListenBand(): void {
-        const holder = document.getElementById('spectrum-listen');
-        const band = listenBand;
-        const text = band === null ? ''
-            : listenBandState?.state === 'making' ? STR.listenBandMaking.replace('{band}', () => bandText(band))
-            : STR.listenBandShown.replace('{band}', () => bandText(band));
-        if (holder) {
-            holder.hidden = band === null;
-            const words = holder.querySelector<HTMLElement>('.spectrum-listen-text');
-            if (words) words.textContent = text;
-        }
-        document.querySelectorAll<HTMLElement>('.track-listen-band, .stage-listen-band').forEach(chip => {
-            chip.hidden = band === null;
-            chip.textContent = band === null ? '' : STR.trackListenBand.replace('{band}', () => bandText(band));
-        });
     }
     function spectrumPointClicked(pick: FigurePick): (() => void) | void {
         if (!peakMarks) return;
@@ -1166,7 +1144,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * fraction of a lane's band, so lanes of different sample rates (different Nyquist tops) show the same frequencies.
      */
     let spectrogramFrequencyView: { lowHz: number; highHz: number } | null = null;
-    /** The region last taken away (a press outside the frame, Whole time, Play through, Compare's ×), in seconds: Repeat brings it back. */
+    /** The region last taken away (a press outside the frame, Region ×, Play through, Compare's ×), in seconds: Repeat brings it back. */
     let regionTakenAway: LoopRegion | null = null;
     /** The trigger's event being listened to: the view's loop is, for now, its stretch and not the region. */
     let eventHeard: { path: string; start: number; end: number } | null = null;
@@ -1835,12 +1813,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     // (Declared, not a const: the layout's empty text asks it before this line runs.)
     function trackReady(filePath: string): boolean { return trackStore.activeIds().some(id => trackStore.require(id).result.filePath === filePath); }
-    function playWhenReady() {
-        const filePath = selection.takeReadyPlay(trackReady);
-        if (!filePath) return;
-        const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
-        if (trackId) playListed(trackId);
-    }
     /** A row's ▶: beside the tracks, as the track's own (from the cursor); where no cursor is seen, from the recording's start. */
     function playListed(trackId: TrackId) {
         if (entryScreen.isOpen()) playback.toggleFromStart(trackId); else playback.toggle(trackId);
@@ -1946,10 +1918,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             }
             const record = trackRecordForPath(filePath);
             if (record && !record.runtime.hidden) { playListed(record.id); return; }
-            // Not a track yet (or hidden): shown as one, it plays once analysed.
-            selection.queuePlay(filePath);
-            setFilesShown([filePath], true);
-            playWhenReady();
+            // No track of its own (or hidden): it is only listened to. What is drawn and compared stays as it is (R1).
+            const row = entryScreen.tileRows().tiles.find(tile => tile.filePath === filePath);
+            if (row) tilePanel?.playPicture(row);
         },
         playing() {
             return entryPlayingPath();
@@ -2041,7 +2012,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     if (band) spectrumBanded(band);
                     scheduleRender();
                 },
-                clear() { setRegion(null); setListenBand(null); scheduleRender(); },
                 clip: ask => bandAudio.clip(ask),
                 paint: (layer, size, lanes, said) => pictureGestures.paint(layer, size, lanes, said),
             },
@@ -2143,6 +2113,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             chain: stop === 'tiles' && tilePanel ? tilePanel.chains() : null,
             region: timesHeld.region && { from: timesHeld.region.start, to: timesHeld.region.end },
             band: listenBand && { from: listenBand.low, to: listenBand.high },
+            bandSaid: listenBand && { text: bandText(listenBand), making: listenBandState?.state === 'making' },
+            at: atHandPath(playing),
             earliest: trackStore.activeIds().length ? trackStore.globalSpan().startSec : 0,
             held: playback.waitingTrackId !== null || (playback.trackId !== null && playback.isActive(playback.trackId)),
         };
@@ -2160,6 +2132,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const running = soundingTrackId();
         if (running !== null) playback.toggle(running);
         return running !== null;
+    }
+    /** The name of the recording the bar's ▶ is of: the one that sounds, else the one playAtHand would play. */
+    function atHandPath(playing: string | null): string | null {
+        const stop = arrangement();
+        const trackId = stop === 'tracks' && playing === null ? trackAtHand() : undefined;
+        const filePath = playing ?? (stop === 'compare' ? stageMode?.playTarget() ?? null : stop === 'tracks' ? (trackId ? trackStore.require(trackId).result.filePath ?? null : null) : entryScreen.playTarget());
+        return filePath === null ? null : entryScreen.fileTitle(filePath);
     }
     /** ▶ / ■ of the bar: what sounds stops; else the arrangement's own Space (the picked row or tile, the current track, the recording compared). */
     function playAtHand() {
@@ -2441,7 +2420,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             this.play?.(line, null, fromStart);
         },
         listenBand: () => listenBand,
-        listenWhole: () => setListenBand(null),
         report(region, shown) {
             const data = entryScreen.compareData();
             // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
@@ -2754,7 +2732,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             lanesHtml: buildChannelLanes(result, i),
             referenceButtonHtml: channelsForResult(result).length === 1 ? referenceButtonHtml(trackId, 0, STR) : undefined,
             otherNames: otherTrackNames(trackId),
-            listenBandText: listenBand ? STR.trackListenBand.replace('{band}', () => bandText(listenBand as ListenBand)) : undefined,
         }, STR);
     }
     /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
@@ -2789,7 +2766,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         });
     }
     function renderAll() {
-        playWhenReady();
         pairPanel.sync();
         emitSpectrumZoom();
         resizeAllCanvases();
@@ -3115,14 +3091,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const trackId = playback.playingTrackId();
         return trackId === null ? null : trackStore.require(trackId).result.filePath ?? null;
     }
-    function updateLoopBadge() {
-        const badge = document.getElementById('loop-badge');
-        if (!badge) {
-            return;
-        }
-        badge.style.display = (viewState.loop && playback.isElementPlaying()) ? 'inline' : 'none';
-        updateLoopTimeDisplay();
-    }
     function updateLoopTimeDisplay() {
         const el = document.getElementById('loop-time-display');
         if (!el) {
@@ -3260,18 +3228,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             document,
             window,
         );
-        const loopTimeDisplayEl = document.getElementById('loop-time-display');
-        if (loopTimeDisplayEl) {
-            loopTimeDisplayEl.addEventListener('click', function () {
-                if (!viewState.loop) {
-                    return;
-                }
-                if (!navigator.clipboard || !navigator.clipboard.writeText) {
-                    return;
-                }
-                navigator.clipboard.writeText(loopRegionClockText(viewState.loop, trackStore.globalSpan())).catch(function () { });
-            });
-        }
         attachTrackLaneActions(tracksWrapper, {
             trackIdFromElement,
             trackIndexForId: (trackId) => trackStore.protocolIndexForId(trackId),

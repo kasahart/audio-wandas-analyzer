@@ -42,7 +42,7 @@ export function legendHtml(items: readonly LegendItem[], strings: Pick<UiStrings
         const value = item.value ? ` <span class="compare-value">${escapeHtml(item.value)}</span>` : '';
         const offset = item.offset ? ` <span class="compare-offset" title="${escapeHtml(item.offset.hint)}" data-hint="${escapeHtml(item.offset.hint)}">${escapeHtml(item.offset.text)}</span>` : '';
         const memo = item.memo ? ` <span class="compare-memo" data-memo title="${escapeHtml(item.memo)}" data-hint="${escapeHtml(item.memo)}">✎</span>` : '';
-        return `<span class="compare-legend-item${item.active ? ' is-active' : ''}${item.held ? ' is-held' : ''}">${item.chipHtml ?? ''}${mark}<span class="compare-legend-label"${item.hint ? ` title="${escapeHtml(item.hint)}" data-hint="${escapeHtml(item.hint)}"` : ''}>${escapeHtml(item.label)}</span>${offset}${value}${memo}${play}${item.trailingHtml ?? ''}</span>`;
+        return `<span class="compare-legend-item${item.active ? ' is-active' : ''}${item.held ? ' is-held' : ''}">${item.chipHtml ?? ''}${play}${mark}<span class="compare-legend-label"${item.hint ? ` title="${escapeHtml(item.hint)}" data-hint="${escapeHtml(item.hint)}"` : ''}>${escapeHtml(item.label)}</span>${offset}${value}${memo}${item.trailingHtml ?? ''}</span>`;
     }).join('');
 }
 

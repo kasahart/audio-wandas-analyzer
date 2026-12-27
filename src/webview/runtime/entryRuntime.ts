@@ -45,7 +45,7 @@ import {
 } from '../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../shared/dataset/recordingTitles';
 import {
-    closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, toolsHtml,
+    closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml,
     baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, ENTRY_ROW_HEIGHT,
     type DatasetColumn, type DatasetScreenView, type EntryStrings,
 } from './entryTableHtml';
@@ -223,6 +223,8 @@ export interface EntryScreen {
     pickHidden(): boolean;
     /** Plays the picked row's recording as Space on the table does (again stops it); false, and nothing done, while no row is picked. */
     playPicked(): boolean;
+    /** The file playPicked plays (the picked row's or tile's), or null. */
+    playTarget(): string | null;
     /** The name of the recording in each role 0–3 as its row shows it (null: the role is empty). */
     roleNames(): Array<string | null>;
     /** A file's name as every screen writes it: with its folder where another opened recording has the same name (recordingTitles.ts). */
@@ -1867,12 +1869,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         },
         pickedLine: () => (!screen.hidden && focus.picked ? listedFocus() : null),
         pickHidden: () => !screen.hidden && focus.picked && listedFocus() === null,
-        playPicked() {
+        playTarget() {
             // In the tile view the picked tile's row, as the keys there take it.
             const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? listedFocus() : listedFocus();
-            if (screen.hidden || !key) return false;
-            deps.play?.(fileOfKey(key));
-            return true;
+            return screen.hidden || !key ? null : fileOfKey(key);
+        },
+        playPicked() {
+            const filePath = this.playTarget();
+            if (filePath !== null) deps.play?.(filePath);
+            return filePath !== null;
         },
         fileTitle,
         roleNames: () => slots.map(key => (key ? rowName(key) : null)),
@@ -2042,7 +2047,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         exportNotes: () => actions['entry-export-notes'](screen),
         narrowed,
         tileRows,
-        tileTools: key => { const row = byKey.get(key); return row ? toolsHtml(row, { mode: chosen.mode, playing: deps.playing?.() ?? null, slots, memo }, text) : ''; },
+        tileTools(key) {
+            const row = byKey.get(key);
+            if (!row) return '';
+            const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots, memo };
+            return (chosen.mode === 'excluded' ? '' : markHtml(row, !!deps.shownTracks?.().has(row.filePath), text) + leadHtml(row, view, true, text)) + toolsHtml(row, view, text);
+        },
         pickRow: key => { if (byKey.has(key)) focusOn(key); },
         revealRow: key => { if (byKey.has(key)) focusRow(key, true); },
         baseChoices: () => (basePick.hidden ? null : { html: baseSelect.innerHTML, value: baseSelect.value }),

@@ -79,7 +79,7 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     await expect(page.locator('[data-entry-source]')).toContainText('motor.csv');
     await expect.poll(async () => (await snapshot(page)).value).toBe('csv:temp_c');
     const restored = await snapshot(page);
-    await expect(page.locator('[data-action="play-region-clear"]'), 'opened again: no region').toBeDisabled();
+    await expect(page.locator('[data-action="play-region-clear"]'), 'opened again: no region').toBeHidden();
     expect(restored).toMatchObject({ group: 'csv:rpm', memo: { [first!]: 'ベアリングかも' }, excluded: [second] });
     expect((restored.filters as Array<{ column: string }>).map(filter => filter.column)).toEqual(['ch']);
     expect((restored.slots as string[])[1]).toBe(first);

@@ -42,13 +42,13 @@ export function frameControlsPlace(
     return held({ left: alignedRight, top: top + FRAME_CONTROLS_GAP });
 }
 
-export type FrameControlsStrings = Pick<UiStrings, 'frameHandle' | 'hintFrameHandle' | 'btnFrameZoom' | 'hintFrameZoom' | 'btnFrameWholeSound' | 'hintFrameWholeSound' | 'btnFrameWholeTime' | 'hintFrameWholeTime' | 'frameControlsLabel'>;
+export type FrameControlsStrings = Pick<UiStrings, 'frameHandle' | 'hintFrameHandle' | 'btnFrameZoom' | 'hintFrameZoom' | 'btnFrameWholeSound' | 'hintFrameWholeSound' | 'btnFrameWholeTime' | 'typedBandClear' | 'typedRegionClear' | 'hintFrameWholeTime' | 'frameControlsLabel'>;
 
 /** The controls of a frame with a loop, a band, or both, as the buttons of `trackId`'s row. */
 export function frameControlsHtml(strings: FrameControlsStrings, spec: { trackId: string; loop: boolean; band: boolean; waiting: boolean }): string {
     const of = ' data-track-id="' + escapeHtml(spec.trackId) + '"';
     return '<button class="frame-handle" data-action="frame-handle"' + of + hintAttr(strings.hintFrameHandle) + ' aria-label="' + escapeHtml(strings.frameHandle) + '">' + (spec.waiting ? '…' : '✥') + '</button>'
         + '<button class="frame-btn" data-action="zoom-to-selection"' + of + hintAttr(strings.hintFrameZoom) + '>' + escapeHtml(strings.btnFrameZoom) + '</button>'
-        + (spec.band ? '<button class="frame-btn" data-action="listen-band-clear"' + of + hintAttr(strings.hintFrameWholeSound) + '>' + escapeHtml(strings.btnFrameWholeSound) + '</button>' : '')
-        + (spec.loop ? '<button class="frame-btn" data-action="loop-clear"' + of + hintAttr(strings.hintFrameWholeTime) + '>' + escapeHtml(strings.btnFrameWholeTime) + '</button>' : '');
+        + (spec.band ? '<button class="frame-btn" data-action="listen-band-clear"' + of + hintAttr(strings.hintFrameWholeSound) + ' aria-label="' + escapeHtml(strings.typedBandClear) + '">' + escapeHtml(strings.btnFrameWholeSound) + '</button>' : '')
+        + (spec.loop ? '<button class="frame-btn" data-action="loop-clear"' + of + hintAttr(strings.hintFrameWholeTime) + ' aria-label="' + escapeHtml(strings.typedRegionClear) + '">' + escapeHtml(strings.btnFrameWholeTime) + '</button>' : '');
 }

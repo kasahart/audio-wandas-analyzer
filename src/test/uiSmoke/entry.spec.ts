@@ -397,7 +397,9 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     const second = (await snapshot(page))?.focused as string;
     expect(second).not.toBe(first);
     await page.keyboard.press(' ');
-    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths ?? []).toContain(second.replace(/#ch\d+$/, ''));
+    // It is heard without becoming a track (▶ only plays: R1): its sound comes with its picture.
+    await expect.poll(async () => (await posted(page) as unknown as Array<{ type: string; file?: string }>).filter(message => message.type === 'tile').at(-1)?.file).toBe(second.replace(/#ch\d+$/, ''));
+    expect((await posted(page)).filter(message => message.type === 'analyze-selected-files')).toEqual([]);
     await page.keyboard.press('1');
     expect((await snapshot(page))?.slots).toEqual([null, second, null, null]);
     // Enter on a header's ▾ opens its menu only, not the comparison.
@@ -803,17 +805,21 @@ test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps 
     await expect(page.locator('#selection-results-pane')).not.toHaveAttribute('inert', '');
 });
 
-test('docked, the selected row looks like the others: its name stays readable and its tools come only under the mouse', async ({ page }) => {
+test('docked, the selected row looks like the others: its name stays readable, its role and ▶ are there, and its other tools are in the role\'s menu', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { docked: true });
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('ArrowDown');
     const row = page.locator('[data-entry-rows] tr.entry-row.is-focused');
     await page.mouse.move(0, 0);
-    // Its tools take no room (a pixel at most) and show nothing.
-    for (const action of ['entry-row-play', 'entry-row-memo', 'entry-row-exclude']) {
+    // The other tools take no room (a pixel at most) and show nothing.
+    for (const action of ['entry-row-memo', 'entry-row-exclude']) {
         expect((await row.locator(`[data-action="${action}"]`).boundingBox())?.width ?? 0, action).toBeLessThanOrEqual(1);
     }
+    // Its role and ▶ stand before the name on every row, the pointer there or not (R1).
+    for (const action of ['entry-row-slotmenu', 'entry-row-play']) await expect(page.locator(`[data-entry-rows] tr.entry-row [data-action="${action}"]`).first(), 'Rule: ☑, role, ▶, name, in this order and always in sight. Fix: entryTableHtml.ts leadHtml()').toBeVisible();
+    // (Tab stops on the focused row's alone: a list of 100 files is no 300 stops.)
+    expect(await page.locator('[data-entry-rows] tr.entry-row:not(.is-focused) .entry-lead button:not([tabindex="-1"])').count(), 'Fix: entryTableHtml.ts leadHtml(at)').toBe(0);
     const name = (await row.locator('.entry-nm').boundingBox())!;
     expect(name.width).toBeGreaterThan(60);
     // With no value column the name takes the room the channel leaves, and the header lines up with the rows.
@@ -821,11 +827,7 @@ test('docked, the selected row looks like the others: its name stays readable an
     const cell = (await row.locator('td.entry-name').boundingBox())!;
     expect(cell.width).toBeGreaterThan(table.width * 0.6);
     expect((await page.locator('th[data-column="name"]').boundingBox())!.width).toBeCloseTo(cell.width, 0);
-    // Under the mouse its tools are there, as on any row.
-    await row.locator('.entry-nm').hover();
-    await expect(row.locator('[data-action="entry-row-play"]')).toBeVisible();
-    // The keyboard alone still reaches them: Tab from the row's ☐ / ☑ walks its tools, which show while they have the focus.
-    await page.mouse.move(0, 0);
+    // The memo and taking it out are in its role's menu here. The keyboard alone reaches it: Tab from the row's ☐ / ☑.
     await row.locator('[data-action="entry-row-track"]').focus();
     const menu = row.locator('[data-action="entry-row-slotmenu"]');
     for (let step = 0; step < 6 && !(await menu.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press('Tab');

@@ -32,7 +32,7 @@ test('every Δ says what it is the difference of: the compared slot minus the ba
     assert.equal(lineAxisNames(withDeltaPair(en, 1), axis).y, 'Δ = Compare 1 − Base [dB]');
     assert.equal(lineAxisNames(withDeltaPair(en, 2), axis).y, 'Δ = Compare 2 − Base [dB]');
     assert.equal(withDeltaPair(en, 3).stageMaxDelta, 'largest Δ (Compare 3 − Base) {at} {delta}');
-    assert.equal(withDeltaPair(getStrings('ja'), 2).stageMaxDelta, '最大 Δ（比較 2 − 基準）{at} {delta}');
+    assert.equal(withDeltaPair(getStrings('ja'), 2).stageMaxDelta, '最大の差（比較 2 − 基準）{at} {delta}');
     assert.equal(deltaAxisName(withDeltaPair(en, 1), 'RMS [Pa]'), 'Δ RMS = Compare 1 − Base [Pa]');
     assert.equal(deltaAxisName(withDeltaPair(en, 2), 'Amplitude'), 'Δ Amplitude = Compare 2 − Base');
     assert.equal(deltaAxisName(withDeltaPair(getStrings('ja'), 1), '振幅 [Pa]'), 'Δ 振幅 = 比較 1 − 基準 [Pa]');

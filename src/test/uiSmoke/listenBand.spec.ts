@@ -11,13 +11,15 @@ import { answerBandAsks, CURSOR_FIGURE, drawnFigure, laneOf, seenFigure } from '
 type Posted = Record<string, unknown>;
 const posted = (page: Page): Promise<Posted[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages.slice());
 
-test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through, and ✕ plays the whole sound again', async ({ page }) => {
+/** The band ▶ plays through, as the bottom bar says it (hidden: the whole sound). */
+const BAND = '[data-bc-band-said]';
+
+test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through, and its × in the bottom bar plays the whole sound again', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await drawnFigure(page);
     const recording = await page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).getAttribute('src'));
-    await expect(page.locator('#spectrum-listen')).toBeHidden();
-    await expect(page.locator('.track-listen-band').first()).toBeHidden();
+    await expect(page.locator(BAND)).toBeHidden();
 
     // Alt+drag from 30 % to 60 % of the frequency axis.
     const lane = laneOf(await seenFigure(page));
@@ -40,10 +42,9 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
     const edges = laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).map(guide => guide.at);
     edges.forEach((edge, i) => expect(Math.abs(edge - expected[i])).toBeLessThan((high - low) * 0.02));
     expect(laneOf(await seenFigure(page)).spans?.length, 'the band is shaded').toBe(1);
-    // The header and every track's row say it, by the ▶ it changes.
-    await expect(page.locator('#spectrum-listen')).toBeVisible();
-    await expect(page.locator('#spectrum-listen .spectrum-listen-text')).toContainText('Hz');
-    await expect(page.locator('.track-listen-band').first()).toBeVisible();
+    // The bottom bar says it beside ▶, and nowhere else says it again.
+    await expect(page.locator(BAND)).toBeVisible();
+    await expect(page.locator(BAND)).toContainText('Hz');
 
     // ▶ asks the backend for the stretch through the band and plays it.
     await page.evaluate(() => { (document.getElementById('track-audio-0') as HTMLAudioElement).muted = true; });
@@ -57,10 +58,9 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
         'Rule: through a band, ▶ plays the stretch made by the backend. Fix: PlaybackController.toggle (playbackController.ts).').toMatch(/^blob:/);
     await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).currentTime)).toBeGreaterThan(0.2);
 
-    // ✕ in the header: playback stops, the band goes, and the next ▶ plays the recording itself.
-    await page.locator('#spectrum-listen [data-action="listen-band-clear"]').click();
-    await expect(page.locator('#spectrum-listen')).toBeHidden();
-    await expect(page.locator('.track-listen-band').first()).toBeHidden();
+    // Its ×: playback stops, the band goes, and the next ▶ plays the recording itself.
+    await page.locator('[data-action="play-band-clear"]').click();
+    await expect(page.locator(BAND)).toBeHidden();
     await expect.poll(async () => laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).length).toBe(0);
     await page.locator('[data-action="toggle-playback"]').first().click();
     await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).getAttribute('src'))).toBe(recording);
@@ -82,6 +82,6 @@ test('a plain drag on the cursor spectrum is its box zoom and picks no band: onl
     await page.mouse.move(at(0.6), y1, { steps: 4 });
     await page.mouse.up();
     await expect.poll(async () => { const part = laneOf(await seenFigure(page)).part?.x; return part ? part.end - part.start : 1; }, { message: rule }).toBeLessThan(0.5);
-    await expect(page.locator('#spectrum-listen'), `${rule} (no band is picked)`).toBeHidden();
+    await expect(page.locator(BAND), `${rule} (no band is picked)`).toBeHidden();
     expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'nothing plays').toBe(0);
 });

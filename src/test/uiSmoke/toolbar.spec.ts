@@ -40,8 +40,7 @@ const entryRow = (page: Page, filePath: string) => page.locator(`#entry-dock tr[
  */
 async function showRow(page: Page, filePath: string) {
     await settled(page);
-    await entryRow(page, filePath).hover();
-    await entryRow(page, filePath).locator('[data-action="entry-row-play"]').click();
+    await entryRow(page, filePath).locator('td.entry-mark').click();
 }
 
 async function loadUi(page: Page) {
@@ -334,7 +333,7 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     await expect(entryRow(page, '/sources/selected.wav')).not.toHaveClass(/is-shown/);
 });
 
-test('static page opens a folder onto the entry table, whose rows become tracks with ▶ and leave with a lane\'s ×', async ({ page }) => {
+test('static page opens a folder onto the entry table, whose rows become tracks with ☐ and leave with a lane\'s ☑', async ({ page }) => {
     const folder = mkdtempSync(join(tmpdir(), 'awa-folder-'));
     mkdirSync(join(folder, 'rec', 'day2'), { recursive: true });
     writeFileSync(join(folder, 'rec', 'first.wav'), tinyWav());
@@ -356,7 +355,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await showRow(page, '/sources/rec/day2/second.wav');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
-    // A lane's × takes its track off; the row stays, no longer bold.
+    // A lane's ☑ takes its track off; the row stays, no longer bold.
     await page.locator('[data-action="remove-track"]').first().click();
     await expect(page.locator('.track-row')).toHaveCount(1);
     await expect(entryRow(page, '/sources/rec/day2/second.wav')).toHaveClass(/is-shown/);

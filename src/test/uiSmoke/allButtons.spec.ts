@@ -384,8 +384,8 @@ test('clicking every track control changes the per-track UI or its side effects'
 
     const offsetBefore = await page.locator('#offset-val-0').textContent();
 
-    // The role chip shows the track's colour without a role, and · on it.
-    await expect(page.locator('.track-header .role-chip-face').first()).toHaveText('·');
+    // The role chip shows the track's colour without a role, and ＋ on it.
+    await expect(page.locator('.track-header .role-chip-face').first()).toHaveText('＋');
 
     await domClick(page, '[data-action="toggle-playback"]');
     await expect(page.locator('[data-action="toggle-playback"]')).toHaveClass(/is-playing/);
@@ -398,6 +398,8 @@ test('clicking every track control changes the per-track UI or its side effects'
     await domClick(page, '[data-action="offset-down"]');
     await expect(page.locator('#offset-val-0')).toHaveText(offsetBefore ?? '+0.000s');
 
+    // ☑ beside the name takes the recording off the tracks, as the table's ☑ does.
+    await expect(page.locator('[data-action="remove-track"]')).toHaveAttribute('aria-checked', 'true');
     await domClick(page, '[data-action="remove-track"]');
     await expect(page.locator('.track-row')).toHaveCount(0);
 });

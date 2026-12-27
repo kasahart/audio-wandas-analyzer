@@ -7,9 +7,10 @@ import { hintAttr, setHint } from './hintFooter';
 import { sharedEnd, tailLength } from './nameTail';
 
 /**
- * The controls at hand, in one bar over the footer, the same in every arrangement: play and stop, how it plays
- * (repeat, play through, follow), "touch plays", the roles 0–3, and the rarely used under Details, with the app's one
- * region and the band heard as typed numbers (what a drag on a plot sets, for who does not drag). The bar keeps no
+ * The controls at hand, in one bar over the footer, the same in every arrangement: play and stop with the recording it
+ * is of, how it plays (repeat, play through, follow), "touch plays", the roles 0–3, the app's one region and the band
+ * heard (each with its ×: this is the only place that says them for every ▶), and the rarely used under Details, with
+ * that region and band as typed numbers (what a drag on a plot sets, for who does not drag). The bar keeps no
  * state and plays nothing itself: it shows what the screens say (`state`) and hands each press to them (`act`).
  * Where it is too narrow for one line, its parts go into Details, the least needed first (`data-keep`), and come back
  * when there is room; the roles shrink to their numbers before anything leaves.
@@ -47,6 +48,10 @@ export interface BottomControlsState {
     /** The app's one region (seconds of the tracks' shared time) and the band every ▶ plays through (Hz); null: none. */
     region: Stretch | null;
     band: Stretch | null;
+    /** The band in words, as the figures write it ("2.17–6.33 kHz"), and whether a press waits for its sound. */
+    bandSaid: { text: string; making: boolean } | null;
+    /** The recording ▶ is of: the one that sounds, else the one it would play here; null: none is chosen. */
+    at: string | null;
     /** Where that time begins (s): 0, or before it where a track was moved earlier. A region begins there at the earliest. */
     earliest: number;
     /** Whether a track holds the playback (running or paused), so there is something to stop and go back from. */
@@ -65,9 +70,9 @@ export type BottomControlsAction =
 
 type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
     | 'hintPlayModeRepeat' | 'hintPlayModeThrough' | 'btnFollowCursorTitle' | 'btnTouchPlays' | 'hintTouchPlays' | 'roleBarLabel' | 'roleBarCompare' | 'entryBase' | 'dsSlotCompare'
-    | 'hintRoleBarFilled' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
+    | 'hintRoleBarFilled' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
     | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded'
-    | 'playbackDisplayTitle' | 'loopBadge' | 'loopTimeDisplayTitle'>;
+    | 'playbackDisplayTitle' | 'chipRegion' | 'chipBand' | 'chipRegionWhole' | 'chipBandWhole' | 'chipBandMaking' | 'hintChipRegion' | 'hintChipBand' | 'hintPlayBarAt'>;
 
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/gu, (whole, key: string) => values[key] ?? whole);
 
@@ -95,11 +100,22 @@ function stretchHtml(of: StretchKind, strings: BottomStrings): string {
     const region = of === 'region';
     const title = region ? strings.typedRegion : strings.typedBand, unit = region ? 's' : 'Hz';
     const field = (end: 'from' | 'to', name: string): string => `<input type="text" inputmode="decimal" autocomplete="off" size="6" data-stretch-end="${end}" aria-label="${escapeHtml(`${title}: ${name} [${unit}]`)}">`;
-    const set = region ? 'data-action="play-region-set"' : 'data-action="play-band-set"', clear = region ? 'data-action="play-region-clear"' : 'data-action="play-band-clear"';
+    const set = region ? 'data-action="play-region-set"' : 'data-action="play-band-set"';
     return `<div class="bc-stretch" role="group" aria-label="${escapeHtml(title)}" data-stretch="${of}"><span class="bc-stretch-name">${escapeHtml(title)}</span>`
         + `<span class="bc-stretch-ends">${field('from', region ? strings.typedFrom : strings.typedLow)}<span>–</span>${field('to', region ? strings.typedTo : strings.typedHigh)}<span>${unit}</span></span>`
-        + `<button type="button" ${set}${hintAttr(region ? strings.hintTypedRegion : strings.hintTypedBand)}>${escapeHtml(strings.typedSet)}</button><button type="button" ${clear}${hintAttr(region ? strings.hintTypedRegionClear : strings.hintTypedBandClear)}>${escapeHtml(region ? strings.typedRegionClear : strings.typedBandClear)}</button>`
+        + `<button type="button" ${set}${hintAttr(region ? strings.hintTypedRegion : strings.hintTypedBand)}>${escapeHtml(strings.typedSet)}</button>`
         + `<span class="bc-stretch-wrong" role="alert" hidden></span></div>`;
+}
+
+/** The region or the band every ▶ plays, with its × (a press on its words opens the numbers to type). `said`: its words, where the bar writes them itself. */
+function chipHtml(of: StretchKind, strings: BottomStrings): string {
+    const region = of === 'region';
+    const open = region ? 'data-action="play-region-open"' : 'data-action="play-band-open"', clear = region ? 'data-action="play-region-clear"' : 'data-action="play-band-clear"';
+    const clearName = region ? strings.typedRegionClear : strings.typedBandClear;
+    return `<span class="bc-chip" data-bc="${of}" data-keep="${region ? '50' : '45'}"><button type="button" class="bc-chip-body" ${open}${hintAttr(region ? strings.hintChipRegion : strings.hintChipBand)}><span class="bc-chip-name">${escapeHtml(region ? strings.chipRegion : strings.chipBand)}</span>`
+        // (The region's times are written by the playback's own display, in the tracks' shared time.)
+        + `<span class="bc-chip-whole">${escapeHtml(region ? strings.chipRegionWhole : strings.chipBandWhole)}</span><span class="bc-chip-said"${region ? ' id="loop-time-display"' : ' data-bc-band-said'}></span></button>`
+        + `<button type="button" class="bc-chip-x" ${clear} aria-label="${escapeHtml(clearName)}"${hintAttr(region ? strings.hintTypedRegionClear : strings.hintTypedBandClear)}>×</button></span>`;
 }
 
 export function bottomControlsHtml(strings: BottomStrings): string {
@@ -108,12 +124,12 @@ export function bottomControlsHtml(strings: BottomStrings): string {
     const roles = ROLE_SLOTS.map(slot => `<button type="button" class="bc-role slot-${slot}" data-action="role-chip" data-slot="${slot}"><b>${slot}</b><span class="bc-role-name"><span class="bc-role-head"></span><span class="bc-role-tail"></span></span></button>`).join('');
     return '<div class="bc-items" data-bc-items>'
         + `<button type="button" class="bc-play" data-bc="play" data-action="play-chosen" aria-pressed="false"${hintAttr(strings.hintPlayBar)}><span class="bc-play-mark" aria-hidden="true">▶</span><span class="bc-play-word">${escapeHtml(strings.playBarPlay)}</span></button>`
+        // What ▶ is of, and where it is (written by the playback's own display).
+        + `<span class="bc-at" data-bc="at" data-keep="30"${hintAttr(strings.hintPlayBarAt)}><span class="bc-at-name"><span class="bc-role-head"></span><span class="bc-role-tail"></span></span><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
         + `<span class="bc-modes" data-bc="modes" data-keep="20" role="group" aria-label="${escapeHtml(strings.playModesLabel)}">${modes}</span>`
         + `<button type="button" class="bc-touch" data-bc="touch" data-keep="10" data-action="touch-plays" aria-pressed="true"${hintAttr(strings.hintTouchPlays)}>${escapeHtml(strings.btnTouchPlays)}</button>`
         + `<span class="bc-roles" data-bc="roles" role="group" aria-label="${escapeHtml(strings.roleBarLabel)}">${roles}</span>`
-        // The loop's times (a press copies them) and the playing position: written by the playback's own displays.
-        + `<span class="bc-loop" data-bc="loop" data-keep="15"><span id="loop-badge" role="img" aria-label="${escapeHtml(strings.loopBadge)}"${hintAttr(strings.loopBadge)} style="display:none;">🔁</span><span id="loop-time-display"${hintAttr(strings.loopTimeDisplayTitle)} style="display:none;"></span></span>`
-        + `<span class="bc-time" data-bc="time" data-keep="30"><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
+        + chipHtml('region', strings) + chipHtml('band', strings)
         + '</div>'
         + `<details class="bc-more" data-bc-more><summary${hintAttr(strings.hintPlayBarDetails)}>${escapeHtml(strings.playBarDetails)}</summary><div class="bc-pop" data-bc-pop>`
         + '<div class="bc-over" data-bc-over></div>'
@@ -171,6 +187,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     const roleButton = (slot: number): HTMLButtonElement => part(`[data-action="role-chip"][data-slot="${slot}"]`);
     const chainRow = part('[data-bc-chain]');
     const chainBox = part<HTMLInputElement>('[data-action="entry-tiles-chain"]');
+    const bandSaid = part('[data-bc-band-said]');
     const stopBack = part<HTMLButtonElement>('[data-action="play-stop-back"]');
     /** An end as its field says it: to a thousandth, and finer where the two ends are closer together than that shows. */
     const shownEnd = (value: number, { from, to }: Stretch): string => String(Number(value.toFixed(Math.max(3, Math.min(9, 2 - Math.floor(Math.log10(to - from)))))));
@@ -180,7 +197,9 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     /** The fields say what is set now, but for the row being typed in. */
     const writeStretch = (of: StretchKind, ends: Stretch | null, typing = document.activeElement): void => {
         const holder = part(`[data-stretch="${of}"]`);
-        part(`[data-action="play-${of}-clear"]`).toggleAttribute('disabled', !ends);
+        const chip = part(`[data-bc="${of}"]`);
+        chip.classList.toggle('is-set', !!ends);
+        part(`[data-action="play-${of}-clear"]`).hidden = !ends;
         if (typing?.matches('input') && holder.contains(typing)) return;
         for (const end of ['from', 'to'] as const) {
             const field = endField(of, end);
@@ -204,6 +223,13 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         deps.act({ kind: 'stretch', of, ends });
         writeStretch(of, deps.state()[of], null);
     };
+    /** Details opened at the region's or the band's numbers. */
+    const openStretch = (of: StretchKind): void => {
+        more.open = true;
+        const field = endField(of, 'from');
+        field.focus();
+        field.select();
+    };
     const all = [...row.querySelectorAll<HTMLElement>(':scope > [data-bc]')];
     const nameOf = (item: HTMLElement): string => item.dataset.bc ?? '';
 
@@ -217,6 +243,14 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         if (item.parentElement === to) return;
         const after = all.slice(all.indexOf(item) + 1).find(next => next.parentElement === to) ?? null;
         to.insertBefore(item, after);
+    };
+    /** Details says that a region or a band set is among what it holds: on a narrow screen the row has no room for its words, and they decide what is heard. */
+    const tellLimits = (): void => {
+        const limits = !!over.querySelector('[data-bc].is-set');
+        if (summary.classList.contains('is-limiting') === limits) return;
+        summary.classList.toggle('is-limiting', limits);
+        if (limits) summary.setAttribute('aria-label', strings.playBarDetailsLimits); else summary.removeAttribute('aria-label');
+        setHint(summary, limits ? strings.playBarDetailsLimits : strings.hintPlayBarDetails);
     };
     let laying = false;
     /** One line: the parts that do not fit wait under Details, the least needed first; they come back when there is room. */
@@ -233,6 +267,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
                 return lines();
             });
             summary.classList.toggle('is-holding', gone.length > 0);
+            tellLimits();
             if (focused && document.activeElement !== focused && focused.getClientRects().length) focused.focus({ preventScroll: true });
         } finally {
             laying = false;
@@ -268,8 +303,11 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         const names = state.roles.flatMap(role => (role ? [role.name] : []));
         const filled = String(names.length), rolesBox = part('[data-bc="roles"]');
         if (rolesBox.style.getPropertyValue('--bc-filled') !== filled) rolesBox.style.setProperty('--bc-filled', filled);
+        // The compare roles nobody has are one button: a press gives the lowest of them (the row's own menu gives any).
+        const free = ROLE_SLOTS.find(slot => slot > 0 && !state.roles[slot]);
         ROLE_SLOTS.forEach(slot => {
             const button = roleButton(slot), role = state.roles[slot] ?? null;
+            button.hidden = !role && slot > 0 && slot !== free;
             const head = button.querySelector<HTMLElement>('.bc-role-head'), tail = button.querySelector<HTMLElement>('.bc-role-tail');
             if (!head || !tail) return;
             button.classList.toggle('is-empty', !role);
@@ -297,6 +335,11 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         stopBack.disabled = !state.held;
         writeStretch('region', state.region);
         writeStretch('band', state.band);
+        text(bandSaid, !state.bandSaid ? '' : state.bandSaid.making ? fill(strings.chipBandMaking, { band: state.bandSaid.text }) : state.bandSaid.text);
+        const at = roleNameParts(state.at ?? '', names.filter(name => name !== state.at));
+        text(part('.bc-at .bc-role-head'), at.head ? `\u2066${at.head}\u2069` : '');
+        text(part('.bc-at .bc-role-tail'), at.tail);
+        part('.bc-at').classList.toggle('is-playing', state.playing);
         layout();
     };
 
@@ -319,6 +362,8 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         else if (action === 'play-stop-back') { deps.act({ kind: 'stop-back' }); closeMore(); }
         else if (action === 'play-region-set') setStretch('region');
         else if (action === 'play-band-set') setStretch('band');
+        else if (action === 'play-region-open') openStretch('region');
+        else if (action === 'play-band-open') openStretch('band');
         else if (action === 'play-region-clear') deps.act({ kind: 'stretch', of: 'region', ends: null });
         else if (action === 'play-band-clear') deps.act({ kind: 'stretch', of: 'band', ends: null });
         else return;
@@ -354,7 +399,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     const resized = deps.ResizeObserver ? new deps.ResizeObserver(() => layout()) : null;
     resized?.observe(element);
     // (The times are written in by what plays, not by sync: a longer one may leave no room for the rest.)
-    for (const item of all) if (['loop', 'time'].includes(nameOf(item))) resized?.observe(item);
+    for (const item of all) if (['at', 'region'].includes(nameOf(item))) resized?.observe(item);
     sync();
 
     return {

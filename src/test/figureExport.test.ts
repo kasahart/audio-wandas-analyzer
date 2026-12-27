@@ -105,7 +105,7 @@ function overlayScreen(page: FigurePage) {
     Object.defineProperty(host, 'clientHeight', { get: () => 300 });
     page.window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
     const screen = createCompareOverlayScreen({
-        document: doc, host, readout: el(), headlineHost: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
+        document: doc, host, readout: el(), headlineHost: el(), headlineButton: { element: el(), listen: '', none: '' }, zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
         zoom: () => ZOOM, freshZoom: () => ZOOM, rerender: () => undefined,
     });
     // The off-page Figure the PNG is drawn by: its canvas, caught as the screen makes it.

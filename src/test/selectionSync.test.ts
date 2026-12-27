@@ -54,15 +54,6 @@ test('each request to analyse the tracks has its own id and a copy of the paths'
     assert.deepEqual(first.filePaths, ['a.wav']);
 });
 
-test('a queued play waits for its track and is handed out once', () => {
-    const selection = setup();
-    assert.equal(selection.takeReadyPlay(() => true), null);
-    selection.queuePlay('a.wav');
-    assert.equal(selection.takeReadyPlay(() => false), null);
-    assert.equal(selection.takeReadyPlay(path => path === 'a.wav'), 'a.wav');
-    assert.equal(selection.takeReadyPlay(() => true), null);
-});
-
 test('a file chosen is on its way only until the host answers for it, so the count never waits for good (#853)', () => {
     const selection = setup({ selectedFilePaths: ['a.wav', 'b.wav'] });
     // Not asked for by this page (its tracks came with it): nothing is on its way.

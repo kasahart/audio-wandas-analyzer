@@ -137,10 +137,12 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await page.keyboard.press('ArrowUp');
         expect(await pickedNow()).toBe(order[2]);
 
-        // The picked tile has the table's row tools under it; 0 puts it in the base slot, and its caption says so
+        // The picked tile has the table's row tools under it, ☑ first; 0 puts it in the base slot, and its caption says so
         // without the picture being drawn anew.
-        await expect(third.locator('[data-tile-tools] button')).toHaveCount(4);
-        await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button')).toHaveCount(0);
+        await expect(third.locator('[data-tile-tools] button')).toHaveCount(5);
+        // (Every tile has ☑, its role and ▶; the memo and taking it out are the picked one's.)
+        for (const action of ['entry-row-track', 'entry-row-slotmenu', 'entry-row-play']) await expect(page.locator(`.entry-tile:not(.is-picked) [data-tile-tools] [data-action="${action}"]`).first()).toBeVisible();
+        await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button:visible:is([data-action="entry-row-memo"], [data-action="entry-row-exclude"])')).toHaveCount(0);
         // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way, and a press on a
         // picture leaves the keyboard with the list (not with that picture's canvas, from where Tab would pass by the
         // tools of a tile picked before it).
@@ -150,11 +152,11 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         expect(await page.evaluate(() => document.activeElement?.closest('.entry-tile')?.getAttribute('data-key')), 'Rule: Tab from the tiles\' list reaches the picked tile\'s tools. Fix: tilePanel.ts onPress()').toBe(order[1]);
         await third.click({ position: { x: 90, y: 50 } });
         await page.keyboard.press('Tab');
-        expect(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'Rule: a tile\'s picture is no Tab stop (FigureOptions.keys false). Fix: figure.ts canvas.tabIndex').toBe('entry-row-play');
+        expect(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'Rule: a tile\'s picture is no Tab stop (FigureOptions.keys false). Fix: figure.ts canvas.tabIndex').toBe('entry-row-track');
         await third.click({ position: { x: 90, y: 50 } });
         await third.locator('canvas[data-figure]').evaluate(canvas => { (canvas as HTMLCanvasElement & { kept?: boolean }).kept = true; });
         await page.keyboard.press('0');
-        await expect(third.locator('[data-tile-caption] .entry-slot-0')).toHaveText('0');
+        await expect(third.locator('.entry-badge.entry-slot-0')).toHaveText('0');
         expect(await third.locator('canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { kept?: boolean }).kept), 'Rule: a tile whose words change keeps its picture. Fix: tilePanel.ts place()').toBe(true);
         // ✎ opens the memo at the tile; what is written marks the tile.
         await third.locator('[data-action="entry-row-memo"]').click();
@@ -929,7 +931,7 @@ test('a click on a tile\'s picture picks it and plays it, again stops it; its ca
     }
 });
 
-test('a drag on a tile places the frame, drawn on every tile, and every tile then plays it alone, through its band; the frame is grabbed; an Alt+drag zooms every tile; ✕ takes the frame away (R13)', async ({ page }) => {
+test('a drag on a tile places the frame, drawn on every tile, and every tile then plays it alone, through its band; the frame is grabbed; an Alt+drag zooms every tile; × in the bottom bar takes the frame away (R13)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -944,7 +946,8 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
     const rule = 'Rule: every spectrogram answers the same mouse, and a tile plays the frame alone (docs/display-rules.md R13). Fix: mouse() / shownSpan() / begin() in src/webview/runtime/tilePanel.ts, screens/pictureFrame.ts';
     const tileOf = (index: number) => page.locator(`.entry-tile[data-key^="${files[index].filePath}"]`);
     const playingTiles = page.locator('.entry-tile.is-playing');
-    const chip = page.locator('[data-tiles-frame]');
+    /** The frame, as the bottom bar says it: its time and its band, each taken off by its own ×. */
+    const region = page.locator('#loop-time-display'), band = page.locator('[data-bc-band-said]');
     const source = (): Promise<string> => page.evaluate(() => document.querySelector('audio[data-tiles-sound]')?.getAttribute('src') ?? '');
     interface Ask { type: string; requestId: string; filePath: string; startNorm: number; endNorm: number; lowHz: number; highHz: number }
     const asks = (): Promise<Ask[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Ask[] }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio'));
@@ -969,14 +972,14 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
     try {
         await showView(page, 'tiles');
         await expect.poll(async () => (await tilesSeen(page)).length === 4 && (await tilesSeen(page)).every((tile, index) => (index < 3 ? tile.seen && !tile.seen.waiting && !tile.note : !!tile.note)), { timeout: 120_000 }).toBe(true);
-        await expect(chip).toBeHidden();
+        await expect(region).toBeHidden();
         expect(await marked(0), 'no frame yet').toBe(false);
         await page.mouse.move(...await at(0, 1, 2000));
         await expect(page.locator('#hint-footer')).toContainText(STR.hintPictureDrag);
 
         // A drag on the first tile: the frame, on every tile; nothing zooms and nothing sounds.
         await drag(await at(0, 0.6, 1000), await at(0, 1.4, 3000));
-        await expect(chip, rule).toHaveText(/^Frame 0\.[56]\d*–1\.[34]\d* s · [\d.]+–[\d.]+ kHz ✕$/);
+        await expect(band, rule).toHaveText(/^[\d.]+–[\d.]+ kHz$/);
         expect([await marked(0), await marked(1)], `${rule}: every tile shows it`).toEqual([true, true]);
         // (No recording is a track here: the bar says the frame's own seconds, not a part of the tracks' time.)
         await expect(page.locator('#loop-time-display'), rule).toHaveText(/^0:00\.[56]\d – 0:01\.[34]\d$/);
@@ -997,7 +1000,7 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
 
         // The frame grabbed while it sounds, on another tile: it moves whole, and what sounds goes on through it.
         await drag(await at(0, 1, 2000), await at(0, 1.3, 2000));
-        await expect(chip, rule).toHaveText(/^Frame 0\.[89]\d*–1\.[67]\d* s/);
+        await expect(region, rule).toHaveText(/^0:00\.[89]\d – 0:01\.[67]\d$/);
         await expect.poll(async () => (await asks()).length, { message: `${rule}: what sounded goes on through the frame as it is now` }).toBe(2);
         expect(Math.round((await asks())[1].startNorm * 20) / 20).toBe(0.45);
 
@@ -1048,11 +1051,12 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
 
         // The top edge pulled up on the third (0.5 s): the frame, which goes on past its end, keeps its time everywhere.
         await drag(await at(0, 0.3, 1000), await at(0, 1.4, 3000));
-        await expect(chip, rule).toHaveText(/^Frame 0\.[23]\d*–1\.[34]\d* s · [\d.]+–(2\.9|3)[\d.]* kHz ✕$/);
-        const times = (await chip.textContent())?.split(' · ')[0];
+        await expect(region, rule).toHaveText(/^0:00\.[23]\d – 0:01\.[34]\d$/);
+        await expect(band, rule).toHaveText(/–(2\.9|3)[\d.]* kHz$/);
+        const times = await region.textContent();
         await drag(await at(2, 0.4, 3000), await at(2, 0.4, 3500));
-        await expect(chip, rule).toHaveText(/–3\.[45]\d* kHz ✕$/);
-        expect((await chip.textContent())?.split(' · ')[0], `${rule}: only the band changed`).toBe(times);
+        await expect(band, rule).toHaveText(/–3\.[45]\d* kHz$/);
+        expect(await region.textContent(), `${rule}: only the band changed`).toBe(times);
 
         // A click in the frame, but past the third's own end: nothing sounds there, and no other tile starts.
         const asked = (await asks()).length;
@@ -1068,16 +1072,19 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect(playingTiles).toHaveCount(0);
 
         // An Alt+drag is the box zoom of every tile; the frame stays.
-        const said = await chip.textContent();
+        const said = [await region.textContent(), await band.textContent()];
         await page.keyboard.down('Alt');
         await drag(await at(0, 0.5, 500), await at(0, 1.5, 3500));
         await page.keyboard.up('Alt');
         await expect.poll(async () => (await tilesSeen(page)).slice(0, 2).every(tile => tile.seen && !tile.seen.waiting && tile.seen.lanes[0].range.x[0] > 0.3), { message: rule }).toBe(true);
-        expect(await chip.textContent(), rule).toBe(said);
+        expect([await region.textContent(), await band.textContent()], rule).toEqual(said);
 
-        // ✕: no frame, on no tile; a tile plays the time shown again.
-        await chip.click();
-        await expect(chip).toBeHidden();
+        // × on each: no frame, on no tile; a tile plays the time shown again.
+        await page.locator('[data-action="play-band-clear"]').click();
+        await expect(band).toBeHidden();
+        await expect(region, `${rule}: the band alone went`).toHaveText(said[0]!);
+        await page.locator('[data-action="play-region-clear"]').click();
+        await expect(region).toBeHidden();
         expect(await marked(0), rule).toBe(false);
     } finally {
         await tiles.stop();

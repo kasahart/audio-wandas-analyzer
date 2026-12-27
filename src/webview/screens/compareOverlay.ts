@@ -16,6 +16,7 @@ import { secondsText } from '../shell/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
+import { createDeltaHeadline } from './deltaHeadline';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
 
@@ -28,6 +29,8 @@ export interface OverlayRecordings {
     /** The compared recording, then the other slots' recordings in slot order. */
     compare: readonly string[];
     delta: boolean;
+    /** Whether the largest Δ is said in words (a Δ is possible here), drawn or not. */
+    deltaSaid?: boolean;
     /** The slot (1–3) of the compared recording, `compare[0]`: what the Δ is of, named in its words (#848). */
     comparedSlot?: number;
     /** The step shown is the sound itself: each base recording is a line of its own (charts/compareOverlay.ts). */
@@ -90,13 +93,15 @@ export interface CompareOverlayDeps {
     host: HTMLElement;
     /** The readout of the row above the plots (R7): the Figure writes the point it reads there. */
     readout: HTMLElement;
-    /** Where the Δ lane's headline is written. */
+    /** Where the largest Δ is written, whether or not the Δ is drawn (deltaHeadline.ts). */
     headlineHost: HTMLElement;
     /**
      * The headline's button (the headline is written inside it): a press listens through the band its point stands
      * in. What it says when pointed at: with a band, and where the Δ has none (not over frequency, no button to press).
      */
-    headlineButton?: { element: HTMLElement; listen: string; none: string };
+    headlineButton: { element: HTMLElement; listen: string; none: string };
+    /** Told when the headline's words or its band are others. */
+    headlineChanged?(): void;
     /** Where the test attributes go: the part of each whole axis shown (data-x-window, …), the lines drawn, the memos. */
     zoomAttributes: HTMLElement;
     drawnAttribute: HTMLElement;
@@ -142,6 +147,8 @@ export interface CompareOverlayScreen {
     marks(): void;
     /** + / − / 0 with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
+    /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
+    headline(): { text: string; band: [number, number] | null } | null;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;
     /** The CSV of what is shown: every answer of its lines, of the picture's data id (第 6 節). */
@@ -301,20 +308,23 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     };
 
     /** The headline's button says whether its point stands in a band: with none it is not pressable and says why. */
-    const headed = (of: Figure): void => {
+    const headed = (): void => {
         const button = deps.headlineButton;
-        if (!button) return;
-        const hint = of.inspect().headlineBand ? button.listen : button.none;
-        button.element.setAttribute('aria-disabled', String(hint === button.none));
+        const said = headline.said(), hint = said?.band ? button.listen : button.none;
+        button.element.hidden = !said;
+        button.element.setAttribute('aria-disabled', String(!said?.band));
         for (const name of ['data-hint', 'aria-description']) button.element.setAttribute(name, hint);
         // (Its words whole at the pointer too: in a narrow window the headline is cut short.)
-        button.element.setAttribute('title', `${of.inspect().headline}\n${hint}`);
+        button.element.setAttribute('title', `${said?.text ?? ''}\n${hint}`);
+        deps.headlineChanged?.();
     };
-    /** How far above the Δ lane's frame its headline's box starts (its 18 px, in the Figure's 22 px between lanes). */
-    const HEADLINE_ABOVE_LANE = 20;
+    const headline = createDeltaHeadline({
+        document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.headlineHost, answers: deps.answers, words: deps.words,
+        deltaSlot: () => recordings.comparedSlot, changed: headed,
+    });
     const make = (): Figure => {
         const made = createFigure({
-            document: deps.document, host: deps.host, readout: deps.readout, headlineHost: deps.headlineHost, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
+            document: deps.document, host: deps.host, readout: deps.readout, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
             ...(deps.hint ? { hint: (where: 'plot' | 'axis' | 'colour' | null) => deps.hint?.(where === 'plot' && recordings.images ? 'picture' : where) } : {}),
             ...pictures.options,
             // Filling its box by CSS (createFigure, fill), so it follows the layout at once; told its size here.
@@ -343,21 +353,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             range = specified ? { view, under: deps.freshZoom() } : null;
             deps.rerender();
         });
-        made.on('picture', members => { counted = members; pathOfKeyBefore.clear(); written(); headed(made); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
+        made.on('picture', members => { counted = members; pathOfKeyBefore.clear(); written(); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
         made.on('reset', () => deps.wholeZoom?.());
-        // The Δ's headline (largest Δ) stands over the Δ lane it is of, in the room the Figure leaves above it (R7),
-        // not over the overlay: put where the lane is drawn, out of the layout so the overlay does not move with it.
-        made.on('placed', lanes => {
-            // (The headline's box: around its button where it has one.)
-            const head = (deps.headlineButton?.element ?? deps.headlineHost).parentElement;
-            if (!head) return;
-            const delta = lanes.find(lane => lane.id === DELTA_LANE);
-            head.dataset.placed = delta ? 'true' : 'false';
-            if (!delta) return;
-            head.style.top = `${Math.max(0, delta.frame.top - HEADLINE_ABOVE_LANE)}px`;
-            head.style.left = `${delta.frame.left}px`;
-            head.style.width = `${delta.frame.width}px`;
-        });
         // A click on an event's line leaves it out or puts it back; the pointer on one says so.
         // (On the line itself: a click in the empty part of the plot leaves nothing out.)
         made.on('pick', read => { const event = read.near ? eventOfLine.get(read.line) : undefined; return event ? paint?.eventPicked?.(event.path, event.id, event.out) : undefined; });
@@ -439,6 +436,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 lastSpec = compareOverlay({ others: [], base: [], compare: [], delta: false, events: lines, ...(apart ? { apart: [] } : {}), keys: [...keys.values()] });
                 sameLines = linesBefore === JSON.stringify([...pathOfLine]);
                 figure.show(lastSpec, viewFor(lastSpec));
+                headline.hide();
                 // The line under a still pointer may be left out now, or back.
                 const under = readLine ? eventOfLine.get(readLine) : undefined;
                 nextPaint.eventRead?.(under ? { path: under.path, id: under.id, out: under.out } : null, false);
@@ -470,11 +468,15 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             lastSpec = compareOverlay(inputs);
             sameLines = linesBefore === JSON.stringify([...pathOfLine]);
             figure.show(lastSpec, viewFor(lastSpec));
+            if (next.deltaSaid && base.length && compare.length) {
+                const named = new Set([...base, compare[0]]);
+                headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
+            } else headline.hide();
             written();
         },
         hide() {
             deps.host.hidden = true;
-            deps.headlineHost.textContent = '';
+            headline.hide();
             observer?.disconnect();
             observer = null;
             pngs.drop();
@@ -492,6 +494,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             return true;
         },
         inspect: () => figure?.inspect() ?? null,
+        headline: () => headline.said(),
         exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),
         exportPng(size, purpose = 'png', conditions = '') {
             const shown = figure?.inspect();

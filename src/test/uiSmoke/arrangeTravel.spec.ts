@@ -224,7 +224,7 @@ test('from the press on a stop to its own figures there is no frame without the 
     await page.keyboard.press('[');
     await expect.poll(async () => (await state(page))?.on ?? '', { message: 'the table is opened on the way to it', intervals: [5] }).toBe('table');
     const row = page.locator('tr.entry-row').nth(4), file = await row.getAttribute('data-file-path');
-    await row.locator('td.entry-name').click({ position: { x: 14, y: 12 } });
+    await row.locator('.entry-nm').click();
     await expect(page.locator('tr.entry-row.is-focused'), `Rule: a press during the motion ends it and reaches the view. ${FIX} interrupt`).toHaveAttribute('data-file-path', file!);
     expect((await state(page))?.phase ?? 'arrive', 'the motion is over').toBe('arrive');
     await expect(layer(page)).toHaveCount(0);
@@ -244,9 +244,9 @@ test('Enter into Compare and Esc back travel as a press on the switch does; the 
     const { files, done } = await openTiles(page);
     await stopOf(page, 'table').click();
     await expect(layer(page)).toHaveCount(0);
-    await page.locator('tr.entry-row').nth(1).locator('td.entry-name').click({ position: { x: 14, y: 12 } });
+    await page.locator('tr.entry-row').nth(1).locator('.entry-nm').click();
     await page.keyboard.press('0');
-    await page.locator('tr.entry-row').nth(3).locator('td.entry-name').click({ position: { x: 14, y: 12 } });
+    await page.locator('tr.entry-row').nth(3).locator('.entry-nm').click();
     await page.keyboard.press('1');
     const chosen = await page.locator('tr.entry-row.is-focused').getAttribute('data-file-path');
     await page.keyboard.press('Enter');

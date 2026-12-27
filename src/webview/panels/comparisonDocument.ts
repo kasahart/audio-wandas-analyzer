@@ -261,8 +261,6 @@ export function renderComparisonStyles(): string {
         .plot-readout-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .plot-readout-values { flex-shrink: 0; white-space: pre; }
         #playback-display { display: none; }
-        #loop-badge { color: #64a0ff; }
-        #loop-time-display { cursor: pointer; }
 
         #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         .entry-screen {
@@ -301,10 +299,6 @@ export function renderComparisonStyles(): string {
         .entry-more-group .entry-csv-pick { white-space: normal; overflow-wrap: anywhere; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */
         .entry-screen:not(.is-max) .entry-bar { padding-right: 40px; }
-        /* A row's own track controls: ＋ shows the file as a track, 👁 and × once it is one. */
-        .entry-screen .entry-row-play { font-size: 13px; }
-        /* ▶ appears only on the row under the mouse (or in hand), and then plainly, in the text colour. */
-        .entry-row:not(.is-focused):not(:hover) .entry-row-play:not(.is-playing) { visibility: hidden; }
         /* A file shown as a track: ● in the first column and a bold name; a row and its lane light up together under the mouse. */
         .entry-row.is-shown .entry-name { font-weight: 600; }
         .entry-table col.entry-col-mark-w { width: 28px; }
@@ -468,7 +462,11 @@ export function renderComparisonStyles(): string {
         .entry-tile-playing { color: var(--text); font-weight: 600; flex: none; }
         .entry-tile-playing::before { content: '▶ '; }
         .entry-tile-caption .entry-badge { align-self: center; }
-        .entry-tile-tools { display: flex; gap: 2px; height: 28px; align-items: center; white-space: nowrap; }
+        /* ☑, role and ▶ under every tile's name; what is used less on the picked one, as far as there is room. */
+        .entry-tile-tools { display: flex; flex-wrap: wrap; gap: 0 2px; height: 28px; overflow: hidden; align-items: center; white-space: nowrap; }
+        .entry-tile-tools > .entry-lead { margin-left: 0; }
+        .entry-screen .entry-tile-tools > .entry-rbtn-mark { margin-left: -7px; font-size: 16px; }
+        .entry-tile:not(.is-picked) .entry-tile-tools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none; }
         .entry-tiles:focus { outline: none; }
         .entry-tiles:focus-visible .entry-tile.is-picked .entry-tile-figure { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-tile.is-playing .entry-tile-figure { outline: 3px solid var(--accent); outline-offset: 0; }
@@ -653,7 +651,10 @@ export function renderComparisonStyles(): string {
             .entry-screen .entry-rbtn { padding: 0 1px; }
             .entry-screen .entry-rowtools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none !important; }
         }
-        .entry-screen .entry-rbtn-slot { color: var(--muted); }
+        /* What leads a name (its role and ▶) is always there, quiet where it says nothing yet: a role nobody gave, a ▶ not playing. */
+        .entry-lead { display: inline-flex; flex: none; margin-left: -8px; }
+        .entry-screen .entry-rbtn-slot, .entry-screen .entry-rbtn-play, .entry-screen .entry-rbtn-mark { padding: 0; color: var(--muted); }
+        .entry-screen .entry-rbtn-play.is-on, .entry-screen .entry-rbtn-mark.is-on, .entry-row:is(:hover, .is-focused) .entry-lead > .entry-rbtn, .entry-tile:is(:hover, .is-picked) .entry-lead > .entry-rbtn { color: var(--text); }
         .entry-col-ch.is-single { color: var(--muted); }
         .entry-row.is-stale td:not(.entry-name) { color: var(--muted); }
         .entry-row.is-excluded .entry-nm { color: var(--muted); }
@@ -756,7 +757,8 @@ export function renderComparisonStyles(): string {
         .track-stage-controls:focus { outline: none; }
         .track-stage-controls:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--text)); outline-offset: -1px; }
         .track-stage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px var(--page-side) 4px; }
-        .track-stage-words { flex: 1 1 36ch; min-width: 36ch; max-width: 100%; height: 16px; line-height: 16px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: var(--font-mono); }
+        /* As wide as the readout and the gap beside the note, which gives way first. */
+        .track-stage-words { flex: 1 1 calc(36ch + 10px); min-width: min(100%, calc(36ch + 10px)); max-width: 100%; height: 16px; line-height: 16px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: var(--font-mono); }
         .track-stage-words > .plot-readout { justify-content: flex-end; }
         .track-stage-words > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
         .track-stage.is-step-held .track-stage-panel, .track-stage.is-step-held ~ #stacked-wrap { outline: 2px solid var(--entry-delta); outline-offset: -2px; }
@@ -788,7 +790,7 @@ export function renderComparisonStyles(): string {
         /* The spectrogram is 1 to the lines' 1.2 (docs/design-spec.md, D03), from 108 and 128 px of plot (40 px more with their axes). */
         .track-stage-stack > .track-stage-stack-figure { flex: 1 0 148px; }
         .track-stage-stack:not([hidden]) + .track-stage-figure { flex: 1.2 0 168px; }
-        .track-stage-stack-row { display: flex; align-items: flex-start; gap: 8px; flex: 0 0 auto; padding: 3px 8px 2px; }
+        .track-stage-stack-row { display: flex; gap: 8px; flex: 0 0 auto; padding: 3px 8px 2px; }
         .track-stage-stack-note { flex: 1 1 auto; min-width: 0; min-height: 2.7em; color: var(--muted); font-size: 12px; line-height: 1.35; }
         .track-stage-stack-row > .tb-btn { flex: none; }
         /* What is not in the picture, above it; its button, or its menu where there is a choice. */
@@ -800,18 +802,13 @@ export function renderComparisonStyles(): string {
         .stack-choose > summary::after { content: ' ▾'; }
         .stack-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; max-height: 50vh; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
         .stack-menu > .role-chip-item { min-height: 28px; font-size: 12px; }
-        /* Narrow, the row is one line and the two levels are under How to read; the PNG says all of it. */
+        /* The row is one line, and the two levels are under How to read; the PNG says all of it. */
+        .track-stage-stack-row { align-items: center; }
+        [data-stage-stack-levels] { white-space: pre-line; }
+        .track-stage-stack-how > .stack-menu { left: auto; right: 0; width: min(320px, 80cqw); }
+        [data-brief="true"] [data-stage-stack-note] { display: none; }
+        [data-brief="true"] .track-stage-stack-note { min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .track-stage-stack { container-type: inline-size; }
-        [data-stage-stack-short], .track-stage-stack-how { display: none; }
-        @container (width < 560px) {
-            [data-brief="true"] [data-stage-stack-note] { display: none; }
-            [data-brief="true"] [data-stage-stack-short] { display: inline; }
-            [data-brief="true"] .track-stage-stack-note { min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .track-stage-stack-row { align-items: center; }
-            [data-stage-stack-levels] { white-space: pre-line; }
-            .track-stage-stack-how:not([hidden]) { display: block; }
-            .track-stage-stack-how > .stack-menu { left: auto; right: 0; width: min(320px, 80cqw); }
-        }
         /*
          * A narrow page (docs/design-spec.md, D02 and D03): the words around the figures take as few lines as they can, so that
          * both figures stand in the first screen. What leaves the row is one press away: the choices behind 「表示」, the
@@ -848,19 +845,17 @@ export function renderComparisonStyles(): string {
         .track-stage[data-figure-rows="true"] [data-stage-figure] { flex: 1 0 auto; }
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-        /* A fixed height: its text comes and goes with each picture, and the Figure under it must not move (it is drawn at its box's size). */
-        .track-stage-figure-head { position: absolute; z-index: 1; pointer-events: none; display: flex; align-items: center; padding: 0 2px; height: 18px; overflow: hidden; box-sizing: border-box; }
-        .track-stage-figure-head:not([data-placed="true"]) { visibility: hidden; }
+        /* Its place is kept while its words are on their way, so the row does not wrap anew as they come. */
+        .track-stage-figure-head { flex: 0 1 auto; min-width: min(36ch, 100%); max-width: 100%; display: flex; align-items: center; }
         .track-stage-figure-head [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        /* The headline is a button (a press listens through the band it names); the head itself lets the pointer through to the plot. */
-        .track-stage-figure-head > .stage-delta-listen { pointer-events: auto; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; height: 18px; margin: 0; padding: 0 6px; border: 1px solid var(--edge); border-radius: 9px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
-        .track-stage-figure-head > .stage-delta-listen:hover, .track-stage-figure-head > .stage-delta-listen:focus-visible { border-color: var(--accent); }
-        /* Inside the button: the headline's box clips what lies past it. */
-        .track-stage-figure-head > .stage-delta-listen:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-        .track-stage-figure-head > .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
-        .track-stage-figure-head > .stage-delta-listen[aria-disabled="true"] { border-color: transparent; background: none; padding: 0; cursor: default; }
-        .track-stage-figure-head > .stage-delta-listen:empty, .track-stage-figure-head > .stage-delta-listen:has(> [data-stage-figure-headline]:empty) { visibility: hidden; }
-        .track-stage-figure-head > .stage-listen-band { pointer-events: auto; flex: none; margin: 0 0 0 6px; }
+        /* The headline is a button: a press listens through the band it names. */
+        .stage-delta-listen { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; min-height: 28px; margin: 0; padding: 0 10px; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+        .stage-delta-listen[hidden] { display: none; }
+        .stage-delta-listen:hover, .stage-delta-listen:focus-visible { border-color: var(--accent); }
+        .stage-delta-listen:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
+        .stage-delta-listen[aria-disabled="true"] { border-color: transparent; background: none; padding: 0; cursor: default; }
+        .stage-delta-listen:has(> [data-stage-figure-headline]:empty) { visibility: hidden; }
 
         .track-stage-diff { display: flex; flex-direction: column; flex: 0 0 35%; min-height: 0; border-top: 1px solid var(--line); }
         .track-stage-diff > canvas { flex: 1 1 0; width: 100%; min-height: 0; }
@@ -1124,20 +1119,31 @@ export function renderComparisonStyles(): string {
         /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
         @container (max-width: 130px) { .bc-role-head { display: none; } }
         @container (max-width: 54px) { .bc-role-name { display: none; } }
-        .bc-loop, .bc-time { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-family: var(--font-mono); color: var(--muted); white-space: nowrap; }
-        /* The loop's times take room only while there is a loop (the display writes its own style). */
-        .bc-loop:not(:has(#loop-time-display[style*="inline"])) { display: none; }
-        /* The playing position's room is kept while nothing plays, so a start never moves the roles beside it. */
-        .bc-time { min-width: 10ch; justify-content: flex-end; color: var(--text); }
+        /* What ▶ is of, and where it is. The position's room is kept while nothing plays, so a start never moves what stands beside it. */
+        .bc-at { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12px; white-space: nowrap; }
+        .bc-at-name { display: inline-flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+        .bc-at.is-playing > .bc-at-name { font-weight: 700; }
+        .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
+        /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */
+        .bc-chip { display: inline-flex; border: 1px dashed var(--edge); border-radius: 6px; color: var(--muted); white-space: nowrap; }
+        .bc-chip.is-set { border-style: solid; border-color: var(--text); color: var(--text); }
+        .bottom-controls .bc-chip > button { height: 28px; margin: -1px 0; border: 0; color: inherit; }
+        .bottom-controls .bc-chip > .bc-chip-body { display: inline-flex; align-items: center; gap: 6px; }
+        .bottom-controls .bc-chip > .bc-chip-body:hover { color: var(--text); }
+        .bc-chip-name { color: var(--muted); }
+        .bc-chip-said { font-family: var(--font-mono); }
+        .bc-chip.is-set .bc-chip-whole, .bc-chip:not(.is-set) .bc-chip-said { display: none !important; }
+        .bottom-controls .bc-chip > .bc-chip-x { padding: 0; border-left: 1px solid var(--line); border-radius: 0 5px 5px 0; }
+        .bottom-controls [hidden] { display: none; }
         .bc-more { position: relative; flex: none; }
         .bc-more > summary { list-style: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; color: var(--muted); white-space: nowrap; cursor: pointer; }
         .bc-more > summary::-webkit-details-marker { display: none; }
         .bc-more > summary:hover, .bc-more[open] > summary { color: var(--text); border-color: var(--text); }
         .bc-more > summary.is-holding { color: var(--text); border-color: var(--text); }
+        .bc-more > summary.is-limiting::after { content: ''; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
         .bc-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 56px); overflow-y: auto; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
         .bc-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .bc-over:empty { display: none; }
-        .bc-over > .bc-time { min-width: 0; }
         .bc-chain { display: inline-flex; align-items: center; gap: 6px; }
         .bc-chain[hidden] { display: none; }
         .bc-stretch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1202,6 +1208,7 @@ export function renderComparisonStyles(): string {
             color: var(--muted); cursor: pointer;
         }
         .track-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .track-mark { padding: 0; border-color: transparent; background: transparent; color: var(--text); }
         .track-btn.is-playing { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .track-offset { display: none; align-items: center; gap: 2px; margin-top: 3px; }
         .track-row.is-shifted .track-offset { display: flex; }
@@ -1311,9 +1318,6 @@ export function renderComparisonStyles(): string {
         body.zoom-dragging [id^="track-row-figure-"] canvas[data-figure] { cursor: zoom-in; }
         #zoom-drag-tip { display: none; position: absolute; top: calc(100% + 4px); right: 8px; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
         body.zoom-dragging:not(.is-stage-view) #zoom-drag-tip { display: block; }
-        .spectrum-listen-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #58a6ff); }
-        .track-listen-band, .stage-listen-band { display: inline-block; margin-top: 2px; padding: 0 6px; border: none; border-radius: 8px; min-height: 28px; font-size: 12px; line-height: 15px; color: #fff; background: #1f6feb; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-        .track-listen-band[hidden], .stage-listen-band[hidden] { display: none; }
         /* The pair view against a reference lane takes the right part of the spectrum section. */
         #pair-divider, #pair-spectrum-wrap { display: none; }
         #spectrum-section.has-pair #pair-divider { display: block; flex: none; width: 6px; cursor: col-resize; background: var(--line); }

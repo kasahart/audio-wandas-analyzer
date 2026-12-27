@@ -143,7 +143,6 @@ export interface UiStrings {
     btnSaveRecipe: string;
     cursorDisplayHint: string;
     toolbarCursorLabel: string;
-    loopBadge: string;
     trackPlayTitle: string;
     trackStopTitle: string;
     trackOffsetResetHint: string;
@@ -788,7 +787,6 @@ export interface UiStrings {
     calibrationButtonAria: string;
     calibrationOverlayIncompatible: string;
     stageTooManyReferences: string;
-    loopTimeDisplayTitle: string;
     btnFollowCursorTitle: string;
     btnLinkScales: string;
     /** Arms the next plain drag on a track to zoom into its box (a plain drag there places what is listened to). */
@@ -836,6 +834,7 @@ export interface UiStrings {
     roleBarNoChosen: string;
     playBarDetails: string;
     hintPlayBarDetails: string;
+    playBarDetailsLimits: string;
     playBarStopBack: string;
     /** Under Details: the region and the band heard as typed numbers, and that no level is changed. */
     typedRegion: string;
@@ -845,6 +844,15 @@ export interface UiStrings {
     typedLow: string;
     typedHigh: string;
     typedSet: string;
+    /** The bar's chips of the region and the band: their names, what stands where none is set, and what a press does. */
+    chipRegion: string;
+    chipBand: string;
+    chipRegionWhole: string;
+    chipBandWhole: string;
+    chipBandMaking: string;
+    hintChipRegion: string;
+    hintChipBand: string;
+    hintPlayBarAt: string;
     typedRegionClear: string;
     typedBandClear: string;
     typedInvalid: string;
@@ -871,15 +879,7 @@ export interface UiStrings {
     harmonicsShown: string;
     btnHarmonicsClear: string;
     hintHarmonicsClear: string;
-    /** The cursor spectrum's header while a band is listened to through ({band}: its edges). */
-    listenBandShown: string;
-    listenBandMaking: string;
     listenBandFailed: string;
-    btnListenBandClear: string;
-    hintListenBandClear: string;
-    /** On a track's row while a band is listened to through: its ▶ plays the band only. */
-    trackListenBand: string;
-    hintTrackListenBand: string;
     /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
     rangeScaleTitle: string;
     rangeScaleShared: string;
@@ -1001,8 +1001,6 @@ export interface UiStrings {
     nothingInFrame: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
-    tilesFrame: string;
-    hintTilesFrame: string;
     /** What the mouse does on a tile, beside hintPictureDrag. */
     hintTileClick: string;
     hintTileClickPlays: string;
@@ -1444,7 +1442,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnSaveRecipe: 'Save as recipe',
         toolbarCursorLabel: 'Cursor',
         cursorDisplayHint: 'Cursor time: click a track, then fine-tune with ← → (Shift: 100 ms)',
-        loopBadge: '🔁 Looping',
         trackPlayTitle: 'Play / pause (to hear only part of the sound: drag a box on the spectrogram)',
         trackStopTitle: 'Stop',
         trackOffsetResetHint: 'Click: type an offset in ms / Double-click: reset to 0',
@@ -1928,7 +1925,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackPngRule: '|Δ| ≤ {gone} dB: faint grey / ≥ {full} dB: full strength, in the louder one\'s colour (faint is not silent)',
         compareHintPlot: 'Drag: zoom into the box / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll / + −: zoom / Double-click: reset zoom',
         compareHintAxis: 'Double-click: set the range of this axis',
-        compareDiffShow: 'Show Δ (compare − base)',
+        compareDiffShow: 'Show Δ',
         compareDiffHide: 'Hide Δ',
         outside192: '192 points',
         outsideMedian: 'group median',
@@ -1963,7 +1960,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRegionMark: 'The comparison uses another region than the table; click to go back to it',
         hintStepChip: 'A step of the scan Recipe; … changes its settings',
         hintEntryMaximize: 'Double-click an empty part of this row to widen the table over the whole window, or to put it back beside the tracks (Esc puts it back too; dragging the panel\'s edge past 60 % of the window widens it). The row of buttons at the top goes between the arrangements',
-        hintRowPlay: 'Play this file alone (shown as a track)',
+        hintRowPlay: 'Play this recording',
         hintRowStop: 'Stop',
         helpRowStepKeys: 'step bar: press a step to see its Frame in the comparison, hold it to see what it does, ＋ adds a wandas operation, Delete on a step removes it',
         helpRowStepBypass: 'step bar: M on a step bypasses it (kept in place, skipped), M again brings it back',
@@ -2027,7 +2024,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationButtonAria: 'Configure calibration',
         calibrationOverlayIncompatible: 'Spectrum overlay is unavailable because visible channels use more than two level references. Show tracks with at most two level references.',
         stageTooManyReferences: 'These recordings use more than two level references, so they are not overlaid on one plot. Show one lane per track, or tracks with at most two references.',
-        loopTimeDisplayTitle: 'Click to copy loop range',
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
         btnZoomDrag: 'Box zoom',
         hintZoomDrag: 'Then drag a box on a track: the view zooms into it, once. Alt+drag does the same at any time. Esc or this button again: cancel. (A plain drag on a track places the frame that is listened to.)',
@@ -2038,11 +2034,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintFrameHandle: 'Drag: move the frame / With the focus here: ← → ↑ ↓ move the frame / Shift+arrows: its right end, its top / Ctrl+arrows (or Alt): its left end, its foot / Delete: take the frame away',
         btnFrameZoom: '⇔ Zoom to frame',
         hintFrameZoom: 'Zoom to the frame: its time, and on the spectrograms its band (L)',
-        btnFrameWholeSound: 'Whole sound',
+        btnFrameWholeSound: 'Band ×',
         hintFrameWholeSound: 'Take the band away: ▶ plays every frequency again (the loop stays)',
-        btnFrameWholeTime: 'Whole time',
+        btnFrameWholeTime: 'Region ×',
         hintFrameWholeTime: 'Take the loop away: ▶ plays on from the cursor (the band stays)',
-        helpRowFrameKeys: 'move the frame; Shift: its right end / top; Ctrl or Alt: its left end / foot; Delete: take it away (Tab reaches the handle ✥ beside the frame, and its Zoom to frame, Whole sound, Whole time)',
+        helpRowFrameKeys: 'move the frame; Shift: its right end / top; Ctrl or Alt: its left end / foot; Delete: take it away (Tab reaches the handle ✥ beside the frame, and its Zoom to frame, Band ×, Region ×)',
         btnTouchPlays: 'Touch plays',
         hintTouchPlays: 'On: a click on a track (its waveform or spectrogram) puts the cursor there and plays from there; inside the frame it plays the frame from there; a click on a tile plays it. Press to turn it off: a click then only puts the cursor (▶ and Space play). It stays as you leave it.',
         touchPlaysOn: 'Touch plays: on. A click on a track or a tile plays it from there.',
@@ -2062,12 +2058,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeTiles: 'A tile plays once, over the time shown: Repeat and Play through are for the tracks. "Play the next one after" is under Details.',
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
         roleBarLabel: 'Roles',
-        roleBarCompare: 'Compare',
+        roleBarCompare: '＋ Compare',
         hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         playBarDetails: 'Details',
         hintPlayBarDetails: 'Playback controls used less often, and those this bar has no room for',
+        playBarDetailsLimits: 'Details: a region or a band is set (its times and frequencies are here)',
         playBarStopBack: 'Stop and go back to where it started',
         typedRegion: 'Region',
         typedBand: 'Band heard',
@@ -2076,8 +2073,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         typedLow: 'low',
         typedHigh: 'high',
         typedSet: 'Set',
-        typedRegionClear: 'Whole recording',
-        typedBandClear: 'Whole sound',
+        chipRegion: 'Region',
+        chipBand: 'Band',
+        chipRegionWhole: 'whole',
+        chipBandWhole: 'all',
+        chipBandMaking: '{band}…',
+        hintChipRegion: 'The time every ▶ plays, and what is computed over it. Press to type its start and end',
+        hintChipBand: 'The frequencies every ▶ plays. Press to type the low and the high end',
+        hintPlayBarAt: 'The recording ▶ plays',
+        typedRegionClear: 'Clear the region',
+        typedBandClear: 'Clear the band',
         typedInvalid: 'Type two numbers of {least} or more, the second larger',
         hintTypedRegion: 'Plays, compares and exports only this part of the recordings',
         hintTypedBand: 'Plays only the sound in this band; its level is not raised',
@@ -2100,13 +2105,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         harmonicsShown: 'Harmonic lines: multiples of {frequency}',
         btnHarmonicsClear: '✕ Remove',
         hintHarmonicsClear: 'Remove the harmonic lines (or click their first line)',
-        listenBandShown: '▶ plays only {band}',
-        listenBandMaking: 'Making the sound of {band}…',
         listenBandFailed: 'Could not make the sound of {band}: {why}',
-        btnListenBandClear: '✕ Whole sound',
-        hintListenBandClear: 'Play the recordings as they are again (Alt+drag on the spectrum picks another band)',
-        trackListenBand: '▶ {band}',
-        hintTrackListenBand: '▶ plays only this frequency band (picked by Alt+drag on the spectrum below, a box on a spectrogram, or Compare\'s largest Δ). Click: play the whole sound again',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
         rangeScaleLog: 'Log',
@@ -2210,8 +2209,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
-        tilesFrame: 'Frame {frame} ✕',
-        hintTilesFrame: '▶ plays every tile through this frame alone. Press to take it away: whole recordings again',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play it, again stops it (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -2630,7 +2627,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnSaveRecipe: 'レシピとして保存',
         toolbarCursorLabel: 'カーソル',
         cursorDisplayHint: 'カーソル時刻: トラックをクリックし、← → で微調整（Shift: 100 ms）',
-        loopBadge: '🔁 ループ再生中',
         trackPlayTitle: '再生 / 一時停止（一部の音だけを聞く: スペクトログラムをドラッグで囲む）',
         trackStopTitle: '停止',
         trackOffsetResetHint: 'クリック: オフセットを ms で入力 / ダブルクリック: 0 に戻す',
@@ -3082,7 +3078,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageEventInButton: 'イベント #{n} を戻す',
         stageEventsUsed: '使用 {used}/{total}',
         stageEventsNoAnswer: 'イベントの答えなし',
-        stageMaxDelta: '最大 Δ（{pair}）{at} {delta}',
+        stageMaxDelta: '最大の差（{pair}）{at} {delta}',
         stageMaxDeltaBand: '・▶ {band}',
         hintStageDeltaListen: 'クリックか Enter: 比較の録音を始めから、この帯だけで再生（Δ が最大の半分以上、かつ 3 dB 以上の範囲）/ もう一度: 停止。以後どの ▶ もこの帯で再生します。横の帯の印を押すと元の音に戻ります',
         hintStageDeltaNoBand: 'ここには聞く帯がありません：この Δ は周波数の上の差ではありません',
@@ -3114,7 +3110,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackPngRule: '|Δ| ≤ {gone} dB：薄い灰色 / ≥ {full} dB：元の濃さ、大きいほうの色（薄い所も無音ではない）',
         compareHintPlot: 'ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 横にスクロール / + −: ズーム / ダブルクリック: ズームをリセット',
         compareHintAxis: 'ダブルクリック: この軸の範囲を設定',
-        compareDiffShow: '差も表示（比較 − 基準）',
+        compareDiffShow: '差を表示',
         compareDiffHide: '差を隠す',
         outside192: '192 点',
         outsideMedian: '群の中央値',
@@ -3149,7 +3145,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRegionMark: '比較の区間が表と違う。押すと表の区間に戻す',
         hintStepChip: '一覧の計算に使う手順。… で設定',
         hintEntryMaximize: 'この行の空いた所をダブルクリックすると、表をウィンドウ全体に広げます。もう一度でトラックの横に戻します（Esc でも戻ります。パネルの端をウィンドウの 6 割より先までドラッグしても広がります）。並べ方は上のボタンの列で行き来します',
-        hintRowPlay: 'このファイルだけを再生（トラックにも表示）',
+        hintRowPlay: 'この録音を鳴らす',
         hintRowStop: '止める',
         helpRowStepKeys: '手順バー: 手順を押すとその結果、長押しでその手順あり／なし、＋ で wandas の操作を足す、手順で Delete で外す',
         helpRowStepBypass: '手順バー: 手順で M を押すと残したまま飛ばす、もう一度で戻す',
@@ -3213,7 +3209,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationButtonAria: '校正を設定',
         calibrationOverlayIncompatible: '表示中のチャンネルのレベル基準が 3 種類以上あるため、スペクトルの重ね表示は使用できません。表示するトラックのレベル基準を 2 種類までにしてください。',
         stageTooManyReferences: 'この録音はレベルの基準が 3 つ以上あるので、1 つのグラフには重ねません。トラックごとのレーンで見るか、基準が 2 つまでのトラックにしてください。',
-        loopTimeDisplayTitle: 'クリックでループ範囲をコピー',
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
         btnZoomDrag: '囲んで拡大',
         hintZoomDrag: '押してから、トラックを四角く囲むと、その範囲に拡大します（1 回）。Alt+ドラッグならいつでも同じです。Esc かもう一度押すとやめます。（押していないときのドラッグは、聞く範囲の枠を置きます。）',
@@ -3224,11 +3219,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintFrameHandle: 'ドラッグ: 枠を動かす / ここにフォーカスを置いて: ← → ↑ ↓ で枠を動かす / Shift+矢印: 右端・上端 / Ctrl+矢印（または Alt）: 左端・下端 / Delete: 枠を外す',
         btnFrameZoom: '⇔ 枠へ寄る',
         hintFrameZoom: '枠へ寄る: 枠の時間と、スペクトログラムでは枠の帯まで拡大 (L)',
-        btnFrameWholeSound: '音ぜんぶ',
+        btnFrameWholeSound: '帯 ×',
         hintFrameWholeSound: '帯を外す: ▶ はすべての周波数を鳴らす（ループは残る）',
-        btnFrameWholeTime: '時間ぜんぶ',
+        btnFrameWholeTime: '区間 ×',
         hintFrameWholeTime: 'ループを外す: ▶ はカーソルから先を鳴らす（帯は残る）',
-        helpRowFrameKeys: '枠を動かす。Shift: 右端 / 上端、Ctrl か Alt: 左端 / 下端、Delete: 枠を外す（枠のそばの ✥ へは Tab で。隣に「枠へ寄る」「音ぜんぶ」「時間ぜんぶ」）',
+        helpRowFrameKeys: '枠を動かす。Shift: 右端 / 上端、Ctrl か Alt: 左端 / 下端、Delete: 枠を外す（枠のそばの ✥ へは Tab で。隣に「枠へ寄る」「帯 ×」「区間 ×」）',
         btnTouchPlays: '触れると鳴る',
         hintTouchPlays: 'オン: トラック（波形・スペクトログラム）をクリックすると、そこへカーソルを置いて、そこから鳴らします。枠の中をクリックすると、枠は残り、枠のそこから鳴らします。タイルはクリックで鳴ります。押すとオフ: クリックはカーソルを置くだけ（鳴らすのは ▶ と Space）。次に開いたときも同じ設定です。',
         touchPlaysOn: '触れると鳴る: オン。トラックやタイルをクリックすると、そこから鳴ります。',
@@ -3248,12 +3243,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeTiles: 'タイルは表示中の時間を 1 回鳴らします。「くり返す」「通して聴く」はトラックの鳴らし方です。「続けて再生する」は「詳しく」にあります。',
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
         roleBarLabel: '役割',
-        roleBarCompare: '比較',
+        roleBarCompare: '＋ 比較',
         hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         playBarDetails: '詳しく',
         hintPlayBarDetails: 'あまり使わない再生の操作と、この行に入りきらないもの',
+        playBarDetailsLimits: '詳しく：区間か帯が決まっています（時間と周波数はこの中）',
         playBarStopBack: '止めて、鳴らし始めに戻る',
         typedRegion: '区間を指定',
         typedBand: '帯を指定',
@@ -3262,13 +3258,21 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         typedLow: '下',
         typedHigh: '上',
         typedSet: '決める',
-        typedRegionClear: '録音全体',
-        typedBandClear: '帯を外す',
+        chipRegion: '区間',
+        chipBand: '帯',
+        chipRegionWhole: '全体',
+        chipBandWhole: '全域',
+        chipBandMaking: '{band}…',
+        hintChipRegion: 'どの ▶ もこの時間だけを鳴らし、計算もこの時間でします。押すと、始まりと終わりを数で入れられます',
+        hintChipBand: 'どの ▶ もこの高さ（周波数）だけを鳴らします。押すと、下と上の周波数を数で入れられます',
+        hintPlayBarAt: '▶ で鳴る録音',
+        typedRegionClear: '区間を解除',
+        typedBandClear: '帯を解除',
         typedInvalid: '{least} 以上の数を、小さい順に 2 つ入れてください',
         hintTypedRegion: '録音のこの部分だけを鳴らし、比べ、書き出します',
         hintTypedBand: 'この帯の音だけを鳴らします。音量は上げません',
-        hintTypedRegionClear: '区間を外し、録音全体に戻します',
-        hintTypedBandClear: '帯を外し、元の音全部に戻します',
+        hintTypedRegionClear: '区間を解除し、録音全体に戻します',
+        hintTypedBandClear: '帯を解除し、すべての周波数に戻します',
         typedOutside: '録音は {end} までです',
         soundAsRecorded: '音は録音したままの大きさ',
         hintPlayBarStopBack: 'トラックを止めて、カーソルを鳴らし始めの位置に戻します（トラックの ■ と同じ）',
@@ -3286,13 +3290,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         harmonicsShown: '高調波の線：{frequency} の整数倍',
         btnHarmonicsClear: '✕ 消す',
         hintHarmonicsClear: '高調波の線を消す（1 本目の線をクリックしても消える）',
-        listenBandShown: '▶ はこの帯だけ {band}',
-        listenBandMaking: '{band} の音を作っています…',
         listenBandFailed: '{band} の音を作れません: {why}',
-        btnListenBandClear: '✕ 元の音',
-        hintListenBandClear: '元の音で再生するように戻す（スペクトルを Alt+ドラッグすると別の帯を選べる）',
-        trackListenBand: '▶ {band}',
-        hintTrackListenBand: '▶ はこの周波数の帯だけを再生します（下のスペクトルを Alt+ドラッグ、スペクトログラムを四角で囲む、または重ねるの最大 Δ を押して選んだ帯）。クリック: 元の音に戻す',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',
         rangeScaleLog: '対数',
@@ -3396,8 +3394,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
-        tilesFrame: '枠 {frame} ✕',
-        hintTilesFrame: '▶ はどの録音も、この枠の中だけを鳴らします。押すと枠を外し、録音の全部を鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで鳴らす、もう一度で止める（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',

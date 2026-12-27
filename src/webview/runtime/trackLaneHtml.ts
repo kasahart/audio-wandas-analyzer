@@ -58,8 +58,6 @@ export interface TrackRowSpec {
     referenceButtonHtml?: string;
     /** The file names of the other tracks shown: the header keeps every part of the name that tells it from them. */
     otherNames?: readonly string[];
-    /** The chip by ▶ while a band is listened to through (a row drawn then shows it at once); absent: hidden. */
-    listenBandText?: string;
 }
 
 export type TrackRowStrings = Pick<UiStrings,
@@ -67,7 +65,7 @@ export type TrackRowStrings = Pick<UiStrings,
     | 'trackPlayTitle' | 'trackNoAudio' | 'ariaTrackPlay' | 'trackStopTitle' | 'ariaTrackStop' | 'ariaRemoveTrack'
     | 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria' | 'reanalyzeChanged' | 'reanalyzeChangedHint'
     | 'trackOffsetResetHint' | 'ariaOffsetValue' | 'ariaOffsetUp' | 'ariaOffsetDown' | 'ariaResizeTrackHeight'
-    | 'hintRemoveTrack' | 'hintOffsetUp' | 'hintOffsetDown' | 'hintTrackHeightResizer' | 'hintTrackListenBand'
+    | 'hintRemoveTrack' | 'hintOffsetUp' | 'hintOffsetDown' | 'hintTrackHeightResizer'
     | 'peakLabel' | 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
 
 /** How many of a name's last characters (before its extension) stay in sight in a track's header: the run number. */
@@ -237,8 +235,6 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '<div class="track-header">'
         + '  <div class="track-title-row">'
         + '    <div class="track-drag-handle" draggable="true" data-track-id="' + trackId + '" aria-label="' + escapeHtml(strings.ariaDragHandle) + '" data-hint="' + escapeHtml(strings.ariaDragHandle) + '">≡</div>'
-        // The track's role chip (its colour without a role): the same slots as the entry table's 0–3.
-        + '    ' + spec.roleChipHtml
         + '    ' + trackNameHtml(spec.fileName, spec.filePath, spec.otherNames ?? [])
         + '  </div>'
         // The badges are on the line under the name, which leaves the name the header's width less the handle and the
@@ -247,9 +243,11 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + clipBadgeHtml(channels, strings)
         + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
+        // As everywhere a recording is named: ☑ (off: its row goes), its role (its colour without one: the entry table's 0–3), ▶.
+        + '    <button class="track-btn track-mark" data-action="remove-track" role="checkbox" aria-checked="true" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + ' aria-label="' + escapeHtml(strings.ariaRemoveTrack) + '">☑</button>'
+        + '    ' + spec.roleChipHtml
         + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackPlay) + '"' + disabled + '>▶</button>'
         + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackStop) + '"' + disabled + '>■</button>'
-        + '    <button class="track-btn" data-action="remove-track" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + ' aria-label="' + escapeHtml(strings.ariaRemoveTrack) + '">✕</button>'
         + '    ' + calibrationButtonHtml(trackId, strings)
         // Shown only once the file changed on disk after it was analysed (the runtime unhides it): its one way on.
         + '    <button class="track-btn" data-action="reanalyze-changed" data-track-id="' + trackId + '"' + hintAttr(strings.reanalyzeChangedHint) + ' hidden>' + escapeHtml(strings.reanalyzeChanged) + '</button>'
@@ -266,9 +264,6 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '      <button class="track-btn" data-action="track-down" data-track-id="' + trackId + '"' + hintAttr(strings.trackDown) + '>' + escapeHtml(strings.trackDown) + '</button>'
         + '    </div></details>'
         + '  </div>'
-        // While a band is listened to through (picked on the cursor spectrum), its ▶ plays only the band: said here, by
-        // the ▶ it changes; a press plays the whole sound again (the runtime fills and shows it).
-        + '  <button class="track-listen-band" data-action="listen-band-clear" data-track-id="' + trackId + '"' + hintAttr(strings.hintTrackListenBand) + (spec.listenBandText ? '>' + escapeHtml(spec.listenBandText) : ' hidden>') + '</button>'
         + '  <div class="track-offset">'
         + '    <span class="track-offset-val" id="offset-val-' + i + '" data-track-id="' + trackId + '"' + hintAttr(strings.trackOffsetResetHint) + ' aria-label="' + escapeHtml(strings.ariaOffsetValue) + '">+0.000s</span>'
         + '  </div>'
