@@ -1693,7 +1693,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const row = playingKey === null ? undefined : rowOf(playingKey);
             if (row && spanSaid !== null && shownKey(row) !== spanSaid) stopSound();
             if (!open) return;
-                for (const tile of shown.values()) tile.figure?.marks();
+            for (const tile of shown.values()) tile.figure?.marks();
             for (const part of largeParts.values()) part.figure?.marks();
         },
         rowsChanged() {

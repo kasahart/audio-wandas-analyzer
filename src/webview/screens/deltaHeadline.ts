@@ -46,7 +46,8 @@ export function createDeltaHeadline(deps: DeltaHeadlineDeps): DeltaHeadline {
         show(spec, view) {
             const asked: FigureSpec = { ...spec, lanes: spec.lanes.filter(lane => lane.id === DELTA_LANE) };
             const across: FigureView | null = view?.x ? { x: view.x } : null;
-            const key = JSON.stringify([asked, across]);
+            // (The words name the compared recording's role: a role given to it anew is other words of the same answer.)
+            const key = JSON.stringify([asked, across, deps.deltaSlot() ?? null]);
             if (figure && key === shown) return;
             shown = key;
             figure ??= make();

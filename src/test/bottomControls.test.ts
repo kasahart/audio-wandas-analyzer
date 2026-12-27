@@ -9,7 +9,7 @@ const STR = getStrings('en');
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
 const FIX = 'Fix: src/webview/runtime/bottomControls.ts';
 
-const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, bandSaid: null, at: null, earliest: 0, held: false };
+const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, event: null, bandSaid: null, at: null, earliest: 0, held: false };
 
 function page(start: Partial<BottomControlsState> = {}) {
     const dom = new JSDOM('<!doctype html><body><div id="app"></div><footer id="app-footer"></footer></body>');
@@ -217,6 +217,12 @@ test('the bar says beside ▶ whose sound it is, and at its end the region and t
     const rule = 'Rule: what ▶ plays, over which time and through which band is read in the bar, and nowhere else has a ▶ of its own band (docs/display-rules.md R1).';
     assert.match(p.$('[data-bc="at"]').textContent ?? '', /fan-09\.wav/u, `${rule} ${FIX} sync`);
     assert.equal(p.$('[data-bc-band-said]').textContent, '2.5–4.5 kHz', `${rule} ${FIX} sync`);
+    assert.equal(p.$('[data-bc-region-said]').textContent, '0:00.50 – 0:01.50', `${rule} The region as set, in seconds, not as far as the tracks have it. ${FIX} sync`);
+    // A trigger's event sounding is heard over its own stretch: named so, with no × (it is no region), and the region again after it.
+    p.set({ event: { from: 2, to: 2.2 } });
+    assert.deepEqual([p.$('[data-bc="region"] .bc-chip-name').textContent, p.$('[data-bc-region-said]').textContent, p.$('[data-bc="region"] .bc-chip-x').hidden], [STR.chipEvent, '0:02.00 – 0:02.20', true], `${rule} ${FIX} sync`);
+    p.set({ event: null });
+    assert.deepEqual([p.$('[data-bc="region"] .bc-chip-name').textContent, p.$('[data-bc-region-said]').textContent, p.$('[data-bc="region"] .bc-chip-x').hidden], [STR.chipRegion, '0:00.50 – 0:01.50', false], `${rule} ${FIX} sync`);
     const more = p.$<HTMLDetailsElement>('[data-bc-more]');
     p.$('[data-action="play-band-open"]').click();
     assert.equal(more.open, true, `${rule} ${FIX} openStretch`);

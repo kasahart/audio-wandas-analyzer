@@ -105,7 +105,7 @@ import { createTrackStageMode, LARGE_BASE, LARGE_BASE_S, withinUnasked, type Sta
 import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './roleChip';
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
-import { loopRegionClockText, ZOOM_IN_FACTOR } from './waveformInteraction';
+import { ZOOM_IN_FACTOR } from './waveformInteraction';
 import { createPanelCapture } from './panelCapture';
 import { createAheadPictures, type AheadPictures } from './aheadPictures';
 import type { ThumbRow } from './rowThumbs';
@@ -268,7 +268,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         scheduleRender,
         refreshSpectrum: scheduleSpectrumRefresh,
         showTime: seconds => updatePlaybackDisplay(seconds),
-        syncLoopBadge: updateLoopTimeDisplay,
+        syncLoopBadge: () => bottom.controls?.sync(),
         requestAnimationFrame,
         cancelAnimationFrame,
         // Through the band picked on the cursor spectrum: the stretch made by wandas in the backend (bandAudio.ts).
@@ -290,7 +290,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         bandState: (now, _trackId, why) => {
             listenBandState = now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) };
-        bottom.controls?.sync();
+            bottom.controls?.sync();
             updatePlaybackButtons();
             scheduleRender();
             if (now === 'failed' && listenBand) {
@@ -530,7 +530,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         scheduleCursorRender,
         showTime: updateCursorDisplay,
         loopChanged() {
-            updateLoopTimeDisplay();
+            bottom.controls?.sync();
             updateZoomToSelectionBtn();
             // The frame's controls follow at the next painting of the rows.
             scheduleRender();
@@ -1916,6 +1916,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 tileSound.play(filePath);
                 return;
             }
+            // Played by its picture, and made a track since: its ■ stops that sound, and starts none.
+            if (tileSound?.playing() === filePath) { tileSound.stopSound(); return; }
             const record = trackRecordForPath(filePath);
             if (record && !record.runtime.hidden) { playListed(record.id); return; }
             // No track of its own (or hidden): it is only listened to. What is drawn and compared stays as it is (R1).
@@ -2113,6 +2115,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             chain: stop === 'tiles' && tilePanel ? tilePanel.chains() : null,
             region: timesHeld.region && { from: timesHeld.region.start, to: timesHeld.region.end },
             band: listenBand && { from: listenBand.low, to: listenBand.high },
+            event: eventHeard && playing === eventHeard.path ? { from: eventHeard.start, to: eventHeard.end } : null,
             bandSaid: listenBand && { text: bandText(listenBand), making: listenBandState?.state === 'making' },
             at: atHandPath(playing),
             earliest: trackStore.activeIds().length ? trackStore.globalSpan().startSec : 0,
@@ -3090,20 +3093,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function playingPath(): string | null {
         const trackId = playback.playingTrackId();
         return trackId === null ? null : trackStore.require(trackId).result.filePath ?? null;
-    }
-    function updateLoopTimeDisplay() {
-        const el = document.getElementById('loop-time-display');
-        if (!el) {
-            return;
-        }
-        // With no track there is no time span to have a part of: the frame placed on the tiles is said in its own seconds.
-        const [said, span] = state.results.length ? [viewState.loop, trackStore.globalSpan()] : [timesHeld.region, { startSec: 0, spanSec: 1 }];
-        if (!said) {
-            el.style.display = 'none';
-            return;
-        }
-        el.textContent = loopRegionClockText(said, span);
-        el.style.display = 'inline';
     }
     function attachAudioEvents() {
         state.results.forEach(function (_, i: number) {
@@ -4423,7 +4412,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         keepTimes(true);
         invalidateDesiredSpectrumSliceRequests();
         updateOffsetDisplays();
-        updateLoopTimeDisplay();
         scheduleRender();
         if (refreshSpectrum) scheduleSpectrumRefresh('immediate');
     }
@@ -4638,7 +4626,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         keepTimes(false);
         updateCursorDisplay(viewState.hover ?? viewState.cursor);
-        updateLoopTimeDisplay();
         announce((STR.announceAnalysisDone || 'Analysis complete: {count} tracks').replace('{count}', String(state.results.length)));
         entryScreen.tracksChanged();
         scheduleRender();

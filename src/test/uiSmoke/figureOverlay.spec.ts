@@ -213,6 +213,11 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     const headBox = (await page.locator('[data-stage-figure-head]').boundingBox())!;
     expect(headBox.y + headBox.height, said).toBeLessThanOrEqual(canvasBox.y + 1);
     expect(headBox.y, `${said}. It moves no line when the Δ is drawn`).toBeCloseTo(before.y, 0);
+    // The compared recording given another role is named by it: the same answer in other words.
+    const compared = page.locator(`[data-stage-legend] details.role-chip[data-file-path^="${files![1].filePath}"]`).first();
+    await compared.locator('summary').click();
+    await compared.locator('[data-action="track-role-set"][data-slot="2"]').click();
+    await expect(headline, `${said}, by the role it has now`).toHaveText(/^largest Δ \(Compare 2 − Base\) 1\.5/u, { timeout: 30_000 });
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
@@ -592,9 +597,10 @@ test('a range typed in the axis\'s popover is the confirmed range today\'s rule 
     await fields.nth(1).fill('4000');
     await popover.locator('button[id$="-apply"]').click();
     await expect.poll(async () => { const after = await seen(page); return after.waiting ? null : after.lanes[0].range!.x; }, { timeout: 30_000 }).toEqual([123.457, 4000]);
-    // The draw asked for exactly those ends: layer 2 does not round them again.
+    // The draw asked for exactly those ends: layer 2 does not round them again. (Of the draws with ends: the headline's
+    // own draw, asked before the range was typed, may be posted after it on a slow machine.)
     const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; command?: string; payload?: { view?: { x?: Array<number | null> } } }> }).__uiSmokePostedMessages
-        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw').at(-1)?.payload?.view?.x);
+        .filter(message => message.type === 'figure-request' && message.command === 'figure-draw').map(message => message.payload?.view?.x).filter(x => x?.some(end => end !== null)).at(-1));
     expect(asked).toEqual([123.457, 4000]);
     // Opened again, the fields write the confirmed ends as they are.
     await page.mouse.dblclick(box.x + frame.left + frame.width / 2, box.y + frame.top + frame.height + 8);

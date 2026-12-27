@@ -145,8 +145,8 @@ test('span-changing selection keeps the region\'s seconds, and refreshes cursor 
         await checkbox.setChecked(false);
         await page.evaluate(dispatchAnalysisUpdate, { paths: [paths[0]], durations: [1] });
         await expect(page.locator('.track-row')).toHaveCount(1);
-        // The region is 0.5–1.5 s still: shown as far as the tracks left have it, and whole once they do again.
-        await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.00');
+        // The region is 0.5–1.5 s still, and said so: a recording of the folder is heard through all of it, whatever the tracks left have.
+        await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.50');
         const shortLabel = '0:00.23';
         await expect(page.locator('#spectrum-cursor-time')).toHaveText('@ ' + shortLabel);
         await expect(page.locator('#cursor-display')).toHaveText(shortLabel);
@@ -159,8 +159,8 @@ test('span-changing selection keeps the region\'s seconds, and refreshes cursor 
         await expect(page.locator('#spectrum-cursor-time')).toHaveText('@ ' + longLabel);
         expect(await snapshot()).toMatchObject({ cursorNorm: before.cursorNorm, zoomStart: before.zoomStart, zoomEnd: before.zoomEnd });
         await page.evaluate(dispatchAnalysisUpdate, { paths, durations: [1, 1] });
-        // The region is 0.5–1.5 s still: shown as far as the tracks left have it, and whole once they do again.
-        await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.00');
+        // The region is 0.5–1.5 s still, and said so: a recording of the folder is heard through all of it, whatever the tracks left have.
+        await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.50');
         await page.evaluate(dispatchAnalysisUpdate, { paths, durations: [1, 2] });
         await expect(page.locator('#loop-time-display')).toHaveText('0:00.50 – 0:01.50');
     }

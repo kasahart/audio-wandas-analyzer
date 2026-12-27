@@ -198,7 +198,7 @@ function numberWriters(): Map<string, Set<string>> {
     writers.clear();
     for (const file of sourceFiles()) writersIn(file, helpers, writers);
     // And every number written into text a user reads, by its type (String(n), `${n}`, n + ' Hz', a number itself).
-    // Text made by a function a row already names (`loopRegionClockText`) is that row's: writing it is not a new path.
+    // Text made by a function a row already names (`bandText`) is that row's: writing it is not a new path.
     const registered = new Set(ROWS.flatMap(row => row.computedIn));
     for (const [writer, how] of numericTextWriters(typed(), sourceFiles())) {
         const fresh = [...how].filter(call => !registered.has(call.split(' ')[0]));

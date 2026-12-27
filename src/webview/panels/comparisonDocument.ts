@@ -846,7 +846,7 @@ export function renderComparisonStyles(): string {
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
         /* Its place is kept while its words are on their way, so the row does not wrap anew as they come. */
-        .track-stage-figure-head { flex: 0 1 auto; min-width: min(36ch, 100%); max-width: 100%; display: flex; align-items: center; }
+        .track-stage-figure-head { flex: 1 1 36ch; min-width: min(36ch, 100%); max-width: 100%; display: flex; align-items: center; }
         .track-stage-figure-head [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* The headline is a button: a press listens through the band it names. */
         .stage-delta-listen { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; min-height: 28px; margin: 0; padding: 0 10px; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }

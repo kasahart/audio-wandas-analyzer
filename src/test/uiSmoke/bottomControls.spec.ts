@@ -236,6 +236,28 @@ test('in the table, which shows no cursor, a row\'s ▶ plays the recording from
     expect(await startedAt(), 'in Tracks, from the cursor').toEqual(['1.8']);
 });
 
+test('a recording played from the table and made a track while it sounds: its ■ stops it, and starts nothing', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!, { recipe: null });
+    await stop(page, 'table').click();
+    await onStop(page, 'table');
+    const row = page.locator('[data-entry-rows] tr.entry-row').first(), filePath = (await row.getAttribute('data-file-path'))!;
+    const press = row.locator('[data-action="entry-row-play"]');
+    await press.click();
+    await expect(press).toHaveText('■');
+    await row.locator('[data-action="entry-row-track"]').click();
+    await page.evaluate(filePath => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
+            filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+            channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+        }] } }));
+    }, filePath);
+    await expect(row).toHaveClass(/is-shown/);
+    await expect(press).toHaveText('■');
+    await press.click();
+    await expect(press, 'Rule: ■ stops what sounds, whichever sounds it. Fix: play of the entry table in src/webview/runtime/comparisonRuntime.ts').toHaveText('▶');
+});
+
 test('an empty role\'s chip gives the role to the picked recording; a filled one goes to its recording in every arrangement; Touch plays and the roles are reachable over the maximized table and the tiles', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));

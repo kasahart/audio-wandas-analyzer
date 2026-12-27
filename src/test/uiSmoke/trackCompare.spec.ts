@@ -1387,11 +1387,16 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     await plays.nth(events[0]).click();
     const [one] = await sounding();
     expect(one, PLAYS).toBeDefined();
+    // The bar at the bottom says what is heard: the event's own stretch, and the region again once it stops.
+    const heard = page.locator('#bottom-controls [data-bc="region"]');
+    await expect(heard, 'Rule: the bar says what ▶ plays (R1). Fix: src/webview/runtime/bottomControls.ts sync').toContainText(STR.chipEvent);
+    await expect(heard.locator('[data-bc-region-said]')).toHaveText(/^0:0\d\.\d\d – 0:0\d\.\d\d$/u);
     await plays.nth(events[1]).click();
     const [two] = await sounding();
     expect(Number(two) - Number(one), PLAYS).toBeCloseTo(0.5, 1);
     await plays.nth(events[1]).click();
     await expect.poll(sounding, { message: `${PLAYS}; pressed again it stops` }).toEqual([]);
+    await expect(heard).not.toContainText(STR.chipEvent);
     await page.screenshot({ path: 'test-results/trigger-lanes.png' });
     // Back to the tracks, the plain tracks have no marks; the comparison again shows them.
     await showView(page, 'tracks');

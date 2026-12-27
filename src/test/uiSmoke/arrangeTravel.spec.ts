@@ -233,7 +233,8 @@ test('from the press on a stop to its own figures there is no frame without the 
     await expect.poll(async () => (await state(page))?.on ?? '', { intervals: [5] }).toBe('tiles');
     await page.keyboard.press('ArrowRight');
     expect((await state(page))?.phase ?? 'arrive', `Rule: a key during the motion ends it. ${FIX} keys`).toBe('arrive');
-    await expect(layer(page)).toHaveCount(0);
+    // (Each sheet waits for its tile's picture, up to the travel's own limit, WAIT_MS in arrangeTravel.ts.)
+    await expect(layer(page)).toHaveCount(0, { timeout: 20_000 });
     await done();
 });
 

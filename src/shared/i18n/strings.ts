@@ -846,6 +846,8 @@ export interface UiStrings {
     typedSet: string;
     /** The bar's chips of the region and the band: their names, what stands where none is set, and what a press does. */
     chipRegion: string;
+    /** The region's chip while a trigger's event sounds over its own stretch. */
+    chipEvent: string;
     chipBand: string;
     chipRegionWhole: string;
     chipBandWhole: string;
@@ -2074,6 +2076,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         typedHigh: 'high',
         typedSet: 'Set',
         chipRegion: 'Region',
+        chipEvent: 'Event',
         chipBand: 'Band',
         chipRegionWhole: 'whole',
         chipBandWhole: 'all',
@@ -3259,6 +3262,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         typedHigh: '上',
         typedSet: '決める',
         chipRegion: '区間',
+        chipEvent: 'イベント',
         chipBand: '帯',
         chipRegionWhole: '全体',
         chipBandWhole: '全域',
