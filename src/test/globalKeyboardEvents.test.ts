@@ -10,7 +10,7 @@ function setup(options: { helpHidden?: boolean } = {}) {
     const help = doc.getElementById('help-overlay') as HTMLElement;
     help.hidden = options.helpHidden ?? true;
     const calls: string[] = [];
-    attachGlobalKeyboardListeners(keyRouterFor(window as unknown as Window), doc, {
+    attachGlobalKeyboardListeners(keyRouterFor(window), doc, {
         helpOverlay: () => help,
         runShortcut: (action) => { calls.push(`shortcut:${action}`); },
         togglePlayback: (target, active) => { calls.push(`play:${target}:${active?.tagName}`); },
