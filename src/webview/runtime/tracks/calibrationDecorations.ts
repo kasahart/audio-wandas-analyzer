@@ -1,10 +1,10 @@
-import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
-import type { UiStrings } from '../../shared/i18n/strings';
-import { channelsForResult, formatMeasuredLevel, uiNumber, uncalibratedUnits } from '../../shared/utils/format';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { levelText as dbText } from '../../shared/utils/numberText';
-import { hintAttr } from './common/hintFooter';
-import type { ComparisonTrackState } from './common/types';
+import type { ChannelSummary } from '../../../shared/analysis/analysisTypes';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { channelsForResult, formatMeasuredLevel, uiNumber, uncalibratedUnits } from '../../../shared/utils/format';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { levelText as dbText } from '../../../shared/utils/numberText';
+import { hintAttr } from '../common/hintFooter';
+import type { ComparisonTrackState } from '../common/types';
 
 interface CalibrationSummary {
     text: string;

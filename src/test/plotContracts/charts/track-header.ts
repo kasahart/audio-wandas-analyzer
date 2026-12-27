@@ -4,13 +4,13 @@ import { RT, t, tt, type ChartContract } from '../model';
 export const trackHeader: ChartContract = {
     chart: {
         id: 'track-header', name: 'トラックの見出しとツールバーの数（カーソルの時刻、ずらし、ピーク、解析窓）',
-        paintedBy: ['src/webview/runtime/calibrationDecorations.ts:channelMetricSummaryHtml', `${RT}:updateCursorDisplay`],
+        paintedBy: ['src/webview/runtime/tracks/calibrationDecorations.ts:channelMetricSummaryHtml', `${RT}:updateCursorDisplay`],
         requires: ['summary', 'label'],
     },
     rows: [
         {
             id: 'track-header.peak', value: 'summary', what: 'チャンネルのピーク（振幅とレベル）',
-            computedIn: ['src/webview/runtime/calibrationDecorations.ts:channelMetricSummaryHtml', 'src/webview/runtime/calibrationDecorations.ts:levelText', 'src/webview/runtime/calibrationDecorations.ts:peakText', 'python-backend/services/analyzer.py:analyze_from_frame'],
+            computedIn: ['src/webview/runtime/tracks/calibrationDecorations.ts:channelMetricSummaryHtml', 'src/webview/runtime/tracks/calibrationDecorations.ts:levelText', 'src/webview/runtime/tracks/calibrationDecorations.ts:peakText', 'python-backend/services/analyzer.py:analyze_from_frame'],
             from: 'full', trace: 'バックエンドが全サンプルのピークと wandas のレベルを返し、webview は計算し直さない。',
             tests: [
                 tt('python-backend/test_analyzer.py', 'test_channel_peak_is_every_samples_largest_magnitude'),
@@ -20,7 +20,7 @@ export const trackHeader: ChartContract = {
         },
         {
             id: 'track-header.meta', value: 'summary', what: 'チャンネル数とサンプリング周波数（kHz）、音割れの印の点の数',
-            computedIn: ['src/webview/runtime/trackLaneHtml.ts:trackRowHtml', 'src/webview/runtime/calibrationDecorations.ts:clipBadgeHtml'],
+            computedIn: ['src/webview/runtime/tracks/trackLaneHtml.ts:trackRowHtml', 'src/webview/runtime/tracks/calibrationDecorations.ts:clipBadgeHtml'],
             from: 'input', trace: 'ファイルのメタデータと、バックエンドが校正前の全サンプルで数えた上限の点の数（analyzer.py clipping_of）。サンプリング周波数は読み値と同じ frequencyText で書く（48 kHz、44.1 kHz）。',
             tests: [
                 t('src/test/trackLaneHtml.test.ts', 'a track row writes its sample rate as every plot writes a frequency (plotText.frequencyText)'),

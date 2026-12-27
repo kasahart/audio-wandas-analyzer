@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { mock } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachOffsetEditing, isOffsetEditorOpen, openOffsetEditor } from '../webview/runtime/offsetInlineEditor';
+import { attachOffsetEditing, isOffsetEditorOpen, openOffsetEditor } from '../webview/runtime/tracks/offsetInlineEditor';
 
 const LABELS = { placeholder: 'ms', ariaLabel: 'Offset (ms)' };
 

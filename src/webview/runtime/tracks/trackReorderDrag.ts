@@ -1,5 +1,5 @@
-import { eventTarget } from './common/domAdapter';
-import type { TrackId } from './common/types';
+import { eventTarget } from '../common/domAdapter';
+import type { TrackId } from '../common/types';
 
 export interface TrackReorderDragOptions {
     trackIdFromElement(element: Element): TrackId | null;

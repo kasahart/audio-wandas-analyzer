@@ -4,7 +4,7 @@ import { createNonce } from '../webview/panels/nonce';
 import { renderComparisonDocument } from '../webview/panels/comparisonDocument';
 import type { ComparisonState } from '../webview/runtime/common/types';
 import { DEFAULT_SPECTROGRAM_SETTINGS } from '../shared/analysis/analysisTypes';
-import { calibrationButtonHtml } from '../webview/runtime/calibrationDecorations';
+import { calibrationButtonHtml } from '../webview/runtime/tracks/calibrationDecorations';
 import { getStrings } from '../shared/i18n/strings';
 
 test('webview CSP nonces are 128-bit random base64 values', () => {

@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
 export interface ReanalyzeOverlayOptions {
     defaultMessage: string;

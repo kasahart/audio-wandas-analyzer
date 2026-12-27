@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { isConfigureCalibrationMessage } from '../shared/utils/audioTarget';
-import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, clipBadgeHtml, peakText } from '../webview/runtime/calibrationDecorations';
+import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, clipBadgeHtml, peakText } from '../webview/runtime/tracks/calibrationDecorations';
 import type { ComparisonTrackState } from '../webview/runtime/common/types';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
 import { getStrings } from '../shared/i18n/strings';
@@ -65,7 +65,7 @@ test('configure-calibration message guard rejects malformed payloads', () => {
 });
 
 test('calibration webview runtime exposes the GUI and calibrated evidence output', () => {
-    const source = readFileSync(path.resolve(process.cwd(), 'src/webview/runtime/calibrationDecorations.ts'), 'utf8');
+    const source = readFileSync(path.resolve(process.cwd(), 'src/webview/runtime/tracks/calibrationDecorations.ts'), 'utf8');
 
     assert.match(source, /data-action="configure-calibration"/);
     assert.match(source, /peakLevelDb/);

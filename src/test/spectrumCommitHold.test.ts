@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ShownSpectrumCursor, SPECTRUM_COMMIT_HOLD_MS, SpectrumCommitHold } from '../webview/runtime/spectrumCommitHold';
+import { ShownSpectrumCursor, SPECTRUM_COMMIT_HOLD_MS, SpectrumCommitHold } from '../webview/runtime/tracks/spectrumCommitHold';
 
 function harness() {
     let now = 0;

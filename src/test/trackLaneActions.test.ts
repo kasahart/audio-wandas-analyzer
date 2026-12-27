@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachTrackLaneActions, type TrackLaneAction, type TrackLaneContext, type TrackLaneHandlers } from '../webview/runtime/trackLaneActions';
+import { attachTrackLaneActions, type TrackLaneAction, type TrackLaneContext, type TrackLaneHandlers } from '../webview/runtime/tracks/trackLaneActions';
 import type { TrackId } from '../webview/runtime/common/types';
 
 function setup() {

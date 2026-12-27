@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { SpectrogramSettingsStore } from '../webview/runtime/spectrogramSettingsStore';
+import { SpectrogramSettingsStore } from '../webview/runtime/tracks/spectrogramSettingsStore';
 import type { SpectrogramSettings } from '../shared/analysis/analysisTypes';
 
 function saved(): SpectrogramSettings {

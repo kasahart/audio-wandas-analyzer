@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from '../webview/runtime/lazyResponses';
+import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from '../webview/runtime/tracks/lazyResponses';
 import type { LazyRequestState, TrackId } from '../webview/runtime/common/types';
 
 const trackId = 'track-a' as TrackId;

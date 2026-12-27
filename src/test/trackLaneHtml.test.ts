@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { ChannelSummary } from '../shared/analysis/analysisTypes';
 import test from 'node:test';
-import { channelLaneHtml, trackNameHtml, trackRowHtml, type ChannelLaneSpec, type TrackRowSpec, type TrackRowStrings } from '../webview/runtime/trackLaneHtml';
+import { channelLaneHtml, trackNameHtml, trackRowHtml, type ChannelLaneSpec, type TrackRowSpec, type TrackRowStrings } from '../webview/runtime/tracks/trackLaneHtml';
 
 const base: ChannelLaneSpec = {
     trackId: 't1',

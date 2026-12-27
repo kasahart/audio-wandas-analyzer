@@ -1,4 +1,4 @@
-import type { SpectrogramDisplaySettings, SpectrogramSettings } from '../../shared/analysis/analysisTypes';
+import type { SpectrogramDisplaySettings, SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
 
 function defaultSpectrogramSettings(): SpectrogramSettings {
     return { auto: true, stft: { nFft: 1024, overlapPercent: 75, window: 'hann' }, display: { dbMin: null, dbMax: null, maxFrequencyHz: null } };

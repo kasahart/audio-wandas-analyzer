@@ -1,11 +1,11 @@
 /**
- * The time ruler above the Tracks rows (src/webview/runtime/timeRuler.ts): the one axis the screen draws itself. Its
+ * The time ruler above the Tracks rows (src/webview/runtime/tracks/timeRuler.ts): the one axis the screen draws itself. Its
  * ticks are the Figure's (figure/ticks.ts), its name is fitted as every axis name is (figure/axisTitle.ts).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { alongAxisTicks } from '../webview/figure/ticks';
-import { linearWindowEnds, paintTimeRuler, timeRulerTicks } from '../webview/runtime/timeRuler';
+import { linearWindowEnds, paintTimeRuler, timeRulerTicks } from '../webview/runtime/tracks/timeRuler';
 
 test('the ruler\'s ticks are the Figure\'s time ticks, each at its time\'s place over the rows\' width', () => {
     const ticks = timeRulerTicks(2, 12, 500);

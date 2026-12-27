@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LaneViewState } from '../webview/runtime/laneViewState';
+import { LaneViewState } from '../webview/runtime/tracks/laneViewState';
 import type { LoopRegion } from '../webview/runtime/common/types';
 
 function setup() {

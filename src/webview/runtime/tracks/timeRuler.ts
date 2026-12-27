@@ -3,11 +3,11 @@
  * own. Its ticks and their numbers are the Figure's (figure/ticks.ts), its ends are made as a Figure's zoomed axis
  * makes them (figure/axisScale.ts), and its name is fitted as every axis name is (figure/axisTitle.ts).
  */
-import { fieldWindow } from './common/figureModel';
-import type { NormalizedRange } from './common/waveformInteraction';
-import { alongAxisTicks, PLOT_TEXT_FONT } from '../figure/ticks';
-import { axisScale, windowedScale } from '../figure/axisScale';
-import { fitAxisTitle, scaledFont } from '../figure/axisTitle';
+import { fieldWindow } from '../common/figureModel';
+import type { NormalizedRange } from '../common/waveformInteraction';
+import { alongAxisTicks, PLOT_TEXT_FONT } from '../../figure/ticks';
+import { axisScale, windowedScale } from '../../figure/axisScale';
+import { fitAxisTitle, scaledFont } from '../../figure/axisTitle';
 
 /** The text the ruler is written in, as every plot's axes are. */
 const RULER_FONT = PLOT_TEXT_FONT;

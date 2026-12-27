@@ -142,7 +142,7 @@ const CANVAS_DRAWING_FILES = [
     'src/webview/runtime/common/exportDownloads.ts',
     // The time ruler over the Tracks rows: the ticks and the name of the time axis the rows share. It draws no
     // measured value: only the window on screen (docs/figure-list.md).
-    'src/webview/runtime/timeRuler.ts',
+    'src/webview/runtime/tracks/timeRuler.ts',
     // The way from one arrangement to the next: copies of the pictures already on the page, moving between the places
     // they stand at. It draws no value, axis or readout, and is gone once the arrangement stands.
     'src/webview/runtime/arrange/arrangeTravel.ts',
@@ -223,7 +223,7 @@ function collectMinusFindings(filePaths) {
 
 // The report (and the formatters it shares with the comparison, and the track header's peak and level) writes its numbers for people too: a number turned
 // to text there goes through src/shared/utils/numberText.ts (levelText, withMinus), so a negative one gets a true minus, never "-1.8 dBFS".
-const REPORT_NUMBER_FILES = ['src/shared/report/', 'src/shared/utils/format.ts', 'src/webview/runtime/calibrationDecorations.ts'];
+const REPORT_NUMBER_FILES = ['src/shared/report/', 'src/shared/utils/format.ts', 'src/webview/runtime/tracks/calibrationDecorations.ts'];
 const numberTextRegex = /\.to(?:Fixed|Precision|Exponential)\(/gu;
 /** @param {string[]} filePaths */
 function collectReportNumberFindings(filePaths) {
