@@ -2209,7 +2209,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const line = entryScreen.slotKeys()[slot];
         if (!line) {
             // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
-            const chosen = entryScreen.pickedLine() ?? (entryScreen.pickHidden() ? null : chosenRecording.file) ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null);
+            const chosen = entryScreen.pickedLine() ?? (entryScreen.pickHidden() ? null : chosenRecording.file ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));
             if (!chosen) { sayHere(STR.roleBarNoChosen); return; }
             entryScreen.setTrackRole(chosen, slot);
             // As a role given in the table: Compare draws the recordings that are tracks.
