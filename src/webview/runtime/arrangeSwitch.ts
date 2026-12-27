@@ -57,7 +57,7 @@ export function arrangeSwitchHtml(strings: ArrangeStrings): string {
 
 export interface ArrangeSwitchDeps {
     document: Document;
-    window: Pick<Window, 'setTimeout' | 'clearTimeout'>;
+    window: Pick<Window, 'setTimeout' | 'clearTimeout' | 'addEventListener' | 'removeEventListener'>;
     strings: ArrangeStrings;
     /** The row of the file buttons at the top of the page: the switch stands at its right end, and what covers the page below starts under it. */
     row: HTMLElement;
@@ -260,6 +260,10 @@ export function createArrangeSwitch(deps: ArrangeSwitchDeps): ArrangeSwitch {
         placePlate();
         deps.drag(between);
     };
+    /** A press that was no drag yet is over once the pointer is let go, or presses again, anywhere else on the page: a later drag of something else that crosses the switch is not its own. */
+    const onElsewhere = (event: PointerEvent): void => {
+        if (drag && !drag.moved && event.pointerId === drag.id && !group.contains(event.target as Node | null)) drag = null;
+    };
     const onUp = (event: PointerEvent): void => {
         if (!drag || event.pointerId !== drag.id) return;
         const { moved } = drag, at = position(), cancelled = event.type === 'pointercancel';
@@ -281,6 +285,8 @@ export function createArrangeSwitch(deps: ArrangeSwitchDeps): ArrangeSwitch {
     group.addEventListener('pointermove', onMove);
     group.addEventListener('pointerup', onUp);
     group.addEventListener('pointercancel', onUp);
+    const ELSEWHERE = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+    for (const type of ELSEWHERE) deps.window.addEventListener(type, onElsewhere, true);
 
     const removeKeys = keys.add({
         // In front of the plots: an arrow on a focused stop is the switch's, whatever plot the pointer rests on.
@@ -323,6 +329,7 @@ export function createArrangeSwitch(deps: ArrangeSwitchDeps): ArrangeSwitch {
         }),
         dispose() {
             removeKeys();
+            for (const type of ELSEWHERE) deps.window.removeEventListener(type, onElsewhere, true);
             observer?.disconnect();
             hideNote();
             element.remove();

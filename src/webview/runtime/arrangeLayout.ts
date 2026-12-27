@@ -18,6 +18,8 @@ export interface SheetRow {
     file: string;
     /** Its row's key in the table (its path, or a channel of it). */
     key: string;
+    /** The channel that row is of (from 0); a recording listed whole: 0. */
+    channel: number;
     name: string;
     /** The value on show, as the table writes it, and as a number where it is one. */
     value: string;

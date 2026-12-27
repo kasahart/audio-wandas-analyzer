@@ -11,7 +11,7 @@
  * give way to them, so nothing goes blank between.
  */
 import { boxBetween, clamp, comparedPair, ease, lerp, placeAt, placesOf, sheetPosition, smooth, stopIndex, stopWeight, travelTime, WORDS_HEIGHT, type Box, type Geometry, type Place, type SheetRow } from './arrangeLayout';
-import { createArrangeGeometry, drawnPicture, type InspectedCanvas, type TilesNow } from './arrangeGeometry';
+import { createArrangeGeometry, drawnPicture, trackCanvas, type InspectedCanvas, type TilesNow } from './arrangeGeometry';
 import { canvasPart } from './exportDownloads';
 import { ARRANGE_STOPS, TRAVEL_LAYER_CLASS, type ArrangeStop } from './arrangeSwitch';
 import type { KeyRouter } from '../shell/keyRouter';
@@ -68,6 +68,8 @@ export interface ArrangeTravelDeps {
     overlaid(): boolean;
     /** Whether the distribution stands beside the table over the window. */
     tableBeside(): boolean;
+    /** The column of values the distribution shows (its id). */
+    column?(): string;
     /** The time offset (s) a recording stands at on the tracks' timeline: the two laid over one another at others are another picture. */
     offset?(file: string): number;
     /** Why an arrangement has no place for any of the recordings (no dates, no numbers), as the arrangement itself says it. */
@@ -116,12 +118,14 @@ export interface ArrangeTravel {
 
 export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
     const { document, window, keys } = deps;
-    const places = createArrangeGeometry(document, () => deps.tiles(), () => deps.overlaid(), () => deps.tableBeside());
+    const places = createArrangeGeometry(document, () => deps.tiles(), () => deps.overlaid(), () => deps.tableBeside(), { channel: file => rows.find(row => row.file === file)?.channel ?? 0, column: () => deps.column?.() ?? '' });
     const reduced = (): boolean => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const now = (): number => window.performance.now();
 
-    // ---- the pictures kept, each under its row's key (a channel of a recording has its own; a track's, the recording's)
+    // ---- the pictures kept, each under its row's key (a channel of a recording has its own)
     const kept = new Map<string, Picture>();
+    /** A row's picture kept: its own; for a recording's first channel also the one kept before the recording's channels were known. Never another channel's. */
+    const keptOf = (row: SheetRow): HTMLCanvasElement | null => (kept.get(row.key) ?? (row.channel === 0 ? kept.get(row.copyOf ?? row.file) : undefined))?.image ?? null;
     /** A copy of the part of a canvas inside `box`, at the canvas's own pixels but no more than `pixels` of them (without the frame's own line around the picture). */
     const copied = (source: HTMLCanvasElement, box: Box, pixels: number): HTMLCanvasElement | null => {
         const wide = source.getBoundingClientRect().width, own = wide > 0 ? source.width / wide : 1, edge = box.width > 12 && box.height > 12 ? 1 : 0;
@@ -162,16 +166,19 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         : stop === 'table' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-thumbs:not([hidden]) .entry-thumb.is-drawn')]
             : stop === 'distribution' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-dist-picture.is-drawn')]
                 : [...(stop === 'tracks' ? document.querySelectorAll<HTMLElement>('.track-row[data-file-path]') : [])]);
-    /** The pictures an arrangement has drawn in view, by the holder's key or recording. */
-    const picturesIn = (stop: ArrangeStop): Map<string, { canvas: InspectedCanvas; box: Box; whole: boolean; tag: string }> => {
+    /** The canvas in a holder that shows the row's own channel. */
+    const canvasOf = (holder: HTMLElement, channel: number): InspectedCanvas | null => (holder.classList.contains('track-row') ? trackCanvas(holder, channel) : holder.querySelector<InspectedCanvas>('canvas[data-figure]'));
+    /** The pictures an arrangement has drawn in view, by the key of the row each is of. */
+    const picturesIn = (stop: ArrangeStop, listed: readonly SheetRow[]): Map<string, { canvas: InspectedCanvas; box: Box; whole: boolean; tag: string }> => {
         const found = new Map<string, { canvas: InspectedCanvas; box: Box; whole: boolean; tag: string }>();
         const foot = places.bottom();
         for (const holder of holdersOf(stop)) {
-            const key = holder.dataset.key ?? holder.dataset.filePath ?? '';
+            const own = holder.dataset.key === undefined ? listed.find(row => row.file === holder.dataset.filePath) : undefined;
+            const key = holder.dataset.key ?? own?.key ?? holder.dataset.filePath ?? '';
             if (found.has(key)) continue;
             const rect = holder.getBoundingClientRect();
             if (rect.bottom < 0 || rect.top > foot || !rect.height) continue;
-            const canvas = holder.querySelector<InspectedCanvas>('canvas[data-figure]'), drawn = drawnPicture(canvas);
+            const canvas = canvasOf(holder, own?.channel ?? 0), drawn = drawnPicture(canvas);
             if (!canvas || !drawn || drawn.box.width < 2 || drawn.box.height < 2) continue;
             const part = drawn.lane.part;
             const whole = !part || (part.x.start < 0.01 && part.x.end > 0.99 && part.y.start < 0.01 && part.y.end > 0.99);
@@ -179,7 +186,6 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         }
         return found;
     };
-    const fileOf = (key: string, rows: readonly SheetRow[]): string => rows.find(row => row.key === key || row.file === key)?.file ?? key;
     let looking: number | undefined;
     /** Once the page rests, the pictures in view are kept: those scrolled out of view later are not lost. */
     const lookSoon = (): void => {
@@ -187,9 +193,9 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         looking = window.setTimeout(() => {
             looking = undefined;
             if (phase !== 'idle' || !drawable()) return;
-            const rows = deps.rows();
-            if (deps.current() === 'compare') keepOverlay(rows);
-            for (const [key, picture] of picturesIn(deps.current())) keep(fileOf(key, rows), picture.canvas, picture.box, picture.whole, picture.tag);
+            const listed = deps.rows();
+            if (deps.current() === 'compare') keepOverlay(listed);
+            for (const [key, picture] of picturesIn(deps.current(), listed)) keep(key, picture.canvas, picture.box, picture.whole, picture.tag);
         }, 400);
     };
 
@@ -261,16 +267,15 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
     };
     const INTERRUPTS = ['pointerdown', 'wheel'] as const;
 
-    const copies = (stop: ArrangeStop): Map<string, HTMLCanvasElement> => {
-        const found = new Map<string, HTMLCanvasElement>(), listed = deps.rows(), shown = picturesIn(stop);
+    const copies = (stop: ArrangeStop, listed: readonly SheetRow[]): Map<string, HTMLCanvasElement> => {
+        const found = new Map<string, HTMLCanvasElement>(), shown = picturesIn(stop, listed);
         if (stop === 'compare') keepOverlay(listed);
         const each = COPIED.pixels / Math.max(1, Math.min(shown.size, COPIED.most));
         for (const [key, picture] of shown) {
-            const file = fileOf(key, listed);
             keep(key, picture.canvas, picture.box, picture.whole, picture.tag);
-            if (found.has(file) || found.size >= COPIED.most) continue;
+            if (found.size >= COPIED.most) continue;
             const image = copied(picture.canvas, picture.box, each);
-            if (image) found.set(file, image);
+            if (image) found.set(key, image);
         }
         return found;
     };
@@ -284,7 +289,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         chosen = deps.chosen();
         geometry = new Map();
         stops = new Map();
-        const read = had ? had.geometry : places.read(left), pictures = had ? had.pictures : copies(left);
+        const read = had ? had.geometry : places.read(left), pictures = had ? had.pictures : copies(left, rows);
         for (const stop of ARRANGE_STOPS) placeStop(stop, stop === left && read ? read : (stop === 'tracks' ? places.read(stop) : null) ?? places.expected(stop, rows));
         const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
         if (!context) return false;
@@ -297,7 +302,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         paint = context;
         readColours();
         position = from = to = stopIndex(left);
-        sheets = rows.map(row => ({ row, at: position, from: position, lag: 0, drift: null, start: pictures.get(row.copyOf ?? row.file) ?? null, startAt: position, given: null, gone: false, ready: null, drawn: null, alpha: 0 }));
+        sheets = rows.map(row => ({ row, at: position, from: position, lag: 0, drift: null, start: pictures.get(row.key) ?? null, startAt: position, given: null, gone: false, ready: null, drawn: null, alpha: 0 }));
         phase = 'travel';
         on = left;
         seen = true;
@@ -375,7 +380,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
     const ownDrawn = (sheet: Sheet, holders: Map<string, HTMLElement>, waited: number): 'drawn' | 'waiting' | 'absent' => {
         const holder = holders.get(sheet.row.key) ?? holders.get(sheet.row.file);
         if (!holder) return 'absent';
-        const canvas = holder.querySelector<InspectedCanvas>('canvas[data-figure]'), drawn = drawnPicture(canvas);
+        const drawn = drawnPicture(canvasOf(holder, sheet.row.channel));
         if (on === 'table' || on === 'distribution') return holder.classList.contains('is-drawn') ? 'drawn' : waited > WAIT_ROW_MS ? 'drawn' : 'waiting';
         const tile = holder.classList.contains('entry-tile');
         const note = holder.querySelector<HTMLElement>(tile ? '[data-tile-note]:not([hidden])' : '.track-row-says:not([hidden])')?.textContent?.trim() ?? '';
@@ -611,8 +616,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         return boxBetween({ left: 0, top: room.top, width, height: room.bottom - room.top }, { left: dock.frame.left, top: list.top, width: dock.frame.width, height: Math.max(0, list.bottom - list.top) }, docked);
     };
     const drawSheet = (context: CanvasRenderingContext2D, sheet: Sheet, box: Box, alpha: number): void => {
-        // (Its own row's, a channel's; the whole recording's only where there is nothing else.)
-        const start = sheet.start, best = (kept.get(sheet.row.key) ?? (start ? undefined : kept.get(sheet.row.copyOf ?? sheet.row.file)))?.image ?? null;
+        const start = sheet.start, best = start ? kept.get(sheet.row.key)?.image ?? null : keptOf(sheet.row);
         context.globalAlpha = alpha;
         if (!best && !start) { context.fillStyle = colours.panel; context.fillRect(box.left, box.top, box.width, box.height); }
         // The picture it had on screen turns into the best one kept, where that one is finer.
@@ -746,7 +750,8 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         if (event.type === 'keydown' ? !['Enter', 'Escape'].includes((event as KeyboardEvent).key) : !(event.target as Element | null)?.closest?.('button, .entry-bar')) return;
         if ((event as KeyboardEvent).repeat) return;
         const stopNow = deps.current();
-        const mine = { when: now(), stop: stopNow, geometry: places.read(stopNow), pictures: copies(stopNow) };
+        rows = deps.rows();
+        const mine = { when: now(), stop: stopNow, geometry: places.read(stopNow), pictures: copies(stopNow, rows) };
         before = mine;
         window.setTimeout(() => { if (before === mine) before = null; }, FRESH_MS);
     };
@@ -756,7 +761,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
 
     const inspect = (): TravelState => ({
         phase, position, on, goal: pending?.stop ?? null, under, kept: kept.size,
-        sheets: (layer ? laid : []).flatMap(sheet => (sheet.drawn ? [{ file: sheet.row.file, at: sheet.at, box: sheet.drawn, alpha: sheet.alpha, pictured: !!sheet.start || kept.has(sheet.row.copyOf ?? sheet.row.file) }] : [])),
+        sheets: (layer ? laid : []).flatMap(sheet => (sheet.drawn ? [{ file: sheet.row.file, at: sheet.at, box: sheet.drawn, alpha: sheet.alpha, pictured: !!sheet.start || !!keptOf(sheet.row) }] : [])),
         frames: tally.frames, longestGap: tally.gap, longestDraw: tally.draw, meanDraw: tally.frames ? tally.drawn / tally.frames : 0, off: tally.off, offStep: tally.offStep,
     });
 

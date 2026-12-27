@@ -214,7 +214,7 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
  * gives one (the VS Code version's is the panel's resource address). `asked` lists the recordings it asked the
  * backend for, in order; a `held` file's request is answered only after `release()`; `stop` ends it.
  */
-export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string) => boolean; failing?: (file: string) => boolean; calibration?: (file: string) => unknown; folder?: string; storage?: string; noStore?: string }): { asked: string[]; release(): void; stop(): Promise<void> } {
+export function bridgeTiles(page: Page, backend: RealBackend, of: { files: string[]; notListed: string; audio?: (file: string) => string; held?: (file: string, channel: number) => boolean; failing?: (file: string) => boolean; calibration?: (file: string) => unknown; folder?: string; storage?: string; noStore?: string }): { asked: string[]; release(): void; stop(): Promise<void> } {
     const asked: string[] = [];
     const host = new TileHost({
         backend: {
@@ -244,7 +244,7 @@ export function bridgeTiles(page: Page, backend: RealBackend, of: { files: strin
                 const request = message as unknown as TileRequestMessage;
                 // A held file's request waits unanswered until release(): a test can then
                 // reach that tile first and have its answer arrive afterwards.
-                if (!released && of.held?.(request.file)) { holding.push(message); continue; }
+                if (!released && of.held?.(request.file, request.channel ?? 0)) { holding.push(message); continue; }
                 // (A failing file's picture fails, and its address comes all the same, as the extension sends it.)
                 const failing = of.failing?.(request.file) === true;
                 const reply = await (failing ? Promise.reject(new Error('no picture')) : host.handle(request)).then(value => ({ type: 'tile-result', requestId: request.requestId, value, ...(of.audio ? { audio: of.audio(request.file) } : {}) }), (error: unknown) => ({ type: 'tile-result', requestId: request.requestId, error: error instanceof Error ? error.message : String(error), ...(failing && of.audio ? { audio: of.audio(request.file) } : {}) }));
