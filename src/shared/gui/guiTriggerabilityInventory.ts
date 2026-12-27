@@ -638,7 +638,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'touch-plays',
-        label: 'A click on a track (its waveform or spectrogram) puts the cursor there and plays from there; inside the frame it plays the frame (its loop through its band) and a click on the playing frame stops it; a click on a tile picks and plays it; Touch plays, in the bar at the bottom, turns the sound of a click off (kept across sessions), and a double click takes its first click back',
+        label: 'A click on a track (its waveform or spectrogram) puts the cursor there and plays from there; inside the frame (its loop through its band) the frame stays and is played round from there; a click on a tile picks and plays it; Touch plays, in the bar at the bottom, turns the sound of a click off (kept across sessions), and a double click takes its first click back',
         entryPoints: ['canvas-gesture', 'results-toolbar'],
         triggers: ['Click', 'Click (tile)', 'touch-plays'],
         regressionLayers: ['node:test', 'ui-smoke'],

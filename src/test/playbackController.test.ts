@@ -45,7 +45,7 @@ function fakeFader(): AudioFader & { fades: Array<[number, number]> } {
 const A = 'track-a' as TrackId;
 const B = 'track-b' as TrackId;
 
-function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds?: () => boolean } = {}) {
+function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds?: () => boolean; loopPlace?: () => number | null } = {}) {
     const audios = [new FakeAudio(), new FakeAudio()];
     const frames = new Map<number, () => void>();
     let frameId = 0;
@@ -66,6 +66,7 @@ function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?
         durationSeconds: () => 10,
         loopRegion: () => options.loop ?? null,
         cursorNorm: () => cursor.norm,
+        ...(options.loopPlace ? { loopPlace: options.loopPlace } : {}),
         moveCursor: (norm, playing) => { cursor.norm = norm; calls.push('cursor ' + norm.toFixed(2) + (playing ? ' playing' : '')); },
         centerOn: norm => { centered.push(norm); return options.viewMoves !== false; },
         invalidateSpectrumRequests: () => { calls.push('invalidate'); },
@@ -446,6 +447,27 @@ test('a press on a recording\'s picture plays it from the cursor whatever plays:
     playback.playFrom(A);
     assert.equal(audios[0].currentTime, 1);
     assert.equal(playback.playingTrackId(), A);
+});
+
+test('a place clicked in the loop is where it is played from, and the loop is gone round; through a band the whole loop is made once, and a list plays it from its start', async () => {
+    const rule = 'Rule: a click in the frame keeps it and plays from there (docs/display-rules.md R1). Fix: loopPlace in src/webview/runtime/playbackController.ts.';
+    const loop = { start: 0.4, end: 0.8 }, place = { at: 0.6 as number | null };
+    const plain = setup({ loop, loopPlace: () => place.at });
+    plain.playback.playFrom(A);
+    assert.equal(plain.audios[0].currentTime, 6, rule);
+    plain.audios[0].currentTime = 8;
+    plain.runFrame();
+    assert.equal(plain.audios[0].currentTime, 4, `${rule} (its end goes back to its start)`);
+    place.at = 0.6;
+    plain.playback.stop(A);
+    plain.playback.toggleFromStart(A);
+    assert.equal(plain.audios[0].currentTime, 4, `${rule} (a row of a list is heard from the loop's start)`);
+    const asked: string[] = [];
+    const band = setup({ loop, loopPlace: () => place.at, band: async (_idx, start, end) => { asked.push(`${start.toFixed(1)}-${end > 0.8}`); return { url: 'blob:loop', startSeconds: 4, durationSeconds: 4.5 }; } });
+    band.playback.playFrom(A);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(asked, ['0.4-true'], `${rule} (the whole loop is made)`);
+    assert.equal(band.audios[0].currentTime.toFixed(6), '2.000000', `${rule} (2 s into its sound)`);
 });
 
 test('a touch through a band asks for the stretch from where it was touched, and one that comes after a later touch is not played', async () => {

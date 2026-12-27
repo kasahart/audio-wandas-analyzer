@@ -632,6 +632,8 @@ export interface Figure {
     hold(): boolean;
     on<K extends keyof FigureSignals>(signal: K, listener: FigureSignals[K]): () => void;
     inspect(): FigureInspection;
+    /** The lane a press there (client coordinates) is on, as the figure's own mouse takes it; null: beside every lane. */
+    laneUnder(point: { clientX: number; clientY: number }): string | null;
     /**
      * Where the screen's frame (FigureOptions.frame) is on a lane as drawn now, for the screen to put its controls
      * beside it: each edge in CSS px of the canvas (it may lie outside the lane), null for an axis the frame has no
@@ -2862,6 +2864,7 @@ export function createFigure(options: FigureOptions): Figure {
             return () => { set.delete(listener); };
         },
         inspect,
+        laneUnder(point) { const at = placeOf(point); return laneAt(laneViews(), at.x, at.y)?.id ?? null; },
         frameBox(id) {
             const lane = laneViews().find(item => item.id === id);
             const frame = lane ? options.frame?.(id) : null;

@@ -89,6 +89,8 @@ export interface TileFigure {
     /** Draws the frame again (it was placed on another tile, moved or taken away). */
     marks(): void;
     inspect(): FigureInspection;
+    /** Whether a click that began there (client coordinates) is on the picture drawn: the gestures tell it, with its place. */
+    pictureUnder(point: { clientX: number; clientY: number }): boolean;
     dispose(): void;
 }
 
@@ -124,6 +126,7 @@ export function createTileFigure(deps: TileFigureDeps): TileFigure {
         resize: ({ width, height }) => figure.resize(size.axis + width + (deps.across ? RIGHT_ROOM : 0), height + (deps.across ? ACROSS_ROOM : 0)),
         marks: () => frame?.paint(),
         inspect: () => figure.inspect(),
+        pictureUnder: point => { const under = figure.laneUnder(point); return under !== null && figure.inspect().lanes.some(lane => lane.id === under && !!lane.image); },
         dispose: () => { frame?.detach(); figure.dispose(); },
     };
 }

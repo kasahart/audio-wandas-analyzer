@@ -46,6 +46,8 @@ export interface PlaybackControllerDeps {
     durationSeconds(trackIndex: number): number;
     loopRegion(): LoopRegion | null;
     cursorNorm(): number;
+    /** The place in the loop a click put the cursor at: a start is from there, and round the loop from then on. Null or left out: from the loop's start. */
+    loopPlace?(): number | null;
     /** `playing`: a playback frame, which draws only the cursor again. */
     moveCursor(norm: number, playing?: boolean): void;
     /** Keeps the visible window on the cursor while the view follows it; returns whether the window moved. */
@@ -80,7 +82,7 @@ export class PlaybackController {
     private rafId: number | null = null;
     private endFadeTarget: number | null = null;
     private passFade = FADE_SECONDS;
-    /** Where the last start began (the loop's start, or the cursor): a stop, and the end of the recording, go back there. */
+    /** Where the last start began (the loop's start, the place clicked in it, or the cursor): a stop, and the end of the recording, go back there. */
     private startNorm = 0;
     private following = false;
     private rejection: string | null = null;
@@ -147,7 +149,7 @@ export class PlaybackController {
         return true;
     }
 
-    toggle(trackId: TrackId): void {
+    toggle(trackId: TrackId, from?: number): void {
         const { deps } = this;
         const fader = deps.fader;
         const idx = deps.requireIndex(trackId);
@@ -194,10 +196,10 @@ export class PlaybackController {
             return;
         }
         const loop = deps.loopRegion();
-        const startNorm = loop ? loop.start : deps.cursorNorm();
+        const startNorm = from ?? (loop ? deps.loopPlace?.() ?? loop.start : deps.cursorNorm());
         this.dropBandPress();
         const pressed = this.bandPresses;
-        const clip = this.bandClipFor(idx, startNorm);
+        const clip = this.bandClipFor(idx, loop ? loop.start : startNorm);
         const madeFor = loopKey(loop);
         const madeRegion = loop ? { ...loop } : null;
         if (clip) {
@@ -242,9 +244,8 @@ export class PlaybackController {
     }
 
     /**
-     * Plays the track from where a press starts it (the loop's start, else the cursor), whatever plays now: another
-     * track stops, and this one playing elsewhere goes there. A press on a recording's picture (the cursor was put
-     * where it was pressed, or the frame pressed is the loop).
+     * Plays the track from the cursor, whatever plays now: another track stops, and this one playing elsewhere goes
+     * there. A press on a recording's picture (the cursor was put where it was pressed, in the loop or with none).
      */
     playFrom(trackId: TrackId): void {
         // A press still waiting for its sound gives way: this one asks from where the cursor is now.
@@ -272,8 +273,9 @@ export class PlaybackController {
         if (this.playingTrackId() === trackId || this.waiting === trackId || !mapping) { this.toggle(trackId); return; }
         this.dropBandPress();
         if (this.current !== null) this.stop(this.current, { keepCursor: true });
-        if (!this.deps.loopRegion()) this.deps.moveCursor(mapping.trackStart);
-        this.toggle(trackId);
+        const loop = this.deps.loopRegion();
+        if (!loop) this.deps.moveCursor(mapping.trackStart);
+        this.toggle(trackId, loop?.start);
     }
 
     /**
@@ -286,7 +288,7 @@ export class PlaybackController {
         return !mapping || (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds < mapping.durationSeconds - endMargin(mapping.durationSeconds);
     }
 
-    /** The band clip of the stretch a press at `startNorm` plays: the loop, else BAND_CLIP_SECONDS from there. */
+    /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press. */
     private bandClipFor(idx: number, startNorm: number): Promise<PlaybackClip> | null {
         const { deps } = this;
         const mapping = deps.timeMapping(idx);

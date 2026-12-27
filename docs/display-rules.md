@@ -46,7 +46,7 @@
   - トラックのスペクトログラムをドラッグで四角く囲んでも選べます（枠）。横の幅がループ、縦の幅が帯です（`figure.ts` の `FigureRange.y`、`trackRowsScreen.ts` の `ranged`）。上から下まで囲んだとき、高さが 8 px 以下のとき（横に動かす手の上下のぶれ）、ループの端をつかんで動かしたときはループだけで、帯は変わりません（端をつかんだときは四角も描きません）。置いた枠は中や辺をつかんで直せます（R17）。波形の上のドラッグはループだけです。囲んでいる間は枠を描きます。離しただけでは鳴らしません（鳴っている間に置いた枠は、その音で鳴り続けます：R17）。鳴らすのは ▶、Space、枠の中のクリックです。
   - 枠を置くのは修飾キーなしの普通のドラッグです。Tracks の行と、ほかの画面のスペクトログラム（重ねるの絵、図一覧のタイルと大きく見る絵）では、ドラッグの意味がほかの図と入れ替わっています（R13）。枠に意味があるのは時間と周波数の絵だけだからです。下のスペクトルでは、帯を選ぶのは Alt+ドラッグのまま、普通のドラッグは矩形ズームです。範囲を選ぶドラッグの途中は、四角の上に選んでいる範囲の数値を出します（スペクトログラムでは時間の幅と、帯になる高さのときは帯の上下端「0.90–1.80 s · 2.417 kHz–3.333 kHz」、下のスペクトルでは周波数の幅）。離すまで帯の位置が分からず、狙いがずれやすかったためです（`figure.ts` の `pickedText`、離したときと同じ 8 px・縦いっぱいの判定）。
   - 範囲を選ぶドラッグは、ドラッグの間から網かけで見せます。スペクトルでは横の幅だけ（上から下まで）、スペクトログラムでは囲んだ四角です。拡大の青い枠とは見え方を変えます。
-  - **触れると鳴ります。** Tracks の行の絵（波形でもスペクトログラムでも）をクリックすると、その時刻にカーソルを置いて、その録音をそこから鳴らします。鳴っている録音がほかの行のものでも、同じ録音の別の場所でも、押した行の録音が押した所から鳴ります（1 度に鳴るのは 1 つ）。ループ（枠）の時間の中をクリックしたときは、カーソルもループも動かさず、その録音で枠を鳴らします（ループを、帯があれば帯を通して）。その録音が枠を鳴らしている（または音を待っている）ときは、枠の中のクリックで止まります。録音の終わりより後ろ（短い録音の行の右の空いたところ）には音がないので、クリックするとカーソルだけ動き、鳴っている音は止まります。枠が録音の終わりより後ろにあるときも、枠の中のクリックでは鳴りません（`playbackController.ts` の `soundsFrom`）。枠の外のクリックは、今までどおりループを外します（帯は残り、音は帯を通ります）。鳴らす道は ▶ と同じです（`comparisonRuntime.ts` の `rowTouched`、`playbackController.ts` の `playFrom`）。帯を通した音は wandas が作るので、届くまでその行の ▶ は「…」です。待っている間に、同じ ▶、Space、下のバーのボタン、■、Esc のどれを押しても、その音をやめます。タイルは、絵をクリックすると選んで鳴り、鳴っているタイルの絵をもう一度クリックすると止まります（`tilePanel.ts` の `touched`。見出しとボタンのクリックは、今までどおり音なしで選びます）。
+  - **触れると鳴ります。** Tracks の行の絵（波形でもスペクトログラムでも）をクリックすると、その時刻にカーソルを置いて、その録音をそこから鳴らします。鳴っている録音がほかの行のものでも、同じ録音の別の場所でも、押した行の録音が押した所から鳴ります（1 度に鳴るのは 1 つ）。ループ（枠）の時間の中をクリックしたときも同じで、枠は外れません。押した所から鳴り、枠の終わりまで行くと枠の始めに戻ってくり返します（帯があれば帯を通して）。そのあとの ▶ と Space も、カーソルが枠の中にある間はその所から鳴らします（`comparisonRuntime.ts` の `loopPlace`）。枠を置いたり動かしたりした直後は、枠の始めから鳴らします。「触れると鳴る」がオフのときの枠の中のクリックは、枠を残してカーソルだけ置きます。鳴っている音は、▶、Space、下のバーのボタン、■、Esc で止めます。録音の終わりより後ろ（短い録音の行の右の空いたところ）には音がないので、クリックするとカーソルだけ動き、鳴っている音は止まります。枠の中でも、録音の終わりより後ろのクリックでは鳴りません（`playbackController.ts` の `soundsFrom`）。枠の外のクリックは、今までどおりループを外します（帯は残り、音は帯を通ります）。鳴らす道は ▶ と同じです（`comparisonRuntime.ts` の `rowTouched`、`playbackController.ts` の `playFrom`）。帯を通した音は wandas が作るので、届くまでその行の ▶ は「…」です。待っている間に、同じ ▶、Space、下のバーのボタン、■、Esc のどれを押しても、その音をやめます。タイルは、絵をクリックすると選んで鳴り、鳴っているタイルの絵をもう一度クリックすると止まります。枠の中のクリックは、鳴っているときも止めずに、押した所から枠の終わりまで鳴らします（`tilePanel.ts` の `touched`。見出しとボタンのクリックは、今までどおり音なしで選びます）。
     - 音を出すのはクリック（動かずに離した押下。図の部品の `place`）だけです。画面を開いたとき、ポインタを乗せたとき、フォーカスが移ったとき、キーでカーソルを動かしたとき（← →）、ドラッグ（枠を置く・動かす・拡大・時間ずらし）では鳴らしません。利用者の操作より前に音は出ません。Space、Esc、▶ は今までどおりです。
     - 下のバーの「触れると鳴る」は初めはオンで、1 回押すとオフになります。オフのクリックは今までどおりで、カーソルを置いてループを外すだけです（タイルは選ぶだけ）。オン・オフは覚えておき、パネルを閉じても VS Code を再起動しても、次に開いたときに同じです。VS Code ではパネルを閉じるとページの状態も消えるので、周波数解析の設定と同じく拡張機能がワークスペースごとに持ちます（`src/shared/analysis/savedViewSettings.ts`。下のスペクトルのピークの印と、周波数の目盛りの対数・線形も同じ）。行の上のフッターのヒントも、設定のとおりに書きます。
     - ダブルクリックは今までどおり拡大を戻すだけです（R13）。1 回目のクリックが鳴らしはじめた音は、2 回目の押下が止め、カーソルとループも押す前に戻します。2 回目の押下では鳴らしません。1 回目のクリックが止めた音は、取り消しても鳴らし直しません。だから 1 回の操作で音が 2 度出ることはありません。タイルのダブルクリック（大きく見る）も同じです。
@@ -62,7 +62,7 @@
     - 周波数の上の Δ でないとき（時間信号、時間の上のレベル、ケフレンシー、ラグ）は帯がないので、見出しは押せず、理由をヒントに書きます。
 - テスト: `python-backend/test_band_audio.py` › test_band_keeps_the_tone_inside_it_and_takes_away_the_one_outside
 - テスト: `src/test/bandAudio.test.ts` › a recording's clip is kept for the same ask, and made again once the recording holds other samples (R1)
-- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a click on a row plays from there; inside the frame it plays the frame and a click on the playing frame stops it; the frame placed or moved while it plays asks for its sound once, at the release; a double click takes its click back; the keys, the focus and a click with "touch plays" off are silent (R1)
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a click on a row plays from there, also inside the frame, which stays and is played round from there (▶ too, and with "touch plays" off); the frame placed or moved while it plays asks for its sound once, at the release; a double click takes its click back; the keys, the focus and a click with "touch plays" off are silent (R1)
 - テスト: `src/test/uiSmoke/tiles.spec.ts` › a click on a tile's picture picks it and plays it, again stops it; its caption picks without a sound; a double click opens the larger view and leaves nothing playing; with "touch plays" off a click only picks (R1)
 - テスト: `src/test/playbackController.test.ts` › a press on a recording's picture plays it from the cursor whatever plays: itself elsewhere, or another recording, which stops (playFrom)
 - テスト: `src/test/bottomControls.test.ts` › the bar shows what the screens say: what plays, the loop, follow, touch plays, who has a role
@@ -697,11 +697,11 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
   | --- | --- | --- |
   | ドラッグ | 枠を置く（横の幅が区間、縦の幅が ▶ で聞く帯） | 同じ。どのタイルにも同じ枠が出る |
   | 枠の中や辺をつかむ | 枠を動かす、大きさを変える | 同じ |
-  | クリック | 押した時刻から鳴らす。枠の中なら枠だけ（R1） | 録音を選んで、始めから鳴らす。枠があれば枠だけ |
+  | クリック | 押した時刻から鳴らす。枠の中なら枠を残して、押した時刻から枠の終わりまで鳴らし、枠をくり返す（R1） | 録音を選んで、始めから鳴らす。枠があれば枠だけ。枠の中なら押した時刻から枠の終わりまで |
   | Alt+ドラッグ | 囲んだ範囲を拡大する | 同じ。すべてのタイルを拡大する |
   | ダブルクリック | 拡大を戻す | 大きく見る |
 
-  図一覧の 2 つの違いは、録音を選ぶ画面だからです。小さい絵の中の時刻は狙えないので、クリックは録音を始めから鳴らします。タイルの拡大はすべてのタイルで 1 つなので、1 枚のダブルクリックで戻さず、大きく見るほうに使います。
+  図一覧の 2 つの違いは、録音を選ぶ画面だからです。小さい絵の中の時刻は狙えないので、クリックは録音を始めから鳴らします（枠の中だけは別で、押した時刻から鳴らします。絵がまだないタイルは、枠の始めから鳴らします）。タイルの拡大はすべてのタイルで 1 つなので、1 枚のダブルクリックで戻さず、大きく見るほうに使います。
   - 重ねるで枠を置くと、区間が変わるので比較を計算し直します。離したときに 1 回だけです。手順バーの ↶ で戻ります。
   - 図一覧の枠は、範囲のボタンの隣に「枠 0.60–1.40 s · 1–3 kHz ✕」と書き、押すと外れます。枠の時間に録音がないタイルは鳴らさず、そう言います。枠があるときは、表示中の時間（範囲の入力）より枠が優先です。
   - Tracks でずらした録音のタイルには、ずらした分だけ動かして枠を描きます。区間はトラックの共通の時間で 1 つだからです。
