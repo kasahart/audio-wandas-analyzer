@@ -4,14 +4,15 @@ import { getStrings } from '../shared/i18n/strings';
 import type { SummaryTrendResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { SummaryRequestMessage } from '../shared/protocol/summaryMessages';
 import { entryScreenHtml } from '../webview/runtime/entryTableHtml';
-import { createTrendPanel, estimateText, farCells, planText, trendNotes, usualText } from '../webview/runtime/trendPanel';
+import { estimateText } from '../webview/runtime/common/estimateText';
+import { createTrendPanel, farCells, planText, trendNotes, usualText } from '../webview/runtime/trend/trendPanel';
 import { figurePage } from './helpers/figureStandIn';
 import { useLightRoleColors } from '../shared/gui/roleColors';
 import { TREND_CHANNELS_APART, trendChannelStyle } from '../shared/gui/trendChannelStyle';
 import { movedView, panned, trendDiffSpec, trendHeight, trendImages, trendLaneIn, trendLanes, trendSpec, TREND_DIFF_LINE, type TrendImage } from '../webview/screens/trendFigure';
 
 const STR = getStrings('en');
-const FIX = 'Fix: src/webview/runtime/trendPanel.ts';
+const FIX = 'Fix: src/webview/runtime/trend/trendPanel.ts';
 const plan = { new: 0, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null as number | null, jobs: 4 };
 const line = (weighting: string, calibrated: boolean, key?: string, channel = 0): SummaryTrendResult['lines'][number] =>
     ({ ...(key ? { key } : {}), channel, weighting, unit: calibrated ? 'Pa' : '', ref: calibrated ? 2e-5 : 1, label: calibrated ? 'dB SPL' : 'dBFS', calibrated, count: key ? 3 : 1 });
@@ -241,7 +242,7 @@ test('a theme switched while the trend is shown gives the legend and the lines t
         p.trend.themeChanged();
         const light = legend();
         assert.equal(light.length, 2);
-        assert.ok(light.every((colour, index) => colour !== dark[index]), 'Rule: docs/display-rules.md R5 (明るいテーマでは明るい背景用の色). Fix: src/webview/runtime/trendPanel.ts themeChanged');
+        assert.ok(light.every((colour, index) => colour !== dark[index]), 'Rule: docs/display-rules.md R5 (明るいテーマでは明るい背景用の色). Fix: src/webview/runtime/trend/trendPanel.ts themeChanged');
         assert.equal(p.asked.length, asked, 'the theme asks the host for nothing');
     } finally {
         useLightRoleColors(false);
@@ -391,7 +392,7 @@ test('pressing a recording of the list marks its column on the trend and draws i
     seen = p.trend.inspect();
     assert.deepEqual([seen.picked, seen.marked, seen.diffTitle], ['', null, ''], 'pressed again: let go of');
     // Another recording picked elsewhere (the table, the tiles) is the one picked here too: ▶ plays that one.
-    const one = 'Rule: the recording chosen is one on every arrangement. Fix: pickedElsewhere in src/webview/runtime/trendPanel.ts';
+    const one = 'Rule: the recording chosen is one on every arrangement. Fix: pickedElsewhere in src/webview/runtime/trend/trendPanel.ts';
     p.trend.pickedElsewhere('/plant/line1/m_20260306.wav');
     assert.deepEqual([p.trend.inspect().picked, p.trend.inspect().marked], ['m_20260306.wav', 1772776800], one);
     p.trend.pickedElsewhere('/plant/line1/old/m_20260306.wav');

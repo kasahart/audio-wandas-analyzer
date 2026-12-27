@@ -110,7 +110,7 @@ import { createPanelCapture } from './panelCapture';
 import { createAheadPictures, type AheadPictures } from './aheadPictures';
 import type { ThumbRow } from './rowThumbs';
 import { createTilePanel, type TilePanel } from './tilePanel';
-import { createTrendPanel } from './trendPanel';
+import { createTrendPanel } from './trend/trendPanel';
 import { createRecordingSession } from './recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';

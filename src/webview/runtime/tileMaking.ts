@@ -11,7 +11,7 @@
 import { fillTemplate, type UiStrings } from '../../shared/i18n/strings';
 import type { TileBuildStatus, TilePlanResult } from '../../shared/protocol/generated/backendProtocolSchema';
 import type { TileBuildOp, TileBuildRequestMessage, TileBuildResultMessage, TileBuildValues } from '../../shared/protocol/tileMessages';
-import { estimateText } from './trendPanel';
+import { estimateText } from './common/estimateText';
 
 /** How often a running making is asked for its count [ms]. */
 const FOLLOW_MS = 1000;
