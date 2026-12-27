@@ -74,7 +74,7 @@ import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './re
 import { selectionFolderButton, selectionLayoutHtml } from './selectionLayoutHtml';
 import { ShownSpectrumCursor, SpectrumCommitHold } from './spectrumCommitHold';
 import { createFailureHold, createLatestAnswers, UNANSWERED_RETRY_MS } from './answerStore';
-import { type AnalysisWindowBand, drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintFrameOutline, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './canvasOverlays';
+import { type AnalysisWindowBand, drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintListened, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './canvasOverlays';
 import { calibrationRequest, channelMetricSummaryHtml, ensureCalibrationStyles } from './calibrationDecorations';
 import { laneAmplitudeRange, levelKeyOf } from './figureModel';
 import { normalizeRuntimeState, PersistedStateStore } from './stateStore';
@@ -589,6 +589,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return whole.hopSize > 0 && samples > 0 ? { columns: Math.ceil(samples / whole.hopSize), frames: spectrogramSettings.settings.auto ? samples : samples / whole.hopSize } : null;
     }
     const rowFileWindow = (track: TrackRowsTrack): SpectrogramWindow => ({ startNorm: track.window[0] / track.durationSeconds, endNorm: track.window[1] / track.durationSeconds });
+    /** What the frame spans, as its corners say it: the tracks' own seconds (the ranges field's), and the band. */
+    function frameWords(): { time: string; band: string } | null {
+        const region = timesHeld.region;
+        return region && listenBand ? { time: secondsSpanText(region.start, region.end), band: bandText(listenBand) } : null;
+    }
     /** A row's layer: the lines that follow the cursor and the loop, over each lane the Figure drew, in the layer's own pixels. */
     function paintRowLayer(row: ScreenRow, channel: number, lanes: ReadonlyArray<{ id: string; frame: { left: number; top: number; width: number; height: number } }>): void {
         const host = document.getElementById(trackRowFigureId(row.index, channel));
@@ -600,10 +605,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, ratio, lanes, (ctx, width, height, lane) => {
             if (lane === TRACK_WAVE_LANE) { drawWaveformCursorLayers(ctx, width, height, row.index, channel); return; }
-            drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
             if (spectrogram && box && box.left !== null && box.right !== null && box.top !== null && box.bottom !== null) {
-                paintFrameOutline(ctx, { left: (box.left - spectrogram.left) * ratio, right: (box.right - spectrogram.left) * ratio, top: (box.top - spectrogram.top) * ratio, bottom: (box.bottom - spectrogram.top) * ratio });
-            }
+                paintListened(ctx, width, height, { left: (box.left - spectrogram.left) * ratio, right: (box.right - spectrogram.left) * ratio, top: (box.top - spectrogram.top) * ratio, bottom: (box.bottom - spectrogram.top) * ratio }, ratio, frameWords());
+            } else if (!frameDrag || !listenBand) drawLoopRegionOnCanvas(ctx, width, height, levelLoopOutside());
             drawCursorOnCanvas(ctx, width, height);
         });
         if (channel === 0 && row.id === frameControlsRow) placeFrameControls(row, host, lanes);
@@ -675,7 +679,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             scheduleRender();
             return () => { undo(); scheduleRender(); };
         },
-        paint(layer, size, lanes) {
+        paint(layer, size, lanes, words = true) {
             const ratio = window.devicePixelRatio || 1;
             paintOverPlots(layer, size, ratio, lanes, (ctx, width, height, id) => {
                 const lane = lanes.find(item => item.id === id);
@@ -685,8 +689,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                     // An edge the frame has not, or one out of view, is past the plot's own edge (clipped).
                     const left = box.left === null ? -frame.width : box.left - frame.left, right = box.right === null ? 2 * frame.width : box.right - frame.left;
                     // (Compare draws the region alone, edge to edge: what is outside it is dimmed only where it is on screen.)
-                    if (box.left !== null && box.right !== null && (left > 1 || right < frame.width - 1)) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
-                    if (box.top !== null && box.bottom !== null) paintFrameOutline(ctx, { left: left * ratio, right: right * ratio, top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio });
+                    if (box.top !== null && box.bottom !== null) paintListened(ctx, width, height, { left: left * ratio, right: right * ratio, top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio }, ratio, words && box.left !== null ? frameWords() : null);
+                    else if (box.left !== null && box.right !== null && (left > 1 || right < frame.width - 1)) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
                 }
                 if (cursor !== null) drawDashedTimeLine(ctx, (cursor - frame.left) / frame.width, { start: 0, end: 1 }, width, height, levelCursorLineStyle());
             });
@@ -749,7 +753,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const at = JSON.stringify([lane.frame, box, frameControlsSaid]);
         if (at === frameControlsAt) return;
         frameControlsAt = at;
-        const place = frameControlsPlace(lane.frame, box, { width: frameControlsBox.offsetWidth, height: frameControlsBox.offsetHeight });
+        const place = frameControlsPlace(lane.frame, box, { width: frameControlsBox.offsetWidth, height: frameControlsBox.offsetHeight }, Math.min(...lanes.map(item => item.frame.top)));
         frameControlsBox.style.left = place.left + 'px';
         frameControlsBox.style.top = place.top + 'px';
     }
@@ -2014,7 +2018,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 },
                 clear() { setRegion(null); setListenBand(null); scheduleRender(); },
                 clip: ask => bandAudio.clip(ask),
-                paint: (layer, size, lanes) => pictureGestures.paint(layer, size, lanes),
+                paint: (layer, size, lanes, words) => pictureGestures.paint(layer, size, lanes, words),
             },
             hint: on => { if (on) hintFooter.show(tileHint()); else hintFooter.clearIfShowing(tileHint()); },
             playingChanged: () => followEntryPlaying(),

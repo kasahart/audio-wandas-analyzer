@@ -34,7 +34,8 @@ export interface PictureGestures {
     moved(region: PictureStretch | null, band: readonly [number, number] | null, part: FigureFramePart): void;
     /** A click on a recording's picture at a time; returns how to take it back. Left out: a click is the screen's own (a tile's, which chooses a recording). */
     touched?(recording: string, seconds: number): () => void;
-    paint(layer: HTMLCanvasElement, size: { width: number; height: number }, lanes: readonly PictureMarks[]): void;
+    /** `words`: whether the frame's corners say what it spans (left out: yes). */
+    paint(layer: HTMLCanvasElement, size: { width: number; height: number }, lanes: readonly PictureMarks[], words?: boolean): void;
 }
 
 export interface PictureFrame {

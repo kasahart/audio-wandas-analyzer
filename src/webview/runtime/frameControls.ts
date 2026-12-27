@@ -19,11 +19,12 @@ export const FRAME_CONTROLS_GAP = 8;
  * Where the controls go in the row's box (their left and top, CSS px), off the frame so its inside and its edges can
  * be grabbed: right-aligned to the frame's right edge and just over its top; where there is no room over it (a frame
  * at the lane's top, a loop with no band), under its foot; then right of it, then left of it, level with its top;
- * and only when none has room, inside its top. Always inside the lane, also when the frame itself is out of view.
+ * then over the lane, on the foot of the one above it in the same row (`over`: that one's top); and only when none has
+ * room, inside its top. Always inside the row's lanes, also when the frame itself is out of view.
  * `frame`: its edges on screen; null where it has no edge (no loop: the lane's sides; no band: its top and foot).
  */
 export function frameControlsPlace(
-    lane: FrameBox, frame: { left: number | null; right: number | null; top: number | null; bottom: number | null }, size: { width: number; height: number },
+    lane: FrameBox, frame: { left: number | null; right: number | null; top: number | null; bottom: number | null }, size: { width: number; height: number }, over = lane.top,
 ): { left: number; top: number } {
     const laneRight = lane.left + lane.width, laneBottom = lane.top + lane.height;
     const held = (place: { left: number; top: number }): { left: number; top: number } => ({
@@ -36,6 +37,8 @@ export function frameControlsPlace(
     if (frame.bottom !== null && bottom + FRAME_CONTROLS_GAP + size.height <= laneBottom) return held({ left: alignedRight, top: bottom + FRAME_CONTROLS_GAP });
     if (frame.right !== null && frameRight + FRAME_CONTROLS_GAP + size.width <= laneRight) return held({ left: frameRight + FRAME_CONTROLS_GAP, top });
     if (frame.left !== null && frameLeft - FRAME_CONTROLS_GAP - size.width >= lane.left) return held({ left: frameLeft - FRAME_CONTROLS_GAP - size.width, top });
+    // (Off the frame first of all: a press in it is heard from there.)
+    if (lane.top - FRAME_CONTROLS_GAP - size.height >= over) return { left: held({ left: alignedRight, top }).left, top: lane.top - FRAME_CONTROLS_GAP - size.height };
     return held({ left: alignedRight, top: top + FRAME_CONTROLS_GAP });
 }
 

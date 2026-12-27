@@ -7,7 +7,7 @@ const LANE = { left: 60, top: 70, width: 1000, height: 200 };
 const SIZE = { width: 180, height: 20 };
 const RULE = 'Rule: the frame\'s controls stand beside the frame, off its inside and its edges (docs/display-rules.md R17). Fix: frameControlsPlace in src/webview/runtime/frameControls.ts.';
 
-test('the frame\'s controls go over its top, right-aligned to it; with no room there under its foot, then beside it, and inside it only as the last resort (R17)', () => {
+test('the frame\'s controls go over its top, right-aligned to it; with no room there under its foot, then beside it, then on the waveform over it, and inside it only as the last resort (R17)', () => {
     // Room over the top.
     assert.deepEqual(frameControlsPlace(LANE, { left: 300, right: 600, top: 150, bottom: 220 }, SIZE), { left: 420, top: 150 - FRAME_CONTROLS_GAP - 20 }, RULE);
     // A frame at the lane's top: under its foot.
@@ -20,6 +20,8 @@ test('the frame\'s controls go over its top, right-aligned to it; with no room t
     assert.deepEqual(frameControlsPlace(LANE, { left: 300, right: 600, top: null, bottom: null }, SIZE), { left: 600 + FRAME_CONTROLS_GAP, top: 70 }, RULE);
     // A band with no loop: over the band, at the lane's right side.
     assert.deepEqual(frameControlsPlace(LANE, { left: null, right: null, top: 150, bottom: 220 }, SIZE), { left: 1060 - 180, top: 150 - FRAME_CONTROLS_GAP - 20 }, RULE);
+    // Nowhere off it in its lane, a waveform over that: on the waveform's foot, so the whole frame can be pressed.
+    assert.deepEqual(frameControlsPlace(LANE, { left: 70, right: 1050, top: 72, bottom: 268 }, SIZE, 10), { left: 1050 - 180, top: 70 - FRAME_CONTROLS_GAP - 20 }, RULE);
     // Nowhere off it (the frame fills the lane): inside its top.
     assert.deepEqual(frameControlsPlace(LANE, { left: 70, right: 1050, top: 72, bottom: 268 }, SIZE), { left: 1050 - 180, top: 72 + FRAME_CONTROLS_GAP }, RULE);
 });
