@@ -530,6 +530,8 @@ export interface UiStrings {
     dsExportNotes: string;
     dsExportTable: string;
     toolbarMore: string;
+    /** The same menu where the row at the top, with its Export menu, is not there (recordings opened directly). */
+    toolbarMoreExports: string;
     dsBatch: string;
     stageBaseScan: string;
     stageBaseNoLine: string;
@@ -1797,7 +1799,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportBaseDefinition: 'Base definition',
         dsExportNotes: 'Memos and exclusions as CSV',
         dsExportTable: 'The table as CSV',
-        toolbarMore: 'More: Zoom to frame, every export, and the conditions this row has no room for',
+        toolbarMore: 'More: Zoom to frame, and the conditions this row has no room for',
+        toolbarMoreExports: 'More: Zoom to frame, every export, and the conditions this row has no room for',
         dsBatch: 'The Recipe for many files…',
         stageBaseScan: "Analyse the base group's {n} recordings with the same steps · about {time}",
         stageBaseNoLine: ' (not analysed: no line yet)',
@@ -2989,7 +2992,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportBaseDefinition: '基準の定義',
         dsExportNotes: 'メモと除外を CSV で',
         dsExportTable: '表を CSV で',
-        toolbarMore: 'その他: 枠へ寄る、書き出し、この行に入りきらない条件',
+        toolbarMore: 'その他: 枠へ寄る、この行に入りきらない条件',
+        toolbarMoreExports: 'その他: 枠へ寄る、書き出し、この行に入りきらない条件',
         dsBatch: 'たくさんの録音で実行するレシピ…',
         stageBaseScan: '基準群 {n} 本も同じ手順で解析・約 {time}',
         stageBaseNoLine: '（未解析・線なし）',
@@ -3156,7 +3160,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpOpen: '? ヘルプ',
         hintHelpOpen: '使い方・キー・記号（? / F1）',
         helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例のチップ、キー 0–3）\n手順を押すとその段の結果。＋ で wandas の処理を足し、書き出す',
-        screenHelpSymbols: '☐ / ☑（先頭の列）\t行のファイルがトラックにない / ある（T、またはそこで Enter / Space）。見出しの ⊟ は一部だけ\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布の Alt+ドラッグ\t値の範囲。表を絞るチップになる（× か Esc で外す）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または「重ねる」の凡例のチップ）\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',
+        screenHelpSymbols: '☐ / ☑（先頭の列）\t行のファイルがトラックにない / ある（T、またはそこで Enter / Space）。見出しの ⊟ は一部だけ\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布の Alt+ドラッグ\t値の範囲。表を絞るチップになる（× か Esc で解除）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または「重ねる」の凡例のチップ）\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',
         hintRegionMark: '比較の区間が表と違う。押すと表の区間に戻す',
         hintStepChip: '一覧の計算に使う手順。… で設定',
         hintEntryMaximize: 'この行の空いた所をダブルクリックすると、表をウィンドウ全体に広げます。もう一度でトラックの横に戻します（Esc でも戻ります。パネルの端をウィンドウの 6 割より先までドラッグしても広がります）。並べ方は上のボタンの列で行き来します',

@@ -50,6 +50,7 @@ export function exportGroupsHtml(strings: UiStrings): string {
 export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
     // The zoom to the frame also stands beside the frame, and is the L key.
     const zoomGroup = '<button class="tb-btn" id="btn-zoom-to-selection" data-action="zoom-to-selection"' + hintAttr(strings.btnZoomToSelectionTitle) + ' disabled>' + escapeHtml(strings.btnZoomToSelection) + '</button>';
+    const moreHint = spec.exports ? strings.toolbarMoreExports : strings.toolbarMore;
     const cond = (name: string, stops: string, keep: number | null): string => ' data-cond="' + name + '" data-for="' + stops + '"' + (keep === null ? '' : ' data-keep="' + keep + '"');
     return '<div class="tb-conds" data-cond-items role="group" aria-label="' + escapeHtml(strings.condsLabel) + '">'
         + '<span class="tb-cond"' + cond('zoom', 'tracks', 80) + '>'
@@ -75,7 +76,7 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         + '</div>'
         // What to do next, in full, while Zoom is armed (shown by body.zoom-dragging): the footer cuts it and a move of the pointer replaces it.
         + '<span id="zoom-drag-tip">' + escapeHtml(strings.zoomDragTip) + '</span>'
-        + '<details class="tb-menu tb-more" id="tb-more-menu" data-cond-more><summary class="tb-btn"' + hintAttr(strings.toolbarMore) + ' aria-label="' + escapeHtml(strings.toolbarMore) + '">…</summary><div class="tb-menu-popover">'
+        + '<details class="tb-menu tb-more" id="tb-more-menu" data-cond-more><summary class="tb-btn"' + hintAttr(moreHint) + ' aria-label="' + escapeHtml(moreHint) + '">…</summary><div class="tb-menu-popover">'
         + '<div class="tb-menu-over" data-cond-over></div>'
         + group(strings.toolbarZoomLabel, zoomGroup, ' tb-track-only')
         + (spec.exports ? exportGroupsHtml(strings) : '')
