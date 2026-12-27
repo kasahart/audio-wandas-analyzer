@@ -110,7 +110,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/rowThumbs.ts#shown': notAnswer('the table\'s rows in view: each one\'s element and Figure (a drawing of a picture the tile panel keeps, taken off when the row leaves the view)'),
     'src/webview/runtime/common/rowThumbs.ts#wanted': notAnswer('the rows in view a picture was asked for at the table\'s last rest: rows, no answer'),
     'src/webview/runtime/tracks/trackRowsBox.ts#nameDrawnFor': notAnswer('per header name element, the other file names it was drawn against: a key, not an answer; it goes with the element'),
-    'src/webview/runtime/comparisonRuntime.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
+    'src/webview/runtime/recording/pageRecording.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
     'src/extension/panelController.ts#recordings': notAnswer('each panel\'s recording host, so a take still open is dropped when its panel closes'),
     'src/webview/runtime/tiles/tileMaking.ts#waiting': notAnswer('the steps of making the rest of the tiles sent to the extension and waiting for their reply'),
     'src/extension/panelController.ts#tiles': notAnswer('each panel\'s tile host, which remembers the id of the making of the rest that panel started'),

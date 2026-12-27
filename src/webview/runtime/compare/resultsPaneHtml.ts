@@ -1,3 +1,4 @@
+import type { SpectrumBandsSetting } from '../common/types';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr } from '../common/hintFooter';
@@ -20,7 +21,6 @@ export interface ResultsPaneParts {
 }
 
 /** 0 is the FFT spectrum; 1 and 3 are octave bands. */
-export type SpectrumBandsSetting = 0 | 1 | 3;
 
 export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaToolbar' | 'spectrumSectionTitle' | 'spectrumNoData' | 'heightSpectrumLabel' | 'ariaResizeSpectrumHeight'

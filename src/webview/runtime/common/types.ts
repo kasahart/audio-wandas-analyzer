@@ -158,6 +158,9 @@ export interface TimelineSpan {
     spanSec: number;
 }
 
+/** What the cursor spectrum is drawn in: its FFT's lines (0), or bands of an octave (1) or a third of one (3). */
+export type SpectrumBandsSetting = 0 | 1 | 3;
+
 export interface CanvasSyncOptions {
     syncStyle?: boolean;
 }
