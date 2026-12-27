@@ -128,11 +128,11 @@ test('canvas and pointer code is the Figure\'s alone (rule C): the new folders o
 
 test('what may not be imported is not loaded with require() or import() either', async () => {
     const cases: Array<[string, string, boolean]> = [
-        ['src/shared/utils/probe.ts', "const used = require('../../webview/runtime/recordingWav') as unknown;", false],
-        ['src/shared/utils/probe.ts', "const used = import('../../webview/runtime/recordingWav');", false],
+        ['src/shared/utils/probe.ts', "const used = require('../../webview/runtime/recording/recordingWav') as unknown;", false],
+        ['src/shared/utils/probe.ts', "const used = import('../../webview/runtime/recording/recordingWav');", false],
         ['src/shared/utils/probe.ts', "const used = import('../../extension/recordingHost');", false],
         ['src/shared/utils/probe.ts', "const used = import('./numberText');", true],
-        ['src/extension/probe.ts', "const used = import('../webview/runtime/recordingWav');", false],
+        ['src/extension/probe.ts', "const used = import('../webview/runtime/recording/recordingWav');", false],
         ['src/extension/probe.ts', "const used = import('../webview/panels/ComparisonPanel');", true],
         ['src/extension/probe.ts', "const used = require('../testing/workspaceTests') as unknown;", true],
         ['src/webview/runtime/steps/probe.ts', "const used = import('../web/staticHost');", false],
