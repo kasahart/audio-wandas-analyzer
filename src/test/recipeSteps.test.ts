@@ -350,6 +350,20 @@ test('channel_difference needs two channels: on one it subtracts the only channe
     assert.equal(recipeSteps(recipe, { sampleRate: 16000, channels: 2 }).find(step => step.id === id)!.invalid, undefined);
 });
 
+test('of files that each run by themselves, the one with the most channels bounds a channel index, and the one with the fewest a pair', () => {
+    const rule = 'Rule: a recording handed over that has no such channel says so itself, and the others go on; what wandas makes of one channel without a word is refused (StepLimits.mostChannels). Fix: recipeSteps in src/shared/recipe/recipeSteps.ts';
+    const mixed = { channels: 1, mostChannels: 2 };
+    const { recipe: picked, id } = withStep(entry, null, catalogOperation('wandas.frame.get_channel')!);
+    const second = (index: number): RecipeDocument => withParam(picked, id, STEP_PARAMS['wandas.frame.get_channel'][0], index);
+    assert.equal(brokenStep(second(1), mixed), undefined, rule);
+    assert.equal(brokenStep(second(2), mixed)?.id, id, rule);
+    // Compared side by side, every recording needs it: the fewest bounds it.
+    assert.equal(brokenStep(second(1), { channels: 1 })?.id, id, rule);
+    const { recipe: difference, id: differenceStep } = withStep(entry, null, catalogOperation('wandas.audio.channel_difference')!);
+    assert.deepEqual(brokenStep(difference, mixed)?.reason, { kind: 'channels', limit: 2 }, rule);
+    assert.equal(brokenStep(difference, mixed)?.id, differenceStep, rule);
+});
+
 test('a step that compares two channels needs two: one channel (or one picked by get_channel) has only itself', () => {
     const [, slice, welch] = recipeSteps(entry, 16000);
     const base = withoutSteps(entry, [welch.id]);

@@ -292,8 +292,14 @@ export interface StepLimits {
     fastestRate?: number;
     /** Samples in the shortest file: an FFT longer than that has nothing to average. */
     shortestSamples?: number;
-    /** Channels of the folder's files (the fewest): a channel index must stay below it, a channel pair needs two. */
+    /** Channels of the files (the fewest): a channel index must stay below it, a channel pair needs two. */
     channels?: number;
+    /**
+     * The most channels of the files, where each runs by itself (a folder handed over): an index is then judged by it, as
+     * wandas refuses one that a file does not have and the others go on. A pair keeps the fewest: of one channel wandas
+     * makes it without a word (a difference of all zeros, a coherence of 1).
+     */
+    mostChannels?: number;
     /** Steps that failed on a file, with wandas' reason: left out until the Recipe changes. */
     failed?: Readonly<Record<string, string>>;
 }
@@ -422,7 +428,7 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
     let frame = INPUT_FRAME;
     let broken: string | undefined;
     // The channels the Frame here has, as far as the steps say (get_channel leaves one).
-    let channels = bounds.channels;
+    let channels = bounds.channels, most = bounds.mostChannels ?? bounds.channels;
     let rate = bounds.sampleRate, fastest = bounds.fastestRate;
     // Samples in the shortest file here: a metric's series or a resampling has as many fewer as its rate is lower.
     let samples = bounds.shortestSamples;
@@ -449,7 +455,7 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
             // so the channels there do not bound it.
             : NEEDS_TWO_CHANNELS.has(node.operation) && !skipped.has(node.id) && !slotted.has(node.id) && channels !== undefined && channels < 2 ? { param: '', reason: { kind: 'channels', limit: 2, ...(narrowedBy ? { text: narrowedBy } : {}) } }
                 // A pairwise Frame's rows are its pairs (n² of n channels): get_channel there picks a row.
-                : invalidParam(params, editable, { ...bounds, sampleRate: rate, shortestSamples: samples }, skipped.has(node.id) ? undefined : PAIRWISE_FRAMES.has(frame) && node.operation === 'wandas.frame.get_channel' && channels !== undefined ? channels * channels : channels);
+                : invalidParam(params, editable, { ...bounds, sampleRate: rate, shortestSamples: samples }, skipped.has(node.id) ? undefined : PAIRWISE_FRAMES.has(frame) && node.operation === 'wandas.frame.get_channel' && most !== undefined ? most * most : most);
         const step: RecipeStep = {
             id: node.id, operation: node.operation, name: lastSegment(node.operation), params, editable,
             input: frame, output: output ?? declaredOutput(node.operation, frame), ...(invalid ? { invalid: invalid.param, reason: invalid.reason } : {}),
@@ -463,6 +469,7 @@ export function recipeSteps(recipe: RecipeDocument, limits?: number | StepLimits
             const before = channels;
             // Measured against the base slot, it runs on the joined pair: a channel of each recording.
             channels = channelsAfter(node, slotted.has(node.id) ? 2 : channels, step.input);
+            most = channelsAfter(node, slotted.has(node.id) ? 2 : most, step.input);
             if (before !== undefined && before > 1 && channels === 1) narrowedBy = step.id;
             const next = rateAfter(node, rate);
             samples = samples !== undefined && rate !== undefined && next !== undefined ? Math.floor(samples * next / rate) : next === rate ? samples : undefined;

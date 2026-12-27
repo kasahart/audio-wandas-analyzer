@@ -3,7 +3,8 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { recipeSteps, withParam } from '../../shared/recipe/recipeSteps';
+import { catalogOperation } from '../../shared/recipe/recipeCatalog';
+import { recipeSteps, STEP_PARAMS, withParam, withStep } from '../../shared/recipe/recipeSteps';
 import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 
 /** 「レシピをまとめて書き出す」: its rows follow the table's filters (or all), and the folder it hands the host. */
@@ -75,4 +76,18 @@ test('one recording of a low rate, listed first, does not keep a folder from bei
     await page.locator('#export-menu [data-action="entry-batch"]').click();
     await page.locator('[data-action="entry-batch-go"]').click();
     await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: sampleRate in src/webview/runtime/entryRuntime.ts').toBe(1);
+});
+
+test('one mono recording does not keep a folder of stereo ones from being handed over with a Recipe that takes the second channel', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+    const { recipe: picked, id } = withStep(standard, null, catalogOperation('wandas.frame.get_channel')!);
+    const recipe = withParam(picked, id, STEP_PARAMS['wandas.frame.get_channel'][0], 1);
+    const headers = Object.fromEntries(scanned!.map((file, index) => [file.filePath, { channels: index ? 2 : 1, durationS: 2, sampleRate: 48000, calibrated: [] }]));
+    await openEntry(page, scanned!, { recipe, headers });
+    await expect(page.locator('.entry-row .entry-col-info').first()).toHaveText('2.00');
+    await page.locator('#export-menu > summary').click();
+    await page.locator('#export-menu [data-action="entry-batch"]').click();
+    await page.locator('[data-action="entry-batch-go"]').click();
+    await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: channelCounts in src/webview/runtime/entryRuntime.ts').toBe(1);
 });
