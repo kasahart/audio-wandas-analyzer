@@ -7,6 +7,7 @@ import type { EntryRegion } from '../../shared/analysis/entryScan';
 import { activeSlotReferenced, recipeKey, recipeNodes, recipeSteps, slotReferenced, TIME_SLICE, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
 import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
 import { withChannel } from '../../shared/recipe/channelSelection';
+import { withSettledStart } from '../../shared/recipe/settledStart';
 import { INPUT_STAGE, recipeWithout } from './stepBarModel';
 import type { StageSpec } from './stageSource';
 import { FULL_PLOT_WINDOW, type PlotWindow } from './plotInteraction';
@@ -79,12 +80,12 @@ export function comparedPath(slots: readonly (string | null)[], trackPaths: read
     return slot === undefined ? null : slots[slot] ?? null;
 }
 
-/** The Recipe a picture is scanned with: the run Recipe, with a get_channel step for one channel. `editor` is the bar's. */
+/** The Recipe a picture is scanned with: the run Recipe, with a get_channel step for one channel and the start of a sharpness trimmed. `editor` is the bar's. */
 export function channelRecipe(recipe: RecipeDocument | undefined, ch: number | null, editor: RecipeDocument | undefined): RecipeDocument | undefined {
-    if (!ch) return recipe;
+    if (!ch) return recipe && withSettledStart(recipe);
     const own = recipe ?? editor;
     // A step measured against the base slot pairs one channel of each recording: the channel row's goes on.
-    return own ? withChannel(own, ch, activeSlotReferenced(editor).length > 0) : undefined;
+    return own ? withSettledStart(withChannel(own, ch, activeSlotReferenced(editor).length > 0)) : undefined;
 }
 
 /**

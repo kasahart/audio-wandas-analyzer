@@ -861,6 +861,9 @@ DEFINITIONS: dict[str, Schema] = {
                 "required": ["low", "high"],
                 "properties": {"low": _NUMBER, "high": _NUMBER},
             },
+            # A lines lane over time: how much of the start its answers leave out (s; their calculation had not
+            # settled). The axis begins there all the same, and that stretch is shaded (``spans``).
+            "settling": _NUMBER,
             # An image lane of two recordings' spectrograms laid over one another (two lines of a key: the base's
             # below, the compared one's over it): the answers of the Δ its heights are faded by, as a Δ line names
             # them (the compared recording's, the base's recordings'; lines over frequency, listed in the spec's
@@ -1457,10 +1460,19 @@ DEFINITIONS: dict[str, Schema] = {
             "lasting": {"type": "boolean"},
             # With ``lasting``: the region ends after the file, too little of it is left for the step, or the average
             # spectrum stands before the steps that need the sound; or, at the time offsets, the region does not reach
-            # the file, or the file and the base recording have no common part. The screen has words for each.
+            # the file, or the file and the base recording have no common part; or the sound ends before the step's
+            # calculation settles. The screen has words for each.
             "misfit": {
                 "type": "string",
-                "enum": ["region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap"],
+                "enum": [
+                    "region-end",
+                    "too-short",
+                    "order",
+                    "region-outside",
+                    "no-overlap",
+                    "window-overlap",
+                    "unsettled",
+                ],
             },
         },
     },

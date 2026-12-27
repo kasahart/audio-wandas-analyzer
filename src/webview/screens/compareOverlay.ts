@@ -48,6 +48,8 @@ export interface OverlayRecordings {
      * group is one line (the median of its recordings' events' means).
      */
     events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] };
+    /** The step shown leaves out its start (charts/compareOverlay.ts): for how long (s), and the words that say so and why. */
+    settling?: { seconds: number; words: string };
 }
 
 /** What the base heading is written from: the service's counts of the base, by recording. */
@@ -322,6 +324,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.headlineHost, answers: deps.answers, words: deps.words,
         deltaSlot: () => recordings.comparedSlot, changed: headed,
     });
+    /** Why the start of the lines is left out, written once: in the first lane. */
+    const spanLabel = (lane: string): string | undefined => (lane === lastSpec?.lanes[0]?.id ? recordings.settling?.words : undefined);
     const make = (): Figure => {
         const made = createFigure({
             document: deps.document, host: deps.host, readout: deps.readout, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(),
@@ -337,6 +341,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             lineLabel: nameOfLine,
             lineName: besideLine,
             lineStyle: styleOfLine,
+            spanLabel,
             // An image lane is named by its recording (the lanes are not overlaid: each says whose it is).
             laneLabel: lane => { const line = imageLaneLine(lane); return line ? nameOfLine({ id: line }) : lane; },
             // So is a recording's own lane of lines (「One lane per track」): the lanes' colours alone did not say whose
@@ -456,6 +461,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 ...(next.signals ? { signals: true } : {}),
                 ...(next.images ? { images: true } : {}),
                 ...(next.apart ? { apart: next.apart.filter(path => [...pathOfKey.values()].includes(path)).map(keyFor) } : {}),
+                ...(next.settling ? { settling: next.settling.seconds } : {}),
                 keys: [...keys.values()],
             };
             deps.host.hidden = false;
@@ -499,7 +505,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         exportPng(size, purpose = 'png', conditions = '') {
             const shown = figure?.inspect();
             if (!figure || !shown || shown.waiting || !shown.dataId || !lastSpec) return Promise.resolve({ status: 'none' as const });
-            const dataId = shown.dataId;
+            const dataId = shown.dataId, words = lastSpec.lanes.map(lane => [lane.id, spanLabel(lane.id)] as const);
             // Each line's name and colour taken now (class 4): the PNG is drawn with these, never with what the
             // screen's legend says when its picture comes (another recording slotted, another base).
             const taken = new Map(lastSpec.lanes.flatMap(lane => lane.lines.map(line => {
@@ -522,6 +528,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                     lineName: line => taken.get(line.id)?.beside,
                     lineStyle: line => taken.get(line.id)?.style ?? styleOfLine(line),
                     laneLabel: lane => lanesTaken.get(lane) ?? lane,
+                    spanLabel: lane => new Map(words).get(lane),
                 },
                 legend: lines => [
                     ...(conditions ? [{ name: conditions }] : []),

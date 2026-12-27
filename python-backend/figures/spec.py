@@ -165,6 +165,9 @@ class LaneSpec:
     listen: ListenSpec | None = None
     #: An image lane's of two recordings laid over one another: the Δ its heights are faded by (FadeSpec).
     fade: FadeSpec | None = None
+    #: A lines lane's over time: how much of the start its answers leave out (s; their calculation had not settled).
+    #: The axis begins there all the same, and that stretch is shaded.
+    settling: float | None = None
 
 
 def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
@@ -420,6 +423,11 @@ def parse_spec(raw: object) -> FigureSpec:
             if kind not in ("lines", "image"):
                 raise SpecError(f"{where}.listen: only a lines or an image lane shows the band it is listened to")
             listen = _listen(lane.get("listen"), f"{where}.listen")
+        settling = None
+        if lane.get("settling") is not None:
+            settling = _number(lane.get("settling"), f"{where}.settling")
+            if kind != "lines" or settling <= 0:
+                raise SpecError(f"{where}.settling: seconds over 0, and only a lines lane leaves out its start")
         peaks = lane.get("peaks", True)
         if not isinstance(peaks, bool) or (not peaks and kind != "lines"):
             raise SpecError(f"{where}.peaks: true or false, and only a lines lane's marks are turned off")
@@ -438,6 +446,7 @@ def parse_spec(raw: object) -> FigureSpec:
                 peaks,
                 listen,
                 fade,
+                settling,
             )
         )
     if any(lane.kind == "bins" for lane in lanes) and any(lane.kind != "bins" for lane in lanes):

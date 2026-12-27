@@ -1570,6 +1570,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     },
                     "additionalProperties": false
                 },
+                "settling": {
+                    "type": "number"
+                },
                 "fade": {
                     "type": "object",
                     "required": [
@@ -3293,7 +3296,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "order",
                         "region-outside",
                         "no-overlap",
-                        "window-overlap"
+                        "window-overlap",
+                        "unsettled"
                     ]
                 }
             },
@@ -4989,6 +4993,7 @@ export interface FigureLane {
     low: number;
     high: number;
 };
+    settling?: number;
     fade?: {
     compare: string;
     base: string[];
@@ -5346,7 +5351,7 @@ export interface ScanResult {
     stageDataTooLarge?: boolean;
     failedStep?: string;
     lasting?: boolean;
-    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap";
+    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap" | "unsettled";
 }
 
 export interface BackendErrorPayload {

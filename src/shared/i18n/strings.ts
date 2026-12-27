@@ -514,6 +514,10 @@ export interface UiStrings {
     stageTooShort: string;
     stageRegionOutside: string;
     stageNoOverlap: string;
+    /** Why no recording has a value of a sharpness: each ends before {s} s. */
+    stageUnsettled: string;
+    /** Written on the shaded start of a sharpness. */
+    stageSettling: string;
     hintStageOffset: string;
     stageOffsetCount: string;
     stageOrder: string;
@@ -1796,6 +1800,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageTooShort: 'too short for this step (the first and last 0.15 s of a recording are not used)',
         stageRegionOutside: 'at its time offset the recording has no part of the region',
         stageNoOverlap: 'at their time offsets the recording and the base have no time in common',
+        stageUnsettled: 'the first {s} s is left out because the calculation is still settling, and the part compared is no longer than that',
+        stageSettling: 'First {s} s left out: the calculation is settling',
         hintStageOffset: 'Time offset set in Tracks. The recording is drawn, compared and played at that place on the tracks\' time axis; what has no time axis (the average spectrum of a whole recording) does not change',
         stageOffsetCount: '{n} with a time offset',
         stageOrder: 'the average spectrum has to come after the steps that work on the sound (such as a filter). Drag it after them, or press ↶',
@@ -2995,6 +3001,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageTooShort: 'この手順には短すぎます（録音の始めと終わりの 0.15 秒は使いません）',
         stageRegionOutside: '時間オフセットを入れると、この録音は区間に入りません',
         stageNoOverlap: '時間オフセットを入れると、録音と基準に同じ時刻の部分がありません',
+        stageUnsettled: '始めの {s} 秒は計算の立ち上がりなので除きます。比べる部分がそれより長くありません',
+        stageSettling: '始めの {s} 秒は計算の立ち上がりなので除く',
         hintStageOffset: '並べるで入れた時間オフセットです。並べると同じ時間の位置で、描き、比べ、鳴らします。時間の軸がないもの（録音全体の平均スペクトルなど）は変わりません',
         stageOffsetCount: '時間オフセット {n} 本',
         stageOrder: '平均スペクトルは、音を処理する手順（フィルターなど）の後ろに置く必要があります。ドラッグで後ろへ動かすか、↶ で戻してください',

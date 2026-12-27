@@ -59,7 +59,8 @@ class LanePlan:
     #: The answer the lane's axes are named of (the compared recording's, 計算ア's target): what is across, what the
     #: values measure, their unit, measure and pair go into the picture as it says them. None: nothing to draw.
     named: Answer | None = None
-    #: Stretches across shaded under the guide lines: the band the recordings are listened to through.
+    #: Stretches across shaded under the guide lines: the band the recordings are listened to through, or the start
+    #: the lines leave out (LaneSpec.settling).
     spans: tuple[tuple[float, float], ...] = ()
     #: In place of an image lane of two spectrograms laid over one another that is not drawn so: why (計算ア's
     #: reason; ``waiting`` while an answer of it is on its way).

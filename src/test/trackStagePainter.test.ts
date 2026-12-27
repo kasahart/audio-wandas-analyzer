@@ -140,6 +140,7 @@ test('no recording computed: the reason in the app\'s words, the host\'s own whe
         assert.equal(text('too-short'), said.stageNothingComputedWhy.replace('{why}', said.stageTooShort));
         assert.equal(text('region-outside'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionOutside));
         assert.equal(text('no-overlap'), said.stageNothingComputedWhy.replace('{why}', said.stageNoOverlap));
+        assert.equal(text('unsettled'), said.stageNothingComputedWhy.replace('{why}', said.stageUnsettled.replace('{s}', '0.3')));
         assert.equal(text('order'), said.stepCannotShow.replace('{why}', said.stageOrder));
         assert.equal(text('Selected channels have different units'), said.stageNothingComputedWhy.replace('{why}', 'Selected channels have different units'));
         assert.equal(text(undefined), said.stageNothingComputed);

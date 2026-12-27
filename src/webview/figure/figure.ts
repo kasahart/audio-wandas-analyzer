@@ -314,6 +314,8 @@ export interface FigureOptions {
     deltaSlot?: () => number | undefined;
     /** What is written at a guide line (a trigger's level: its value and unit; a harmonic line: its multiple; the screen's words); nothing by default. */
     guideLabel?: (lane: string, guide: { axis: 'x' | 'y'; at: number; id?: string }) => string | undefined;
+    /** Why a lane's shaded stretch at its start holds no line, written in it (a lane's `settling`); nothing by default. */
+    spanLabel?: (lane: string) => string | undefined;
     /** The name of a bins lane's axis across: its table column's, the user's own words (its key by default). */
     columnName?: (column: string) => string;
     /** Where the readout is put (a row above the plot, R7); beside the canvas otherwise. */
@@ -733,6 +735,43 @@ function paintLaneTitle(ctx: CanvasRenderingContext2D, frame: { left: number; to
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(title, frame.left + 12, frame.top + 4 + PLATE_PX / 2, wide - 12);
+    ctx.restore();
+}
+/** The narrowest a shaded stretch's words are written in; in a narrower one they stand beside it. */
+const SPAN_WORDS_PX = 76;
+
+/** `text` in lines no wider than `width`: broken between words, and between any two Japanese characters. */
+export function brokenText(text: string, width: number, measure: (text: string) => number): string[] {
+    const lines: string[] = [];
+    let line = '';
+    for (const piece of text.match(/[\u3000-\u9fff\uff00-\uffef]|[^\s\u3000-\u9fff\uff00-\uffef]+|\s+/gu) ?? []) {
+        if (line && measure((line + piece).trimEnd()) > width) { lines.push(line.trimEnd()); line = ''; }
+        line += line || piece.trim() ? piece : '';
+    }
+    return line.trim() ? [...lines, line.trimEnd()] : lines;
+}
+
+/** Why a shaded stretch holds no line: in it, or beside it on a dark ground where it is too narrow for words. Nothing where the stretch is out of view. */
+function paintSpanLabel(ctx: CanvasRenderingContext2D, frame: { left: number; top: number; width: number }, span: { left: number; right: number }, text: string, down: number): void {
+    const room = span.right - span.left - 8;
+    if (room <= 0 && span.right <= frame.left) return;
+    ctx.save();
+    ctx.font = PLOT_TEXT_FONT;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const top = frame.top + 4 + down;
+    if (room >= SPAN_WORDS_PX) {
+        ctx.fillStyle = axisInk();
+        brokenText(text, room, part => ctx.measureText(part).width).forEach((line, at) => ctx.fillText(line, span.left + 4, top + at * (PLOT_TEXT_PX + 3)));
+    } else {
+        const wide = Math.min(frame.left + frame.width - span.right - 4, ctx.measureText(text).width + 8);
+        if (wide > 8) {
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(span.right + 2, top, wide, PLATE_PX);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(text, span.right + 6, top + 3, wide - 8);
+        }
+    }
     ctx.restore();
 }
 /** That the picture is waited for: a dark tag in the first lane's right corner (its left one is the lane's name's). */
@@ -1638,7 +1677,7 @@ export function createFigure(options: FigureOptions): Figure {
     const layerKeyOf = (seen: FigureInspection, views: readonly LaneView[], ratio: number): string => JSON.stringify([
         numberOf(last), keptCount, size.width, size.height, ratio, seen.waiting, seen.mapped, seen.failure, levelColorsAreLight(),
         options.stackColours?.() ?? null,
-        views.map(view => [view.id, scaleKey(view), paletteOf(view.lane), options.laneLabel?.(view.id) ?? null, options.laneTitle?.(view.id) ?? null, options.imageUnder?.(view.id) ?? null, gridOf(view.frame), wholeOf(view, 'x')]),
+        views.map(view => [view.id, scaleKey(view), paletteOf(view.lane), options.laneLabel?.(view.id) ?? null, options.laneTitle?.(view.id) ?? null, options.spanLabel?.(view.id) ?? null, options.imageUnder?.(view.id) ?? null, gridOf(view.frame), wholeOf(view, 'x')]),
         // (Of the lines in their declared order and their own style: which is read, so drawn last and wider, is the
         // layer's own name, not its key.)
         seen.lanes.map(({ order: _order, ...lane }) => ({
@@ -1963,6 +2002,8 @@ export function createFigure(options: FigureOptions): Figure {
             // Where a trigger's events used were cut: shaded, under the guide lines.
             ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
             for (const span of lane.spans ?? []) if (span.right > span.left) ctx.fillRect(span.left, frame.top, span.right - span.left, frame.height);
+            const why = lane.spans?.length ? options.spanLabel?.(lane.id) : undefined;
+            if (why && lane.spans?.length) paintSpanLabel(ctx, frame, lane.spans[0], why, owner ? PLATE_PX + 4 : 0);
             // 目安の線 (guide lines): at their place, dashed and muted, under nothing read. One of an event left out is fainter.
             ctx.save();
             ctx.lineWidth = 1;
@@ -2022,7 +2063,7 @@ export function createFigure(options: FigureOptions): Figure {
             ctx.restore();
             paintNames(ctx, names.filter(name => name.lane === lane.id), id => lane.lines.find(line => line.id === id)?.colour ?? OTHER_COLOUR);
             // Whose signal a trigger's lane is (a lane a recording): its recording's name in the corner, with its colour.
-            const whose = lane.spans ? options.laneLabel?.(lane.id) : undefined;
+            const whose = lane.events ? options.laneLabel?.(lane.id) : undefined;
             if (whose) {
                 const own = viewed?.lane.lines[0];
                 const chip = (own && options.lineStyle?.({ id: own.id, ...(own.role !== undefined ? { role: own.role } : {}), ...(own.key !== undefined ? { key: own.key } : {}) })?.colour) ?? OTHER_COLOUR;
