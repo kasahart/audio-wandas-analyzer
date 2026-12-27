@@ -2221,29 +2221,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** The recordings as the arrangements place them: the table's, in its order, then the tracks it does not list. */
     function sheetRows(): SheetRow[] {
-        const grouped = tilesGrouped;
         const tiles = entryScreen.isListed() ? entryScreen.tileRows().tiles : [];
-        // (Tiles in rows by group lie in another order than the table's rows.)
-        tilesGrouped = undefined;
-        const listed = entryScreen.isListed() && grouped?.() ? entryScreen.tileRows().tiles : tiles;
-        tilesGrouped = grouped;
-        const lines = new Map<string, number>();
-        let line = 0;
-        for (const row of listed) { lines.set(row.filePath, line); line += Math.max(1, entryScreen.channelCount(row.filePath) ?? 1); }
         const shown = trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error);
         const tracks = [...new Set(shown.map(record => record.result.filePath))], trackAt = new Map(tracks.map((filePath, index) => [filePath, index] as const));
         const numberOf = (value: string): number | null => { const read = value === '' ? NaN : Number(value.replace('\u2212', '-')); return Number.isFinite(read) ? read : null; };
         const base = (filePath: string): string => filePath.replace(/^.*[\\/]/u, '');
         const rows: SheetRow[] = tiles.map((row, tile) => ({
-            file: row.filePath, key: row.key, name: row.name, value: row.value, number: numberOf(row.value), group: row.group, line: lines.get(row.filePath) ?? null, tile,
+            file: row.filePath, key: row.key, channel: row.channel, name: row.name, value: row.value, number: numberOf(row.value), group: row.group, line: row.line, tile,
             at: timeInName(base(row.filePath)), slot: row.slot, track: trackAt.get(row.filePath) ?? null,
         }));
         const has = new Set(rows.map(row => row.file)), slots = entryScreen.slots();
-        for (const filePath of tracks) if (!has.has(filePath)) rows.push({ file: filePath, key: filePath, name: base(filePath), value: '', number: null, group: '', line: null, tile: null, at: timeInName(base(filePath)), slot: slots.indexOf(filePath), track: trackAt.get(filePath) ?? null });
+        for (const filePath of tracks) if (!has.has(filePath)) rows.push({ file: filePath, key: filePath, channel: 0, name: base(filePath), value: '', number: null, group: '', line: null, tile: null, at: timeInName(base(filePath)), slot: slots.indexOf(filePath), track: trackAt.get(filePath) ?? null });
         return rows;
     }
     arrange.travel = createArrangeTravel({
-        document, window, keys: keyRouterFor(window), rows: sheetRows, chosen: () => chosenRecording.file, compared: () => chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
+        document, window, keys: keyRouterFor(window), rows: sheetRows, chosen: () => chosenRecording.file, compared: () => chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
         nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangementRefused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? selectionEmptyText() : '')),
         current: arrangement, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },

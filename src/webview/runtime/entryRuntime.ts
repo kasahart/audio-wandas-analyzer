@@ -129,7 +129,8 @@ export function neighbourOf(listed: readonly { key: string }[], at: number, gone
  * A table row as a tile of the tile view (tilePanel.ts): its recording and channel (from 0), its caption's words, the
  * slot it is in (-1: none), its memo and its group's name in the table's group column ('' without one). (Its tools are asked for apart, for the picked tile alone: tileTools.)
  */
-export interface EntryTile { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; group: string; seconds?: number }
+/** `line`: which row of the table it is (its first there), whatever order the tiles lie in; null: none of them. */
+export interface EntryTile { key: string; filePath: string; channel: number; line: number | null; name: string; value: string; slot: number; memo: string; group: string; seconds?: number }
 
 export interface EntryScreenDeps {
     document: Document;
@@ -248,6 +249,8 @@ export interface EntryScreen {
     setMaximized(maximized: boolean): void;
     /** Whether the distribution stands beside the table, or the tiles, over the window. */
     distributionWith(view: 'table' | 'tiles'): boolean;
+    /** The column whose values are on show (its id; 'none': no value). */
+    valueColumn(): string;
     /** Whether the side panel's table has the keyboard (a key goes to it, not to the lanes). */
     hasFocus(): boolean;
     /** The track view's tracks changed (shown, hidden, taken off): the rows' ＋ / 👁 / × follow. */
@@ -853,14 +856,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null; slots: Array<EntryTile | null> } {
         const seen = new Set<string>();
         const grouping = chosen.group === 'none' ? null : groupLabel(chosen.group);
-        const named = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap(row => {
+        const named = (chosen.mode === 'unmatched' ? [] : shownRows).flatMap((row, line) => {
             if (seen.has(row.filePath)) return [];
             seen.add(row.filePath);
             const number = valueOf(row, chosen.value);
             const group = grouping === null ? '' : datasetGroupOf(row, chosen.group);
             // The recording's length as its header says it: the tiles' common time range runs to the longest.
             const seconds = headers.info.get(row.filePath)?.durationS;
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, line, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots.indexOf(row.key), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
         });
         // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
         // order kept inside a group. The groups' names are shown as the distribution shows them.
@@ -877,7 +880,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const row = key ? byKey.get(key) : undefined;
             if (!key || !row) return null;
             const seconds = headers.info.get(row.filePath)?.durationS;
-            return { key, filePath: row.filePath, channel: row.ch - 1, name: rowName(key), value: '', slot, memo: memo.get(key) ?? '', group: '', ...(seconds !== undefined ? { seconds } : {}) };
+            return { key, filePath: row.filePath, channel: row.ch - 1, line: null, name: rowName(key), value: '', slot, memo: memo.get(key) ?? '', group: '', ...(seconds !== undefined ? { seconds } : {}) };
         });
         return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null, grouping, slots: slotted };
     }
@@ -2069,6 +2072,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         exportNotes: () => actions['entry-export-notes'](screen),
         narrowed,
         tileRows,
+        valueColumn: () => chosen.value,
         tileTools(key) {
             const row = byKey.get(key);
             if (!row) return '';
