@@ -264,10 +264,10 @@ def read_frame(frame: object, signal_s: float | None = None, silence_s: float = 
 
 
 def half_window_s(frame: object) -> float:
-    """How far (s) a column of ``frame`` hears on each side of its time: half of the STFT's or the RMS trend's window,
-    which stand centred there. 0.0 where wandas does not say it."""
+    """How far (s) a column of ``frame``, as the step that made its columns gives it, hears on each side of its time:
+    half of the STFT's or the RMS trend's window, which stand centred there. 0.0 where wandas does not say it."""
     if isinstance(frame, (SpectrogramFrame, CepstrogramFrame)):
-        return float(frame.n_fft) / 2 / float(frame.sampling_rate)
+        return float(getattr(frame, "win_length", None) or frame.n_fft) / 2 / float(frame.sampling_rate)
     last = next(reversed(list(getattr(frame, "operation_history", None) or [])), {})
     if last.get("operation") != "wandas.audio.rms_trend" or not isinstance(frame, ChannelFrame):
         return 0.0
@@ -280,14 +280,9 @@ def half_window_s(frame: object) -> float:
 SILENCE_DB = -240.0
 
 
-def first_is_silence(frame: object, reading: FrameReading, silence_s: float) -> bool:
-    """Whether the first of a reading's columns, which stands ``silence_s`` before the sound, hears none of it: by its
-    window, or, where wandas does not say that, by its values (0 is silence, in dB the reference level)."""
-    if reading.xs.size < 3:
-        return False
-    half = half_window_s(frame)
-    if half:
-        return half <= silence_s
+def first_is_silence(frame: object, reading: FrameReading) -> bool:
+    """Whether the first of a reading's columns has the values of silence: 0, or in dB (where 0 is the reference
+    level) the floor."""
     first = reading.values[..., 0]
     in_db = isinstance(frame, SpectrogramFrame) or (isinstance(frame, ChannelFrame) and _in_db(frame))
     return bool(np.all(first <= SILENCE_DB + 1e-6 if in_db else first == 0))

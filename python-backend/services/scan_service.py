@@ -47,12 +47,14 @@ from wandas.processing.semantic import thaw_params
 from frames import analysis_spec as spec
 from frames.level_identity import level_identity
 from frames.stage_view import (
+    FrameReading,
     StageView,
     ValueCountError,
     channel_unit,
     computed_once,
     describe,
     first_is_silence,
+    half_window_s,
     read_frame,
     without_first,
 )
@@ -62,6 +64,7 @@ from services.calibration_profile import CalibrationStatus, resolve_calibration_
 from services.stage_combine import STORE, stage_data
 from services.timeline import (
     Cut,
+    Heard,
     Place,
     at_base_sample,
     common_span,
@@ -620,7 +623,7 @@ def scan_cached(
             alone = not (paired_here or after_events)
             steps = _steps_until(recipe, stage, input_name) if offset is not None and alone else []
             made = _column_spacings(steps, picked, stage)
-            cut = cut_of(picked, 0.0 if alone else None)
+            cut, heard = cut_of(picked, 0.0 if alone else None), None
             if made:
                 upstream, place = picked, Place(span_of(picked)[0], 0.0, sampling_rate)
                 for step, plan in steps:
@@ -629,13 +632,15 @@ def scan_cached(
                         picked, cut = place.on_columns(upstream, made[step])
                         given = picked
                     upstream = plan.apply({input_name: given})
-                    cut = cut if cut is None or step in made else cut.after(given, upstream)
+                    heard = _heard_after(heard, given, upstream, cut.silence if cut and step in made else 0.0)
                     place.after(given, upstream)
             elif paired_here and reference is not None:
                 upstream = _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
             else:
                 upstream = _upstream_step(recipe, stage, input_name, picked)
-            return _stage_result(described, upstream, _length_s(picked), data_key, vs_base=paired_here, cut=cut)
+                heard = _heard_until(recipe, stage, input_name, picked) if alone else None
+            length = _length_s(picked)
+            return _stage_result(described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard)
         except Exception as error:  # noqa: BLE001 - a step that fails on this file is named, whatever it raised.
             if paired_here and isinstance(error, InputError):
                 # The base's own failures (another rate, shorter than the pair needs) are not this recording's step.
@@ -652,9 +657,11 @@ def scan_cached(
         raise
     if not isinstance(region_frame, wd.ChannelFrame):
         raise InputError(f"The Recipe must give a time signal before its slice, not a {type(region_frame).__name__}")
+    # The columns a step before the slice made.
+    heard = _heard_until(recipe, plans["region"].output, input_name, picked) if plans["upstream"] else None
     if stage == plans["region"].output:
         cut = cut_of(region_frame, grid if reference is None else None)
-        return _stage_result(described, region_frame, None, data_key, cut=cut)
+        return _stage_result(described, region_frame, None, data_key, cut=cut, heard=heard)
     current = region_frame
     # The last time signal in the chain: what an STFT after it was taken of, for its columns' windows.
     timed = region_frame
@@ -703,8 +710,7 @@ def scan_cached(
                 else None
             )
             current = parts.cache() if parts is not None else apply_step(plan, current)
-            if cut is not None and cut.silence and step not in spacings:
-                cut = cut.after(given, current)
+            heard = _heard_after(heard, given, current, cut.silence if cut and step in spacings else 0.0)
             if step == paired_at:
                 # The scanned recording over the reference: the pair's one row.
                 if not paired_csd:
@@ -717,7 +723,14 @@ def scan_cached(
             # A step's picture needs nothing after it.
             if step == stage:
                 return _stage_result(
-                    described, current, _length_s(timed), data_key, watched=timed, vs_base=vs_base, cut=cut
+                    described,
+                    current,
+                    _length_s(timed),
+                    data_key,
+                    watched=timed,
+                    vs_base=vs_base,
+                    cut=cut,
+                    heard=None if reference is not None or after_events else heard,
                 )
         except Exception as error:  # noqa: BLE001 - as above.
             if step == paired_at and short_base is not None:
@@ -779,6 +792,41 @@ def _column_spacings(steps: Sequence[tuple[str, RecipePlan]], frame: Any, stage:
     except Exception:  # noqa: BLE001 - a step that fails on this file is named where the scan runs it.
         pass
     return {}
+
+
+def _heard_after(heard: Heard | None, given: object, result: object, silence: float = 0.0) -> Heard | None:
+    """The sound the columns of ``result`` are of, made of ``given`` (``silence`` s of it put before the sound), of
+    whose own columns ``heard`` says that. Columns of columns hear as far as both windows."""
+    if not isinstance(given, wd.ChannelFrame) or _column_spacing(result, float(given.sampling_rate)) is None:
+        return heard
+    half = half_window_s(result)
+    if heard is not None and heard.half:
+        return heard._replace(half=heard.half + half)
+    start, end = span_of(given)
+    return Heard(start + silence, end, half)
+
+
+def _heard_until(recipe: Mapping[str, object], stage: str, input_name: str, frame: Any) -> Heard | None:
+    """The sound the columns of ``stage``, a step before the slice, are of. From the lazy Frames alone."""
+    heard: Heard | None = None
+    try:
+        for _, plan in _steps_until(recipe, stage, input_name):
+            given, frame = frame, plan.apply({input_name: frame})
+            heard = _heard_after(heard, given, frame)
+    except Exception:  # noqa: BLE001 - a step that fails on this file is named where the scan runs it.
+        return None
+    return heard
+
+
+def _hears_nothing(frame: object, reading: FrameReading, heard: Heard) -> bool:
+    """Whether the first of a step's columns stands before the sound and has none of it: by its window, or where that
+    is not known by its values."""
+    if reading.xs.size < 3:
+        return False
+    before = heard.start - float(reading.xs[0])
+    if before <= float(reading.xs[1] - reading.xs[0]) / 1000:
+        return False
+    return heard.half <= before if heard.half else first_is_silence(frame, reading)
 
 
 def _no_overlap() -> MisfitError:
@@ -974,6 +1022,7 @@ def _stage_result(
     watched: object = None,
     vs_base: bool = False,
     cut: Cut | None = None,
+    heard: Heard | None = None,
 ) -> ScanResult:
     """What a step's result is (stage_view.describe), as the comparison asks for it per step. The Frame is read once:
     its description and its kept values are of that one reading.
@@ -984,9 +1033,10 @@ def _stage_result(
 
     ``watched``: the time signal a trigger watched, which names the unit when no event was found. ``vs_base``: the
     step's pair is the recording over the base slot's. ``cut``: how the recording was cut on the tracks' timeline.
+    ``heard``: the sound its columns are of.
     """
     reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
-    if reading is not None and cut is not None and cut.silence and first_is_silence(frame, reading, cut.silence):
+    if reading is not None and cut is not None and heard is not None and _hears_nothing(frame, reading, heard):
         # Columns further apart than they are long: the one that stands before the recording has none of its sound.
         cut = cut._replace(at=cut.at + float(reading.xs[1] - reading.xs[0]), silence=0.0)
         reading = without_first(reading)
@@ -999,7 +1049,7 @@ def _stage_result(
     if STORE.has(data_key):
         view["data"] = data_key
     else:
-        data = stage_data(frame, view, signal_s, reading, cut=cut)
+        data = stage_data(frame, view, signal_s, reading, cut=cut, heard=heard)
         if data is not None:
             STORE.put(data_key, data)
             if STORE.has(data_key):

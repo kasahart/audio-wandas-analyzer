@@ -471,13 +471,28 @@ def test_recordings_that_begin_at_one_time_are_compared_from_their_first_column(
         assert first is not None and delta["xs"][0] == pytest.approx(first.xs[0], abs=1e-9)
 
 
-def test_a_trim_after_the_columns_takes_the_ones_in_the_silence_off(files, service) -> None:
-    """What is left hears sound alone, and is all compared."""
-    trim = _node("wandas.audio.trim", 1, "node-10", "node-9", start=0.1)
-    recipe = {**TREND, "nodes": [*TREND["nodes"], trim], "output": "node-10"}
-    moved = _kept(_scan(service, files["a"], recipe, offsetSeconds=0.005))
-    assert moved.xs[0] == pytest.approx(0.25, abs=512 / RATE)
-    assert moved.partial[0] == 0
+def test_a_trim_after_the_columns_keeps_what_they_hear(files, service) -> None:
+    """A trim takes columns off, not the windows of the ones left: a steady noise is as loud in every column compared,
+    and a column that hears sound alone is not left out."""
+    for trimmed, left_out in (({"start": 0.02}, True), ({"start": 0.1}, False), ({"end": 0.5}, True)):
+        trim = _node("wandas.audio.trim", 1, "node-10", "node-9", **trimmed)
+        recipe = {**TREND, "nodes": [*TREND["nodes"], trim], "output": "node-10"}
+        base, compare = (
+            _scan(service, files["a"], recipe, **over)["stage"]["data"] for over in ({}, {"offsetSeconds": 0.01})
+        )
+        [delta] = _delta("lines", compare, [base])["lanes"][0]["lines"]
+        assert np.abs(delta["values"]).max() < 0.4, trimmed
+        both = [STORE.get(key) for key in (base, compare)]
+        assert all(data is not None for data in both)
+        assert bool(delta["xs"][0] > max(data.xs[0] for data in both if data) + 1e-6) == left_out, trimmed
+
+
+def test_a_window_shorter_than_its_fft_is_what_a_column_hears(files, service) -> None:
+    """The zeros an FFT is filled up with are no sound: a column whose window is all in the silence is not drawn."""
+    recipe = _recipe(_node("wandas.audio.stft", 2, n_fft=4096, win_length=512, hop_length=512))
+    kept = _kept(_scan(service, files["a"], recipe, offsetSeconds=400 / RATE))
+    assert kept.xs[0] == pytest.approx(0.15 + 512 / RATE, abs=1e-6)
+    assert kept.partial[0] == 1 and np.asarray(kept.values).max(axis=0).min() > -100
 
 
 def test_a_first_column_at_the_reference_level_is_no_silence(tmp_path, service) -> None:
@@ -590,8 +605,10 @@ def test_two_spectrograms_are_laid_over_one_another_over_the_part_both_have(file
     assert laid["stack"]["status"] == "drawn"
     base = _kept(_scan(service, files["a"], STFT))
     moved = _kept(_scan(service, files["b"], STFT, offsetSeconds=-0.1))
-    # The columns whose window (1024 samples, every 256) is inside both.
-    assert laid["range"]["x"] == pytest.approx([base.xs[2], moved.xs[-3]])
+    # The columns whose window (1024 samples) is inside both: B's sound ends at 3 − 0.15 − 0.1 s.
+    half = 512 / RATE - 1e-9
+    whole = [x for x in base.xs if x >= 0.15 + half], [x for x in moved.xs if x <= 2.75 - half]
+    assert laid["range"]["x"] == pytest.approx([whole[0][0], whole[1][-1]])
     assert stack(60.0)["stack"]["status"] == "no-overlap"
     assert stack(0.0)["stack"]["status"] == "drawn"
 

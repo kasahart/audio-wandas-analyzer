@@ -20,7 +20,7 @@ from frames.stage_view import FrameReading, StageView
 from services.answer_store import STAGE_DATA_BUDGET_BYTES as STAGE_DATA_BUDGET_BYTES
 from services.answer_store import STORE as _KEPT
 from services.answer_store import AnswerStore
-from services.timeline import Cut
+from services.timeline import Cut, Heard
 
 #: How much of the Frames' values the backend keeps for the comparison's medians and differences. The least
 #: recently used go first; a picture asked for again (zooming, another compared recording) uses what is kept.
@@ -128,24 +128,6 @@ def _axis_start(reading: FrameReading, view: StageView, cut: Cut | None) -> floa
     return cut.axis_start(float(reading.xs[0]), float(reading.xs[1] - reading.xs[0])) if reading.xs.size > 1 else None
 
 
-def _outside_the_sound(
-    frame: object, reading: FrameReading, view: StageView, cut: Cut | None
-) -> tuple[float | None, tuple[int, int]]:
-    """Where the sound of a step's columns begins, and how many of the first and of the last hear the silence outside
-    it: of the first at least the one that stands in silence put there (timeline.after_silence). The sound ends less
-    than a column after the last one, and is taken to end there."""
-    if reading.mode == "signal" or view.get("x") != "time" or reading.xs.size < 2:
-        return None, (0, 0)
-    silence = cut.silence if cut is not None else 0.0
-    begins = float(reading.xs[0]) + silence
-    half = sv.half_window_s(frame)
-    # (To a thousandth of a column: the times are sums of floats.)
-    near = float(reading.xs[1] - reading.xs[0]) / 1000
-    early = int((reading.xs < begins + half - near).sum())
-    late = int((reading.xs > float(reading.xs[-1]) - half + near).sum())
-    return begins, (early, late)
-
-
 def stage_data(
     frame: object,
     view: StageView,
@@ -153,6 +135,7 @@ def stage_data(
     reading: FrameReading | None = None,
     *,
     cut: Cut | None = None,
+    heard: Heard | None = None,
 ) -> StageData | None:
     """The full-resolution values of ``frame``, with ``view`` (stage_view.describe of it); None for a Frame not
     drawn.
@@ -165,7 +148,8 @@ def stage_data(
         reading = sv.read_frame(frame, signal_s)
     if reading is None:
         return None
-    begins, partial = _outside_the_sound(frame, reading, view, cut)
+    if reading.mode == "signal" or view.get("x") != "time" or reading.xs.size < 2:
+        heard = None
     return StageData(
         mode=reading.mode,
         xs=reading.xs,
@@ -186,6 +170,6 @@ def stage_data(
         calibration=_calibration(frame),
         channels=int(getattr(frame, "n_channels", 0) or 0),
         axis_start=_axis_start(reading, view, cut),
-        begins=begins,
-        partial=partial,
+        begins=None if heard is None else heard.start,
+        partial=(0, 0) if heard is None else heard.partial(reading.xs),
     )

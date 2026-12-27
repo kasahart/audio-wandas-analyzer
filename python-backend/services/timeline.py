@@ -66,9 +66,19 @@ def _silence_before(samples: np.ndarray, count: int) -> np.ndarray:
     return np.pad(samples, ((0, 0), (count, 0)))
 
 
-def _later(given: Any, result: Any) -> float:
-    """How much later ``result`` starts than the frame it was made of: a trim's start."""
-    return float(result.source_time_offset[0]) - float(given.source_time_offset[0])
+class Heard(NamedTuple):
+    """The sound a step's columns are of, from ``start`` to ``end`` on the timeline, and how far (s) a column hears on
+    each side of its time (0.0: not known). A trim after the step takes columns off, and leaves this as it is."""
+
+    start: float
+    end: float
+    half: float
+
+    def partial(self, xs: Any) -> tuple[int, int]:
+        """How many of the first and of the last columns, at ``xs``, hear the silence outside the sound."""
+        # (To a thousandth of a column: the times are sums of floats.)
+        near = float(xs[1] - xs[0]) / 1000
+        return int((xs < self.start + self.half - near).sum()), int((xs > self.end - self.half + near).sum())
 
 
 class Cut(NamedTuple):
@@ -79,10 +89,6 @@ class Cut(NamedTuple):
     still: float
     rate: float
     silence: float = 0.0
-
-    def after(self, given: Any, result: Any) -> Cut:
-        """A step made ``result`` of the columns ``given``: a trim takes the first of them off, and their silence."""
-        return self._replace(silence=max(0.0, self.silence - _later(given, result)))
 
     def axis_start(self, first: float, step: float) -> float:
         """Where the points of the recording with no offset start, given this one's first and how far apart they are:
@@ -111,7 +117,7 @@ class Place:
 
     def after(self, given: Any, result: Any) -> None:
         """A step made ``result`` of ``given``: where it starts, later than it was given (a trim's start)."""
-        later = _later(given, result)
+        later = float(result.source_time_offset[0]) - float(given.source_time_offset[0])
         self.sound, self.still = self.sound + later, self.still + later
 
 
