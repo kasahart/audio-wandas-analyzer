@@ -260,6 +260,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         durationSeconds: idx => state.results[idx]?.durationSeconds || 0,
         loopRegion: () => viewState.loop,
         cursorNorm: () => viewState.cursor,
+        loopPlace,
         moveCursor,
         centerOn: norm => waveformView.centerOn(norm),
         // Playback's (a pause, a seek, the loop's wrap) move the cursor: a cursor action, whose answers are held together.
@@ -607,32 +608,35 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         });
         if (channel === 0 && row.id === frameControlsRow) placeFrameControls(row, host, lanes);
     }
+    /** The loop a click was made in last, and so put the cursor in: while the loop is that one, it plays from the cursor. */
+    let clickedLoop: { start: number; end: number } | null = null;
+    /** Where in the loop a start is from: the place clicked in it (the cursor, for as long as it is in the loop); null: its start. */
+    function loopPlace(): number | null {
+        const loop = viewState.loop, at = viewState.cursor;
+        return loop && clickedLoop?.start === loop.start && clickedLoop.end === loop.end && at >= loop.start && at < loop.end ? at : null;
+    }
     /**
-     * A press on a row's picture or waveform (a click: never a drag, a key or a focus). With "touch plays" on, it is
-     * heard: inside the loop (the frame) that recording plays the frame, its loop through its band, and the frame
-     * already playing stops; anywhere else the cursor goes there, the loop goes, and the recording plays on from
-     * there, whatever played before; where that recording has nothing to play (past its end), nothing sounds. With it
-     * off the cursor is put there silently, as it always was. Returns how to
-     * take it back, for the second press of a double click (R13): the cursor and the loop as they were, and the
-     * sound this press started stopped (a sound it stopped is not started again: one press never sounds twice).
+     * A press on a row's picture or waveform (a click: never a drag, a key or a focus). The cursor goes there, and
+     * with "touch plays" on that recording plays on from there, whatever played before; where it has nothing to play
+     * (past its end), nothing sounds. With it off the cursor is put there silently. Inside the loop (the frame) the
+     * loop stays, and is played from there and round (▶ and Space too: loopPlace); outside it the loop goes. Returns
+     * how to take it back, for the second press of a double click (R13): the cursor and the loop as they were, and
+     * the sound this press started stopped (a sound it stopped is not started again: one press never sounds twice).
      */
     function rowTouched(norm: number, trackId: TrackId): () => void {
-        const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = timesHeld.region;
-        const inside = layout.touchPlays && !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
+        const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = timesHeld.region, clickedBefore = clickedLoop;
+        const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
+        const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm);
         let started = false;
-        if (inside) {
-            if (soundingTrackId() === trackId) playback.stop(trackId);
-            else if (loopBefore && playback.soundsFrom(trackId, loopBefore.start)) { playback.playFrom(trackId); started = true; }
-        } else {
-            const sounding = soundingTrackId();
-            const sounds = playback.soundsFrom(trackId, norm);
-            // What plays would take the cursor along with it: it stops where the place pressed has no sound of its own.
-            if (layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });
-            moveCursor(norm); setLoopRegion(null); scheduleSpectrumRefresh('immediate');
-            if (layout.touchPlays && sounds) { playback.playFrom(trackId); started = true; }
-        }
+        // What plays would take the cursor along with it: it stops where the place pressed has no sound of its own.
+        if (layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });
+        moveCursor(norm);
+        if (inside) clickedLoop = { ...loopBefore }; else setLoopRegion(null);
+        scheduleSpectrumRefresh('immediate');
+        if (layout.touchPlays && sounds) { playback.playFrom(trackId); started = true; }
         return () => {
             if (started && (playback.trackId === trackId || playback.waitingTrackId === trackId)) playback.stop(trackId, { keepCursor: true });
+            clickedLoop = clickedBefore;
             moveCursor(cursorBefore); setRegion(regionBefore); scheduleSpectrumRefresh('immediate');
         };
     }

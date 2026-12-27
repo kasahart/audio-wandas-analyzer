@@ -517,7 +517,7 @@ async function soundsWatched(page: Page): Promise<void> {
     });
 }
 
-test('a click on a row plays from there; inside the frame it plays the frame and a click on the playing frame stops it; the frame placed or moved while it plays asks for its sound once, at the release; a double click takes its click back; the keys, the focus and a click with "touch plays" off are silent (R1)', async ({ page }) => {
+test('a click on a row plays from there, also inside the frame, which stays and is played round from there (▶ too, and with "touch plays" off); the frame placed or moved while it plays asks for its sound once, at the release; a double click takes its click back; the keys, the focus and a click with "touch plays" off are silent (R1)', async ({ page }) => {
     test.skip(!ready(), 'no Python backend here');
     test.setTimeout(120_000);
     const stop = await openRows(page, sound, SECONDS, false, true);
@@ -578,19 +578,23 @@ test('a click on a row plays from there; inside the frame it plays the frame and
     await expect(button).toHaveText('…');
     expect(await answerBandAsks(page)).toBe(1);
     await expect(button).toHaveText('⏸');
-    // A click inside the playing frame stops it; a click inside it again plays the frame (its sound is kept: nothing asked).
-    const inside = await spec(0.5, 0.5);
+    // A click inside the playing frame: the frame stays, and plays from there (its sound is kept: nothing asked).
+    const inside = await spec(0.55, 0.5);
     const before = await plays();
     await page.mouse.click(inside.x, inside.y);
-    await expect(button, `${rule} (a click on the playing frame stops it)`).toHaveText('▶');
-    await expect.poll(sounding).toBe(false);
+    await expect.poll(plays, { message: `${rule} (a click inside the playing frame plays from there)` }).toBe(before + 1);
+    await expect.poll(() => cursorAt(page), { message: `${rule} (from the place clicked, not the frame's start)` }).toBeCloseTo(1.1, 1);
+    // (The element plays the frame's own sound, which begins at 0.75 s.)
+    expect(await page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).currentTime), rule).toBeCloseTo(0.35, 1);
     expect(await loopText(page), 'the frame stays').toMatch(/0:00\.75 – 0:01\.25/);
-    await page.mouse.click(inside.x, inside.y);
-    await expect(button, `${rule} (a click inside the frame plays the frame)`).toHaveText('⏸');
-    expect(await plays()).toBe(before + 1);
     expect(await bandAsks(page), 'the frame\'s sound was kept').toBe(2);
-    await expect.poll(() => cursorAt(page), { message: 'the frame plays from its start' }).toBeCloseTo(0.75, 1);
-    await page.mouse.click(inside.x, inside.y);
+    // Stopped and played again by its button: from the place clicked, too.
+    await button.click();
+    await expect(button).toHaveText('▶');
+    await button.click();
+    await expect(button).toHaveText('⏸');
+    await expect.poll(() => cursorAt(page), { message: `${rule} (▶ plays from the place clicked in the frame)` }).toBeCloseTo(1.1, 1);
+    await button.click();
     await expect(button).toHaveText('▶');
     // A double click outside the frame resets the zoom only: its first press is taken back, with the sound it began; nothing sounds twice.
     const count = await plays(), cursor = await cursorAt(page);
@@ -601,12 +605,17 @@ test('a click on a row plays from there; inside the frame it plays the frame and
     expect(await loopText(page), `${rule} (a double click leaves the frame)`).toMatch(/0:00\.75 – 0:01\.25/);
     expect(await cursorAt(page), `${rule} (and the cursor)`).toBeCloseTo(cursor, 3);
     expect(await plays() - count, `${rule} (a double click never sounds twice)`).toBeLessThanOrEqual(1);
-    // "Touch plays" switched off with one press: a click puts the cursor and takes the loop away, silently, as it did before.
+    // "Touch plays" switched off with one press: a click puts the cursor silently; inside the frame the frame stays, outside it goes.
     const toggle = page.locator('#bottom-controls [data-action="touch-plays"]');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await toggle.click();
     await expect(toggle, `${rule} (one press turns it off)`).toHaveAttribute('aria-pressed', 'false');
     const silent = await plays();
+    const within = await wave(0.45);
+    await page.mouse.click(within.x, within.y);
+    await expect.poll(() => cursorAt(page)).toBeCloseTo(0.9, 1);
+    await settled(page);
+    expect(await loopText(page), `${rule} (switched off, a click inside the frame keeps it)`).toMatch(/0:00\.75 – 0:01\.25/);
     const early = await wave(0.1);
     await page.mouse.click(early.x, early.y);
     await expect.poll(() => cursorAt(page)).toBeCloseTo(0.2, 1);

@@ -430,6 +430,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let spanStart: number | null = null;
     /** The time the sound playing was started over (its span as shownSpan said it); null: none plays yet. */
     let spanSaid: string | null = null;
+    /** The second of the recording the sound was asked from (a place clicked in the frame); null: from the start of what is played. */
+    let startAt: number | null = null;
     /** Which sound is the last one started: a stretch made for one stopped meanwhile starts nothing. */
     let soundTurn = 0;
     /** The larger view (a double click on a tile's picture): the picked tile and the base beside it, over the tiles' ranges. */
@@ -792,9 +794,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /**
      * The mouse on a recording's picture, as on every spectrogram (R13): a drag places the page's frame, a drag on it
      * moves it or an edge, an Alt+drag zooms (every tile). A click is the tile's own (touched()): a recording is chosen
-     * here, so it plays from its start, or the frame alone. What sounded goes on through the frame as it is now.
+     * here, so it plays from its start, or the frame alone, from the place clicked in it. What sounded goes on through the frame as it is now.
      */
-    const mouse = (row: TileRow): { gestures?: PictureGestures; hint?(on: boolean): void } => {
+    const mouse = (row: TileRow, slot = false): { gestures?: PictureGestures; hint?(on: boolean): void } => {
         const frame = deps.frame;
         if (!frame) return {};
         const place = (region: { start: number; end: number } | null, band: readonly [number, number] | null): void => {
@@ -811,6 +813,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         return {
             ...(deps.hint ? { hint: (on: boolean): void => deps.hint?.(on) } : {}),
             gestures: {
+                // With a frame placed a click has a place: inside the frame it is heard from there, also while it plays.
+                touched(_recording, seconds) {
+                    const region = frame.region(row.filePath);
+                    if (!region || deps.touchPlays?.() !== true) return () => undefined;
+                    const at = seconds >= region.start && seconds < region.end ? seconds : null;
+                    if (playingKey === row.key && at === null) { stopSound(); return () => undefined; }
+                    startSound(row.key, false, slot, at);
+                    return () => { if (playingKey === row.key) stopSound(); };
+                },
                 region: () => frame.region(row.filePath),
                 band: () => frame.band(),
                 cursor: () => null,
@@ -961,7 +972,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (held.figure && held.width !== width * 10000 + height) { held.figure.dispose(); held.figure = null; }
             held.width = width * 10000 + height;
             held.figure ??= createTileFigure({
-                document, host, answers: deps.figures, words, label: row.name, size: { width, height, axis }, across: true, ...(readout ? { readout } : {}), ...mouse(row),
+                document, host, answers: deps.figures, words, label: row.name, size: { width, height, axis }, across: true, ...(readout ? { readout } : {}), ...mouse(row, part === 'base'),
                 // A range set on the larger view is the tiles' too (as on any tile).
                 viewed: (view, typedAxis) => { const now = kept.value(of(row)); viewed(view, now ? levelOf(now) : null, typedAxis, now); },
                 drawn: keptDrawn => { if (keptDrawn) here.lost = false; writeColours(); },
@@ -1267,6 +1278,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         spanEnd = null;
         spanStart = null;
         spanSaid = null;
+        startAt = null;
         // Addresses asked for alone were for this sound: a reply to one after a stop starts nothing.
         listening.clear();
         if (sound && sound.getAttribute('src')) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
@@ -1375,8 +1387,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const shownKey = (row: TileRow): string => JSON.stringify([deps.frame?.region(row.filePath) ?? typedDrawn('x'), bandOf(row)]);
     const nothingShown = (row: TileRow): string => (deps.frame?.region(row.filePath) ? strings.tilesNothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
 
-    /** Plays a tile (a slot's row by its button: `slot`) over the time shown: its address known, at once; else once the host has said it. */
-    const startSound = (key: string, byChain = false, slot = false): void => {
+    /** Plays a tile (a slot's row by its button: `slot`) over the time shown, or from the second `at` in it: its address known, at once; else once the host has said it. */
+    const startSound = (key: string, byChain = false, slot = false, at: number | null = null): void => {
         const row = rowOf(key);
         if (!row) return;
         stopSound();
@@ -1390,6 +1402,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         }
         deps.soundStarts();
         alone = slot;
+        startAt = at;
         setPlaying(key);
         chained = byChain;
         if (source === undefined) {
@@ -1434,7 +1447,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             return;
         }
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
-        spanStart = span ? span[0] : null;
+        const from = span && startAt !== null && startAt > span[0] ? startAt : null;
+        spanStart = span ? from ?? span[0] : null;
         spanEnd = span ? span[1] : null;
         spanSaid = row ? shownKey(row) : null;
         const band = row ? bandOf(row) : null;
@@ -1456,11 +1470,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 if (turn !== soundTurn || playingKey !== key) return;
                 spanStart = null;
                 spanEnd = null;
-                sounds(key, clip.url);
+                // (The whole stretch is made once; a place clicked in it is where it is played from.)
+                sounds(key, from === null ? clip.url : `${clip.url}#t=${spanText(Math.max(0, from - clip.startSeconds))}`);
             }, failed);
             return;
         }
-        sounds(key, span ? `${source}#t=${spanText(span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source);
+        sounds(key, span ? `${source}#t=${spanText(from ?? span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source);
     };
     /** The sound element plays that address as tile `key`. */
     const sounds = (key: string, address: string): void => {
@@ -1509,13 +1524,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let touchStarted: string | null = null;
     /**
      * A tile touched (a press let go on its picture, with "touch plays" on): it plays, or stops when
-     * it is the one playing. The second press of a double click (which opens the larger view) takes back what the
+     * it is the one playing (a picture with the frame on it takes its own clicks: mouse()). The second press of a double click (which opens the larger view) takes back what the
      * first did and starts nothing: one touch never sounds twice.
      */
     const touched = (key: string, event: MouseEvent, slot = false): void => {
         const pressed = pressedAt;
         pressedAt = null;
         if (deps.touchPlays?.() !== true) return;
+        const file = rowOf(key)?.filePath;
+        if (file !== undefined && deps.frame?.region(file) && (event.target as Element | null)?.closest('canvas[data-figure]')) return;
         if (event.detail > 1) { if (touchStarted === key && playingKey === key) stopSound(); touchStarted = null; return; }
         if (!pressed || pressed.key !== key || Math.abs(event.clientX - pressed.x) > TOUCH_SLACK_PX || Math.abs(event.clientY - pressed.y) > TOUCH_SLACK_PX) return;
         if (playingKey === key) { stopSound(); touchStarted = null; return; }
@@ -1587,6 +1604,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (axis <= 0 || event.clientX - canvas.getBoundingClientRect().left > axis) {
             const tileKey = tile.row.key;
             if (picked !== tileKey) { picked = tileKey; mark(); deps.pick(tileKey); }
+            // (Nothing is left playing: the first press may have been taken back before it stopped what played.)
+            stopSound();
             openLarge();
             return;
         }

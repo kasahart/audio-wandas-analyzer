@@ -976,6 +976,15 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect.poll(async () => (await asks()).length, { message: `${rule}: what sounded goes on through the frame as it is now` }).toBe(2);
         expect(Math.round((await asks())[1].startNorm * 20) / 20).toBe(0.45);
 
+        // A click in the frame while it plays: from there, in the sound made for the frame (nothing is asked).
+        const again = await backend!.request({ cmd: 'band-audio', filePath: files[1].filePath, startNorm: 0.45, endNorm: 0.85, lowHz: 1000, highHz: 3000 });
+        await page.evaluate(message => window.postMessage(message, '*'), { ...again, type: 'band-audio-result', requestId: (await asks())[1].requestId });
+        await expect.poll(source, { message: rule }).toMatch(/^blob:[^#]*$/);
+        await page.mouse.click(...await at(1, 1.3, 2000));
+        await expect.poll(source, { message: `${rule}: a click in the frame plays from there` }).toMatch(/^blob:.*#t=0\.[34]/);
+        await expect(playingTiles).toHaveCount(1);
+        expect((await asks()).length, rule).toBe(2);
+
         // The larger view is the same picture: the frame is on it, and a click plays the recording through it.
         await page.mouse.dblclick(...await at(1, 0.1, 200));
         const large = page.locator('[data-tiles-large] canvas[data-figure]').first();

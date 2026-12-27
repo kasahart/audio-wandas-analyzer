@@ -62,6 +62,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- A click inside the frame keeps the frame and plays from the place clicked, on round the frame; before, it played from the frame's start, and with **Touch plays** off it took the frame away. **▶** and **Space** play from there too (#1099).
 - Two recordings with a time offset between them (transfer function, coherence, cross-correlation): moving the region no longer shifts one against the other by a sample now and then. Values can differ from 0.2.0 by about 0.001 dB, a lag by one sample.
 - Two recordings of different sampling rates (transfer function, cross spectrum): the phase no longer depends on where the region starts. In 0.2.0 it could be off by up to half a sample of the lower rate: 67° at 3 kHz between 48 kHz and 8 kHz.
 - Table: file names are read whole at any width; the row's hidden buttons took their room.
