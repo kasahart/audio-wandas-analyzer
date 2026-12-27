@@ -1864,6 +1864,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (now !== 'compare' && eventHeard) showRegion();
         arrange.travel?.noticed(); arrange.switcher?.sync(); arrange.ahead?.changed();
     };
+    /** The folder was left over the window as the tiles. */
+    let tilesLeft = false;
     let tilesPainted: (() => void) | undefined;
     let tilesFrame: (() => void) | undefined;
     /** A recording played by its picture, on the distribution or in the table, stops as that arrangement goes. */
@@ -1887,7 +1889,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         strings: STR,
         dock: document.getElementById('entry-dock'),
         maximizedChanged(maximized) {
-            if (!maximized) tilePanel?.left();
+            // Beside the figures the folder is the list of names, whichever of its arrangements was left; back over the window it is that one again.
+            if (maximized) { if (tilesLeft) tilePanel?.setOpen(true); tilesLeft = false; }
+            else if (tilePanel?.isOpen()) { tilesLeft = true; tilePanel.left(); }
             // Under the maximized table the rest of the layout but the row at the top (its switch goes on to the others) takes neither Tab nor clicks.
             ['tree-resizer', 'selection-results-pane'].forEach(function (id) { document.getElementById(id)?.toggleAttribute('inert', maximized); });
             document.querySelector('#selection-sidebar > .panel-toggle')?.toggleAttribute('inert', maximized);
@@ -2074,6 +2078,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             if (stop === 'trend') tilePanel?.covered();
             trendPanel.setOpen(stop === 'trend');
         }
+        if (stop !== 'tracks' && stop !== 'compare') tilesLeft = false;
         if (stop === 'table' || stop === 'tiles') tilePanel?.setOpen(stop === 'tiles');
         if (stop === 'distribution') tilePanel?.covered();
         entryScreen.setDistributionOnly(stop === 'distribution');
@@ -2238,7 +2243,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return rows;
     }
     arrange.travel = createArrangeTravel({
-        document, window, keys: keyRouterFor(window), rows: sheetRows, chosen: () => chosenRecording.file, compared: () => chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), open: tilePanel.isOpen(), beside: trendScreen?.classList.contains('is-dist-beside') === true } : DEFAULT_TILES), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
+        document, window, keys: keyRouterFor(window), rows: sheetRows, chosen: () => chosenRecording.file, compared: () => chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), overlaid: () => layout.stackSpectrograms, offset: file => trackOffsets().get(file) ?? 0,
         nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangementRefused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? selectionEmptyText() : '')),
         current: arrangement, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },

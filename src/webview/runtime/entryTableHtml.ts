@@ -100,7 +100,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <span class="entry-cond" data-cond="tile-size" data-for="tiles" data-keep="55" data-tiles-sizes hidden><span class="entry-cond-name">${escapeHtml(strings.condTileSize)}</span> <span class="entry-view-switch entry-tiles-sizes" role="group" aria-label="${escapeHtml(strings.tilesSizes)}">${([['small', strings.tilesSizeSmall, strings.tilesSizeSmallName], ['medium', strings.tilesSizeMedium, strings.tilesSizeMediumName], ['large', strings.tilesSizeLarge, strings.tilesSizeLargeName]] as const).map(([size, mark, name]) => `<button type="button" data-action="entry-tiles-size" data-size="${size}" aria-pressed="${size === 'medium'}" aria-label="${escapeHtml(name)}"${hintAttr(name)}>${escapeHtml(mark)}</button>`).join('')}</span></span>
             <span class="entry-cond entry-tiles-ranges" data-cond="tile-ranges" data-for="tiles" data-keep="50" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
             <label class="entry-cond entry-tiles-groups" data-cond="tile-groups" data-for="tiles" data-keep="35" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
-            <label class="entry-cond entry-tiles-groups" data-cond="dist-beside" data-for="tiles" data-keep="24" data-entry-dist-beside${hintAttr(strings.hintCondDistribution)}><input type="checkbox" data-action="entry-dist-beside"><span>${escapeHtml(strings.condDistribution)}</span></label>
+            <label class="entry-cond entry-tiles-groups" data-cond="dist-beside" data-for="table tiles" data-keep="24" data-entry-dist-beside${hintAttr(strings.hintCondDistribution)}><input type="checkbox" data-action="entry-dist-beside"><span>${escapeHtml(strings.condDistribution)}</span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="pictures" data-for="table distribution" data-keep="25" data-entry-pictures${hintAttr(strings.hintCondPictures)}><input type="checkbox" data-action="entry-pictures" checked><span>${escapeHtml(strings.condPictures)}</span></label>
             <button type="button" class="entry-cond entry-filter" data-cond="unmatched" data-for="table tiles distribution" data-keep="20" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
             <button type="button" class="entry-cond entry-filter" data-cond="excluded" data-for="table tiles distribution" data-keep="21" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
@@ -151,19 +151,20 @@ export function entryScreenHtml(strings: EntryStrings): string {
                 ${distributionHtml()}
             </div>
         </aside>
+        <div class="entry-probe" data-entry-probe role="status"></div>
     </div>
 </section>`;
 }
 
 /**
- * The distribution: its count, the computation and its progress, the slots' legend (what it draws, the value and
- * the group, is chosen in the row of conditions); the groups' rows (they scroll) and the axis (it stays). Above the table while a comparison is open.
+ * The distribution: its count and the slots' legend (what it draws, the value and the group, is chosen in the row of
+ * conditions); the groups' rows (they scroll) and the axis (it stays). Beside the tracks it is above the table, once
+ * it is asked for.
  */
 function distributionHtml(): string {
     return `<div class="entry-dist" data-entry-dist>
                     <div class="entry-dist-head">
                         <span class="entry-dist-n" data-entry-dist-count></span>
-                        <span class="entry-compute" data-entry-compute></span>
                         <span class="entry-spacer"></span>
                         <span class="entry-dist-legend" data-entry-dist-legend></span>
                     </div>

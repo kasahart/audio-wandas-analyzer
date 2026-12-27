@@ -66,7 +66,7 @@ export type TrackRowStrings = Pick<UiStrings,
     | 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria' | 'reanalyzeChanged' | 'reanalyzeChangedHint'
     | 'trackOffsetResetHint' | 'ariaOffsetValue' | 'ariaOffsetUp' | 'ariaOffsetDown' | 'ariaResizeTrackHeight'
     | 'hintRemoveTrack' | 'hintOffsetUp' | 'hintOffsetDown' | 'hintTrackHeightResizer'
-    | 'peakLabel' | 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
+    | 'peakLabel' | 'entryCalibrated' | 'entryUncalibrated' | 'calibrationBadgePartial' | 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
 
 /** How many of a name's last characters (before its extension) stay in sight in a track's header: the run number. */
 const TRACK_NAME_TAIL = 6;

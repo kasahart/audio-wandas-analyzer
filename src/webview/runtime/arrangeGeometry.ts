@@ -26,8 +26,8 @@ export function drawnPicture(canvas: InspectedCanvas | null): { box: Box; lane: 
 
 const canvasIn = (element: ParentNode | null): InspectedCanvas | null => element?.querySelector<InspectedCanvas>('canvas[data-figure]') ?? null;
 
-/** What the tiles are laid out by: the size chosen, their groups where each has rows of its own, whether the distribution stands beside them, and whether the folder's list is the tiles now (docked beside the tracks it stays what it is). */
-export interface TilesNow { size: TileChoice; sections: readonly TileSection[] | null; beside?: boolean; open?: boolean }
+/** What the tiles are laid out by: the size chosen, their groups where each has rows of its own, and whether the distribution stands beside them. */
+export interface TilesNow { size: TileChoice; sections: readonly TileSection[] | null; beside?: boolean }
 
 export interface ArrangeGeometry {
     /** The arrangement as it stands on the screen; null while it is not laid out there. */
@@ -46,8 +46,8 @@ export interface ArrangeGeometry {
 const BAR = 41, SIDE = 420, NARROW = 960, TILES_UNDER_BAR = 60, TILES_AROUND = 20 + 15, DIST_UNDER_BAR = 56;
 /** A lane of the distribution alone over the window: its room around, between two lanes, its lowest and its highest (entryRuntime.ts, screens/distributionFigure.ts). */
 const DIST = { around: 46, between: 22, least: 64, most: 360, above: 16 } as const;
-/** Where the list stands under the top of the panel docked beside the tracks (its conditions and the distribution's strip over it): the table, the tiles (CSS px). */
-const DOCK = { table: 304, tiles: 372, least: 60 } as const;
+/** Where the list stands under the top of the panel docked beside the tracks, under its conditions, and the least height it is shown in (CSS px). */
+const DOCK = { list: 160, least: 60 } as const;
 /** The two spectrograms over one another in Compare: the Figure's room over, under and right of them (with their colour bar), the rows of words above it, and their share of the panel's height. */
 const STACK = { above: 10, below: 30, right: 80, words: 53, share: 1.2 / 2.2 } as const;
 /** A Figure's room left of its lanes (its value axis), and the ruled room right of them. */
@@ -59,7 +59,7 @@ export const TRACK_NARROW = { width: 600, header: 69 } as const;
 /** The room beside a track's figures its header takes, in a window `width` wide: none where it stands over them. */
 export const trackHeaderBeside = (width: number): number => (width > 0 && width <= TRACK_NARROW.width ? 0 : TRACK.header);
 
-export function createArrangeGeometry(document: Document, tilesNow: () => TilesNow, overlaid: () => boolean = () => false): ArrangeGeometry {
+export function createArrangeGeometry(document: Document, tilesNow: () => TilesNow, overlaid: () => boolean = () => false, tableBeside: () => boolean = () => false): ArrangeGeometry {
     const view = document.defaultView;
     const find = <T extends Element = HTMLElement>(selector: string): T | null => document.querySelector<T>(selector);
     const wide = (): number => view?.innerWidth ?? 0;
@@ -90,23 +90,24 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
     const distribution = (): InspectedCanvas | null => { const canvas = canvasIn(find('[data-entry-dist-figure]')); return laid(canvas) ? canvas : null; };
     const GROUP = 'group:';
 
-    /** The table or the tiles as `screen` (the folder's, over the window or docked) has them; null while it is not laid out. */
-    const listIn = (screen: HTMLElement, kind: 'table' | 'tiles'): Dock['list'] | null => {
-        if (kind === 'table') {
-            const wrap = screen.querySelector<HTMLElement>('.entry-table-wrap'), head = screen.querySelector<HTMLElement>('[data-entry-head]');
-            if (!wrap || !head || !laid(wrap)) return null;
-            const own = wrap.getBoundingClientRect(), place = screen.querySelector<HTMLElement>('[data-entry-thumb-head]'), name = screen.querySelector<HTMLElement>('th[data-column="name"]');
-            const drawn = laid(place) && !screen.querySelector<HTMLElement>('[data-entry-thumbs]')?.hidden;
-            const nameLeft = (name?.getBoundingClientRect().left ?? own.left + 23) + 8;
-            const value = [...screen.querySelectorAll('th.entry-num')].filter(laid).at(-1);
-            const tops = new Map<string, number>();
-            for (const row of screen.querySelectorAll<HTMLElement>('tr.entry-row[data-file-path]')) { const file = row.dataset.filePath ?? ''; if (!tops.has(file)) tops.set(file, row.getBoundingClientRect().top); }
-            return {
-                stop: 'table', tops, first: own.top + head.offsetHeight - wrap.scrollTop, rowHeight: ENTRY_ROW_HEIGHT, drawn,
-                picture: { left: drawn ? place.getBoundingClientRect().left : nameLeft, ...THUMB }, name: nameLeft + (drawn ? 0 : THUMB_COLUMN_PX),
-                right: value ? value.getBoundingClientRect().right - 8 : own.right - 8, room: roomIn(wrap, head.offsetHeight),
-            };
-        }
+    /** The table as `screen` (the folder's, over the window or docked) has it; null while it is not laid out. */
+    const tableIn = (screen: HTMLElement): Dock['list'] | null => {
+        const wrap = screen.querySelector<HTMLElement>('.entry-table-wrap'), head = screen.querySelector<HTMLElement>('[data-entry-head]');
+        if (!wrap || !head || !laid(wrap)) return null;
+        const own = wrap.getBoundingClientRect(), place = screen.querySelector<HTMLElement>('[data-entry-thumb-head]'), name = screen.querySelector<HTMLElement>('th[data-column="name"]');
+        const drawn = laid(place) && !screen.querySelector<HTMLElement>('[data-entry-thumbs]')?.hidden;
+        const nameLeft = (name?.getBoundingClientRect().left ?? own.left + 23) + 8;
+        const value = [...screen.querySelectorAll('th.entry-num')].filter(laid).at(-1);
+        const tops = new Map<string, number>();
+        for (const row of screen.querySelectorAll<HTMLElement>('tr.entry-row[data-file-path]')) { const file = row.dataset.filePath ?? ''; if (!tops.has(file)) tops.set(file, row.getBoundingClientRect().top); }
+        return {
+            stop: 'table', tops, first: own.top + head.offsetHeight - wrap.scrollTop, rowHeight: ENTRY_ROW_HEIGHT, drawn,
+            picture: { left: drawn ? place.getBoundingClientRect().left : nameLeft, ...THUMB }, name: nameLeft + (drawn ? 0 : THUMB_COLUMN_PX),
+            right: value ? value.getBoundingClientRect().right - 8 : own.right - 8, room: roomIn(wrap, head.offsetHeight),
+        };
+    };
+    /** The tiles over the window. */
+    const tilesIn = (screen: HTMLElement): Geometry | null => {
         const box = screen.querySelector<HTMLElement>('[data-entry-tiles]'), inner = screen.querySelector<HTMLElement>('[data-entry-tiles-inner]');
         if (!box || !inner || !laid(box)) return null;
         const own = inner.getBoundingClientRect(), now = tilesNow();
@@ -115,11 +116,11 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
     /** The list docked beside the tracks, by the window's size, as last seen there. */
     const docks = new Map<string, Dock>();
     const dock = (rows: readonly SheetRow[] | null): Dock | null => {
-        const panel = find('#entry-dock'), screen = find('.entry-screen'), kind = tilesNow().open ? 'tiles' as const : 'table' as const;
+        const panel = find('#entry-dock'), screen = find('.entry-screen');
         if (!laid(panel) || !screen) return null;
-        const frame = boxOf(panel), key = `${kind}|${windowNow()}|${Math.round(frame.width)}`;
+        const frame = boxOf(panel), key = `${windowNow()}|${Math.round(frame.width)}`;
         if (laid(screen) && !screen.classList.contains('is-max')) {
-            const list = listIn(screen, kind);
+            const list = tableIn(screen);
             if (!list || list.room.bottom - list.room.top < DOCK.least) return null;
             docks.set(key, { frame, list });
             return { frame, list };
@@ -127,12 +128,9 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
         if (!screen.classList.contains('is-max')) return null;
         // (Over the window now: as it was last docked at this size, or as it would be.)
         const last = docks.get(key);
-        if (last && last.list.stop === 'table') { const { tops: _tops, ...list } = last.list; return { frame, list }; }
-        const room = { top: frame.top + DOCK[kind], bottom: Math.min(frame.top + frame.height, bottom()) };
-        if (!last && room.bottom - room.top < DOCK.least) return null;
-        const now = tilesNow();
-        if (last && last.list.stop === 'tiles') return { frame, list: { ...last.list, tiles: tileLayout(frame.width - TILES_AROUND, tilesCount, now.size, now.sections) } };
-        if (kind === 'tiles') return { frame, list: { stop: 'tiles', room, left: frame.left + 10, top: room.top + 8, tiles: tileLayout(frame.width - TILES_AROUND, tilesCount, now.size, now.sections) } };
+        if (last) { const { tops: _tops, ...list } = last.list; return { frame, list }; }
+        const room = { top: frame.top + DOCK.list, bottom: Math.min(frame.top + frame.height, bottom()) };
+        if (room.bottom - room.top < DOCK.least) return null;
         const line = rows?.find(row => row.line !== null) ? ENTRY_ROW_HEIGHT : 0;
         return line ? { frame, list: { stop: 'table', room: { top: room.top + ENTRY_HEAD_LINE_PX, bottom: room.bottom }, first: room.top + ENTRY_HEAD_LINE_PX, rowHeight: line, drawn: false, picture: { left: frame.left + 31, ...THUMB }, name: frame.left + 31 + THUMB_COLUMN_PX, right: frame.left + frame.width - 8 } } : null;
     };
@@ -186,7 +184,7 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
             const pictures = new Map([...screen.querySelectorAll<HTMLElement>('.entry-dist-picture[data-file-path]')].map(picture => [picture.dataset.filePath ?? '', boxOf(picture)] as const));
             return { stop, pictured: pictures.size > 0, ...(pictures.size ? { pictures } : {}), lanes: lanes.map(lane => ({ group: lane.id.startsWith(GROUP) ? lane.id.slice(GROUP.length) : lane.id, frame: laneBox(canvas, lane), values: [...(lane.range?.x ?? [0, 1])] as [number, number] })), dots, room: roomUnder(screen, barOf(stop)) };
         }
-        return listIn(screen, stop);
+        return stop === 'table' ? tableIn(screen) : tilesIn(screen);
     };
     /** How many tiles there are (the layout's own count), as last told by the rows. */
     let tilesCount = 0;
@@ -195,7 +193,7 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
         // (A row of conditions never seen at this width is taken to be as high as the one on screen.)
         const shown = find('.entry-screen.is-max .entry-bar');
         const width = wide(), foot = bottom(), bar = Math.max(top(stop), stop !== 'tracks' && stop !== 'compare' && !bars.has(`${stop}|${wide()}`) && laid(shown) ? shown.getBoundingClientRect().bottom : 0), room = { top: bar, bottom: foot };
-        const main = width > NARROW ? width - SIDE : width;
+        const beside = (on: boolean | undefined): number => (width > NARROW && on ? width - SIDE : width);
         const pane = find('#selection-results-pane'), across = laid(pane) ? pane.getBoundingClientRect() : { left: 0, right: width };
         if (stop === 'trend') {
             const times = rows.flatMap(row => (row.at !== null ? [row.at] : [])).sort((a, b) => a - b), half = columnWidth(times) / 2;
@@ -213,12 +211,12 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
         }
         if (stop === 'table') {
             // With room for the pictures' column beside the name's (rowThumbs.ts THUMB_NAME_LEAST_PX) the name stands after it.
-            const drawn = main >= NARROW - 40;
-            return { stop, room: { top: bar + HEAD, bottom: width > NARROW ? foot : foot - sideHeight(view) }, first: bar + HEAD, rowHeight: ENTRY_ROW_HEIGHT, drawn, picture: { left: drawn ? 23 : 31, ...THUMB }, name: 31 + THUMB_COLUMN_PX, right: main - 8 };
+            const main = beside(tableBeside()), drawn = main >= NARROW - 40;
+            return { stop, room: { top: bar + HEAD, bottom: width > NARROW || !tableBeside() ? foot : foot - sideHeight(view) }, first: bar + HEAD, rowHeight: ENTRY_ROW_HEIGHT, drawn, picture: { left: drawn ? 23 : 31, ...THUMB }, name: 31 + THUMB_COLUMN_PX, right: main - 8 };
         }
         if (stop === 'tiles') {
             const now = tilesNow(), first = bar + TILES_UNDER_BAR;
-            return { stop, room: { top: first, bottom: width > NARROW || !now.beside ? foot : foot - sideHeight(view) }, left: 10, top: first + 8, tiles: tileLayout((now.beside ? main : width) - TILES_AROUND, tilesCount, now.size, now.sections) };
+            return { stop, room: { top: first, bottom: width > NARROW || !now.beside ? foot : foot - sideHeight(view) }, left: 10, top: first + 8, tiles: tileLayout(beside(now.beside) - TILES_AROUND, tilesCount, now.size, now.sections) };
         }
         if (stop === 'compare') {
             const first = bar + 146, left = across.left + 11 + AXIS, width = across.right - across.left - 22 - AXIS, pair = rows.some(row => row.slot === 0) && rows.some(row => row.slot > 0);

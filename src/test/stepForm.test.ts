@@ -8,6 +8,7 @@ import { recipeSteps, STEP_PARAMS, withParam, withStep } from '../shared/recipe/
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { StepBarState } from '../webview/runtime/stepBarModel';
+import { paramWords } from '../webview/runtime/stepLabels';
 import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/stepForm';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
@@ -220,7 +221,7 @@ test('a form of many fields shows the first four and the changed ones; the rest 
     const more = form.querySelector<HTMLDetailsElement>('details.step-more')!;
     assert.equal(more.open, false);
     assert.deepEqual(Array.from(more.querySelectorAll('[data-step-param]'), input => input.getAttribute('data-step-param')), ['detrend', 'scaling', 'average']);
-    assert.equal(more.querySelector('summary')!.textContent, strings.stepMore.replace('{n}', '3').replace('{names}', 'detrend, scaling, average'));
+    assert.equal(more.querySelector('summary')!.textContent, strings.stepMore.replace('{n}', '3').replace('{names}', 'Detrend, Scaling, Averaging'));
     // A changed value is marked; a folded field still counts in the draft.
     assert.ok(form.querySelector('.step-field.is-changed [data-step-param="estimator"]'));
     assert.equal(form.querySelectorAll('.step-field.is-changed').length, 1);
@@ -270,4 +271,13 @@ test('normalize runs at wandas\' defaults: an infinite norm is a value, and fill
     assert.equal(entries.length, 1);
     assert.equal(recipeSteps(back, 48000).find(item => item.id === id)!.params['norm'], Infinity);
     assert.equal(recipeSteps(back, 48000).find(item => item.id === id)!.invalid, undefined);
+});
+
+test('every setting of a step is named in plain words, in both languages, beside wandas\' own name', () => {
+    const FIX = 'Fix: stepParamNames in src/shared/i18n/strings.ts (a line of each language: the name, a tab, the words)';
+    const names = [...new Set(Object.values(STEP_PARAMS).flatMap(params => params.filter(param => !(param.kind === 'int' && param.channel)).map(param => param.name)))];
+    for (const language of ['en', 'ja']) {
+        const words = getStrings(language);
+        assert.deepEqual(names.filter(name => paramWords(name, words) === name), [], `Rule: a setting is not shown by its name in the code alone (docs/display-rules.md R12). ${FIX}`);
+    }
 });

@@ -327,7 +327,7 @@ export interface TilePanel {
      * are not shown or the role is empty.
      */
     playSlot(slot: number): void;
-    /** The person went on to Tracks or Compare: the tile sounding plays to its end, and nothing follows it there. */
+    /** The person went on to Tracks or Compare: the tiles close, the one sounding plays to its end, and nothing follows it there. */
     left(): void;
     /** Whether the next tile is picked and played when a tile's sound ends (「続けて再生する」). */
     chains(): boolean;
@@ -1517,12 +1517,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         startSound(row.key, true);
     };
 
-    const setOpen = (next: boolean): void => {
+    const setOpen = (next: boolean, soundGoesOn = false): void => {
         if (open === next) return;
         open = next;
         // (A recording played by its picture elsewhere stops: a tile plays the time the tiles show.)
         if (next) { if (beside && playingKey === beside.key) stopSound(); beside = null; }
-        if (!open) { stopSound(); popover.close(); closeLarge(); }
+        if (!open) { if (!soundGoesOn) stopSound(); popover.close(); closeLarge(); }
         screen.classList.toggle('is-tiles', open);
         box.hidden = !open;
         // Opened: the picked tile's row is the table's picked row from here on (the table may have had another channel's
@@ -1778,7 +1778,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (playingFile !== null && playingFile === row.filePath) stopSound();
             else startSound(row.key, false, true);
         },
-        left() { alone = playingKey !== null; chained = false; },
+        left() { alone = playingKey !== null; chained = false; setOpen(false, true); },
         chains: () => chain,
         setChain(on) { chain = on; },
         closeLarge: () => closeLarge(),

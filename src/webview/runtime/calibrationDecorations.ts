@@ -16,7 +16,7 @@ interface CalibrationSummary {
 type Channel = ChannelSummary | null | undefined;
 
 type CalibrationButtonStrings = Pick<UiStrings, 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria'>;
-export type CalibrationBadgeStrings = Pick<UiStrings, 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
+export type CalibrationBadgeStrings = Pick<UiStrings, 'entryCalibrated' | 'entryUncalibrated' | 'calibrationBadgePartial' | 'calibrationBadgeUncalibratedHint' | 'calibrationBadgeRawHint' | 'calibrationBadgePartialHint' | 'calibrationFactorLabel' | 'calibrationBadgeSourceChangedHint'>;
 
 function measurementFor(channel: Channel) {
     return channel && channel.measurement ? channel.measurement : null;
@@ -64,15 +64,15 @@ function appliedCalibrationSummary(channels: Channel[], strings: CalibrationBadg
     if (calibrated.length === 0) {
         // A source without a full scale (CSV) is uncalibrated in raw input units, not FS.
         return channels.every(channel => !channel || channel.fullScale)
-            ? { text: 'FS', title: strings.calibrationBadgeUncalibratedHint }
-            : { text: 'RAW', title: strings.calibrationBadgeRawHint };
+            ? { text: `${strings.entryUncalibrated} ${channels.find(channel => channel?.sourceLevelReferenceLabel)?.sourceLevelReferenceLabel ?? ''}`.trim(), title: strings.calibrationBadgeUncalibratedHint }
+            : { text: strings.entryUncalibrated, title: strings.calibrationBadgeRawHint };
     }
     if (calibrated.length !== channels.length) {
-        return { text: 'PARTIAL', title: strings.calibrationBadgePartialHint };
+        return { text: strings.calibrationBadgePartial, title: strings.calibrationBadgePartialHint };
     }
     const units = Array.from(new Set(calibrated.map(measurement => measurement.linearUnit)));
     return {
-        text: units.length === 1 ? 'CAL: ' + units[0] : 'CAL',
+        text: units.length === 1 ? `${strings.entryCalibrated}: ${units[0]}` : strings.entryCalibrated,
         title: calibrated.map(function (measurement) {
             return measurement.linearUnit + '; ' + strings.calibrationFactorLabel + ' ' + measurement.factor + '; ' + measurement.levelReferenceLabel;
         }).join(' | '),

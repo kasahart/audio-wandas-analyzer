@@ -333,7 +333,7 @@ export function renderComparisonStyles(): string {
         .entry-screen .entry-primary { border-color: var(--text); }
         .entry-screen kbd { font-family: var(--font-mono); font-size: 12px; opacity: 0.8; }
         .entry-filter[aria-pressed="true"] { border-color: var(--entry-flag); }
-        .entry-body { flex: 1; display: flex; min-height: 0; }
+        .entry-body { flex: 1; display: flex; min-height: 0; position: relative; }
         /* The trend view takes the table's place while it is open (its chip pressed). */
         .entry-screen.is-trend .entry-body { display: none; }
         .entry-trend { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 4px 10px 8px; gap: 6px; overflow: auto; }
@@ -479,8 +479,8 @@ export function renderComparisonStyles(): string {
             .entry-screen.is-max .entry-side { width: auto; height: clamp(180px, 40vh, 300px); border-left: 0; border-top: 1px solid var(--line); flex-direction: row; }
             .entry-screen.is-max .entry-side > * { flex: 1 1 0; min-width: 0; }
         }
-        /* The tiles have the whole width unless the distribution is asked for beside them (it has an arrangement of its own). */
-        .entry-screen.is-max.is-tiles:not(.is-dist-beside, .is-dist-only) .entry-side { display: none; }
+        /* The recordings come first: the distribution stands with them where there is room for both or it is asked for (it has an arrangement of its own). */
+        .entry-screen:not(.is-dist-beside) .entry-side, .entry-screen.is-dist-strip:not(.is-dist-beside) .entry-dist { display: none; }
         /* The distribution on its own: the table is out of the way and the distribution takes the window (wide or narrow). */
         .entry-screen.is-max.is-dist-only .entry-main { display: none; }
         .entry-screen.is-max.is-dist-only .entry-side { flex: 1 1 auto; width: auto; height: auto; min-width: 0; border-left: 0; border-top: 0; }
@@ -517,14 +517,9 @@ export function renderComparisonStyles(): string {
         /* While a comparison is open the distribution folds into a low strip above the table, with a way back. */
         .entry-screen.is-dist-strip .entry-dist { flex: none; padding: 4px 10px 2px; border-bottom: 1px solid var(--line); background: var(--panel); }
         .entry-screen.is-dist-strip .entry-dist-empty { min-height: 0; padding: 2px; }
-        /* Folded above the table, its head is one line of one height while a folder's values arrive and once they are
-           in (#781), so the table under it never moves: the count, 計算 or its progress (a tag gives way before its
-           button does), and the roles' legend at its end. */
+        /* Above the table its head is one line of one height, so the table under it does not move as values arrive (#781). */
         .entry-screen.is-dist-strip .entry-dist-head { flex-wrap: nowrap; height: 24px; min-height: 0; overflow: hidden; }
         .entry-screen.is-dist-strip .entry-dist-n { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .entry-screen.is-dist-strip .entry-compute { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
-        .entry-screen.is-dist-strip .entry-compute > .awa-tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-        .entry-screen.is-dist-strip .entry-compute > button { flex: none; }
         .entry-screen.is-dist-strip .entry-dist-legend { flex: none; flex-wrap: nowrap; white-space: nowrap; }
         /* A held slot's Δ spectrum takes the distribution's frame while it is held, so nothing else moves. */
         .entry-table { border-collapse: collapse; width: 100%; outline: 1px solid transparent; outline-offset: -1px; }
@@ -583,10 +578,10 @@ export function renderComparisonStyles(): string {
         .entry-screen:not(.is-max) .entry-table col.entry-col-value-w { width: 6.5em; }
         .entry-screen:not(.is-max) .entry-table td.entry-name { padding-right: 2px; }
         .entry-screen:not(.is-max) .entry-ncell { gap: 0; }
-        /* The channel is a digit or two there: its ▾ would take the name's room (＋ in the conditions filters by it). */
+        /* The channel is a digit or two there, and the value's name needs the width of its numbers: a ▾ would take the room of either (＋ in the conditions filters by them). */
         .entry-screen:not(.is-max) .entry-table col.entry-col-ch-w { width: 2.8em; }
-        .entry-screen:not(.is-max) th[data-column="ch"] .entry-fbtn:not(.is-on) { display: none; }
-        .entry-screen:not(.is-max) th.entry-num .entry-th-label { -webkit-line-clamp: 1; word-break: break-all; }
+        .entry-screen:not(.is-max) th.entry-num .entry-fbtn:not(.is-on), .entry-screen:not(.is-max) th[data-column="ch"] .entry-fbtn:not(.is-on) { display: none; }
+        .entry-screen:not(.is-max) th.entry-num .entry-th-label { display: block; white-space: nowrap; }
         .entry-screen:not(.is-max) .entry-table col.entry-col-group-w { width: 5.2em; }
         /* A row's height and the head's are set before any value arrives and never change (#781, ENTRY_ROW_HEIGHT and
            ENTRY_HEAD_LINES in entryTableHtml.ts): nothing in a row is taller than it, so the rows under the pointer stay put. */
@@ -664,7 +659,10 @@ export function renderComparisonStyles(): string {
         .entry-pick[hidden] { display: none; }
         .entry-pick select { color: var(--text); max-width: 14em; }
         .entry-pick select[data-action="entry-base"] { max-width: 18em; }
-        .entry-compute { display: inline-flex; align-items: center; gap: 6px; }
+        /* Reading the headers says so over the foot of the list, so nothing moves as it comes and goes (#781); above Undo while that is there. */
+        .entry-probe { position: absolute; left: 8px; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+        .entry-probe:empty { display: none; }
+        .entry-main:has(.entry-undo:not([hidden])) ~ .entry-probe { bottom: 48px; }
         /* In the row the filters are the row's own items (each chip wraps as one); in the menu they are a block. */
         .entry-cond-items > .entry-chips { display: contents; }
         .entry-chips:empty { display: none; }
@@ -715,8 +713,9 @@ export function renderComparisonStyles(): string {
         .step-field input::placeholder { color: var(--muted); }
         /* A value other than wandas' default: its name in bold (colour is the recordings' roles). */
         .step-field.is-changed { font-weight: 600; }
+        .step-field-name { font: 11px var(--font-mono); color: var(--muted); }
         .step-more { display: grid; gap: 6px; }
-        .step-more > summary { cursor: pointer; color: var(--muted); }
+        .step-more > summary { cursor: pointer; color: var(--muted); max-width: 340px; }
         /* A refused key or a new card lights up once. */
         @keyframes awa-flash { 0%, 60% { box-shadow: 0 0 0 2px var(--entry-flag); } 100% { box-shadow: none; } }
         /* 0.9 s: entryRuntime's FLASH_MS, which lights a row's button again where it was when the rows are drawn again. */

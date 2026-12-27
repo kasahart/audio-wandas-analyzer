@@ -66,6 +66,8 @@ export interface ArrangeTravelDeps {
     tiles(): TilesNow;
     /** Whether Compare lays the two compared recordings' spectrograms over one another, where it can. */
     overlaid(): boolean;
+    /** Whether the distribution stands beside the table over the window. */
+    tableBeside(): boolean;
     /** The time offset (s) a recording stands at on the tracks' timeline: the two laid over one another at others are another picture. */
     offset?(file: string): number;
     /** Why an arrangement has no place for any of the recordings (no dates, no numbers), as the arrangement itself says it. */
@@ -114,7 +116,7 @@ export interface ArrangeTravel {
 
 export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
     const { document, window, keys } = deps;
-    const places = createArrangeGeometry(document, () => deps.tiles(), () => deps.overlaid());
+    const places = createArrangeGeometry(document, () => deps.tiles(), () => deps.overlaid(), () => deps.tableBeside());
     const reduced = (): boolean => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const now = (): number => window.performance.now();
 
@@ -159,9 +161,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
     const holdersOf = (stop: ArrangeStop): HTMLElement[] => (stop === 'tiles' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-tile[data-key]')]
         : stop === 'table' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-thumbs:not([hidden]) .entry-thumb.is-drawn')]
             : stop === 'distribution' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-dist-picture.is-drawn')]
-                : [...(stop === 'tracks' ? document.querySelectorAll<HTMLElement>('.track-row[data-file-path]') : []), ...dockedTiles()]);
-    /** The tiles of the list docked beside the tracks and the comparison. */
-    const dockedTiles = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.entry-screen:not(.is-max) .entry-tile[data-key]')].filter(tile => tile.getClientRects().length > 0);
+                : [...(stop === 'tracks' ? document.querySelectorAll<HTMLElement>('.track-row[data-file-path]') : [])]);
     /** The pictures an arrangement has drawn in view, by the holder's key or recording. */
     const picturesIn = (stop: ArrangeStop): Map<string, { canvas: InspectedCanvas; box: Box; whole: boolean; tag: string }> => {
         const found = new Map<string, { canvas: InspectedCanvas; box: Box; whole: boolean; tag: string }>();
@@ -453,8 +453,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         const waited = at - arrivedAt, here = stops.get(stopIndex(on));
         {
             const byKey = (holders: readonly HTMLElement[]): Map<string, HTMLElement> => new Map(holders.map(holder => [holder.dataset.key ?? holder.dataset.filePath ?? '', holder] as const));
-            // (A track's own row, not its tile in the list docked beside it, is what its sheet waits for.)
-            const inList = dockedTiles(), holders = byKey(holdersOfAll(on).filter(holder => !inList.includes(holder))), listHolders = byKey(inList);
+            const holders = byKey(holdersOfAll(on));
             const settled = at - openedAt > 250;
             for (const sheet of sheets) {
                 const inDock = docked(sheet);
@@ -462,7 +461,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
                 const own1 = geometry.get(on), place = here?.get(sheet.row.file), room = inDock && (own1?.stop === 'tracks' || own1?.stop === 'compare') ? own1.dock?.list.room : own1?.room;
                 const away = !place || !room || place.picture.top > room.bottom || place.picture.top + place.picture.height < room.top;
                 if (away) { sheet.gone = true; continue; }
-                const own = ownDrawn(sheet, inDock ? listHolders : holders, waited);
+                const own = inDock ? 'absent' : ownDrawn(sheet, holders, waited);
                 const there = own === 'drawn' || (own === 'absent' && settled && (on !== 'tracks' || inDock)) || waited > WAIT_MS;
                 // (A figure drawn and at once asked for anew, by a layout that comes to rest, has the sheet over it again.)
                 if (!there) { sheet.ready = null; sheet.given = null; continue; }
@@ -561,7 +560,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
             // (Pressed away from, the arrangement fades before the sheet is off its place: the sheet comes as it goes.)
             // (So are the docked table's rows, which have no room for a picture.)
             const here = geometry.get(on), list = place.docked >= 0.5 && (here?.stop === 'tracks' || here?.stop === 'compare') ? here.dock?.list : null;
-            const bare = place.docked >= 0.5 ? list?.stop === 'table' && !list.drawn : !pictured(on);
+            const bare = place.docked >= 0.5 ? !!list && !list.drawn : !pictured(on);
             const near = bare && seen ? Math.max(smooth(Math.abs(sheet.at - onIndex) / TURN), 1 - under) : giving;
             alpha *= near;
             const dot = here?.stop === 'distribution' ? here.dots.get(sheet.row.key) ?? here.dots.get(sheet.row.file) : undefined;
@@ -584,7 +583,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         laid = items.map(item => item.sheet);
         for (const { sheet, place, box, alpha } of items) {
             const over = sheet.row.file === pair.over ? clamp(sheet.at - 4, 0, 1) * 0.5 : 0;
-            // (Into the docked list a sheet goes under its edge, as the list's own rows and tiles do.)
+            // (Into the docked list a sheet goes under its edge, as the list's own rows do.)
             const cut = place.docked > 0.02 ? dockCut(place.docked, room, width) : null;
             if (cut) { context.save(); context.beginPath(); context.rect(cut.left, cut.top, cut.width, cut.height); context.clip(); }
             words(context, sheet, place, box, alpha, page);
@@ -675,7 +674,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
             context.fillText(deps.nowhere(stop), width / 2, marked.top + 40);
             return;
         }
-        // The panel docked beside the tracks: its edge, and the rules of its rows where it is the table.
+        // The panel docked beside the tracks: its edge, and the rules of its rows.
         const dock = own.stop === 'tracks' || own.stop === 'compare' ? own.dock : null;
         if (dock) {
             const { frame, list } = dock;
@@ -684,7 +683,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
             context.moveTo(frame.left, Math.round(list.room.top) - 0.5); context.lineTo(frame.left + frame.width, Math.round(list.room.top) - 0.5);
             context.stroke();
         }
-        const table = own.stop === 'table' ? own : dock?.list.stop === 'table' ? dock.list : null;
+        const table = own.stop === 'table' ? own : dock?.list ?? null;
         if (table) {
             const own = table, room = dock ? table.room : marked;
             for (const row of rows) {

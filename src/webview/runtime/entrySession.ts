@@ -60,7 +60,7 @@ export function readStoredSession(session: Record<string, unknown> | undefined, 
     if (Array.isArray(session['excluded'])) for (const key of session['excluded'] as unknown[]) if (keyOk(key)) stored.excluded.push(key);
     if (isRecipeChain(session['recipe'])) stored.recipe = session['recipe'];
     if (typeof session['pictures'] === 'boolean') stored.pictures = session['pictures'];
-    if (session['distBeside'] === true) stored.distBeside = true;
+    if (typeof session['distBeside'] === 'boolean') stored.distBeside = session['distBeside'];
     return stored;
 }
 

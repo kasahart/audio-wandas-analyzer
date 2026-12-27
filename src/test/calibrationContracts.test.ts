@@ -85,18 +85,18 @@ test('calibration badges summarize the channel calibration and raw clipping', ()
         referenceValue: 2e-5, referenceUnit: 'Pa', levelUnit: 'dB SPL', levelReferenceLabel: 'dB SPL re 20 µPa',
     });
     const channel = (extra: object) => ({ label: 'ch', peakAbsolute: 0.5, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', ...extra });
-    assert.deepEqual(calibrationSummary([channel({})], STR), { text: 'FS', title: 'Uncalibrated full scale (dBFS)' });
-    assert.deepEqual(calibrationSummary([channel({ fullScale: false })], STR), { text: 'RAW', title: 'Uncalibrated raw input units (dB re 1 input unit)' }, 'a CSV source has no full scale');
-    assert.deepEqual(calibrationSummary([channel({ fullScale: false })], getStrings('ja')), { text: 'RAW', title: '未校正の生の入力単位 (dB re 1 input unit)' });
-    assert.equal(calibrationSummary([channel({ fullScale: false, measurement: measurement('m/s^2') })], STR).text, 'CAL: m/s^2', 'a calibrated CSV reads its unit');
-    assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') }), channel({})], STR).text, 'PARTIAL');
-    assert.deepEqual(calibrationSummary([channel({ measurement: measurement('Pa') })], STR), { text: 'CAL: Pa', title: 'Pa; factor 2; dB SPL re 20 µPa' });
-    assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') }), channel({ measurement: measurement('m/s^2') })], STR).text, 'CAL');
-    assert.deepEqual(calibrationSummary([channel({ measurement: measurement('Pa') })], getStrings('ja')), { text: 'CAL: Pa', title: 'Pa; 係数 2; dB SPL re 20 µPa' });
+    assert.deepEqual(calibrationSummary([channel({})], STR), { text: 'Uncalibrated dBFS', title: 'Uncalibrated full scale (dBFS)' });
+    assert.deepEqual(calibrationSummary([channel({ fullScale: false })], STR), { text: 'Uncalibrated', title: 'Uncalibrated raw input units (dB re 1 input unit)' }, 'a CSV source has no full scale');
+    assert.deepEqual(calibrationSummary([channel({ fullScale: false })], getStrings('ja')), { text: '未校正', title: '未校正の生の入力単位 (dB re 1 input unit)' });
+    assert.equal(calibrationSummary([channel({ fullScale: false, measurement: measurement('m/s^2') })], STR).text, 'Calibrated: m/s^2', 'a calibrated CSV reads its unit');
+    assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') }), channel({})], STR).text, 'Partly calibrated');
+    assert.deepEqual(calibrationSummary([channel({ measurement: measurement('Pa') })], STR), { text: 'Calibrated: Pa', title: 'Pa; factor 2; dB SPL re 20 µPa' });
+    assert.equal(calibrationSummary([channel({ measurement: measurement('Pa') }), channel({ measurement: measurement('m/s^2') })], STR).text, 'Calibrated');
+    assert.deepEqual(calibrationSummary([channel({ measurement: measurement('Pa') })], getStrings('ja')), { text: '校正済み: Pa', title: 'Pa; 係数 2; dB SPL re 20 µPa' });
     const setAside = { calibrationStatus: 'uncalibrated' as const, calibrationSource: 'manual' as const, factor: 1, linearUnit: 'FS',
         referenceValue: 1, referenceUnit: 'FS', levelUnit: 'dBFS', levelReferenceLabel: 'dBFS', calibrationSourceChanged: true };
     const changed = calibrationSummary([channel({ measurement: setAside }), channel({ measurement: measurement('Pa') })], STR);
-    assert.equal(changed.text, 'PARTIAL !', 'Rule: a stored calibration set aside because the file content changed is said on the track row (#913). Fix: calibrationSummary in calibrationDecorations.ts must append " !" when any channel has measurement.calibrationSourceChanged');
+    assert.equal(changed.text, 'Partly calibrated !', 'Rule: a stored calibration set aside because the file content changed is said on the track row (#913). Fix: calibrationSummary in calibrationDecorations.ts must append " !" when any channel has measurement.calibrationSourceChanged');
     assert.match(changed.title, /^Calibration of 1 channel\(s\) not applied: the file's content changed/, 'the hint names how many channels were set aside');
     assert.equal(changed.sourceChanged, true);
     assert.match(calibrationBadgeHtml([channel({ measurement: setAside })], getStrings('ja')), /class="calibration-badge is-source-changed"[^>]*data-hint="1 チャンネルの校正を当てていません/);
@@ -373,7 +373,7 @@ test('calibration row helpers draw badges, peak text and requests', () => {
     const track = (channels: object[]) => ({ filePath: '/a.wav', fileName: 'a.wav', channels }) as unknown as ComparisonTrackState;
     const pa = measurement('Pa', 'dB SPL re 20 µPa');
 
-    assert.equal(calibrationBadgeHtml([channel({ measurement: measurement('<b>', 'x') })], STR), '<span class="calibration-badge" data-hint="&lt;b&gt;; factor 2; x" aria-description="&lt;b&gt;; factor 2; x">CAL: &lt;b&gt;</span>');
+    assert.equal(calibrationBadgeHtml([channel({ measurement: measurement('<b>', 'x') })], STR), '<span class="calibration-badge" data-hint="&lt;b&gt;; factor 2; x" aria-description="&lt;b&gt;; factor 2; x">Calibrated: &lt;b&gt;</span>');
     assert.equal(peakText(channel({}), 'Peak'), null, 'uncalibrated channels keep the runtime dBFS text');
     assert.match(peakText(channel({ measurement: pa }), 'Peak') ?? '', /^Peak 5\.00 Pa/);
     assert.equal(channelMetricSummaryHtml(channel({}), 'Peak'), '<span>Peak 80.0 dBFS</span>');

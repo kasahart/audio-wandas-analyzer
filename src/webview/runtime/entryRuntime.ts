@@ -57,6 +57,8 @@ const REDRAW_MS = 250;
 const DIST_FIGURE_STRIP_LANE = 40, DIST_FIGURE_LANE_MIN = 64, DIST_FIGURE_LANE_MAX = 150;
 /** On its own (the table out of the way) a group's lane may be this high. */
 const DIST_FIGURE_ALONE_LANE_MAX = 360;
+/** From this width of the window the distribution stands beside the table without being asked for (docs/design-spec.md D02, D05). */
+const DIST_BESIDE_FROM_PX = 1200;
 /** The table's rows are this tall, exactly (CSS: .entry-table tr.entry-row), so only the rows on screen are drawn. */
 const ROW_HEIGHT = ENTRY_ROW_HEIGHT;
 /** A CSV larger than this is read but not kept for the next session (the webview's state would grow too large). */
@@ -244,6 +246,8 @@ export interface EntryScreen {
     dispose(): void;
     /** Widens the table to the whole window, or shrinks it back into the side panel. */
     setMaximized(maximized: boolean): void;
+    /** Whether the distribution stands beside the table, or the tiles, over the window. */
+    distributionWith(view: 'table' | 'tiles'): boolean;
     /** Whether the side panel's table has the keyboard (a key goes to it, not to the lanes). */
     hasFocus(): boolean;
     /** The track view's tracks changed (shown, hidden, taken off): the rows' ＋ / 👁 / × follow. */
@@ -367,7 +371,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const cols = query<HTMLElement>('[data-entry-cols]');
     const table = query<HTMLElement>('[data-entry-table]');
     const chipsBox = query<HTMLElement>('[data-entry-chips]');
-    const computeBox = query<HTMLElement>('[data-entry-compute]');
+    const probeBox = query<HTMLElement>('[data-entry-probe]');
     const valueSelect = query<HTMLSelectElement>('[data-action="entry-value"]');
     const groupSelect = query<HTMLSelectElement>('[data-action="entry-group"]');
     const baseSelect = query<HTMLSelectElement>('[data-action="entry-base"]');
@@ -376,7 +380,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const confirmBox = query<HTMLElement>('[data-entry-confirm]');
     const picturesPick = query<HTMLElement>('[data-entry-pictures]');
     const picturesInput = query<HTMLInputElement>('[data-action="entry-pictures"]');
-    const besidePick = query<HTMLElement>('[data-entry-dist-beside]');
     const besideInput = query<HTMLInputElement>('[data-action="entry-dist-beside"]');
     const thumbsLayer = query<HTMLElement>('[data-entry-thumbs]');
     const basePick = query<HTMLElement>('[data-entry-base-pick]');
@@ -464,7 +467,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     const paintColumn = (): boolean => {
         const value = chosen.value;
-        if (screen.hidden) { distFigure?.hide(); return false; }
+        if (screen.hidden || !withDistribution()) { distFigure?.hide(); return false; }
         if (value === 'none') return noDistribution(attached.csv ? strings.dsDistNoNumber : strings.dsDistNoCsv);
         if (!distFigure) return noDistribution(strings.dsDistEmpty);
         const poolRows = distributionRows();
@@ -802,10 +805,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // The pictures have room only while the table has the window.
         picturesPick.hidden = !maximized || !deps.thumbs;
         picturesInput.checked = pictures;
-        // (Beside the tracks the distribution is the strip over the tiles.)
-        besidePick.hidden = !maximized;
-        besideInput.checked = distBeside;
-        screen.classList.toggle('is-dist-beside', distBeside);
+        syncDistribution();
         // Asked for but with no room: the choice stays, greyed, and says why.
         picturesInput.disabled = pictures && !picturesFit && !distributionOnly;
         const picturesHint = picturesInput.disabled ? strings.hintCondPicturesNoRoom : distributionOnly ? strings.hintCondPicturesDist : strings.hintCondPictures;
@@ -910,8 +910,22 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const FLASH_MS = 900;
     /** Whether each row has a small picture at its left: asked for, and only while the table has the window (its column has no room beside the tracks). */
     let pictures = true;
-    /** Whether the distribution stands beside the tiles too (it has an arrangement of its own); the tiles have the window otherwise. */
-    let distBeside = false;
+    /**
+     * Whether the distribution stands with the table or the tiles too, as chosen; null while it was not chosen: it is
+     * then beside a table that has room for both. The recordings come first: beside the tracks and in a narrow window
+     * the list has the room, and the distribution has an arrangement of its own.
+     */
+    let distBeside: boolean | null = null;
+    const distributionWith = (view: 'table' | 'tiles'): boolean => distBeside ?? (view === 'table' && document.documentElement.clientWidth >= DIST_BESIDE_FROM_PX);
+    const withDistribution = (): boolean => distributionOnly || (maximized ? distributionWith(screen.classList.contains('is-tiles') ? 'tiles' : 'table') : distBeside === true);
+    function syncDistribution(): void {
+        const shown = withDistribution();
+        besideInput.checked = shown;
+        if (screen.classList.contains('is-dist-beside') === shown) return;
+        screen.classList.toggle('is-dist-beside', shown);
+        if (shown) scheduleDistribution();
+        else distFigure?.hide();
+    }
     /** Whether the table is wide enough for them: the file's name keeps THUMB_NAME_LEAST_PX beside the pictures' column. */
     let picturesFit = true;
     const picturesOn = (): boolean => pictures && picturesFit && maximized && !!deps.thumbs && chosen.mode !== 'unmatched';
@@ -1041,7 +1055,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: chosen.baseGroup, slots, memo: [...memo], excluded: [...excluded],
             ...(recipeState.edited ? { recipe: recipeState.edited } : {}),
             ...(pictures ? {} : { pictures: false }),
-            ...(distBeside ? { distBeside: true } : {}),
+            ...(distBeside === null ? {} : { distBeside }),
         };
     }
     /** The stored session, as it came back at open: anything that no longer fits these files is left out. */
@@ -1057,7 +1071,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (kept.sort) chosen.sort = kept.sort;
         chosen.baseGroup = kept.baseGroup;
         pictures = kept.pictures !== false;
-        distBeside = kept.distBeside === true;
+        distBeside = kept.distBeside ?? null;
         if (kept.slots) { slots = kept.slots; deps.saveSlots(slots); }
         memo.clear();
         for (const [key, note] of kept.memo) memo.set(key, note);
@@ -1116,7 +1130,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const probing = headers.progress();
         const html = probing ? `<span class="awa-tag" data-entry-probing>${escapeHtml(strings.dsProbing.replace('{done}', String(probing.done)).replace('{n}', String(probing.total)))}</span>`
             + `<button type="button" data-action="entry-probe-cancel">${escapeHtml(strings.entryScanCancel)}</button>` : '';
-        if (computeBox.innerHTML !== html) computeBox.innerHTML = html;
+        if (probeBox.innerHTML !== html) probeBox.innerHTML = html;
     }
     /** The folder's sample rate (its first file's whose header says one), which the steps are checked against. */
     function sampleRate(): number | undefined {
@@ -1322,6 +1336,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             screen.dataset.cols = String(columns);
             if (columns >= 6) scheduleDistribution();
         }
+        syncDistribution();
     }
     const Observer = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
     if (Observer) new Observer(() => { syncColumns(); renderRows(); fitPictures(); }).observe(screen);
@@ -1817,7 +1832,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             chosen.filters = [];
             chosen.tracksOnly = false;
             pictures = true;
-            distBeside = false;
+            distBeside = null;
             tracks.pending = null;
             chosen.mode = 'all';
             filterPop.close(); popovers.slotMenu = null; popovers.memoKey = null;
@@ -1894,6 +1909,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return true;
         },
         setMaximized: next => { if (!screen.hidden) setMaximized(next); },
+        distributionWith,
         hasFocus: () => !screen.hidden && screen.contains(document.activeElement),
         addFiles(paths) {
             const fresh = paths.filter(path => !filePaths.includes(path) && !isMetadataCandidate(path));

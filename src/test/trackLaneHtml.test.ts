@@ -45,7 +45,7 @@ const rowStrings = {
     hintRemoveTrack: 'Remove this track', hintOffsetUp: '+10 ms', hintOffsetDown: '-10 ms', hintTrackHeightResizer: 'Drag height',
     trackMoreHint: 'Time offset', offsetStepUp: '+10 ms', offsetStepDown: '−10 ms', offsetEdit: 'Type…', offsetReset: 'Reset to 0', trackUp: 'Row up', trackDown: 'Row down',
     trackNoAudio: 'No audio', reanalyzeChanged: 'Analyse again', reanalyzeChangedHint: 'Changed on disk',
-    peakLabel: 'Pk', calibrationBadgeUncalibratedHint: 'Full scale', calibrationBadgeRawHint: 'Raw', calibrationBadgePartialHint: 'Partial', calibrationFactorLabel: 'k', calibrationBadgeSourceChangedHint: '{n} changed',
+    peakLabel: 'Pk', calibrationBadgeUncalibratedHint: 'Full scale', calibrationBadgeRawHint: 'Raw', calibrationBadgePartialHint: 'Partial', calibrationBadgePartial: 'Partly calibrated', entryCalibrated: 'Calibrated', entryUncalibrated: 'Uncalibrated', calibrationFactorLabel: 'k', calibrationBadgeSourceChangedHint: '{n} changed',
 } satisfies TrackRowStrings;
 
 const baseRow: TrackRowSpec = {
@@ -94,14 +94,14 @@ test('track row disables transport buttons without audio', () => {
 });
 
 test('mono track row appends the channel summary to the meta line', () => {
-    const channel = { label: 'L', peakAbsolute: 1.5, peakLevelDb: 80, fullScale: true, clipping: 'clipped', clippingSampleCount: 3 } as unknown as ChannelSummary;
+    const channel = { label: 'L', peakAbsolute: 1.5, peakLevelDb: 80, fullScale: true, sourceLevelReferenceLabel: 'dBFS', clipping: 'clipped', clippingSampleCount: 3 } as unknown as ChannelSummary;
     const html = trackRowHtml({ ...baseRow, channelCount: 1, channels: [channel] }, rowStrings);
-    assert.match(html, /<div class="track-meta">1 ch &nbsp;48 kHz<span class="clip-badge"[^>]*>CLIP<\/span><span class="calibration-badge"[^>]*>FS<\/span> &nbsp; <span>Pk 80.0 dBFS<\/span><\/div>/u);
+    assert.match(html, /<div class="track-meta">1 ch &nbsp;48 kHz<span class="clip-badge"[^>]*>CLIP<\/span><span class="calibration-badge"[^>]*>Uncalibrated dBFS<\/span> &nbsp; <span>Pk 80.0 dBFS<\/span><\/div>/u);
     assert.ok(html.includes('data-hint="Full scale"'));
     assert.ok(html.includes('class="clip-badge"'));
-    const csv = trackRowHtml({ ...baseRow, channelCount: 1, channels: [{ ...channel, fullScale: false, clipping: null, clippingSampleCount: 0 }] }, rowStrings);
-    assert.ok(csv.includes('data-hint="Raw"') && csv.includes('>RAW</span>'), 'a CSV track is uncalibrated in raw input units, not FS');
-    assert.ok(!csv.includes('>FS</span>'));
+    const csv = trackRowHtml({ ...baseRow, channelCount: 1, channels: [{ ...channel, fullScale: false, sourceLevelReferenceLabel: 'dB re 1 input unit', clipping: null, clippingSampleCount: 0 }] }, rowStrings);
+    assert.ok(csv.includes('data-hint="Raw"') && csv.includes('>Uncalibrated</span>'), 'a CSV track is uncalibrated in raw input units, not dBFS');
+    assert.ok(!csv.includes('dBFS</span>'));
 });
 
 test('every track header control and the split between a row\'s lanes carry a footer hint', () => {
