@@ -11,7 +11,7 @@ import test from 'node:test';
 import type { FigureDrawPayload, FigureDrawResult, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../shared/protocol/generated/backendProtocolSchema';
 import { axisScale } from '../webview/figure/axisScale';
 import { axisInk, DARK_LEVEL_COLORS, LEVEL_COLOR_POSITIONS, LIGHT_LEVEL_COLORS, onLevelColors, useLightLevelColors } from '../webview/shell/levelColours';
-import { COLOUR_BAR_ROOM, colourOf, emptyColourOf, imagePixelsOf, shadeOf, WHOLE_IMAGE_PIXELS } from '../webview/figure/imageLane';
+import { COLOUR_BAR_ROOM, colourOf, emptyColourOf, imagePixelsOf, noValueColour, shadeOf, WHOLE_IMAGE_PIXELS } from '../webview/figure/imageLane';
 import { FRAME_GRIP_PX, FRAME_MIN_PX, type FigureFrame, type FigureFramePart } from '../webview/figure/index';
 import { figurePage, type FigurePage } from './helpers/figureStandIn';
 
@@ -346,6 +346,16 @@ test('levels and signed values are the pixels colourOf says, in either theme', (
             useLightLevelColors(light);
             const pixels = imagePixelsOf(IMAGE as never, 600, 256, axisScale(0, 2, false), UP, [-100, 0], palette);
             assert.deepEqual(pixelAt(pixels, pixels.data(), 200, rowPx(600)), rgba(colourOf(-40, -100, 0, palette)), palette);
+        }
+    } finally { useLightLevelColors(false); }
+});
+
+test('where an image over recordings has no value is a grey that no signed value has, in either theme: never the white of 0', () => {
+    try {
+        for (const light of [false, true]) {
+            useLightLevelColors(light);
+            const [r, g, b] = [1, 3, 5].map(at => parseInt(noValueColour().slice(at, at + 2), 16));
+            assert.ok(r === g && g === b && r < 230, 'Rule: docs/display-rules.md R5. Fix: src/webview/figure/imageLane.ts noValueColour (a signed value is white, or bluish, or reddish)');
         }
     } finally { useLightLevelColors(false); }
 });

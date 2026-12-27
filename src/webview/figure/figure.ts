@@ -48,7 +48,7 @@ import { fieldWindow } from './fieldWindow';
 import { placeLineNames, type PlacedName } from './lineNames';
 import { fitted } from './pngLegend';
 import { axisInk, levelColorsAreLight, levelInk, onLevelColors } from '../shell/levelColours';
-import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
+import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, noValueColour, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
 import { waitingClick } from './pendingClick';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
@@ -1387,7 +1387,7 @@ export function createFigure(options: FigureOptions): Figure {
         const under = underOf(lane.id);
         return {
             ...(under ? { under: { left: xPx(lane, under.columnEdges[0]), right: xPx(lane, under.columnEdges[under.columnEdges.length - 1]) } } : {}),
-            ground: groundOf(lane.frame, lane.x, wholeOf(lane, 'x'), lane.lane.axis.x),
+            ground: groundOf(lane.frame, lane.x, wholeOf(lane, 'x'), lane.lane.axis.x, paletteOf(lane.lane)),
             line: image.line, key: image.key, rows: image.cells.length, columns: image.cells[0]?.length ?? 0, colour: [colour[0], colour[1]], colourName: levelName(lane.lane), palette: paletteOf(lane.lane),
             colourTicks: colourBarTicks({ min: colour[0], max: colour[1] }, lane.frame.height).map(tick => ({ value: tick.value, text: tick.text, px: bar.yOf(tick.value), fraction: tick.fraction })),
             edges: {
@@ -1564,16 +1564,18 @@ export function createFigure(options: FigureOptions): Figure {
      * The stretch (px) of an image lane's frame painted with the colour of no value: where the image's whole axis
      * across lies (a recording's start to its end). Past it nothing is painted, so the plot does not read as silence
      * where there is no recording. An image over recordings (a date axis: a column a recording) has none at all: a
-     * cell with no value there is a stretch with no recording, never silence.
+     * cell with no value there is a stretch with no recording, never silence. Only its signed values (the difference
+     * from usual) have one, a grey (noValueColour): their zero is white, as an unpainted plot is in the light theme.
      */
-    const groundOf = (frame: { left: number; width: number }, x: AxisScale, whole: readonly [number, number] | null, across?: string): [number, number] => {
+    const groundOf = (frame: { left: number; width: number }, x: AxisScale, whole: readonly [number, number] | null, across: string | undefined, palette: ImagePalette): [number, number] => {
+        if (across === 'date' && palette === 'signed') return [Math.round(frame.left), Math.round(frame.left + frame.width)];
         if (across === 'date') return [Math.round(frame.left), Math.round(frame.left)];
         const ends = whole ? [x.fraction(whole[0]), x.fraction(whole[1])].map(at => Math.max(0, Math.min(1, at))) : [0, 1];
         return [Math.round(frame.left + Math.min(ends[0], ends[1]) * frame.width), Math.round(frame.left + Math.max(ends[0], ends[1]) * frame.width)];
     };
     const drawImageLane = (ctx: CanvasRenderingContext2D, id: string, image: DrawnImage, frame: { left: number; top: number; width: number; height: number }, x: AxisScale, up: AxisScale, colour: readonly [number, number], ratio: number, palette: ImagePalette, whole: readonly [number, number] | null, across?: string): void => {
-        const [from, to] = groundOf(frame, x, whole, across);
-        ctx.fillStyle = emptyColourOf(palette);
+        const [from, to] = groundOf(frame, x, whole, across, palette);
+        ctx.fillStyle = across === 'date' ? noValueColour() : emptyColourOf(palette);
         if (to > from) ctx.fillRect(from, frame.top, to - from, frame.height);
         // The image kept under, where the lane's own does not reach both sides of the plot.
         const under = underOf(id);

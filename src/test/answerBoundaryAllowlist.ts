@@ -173,7 +173,6 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.testSnapshot': notAnswer('the test bridge\'s last snapshot, read by the tests only'),
     'src/webview/runtime/entryRuntime.ts#recipeState.standard': notAnswer('the host\'s entry Recipe document, the chain the scans run (not an answer of one)'),
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),
-    'src/webview/runtime/trendPanel.ts#update.disabled': notAnswer('whether an update has any recording to read: the Update button\'s state, set again by each count of the folder (a count of files, not an answer of one)'),
     'src/webview/runtime/tileMaking.ts#let todo': notAnswer('how many tiles the last count left to make: whether Make the rest is offered, set again by each count (a count of tiles, no answer of a file)'),
     'src/webview/runtime/comparisonRuntime.ts#let eventHeard': notAnswer('which trigger event was pressed to be heard, and its stretch: what plays, not an answer'),
     'src/webview/runtime/comparisonRuntime.ts#let pythonEnvironmentState': notAnswer('the host\'s word on the Python environment, replaced by each: a status shown, not an answer of a file'),

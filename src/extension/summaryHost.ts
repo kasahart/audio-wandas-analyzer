@@ -19,6 +19,8 @@ export interface SummaryHostDeps {
     folder(): string | undefined;
     /** Every file the panel lists (absolute paths). */
     files(): string[];
+    /** Lists the folder again: recordings put into it after it was opened join the panel's list (none is taken off it). */
+    relist(): Promise<void>;
     /** Where summary tables are kept (the workspace's storage), made if it is not there; none when there is no storage. */
     storage(): Promise<string | undefined>;
     /** A recording's calibration as Tracks keeps it. */
@@ -49,8 +51,10 @@ export class SummaryHost {
     async handle(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]> {
         const { backend } = this.deps;
         switch (message.op) {
-            case 'plan': return backend.summary('summary-plan', await this.target());
+            // What an update would read is of the folder as it is now, not as it was when it was opened.
+            case 'plan': await this.deps.relist(); return backend.summary('summary-plan', await this.target());
             case 'start': {
+                await this.deps.relist();
                 const started = await backend.summary('summary-start', await this.target());
                 this.buildId = started.buildId;
                 return started;

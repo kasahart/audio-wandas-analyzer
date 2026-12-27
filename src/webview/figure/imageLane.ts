@@ -66,6 +66,9 @@ export function upScale(scale: AxisScale, box: { top: number; height: number }):
     };
 }
 
+/** Where an image over recordings (a date axis) has no value, under signed values: a grey, which no signed value has. White there would be a difference of 0. */
+export const noValueColour = (): string => (levelColorsAreLight() ? '#c4c4c4' : '#5a5a5a');
+
 /** Where no cell is: the low end's colour under levels (silence, in the theme's palette), the zero's white under signed values. */
 export const emptyColourOf = (palette: ImagePalette): string => (palette === 'signed' ? '#fff' : colourOf(0, 0, 1, 'level'));
 

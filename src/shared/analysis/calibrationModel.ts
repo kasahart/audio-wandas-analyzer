@@ -114,18 +114,25 @@ export function profilesEqual(left: CalibrationProfile, right: CalibrationProfil
         });
 }
 
-export function validateCalibrationValueInput(value: string): string | undefined {
-    const numberValue = Number(value);
-    return isSafeCalibrationValue(numberValue)
-        ? undefined
-        : 'Enter a finite number from 1e-150 through 1e150.';
+/** The level reference (0 dB) a unit starts from in the prompts: 20 µPa for Pa, 1 for any other unit. */
+export const defaultReferenceOf = (unit: string): number => (unit === 'Pa' ? 2e-5 : 1);
+
+/** The channels of a stored profile that have a calibration. */
+export const calibratedChannels = (profile: CalibrationProfile | undefined): ChannelCalibrationDefinition[] => (profile?.channels ?? []).filter((channel) => channel.status === 'calibrated');
+
+/** Why a factor or a reference typed cannot be one, in the screen's words. */
+export type CalibrationInputStrings = Pick<UiStrings, 'calNumberInvalid' | 'calFactorTooLarge'>;
+
+export function validateCalibrationValueInput(value: string, strings: CalibrationInputStrings): string | undefined {
+    return isSafeCalibrationValue(Number(value)) ? undefined : strings.calNumberInvalid;
 }
 
 export function validateCalibrationFactorInput(
     value: string,
     rawPeakFullScale: number | undefined,
+    strings: CalibrationInputStrings,
 ): string | undefined {
-    const scalarError = validateCalibrationValueInput(value);
+    const scalarError = validateCalibrationValueInput(value, strings);
     if (scalarError) {
         return scalarError;
     }
@@ -135,7 +142,7 @@ export function validateCalibrationFactorInput(
     const maximum = MAX_SAFE_CALIBRATED_SAMPLE / rawPeakFullScale;
     return Number(value) <= maximum
         ? undefined
-        : `For this channel's source peak, enter ${maximum.toExponential(6)} or less.`;
+        : fillTemplate(strings.calFactorTooLarge, { maximum: maximum.toExponential(6) });
 }
 
 export function profileForChannels(

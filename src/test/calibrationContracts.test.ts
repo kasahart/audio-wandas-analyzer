@@ -339,17 +339,17 @@ test('a 2-channel recording replaced and confirmed again on channel 1: the store
         },
     } as unknown as import('vscode').ExtensionContext);
     const why = (step: { step: string }) => `Rule: the store follows calibration-replace-2ch.json at "${step.step}" (#901). Fix: CalibrationStore.contentRead / configureTrack`;
-    // The folder table marks the file calibrated when any channel applies (CalibrationStore.applies), as the fixture says.
-    const marked = (step: { applied: string[] }) => step.applied.includes('calibrated');
+    // The folder table marks each channel whose calibration applies (CalibrationStore.applies), as the fixture says.
+    const marked = (step: { applied: string[] }) => step.applied.flatMap((said, channel) => (said === 'calibrated' ? [channel] : []));
 
     // The analysis of the old content under the stored profile binds it.
     await store.contentRead(filePath, store.profile(filePath), contents[stored0.onDisk]);
     assert.deepEqual(store.profile(filePath), named(bound.profile), why(bound));
-    assert.equal(store.applies(filePath), marked(bound), why(bound));
+    assert.deepEqual(store.applies(filePath), marked(bound), why(bound));
     // The file replaced and analysed again: nothing is bound anew, and the folder table says uncalibrated.
     await store.contentRead(filePath, store.profile(filePath), contents[replaced.onDisk]);
     assert.deepEqual(store.profile(filePath), named(replaced.profile), why(replaced));
-    assert.equal(store.applies(filePath), marked(replaced), why(replaced));
+    assert.deepEqual(store.applies(filePath), marked(replaced), why(replaced));
     // Channel 1 confirmed again from the track (the backend's answer: neither applied, both set aside).
     const unapplied = {
         calibrationStatus: 'uncalibrated' as const, calibrationSource: 'default' as const, factor: 1, linearUnit: 'FS', referenceValue: 1,
@@ -361,7 +361,7 @@ test('a 2-channel recording replaced and confirmed again on channel 1: the store
         sourceContentId: contents[confirmed.onDisk], channels: fixture.labels.map(label => ({ ...channel, label })),
     });
     assert.deepEqual(store.profile(filePath), named(confirmed.profile), why(confirmed));
-    assert.equal(store.applies(filePath), marked(confirmed), why(confirmed));
+    assert.deepEqual(store.applies(filePath), marked(confirmed), why(confirmed));
 });
 
 test('calibration row helpers draw badges, peak text and requests', () => {
@@ -439,12 +439,13 @@ test('ComparisonPanel result ownership follows accepted in-place reanalysis', ()
 
 test('calibration inputs reject values that can overflow or underflow analysis', async () => {
     const { validateCalibrationFactorInput, validateCalibrationValueInput } = await import('../shared/analysis/calibrationModel');
-    assert.equal(validateCalibrationValueInput('1e-150'), undefined);
-    assert.equal(validateCalibrationValueInput('1e150'), undefined);
-    assert.match(validateCalibrationValueInput('1e-151') ?? '', /1e-150/);
-    assert.match(validateCalibrationValueInput('1e151') ?? '', /1e150/);
-    assert.equal(validateCalibrationFactorInput('1e24', 1e10), undefined);
-    assert.match(validateCalibrationFactorInput('1.1e24', 1e10) ?? '', /source peak/);
+    const strings = getStrings('en');
+    assert.equal(validateCalibrationValueInput('1e-150', strings), undefined);
+    assert.equal(validateCalibrationValueInput('1e150', strings), undefined);
+    assert.match(validateCalibrationValueInput('1e-151', strings) ?? '', /1e-150/);
+    assert.match(validateCalibrationValueInput('1e151', strings) ?? '', /1e150/);
+    assert.equal(validateCalibrationFactorInput('1e24', 1e10, strings), undefined);
+    assert.match(validateCalibrationFactorInput('1.1e24', 1e10, strings) ?? '', /loudest sample/);
 });
 
 test('calibration profile writes serialize read-modify-write updates', async () => {
@@ -869,17 +870,17 @@ test('the folder table marks a file calibrated only while its stored calibration
     store.onDidChangeApplied(key => { changed.push(key); });
     store.onDidChange(event => { events.push(event); });
 
-    assert.equal(store.applies('/tmp/none.wav'), false, 'no calibration stored: uncalibrated');
-    assert.equal(store.applies(filePath), true, 'not read yet: a stored calibrated channel is taken to apply');
+    assert.deepEqual(store.applies('/tmp/none.wav'), [], 'no calibration stored: uncalibrated');
+    assert.deepEqual(store.applies(filePath), [0], 'not read yet: a stored calibrated channel is taken to apply');
     // The first read binds the older calibration to the content read (a scan of a file only listed does this too).
     await store.contentRead(filePath, legacy, 'sha256:first');
     assert.equal(store.profile(filePath)?.channels[0].sourceContentId, 'sha256:first');
-    assert.equal(store.applies(filePath), true);
+    assert.deepEqual(store.applies(filePath), [0]);
     assert.deepEqual(changed, []);
     // The file is replaced: the next read names other content, so the mark says uncalibrated, once, with nothing analysed again.
     const bound = store.profile(filePath)!;
     await store.contentRead(filePath, bound, 'sha256:replaced');
-    assert.equal(store.applies(filePath), false,
+    assert.deepEqual(store.applies(filePath), [],
         'Rule: the folder table\'s calibrated mark follows what applies to the file as read, not "a profile is stored" (#901 item 3). Fix: CalibrationStore.applies compares each calibrated channel\'s sourceContentId with the content last read');
     assert.deepEqual(changed, [calibrationStore.calibrationFileKey(filePath)], 'Fix: CalibrationStore.contentRead fires onDidChangeApplied when applies() changes');
     await store.contentRead(filePath, bound, 'sha256:replaced');
@@ -887,24 +888,50 @@ test('the folder table marks a file calibrated only while its stored calibration
     assert.deepEqual(events, [], 'a read changes no value: no change event, nothing analysed again');
     // One channel confirmed again for the new content applies; one only of the old content does not.
     stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [calibrated(0, 'sha256:first'), calibrated(1, 'sha256:replaced')] } };
-    assert.equal(store.applies(filePath), true, 'one channel applies: the file is marked calibrated');
+    assert.deepEqual(store.applies(filePath), [1], 'Rule: a channel is marked calibrated by its own calibration, never by another channel\'s. Fix: CalibrationStore.applies');
     stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [{ ...calibrated(0), status: 'uncalibrated' as const }] } };
-    assert.equal(store.applies(filePath), false, 'a profile of uncalibrated channels only applies no calibration');
+    assert.deepEqual(store.applies(filePath), [], 'a profile of uncalibrated channels only applies no calibration');
 
     // Read under no calibration (removed, the file replaced, opened again), then calibrated for the new content:
     // the mark compares with what the file holds now (agy review on #919).
     delete (stored[storageKey] as Record<string, unknown>)[filePath];
     await store.contentRead(filePath, undefined, 'sha256:h2');
     stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [calibrated(0, 'sha256:h2')] } };
-    assert.equal(store.applies(filePath), true,
+    assert.deepEqual(store.applies(filePath), [0],
         'Rule: a read under no calibration still says what the file holds (#901). Fix: CalibrationStore.contentRead remembers the content without a profile');
     // A bulk write confirms its channel for the content its survey read, which is what the file holds now.
     await store.contentRead(filePath, undefined, 'sha256:h1');
     const profileNow = store.profile(filePath);
     const outcome = await store.writeBulk([{ filePath, expected: profileNow, next: { schemaVersion: 1, channels: [calibrated(0, 'sha256:h3')] }, contentRead: 'sha256:h3' }]);
     assert.deepEqual(outcome.written, [filePath]);
-    assert.equal(store.applies(filePath), true,
+    assert.deepEqual(store.applies(filePath), [0],
         'Rule: what a calibration write read of the file is what it holds now (#901). Fix: CalibrationStore.writeBulk / persistChannel set readContent to the content confirmed');
+});
+
+test('another unit starts from its own reference (0 dB), not from the one stored for the unit before; the same unit keeps the stored one', async () => {
+    const filePath = path.resolve('/tmp/unit.wav');
+    for (const [typed, offered] of [['V', '1'], ['Pa', '0.00005']]) {
+        const prefilled: string[] = [];
+        const calibrationStore = loadCalibrationStoreWith({
+            env: { language: 'en' },
+            window: {
+                showInformationMessage() {}, showQuickPick: async (items: unknown[]) => items[0],
+                // The factor as offered, the unit typed, the reference as offered.
+                showInputBox: async (options: { value: string }) => { prefilled.push(options.value); return prefilled.length === 2 ? typed : options.value; },
+            },
+        });
+        const stored: Record<string, unknown> = { 'audioWandasAnalyzer.calibrationProfiles.v1': { [filePath]: { schemaVersion: 1, channels: [
+            { channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated', source: 'manual', factor: 10, unit: 'Pa', referenceValue: 5e-5 }] } } };
+        const store = new calibrationStore.CalibrationStore({ workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown) => { stored[key] = value; },
+        } } as unknown as import('vscode').ExtensionContext);
+        await store.configureTrack({
+            filePath, fileName: 'unit.wav', sampleRateHz: 8000, durationSeconds: 1, channelCount: 1, sampleCount: 8000,
+            channels: [{ peakAbsolute: 0.5, rawPeakFullScale: 0.5, fullScale: true, sourceUnit: 'FS', sourceLevelReferenceLabel: 'dBFS', label: 'ch0' }],
+        });
+        assert.deepEqual(prefilled, ['10', 'Pa', offered], 'Rule: Enter on every prompt gives a level of the unit typed (a Pa reference under V is 94 dB off). Fix: calibrationStore.ts defaultReference');
+    }
 });
 
 test('a scan tells the policy the content it read, so a file only listed is bound too (#901)', async () => {

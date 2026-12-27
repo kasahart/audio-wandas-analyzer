@@ -24,6 +24,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
+import { calibratedChannels } from '../shared/analysis/calibrationModel';
 import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { openSamples } from './openSamples';
@@ -201,9 +202,9 @@ const defaultHost: PanelControllerHost = {
 export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
     & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applies' | 'onDidChangeApplied'>>;
 
-/** Whether the folder table marks the file calibrated: its stored calibration applies to what was read (#901). */
-function calibrationApplies(calibration: PanelCalibration, filePath: string): boolean {
-    return calibration.applies ? calibration.applies(filePath) : !!calibration.profile(filePath);
+/** The channels the folder table marks calibrated: those whose stored calibration applies to what was read (#901). */
+function calibrationApplies(calibration: PanelCalibration, filePath: string): number[] {
+    return calibration.applies ? calibration.applies(filePath) : calibratedChannels(calibration.profile(filePath)).map((channel) => channel.channelIndex);
 }
 
 /** The Python environment status a panel shows, and its change events. */
@@ -760,6 +761,7 @@ export class PanelController implements vscode.Disposable {
             backend: this.backend,
             folder: () => session.directorySelection?.rootPath,
             files: () => session.directorySelection?.allFilePaths ?? [],
+            relist: () => this.relistFolder(session),
             storage: () => this.storageFolder('summary'),
             calibration: (filePath) => this.calibration.profile(filePath),
             words: () => ({ noFolder: this.strings().summaryNoFolder, noStorage: this.strings().summaryNoStorage }),
@@ -883,6 +885,27 @@ export class PanelController implements vscode.Disposable {
             requestId: `add-files-${Date.now()}`,
             filePaths: [...selection.selectedFilePaths, ...filePaths.filter((filePath) => !selection.selectedFilePaths.includes(filePath))],
         });
+    }
+
+    /**
+     * Recordings put into the folder after it was opened join the panel's list. A file
+     * that left the folder stays listed: its tracks may be shown, and what reads it says that it is gone.
+     */
+    private async relistFolder(session: PanelSession<PanelHandle>): Promise<void> {
+        const selection = session.directorySelection;
+        if (!selection) return;
+        // A folder that cannot be listed now (a drive taken off) keeps the list it has.
+        const listing = await buildDirectoryTree(vscode.Uri.file(selection.rootPath), this.host.fileSystem).catch(() => undefined);
+        if (!listing) return;
+        if (session.isDisposed || session.directorySelection !== selection) return;
+        const listed = new Set(selection.allFilePaths);
+        const fresh = collectAudioFilePaths(listing.tree).filter((filePath) => !listed.has(filePath));
+        if (!fresh.length) return;
+        // (The folder's own, not `extraFilePaths`: those are shown as tracks again when the folder is opened again.)
+        selection.tree = [...selection.tree, ...fresh.map((filePath) => ({ type: 'file' as const, name: path.basename(filePath), relativePath: path.relative(selection.rootPath, filePath), filePath }))];
+        selection.allFilePaths = [...selection.allFilePaths, ...fresh];
+        this.syncWatchers(session);
+        await session.postMessage({ type: 'directory-selection', rootPath: selection.rootPath, filePaths: selection.allFilePaths });
     }
 
     private async reanalyze(

@@ -1138,6 +1138,10 @@ export interface UiStrings {
     calUnitTitle: string;
     calUnitPrompt: string;
     calUnitRequired: string;
+    /** A factor or a reference typed that is not a number above 0 (`1e-150` … `1e150`). */
+    calNumberInvalid: string;
+    /** A factor that would make the file's loudest sample too large; `{maximum}`. */
+    calFactorTooLarge: string;
     calReferenceTitle: string;
     calReferencePromptPa: string;
     calReferencePrompt: string;
@@ -2293,7 +2297,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTrendBandsSpread: 'Colour each recording\'s bands by how far they are from the usual, and list the recordings farthest from it',
         trendSpreadName: '{name} − usual',
         trendSpreadPair: 'Recording − usual',
-        trendUsual: 'Usual = for each band, the median of the {n} recordings shown (of those that have the band). Red: louder than usual; blue: quieter.',
+        trendUsual: 'Usual = for each band, the median of the {n} recordings shown (of those that have the band). Red: louder than usual; blue: quieter; grey: no recording, or no level in that band.',
         trendFarTitle: 'Farthest from usual',
         trendFarHow: 'distance = root mean square over the bands of the difference from usual · top {shown} of {n}',
         trendFarRecording: 'Recording',
@@ -2350,6 +2354,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calUnitTitle: 'Physical unit — {channel}',
         calUnitPrompt: 'Examples: Pa, m/s^2, V. Use \'1\' for a dimensionless physical quantity.',
         calUnitRequired: 'Enter a unit, or \'1\' for dimensionless data.',
+        calNumberInvalid: 'Enter a number above 0 without its unit, such as 0.00002 or 2e-5 (from 1e-150 to 1e150).',
+        calFactorTooLarge: 'Too large for this channel\'s loudest sample: enter {maximum} or less.',
         calReferenceTitle: 'Level reference — {channel}',
         calReferencePromptPa: '20 µPa is 0.00002 Pa and produces dB SPL.',
         calReferencePrompt: 'Reference value in {unit}.',
@@ -3490,7 +3496,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTrendBandsSpread: '録音の帯ごとに、ふだんからどれだけ離れているかを色で示し、ふだんから遠い録音を並べます',
         trendSpreadName: '{name} ふだんとの差',
         trendSpreadPair: '録音 − ふだん',
-        trendUsual: 'ふだん = 表示中の録音 {n} 本の、帯ごとの中央値（その帯の値がある録音だけ）。赤 = ふだんより大きい、青 = 小さい。',
+        trendUsual: 'ふだん = 表示中の録音 {n} 本の、帯ごとの中央値（その帯の値がある録音だけ）。赤 = ふだんより大きい、青 = 小さい、灰色 = 録音か、その帯の値がない。',
         trendFarTitle: 'ふだんから遠い順',
         trendFarHow: '遠さ = 帯ごとのふだんとの差の二乗平均平方根 (RMS) · {n} 本の上位 {shown}',
         trendFarRecording: '録音',
@@ -3547,6 +3553,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calUnitTitle: '物理単位 — {channel}',
         calUnitPrompt: '例: Pa、m/s^2、V。無次元の物理量には \'1\' を入力します。',
         calUnitRequired: '単位を入力してください。無次元のデータには \'1\' を入力します。',
+        calNumberInvalid: '0 より大きい数を、半角で、単位を付けずに入力してください（例：0.00002、2e-5。1e-150 から 1e150 まで）。',
+        calFactorTooLarge: 'このチャンネルの最大の値に対して大きすぎます。{maximum} 以下を入力してください。',
         calReferenceTitle: 'レベル基準値 — {channel}',
         calReferencePromptPa: '20 µPa は 0.00002 Pa で、dB SPL になります。',
         calReferencePrompt: '{unit} での基準値。',

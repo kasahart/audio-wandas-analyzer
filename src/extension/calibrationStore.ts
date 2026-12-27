@@ -1,5 +1,5 @@
 import {
-    cloneProfile, identityChannel, profilesEqual,
+    calibratedChannels, cloneProfile, defaultReferenceOf, identityChannel, profilesEqual,
     validateCalibrationValueInput, validateCalibrationFactorInput, profileForChannels, calibrationPickerStrings,
     describeChannelCalibration, type CalibrationChannelDescriptor, type SourceLevel,
 } from '../shared/analysis/calibrationModel';
@@ -118,20 +118,16 @@ export class CalibrationStore {
     }
 
     /**
-     * Whether a stored calibration applies to the file as it was last read (#901): a channel confirmed for its content,
-     * or for no content yet. Until the file is read under it, a stored calibrated channel is taken to apply. The
-     * backend decides for each analysis (resolve_calibration_profile); this only words the folder table's mark.
+     * The channels (from 0) whose stored calibration applies to the file as it was last read (#901): one confirmed for
+     * its content, or for no content yet. Until the file is read under it, a stored calibrated channel is taken to
+     * apply. The backend decides for each analysis (resolve_calibration_profile); this only words the folder table's
+     * mark, which is each channel's own.
      */
-    applies(filePath: string): boolean {
+    applies(filePath: string): number[] {
         const key = calibrationFileKey(filePath);
         const stored = this.profiles()[key];
-        if (!stored) return false;
         const read = this.readContent.get(key);
-        for (const channel of stored.channels) {
-            if (channel.status !== 'calibrated') continue;
-            if (!read || !channel.sourceContentId || channel.sourceContentId === read) return true;
-        }
-        return false;
+        return calibratedChannels(stored).filter((channel) => !read || !channel.sourceContentId || channel.sourceContentId === read).map((channel) => channel.channelIndex);
     }
 
     /**
@@ -141,10 +137,10 @@ export class CalibrationStore {
      */
     async contentRead(filePath: string, applied: CalibrationProfile | undefined, sourceContentId: string): Promise<void> {
         const key = calibrationFileKey(filePath);
-        const before = this.applies(key);
+        const before = this.applies(key).join();
         this.readContent.set(key, sourceContentId);
         if (applied) await this.bindContent(key, applied, sourceContentId);
-        if (this.applies(key) !== before) {
+        if (this.applies(key).join() !== before) {
             for (const listener of this.appliedListeners) listener(key);
         }
     }
@@ -294,7 +290,7 @@ export class CalibrationStore {
             title: fillTemplate(strings.calFactorTitle, { channel: name }),
             prompt: wording.calFactorPrompt,
             value: existing.status === 'calibrated' ? String(existing.factor) : '1',
-            validateInput: (value) => validateCalibrationFactorInput(value, channel.rawPeakFullScale),
+            validateInput: (value) => validateCalibrationFactorInput(value, channel.rawPeakFullScale, strings),
         });
         if (factor === undefined) {
             return false;
@@ -311,18 +307,17 @@ export class CalibrationStore {
         }
         const normalizedUnit = unit.trim();
 
-        const defaultReference = existing.status === 'calibrated'
+        // The reference stored is of the unit it was given in: another unit starts from its own.
+        const defaultReference = existing.status === 'calibrated' && existing.unit === normalizedUnit
             ? existing.referenceValue
-            : normalizedUnit === 'Pa'
-                ? 2e-5
-                : 1;
+            : defaultReferenceOf(normalizedUnit);
         const referenceValue = await vscode.window.showInputBox({
             title: fillTemplate(strings.calReferenceTitle, { channel: name }),
             prompt: normalizedUnit === 'Pa'
                 ? strings.calReferencePromptPa
                 : fillTemplate(strings.calReferencePrompt, { unit: normalizedUnit }),
             value: String(defaultReference),
-            validateInput: validateCalibrationValueInput,
+            validateInput: (value) => validateCalibrationValueInput(value, strings),
         });
         if (referenceValue === undefined) {
             return false;

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import type * as vscode from 'vscode';
 import type { AnalysisResultWithError } from '../shared/analysis/analysisTypes';
@@ -33,6 +35,9 @@ test('a file write the panel has already read is not told as a change; a later w
     } finally { NodeModule._load = originalLoad; }
 
     const notices: string[] = [];
+    /** What the folder holds now, and each list the panel was told. */
+    let inFolder = ['rec.wav'];
+    const lists: string[][] = [];
     let receive: ((message: unknown) => unknown) | undefined;
     const webview = {
         options: { localResourceRoots: [uri('/take') as vscode.Uri] } as vscode.WebviewOptions,
@@ -41,6 +46,7 @@ test('a file write the panel has already read is not told as a change; a later w
         onDidReceiveMessage: (listener: (message: unknown) => unknown) => { receive = listener; return { dispose() {} }; },
         postMessage: async (message: unknown) => {
             const notice = message as { type: string; filePath: string; current?: boolean };
+            if (notice.type === 'directory-selection') lists.push((message as { filePaths: string[] }).filePaths);
             if (notice.type === 'entry-source-changed') notices.push(notice.current ? `${notice.filePath} (current)` : notice.filePath);
             return true;
         },
@@ -66,7 +72,7 @@ test('a file write the panel has already read is not told as a change; a later w
     const host: PanelControllerHost = {
         fileSystem: {
             stat: async () => ({ type: 2, ctime: 0, mtime: 0, size: 0 }),
-            readDirectory: async () => [['rec.wav', 1]],
+            readDirectory: async () => inFolder.map(name => [name, 1]),
         },
         showOpenDialog: async () => undefined, executeCommand: async () => undefined,
         showInformation() {}, showError: message => { throw new Error(message); },
@@ -128,6 +134,25 @@ test('a file write the panel has already read is not told as a change; a later w
         await settle();
         assert.deepEqual(notices, ['/take/rec.wav'], `a write during an analysis again must be told. ${FIX}`);
     } finally { controller.dispose(); }
+
+    // The trend counts the folder as it is now: a recording put into it since it was opened joins the panel's list,
+    // where it can be ticked; one that left the folder stays listed.
+    const counted: string[][] = [];
+    const kept = mkdtempSync(path.join(tmpdir(), 'awa-relist-'));
+    const trend = new PanelController({ ...context, storageUri: uri(kept) } as never, { summary: async (_command: string, payload: { files: string[] }) => { counted.push(payload.files); return {}; } } as unknown as PanelBackend, {
+        warmup() {},
+        analyzeFiles: async () => [],
+    }, {} as ExportFlows, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
+    try {
+        await trend.analyzeTarget(uri('/take') as vscode.Uri);
+        const plan = async (): Promise<void> => { receive!({ type: 'summary', requestId: `plan-${counted.length}`, op: 'plan' }); for (let wait = 0; wait < 200 && counted.length === 0; wait++) await settle(); await settle(); };
+        await plan();
+        assert.deepEqual([counted, lists], [[['rec.wav']], []], 'nothing was put in: the panel is told no list');
+        inFolder = ['new.wav'];
+        counted.length = 0;
+        await plan();
+        assert.deepEqual([counted, lists], [[['rec.wav', 'new.wav']], [['/take/rec.wav', '/take/new.wav']]], 'Rule: an update reads the recordings added since the folder was opened (docs/own-data.md 5). Fix: panelController.ts relistFolder');
+    } finally { trend.dispose(); rmSync(kept, { recursive: true, force: true }); inFolder = ['rec.wav']; }
 
     // A file opened alone (no folder): the take saved beside it is added with the shown files and read then.
     notices.length = 0;

@@ -65,7 +65,9 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     const stopFigures = await bridgeComparison(page, backend!, {});
     const storage = path.join(folder, '.storage');
     mkdirSync(storage);
-    const summary = bridgeSummary(page, backend!, { folder, files: files.map(file => file.filePath), storage, words: { noFolder: STR.summaryNoFolder, noStorage: STR.summaryNoStorage } });
+    /** The recordings listed, and those put into the folder since. */
+    const listed = files.map(file => file.filePath), arrived: string[] = [];
+    const summary = bridgeSummary(page, backend!, { folder, files: listed, storage, words: { noFolder: STR.summaryNoFolder, noStorage: STR.summaryNoStorage }, relist: () => { listed.push(...arrived.splice(0)); } });
     const chip = viewSwitch(page, 'trend');
     const state = page.locator('[data-trend-state]');
     const update = page.locator('[data-action="trend-update"]');
@@ -90,7 +92,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     // Update: the recordings are read (progress said), then the summary is current and the lines are drawn.
     await update.click();
     await expect(state).toHaveText(STR.trendCurrent.replace('{n}', '6'), { timeout: 120_000 });
-    await expect(update).toBeDisabled();
+    await expect(update).toBeEnabled();
     await expect(page.locator('[data-action="trend-stop"]'), 'Stop is offered only while an update runs').toBeHidden();
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.length; }, { timeout: 30_000, message: 'the trend drew its lanes: two of levels (A, Z) and a band image a channel' }).toBe(4);
     const figure = await seen(page);
@@ -197,6 +199,23 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     if (process.env.AWA_TREND_PICK_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_PICK_SHOT });
     await first.click();
     await expect(page.locator('[data-trend-diff]')).toBeHidden();
+    // Where a band has no value, or a day no recording, the difference is a grey, not the white of 0.
+    const grounds = (await seen(page)).lanes.slice(2).map(lane => { const { ground } = (lane as unknown as { image: { ground: [number, number] } }).image; return ground[1] - ground[0]; });
+    for (const wideGround of grounds) expect(wideGround, 'Rule: docs/display-rules.md R5. Fix: src/webview/figure/figure.ts groundOf').toBeGreaterThan(300);
+    // The row's name has the focus after its press: Space plays the recording it picked, and does not let go of it.
+    const asked = (): Promise<Array<string | undefined>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; file?: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'tile').map(message => message.file));
+    const second = rows.nth(1).locator('button');
+    await second.click();
+    await expect(second).toBeFocused();
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+    const heard = path.join(folder, (await second.textContent()) ?? '');
+    expect(await asked()).not.toContain(heard);
+    await page.keyboard.press('Space');
+    await expect.poll(asked, { message: 'Rule: Space plays the recording picked in every arrangement. Fix: src/webview/runtime/entryRuntime.ts pickedInTrend' }).toContain(heard);
+    await expect(second, 'Space is not a press of the row').toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await second.press('Enter');
+    await expect(second, 'Enter lets go of the row').toHaveAttribute('aria-pressed', 'false');
     if (process.env.AWA_TREND_SPREAD_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SPREAD_SHOT });
     await page.locator('[data-action="trend-bands-level"]').click();
     await expect(usual).toBeHidden();
@@ -248,6 +267,12 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(notes, 'Fix: src/webview/runtime/entryRuntime.ts narrowed() → trendPanel.ts → summaryHost.ts `only`').toContainText(STR.trendNoteNarrowed.replace('{n}', '6'));
     await expect.poll(async () => (await seen(page)).lanes[0]?.range?.x[0], { message: 'the excluded recording is not drawn: the axis starts half a day before the next one' }).toBe(Date.UTC(2026, 2, 2, 0) / 1000);
     await expect(state, 'an update is still of the whole folder').toHaveText(STR.trendCurrent.replace('{n}', '6'));
+    // A recording put into the folder while the trend is open: Update summary reads it.
+    const added = path.join(folder, 'm_20260307_120000.wav');
+    writeFileSync(added, wav(0.2));
+    arrived.push(added);
+    await update.click();
+    await expect(state, 'Rule: an update reads the recordings added since the folder was opened (docs/own-data.md 5). Fix: src/extension/summaryHost.ts relist').toHaveText(STR.trendCurrent.replace('{n}', '7'), { timeout: 60_000 });
     await showView(page, 'table');
     await summary.stop();
     expect(await stopFigures(), 'the backend refused no request').toEqual([]);

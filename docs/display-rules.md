@@ -288,13 +288,14 @@
 
 推移の図では、線は録音ではなくチャンネルです。チャンネルごとに自分の色（上と同じ 4 色）を持ち、どの段でも同じ色で、図の上の凡例に同じ印で出します。5 つ目からのチャンネルは同じ 4 色を破線で、9 つ目からは点線で描き、凡例の印も同じ線の種類にします。1 つの段で見分けられるのは 12 チャンネルまでで、13 個目からは最初の印に戻ります（`src/shared/gui/trendChannelStyle.ts`）。テーマを明暗で切り替えると、開いたままの凡例と線もそのテーマの色になります。
 
-**レベルの絵の色。** レベルを色で描く絵（Tracks の行のスペクトログラム、タイル、推移の 1/3 オクターブ帯の絵、比較台の熱図、録音中の帯、書き出した PNG）は、どの画面でも同じ色見本で描きます。色見本はテーマごとに 1 つです（`src/webview/shell/levelColours.ts`）。明るいテーマでは、小さいレベルが淡い黄、大きいレベルが濃い紫です（淡い黄 → 黄 → 朱 → 濃い紫）。暗いテーマでは、小さいレベルが濃い紫、大きいレベルが淡い黄です（濃い紫 → 紫 → 朱 → 淡い黄）。どちらのテーマでも、静かな側がページの地の色に近い側です。途中の色は色の範囲の 30 % と 68 % の位置にあります。色の帯とタイルの色の見本も同じ色で、両端の値は今までどおり帯が書きます（R4）。値がない所（無音）は、そのテーマの小さい側の色です。色は値ではないので、色見本を替えても値、範囲、読み値は変わりません。自動の色の範囲は、ふつうの背景が静かな側、大きい音がもう一方の側の色になるように決めます（R9「スペクトログラムの色」）。VS Code でテーマを明暗で切り替えると、開いたままの絵と色の帯を、絵を取り直さずにそのテーマの色で描き直します。ブラウザ版は暗いテーマです。符号つきの絵（ケプストログラム、ふだんとの差の赤と青）は、どちらのテーマでも今までどおり 0 が白です。書き出した PNG は、画面と同じテーマの色です。
+**レベルの絵の色。** レベルを色で描く絵（Tracks の行のスペクトログラム、タイル、推移の 1/3 オクターブ帯の絵、比較台の熱図、録音中の帯、書き出した PNG）は、どの画面でも同じ色見本で描きます。色見本はテーマごとに 1 つです（`src/webview/shell/levelColours.ts`）。明るいテーマでは、小さいレベルが淡い黄、大きいレベルが濃い紫です（淡い黄 → 黄 → 朱 → 濃い紫）。暗いテーマでは、小さいレベルが濃い紫、大きいレベルが淡い黄です（濃い紫 → 紫 → 朱 → 淡い黄）。どちらのテーマでも、静かな側がページの地の色に近い側です。途中の色は色の範囲の 30 % と 68 % の位置にあります。色の帯とタイルの色の見本も同じ色で、両端の値は今までどおり帯が書きます（R4）。値がない所（無音）は、そのテーマの小さい側の色です。色は値ではないので、色見本を替えても値、範囲、読み値は変わりません。自動の色の範囲は、ふつうの背景が静かな側、大きい音がもう一方の側の色になるように決めます（R9「スペクトログラムの色」）。VS Code でテーマを明暗で切り替えると、開いたままの絵と色の帯を、絵を取り直さずにそのテーマの色で描き直します。ブラウザ版は暗いテーマです。符号つきの絵（ケプストログラム、ふだんとの差の赤と青）は、どちらのテーマでも今までどおり 0 が白です。「ふだんとの差」で録音のない所と、録音にその帯の値がない所は灰色です（`noValueColour`）。塗らないと、明るいテーマでは地の白が差 0 の白と同じに見えるからです。書き出した PNG は、画面と同じテーマの色です。
 
 レベルの絵には色見本のどの明るさの所もあるので、絵の上に描く線（再生カーソル、読んでいる点の十字、聞く帯の破線、囲んでいる枠、目安の線）は、そのテーマのインク（明るいテーマでは濃い色、暗いテーマでは白）に反対の明るさの縁取りを付けて描きます。絵の上のラベルは、自分の地の上に書きます。ループの外側は、暗いテーマでは暗くし、明るいテーマでは白へ薄くします（明るいテーマで暗くすると、大きいレベルに見えるためです）。
 
 - テスト: `src/test/figureImageLane.test.ts` › a level is coloured in the theme's level palette: dark theme from dark purple (small) to pale yellow (large), light theme from pale yellow (small) to dark purple (large), held at the ends (R5)
 - テスト: `src/test/figureImageLane.test.ts` › the level palette's middle stops are at 30 % and 68 % of the colour range, in either theme (R5)
 - テスト: `src/test/figureImageLane.test.ts` › the place of no cell is the quiet end of the theme's palette; signed values keep white at zero in either theme (R5)
+- テスト: `src/test/figureImageLane.test.ts` › where an image over recordings has no value is a grey that no signed value has, in either theme: never the white of 0
 - テスト: `src/test/figureImageLane.test.ts` › a Figure shown is painted again when the theme is switched, asking for no picture, and no more once disposed (R5)
 - テスト: `src/test/canvasOverlays.test.ts` › the cursor over a spectrogram is the theme's ink on a halo, and the loop's outside is darkened on the dark palette and faded on the light one (R5)
 - テスト: `src/test/renderScript.integration.test.ts` › the tiles' colour key is the theme's level palette: the dark one by default, the light one under every light theme's body class (R5)

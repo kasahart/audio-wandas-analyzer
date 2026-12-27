@@ -14,7 +14,7 @@ const STORAGE = path.resolve('/storage/summary');
 const STATUS = { buildId: 'b1', total: 2, done: 0, failed: 0, running: true, stopped: false, failure: '' };
 
 /** The extension's side of the summary table over a stand-in backend: what it asks Python, in whose name. */
-function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[] } = {}) {
+function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[]; relist?: (files: string[]) => void } = {}) {
     const asked: Array<{ command: SummaryCommand; payload: Record<string, unknown> }> = [];
     const deps: SummaryHostDeps = {
         backend: {
@@ -31,6 +31,7 @@ function host(options: { folder?: string | null; storage?: string | null; files?
         },
         folder: () => (options.folder === null ? undefined : options.folder ?? FOLDER),
         files: () => options.files ?? [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'line2', 'b.wav')],
+        relist: async () => { options.relist?.(options.files!); },
         storage: async () => (options.storage === null ? undefined : options.storage ?? STORAGE),
         calibration: filePath => ((options.calibrated ?? []).includes(filePath) ? { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } as never : undefined),
         words: () => ({ noFolder: 'no folder', noStorage: 'no storage' }),
@@ -47,6 +48,14 @@ test('a plan and an update name the folder, its recordings below it and the fold
     assert.deepEqual(h.asked, [{ command: 'summary-plan', payload: expected }, { command: 'summary-start', payload: expected }], FIX);
     assert.notEqual(summaryIndexName(FOLDER), summaryIndexName(path.join(FOLDER, 'line2')), 'two folders never share a table');
     assert.match(summaryIndexName(FOLDER), /^[0-9a-f]{24}\.sqlite$/u);
+});
+
+test('a plan and an update are of the folder as it is now: recordings put into it since are counted and read', async () => {
+    for (const op of ['plan', 'start'] as const) {
+        const h = host({ files: [path.join(FOLDER, 'a.wav')], relist: files => { files.push(path.join(FOLDER, 'new.wav')); } });
+        await h.summary.handle(ask(op));
+        assert.deepEqual(h.asked[0].payload['files'], ['a.wav', 'new.wav'], `${FIX}: ${op} lists the folder again first`);
+    }
 });
 
 test('a recording outside the folder is never named to the backend', async () => {

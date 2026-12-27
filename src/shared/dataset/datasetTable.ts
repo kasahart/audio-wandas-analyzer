@@ -92,12 +92,12 @@ export interface DatasetRow {
     attributes?: DataRow;
     /** The recording's subfolders below the opened folder, outermost first. */
     folders: string[];
-    /** What the file's header says of it, and whether it is calibrated (as the host says): read, never computed. */
+    /** What the file's header says of it, and whether the row's channel is calibrated (as the host says): read, never computed. */
     info?: FileInfo;
 }
 
 /**
- * A file's own information: its length and sample rate (its header's) and whether it has a calibration, with the
+ * A row's file information: the length and sample rate (the header's) and whether its channel has a calibration, with the
  * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches).
  */
 export interface FileInfo { durationS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
@@ -120,17 +120,16 @@ export const rowTitle = (row: Pick<DatasetRow, 'name' | 'title'>): string => row
 export const rowKey = (filePath: string, ch: number, channels: number | undefined): string => ((channels ?? 1) > 1 ? `${filePath}#ch${ch}` : filePath);
 export const fileOfKey = (key: string): string => key.replace(/#ch\d+$/, '');
 
-/** Rows by channel: the channels a file's header said (`headers`), else one row with ch unknown. */
-export function datasetRows(filePaths: readonly string[], rootPath: string, attributes: ReadonlyMap<string, DataRow>, headers: ReadonlyMap<string, number> = new Map(), infoOf?: (filePath: string) => FileInfo | undefined): DatasetRow[] {
+/** Rows by channel: the channels a file's header said (`headers`), else one row with ch unknown. `infoOf`: a row's file information, of its channel (from 0) where that is known. */
+export function datasetRows(filePaths: readonly string[], rootPath: string, attributes: ReadonlyMap<string, DataRow>, headers: ReadonlyMap<string, number> = new Map(), infoOf?: (filePath: string, channel?: number) => FileInfo | undefined): DatasetRow[] {
     const titles = recordingTitles(filePaths);
     return filePaths.flatMap(filePath => {
         const channels = headers.get(filePath);
         const relative = recordingKey(filePath, rootPath);
         const folders = relative.split('/').slice(0, -1);
         const name = relative.slice(relative.lastIndexOf('/') + 1);
-        const info = infoOf?.(filePath);
         const title = titles.get(filePath);
-        return Array.from({ length: channels ?? 1 }, (_, index) => ({
+        return Array.from({ length: channels ?? 1 }, (_, index) => ({ index, info: infoOf?.(filePath, channels === undefined ? undefined : index) })).map(({ index, info }) => ({
             key: rowKey(filePath, index + 1, channels), filePath, name, ...(title ? { title } : {}), ch: index + 1, channels, attributes: attributes.get(filePath), folders, ...(info ? { info } : {}),
         }));
     });
