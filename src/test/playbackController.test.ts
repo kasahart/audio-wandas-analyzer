@@ -450,7 +450,7 @@ test('a press on a recording\'s picture plays it from the cursor whatever plays:
 });
 
 test('a click in the last 50 ms of a recording plays what is left from there, also through a band; ▶ there begins again from its start', async () => {
-    const rule = 'Rule: a touch on a row plays that recording from there (docs/display-rules.md R1). Fix: playFrom and bandClipFor in src/webview/runtime/playbackController.ts.';
+    const rule = 'Rule: a touch on a row plays that recording from there (docs/display-rules.md R1). Fix: playFrom and bandClipFor in src/webview/runtime/playback/playbackController.ts.';
     const { playback, audios, cursor } = setup();
     cursor.norm = 0.998;
     playback.playFrom(A);
