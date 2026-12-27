@@ -506,7 +506,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'listen-band',
-        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and by each track\'s ▶), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or a track\'s band chip plays the whole sound again; in Compare a press on the largest Δ headline picks the band that Δ stands in and plays the compared recording through it (again stops)',
+        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and in the bar at the bottom), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or the × of Band in that bar plays the whole sound again; in Compare a press on the largest Δ headline picks the band that Δ stands in and plays the compared recording through it (again stops)',
         entryPoints: ['canvas-gesture', 'results-toolbar', 'track-control'],
         triggers: ['Drag', 'Alt+Drag', 'listen-band-clear', 'stage-delta-listen'],
         regressionLayers: ['node:test', 'ui-smoke'],
