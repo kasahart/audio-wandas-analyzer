@@ -284,18 +284,19 @@ export async function run(): Promise<void> {
                     // Track and spectrum heights are set by dragging their edges; there is no spec-copy button.
                     'export-png',
                     'export-csv',
-                    'export-wav',
-                    'export-report',
-                    // Shown while a reference channel is chosen, and in 重ねる.
+                    // Shown while a reference channel is chosen.
                     'export-pair-png',
                     'export-pair-csv',
+                    'export-wav',
+                    'export-report',
+                    'save-recipe',
+                    // Shown in 重ねる.
                     'stage-png',
                     'stage-report',
-                    'save-recipe',
-                    // The entry table's exports share the toolbar's 書き出し menu.
-                    'entry-batch',
+                    // The entry table's: a page of files opened directly has no top row, so every export is in this menu.
                     'entry-export-csv',
                     'entry-export-notes',
+                    'entry-batch',
                 ]);
                 assert.deepEqual(
                     snapshot.renderedUi.displayOrder,

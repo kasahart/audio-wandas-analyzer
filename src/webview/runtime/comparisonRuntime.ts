@@ -237,7 +237,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const bar = document.getElementById('toolbar');
         if (!bar || !toolbar.home?.parent) return;
         const line = contentType === 'stage' ? stageMode?.root.querySelector('.track-stage-controls') ?? null : null;
-        if (line) { if (bar.parentElement !== line) line.append(bar); }
+        if (line) { if (bar.parentElement !== line) line.insertBefore(bar, line.querySelector('[data-stage-figure-head]')); }
         else if (bar.parentElement !== toolbar.home.parent) toolbar.home.parent.insertBefore(bar, toolbar.home.next);
         toolbar.row?.layout();
     }
@@ -2690,6 +2690,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     function buildToolbar() {
         return toolbarHtml({
+            exports: !isSelectionMode,
             linkScales: scalesLinked,
             frequencyScale: figures.frequencyScale(),
         }, STR);
@@ -3440,14 +3441,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         syncSelectionSummary();
-        // The Samples ▾ menu closes like the other menus: a press outside it or Esc.
-        const closeSampleSets = (event: Event): void => {
-            const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
-            if (!menu?.open) return;
-            if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) menu.open = false;
-        };
-        document.addEventListener('pointerdown', closeSampleSets, true);
-        document.addEventListener('keydown', closeSampleSets);
+        // Add ▾ and Export ▾ close like the other menus: a press outside, Esc, or one of their items used.
+        attachExclusiveMenus(document.getElementById('selection-toolbar'));
+        attachToolbarActions(document.getElementById('export-menu'), { onAction: handleToolbarAction });
         selectionLayout.addEventListener('click', function (event) {
             const target = eventTarget(event)?.closest?.('[data-action]');
             const action = target?.getAttribute('data-action');
@@ -3498,9 +3494,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         if (action === 'open-samples') {
             const set = SAMPLE_SET_IDS.find(id => id === sampleSet) ?? 'start';
-            const menu = document.getElementById('sample-sets-menu') as HTMLDetailsElement | null;
-            if (menu) menu.open = false;
             if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set });
+            return true;
+        }
+        if (action === 'entry-pick-csv') {
+            entryScreen.pickCsv();
             return true;
         }
         if (action === 'record-audio') {

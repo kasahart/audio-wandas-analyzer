@@ -273,9 +273,9 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     await expect(root).toHaveAttribute('data-compared', '2');
     await page.keyboard.press('1');
     // Esc with the toolbar's 書き出し open closes it and stays in the comparison.
-    await page.locator('#tb-more-menu > summary').click();
+    await page.locator('#export-menu > summary').click();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#tb-more-menu')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#export-menu')).not.toHaveAttribute('open', '');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     // Esc: back to the entry table, maximized, slots kept.
     await page.keyboard.press('Escape');
@@ -312,8 +312,9 @@ test('the comparison shows a step\'s bands as bars, and hides the lanes\' own co
     for (const action of ['zoom-in', 'zoom-reset', 'zoom-to-selection', 'toggle-spectrum-panel', 'entry-open']) {
         await expect(page.locator(`[data-action="${action}"]`).first()).toBeHidden();
     }
-    // The row's one menu stays: it holds the comparison's exports.
-    await expect(page.locator('#toolbar #tb-more-menu > summary')).toBeVisible();
+    // The row's "…" has nothing for Compare and is gone; its exports are in the page's one Export menu.
+    await expect(page.locator('#toolbar #tb-more-menu > summary')).toBeHidden();
+    await expect(page.locator('#export-menu > summary')).toBeVisible();
     await page.locator('.track-stage-bar [data-step-hold="node-2"]').click();
     await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
     await answer(page, { frame: 'NOctFrame', kind: 'bar', x: 'band', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] });
@@ -349,7 +350,7 @@ test('報告に hands the host one folder at once: the compared files in words, 
     await expect.poll(dataId).not.toBeNull();
     const shown = await dataId();
     // Every export is in the toolbar's 書き出し menu.
-    await page.locator('#tb-more-menu > summary').click();
+    await page.locator('#export-menu > summary').click();
     // The dialog that asks where is still open: nothing is said to be saved yet.
     await page.evaluate(() => { (window as unknown as { __uiSmokeSaveDialog?: string }).__uiSmokeSaveDialog = 'open'; });
     await page.locator('[data-action="stage-report"]').click();
@@ -845,7 +846,7 @@ test('at 1280×720 the overlaid plot fits: the cursor spectrum folds while compa
     await expect(section).not.toHaveClass(/is-collapsed/);
 });
 
-test('from the keyboard a step\'s … opens its settings and Esc gives the focus back to it, and an export gives it back to the "…" of the row', async ({ page }) => {
+test('from the keyboard a step\'s … opens its settings and Esc gives the focus back to it, and an export gives it back to its menu', async ({ page }) => {
     await openComparison(page);
     const settings = page.locator('.track-stage-bar .step-chip.is-current [data-action="step-settings"]');
     await page.locator('.track-stage-controls').focus();
@@ -856,27 +857,28 @@ test('from the keyboard a step\'s … opens its settings and Esc gives the focus
     await expect(page.locator('[data-step-form]')).toHaveCount(0);
     await expect(settings, 'Rule: the place of the keyboard is always seen. Fix: stepBar.ts close').toBeFocused();
     expect(await settings.evaluate(element => element.matches(':focus-visible'))).toBe(true);
-    const more = page.locator('#tb-more-menu > summary');
-    await expect.poll(async () => { await page.keyboard.press('Tab'); return more.evaluate(element => element === document.activeElement); }).toBe(true);
+    const more = page.locator('#export-menu > summary');
+    // (The Export menu is in the top row, before the comparison.)
+    await expect.poll(async () => { await page.keyboard.press('Shift+Tab'); return more.evaluate(element => element === document.activeElement); }, { intervals: [20] }).toBe(true);
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    await expect(page.locator('#tb-more-menu [data-action="stage-png"]')).toBeFocused();
+    await expect(page.locator('#export-menu [data-action="stage-png"]')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('#tb-more-menu')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#export-menu')).not.toHaveAttribute('open', '');
     await expect(more, 'Rule: a menu closed from the keyboard gives the focus back to its button. Fix: toolbarEvents.ts closeAll').toBeFocused();
 });
 
 for (const [width, height] of [[500, 700], [900, 700], [500, 420]]) {
-    test(`Compare\'s "…" menu is whole over the bar at the bottom, or scrolls in itself, at ${width}×${height}`, async ({ page }) => {
+    test(`the Export menu in Compare is whole over the bar at the bottom, or scrolls in itself, at ${width}×${height}`, async ({ page }) => {
         await openComparison(page);
         await page.setViewportSize({ width, height });
-        const more = page.locator('#tb-more-menu > summary');
+        const more = page.locator('#export-menu > summary');
         await more.scrollIntoViewIfNeeded();
         await more.click();
-        const menu = page.locator('#tb-more-menu .tb-menu-popover');
+        const menu = page.locator('#export-menu .tb-menu-popover');
         await expect(menu).toBeVisible();
         const rule = 'Rule: every item of an open menu can be seen and pressed. Fix: toolbarEvents.ts keepInWindow';
-        const items = page.locator('#tb-more-menu .tb-menu-popover [data-action]:visible');
+        const items = page.locator('#export-menu .tb-menu-popover [data-action]:visible');
         expect(await items.count()).toBeGreaterThan(1);
         await expect.poll(() => menu.evaluate(element => {
             const box = element.getBoundingClientRect(), bar = document.querySelector('.bottom-controls')!.getBoundingClientRect();
@@ -1124,7 +1126,7 @@ test('with a one-channel recording, coherence is measured against the base slot:
     await bar.locator('[data-action="step-reference"][data-mode="slot"]').click();
     await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', `coherence · ${STR.stagePairBase}`]);
     // The report's Recipe replays it in wandas: a base input through the same steps, one channel of each, the pair.
-    await page.locator('#tb-more-menu > summary').click();
+    await page.locator('#export-menu > summary').click();
     await page.locator('[data-action="stage-report"]').click();
     await expect.poll(async () => (await posted(page)).some(message => message.type === 'save-report-folder')).toBe(true);
     const folder = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
@@ -1141,7 +1143,7 @@ test('the report names the base the figure is measured against: the slot-0 recor
     const baseOf = async (count: number): Promise<string> => {
         // (A report while the group's figure is on its way writes nothing and says so: the figure is waited for.)
         await expect.poll(async () => page.locator(FIGURE).evaluate(canvas => { const seen = (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; dataId: string | null } }).__figureInspect(); return !seen.waiting && !!seen.dataId; }), { timeout: 60000 }).toBe(true);
-        await page.locator('#tb-more-menu > summary').click();
+        await page.locator('#export-menu > summary').click();
         await page.locator('[data-action="stage-report"]').click();
         await expect.poll(async () => (await reports()).length, { timeout: 30000 }).toBe(count);
         const files = (await reports()).at(-1)!.files!;
@@ -1171,7 +1173,7 @@ test('slots of two conditions, grouped: every row of the report names the one ba
     await page.keyboard.press('2');
     await page.keyboard.press('Enter');
     await showTracks(page, [drawn[0], drawn[other]]);
-    await page.locator('#tb-more-menu > summary').click();
+    await page.locator('#export-menu > summary').click();
     await page.locator('[data-action="stage-report"]').click();
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'save-report-folder').length, { timeout: 30000 }).toBe(1);
     const files = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files!;

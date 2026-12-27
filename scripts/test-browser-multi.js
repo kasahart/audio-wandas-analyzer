@@ -101,7 +101,7 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         // A plain drag on a track sets the loop (Alt+drag is the box zoom there).
         await page.mouse.move(box.x+box.width*.21,box.y+box.height*.5);await page.mouse.down();
         await page.mouse.move(box.x+box.width*.63,box.y+box.height*.5,{steps:5});await page.mouse.up();
-        await page.locator('#tb-more-menu > summary').click();
+        await page.locator('#export-menu > summary').click();
         const [download] = await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-wav"]').click()]);
         assert.equal(download.suggestedFilename(),'selected-regions.zip');
         const selection = await page.evaluate(()=>window.__multiOut.filter(m=>m.type==='export-wav-loop').at(-1));
@@ -211,10 +211,10 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
             const japanese = await context.newPage(); await japanese.goto(origin+'/analyzer/');
             assert.equal(await japanese.locator('html').getAttribute('lang'),'ja');
             assert.equal(await japanese.locator('input[data-action="browser-open-wav"]').count(),1);
-            assert.equal(await japanese.evaluate(()=>window.__APP_STRINGS__.btnExportReport),'レポート');
+            assert.equal(await japanese.evaluate(()=>window.__APP_STRINGS__.btnExportReport),'レポート（Markdown か Notebook）');
             await japanese.locator('input[data-action="browser-open-wav"]').setInputFiles({name:'測定.wav',mimeType:'audio/wav',buffer:bytes});
             await japanese.locator('span[role="status"]').filter({hasText:'波形の準備完了'}).waitFor({timeout:120000});
-            await japanese.locator('#tb-more-menu > summary').click();
+            await japanese.locator('#export-menu > summary').click();
             await japanese.locator('[data-action="export-report"]').click();
             assert.match(await japanese.locator('[data-web-choice]').getAttribute('aria-label'),/レポート形式を選択/);
             const [report] = await Promise.all([japanese.waitForEvent('download'),japanese.locator('[data-web-choice] button').first().click()]);

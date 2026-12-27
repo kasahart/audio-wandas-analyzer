@@ -103,8 +103,8 @@ test('the table shows each file\'s own information from its header (length, samp
     const lengths = await rows(page).evaluateAll(items => items.map(row => Number(row.querySelector('.entry-col-info')?.textContent)));
     expect(lengths).toEqual([...lengths].sort((a, b) => b - a));
     // The table's CSV: the file, its channel and information, then the slot, the memo and the exclusion.
-    await page.locator('#entry-more > summary').click();
-    await page.locator('#entry-more [data-action="entry-export-csv"]').click();
+    await page.locator('#export-menu > summary').click();
+    await page.locator('#export-menu [data-action="entry-export-csv"]').click();
     const text = await page.evaluate(async () => {
         const downloads = (window as unknown as { __uiSmokeDownloads: Array<{ download: string; href: string }> }).__uiSmokeDownloads;
         const last = downloads.at(-1)!;
@@ -149,7 +149,7 @@ test('a picked CSV attaches its attributes by asd-insight\'s rules and lists wha
     await expect(page.locator('#hint-footer')).toContainText('UTF-8');
     await expect(page.locator('[data-entry-source]')).toHaveText(STR.dsPickCsv);
     await pickCsv(page, 'motor.csv', entry100Metadata());
-    await expect(page.locator('[data-entry-source]')).toHaveText('motor.csv · 98/100');
+    await expect(page.locator('[data-entry-source]')).toHaveText(STR.dsCsvSource.replace('{name}', 'motor.csv').replace('{matched}', '98').replace('{total}', '100'));
     // Grouped by its first column that is not a number; its numbers become values to show.
     await expect(page.locator('[data-action="entry-group"]')).toHaveValue('csv:line');
     await expect(page.locator('[data-action="entry-value"] option')).toContainText(['rpm', 'temp_c', 'load_pct']);

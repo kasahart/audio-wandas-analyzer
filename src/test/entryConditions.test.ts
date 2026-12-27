@@ -74,10 +74,12 @@ test('nothing the bar held is gone: every control is in the row or in its "…" 
     const actions = [...bar.querySelectorAll('[data-action]')].map(element => element.getAttribute('data-action') ?? '');
     const once = ['entry-value', 'entry-sort', 'entry-group', 'entry-base', 'entry-tiles-groups', 'entry-dist-beside', 'entry-pictures', 'entry-view-unmatched', 'entry-view-excluded', 'entry-filters-brief',
         'trend-update', 'trend-stop', 'trend-bands-level', 'trend-bands-spread', 'entry-open',
-        'entry-pick-csv', 'entry-calibrate-all', 'entry-batch', 'entry-export-csv', 'entry-export-notes'];
+        'entry-calibrate-all'];
     for (const action of once) assert.equal(actions.filter(found => found === action).length, 1, `${RULE} ${action} is there once. ${FIX}`);
     assert.equal(actions.filter(found => found === 'entry-tiles-size').length, 3);
     assert.equal(actions.filter(found => found === 'entry-tiles-range').length, 2);
+    // The number CSV is opened, and the table written out, from the top row's two menus (selectionLayoutHtml.ts).
+    for (const action of ['entry-pick-csv', 'entry-batch', 'entry-export-csv', 'entry-export-notes']) assert.equal(screen.querySelector(`[data-action="${action}"]`), null, `Rule: what brings recordings or numbers in is in Add, every export in Export, and nowhere else. ${action} is in the table's bar too. ${FIX}`);
     // The older switches of arrangement are gone: the switch at the top goes between the arrangements.
     for (const action of ['entry-view-table', 'entry-view-tiles', 'entry-trend', 'entry-maximize']) assert.equal(screen.querySelector(`[data-action="${action}"]`), null, `${action} is gone: its arrangement is a stop of the switch`);
     assert.ok(screen.querySelector('[data-entry-chips][data-cond="filters"]'), 'the filters\' chips are a condition of the row');

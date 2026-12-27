@@ -173,7 +173,7 @@ test('beside the tracks the narrow row keeps three lines at most: the rest waits
     }
     // A press outside closes it; no switch of arrangement is in it or in the row (the switch at the top goes between them).
     if (!(await menu.isVisible())) await summary.click();
-    await expect(menu.locator('[data-action="entry-pick-csv"]')).toBeVisible();
+    await expect(menu.locator('[data-action="entry-calibrate-all"]')).toBeVisible();
     await page.mouse.click(800, 420);
     await expect(menu).toBeHidden();
     for (const gone of ['entry-view-table', 'entry-view-tiles', 'entry-trend', 'entry-maximize']) await expect(page.locator(`#entry-screen [data-action="${gone}"]`), `Rule: the switch is the only way by pointer between the arrangements: ${gone} is gone. Fix: entryTableHtml.ts`).toHaveCount(0);

@@ -27,10 +27,14 @@ export const MORE_MENU = '#entry-more';
 /** The Tracks' and Compare's "…" menu (toolbarHtml.ts). */
 export const TOOLBAR_MENU = '#tb-more-menu';
 
-/** Presses a control that may be inside a "…" menu: the menu is opened first where it hides the control, as a user opens it. */
+/** The top row's menu of the ways to bring recordings in, and the one of every export (selectionLayoutHtml.ts). */
+export const ADD_MENU = '#add-menu';
+export const EXPORT_MENU = '#export-menu';
+
+/** Presses a control that may be inside a menu: the menu is opened first where it hides the control, as a user opens it. */
 export async function pressInMenu(control: Locator): Promise<void> {
     const page = control.page();
-    const hidden = await control.evaluate((element, menus) => { const details = element.closest<HTMLDetailsElement>(menus); return details && !details.open ? `#${details.id}` : null; }, `${MORE_MENU}, ${TOOLBAR_MENU}`);
+    const hidden = await control.evaluate((element, menus) => { const details = element.closest<HTMLDetailsElement>(menus); return details && !details.open ? `#${details.id}` : null; }, [MORE_MENU, TOOLBAR_MENU, ADD_MENU, EXPORT_MENU].join(', '));
     if (hidden) await page.locator(`${hidden} > summary`).click();
     await control.click();
 }

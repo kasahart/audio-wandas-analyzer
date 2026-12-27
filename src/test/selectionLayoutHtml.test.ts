@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { escapeHtml } from '../shared/utils/webviewEscaping';
 import { panelToggleHtml } from '../webview/runtime/panelCollapse';
@@ -33,6 +34,20 @@ test('selection layout renders the selection actions', () => {
     for (const action of ['open-file', 'open-folder']) {
         assert.ok(html.includes('data-action="' + action + '"'), action);
     }
+});
+
+test('what brings recordings in is in one menu, every export in another, each control once', () => {
+    const dom = new JSDOM(selectionLayoutHtml({ ...parts, samples: 'all', record: 'saves' }, strings));
+    const inMenu = (id: string): string[] => [...dom.window.document.querySelectorAll(`#selection-toolbar #${id} [data-action]`)].map(element => element.getAttribute('data-action') ?? '');
+    const rule = 'Rule: the top row has one Add menu and one Export menu (docs/display-rules.md R13). Fix: src/webview/runtime/selectionLayoutHtml.ts';
+    assert.deepEqual([...new Set(inMenu('add-menu'))].sort(), ['entry-pick-csv', 'open-file', 'open-folder', 'open-samples'], rule);
+    const exports = inMenu('export-menu');
+    assert.equal(new Set(exports).size, exports.length, rule);
+    for (const action of ['save-recipe', 'export-png', 'export-csv', 'export-wav', 'export-report', 'export-pair-png', 'export-pair-csv', 'stage-png', 'stage-report', 'entry-batch', 'entry-export-csv', 'entry-export-notes']) {
+        assert.equal(dom.window.document.querySelectorAll(`[data-action="${action}"]`).length, 1, `${action} is offered once. ${rule}`);
+        assert.ok(exports.includes(action), `${action} is in the Export menu. ${rule}`);
+    }
+    for (const control of dom.window.document.querySelectorAll('#selection-toolbar :is(button, summary)')) assert.ok(control.getAttribute('data-hint'), `${control.outerHTML} says what it does in the footer`);
 });
 
 test('the Record button\'s hint says where the host puts a take: downloaded in the browser, saved in VS Code (#886)', () => {

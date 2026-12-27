@@ -111,14 +111,8 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <details class="entry-more" id="entry-more" data-entry-more><summary aria-label="${escapeHtml(strings.entryMore)}"${hintAttr(strings.hintEntryMore)}>…</summary><div class="entry-more-pop" data-entry-more-pop>
             <div class="entry-more-over" data-entry-more-over></div>
             <div class="entry-more-group" role="group" aria-label="${escapeHtml(strings.entryMoreData)}"><span class="entry-more-head">${escapeHtml(strings.entryMoreData)}</span>
-                <button type="button" class="step-chip entry-csv-pick" data-action="entry-pick-csv"${hintAttr(strings.hintPickCsv)}><span data-entry-source>${escapeHtml(strings.dsPickCsv)}</span></button>
                 <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" data-entry-csv-input hidden>
                 <button type="button" class="step-chip" data-action="entry-calibrate-all"${hintAttr(strings.hintCalibrateAll)}>${escapeHtml(strings.entryCalibrateAll)}</button>
-            </div>
-            <div class="entry-more-group entry-export" role="group" aria-label="${escapeHtml(strings.toolbarExportLabel)}"><span class="entry-more-head"${hintAttr(strings.hintEntryExport)}>${escapeHtml(strings.toolbarExportLabel)}</span>
-                <button type="button" data-action="entry-batch"${hintAttr(strings.hintBatch)}>${escapeHtml(strings.dsBatch)}</button>
-                <button type="button" data-action="entry-export-csv"${hintAttr(strings.dsExportTable)}>${escapeHtml(strings.dsExportTable)}</button>
-                <button type="button" data-action="entry-export-notes"${hintAttr(strings.hintExportNotes)}>${escapeHtml(strings.dsExportNotes)}</button>
             </div>
             <div class="entry-more-group entry-list-width" role="group" aria-label="${escapeHtml(strings.entryListWidth)}"><span class="entry-more-head">${escapeHtml(strings.entryListWidth)}</span>
                 ${LIST_WIDTHS.map(({ px, word }) => `<button type="button" data-action="entry-list-width" data-width="${px}">${escapeHtml(strings[word])}</button>`).join('')}
@@ -434,8 +428,8 @@ export function slotMenuHtml(key: string, slots: readonly (string | null)[], str
         + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot)))}<kbd>${slot}</kbd></button>`).join('')
         + (at >= 0 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot" data-slot="-1" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotOut)}</button>` : '')
         + (channels > 1 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot-pair" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotPair)}</button>` : '')
-        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
-        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`
+        + `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
+        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeMenu)}</button>`
         + '</div>';
 }
 

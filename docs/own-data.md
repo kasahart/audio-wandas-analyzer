@@ -4,7 +4,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 ## First: how to open, and the browser version or the VS Code version
 
-- **Browser version:** **Open Folder** at the top of the screen (once something is listed, **Open another folder**) opens a folder, **＋ Add files** beside it opens files. Up to 80 MiB per file and up to 8 tracks to compare (details: [Browser limits](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md#browser-limits) in the README). Calibration (4) and the trend view (5) are not available in the browser version.
+- **Browser version:** **＋ Add** at the top of the screen opens a folder (**Open Folder**, then **Open another folder**) or files (**Add files**). Up to 80 MiB per file and up to 8 tracks to compare (details: [Browser limits](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md#browser-limits) in the README). Calibration (4) and the trend view (5) are not available in the browser version.
 - **VS Code version:** right-click a folder or file in VS Code's Explorer and open it with Audio Analyzer, or open it from the Audio Analyzer view. Use this version for long recordings, calibration and the trend view.
 - **Formats:** WAV, FLAC, OGG, Opus, MP3, AIFF, CAF, W64, RF64 and more (not .m4a). When the values themselves are compared, as in calibration or transfer functions, use WAV or FLAC rather than a compressed format such as MP3 that changes the sound.
 - **CSV time signals:** the first row names the columns, the first column is the time (seconds, evenly spaced), and each further column is one channel.
@@ -19,7 +19,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 - Make a CSV whose first row names the columns, saved as UTF-8 (in Excel: "CSV UTF-8"). Name the column that points at the recording `filename` (`audio_file`, `audio_path`, `wav_path`, `file_path`, `audio` and `path` also work). Its value is the file name (`fan-04.wav`). When two sub-folders hold files of the same name, use the path below the opened folder (`line-B/fan-04.wav`).
 - The other columns are yours. Number columns (anomaly score, speed, temperature…) sort the table and fill **Distribution** in the row of buttons at the top; text columns (line, model…) group.
-- Read it with **Pick a CSV** in the **…** of the row above the table. The same **…** then shows how many recordings matched, such as `12/12`, and how many rows did not. The CSV may sit in the same folder as the recordings.
+- Read it with **＋ Add** → **A CSV of values** at the top. The same line of the menu then shows how many recordings matched, such as `12/12`, and how many rows did not. The CSV may sit in the same folder as the recordings.
 - Put the scores an anomaly detector gives into this CSV, and you can listen from the highest score down to check them.
 
 ## 2. Sound while the speed changes (sample set: Development)

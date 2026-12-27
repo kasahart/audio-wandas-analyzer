@@ -105,9 +105,11 @@ test('every word of a control that is on is read at 4.5:1 or more in VS Code\'s 
     // The ● of a take under way (recordingSession.ts sets the class; no microphone here).
     await page.locator('[data-action="record-audio"]').first().evaluate(button => button.classList.add('is-recording'));
     await check('tracks, recording');
-    await page.locator('#tb-more-menu > summary').click();
-    await check('tracks, its … open');
-    await page.locator('#tb-more-menu > summary').click();
+    for (const menu of ['#tb-more-menu', '#add-menu', '#export-menu']) {
+        await page.locator(`${menu} > summary`).click();
+        await check(`tracks, ${menu} open`);
+        await page.locator(`${menu} > summary`).click();
+    }
     await showView(page, 'compare');
     await allOn(page);
     await check('compare');

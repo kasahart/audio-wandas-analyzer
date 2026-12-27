@@ -17,7 +17,7 @@
 3. **Listen and look.** In Tracks each recording shows its waveform over its spectrogram on one timeline, with the spectrum at the cursor below. Click a track to play it from there. Drag on it to place a **frame**: its width is the loop, its height on the spectrogram is the band you hear; click inside it to play it.
 4. **Compare.** Pick a base and up to three recordings to compare (keys `0`–`3`). Their results are drawn over each other, one color per role: blue for the base; yellow, purple and magenta for the others. On a spectrum, the two spectrograms are laid over each other above the lines, with the frequencies whose average levels hardly differ drawn faint.
 5. **Analyze as a chain.** The step bar is a [wandas](https://github.com/kasahart/wandas) method chain, such as *Input → HPF 20 Hz → Average spectrum*. **＋** adds a wandas operation at the end, and a step's **…** adds one right after it; click a step to see its result for every recording.
-6. **Take it with you.** From the **…** at the right end of the row above the figures, export PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
+6. **Take it with you.** From **Export** at the top, take PNG, CSV, WAV or a Markdown / notebook report, or save the chain as a `.recipe.json` that wandas can run on its own.
 
 The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0–3, and **Touch plays**, which turns off the sound of a click. To zoom, use Ctrl+wheel, **+ −**, Alt+drag, or **Box zoom** and one drag; on the line plots (the spectra, the lines of Compare) a plain drag zooms. The mouse is the same on every spectrogram: a frame can also be placed in Compare and on a tile.
 
@@ -71,7 +71,7 @@ Recording from a microphone (**● Record** in the folder view) also needs `soun
 
 Files and folders can also be opened from the **Audio Analyzer** view in the Activity Bar (or by dropping them on it), or with **Audio Analyzer: Analyze File or Folder**.
 
-No recordings at hand? **Get started with WaveGaze**, the page VS Code opens after an install (later on its Welcome page), and **Open the samples** in the same view open synthetic ones: pick a set and a folder to write it into. With a folder open, they are under **Samples** in the row at the top.
+No recordings at hand? **Get started with WaveGaze**, the page VS Code opens after an install (later on its Welcome page), and **Open the samples** in the same view open synthetic ones: pick a set and a folder to write it into. With a folder open, they are in **＋ Add** at the top.
 
 ## Reference
 

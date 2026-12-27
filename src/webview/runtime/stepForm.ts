@@ -39,7 +39,7 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
         const field = (name: 'start' | 'end', label: string, value: number): string => `<label class="step-field">${escapeHtml(label)} <input type="number" data-step-region-param="${name}" value="${value.toFixed(2)}" step="0.01" min="${(state.earliestS ?? 0).toFixed(state.earliestS ? 3 : 0)}"></label>`;
         return `<div class="step-form" role="dialog" aria-label="${escapeHtml(strings.stepRegion)}" data-step-form="${escapeHtml(step.id)}" data-step-form-region><div class="step-form-title">${escapeHtml(strings.stepRegion)}</div>`
             + field('start', strings.stepRegionStart, range.start) + field('end', strings.stepRegionEnd, range.end) + tools
-            + `<div class="step-form-bar"><button type="button" data-action="step-region-clear">${escapeHtml(strings.stepRemove)}</button><button type="button" class="entry-primary" data-action="step-apply">${escapeHtml(strings.stepApply)}</button></div></div>`;
+            + `<div class="step-form-bar"><button type="button" data-action="step-region-clear" class="step-form-remove">${escapeHtml(strings.typedRegionClear)}</button><button type="button" class="entry-primary" data-action="step-apply">${escapeHtml(strings.stepApply)}</button></div></div>`;
     }
     // The channels at this step (a selection before it may leave fewer than the files have).
     const channels = step.channels ?? state.channels;
@@ -89,7 +89,7 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
         : '';
     const fields = reference + (step.editable.length ? shown.map(field).join('') + more : reference ? '' : `<div class="step-form-note">${escapeHtml(strings.stepNoSettings)}</div>`);
     const apply = step.editable.length ? `<button type="button" class="entry-primary" data-action="step-apply"${step.invalid ? ' disabled' : ''}>${escapeHtml(strings.stepApply)}</button>` : '';
-    const remove = removable(step) ? `<button type="button" data-action="step-remove" data-step="${escapeHtml(step.id)}">${escapeHtml(strings.stepRemove)}</button>` : '';
+    const remove = removable(step) ? `<button type="button" data-action="step-remove" class="step-form-remove" data-step="${escapeHtml(step.id)}">${escapeHtml(strings.stepRemove)}</button>` : '';
     return `<div class="step-form" role="dialog" aria-label="${escapeHtml(step.name)}" data-step-form="${escapeHtml(step.id)}">${title}${why}${fields}${tools}<div class="step-form-bar">${remove}${apply}</div></div>`;
 }
 

@@ -11,7 +11,7 @@
   "walkthrough.title": "Get started with WaveGaze",
   "walkthrough.description": "Hear, see and compare recordings, first with the samples.",
   "walkthrough.samples.title": "Try it with the samples",
-  "walkthrough.samples.description": "No recording at hand? Pick what you want to do and a folder to write the samples into; they open at once.\n[Open the samples](command:audioWandasAnalyzer.openSamples)\nLater they are under **Samples** at the top of the comparison page of a folder, and in the **Audio Analyzer** view of the side bar.",
+  "walkthrough.samples.description": "No recording at hand? Pick what you want to do and a folder to write the samples into; they open at once.\n[Open the samples](command:audioWandasAnalyzer.openSamples)\nLater they are in **＋ Add** at the top of the comparison page of a folder, and in the **Audio Analyzer** view of the side bar.",
   "walkthrough.own.title": "Open your own recordings",
   "walkthrough.own.description": "Pick a file or a folder. In the Explorer, right-click either and choose **Analyze with Audio Analyzer**.\n[Select files / folder](command:audioWandasAnalyzer.analyzeFile)",
   "configuration.title": "WaveGaze Audio Analyzer",
