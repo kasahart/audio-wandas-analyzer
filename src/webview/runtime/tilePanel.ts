@@ -817,8 +817,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
                 framed(region, band) { const next = within(region, part => loopAfterDrag(part.start, part.end)); if (next) place(next, band); },
                 moved(region, band, part) {
                     const across = part.left || part.right, up = part.top || part.bottom, held = frame.region(row.filePath);
-                    // The one region may go on past the end of a shorter recording: a drag there cuts nothing off it.
-                    const seconds = Math.max(lasts(), held?.end ?? 0);
+                    // The one region may go on past the end of a shorter recording, as far as the longest: a drag there cuts nothing off it.
+                    const seconds = Math.max(lasts(), longest() ?? 0, held?.end ?? 0);
                     const next = region && within(region, asked => loopAfterGrip(asked, part, held && seconds > 0 ? (held.end - held.start) / seconds : undefined), seconds);
                     // (An edge across alone moves no band, and one up or down no region.)
                     place(up && !across ? null : next, across && !up ? null : band);
@@ -1325,11 +1325,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** Lengths (s) read from the sounds themselves (soundLength), by file. */
     const soundLengths = new Map<string, number>();
     /** The length a sound says it has, for a recording whose header and picture have not said it. */
-    const soundLength = (source: string): Promise<number> => new Promise((resolve, reject) => {
+    const soundLength = (source: string, name: string): Promise<number> => new Promise((resolve, reject) => {
         const probe = document.createElement('audio');
-        const said = (): void => { if (Number.isFinite(probe.duration) && probe.duration > 0) resolve(probe.duration); else reject(new Error(strings.tileLengthUnknown)); };
+        const said = (): void => {
+            const found = probe.duration;
+            if (Number.isFinite(found) && found > 0) resolve(found); else reject(new Error(strings.tileLengthUnknown.replace('{name}', () => name)));
+            probe.removeAttribute('src');
+        };
         probe.addEventListener('loadedmetadata', said, { once: true });
-        probe.addEventListener('error', () => reject(new Error(strings.tileLengthUnknown)), { once: true });
+        probe.addEventListener('error', said, { once: true });
         probe.preload = 'metadata';
         probe.src = source;
     });
@@ -1441,7 +1445,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (span && seconds === null) {
                 // The stretch is asked for as parts of the recording: with its length not known, that is read first
                 // (never the whole recording in place of the stretch).
-                soundLength(source).then(found => {
+                soundLength(source, row.name).then(found => {
                     soundLengths.set(row.filePath, found);
                     if (turn === soundTurn && playingKey === key) begin(key, source);
                 }, failed);
