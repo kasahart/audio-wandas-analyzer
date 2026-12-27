@@ -88,6 +88,8 @@ export interface AnswerStoreOptions {
     capacity: number;
     /** 'ask': the least recently used ask is let go with every file's answer to it (a step's pictures of a folder). */
     evictBy?: 'answer' | 'ask';
+    /** With `evictBy: 'ask'`: whether an ask is wanted now. It is never let go, however many there are; `capacity` counts the others. */
+    wanted?: (ask: string) => boolean;
     /** An answer asked for and not in after UNANSWERED_RETRY_MS is asked again (its request may have been lost). */
     retryUnanswered?: boolean;
     now?: () => number;
@@ -207,7 +209,7 @@ export function createAnswerStore<T>(options: AnswerStoreOptions): AnswerStore<T
     };
     const evict = (): void => {
         if (options.evictBy === 'ask') {
-            const asks = new Set([...slots.values()].map(item => item.key.ask));
+            const asks = new Set([...slots.values()].map(item => item.key.ask).filter(ask => !options.wanted?.(ask)));
             for (const oldest of asks) {
                 if (asks.size <= options.capacity) break;
                 // An ask with an answer on its way stays: its answers are about to be wanted.

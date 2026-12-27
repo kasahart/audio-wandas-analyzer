@@ -106,6 +106,15 @@ test('the least recently used answers are let go, never one on its way; by ask, 
     assert.equal(byAsk.value(answerKey({ ask: 's2', file: 'x', version: { by: 'request' } })), 3);
 });
 
+test('the asks wanted now are kept however many they are; the limit is of the others, the oldest let go first', () => {
+    const wanted = new Set(['a', 'b', 'c']);
+    const store = createAnswerStore<number>({ capacity: 1, evictBy: 'ask', wanted: ask => wanted.has(ask) });
+    const key = (ask: string) => answerKey({ ask, version: { by: 'request' } });
+    for (const ask of ['a', 'b', 'old', 'c', 'new']) store.ready(key(ask), 1);
+    const kept = ['a', 'b', 'c', 'old', 'new'].filter(ask => store.state(key(ask)) === 'ready');
+    assert.deepEqual(kept, ['a', 'b', 'c', 'new'], 'Rule: an answer the picture on show needs is never let go for another (docs/plot-layers.md, layer 1). Fix: src/webview/runtime/answerStore.ts evict');
+});
+
 test('a kept handle is made once; forgetWhere lets go the values named', () => {
     const store = createAnswerStore<{ data: string }>({ capacity: 8 });
     let made = 0;
