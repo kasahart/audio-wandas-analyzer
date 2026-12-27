@@ -215,7 +215,7 @@ test('static page: a sample set just opened says in one line what it shows; its 
     await openStaticPage(page);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const note = page.locator('#sample-note');
-    const fix = 'Fix: comparisonRuntime.ts showSampleNote, filled from sampleSetText(set).look once sampleOpening.ts showed what it says';
+    const fix = 'Fix: common/sampleNote.ts show, filled from sampleSetText(set).look once sampleOpening.ts showed what it says';
     await expect(note, 'no note before a sample set is opened').toBeHidden();
     await page.locator('#empty-state [data-sample-set="start"]').click();
     await expect(note, `the set's line shows. ${fix}`).toBeVisible();

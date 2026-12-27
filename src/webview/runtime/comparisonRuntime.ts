@@ -15,6 +15,8 @@ import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
 import { watchTheme } from './common/themeWatch';
+import { createPageLayout } from './common/pageLayout';
+import { createSampleNote } from './common/sampleNote';
 import { attachPanelEdges } from './common/panelEdges';
 import { attachClosingKeys, attachTrackKeys } from './tracks/pageKeys';
 import { attachTrackRowEvents } from './tracks/trackRowEvents';
@@ -48,8 +50,8 @@ import { createCursorSpectrumPanel } from './tracks/cursorSpectrumPanel';
 import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
-import { clampHeight, createHeightResize, type HeightKind } from './common/heightResize';
-import { LayoutSettings, SPECTRUM_HEIGHT_MAX, SPECTRUM_HEIGHT_MIN, type LayoutChange } from './common/layoutSettings';
+import { createHeightResize, type HeightKind } from './common/heightResize';
+import { LayoutSettings } from './common/layoutSettings';
 import { installRangePopover, linearAxis, openAxisPart } from '../shell/rangePopover';
 import { rangePopoverStrings } from '../../shared/i18n/strings';
 import { installHelpOverlay } from './common/helpOverlay';
@@ -64,7 +66,6 @@ import { keyRouterFor } from '../shell/keyRouter';
 import { isPythonEnvError } from './common/pythonEnvironmentLabels';
 import { createPlaybackDisplay } from './playback/playbackDisplay';
 import { installLayoutResizeHandling } from './common/layoutResize';
-import { syncPanelToggle, syncSpectrumMaximize } from './common/panelCollapse';
 import { WaveformView } from './tracks/waveformView';
 import { linearWindowEnds, paintTimeRuler, timeRulerTicks } from './tracks/timeRuler';
 import { referenceButtonHtml } from './compare/pairSpectrum';
@@ -166,8 +167,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // passed, so a lane that keeps failing does not loop and a passing failure does not stay.
     const AXIS_W = 64;
     const LANE_PLOT_MIN = 40;
-    // A tall spectrum still leaves the tracks this much room so the cursor stays reachable.
-    const TRACKS_MIN_VISIBLE = 120;
     function isLightTheme(): boolean {
         return document.body.matches(LIGHT_THEME_BODY_SELECTORS.join(', '));
     }
@@ -252,7 +251,18 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // (The page as wide as it is now, before the list is offered by it.)
     layout.setPageWidth(window.innerWidth);
     sources.offer();
-    layout.onChange(followLayoutChange);
+    const sampleNote = createSampleNote(document);
+    const pageLayout = createPageLayout({
+        document, window, strings: STR, layout,
+        redraw: scheduleRender,
+        askAtCursor: when => cursorAnswers.schedule(when),
+        spectrumZoomed: emitSpectrumZoom,
+        redrawCursorLines: () => rowsScreen.marks(),
+        syncPlayback: updatePlaybackButtons,
+        touchPlaysChanged() { syncTouchPlays(); announce(layout.touchPlays ? STR.touchPlaysOn : STR.touchPlaysOff); },
+        listFolded: () => sources.folded(),
+    });
+    layout.onChange(pageLayout.follow);
     const audioFader = createAudioFader();
     const playback = new PlaybackController({
         fader: audioFader,
@@ -868,7 +878,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The pointer is on the pair figure: the power spectrum marks its frequency, with no point read of its own.
         onRead(frequencyHz) { spectrumPanel.screen()?.follow(frequencyHz); },
         onDrawn() { testBridge.publishAfterFrame(); },
-        plotHeight: effectiveSpectrumHeight,
+        plotHeight: pageLayout.spectrumHeight,
         onReferenceChange(reference) {
             if (reference && spectrumBandsPerOctave !== 0) {
                 setSpectrumBands(0);
@@ -902,7 +912,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         hidden: () => contentType === 'stage',
         listenBand: () => listenBand.now(),
         banded: x => listenBand.pick(x),
-        fitHeight: syncSpectrumCanvasCssHeight,
+        fitHeight: pageLayout.fitSpectrum,
         nameOf: (record, channel) => spectrumSeriesLabel(record.result, channel),
         colourOf: record => trackColor(record.protocolIndex),
         settingsRange: spectrumSettingsRange,
@@ -1442,7 +1452,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         go: stop => arrange.travel?.go(stop, () => { arrangeTo(stop); window.requestAnimationFrame(() => window.requestAnimationFrame(() => arrange.switcher?.sync())); }), drag: position => arrange.travel?.drag(position),
         say(text) { announce(text); hintFooter.show(text); },
         // (The help, the analysis settings, an axis's range: `[` and `]` would leave it open over the next arrangement.)
-        covered: hasOpenOverlay,
+        covered: pageLayout.covered,
     });
 
     if (state.entry && allSelectableFilePaths.length) {
@@ -2051,9 +2061,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 setSpectrumCollapsed(false);
             }
         });
-        syncSpectrumHeaderHint();
+        pageLayout.syncSpectrumHeader();
         holdForPage(attachClosingKeys(keyRouterFor(window), {
-            document, layout, frame: listenedFrame, playback, covered: hasOpenOverlay,
+            document, layout, frame: listenedFrame, playback, covered: pageLayout.covered,
             foldList: () => sources.act('toggle-selection-sidebar'),
             endZoomDrag() { const on = zoomDragging; setZoomDragging(false); return on; },
             restoreSpectrum: () => setSpectrumMaximized(false),
@@ -2105,7 +2115,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             },
         }));
         attachPanelEdges({
-            document, rows: tracksWrapper, layout, foldSpectrum: setSpectrumCollapsed, setSpectrumHeight, spectrumHeightMost: spectrumHeightLimit,
+            document, rows: tracksWrapper, layout, foldSpectrum: setSpectrumCollapsed, setSpectrumHeight: pageLayout.setSpectrumHeight, spectrumHeightMost: pageLayout.spectrumHeightMost,
             pair: { get split() { return pairPanel.split; }, setSplit: share => pairPanel.setSplit(share), min: PAIR_SPLIT_MIN, max: PAIR_SPLIT_MAX },
             list: sources,
         });
@@ -2113,8 +2123,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         installLayoutResizeHandling(window, document, layoutElementIds, function () {
             if (layout.setPageWidth(window.innerWidth)) sources.offer();
             // A shrinking window takes its height from the tracks first, so give them back their strip.
-            if (!layout.spectrumCollapsed && !layout.spectrumMaximized && layout.spectrumOverlayHeight > spectrumHeightLimit()) {
-                setSpectrumHeight(layout.spectrumOverlayHeight);
+            if (!layout.spectrumCollapsed && !layout.spectrumMaximized && layout.spectrumOverlayHeight > pageLayout.spectrumHeightMost()) {
+                pageLayout.setSpectrumHeight(layout.spectrumOverlayHeight);
             }
             scheduleRender();
             cursorAnswers.schedule('interactive');
@@ -2212,95 +2222,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function setSpectrumMaximized(next: boolean) {
         layout.setSpectrumMaximized(next);
     }
-    /** The DOM and the views follow each layout change. */
-    function followLayoutChange(change: LayoutChange): void {
-        switch (change) {
-            case 'track-height':
-                emitSpectrumZoom();
-                updatePlaybackButtons();
-                scheduleRender();
-                cursorAnswers.schedule('immediate');
-                return;
-            case 'spectrum-height':
-                emitSpectrumZoom();
-                syncSpectrumCanvasCssHeight();
-                cursorAnswers.schedule('immediate');
-                return;
-            case 'wave-share':
-                scheduleRender();
-                return;
-            case 'touch-plays':
-                syncTouchPlays();
-                announce(layout.touchPlays ? STR.touchPlaysOn : STR.touchPlaysOff);
-                return;
-            case 'stack-spectrograms':
-                return;
-            case 'sidebar-collapsed': {
-                const next = layout.sidebarCollapsed;
-                if (next) sources.folded();
-                const selectionLayout = document.getElementById('directory-selection-layout');
-                selectionLayout?.classList.toggle('sidebar-collapsed', next);
-                selectionLayout?.classList.toggle('list-over', !layout.listBeside);
-                document.getElementById('selection-list-button')?.setAttribute('aria-expanded', String(!next));
-                const button = selectionLayout?.querySelector<HTMLElement>('#selection-sidebar [data-action="toggle-selection-sidebar"]');
-                if (button) {
-                    syncPanelToggle(button, 'sidebar', next, STR);
-                }
-                return;
-            }
-            case 'spectrum-collapsed': {
-                const next = layout.spectrumCollapsed;
-                const section = document.getElementById('spectrum-section');
-                section?.classList.toggle('is-collapsed', next);
-                const button = section?.querySelector<HTMLElement>('[data-action="toggle-spectrum-panel"]');
-                if (button) {
-                    syncPanelToggle(button, 'spectrum', next, STR);
-                }
-                syncSpectrumHeaderHint();
-                // The waveforms' analysis window band folds and comes back with the panel: the rows' layers of
-                // lines that follow the cursor are drawn again.
-                rowsScreen.marks();
-                if (!next) {
-                    cursorAnswers.schedule('immediate');
-                }
-                return;
-            }
-            case 'spectrum-maximized': {
-                const next = layout.spectrumMaximized;
-                const section = document.getElementById('spectrum-section');
-                section?.classList.toggle('is-maximized', next);
-                section?.parentElement?.classList.toggle('spectrum-maximized', next);
-                const button = section?.querySelector<HTMLElement>('[data-action="toggle-spectrum-maximize"]');
-                if (button) {
-                    syncSpectrumMaximize(button, next, STR);
-                }
-                // Leaving maximize puts back the height the user set before.
-                syncSpectrumCanvasCssHeight();
-                scheduleRender();
-                cursorAnswers.schedule('immediate');
-                return;
-            }
-        }
-    }
-    // Esc restores a maximized spectrum unless it is closing a popover or the help first.
-    function hasOpenOverlay() {
-        return Array.from(document.querySelectorAll<HTMLElement>('#help-overlay, #spec-settings-popover, [id$="range-popover"]'))
-            .some(function (el) { return !el.hidden && el.getClientRects().length > 0; });
-    }
-    // A folded spectrum is only its header, so the whole header is the way back.
-    function syncSpectrumHeaderHint() {
-        const header = document.getElementById('spectrum-section-header');
-        if (!header) {
-            return;
-        }
-        if (layout.spectrumCollapsed) {
-            setHint(header, STR.hintExpandSpectrum);
-        }
-        else {
-            header.removeAttribute('data-hint');
-            header.removeAttribute('aria-description');
-        }
-    }
     function toggleFollowCursor() {
         playback.setFollow(!playback.follow);
         scheduleRender();
@@ -2347,7 +2268,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'listen-band-clear': () => listenBand.set(null),
             'zoom-drag': () => setZoomDragging(!zoomDragging),
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
-            'sample-note-close': () => showSampleNote(null),
+            'sample-note-close': () => sampleNote.show(null),
             'zoom-to-selection': zoomToSelection,
             'save-recipe': () => recipeFiles.save(),
             'export-png': () => exports.png(),
@@ -2371,47 +2292,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             layout.setTrackHeight(value);
         }
         else {
-            setSpectrumHeight(value);
-        }
-    }
-    /** Maximized, the plot fills whatever its wrap gets from the flex layout; otherwise it keeps the height the user set. */
-    function effectiveSpectrumHeight(): number {
-        const wrap = layout.spectrumMaximized ? document.getElementById('spectrum-overlay-wrap') : null;
-        if (!wrap || !wrap.clientHeight) {
-            return layout.spectrumOverlayHeight;
-        }
-        const style = window.getComputedStyle(wrap);
-        const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-        const header = document.getElementById('spectrum-overlay-header')?.offsetHeight ?? 0;
-        return Math.max(SPECTRUM_HEIGHT_MIN, wrap.clientHeight - padding - header);
-    }
-    /** The pane's height less everything but the tracks and the plot itself, so it holds even when the tracks were squeezed to nothing. */
-    function spectrumHeightLimit(): number {
-        const section = document.getElementById('spectrum-section');
-        const pane = section?.parentElement;
-        const canvas = document.getElementById('spectrum-overlay-plot');
-        if (!section || !pane || !pane.clientHeight || !canvas) {
-            return SPECTRUM_HEIGHT_MAX;
-        }
-        let others = section.offsetHeight - canvas.offsetHeight;
-        Array.from(pane.children).forEach(function (child) {
-            if (child !== section && child.id !== 'tracks-wrapper') {
-                others += (child as HTMLElement).offsetHeight;
-            }
-        });
-        return clampHeight(pane.clientHeight - others - TRACKS_MIN_VISIBLE, SPECTRUM_HEIGHT_MIN, SPECTRUM_HEIGHT_MAX);
-    }
-    function syncSpectrumCanvasCssHeight() {
-        const canvas = document.getElementById('spectrum-overlay-plot');
-        const height = effectiveSpectrumHeight() + 'px';
-        if (canvas && canvas.style.height !== height) {
-            canvas.style.height = height;
-        }
-    }
-    function setSpectrumHeight(value: number): void {
-        // An unchanged height still has its canvas follow the maximized pane.
-        if (!layout.setSpectrumHeight(value, spectrumHeightLimit())) {
-            syncSpectrumCanvasCssHeight();
+            pageLayout.setSpectrumHeight(value);
         }
     }
     function disableFollowCursor() {
@@ -2695,31 +2576,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             applyBtn.disabled = !!busy;
         }
     }
-    /** The one line on what a sample set just opened shows (null takes it off): until its ✕, another set or folder, or a reload. */
-    let sampleNoteToken = 0;
-    function showSampleNote(text: string | null): void {
-        const note = document.getElementById('sample-note');
-        const line = note?.querySelector('.sample-note-text');
-        if (!note || !line) return;
-        if (text === null) {
-            // Its ✕ pressed from the keyboard: the focus goes to the toolbar, not lost with the line.
-            if (note.contains(document.activeElement)) {
-                const button = Array.from(document.querySelectorAll<HTMLButtonElement>('#toolbar button:not(:disabled)')).find(item => item.offsetParent !== null);
-                button?.focus();
-            }
-            sampleNoteToken += 1;
-            note.hidden = true;
-            line.textContent = '';
-            return;
-        }
-        // Shown first and filled on the next frame, so a screen reader announces the line as it changes.
-        // Two frames: the first lets the line be in the page (no longer hidden), the second gives it its words; a newer
-        // call in between wins.
-        const token = ++sampleNoteToken;
-        note.hidden = false;
-        line.textContent = '';
-        requestAnimationFrame(() => requestAnimationFrame(() => { if (token === sampleNoteToken && !note.hidden) line.textContent = text; }));
-    }
     /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
     const sampleOpening = createSampleOpening({
         // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
@@ -2750,7 +2606,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         now: () => Date.now(),
         // The line says what is on screen (the order of the table, its first recording, the peak to look at), so it comes
         // once that is there, never while Python starts; an opening that ended short of it gets no line.
-        shown: set => showSampleNote(sampleSetText(set, STR).look),
+        shown: set => sampleNote.show(sampleSetText(set, STR).look),
     });
     pendingSampleOpening = sampleOpening;
     messaging.onMessage(function (msg) {
@@ -2758,7 +2614,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         if (msg.type === 'sample-opening') {
-            showSampleNote(null);
+            sampleNote.show(null);
             sampleOpening.begin(msg);
             return;
         }
@@ -2767,7 +2623,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (msg.type === 'directory-selection') {
             // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
             sampleOpening.cancel();
-            showSampleNote(null);
+            sampleNote.show(null);
             showDirectorySelection(msg.rootPath, msg.filePaths, msg.rootLabel, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);
