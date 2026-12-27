@@ -5,7 +5,7 @@ import {
     createTrackTimeMapping,
     globalNormFromTrackTime,
     trackTimeFromGlobalNorm,
-} from '../webview/runtime/playback';
+} from '../webview/runtime/playback/playback';
 import { parseBoundedInteger, positionPopover } from '../webview/runtime/common/settingsPopover';
 import { PersistedStateStore, sanitizePersistedState } from '../webview/runtime/common/stateStore';
 import type { PersistedWebviewState, RuntimeWindow, WebviewHostApi } from '../webview/runtime/common/types';

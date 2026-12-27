@@ -8,7 +8,7 @@ import { presetOf, presetRecipe, RECIPE_PRESETS } from '../shared/recipe/recipeP
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { recipeNodes, recipeSteps, withBypass, withParam, withStep, STEP_PARAMS } from '../shared/recipe/recipeSteps';
-import { createStepBar, presetMenuHtml } from '../webview/runtime/stepBar';
+import { createStepBar, presetMenuHtml } from '../webview/runtime/steps/stepBar';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const preset = (id: string) => RECIPE_PRESETS.find(item => item.id === id)!;
@@ -165,6 +165,6 @@ test('with a step\'s form open, a press on another step shows that step and puts
     const last = steps.at(-1)!.id;
     bar.element.querySelector<HTMLElement>(`[data-step-hold="${last}"]`)!.click();
     assert.deepEqual(picked, [last]);
-    assert.equal(bar.element.querySelector('[data-step-form]'), null, 'Fix: src/webview/runtime/stepBar.ts, the click on [data-step-hold]');
+    assert.equal(bar.element.querySelector('[data-step-form]'), null, 'Fix: src/webview/runtime/steps/stepBar.ts, the click on [data-step-hold]');
     assert.equal(bar.element.querySelector('.step-chip.is-current')?.getAttribute('data-step-id'), last);
 });

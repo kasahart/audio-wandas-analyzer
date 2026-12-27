@@ -23,7 +23,7 @@ import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS,
 import { channelOfRow, createEntryBase } from './entryBase';
 import { HostRequests } from './common/hostRequests';
 import { LARGE_BASE } from './common/unaskedLimit';
-import { runnableRecipe, stepLimits } from './stepBar';
+import { runnableRecipe, stepLimits } from './steps/stepBar';
 import type { ReportRow } from './common/reportRow';
 import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';

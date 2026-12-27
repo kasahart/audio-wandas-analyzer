@@ -2,7 +2,7 @@
  * The file a microphone recording becomes in the Web version (recordingSession.ts, browserCapture.ts): the samples exactly as the browser
  * gives them (32-bit float), so nothing is rounded before wandas reads them. Pure functions, tested without a browser.
  */
-import { FLOAT_BYTES, WAV_HEADER_BYTES } from '../../shared/utils/recordingFile';
+import { FLOAT_BYTES, WAV_HEADER_BYTES } from '../../../shared/utils/recordingFile';
 
 /** WAVE_FORMAT_IEEE_FLOAT. */
 const FORMAT_FLOAT = 3;

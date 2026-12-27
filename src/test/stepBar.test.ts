@@ -7,7 +7,7 @@ import { getStrings } from '../shared/i18n/strings';
 import { recipeSteps, TIME_SLICE, withBypass, withStep } from '../shared/recipe/recipeSteps';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { createStepBar } from '../webview/runtime/stepBar';
+import { createStepBar } from '../webview/runtime/steps/stepBar';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');
@@ -114,7 +114,7 @@ test('the conditions a figure is of are said in words, for its PNG: the steps th
     bar.set({ recipe: entry, sampleRate: 16000, stage: slice.id, regionRange, regionReached: { start: 0.5, end: 1.2 } });
     assert.match(bar.conditions(), new RegExp(` · ${strings.stepRegion} 0\\.50?–1\\.20? s$`, 'u'));
     // What is of the whole recording says so: the input (as any step before the slice), and a chain with the slice bypassed.
-    const why = 'Rule: a PNG says the conditions its figure was computed under (D15). Fix: conditions in src/webview/runtime/stepBar.ts';
+    const why = 'Rule: a PNG says the conditions its figure was computed under (D15). Fix: conditions in src/webview/runtime/steps/stepBar.ts';
     bar.set({ recipe: entry, sampleRate: 16000, stage: 'node-input', regionRange });
     assert.equal(bar.conditions(), `${strings.stepInput} · ${strings.stepRegion} ${strings.stepAll}`, why);
     bar.set({ recipe: withBypass(entry, slice.id, true), sampleRate: 16000, stage: steps.at(-1)!.id, regionRange });
@@ -131,7 +131,7 @@ test('one thing is open in the bar at a time: ＋ or a step\'s … closes the re
         press('[data-action="step-preset-open"]');
         assert.ok(presets());
         press(other);
-        assert.equal(presets(), null, 'Fix: presetOpen in src/webview/runtime/stepBar.ts');
+        assert.equal(presets(), null, 'Fix: presetOpen in src/webview/runtime/steps/stepBar.ts');
         bar.close();
     }
     press('[data-action="step-preset-open"]');
@@ -184,7 +184,7 @@ test('M leaves the region alone: it is on or off for the app, by its ×', () => 
     const chip = bar.element.querySelector(`[data-step-hold="${slice}"]`);
     assert.ok(chip, 'the region has a chip');
     chip.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
-    assert.equal(changes.length, 0, 'Rule: 重ねるの区間のチップに「一時的に外す」はありません (docs/display-rules.md). Fix: bypass in src/webview/runtime/stepBar.ts');
+    assert.equal(changes.length, 0, 'Rule: 重ねるの区間のチップに「一時的に外す」はありません (docs/display-rules.md). Fix: bypass in src/webview/runtime/steps/stepBar.ts');
 });
 
 test('the same chain handed in again keeps the bar\'s elements, so a step pressed while playback repaints still gets its click (#960)', () => {
@@ -219,7 +219,7 @@ test('a step\'s … holds what is done to it: skip and back, earlier and later (
     assert.equal(tool('step-later').disabled, true);
     tool('step-earlier').click();
     assert.deepEqual(order(), [filter, spectrum]);
-    const back = 'Rule: a step moved and moved back leaves the region without a chip where it stood. Fix: shift() in src/webview/runtime/stepBar.ts';
+    const back = 'Rule: a step moved and moved back leaves the region without a chip where it stood. Fix: shift() in src/webview/runtime/steps/stepBar.ts';
     assert.deepEqual(recipeSteps(changes.at(-1)!).map(step => step.id), recipeSteps(entry).map(step => step.id), back);
     // The other order: the step after the region goes earlier, then later again.
     gear(spectrum);

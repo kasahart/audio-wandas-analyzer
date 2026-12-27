@@ -3,10 +3,10 @@
  * marks the field the typed values break and keeps Apply off until it is fixed. The region chip has a form of its
  * own: where the region starts and ends.
  */
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { recipeSteps, SLOT_REFERABLE, TIME_SLICE, withParam, type RecipeStep, type StepLimits, type StepParam } from '../../shared/recipe/recipeSteps';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './common/hintFooter';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { recipeSteps, SLOT_REFERABLE, TIME_SLICE, withParam, type RecipeStep, type StepLimits, type StepParam } from '../../../shared/recipe/recipeSteps';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { titledHintAttr as hintAttr } from '../common/hintFooter';
 import { removable, stepLimits, type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
 import { channelText, fieldNumber, fromShown, invalidReason, paramWords } from './stepLabels';
 

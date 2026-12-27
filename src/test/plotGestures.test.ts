@@ -57,9 +57,9 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/web/staticFooter.ts': { sites: ['window:click', 'window:mouseover', 'window:focusin', 'window:pointerdown', 'window:pointerdown'], why: 'the browser build\'s footer and its about popover; a control the browser build does not have says so, and any press elsewhere takes that note away' },
     'runtime/web/staticHost.ts': { sites: ['target:dragover', 'target:dragleave', 'target:drop'], why: 'files dropped on the browser build\'s page' },
     'runtime/common/sampleOpening.ts': { sites: ['*:pointerdown', '*:wheel'], why: 'a sample set\'s opening (#1015) only notes that the user pressed, scrolled or typed, anywhere, to stop setting the view; it acts on nothing and takes no event from a plot' },
-    'runtime/recordingSession.ts': { sites: ['*:click'], why: 'the recording bar\'s Stop and Cancel buttons' },
-    'runtime/stepBar.ts': { sites: ['element:click', 'element:keydown', 'document:pointerdown'], why: 'the step bar\'s chips, menu and forms' },
-    'runtime/stepGestures.ts': { sites: ['element:pointerdown', 'element:dragstart', 'element:dragover', 'element:dragleave', 'element:drop', 'element:dragend', '*:pointerup', '*:pointercancel'], why: 'a step chip held to show the chain without it, or dragged to reorder the chain' },
+    'runtime/recording/recordingSession.ts': { sites: ['*:click'], why: 'the recording bar\'s Stop and Cancel buttons' },
+    'runtime/steps/stepBar.ts': { sites: ['element:click', 'element:keydown', 'document:pointerdown'], why: 'the step bar\'s chips, menu and forms' },
+    'runtime/steps/stepGestures.ts': { sites: ['element:pointerdown', 'element:dragstart', 'element:dragover', 'element:dragleave', 'element:drop', 'element:dragend', '*:pointerup', '*:pointercancel'], why: 'a step chip held to show the chain without it, or dragged to reorder the chain' },
     'runtime/common/toolbarEvents.ts': {
         sites: ['container:click', 'toolbar:click', 'toolbar.ownerDocument:pointerdown', 'surface:pointerdown', 'doc:pointerdown', 'win:pointerdown', 'doc:pointermove', 'win:pointermove', 'doc:pointerup', 'win:pointerup', 'win:pointercancel'],
         why: 'the toolbar\'s buttons and menus, and the height edges dragged',
@@ -88,7 +88,7 @@ const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; off
     'runtime/spectrogramSettingsPopover.ts': { layers: ['popover'], why: 'Esc closes a lane\'s spectrogram settings' },
     'runtime/web/staticDialogs.ts': { layers: ['popover'], why: 'Esc closes a dialog of the browser build' },
     'runtime/web/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },
-    'runtime/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
+    'runtime/steps/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
     'runtime/common/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
     'runtime/trackStageMode.ts': { layers: ['stage', 'step-bar'], why: 'the comparison\'s keys: 1–3, B, D, Esc; Esc closes the open 「表示」 choices first', offPlots: 'the comparison\'s shared window' },
 };

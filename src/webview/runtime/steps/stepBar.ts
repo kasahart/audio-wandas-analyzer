@@ -11,24 +11,24 @@
  * set: 区間 in ＋'s menu sets it, its … changes it or gives the whole file back. A step that cannot run
  * (a value out of range, a Frame it cannot take, a failure on a file) is marked and left out of the scans.
  */
-import type { UiStrings } from '../../shared/i18n/strings';
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { addableOperations, CROSS_CHANNEL, PAIRED_ON_ADD, recipeKey, SLOT_REFERABLE, SELECT_PAIR, movedStep, recipeNodes, recipeSteps, withStep, withoutSteps, withBypass, withSlotReference, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../shared/recipe/recipeSteps';
-import { catalogOperation, INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
-import { keyRouterFor } from '../shell/keyRouter';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { addableOperations, CROSS_CHANNEL, PAIRED_ON_ADD, recipeKey, SLOT_REFERABLE, SELECT_PAIR, movedStep, recipeNodes, recipeSteps, withStep, withoutSteps, withBypass, withSlotReference, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../../shared/recipe/recipeSteps';
+import { catalogOperation, INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
+import { keyRouterFor } from '../../shell/keyRouter';
 import { currentStepId, frameAfter, INPUT_STAGE, orderedSteps, removable, shownStep, startValues, stepFlow, stepLimits, type RegionRange, type StepBarState } from './stepBarModel';
 import { stepLabel, stepNamed } from './stepLabels';
-import { secondsSpanText } from '../../shared/utils/numberText';
+import { secondsSpanText } from '../../../shared/utils/numberText';
 import { createStepHistory } from './stepHistory';
 import { stepChipsHtml, stepListHtml, stepListKey, type StepChipsContext } from './stepChips';
 import { attachStepDrag, attachStepHold } from './stepGestures';
 import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from './stepForm';
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext, type StepMenuState } from './stepMenu';
-import { presetOf, presetRecipe, RECIPE_PRESETS, type RecipePreset } from '../../shared/recipe/recipePresets';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './common/hintFooter';
+import { presetOf, presetRecipe, RECIPE_PRESETS, type RecipePreset } from '../../../shared/recipe/recipePresets';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { titledHintAttr as hintAttr } from '../common/hintFooter';
 import type { StepBarStrings } from './stepBarModel';
-import { exclusionsLapse, withoutExclusions } from '../../shared/recipe/eventExclusion';
+import { exclusionsLapse, withoutExclusions } from '../../../shared/recipe/eventExclusion';
 
 export { endsInSpectrum, INPUT_STAGE, recipeWithout, runnableRecipe, stepLimits, unpairedRecipe, type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
 export { invalidReason, stepChipLabel } from './stepLabels';

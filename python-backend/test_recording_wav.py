@@ -13,7 +13,9 @@ import soundfile as sf
 from services.recording_wav import WAV_HEADER_BYTES, float_wav_bytes, write_float_wav
 
 PARITY = Path(__file__).resolve().parents[1] / "src" / "test" / "fixtures" / "recording-wav-parity.json"
-FIX = "Fix: python-backend/services/recording_wav.py must write what src/webview/runtime/recordingWav.ts writes"
+FIX = (
+    "Fix: python-backend/services/recording_wav.py must write what src/webview/runtime/recording/recordingWav.ts writes"
+)
 
 
 def test_the_python_writer_makes_the_same_bytes_as_the_browser_writer() -> None:

@@ -1,4 +1,4 @@
-import { formatClockTime } from '../../shared/utils/format';
+import { formatClockTime } from '../../../shared/utils/format';
 
 /**
  * Shows the playing position in `#playback-display`. The element is looked up on each update because the

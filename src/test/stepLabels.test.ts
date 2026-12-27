@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { RecipeStep, StepParam } from '../shared/recipe/recipeSteps';
-import { channelText, formatNumber, fromShown, invalidReason, stepChipLabel, stepLabel, stepNamed } from '../webview/runtime/stepLabels';
+import { channelText, formatNumber, fromShown, invalidReason, stepChipLabel, stepLabel, stepNamed } from '../webview/runtime/steps/stepLabels';
 
 const strings = getStrings('en');
 const step = (name: string, params: RecipeStep['params'] = {}, extra: Partial<RecipeStep> = {}): RecipeStep => ({

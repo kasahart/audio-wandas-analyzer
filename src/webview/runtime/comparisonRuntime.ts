@@ -2,7 +2,7 @@ import { channelLabel, channelsForResult, formatClockTime } from '../../shared/u
 import { spectrogramFailureText } from './spectrogramRaster';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
-import { bandText, createBandAudio, wavUrl, type ListenBand } from './bandAudio';
+import { bandText, createBandAudio, wavUrl, type ListenBand } from './playback/bandAudio';
 import { frameControlsHtml, frameControlsPlace } from './common/frameControls';
 import { frameAfterKey, loopAfterDrag, loopAfterGrip, type FrameKey } from '../screens/loopDrag';
 import { stageBasis } from './stageSource';
@@ -30,9 +30,9 @@ import {
     createTrackTimeMapping,
     globalNormFromTrackTime as mapGlobalNormFromTrackTime,
     endMargin,
-} from './playback';
-import { createAudioFader } from './audioFade';
-import { PlaybackController } from './playbackController';
+} from './playback/playback';
+import { createAudioFader } from './playback/audioFade';
+import { PlaybackController } from './playback/playbackController';
 import { SpectrumRequestScheduler } from './spectrumRequestScheduler';
 import { LaneViewState } from './laneViewState';
 import { SelectionSync } from './common/selectionSync';
@@ -60,7 +60,7 @@ import { attachGlobalKeyboardListeners } from './common/globalKeyboardEvents';
 import { keyRouterFor } from '../shell/keyRouter';
 import { attachSeparatorKeys } from './common/separatorKeys';
 import { buildPythonButtonText, buildPythonTooltip, isPythonEnvError } from './common/pythonEnvironmentLabels';
-import { createPlaybackDisplay } from './playbackDisplay';
+import { createPlaybackDisplay } from './playback/playbackDisplay';
 import { installLayoutResizeHandling } from './common/layoutResize';
 import { syncPanelToggle, syncSpectrumMaximize } from './common/panelCollapse';
 import { WaveformView } from './waveformView';
@@ -83,7 +83,7 @@ import { changesViewSettings, savedViewSettings } from '../../shared/analysis/sa
 import { ComparisonTestBridge } from './common/testBridge';
 import { RuntimeEventFeed } from './common/runtimeEvents';
 import { TrackStore } from './trackStore';
-import { replaceTrackAudio, retireAudio } from './trackAudioHost';
+import { replaceTrackAudio, retireAudio } from './playback/trackAudioHost';
 import { installTrackReorderDrag } from './trackReorderDrag';
 import { installSpectrogramSettingsPopover } from './spectrogramSettingsPopover';
 import { installReanalyzeOverlay } from './reanalyzeOverlay';
@@ -107,12 +107,12 @@ import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from '
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
 import { ZOOM_IN_FACTOR } from './common/waveformInteraction';
-import { createPanelCapture } from './panelCapture';
+import { createPanelCapture } from './recording/panelCapture';
 import { createAheadPictures, type AheadPictures } from './aheadPictures';
 import type { ThumbRow } from './common/rowThumbs';
 import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel } from './trend/trendPanel';
-import { createRecordingSession } from './recordingSession';
+import { createRecordingSession } from './recording/recordingSession';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary, SpectrogramDisplaySettings,  } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';

@@ -1,4 +1,4 @@
-import type { RecordingPort } from '../recordingSession';
+import type { RecordingPort } from '../recording/recordingSession';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { AnalysisResultWithError, SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
 import type { ViewSettings } from '../../../shared/analysis/savedViewSettings';

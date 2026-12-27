@@ -35,11 +35,11 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
     // ── Listeners ──
     'src/webview/runtime/common/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
-    'src/webview/runtime/playbackController.ts#listeners': notAnswer('playback change listeners'),
-    'src/webview/runtime/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
-    'src/webview/runtime/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
+    'src/webview/runtime/playback/playbackController.ts#listeners': notAnswer('playback change listeners'),
+    'src/webview/runtime/playback/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
+    'src/webview/runtime/playback/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
     'src/webview/runtime/common/hostMessaging.ts#saving': notAnswer('exported files on their way to disk by request id: the promise each answer settles'),
-    'src/webview/runtime/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
+    'src/webview/runtime/playback/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
     'src/webview/runtime/common/runtimeEvents.ts#listeners': notAnswer('runtime event listeners'),
     'src/webview/runtime/web/staticHost.ts#inboundListeners': notAnswer('host message listeners'),
     'src/webview/runtime/web/staticHost.ts#waiting': notAnswer('the Worker tasks waiting their turn (loads, scans, figure requests), not their answers'),
@@ -67,9 +67,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/shell/levelColours.ts#listeners': notAnswer('the Figures to paint again when the theme switches the level palette'),
 
     // ── Audio ──
-    'src/webview/runtime/audioFade.ts#routes': notAnswer('audio nodes per media element'),
-    'src/webview/runtime/audioFade.ts#ramps': notAnswer('gain ramps per audio parameter'),
-    'src/webview/runtime/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
+    'src/webview/runtime/playback/audioFade.ts#routes': notAnswer('audio nodes per media element'),
+    'src/webview/runtime/playback/audioFade.ts#ramps': notAnswer('gain ramps per audio parameter'),
+    'src/webview/runtime/playback/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
 
     // ── The user's choices and the files open ──
     'src/webview/runtime/entryRuntime.ts#excluded': notAnswer('rows the user took off'),
@@ -78,8 +78,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entryRuntime.ts#filtered': notAnswer('rows the filter keeps, made again on each filter change'),
     'src/webview/runtime/common/selectionSync.ts#hostSelection': notAnswer('the files the host has selected'),
     'src/webview/runtime/common/selectionSync.ts#awaiting': notAnswer('the files of the last request to analyse that the host has not answered for yet (paths only; the answers are the tracks)'),
-    'src/webview/runtime/stepHistory.ts#past': notAnswer('the step bar\'s undo history'),
-    'src/webview/runtime/stepHistory.ts#future': notAnswer('the step bar\'s redo history (kept back for an edit taken back, retract)'),
+    'src/webview/runtime/steps/stepHistory.ts#past': notAnswer('the step bar\'s undo history'),
+    'src/webview/runtime/steps/stepHistory.ts#future': notAnswer('the step bar\'s redo history (kept back for an edit taken back, retract)'),
     'src/webview/runtime/trackStore.ts#records': unmigrated('the tracks open: each track\'s answers are its answer slots (range, spectrogram, zoom window, cursor slices); its analysis is the one result the host sent (state.results), which mergeDetailSpectrograms completes with the spectrogram sent later for that analysis, file version and STFT (see NOT_ANSWER_WRITES)'),
     'src/webview/runtime/trackStore.ts#locallyRemovedIds': notAnswer('tracks the user removed, until the host confirms'),
     'src/webview/runtime/trackStore.ts#protocolOrder': notAnswer('the tracks\' order on the protocol'),
@@ -92,7 +92,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/web/staticHost.ts#tileUrls': notAnswer('the object URLs tiles play listed files from (addresses of the files, not answers)'),
     'src/webview/runtime/web/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
     'src/webview/runtime/web/staticDownloads.ts#entries': notAnswer('files of one download being written'),
-    'src/webview/runtime/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
+    'src/webview/runtime/recording/panelCapture.ts#waiting': notAnswer('the recording steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trend/trendPanel.ts#waiting': notAnswer('the summary steps sent to the extension and waiting for their reply'),
     'src/webview/runtime/trend/trendPanel.ts#rows': notAnswer('the rows of the lists shown, each with the recording it names in the trend last read (made again with every list)'),
     'src/webview/runtime/tiles/tilePanel.ts#waiting': notAnswer('tile pictures on their way by request id: the store key each answer is kept under, and its recording'),

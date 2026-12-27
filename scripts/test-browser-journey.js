@@ -177,7 +177,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         const chips = () => bar.locator('.step-chip:not([data-step-input]) .step-body').evaluateAll(bodies => bodies.map(body => body.getAttribute('data-hint') ?? ''));
         let before, spectrum;
         await step('add a step in the step bar', 'added lowpass_filter after the first step from its …, moved it Earlier, then pressed the chain\'s last chip',
-            'the step bar, src/webview/runtime/stepBar.ts and stepMenu.ts, and the comparison\'s scan of the chain (compare-scan)', async () => {
+            'the step bar, src/webview/runtime/steps/stepBar.ts and stepMenu.ts, and the comparison\'s scan of the chain (compare-scan)', async () => {
                 before = await chips();
                 // What is done to a step is in its …: a step after it, and Earlier.
                 const tool = async (chip, action) => {

@@ -23,8 +23,8 @@ async function messages(file: string, code: string): Promise<string[]> {
 
 const OLD_IMPORTS = [
     "import { createStageSource } from '../runtime/stageSource';",
-    "import { attachPlotInteraction } from '../runtime/plotInteraction';",
-    "import { countedSet } from '../runtime/figureModel';",
+    "import { attachPlotInteraction } from '../runtime/common/plotInteraction';",
+    "import { countedSet } from '../runtime/common/figureModel';",
     "import { stageSpec } from '../runtime/trackStageMode';",
 ];
 
@@ -63,7 +63,7 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
         ['src/shared/utils/probe.ts', "import { createKeyRouter } from '../../webview/shell/keyRouter';", false],
         ['src/shared/utils/probe.ts', "import { createRecordingHost } from '../../extension/recordingHost';", false],
         ['src/extension/probe.ts', "import { ComparisonPanel } from '../webview/panels/ComparisonPanel';", true],
-        ['src/extension/probe.ts', "import { floatWavBytes } from '../webview/runtime/recordingWav';", false],
+        ['src/extension/probe.ts', "import { floatWavBytes } from '../webview/runtime/recording/recordingWav';", false],
     ];
     for (const [file, line, allowed] of cases) {
         assert.deepEqual(await messages(file, `${line}\nexport const used = 1;\n`), allowed ? [] : ['1:@typescript-eslint/no-restricted-imports'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);
@@ -73,7 +73,7 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
 test('in runtime/, a screen\'s folder and web/ are imported by the files that put the screens together alone', async () => {
     const cases: Array<[string, string, boolean]> = [
         ['src/webview/runtime/web/probe.ts', "import { zipBlob } from './zipStore';", true],
-        ['src/webview/runtime/web/probe.ts', "import type { WebviewStateApi } from '../types';", true],
+        ['src/webview/runtime/web/probe.ts', "import type { WebviewStateApi } from '../common/types';", true],
         ['src/webview/runtime/web/probe.ts', "import type { UiStrings } from '../../../shared/i18n/strings';", true],
         ['src/webview/runtime/web/probe.ts', "import { startComparisonRuntime } from '../comparisonRuntime';", false],
         ['src/webview/runtime/probe.ts', "import { createStaticHost } from './web/staticHost';", false],
@@ -93,7 +93,7 @@ test('in runtime/, a screen\'s folder and web/ are imported by the files that pu
 });
 
 /** The folders of runtime/ any part of it may import; every other one is a screen's (or the browser version's host). */
-const SHARED_FOLDERS = ['common'];
+const SHARED_FOLDERS = ['common', 'steps', 'playback', 'recording'];
 
 test('every folder of runtime/ is a shared one or refused to the rest, and docs/figure-design.md says what it holds', async () => {
     const folders = readdirSync(path.join(repoRoot, 'src/webview/runtime'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);

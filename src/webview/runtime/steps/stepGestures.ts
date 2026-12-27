@@ -1,5 +1,5 @@
 /** The step bar's pointer gestures: a chip's body tapped or held, and a chip dragged to move its step. */
-import type { RecipeStep } from '../../shared/recipe/recipeSteps';
+import type { RecipeStep } from '../../../shared/recipe/recipeSteps';
 
 /** A press shorter than this is a tap (see the step's Frame); longer is a hold (what the step does) until release. */
 export const STEP_TAP_MS = 250;

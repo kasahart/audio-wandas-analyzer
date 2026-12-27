@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTrackTimeMapping, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime } from '../webview/runtime/playback';
+import { createTrackTimeMapping, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime } from '../webview/runtime/playback/playback';
 
 const mapping = createTrackTimeMapping(4, 0, { startSeconds: 0, spanSeconds: 8 });
 
@@ -15,7 +15,7 @@ test('playbackStartTime restarts from the top at or near the end of the track', 
     assert.equal(playbackStartTime(mapping, 0.49, 4), 3.92);
     assert.equal(playbackStartTime(mapping, 0.5, 0), 4);
     // A recording of 40 ms is not all "near its end": the margin is a tenth of it at most.
-    assert.ok(Math.abs(playbackStartTime(createTrackTimeMapping(0.04, 0, { startSeconds: 0, spanSeconds: 0.04 }), 0.5, 0.04) - 0.02) < 1e-9, 'Rule: ▶ starts where the time cursor stands. Fix: endMargin in src/webview/runtime/playback.ts');
+    assert.ok(Math.abs(playbackStartTime(createTrackTimeMapping(0.04, 0, { startSeconds: 0, spanSeconds: 0.04 }), 0.5, 0.04) - 0.02) < 1e-9, 'Rule: ▶ starts where the time cursor stands. Fix: endMargin in src/webview/runtime/playback/playback.ts');
 });
 
 test('loopRestartTime seeks back to the loop start once playback reaches the loop end', () => {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { createBrowserCapture, LIVE_SEND_SECONDS, newestSamples, type BrowserCaptureDeps, type LiveSamples } from '../webview/runtime/web/browserCapture';
-import { RecordingRefused } from '../webview/runtime/recordingSession';
+import { RecordingRefused } from '../webview/runtime/recording/recordingSession';
 
 const strings = getStrings('en');
 const RATE = 48000;

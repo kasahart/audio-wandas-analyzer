@@ -73,7 +73,7 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
 
 - 録音（マイクから取って比較に加える）は、帯（経過時間・入力・レベル・「止めて一覧に入れる」・取り消し）と
   録音の決まり（開く前に上限を聞く、読めないサンプリング周波数は閉じる、上限で自動停止、終わらせている間は
-  取り消しと入力変更を待たせる、入力を変えたら録った分を残して続ける）を `src/webview/runtime/recordingSession.ts`
+  取り消しと入力変更を待たせる、入力を変えたら録った分を残して続ける）を `src/webview/runtime/recording/recordingSession.ts`
   の 1 か所に置く。host が違うのは音の受け口 `RecordingPort`（`unavailable` / `budget` / `inputs` / `open` →
   `Capture.keep` / `discard`）だけで、port は画面に出すことを何も決めない。
   Web は `browserCapture.ts`（getUserMedia を通話向け処理なしで開き、AudioWorklet `browser/recorder.worklet.js`
@@ -281,7 +281,7 @@ flowchart LR
 
 ### 7.4 手順バー（PR 5）
 
-対象: [src/webview/runtime/stepBar.ts](../src/webview/runtime/stepBar.ts) / [src/shared/recipe/recipeSteps.ts](../src/shared/recipe/recipeSteps.ts)
+対象: [src/webview/runtime/steps/stepBar.ts](../src/webview/runtime/steps/stepBar.ts) / [src/shared/recipe/recipeSteps.ts](../src/shared/recipe/recipeSteps.ts)
 
 `stepBar.ts` は状態とイベントの配線だけを持ち、中身は同じフォルダのモジュールに分かれる: `stepBarModel.ts`（StepBarState・scan が走らせるレシピ・チェーンの並び）、`stepLabels.ts`（チップ名と走れない理由）、`stepChips.ts`（チップの行と、入りきらないときの手順の一覧）、`stepMenu.ts`（＋のメニューと絞り込み。打つたびに描き直すのは一覧だけ）、`stepForm.ts`（「…」のフォーム: 設定とその検査、飛ばす・移す・足す・外す）、`stepHistory.ts`（↶ ↷）、`stepGestures.ts`（タップ・長押し・ドラッグ）。トラック表示の「ステップ」モードも同様に `trackStageMode.ts` が配線、`trackStageModel.ts` が状態と scan の指定、`trackStagePainter.ts` が描画を持つ。
 

@@ -2,11 +2,11 @@
  * The step bar's row of chips: ↶ ↷, the Recipe's name (on the comparison, the recipe button), the input, every step as a round chip joined by →, and
  * ＋ at the end; and the list of the steps, for a row too short to hold them. Markup only: the bar answers the buttons.
  */
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { recipeSteps, TIME_SLICE, type RecipeStep } from '../../shared/recipe/recipeSteps';
-import { INPUT_FRAME } from '../../shared/recipe/recipeCatalog';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { titledHintAttr as hintAttr } from './common/hintFooter';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { recipeSteps, TIME_SLICE, type RecipeStep } from '../../../shared/recipe/recipeSteps';
+import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { titledHintAttr as hintAttr } from '../common/hintFooter';
 import { currentStepId, INPUT_STAGE, lastRunningStep, orderedSteps, removable, shownStep, stepFlow, stepLimits, type StepBarState, type StepBarStrings } from './stepBarModel';
 import { invalidReason, stepLabel } from './stepLabels';
 import type { StepMenuState } from './stepMenu';
