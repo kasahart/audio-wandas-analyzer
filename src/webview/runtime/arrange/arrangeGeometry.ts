@@ -3,12 +3,12 @@
  * (`read`), else worked out by the rules the screens lay themselves out by (`guess`). What is worked out is a place to
  * move to until the arrangement is there to be read; nothing on screen is measured from it.
  */
-import type { FigureInspection } from '../figure/index';
+import type { FigureInspection } from '../../figure/index';
 import type { ArrangeStop } from './arrangeSwitch';
 import { columnWidth, tracksOf, type Box, type Dock, type Geometry, type SheetRow } from './arrangeLayout';
-import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from './entryTableHtml';
-import { THUMB, THUMB_COLUMN_PX } from './common/rowThumbs';
-import { TILE_SIZES, tileLayout, type TileChoice, type TileSection } from './common/tileLayout';
+import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../common/listSizes';
+import { THUMB, THUMB_COLUMN_PX } from '../common/rowThumbs';
+import { TILE_SIZES, tileLayout, type TileChoice, type TileSection } from '../common/tileLayout';
 
 export type InspectedCanvas = HTMLCanvasElement & { __figureInspect?: () => FigureInspection };
 type Lane = FigureInspection['lanes'][number];

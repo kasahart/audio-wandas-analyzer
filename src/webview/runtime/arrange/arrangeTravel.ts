@@ -12,10 +12,10 @@
  */
 import { boxBetween, clamp, comparedPair, ease, lerp, placeAt, placesOf, sheetPosition, smooth, stopIndex, stopWeight, travelTime, WORDS_HEIGHT, type Box, type Geometry, type Place, type SheetRow } from './arrangeLayout';
 import { createArrangeGeometry, drawnPicture, trackCanvas, type InspectedCanvas, type TilesNow } from './arrangeGeometry';
-import { canvasPart } from './exportDownloads';
+import { canvasPart } from '../exportDownloads';
 import { ARRANGE_STOPS, TRAVEL_LAYER_CLASS, type ArrangeStop } from './arrangeSwitch';
-import type { KeyRouter } from '../shell/keyRouter';
-import { ROLE_COLORS } from '../../shared/gui/roleColors';
+import type { KeyRouter } from '../../shell/keyRouter';
+import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 
 /** The pictures kept: at most so many recordings', each at most so many pixels; one of fewer than `fine` is a makeshift (a table row's). */
 export const KEPT_PICTURES = { most: 320, pixels: 40_000, fine: 6_000 } as const;

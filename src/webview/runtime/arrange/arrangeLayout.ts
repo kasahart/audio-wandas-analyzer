@@ -7,8 +7,8 @@
  * the straight way from its place in the one to its place in the other.
  */
 import { ARRANGE_STOPS, type ArrangeStop } from './arrangeSwitch';
-import { TILE, tilePlace, type TileLayout } from './common/tileLayout';
-import { PICTURED_MOST, picturesOnAxis } from '../screens/distributionFigure';
+import { TILE, tilePlace, type TileLayout } from '../common/tileLayout';
+import { PICTURED_MOST, picturesOnAxis } from '../../screens/distributionFigure';
 
 /** A box on the page (CSS px, from the window's top left). */
 export interface Box { left: number; top: number; width: number; height: number }

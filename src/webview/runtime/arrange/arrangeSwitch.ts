@@ -1,7 +1,7 @@
-import type { UiStrings } from '../../shared/i18n/strings';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { isTextEntryTarget, type KeyRouter } from '../shell/keyRouter';
-import { setHint } from './hintFooter';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { isTextEntryTarget, type KeyRouter } from '../../shell/keyRouter';
+import { setHint } from '../hintFooter';
 
 /**
  * The switch at the top: the ways the same recordings are arranged, as a row of named segments (stops), left (many

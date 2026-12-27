@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { VIEW_SWITCH } from './uiSmoke/viewSwitch';
-import { ARRANGE_STOPS } from '../webview/runtime/arrangeSwitch';
+import { ARRANGE_STOPS } from '../webview/runtime/arrange/arrangeSwitch';
 
 const ROOT = path.join(__dirname, '..', '..');
 const HELPER = 'src/test/uiSmoke/viewSwitch.ts';

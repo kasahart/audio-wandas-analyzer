@@ -2,12 +2,12 @@ import { escapeHtml, serializeForScript } from '../../shared/utils/webviewEscapi
 import { getStrings, pickLocale } from '../../shared/i18n/strings';
 import type { ComparisonState } from '../runtime/types';
 import { createNonce } from './nonce';
-import { TRAVEL_LAYER_CLASS } from '../runtime/arrangeSwitch';
-import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrangeGeometry';
+import { TRAVEL_LAYER_CLASS } from '../runtime/arrange/arrangeSwitch';
+import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrange/arrangeGeometry';
 import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/bottomControls';
 import { LINE_GAP_PX, LINE_PX } from '../runtime/entryConditions';
 import { THUMB, THUMB_COLUMN_PX } from '../runtime/common/rowThumbs';
-import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/entryTableHtml';
+import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/common/listSizes';
 import { DIFF_COLOR, FLAG_COLOR, LIGHT_DIFF_COLOR, LIGHT_FLAG_COLOR, LIGHT_ROLE_COLORS, LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS } from '../../shared/gui/roleColors';
 import { DARK_LEVEL_COLORS, LIGHT_LEVEL_COLORS, levelGradient } from '../shell/levelColours';
 
@@ -584,7 +584,7 @@ export function renderComparisonStyles(): string {
         .entry-screen:not(.is-max) th.entry-num .entry-th-label { display: block; white-space: nowrap; }
         .entry-screen:not(.is-max) .entry-table col.entry-col-group-w { width: 5.2em; }
         /* A row's height and the head's are set before any value arrives and never change (#781, ENTRY_ROW_HEIGHT and
-           ENTRY_HEAD_LINES in entryTableHtml.ts): nothing in a row is taller than it, so the rows under the pointer stay put. */
+           ENTRY_HEAD_LINES in listSizes.ts): nothing in a row is taller than it, so the rows under the pointer stay put. */
         .entry-table tr.entry-row { height: ${ENTRY_ROW_HEIGHT}px; }
         /* Its head's lines plus its padding and half its collapsed border; beside the tracks the value column is not shown and the head is one row. */
         .entry-screen.is-max .entry-table thead tr { height: ${ENTRY_HEAD_LINES * ENTRY_HEAD_LINE_PX + 5}px; }
