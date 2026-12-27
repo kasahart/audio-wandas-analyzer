@@ -31,6 +31,11 @@ const NO_CANVAS_OR_POINTER = [
 ];
 /** A folder's refused imports; outside figure/ the Figure's drawn points are refused too (flat config replaces a rule's options). */
 const restricted = (patterns, inFigure = false) => ({ '@typescript-eslint/no-restricted-imports': ['error', { patterns: inFigure ? patterns : [...patterns, DRAWN_POINTS, FIGURE_DRAWN] }] });
+/** Paths a folder may not load in any way: `import … from`, `import()` or `require()` (no-restricted-imports sees the first alone). */
+const refusedPaths = (path, message) => ({
+    ...restricted([{ regex: `(?:^|/)${path}`, message }]),
+    'no-restricted-syntax': ['error', ...["CallExpression[callee.name='require'][arguments.0.value", 'ImportExpression[source.value'].map(load => ({ selector: `${load}=/(?:^|[/])${path}/]`, message }))],
+});
 const LAYER_RULES = [
     {
         // Everything outside the Figure: its drawn points are not reachable.
@@ -38,14 +43,8 @@ const LAYER_RULES = [
         ignores: ['src/webview/figure/**', 'src/webview/answers/protocol.ts'],
         rules: restricted([]),
     },
-    {
-        files: ['src/shared/**/*.ts'],
-        rules: restricted([{ regex: '(?:^|/)\\.\\./(?:webview|extension)/', message: 'docs/figure-design.md 第 8 節: src/shared/ is what the extension and the webview share, so it imports neither. Fix: move what it needs into src/shared/.' }]),
-    },
-    {
-        files: ['src/extension/**/*.ts'],
-        rules: restricted([{ regex: '(?:^|/)\\.\\./webview/(?!panels/)', message: 'docs/figure-design.md 第 8 節: the extension host imports src/webview/panels/ alone, never the code that runs in the page. Fix: move what both need into src/shared/.' }]),
-    },
+    { files: ['src/shared/**/*.ts'], rules: refusedPaths('\\.\\.[/](?:webview|extension)[/]', 'docs/figure-design.md 第 8 節: src/shared/ is what the extension and the webview share, so it imports neither. Fix: move what it needs into src/shared/.') },
+    { files: ['src/extension/**/*.ts'], rules: refusedPaths('\\.\\.[/]webview[/](?!panels[/])', 'docs/figure-design.md 第 8 節: the extension host imports src/webview/panels/ alone, never the code that runs in the page. Fix: move what both need into src/shared/.') },
     {
         files: ['src/webview/figure/**/*.ts'],
         rules: restricted([only(['\\./', '\\.\\./answers/', '\\.\\./shell/', '\\.\\./\\.\\./shared/utils/(?:ticks|graphemes|numberText)$'], `${LAYER_MESSAGE} answers/, shell/ and src/shared's tick values, characters as seen and number texts (never runtime/, the screens' own code).`)], true),

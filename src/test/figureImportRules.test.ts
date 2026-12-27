@@ -89,3 +89,18 @@ test('canvas and pointer code is the Figure\'s alone (rule C): the new folders o
     }
     for (const code of [canvas, pointer, keys]) assert.deepEqual(await messages('src/webview/figure/probe.ts', code), [], 'the Figure draws and takes the pointer');
 });
+
+test('src/shared/ and the extension host load no code of the page with require() or import() either', async () => {
+    const cases: Array<[string, string, boolean]> = [
+        ['src/shared/utils/probe.ts', "const used = require('../../webview/runtime/recordingWav') as unknown;", false],
+        ['src/shared/utils/probe.ts', "const used = import('../../webview/runtime/recordingWav');", false],
+        ['src/shared/utils/probe.ts', "const used = import('../../extension/recordingHost');", false],
+        ['src/shared/utils/probe.ts', "const used = import('./numberText');", true],
+        ['src/extension/probe.ts', "const used = import('../webview/runtime/recordingWav');", false],
+        ['src/extension/probe.ts', "const used = import('../webview/panels/ComparisonPanel');", true],
+        ['src/extension/probe.ts', "const used = require('../testing/workspaceTests') as unknown;", true],
+    ];
+    for (const [file, line, allowed] of cases) {
+        assert.deepEqual(await messages(file, `${line}\nexport { used };\n`), allowed ? [] : ['1:no-restricted-syntax'], `${file}: ${line} should be ${allowed ? 'allowed' : 'refused'}`);
+    }
+});

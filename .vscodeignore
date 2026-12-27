@@ -40,7 +40,6 @@ dist/e2e/**
 dist/test/**
 dist/tools/**
 dist/testing/**
-dist/shared/helpers/comparisonScriptLoader.*
 dist/**/*.map
 python-backend/__pycache__/**
 **/__pycache__/**
