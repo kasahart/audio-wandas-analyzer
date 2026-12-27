@@ -14,20 +14,19 @@ import { frameControlsHtml, frameControlsPlace } from './common/frameControls';
 import { frameAfterKey, loopAfterDrag, loopAfterGrip, type FrameKey } from '../screens/loopDrag';
 import { stageBasis } from './compare/stageSource';
 import { PLOT_READOUT_ID } from './common/plotHover';
-import { frequencyText, secondsText, withMinus, secondsSpanText } from '../../shared/utils/numberText';
+import { frequencyText, secondsText, secondsSpanText } from '../../shared/utils/numberText';
 import { trackTimelinePlacement } from './common/waveformCoverage';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { attachOffsetEditing } from './tracks/offsetInlineEditor';
 import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSettingsForm, heightDragFromPayload, loopRegionFromPayload, setTestInputValue, testActionTrackId } from './common/testActionForms';
 import { nextRequestId } from './common/hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
-import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
-import { markShown, type FigurePick } from '../figure/index';
+import { cursorLineOf } from '../charts/cursorSpectrum';
 import type { PictureGestures } from '../screens/pictureFrame';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
-import { createTracksFigureScreen, type SettingsRange, type TracksFigureDeps, type TracksFigurePaint, type TracksFigureScreen } from '../screens/tracksFigure';
+import { createTracksFigureScreen, type SettingsRange, type TracksFigureDeps, type TracksFigureScreen } from '../screens/tracksFigure';
 import { spectrogramWindowServes, spectrogramZoomWindow, type SpectrogramWindow, type SpectrogramZoomSource } from '../spectrum/spectrogramZoom';
 import { audioById, buttonById, buttonMatching, canvasById, eventTarget, requiredElementById } from './common/domAdapter';
 import { HostMessenger } from './common/hostMessaging';
@@ -39,6 +38,7 @@ import {
 import { createAudioFader } from './playback/audioFade';
 import { PlaybackController } from './playback/playbackController';
 import { createCursorAnswers } from './tracks/cursorAnswers';
+import { createCursorSpectrumPanel } from './tracks/cursorSpectrumPanel';
 import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
@@ -76,7 +76,6 @@ import { LINE_GAP_PX, LINE_PX } from './entry/entryConditions';
 import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from './common/toolbarEvents';
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
 import { selectionFolderButton, selectionLayoutHtml } from './common/selectionLayoutHtml';
-import { ShownSpectrumCursor } from './tracks/spectrumCommitHold';
 import { createFailureHold } from './common/answerStore';
 import { drawAnalysisWindowBand, levelCursorLineStyle, levelLoopOutside, drawDashedTimeLine, paintListened, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from './common/canvasOverlays';
 import { calibrationRequest, channelMetricSummaryHtml, ensureCalibrationStyles } from './tracks/calibrationDecorations';
@@ -343,7 +342,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         runtimeEvents.emit(() => ({
             type: 'spectrum-zoom',
             snapshot: {
-                ...spectrumZoomParts(),
+                ...spectrumPanel.zoomParts(),
                 trackHeight: layout.trackHeight,
                 spectrumOverlayHeight: layout.spectrumOverlayHeight,
             },
@@ -433,17 +432,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             button.setAttribute('data-frequency-scale', next);
             button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
         }
-    }
-    /** The cursor spectrum's peak marks on or off: off, its harmonic lines go too and a click starts none; the setting is kept. */
-    function togglePeakMarks(): void {
-        peakMarks = !peakMarks;
-        persistWebviewState({ peakMarks });
-        if (!peakMarks) spectrumHarmonics = null;
-        for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="peak-marks"]'))) {
-            button.classList.toggle('is-active', peakMarks);
-            button.setAttribute('aria-pressed', String(peakMarks));
-        }
-        renderOverlaySpectrum();
     }
     function syncLinkScalesButton(): void {
         const button = buttonMatching(document, '[data-action="link-scales"]');
@@ -912,46 +900,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * The backend let these kept cursor lines go (its store made room): the tracks' replies naming them are of
      * nothing, so they are forgotten and asked again at the cursor.
      */
-    /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
-    let cursorFigure: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: SampleOpening | null = null;
-    /** The cursor spectrum's harmonic lines: the line clicked and the frequency they start from; none until a click. */
-    let spectrumHarmonics: CursorHarmonics | null = null;
-    /** Whether the cursor spectrum marks its peaks (the ▼ button on the spectrum's own bar; kept). Off: no harmonic lines either. */
-    let peakMarks = persistedStore.snapshot.peakMarks ?? true;
-    /**
-     * A click on a point of the cursor spectrum: its harmonic lines start from the line's peak mark beside it (or
-     * from the point), and a click on their first line takes them away (charts/cursorSpectrum.ts). A double click
-     * resets the zoom, so its first press is taken back.
-     */
-    /** What a harmonic line says: its multiple, and the first the frequency they start from (the place the figure service drew it at). */
-    function harmonicGuideLabel(guide: { at: number; id?: string }): string | undefined {
-        const multiple = harmonicOf(guide);
-        return multiple === null ? undefined : multiple === 1 ? frequencyText(guide.at) : `${multiple}×`;
-    }
-    /** The harmonic lines go (the ✕ beside their header, as a click on their first line). */
-    function clearHarmonics(): void {
-        if (!spectrumHarmonics) return;
-        // ✕ hides itself with the note: hand keyboard focus to the ▼ Peaks button beside the figure, not the page.
-        const hadFocus = document.activeElement?.closest('#spectrum-harmonics') != null;
-        spectrumHarmonics = null;
-        renderOverlaySpectrum();
-        if (hadFocus) document.querySelector<HTMLElement>('#spectrum-zoom-toolbar [data-action="peak-marks"]')?.focus();
-    }
-    /**
-     * While harmonic lines are drawn, the spectrum's header says what they are (multiples of where the user clicked:
-     * the peak beside the click, or the bin read) and offers their ✕: nothing on the plot says so, and in vibration work "1X" reads as the
-     * running speed (#990). Hidden when none is drawn: no click yet, marks off, or their line not on show.
-     */
-    function writeHarmonicsHeader(lines: readonly CursorSpectrumLine[]): void {
-        const holder = document.getElementById('spectrum-harmonics');
-        if (!holder) return;
-        const shown = peakMarks && spectrumHarmonics !== null && lines.some(line => line.id === spectrumHarmonics?.line);
-        holder.hidden = !shown;
-        const text = holder.querySelector<HTMLElement>('.spectrum-harmonics-text');
-        if (shown && text && spectrumHarmonics) text.textContent = STR.harmonicsShown.replace('{frequency}', () => frequencyText(spectrumHarmonics?.at ?? 0));
-    }
     /** The band every ▶ plays through (an Alt+drag on the cursor spectrum picks it); null: the recordings as they are. */
     let listenBand: ListenBand | null = null;
     /**
@@ -985,7 +935,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tilesFrame?.();
         bottom.controls?.sync();
         updateZoomToSelectionBtn();
-        renderOverlaySpectrum();
+        spectrumPanel.draw();
         // Every row's spectrogram draws the band's edges across it.
         scheduleRender();
     }
@@ -999,60 +949,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const low = round(Math.max(0, Math.min(x[0], x[1]))), high = round(Math.max(x[0], x[1]));
         if (high > low) setListenBand({ low, high });
         return () => setListenBand(before);
-    }
-    function spectrumPointClicked(pick: FigurePick): (() => void) | void {
-        if (!peakMarks) return;
-        const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.id === pick.lane);
-        if (!lane?.range) return;
-        const before = spectrumHarmonics;
-        const marks = lane.guides.flatMap(guide => (guide.line !== undefined && guide.upPx !== undefined && markShown(guide.upPx, lane.frame) ? [{ line: guide.line, at: guide.at }] : []));
-        spectrumHarmonics = harmonicsAfterClick(before, {
-            line: pick.line, x: pick.point.x, near: pick.near, lane: lane.lines.map(line => line.id), range: lane.range.x, log: lane.xLog,
-            // The marks shown: one zoomed out of the lane's frame is not drawn, so a click is not beside it.
-            peaks: marks.filter(mark => mark.line === pick.line).map(mark => mark.at),
-            marks,
-        });
-        // A click that changes nothing (the plot's empty part) asks for no picture, and a double click has nothing to take back.
-        if (spectrumHarmonics === before) return;
-        renderOverlaySpectrum();
-        return () => { spectrumHarmonics = before; renderOverlaySpectrum(); };
-    }
-    function cursorFigureScreen(): TracksFigureScreen | null {
-        const host = document.getElementById('spectrum-overlay-plot');
-        if (!host) {
-            cursorFigure?.screen.hide();
-            cursorFigure = null;
-            return null;
-        }
-        if (cursorFigure?.host !== host) {
-            cursorFigure?.screen.hide();
-            const empty = document.getElementById('spectrum-overlay-empty');
-            const readout = document.getElementById('spectrum-freq-readout');
-            cursorFigure = {
-                host,
-                screen: tracksFigure({
-                    host,
-                    ...(readout ? { readout } : {}),
-                    empty: none => { if (empty) empty.hidden = !none; },
-                    // The pair figure shares the frequency axis (R8) and marks the frequency read here (R7).
-                    ranged: x => { pairPanel.across(x); emitSpectrumZoom(); },
-                    read: hz => pairPanel.follow(hz),
-                    drawn: () => { spectrumPictureArrived(); emitSpectrumZoom(); testBridge.publishAfterFrame(); pendingSampleOpening?.progress(); },
-                    letGo: keys => cursorAnswers.forget(keys),
-                    picked: spectrumPointClicked,
-                    banded: x => spectrumBanded(x),
-                    guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
-                }, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
-            };
-        }
-        return cursorFigure.screen;
-    }
-    /** The part of each axis of the cursor spectrum on screen, as the host and the tests are told it. */
-    function spectrumZoomParts(): { specFreqStart: number; specFreqEnd: number; specDbMin: number | null; specDbMax: number | null } {
-        const lane = cursorFigure?.screen.inspect()?.lanes[0];
-        const x = lane?.part?.x, y = lane?.part?.y;
-        const up = lane?.range && y && (y.start > 0 || y.end < 1) ? lane.range.y : null;
-        return { specFreqStart: x?.start ?? 0, specFreqEnd: x?.end ?? 1, specDbMin: up ? up[0] : null, specDbMax: up ? up[1] : null };
     }
     const heightResize = createHeightResize({
         currentHeight: kind => kind === 'track' ? layout.trackHeight : layout.spectrumOverlayHeight,
@@ -1234,9 +1130,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The top frequency of the display settings is the power spectrum's too; a typed dB range is the power spectrum's own.
         settingsRange: () => { const { across } = spectrumSettingsRange(); return across ? { across } : {}; },
         // The pair figure shares the power spectrum's frequency axis (R8): a zoom on either moves both.
-        onRanged(x) { cursorFigureScreen()?.across(x); emitSpectrumZoom(); },
+        onRanged(x) { spectrumPanel.screen()?.across(x); emitSpectrumZoom(); },
         // The pointer is on the pair figure: the power spectrum marks its frequency, with no point read of its own.
-        onRead(frequencyHz) { cursorFigureScreen()?.follow(frequencyHz); },
+        onRead(frequencyHz) { spectrumPanel.screen()?.follow(frequencyHz); },
         onDrawn() { testBridge.publishAfterFrame(); },
         plotHeight: effectiveSpectrumHeight,
         onReferenceChange(reference) {
@@ -1250,8 +1146,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             cursorAnswers.schedule('immediate');
         },
     }, STR);
-    /** The cursor the cursor spectrum's picture is of, which its header names. */
-    const shownSpectrumCursor = new ShownSpectrumCursor();
     const cursorAnswers = createCursorAnswers({
         window, now: spectrumNow, messaging, events: runtimeEvents, trackStore,
         cursor: () => viewState.cursor,
@@ -1266,6 +1160,23 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         refresh: refreshSpectrumViews,
         drawLanes: requestRenderFrame,
         answered: () => testBridge.publishAfterFrame(),
+    });
+    const spectrumPanel = createCursorSpectrumPanel({
+        document, strings: STR, trackStore, answers: cursorAnswers,
+        figure: given => tracksFigure(given, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
+        playing: () => playback.isRunning(),
+        hidden: () => contentType === 'stage',
+        listenBand: () => listenBand,
+        banded: spectrumBanded,
+        fitHeight: syncSpectrumCanvasCssHeight,
+        nameOf: (record, channel) => spectrumSeriesLabel(record.result, channel),
+        colourOf: record => trackColor(record.protocolIndex),
+        settingsRange: spectrumSettingsRange,
+        ranged(x) { pairPanel.across(x); emitSpectrumZoom(); },
+        read(hz) { pairPanel.follow(hz); },
+        drawn() { emitSpectrumZoom(); testBridge.publishAfterFrame(); pendingSampleOpening?.progress(); },
+        peakMarks: persistedStore.snapshot.peakMarks ?? true,
+        keepPeakMarks: on => persistWebviewState({ peakMarks: on }),
     });
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
@@ -2261,7 +2172,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             zoomStart: waveformView.start,
             zoomEnd: waveformView.end,
             spectrogramDisplay: spectrogramSettings.display,
-            spectrumLine: track => !!cursorFigure?.screen.inspect()?.lanes.some(lane => lane.lines.some(line => cursorLineOf(line.id)?.track === track.trackId)),
+            spectrumLine: track => !!spectrumPanel.inspect()?.lanes.some(lane => lane.lines.some(line => cursorLineOf(line.id)?.track === track.trackId)),
             waveformAxisLabels: track => {
                 const lane = rowsScreen.inspect(track.trackId, 0)?.lanes.find(found => found.id === TRACK_WAVE_LANE);
                 return lane ? [...lane.yTicks.map(tick => tick.text), lane.axisNames.y] : [];
@@ -2275,7 +2186,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 const xs = (lane?.lines ?? []).flatMap(line => line.points.flatMap(point => (point ? [point[0]] : [])));
                 return lane && xs.length ? { minX: Math.min(...xs), maxX: Math.max(...xs), left: lane.frame.left, width: lane.frame.width } : null;
             },
-            spectrumTexts: () => (cursorFigure?.screen.inspect()?.lanes ?? []).flatMap(lane => [...lane.xTicks.map(tick => tick.text), lane.axisNames.x, ...lane.yTicks.map(tick => tick.text), lane.axisNames.y]),
+            spectrumTexts: () => (spectrumPanel.inspect()?.lanes ?? []).flatMap(lane => [...lane.xTicks.map(tick => tick.text), lane.axisNames.x, ...lane.yTicks.map(tick => tick.text), lane.axisNames.y]),
             spectrogramTexts: track => {
                 const lane = rowsScreen.inspect(track.trackId, 0)?.lanes.find(found => found.image);
                 return lane?.image ? [...lane.yTicks.map(tick => tick.text), lane.axisNames.y, ...lane.image.colourTicks.map(tick => tick.text), lane.image.colourName] : [];
@@ -2301,8 +2212,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             latestSpectrogram: latestSpectrogram,
             axisLabels: trackSnapshot.axisLabels,
             displayOrder: trackStore.displayOrder.slice(),
-            specFreqStart: spectrumZoomParts().specFreqStart,
-            specFreqEnd: spectrumZoomParts().specFreqEnd,
+            specFreqStart: spectrumPanel.zoomParts().specFreqStart,
+            specFreqEnd: spectrumPanel.zoomParts().specFreqEnd,
             trackHeight: layout.trackHeight,
             spectrumOverlayHeight: layout.spectrumOverlayHeight,
             spectrogramFrequencyView: spectrogramFrequencyView ? { ...spectrogramFrequencyView } : null,
@@ -2425,7 +2336,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             axisWidth: AXIS_W,
             spectrumBandsPerOctave,
             spectrumCollapsed: layout.spectrumCollapsed,
-            peakMarks,
+            peakMarks: spectrumPanel.peaksMarked(),
         }, STR);
     }
     function buildAudioElements() {
@@ -3284,7 +3195,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             button?.setAttribute('aria-pressed', String(bands === next));
         });
         // A zoom on the linear FFT axis means a different range on the log band axis, so start from the whole range.
-        cursorFigureScreen()?.whole();
+        spectrumPanel.screen()?.whole();
         cursorAnswers.invalidate();
         cursorAnswers.schedule('immediate');
     }
@@ -3424,8 +3335,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'toggle-follow-cursor': toggleFollowCursor,
             'link-scales': toggleLinkedScales,
             'frequency-scale': toggleFrequencyScale,
-            'peak-marks': togglePeakMarks,
-            'harmonics-clear': clearHarmonics,
+            'peak-marks': () => spectrumPanel.togglePeakMarks(),
+            'harmonics-clear': () => spectrumPanel.clearHarmonics(),
             'listen-band-clear': () => setListenBand(null),
             'zoom-drag': () => setZoomDragging(!zoomDragging),
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
@@ -3533,12 +3444,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         drawEveryRow: renderEveryLane,
         rowsBusy: () => rowsScreen.busy(),
         openRequestIds: () => cursorAnswers.openRequestIds(),
-        cursorFigure: cursorFigureScreen,
+        cursorFigure: () => spectrumPanel.screen(),
         askCursorSpectra() {
             cursorAnswers.askEvery(viewState.cursor);
             return cursorAnswers.waiting();
         },
-        drawCursorSpectrum: renderOverlaySpectrum,
+        drawCursorSpectrum: () => spectrumPanel.draw(),
     });
     const exportPair = createPairExports({ strings: STR, panel: pairPanel, saving, taskStatus, redraw: scheduleRender });
     const recipeFiles = createRecipeFiles({
@@ -3570,13 +3481,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         scheduleRender();
     }
     function specZoomIn() {
-        cursorFigureScreen()?.zoomKey('in');
+        spectrumPanel.screen()?.zoomKey('in');
     }
     function specZoomOut() {
-        cursorFigureScreen()?.zoomKey('out');
+        spectrumPanel.screen()?.zoomKey('out');
     }
     function specZoomReset() {
-        cursorFigureScreen()?.zoomKey('reset');
+        spectrumPanel.screen()?.zoomKey('reset');
     }
     const waveformRangePopover = installRangePopover(document, {
         rootId: 'waveform-range-popover',
@@ -3631,155 +3542,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function spectrumSeriesLabel(result: ComparisonTrackState, channelIndex: number) {
         return titleOf(result) + ' / ' + channelLabel(result, channelIndex);
     }
-    /** A cursor spectrum line's recording, by its id in the spec (charts/cursorSpectrum.ts). */
-    function spectrumLineRecord(line: string) {
-        const of = cursorLineOf(line);
-        const record = of ? trackStore.get(of.track as TrackId) : undefined;
-        return of && record ? { record, channel: of.channel } : null;
-    }
-    const spectrumPaint: TracksFigurePaint = {
-        name(line) { const of = spectrumLineRecord(line); return of ? spectrumSeriesLabel(of.record.result, of.channel) : line; },
-        colour(line) { const of = spectrumLineRecord(line); return of ? trackColor(of.record.protocolIndex) : '#7f7f7f'; },
-    };
-    /**
-     * The panel's legend: each line's colour and name, so overlaid lines are named without a hover. (The level's name
-     * is on each lane's axis.) Rebuilt only when what it says changes: the figure is shown again on every cursor move.
-     */
-    function writeSpectrumLegend(lines: readonly CursorSpectrumLine[]): void {
-        const el = document.getElementById('spectrum-axis-legend');
-        if (!el) return;
-        const named = lines.map(line => ({ colour: spectrumPaint.colour(line.id), label: spectrumPaint.name(line.id) }));
-        const key = JSON.stringify(named);
-        if (el.getAttribute('data-legend-key') === key) return;
-        el.setAttribute('data-legend-key', key);
-        el.replaceChildren();
-        el.hidden = named.length === 0;
-        const text = (className: string, value: string): HTMLElement => { const made = document.createElement('span'); made.className = className; made.textContent = value; return made; };
-        const item = document.createElement('span');
-        item.className = 'spectrum-axis-legend-item';
-        for (const line of named) {
-            const swatch = document.createElement('span');
-            swatch.className = 'spectrum-axis-legend-swatch';
-            swatch.style.background = line.colour;
-            item.appendChild(swatch);
-            // A long file name is cut, not the channel after it: two channels of one recording stay apart.
-            const cut = line.label.indexOf(' / ');
-            const label = text('spectrum-axis-legend-label', cut < 0 ? line.label : '');
-            if (cut >= 0) {
-                label.appendChild(text('spectrum-axis-legend-file', line.label.slice(0, cut)));
-                label.appendChild(text('spectrum-axis-legend-channel', line.label.slice(cut)));
-            }
-            item.appendChild(label);
-        }
-        el.appendChild(item);
-    }
-    /**
-     * Shows the cursor spectrum: the lines of every shown track's channels at the cursor, in the rows' order
-     * (charts/cursorSpectrum.ts), handed to the Figure. A track the cursor is outside of has no line.
-     *
-     * While a shown track's answers are on their way the last picture stays (the real lines of a moment before), so
-     * the lines of a picture are always of one time, the header's. Stopped, that is until every track's arrive or the
-     * hold runs out (SpectrumCommitHold); playing, until every track's of the time asked at arrive
-     * (playbackSpectrumRound).
-     */
-    function renderOverlaySpectrum() {
-        const screen = cursorFigureScreen();
-        if (!screen) {
-            return;
-        }
-        syncSpectrumCanvasCssHeight();
-        const playing = playback.isRunning(), cursor = cursorAnswers.cursor();
-        const lines: CursorSpectrumLine[] = [];
-        let pending = false;
-        trackStore.displayOrder.forEach(function (trackId) {
-            const record = trackStore.require(trackId);
-            const localNorm = cursorAnswers.localNorm(record, cursor);
-            if (record.runtime.hidden || record.result.error || localNorm === null || localNorm >= 1) {
-                return;
-            }
-            cursorAnswers.ask(record, cursor);
-            const held = cursorAnswers.heldAt(record, cursor);
-            if (!held) {
-                pending = pending || cursorAnswers.onTheWay(record, cursor);
-                return;
-            }
-            const channels = channelsForResult(record.result);
-            held.channels.forEach(function (channel) {
-                if (channel.key === undefined) return;
-                // The answer names the whole recording's level extent of what the line is (the whole-file STFT's, or
-                // the band levels' across the recording): the level axis is of it, so it stays still as the cursor
-                // moves in every mode (#1060, #1062).
-                lines.push({ id: cursorLineId(trackId, channel.channelIndex), key: channel.key, level: channel.level,
-                    calibrated: channels[channel.channelIndex]?.measurement?.calibrationStatus === 'calibrated',
-                    ...(channel.extent !== undefined ? { extent: channel.extent } : {}) });
-            });
-        });
-        if (pending && screen.shown() && (playing || cursorAnswers.holding())) {
-            // The last picture stays: its header keeps that picture's time (ShownSpectrumCursor).
-            shownSpectrumCursor.keep();
-            return;
-        }
-        // With the picture asked for: the header says what its harmonic lines are (a kept picture keeps its own).
-        writeHarmonicsHeader(lines);
-        screen.show(cursorSpectrum(lines, spectrumHarmonics, peakMarks, listenBand), spectrumPaint, spectrumSettingsRange());
-        if (screen.inspect()?.mapped) {
-            // The picture of these lines is on its way and the one before stays on show: the header's time and the
-            // legend stay that picture's until this one arrives (spectrumPictureArrived).
-            shownSpectrumCursor.keep();
-            spectrumToShow = { norm: cursor, lines };
-            return;
-        }
-        spectrumToShow = null;
-        shownSpectrumCursor.drawn(cursor);
-        writeSpectrumLegend(lines);
-    }
-    /** The cursor and the lines of the picture on its way, said beside the figure once it is on show. */
-    let spectrumToShow: { norm: number; lines: CursorSpectrumLine[] } | null = null;
-    function spectrumPictureArrived() {
-        if (!spectrumToShow) return;
-        const next = spectrumToShow;
-        spectrumToShow = null;
-        shownSpectrumCursor.drawn(next.norm);
-        // The cursor went on meanwhile: this picture is a kept one already.
-        if (next.norm !== cursorAnswers.cursor()) shownSpectrumCursor.keep();
-        writeSpectrumLegend(next.lines);
-        writeSpectrumCursorTime();
-    }
     function refreshSpectrumViews() {
         // The comparison hides the spectrum panel; it is drawn again on leaving it.
         if (contentType !== 'stage') {
-            renderOverlaySpectrum();
+            spectrumPanel.draw();
         }
         pairPanel.render();
         emitSpectrumZoom();
-        writeSpectrumCursorTime();
-    }
-    function writeSpectrumCursorTime() {
-        const el = document.getElementById('spectrum-cursor-time');
-        if (el) {
-            const gs = trackStore.globalSpan();
-            // While the last picture is kept, its time: the lines, readouts and window caption are of that picture.
-            const shownNorm = contentType !== 'stage' ? shownSpectrumCursor.at(cursorAnswers.cursor()) : cursorAnswers.cursor();
-            el.textContent = '@ ' + formatClockTime(gs.startSec + shownNorm * gs.spanSec) + analysisWindowCaption();
-        }
-    }
-    function analysisWindowCaption() {
-        const gs = trackStore.globalSpan();
-        const captions = new Set<string>();
-        for (const trackId of trackStore.displayOrder) {
-            const band = cursorAnswers.windowBand(trackStore.require(trackId).protocolIndex, 0);
-            if (band) {
-                const ms = (band.endNorm - band.startNorm) * gs.spanSec * 1000;
-                // Written by the plots' own number text (a true minus): "−0.012–0.010 s (21.33 ms)".
-                captions.add(STR.spectrumAnalysisWindow + (band.window ? ' ' + band.window : '') + ' '
-                    + withMinus((gs.startSec + band.startNorm * gs.spanSec).toFixed(3)) + '–' + secondsText(gs.startSec + band.endNorm * gs.spanSec, 3)
-                    + ' (' + withMinus(ms.toFixed(ms < 10 ? 2 : 1)) + ' ms)');
-            }
-        }
-        if (captions.size === 0) {
-            return '';
-        }
-        return '  ' + (captions.size === 1 ? captions.values().next().value : STR.spectrumAnalysisWindowPerTrack);
+        spectrumPanel.writeCursorTime();
     }
     function removeTrack(trackId: TrackId) {
         const record = trackStore.get(trackId);
@@ -3933,21 +3703,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             moveCursor(Math.min(1, Math.max(0, (seconds - span.startSec) / span.spanSec)));
             cursorAnswers.schedule('immediate');
         },
-        harmonicsNear: (trackId, nearHz) => {
-            const lineId = cursorLineId(trackId, 0);
-            // The picture at the cursor set, not one before it (a kept one, or one still on its way).
-            if (spectrumToShow || !shownSpectrumCursor.isDrawnAt(viewState.cursor)) return 'waiting';
-            const lane = cursorFigure?.screen.inspect()?.lanes.find(item => item.lines.some(line => line.id === lineId));
-            if (!lane) return 'waiting';
-            if (!peakMarks) return 'none';
-            const marks = lane.guides.filter(guide => guide.line === lineId && guide.upPx !== undefined && markShown(guide.upPx, lane.frame));
-            const nearest = marks.reduce<typeof marks[number] | undefined>((best, mark) => (!best || Math.abs(mark.at - nearHz) < Math.abs(best.at - nearHz) ? mark : best), undefined);
-            // Only a peak beside the frequency the recording was made with: another peak would draw the wrong story.
-            if (!nearest || Math.abs(nearest.at - nearHz) > 0.1 * nearHz) return 'none';
-            spectrumHarmonics = { line: lineId, at: nearest.at };
-            renderOverlaySpectrum();
-            return 'drawn';
-        },
+        harmonicsNear: (trackId, nearHz) => spectrumPanel.harmonicsNear(trackId, nearHz, viewState.cursor),
         tableReady: () => entryScreen.loaded(),
         sortByValue: () => entryScreen.setSort('value', true),
         compare: (basePath, comparedPath, operation) => entryScreen.compareOn(basePath, comparedPath, operation),
