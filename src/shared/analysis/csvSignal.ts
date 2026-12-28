@@ -10,7 +10,8 @@ const MOST_OFF_GRID = 0.25;
 /** Intervals that differ by less than this share of one are even: the times were not rounded as they were written. */
 const EVEN = 1e-6;
 
-const cellsOf = (line: string): string[] => line.split(',').map(cell => cell.trim().replace(/^"(.*)"$/, '$1').trim());
+/** A line's cells. A cell that begins with a quote runs to its closing one, commas and all, as wandas reads it. */
+const cellsOf = (line: string): string[] => [...`,${line}`.matchAll(/,(?:"([^"]*(?:""[^"]*)*)"[^,]*|([^,]*))/g)].map(([, quoted, plain]) => (quoted ?? plain).trim());
 const isNumber = (cell: string): boolean => cell !== '' && Number.isFinite(Number(cell));
 /** A sample not there: wandas reads it as NaN. */
 const isBlank = (cell: string): boolean => cell === '' || /^nan$/i.test(cell);

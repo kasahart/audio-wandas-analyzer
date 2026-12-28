@@ -9,7 +9,10 @@ import type { HeaderProbe } from './entryHeaders';
 
 export interface NotListed {
     unreadable: Array<{ filePath: string; reason: string }>;
-    /** The tables of values, without the one whose values are in the table. */
+    /**
+     * The tables of values, without the one whose values are in the table. A picked CSV says its name but not its
+     * folder: where several tables have that name, which of them it is is not known, and all of them are named.
+     */
     tables: string[];
     unmatched: CsvMatch['unmatched'];
 }
@@ -18,9 +21,11 @@ export function notListed(listing: readonly string[], headers: Pick<HeaderProbe,
     const unreadable = listing.flatMap(filePath => { const reason = headers.errors.get(filePath); return reason === undefined ? [] : [{ filePath, reason }]; });
     // An unreadable recording is said once, as unreadable.
     const broken = new Set(unreadable.map(item => item.filePath));
+    const tables = listing.filter(headers.isTable);
+    const named = tables.filter(path => baseName(path) === attached.csv?.name);
     return {
         unreadable,
-        tables: listing.filter(path => headers.isTable(path) && baseName(path) !== attached.csv?.name),
+        tables: named.length === 1 ? tables.filter(path => path !== named[0]) : tables,
         unmatched: attached.csv && attached.match ? attached.match.unmatched.filter(item => !item.filePath || !broken.has(item.filePath)) : [],
     };
 }

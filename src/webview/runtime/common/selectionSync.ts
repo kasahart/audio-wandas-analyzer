@@ -30,6 +30,8 @@ export class SelectionSync {
     /** The files the host lists now, and how many of them are recordings. */
     private listing: readonly string[];
     private listedCountValue: number;
+    /** Which of the listed files are recordings, as far as their first rows were read. */
+    private isRecording = surelyRecording;
     private hostSelection = new Set<string>();
     /** The files of the last request to analyse that the host has not answered for yet (a result, or left out). */
     private awaiting = new Set<string>();
@@ -59,14 +61,19 @@ export class SelectionSync {
     /** The host listed `filePaths` under `rootLabel`; a new folder starts with no tracks. */
     showListing(rootLabel: string, filePaths: readonly string[], newFolder: boolean): void {
         this.rootLabelValue = rootLabel;
-        if (newFolder) this.selection.clear();
+        if (newFolder) {
+            this.selection.clear();
+            this.isRecording = surelyRecording;
+        }
         this.listing = filePaths;
-        this.listedCountValue = filePaths.filter(surelyRecording).length;
+        // Files beside the current ones: the CSVs already read stay what they were read as.
+        this.listedCountValue = filePaths.filter(this.isRecording).length;
     }
 
     /** The first rows of the listed CSVs were read: the recordings are counted again. What the count was, where it changed. */
     recount(isRecording: (path: string) => boolean): number | null {
         const before = this.listedCountValue;
+        this.isRecording = isRecording;
         this.listedCountValue = this.listing.filter(isRecording).length;
         return this.listedCountValue === before ? null : before;
     }
