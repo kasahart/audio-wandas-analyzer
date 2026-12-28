@@ -101,6 +101,8 @@ LEVEL_BYTES = 8
 
 #: An STFT that takes less than this is computed without asking how much memory is free, beside any other.
 SMALL_STFT_BYTES = 512 * 1024 * 1024
+#: The least overlap [%] the settings offer (STFT_OVERLAP_PERCENT_OPTIONS): one below is not recommended.
+LEAST_OVERLAP = 50
 
 #: Samples, over all channels, taken at a time from a long recording: 64 MiB in float64.
 PART_SAMPLES = 1 << 23
@@ -500,7 +502,7 @@ class AnalysisEngine:
                 fitting = next(
                     (
                         percent
-                        for percent in range(99, -1, -1)
+                        for percent in range(99, LEAST_OVERLAP - 1, -1)
                         if (hop := max(1, round(n_fft * (1 - percent / 100)))) > hop_length
                         and self.stft_fits(length, channels, n_fft, hop, small_too=True)
                     ),

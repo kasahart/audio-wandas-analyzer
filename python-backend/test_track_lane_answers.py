@@ -301,22 +301,40 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
     assert "noLevels" not in fits and "image" in cast(list[dict[str, object]], fits["channels"])[0]
     # One that is small enough to be computed without asking is recommended only where it fits too.
     monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", needs(60))
-    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(40))
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(55))
     named = answers(75).get("fittingOverlapPercent")
-    assert isinstance(named, int) and needs(named) <= needs(40), rule
+    assert isinstance(named, int) and needs(named) <= needs(55), rule
     monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
-    # Not even without an overlap: no overlap is named (the default analysis fits).
-    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
-    none = answers(67)
-    assert none["noLevels"] == "no-memory" and "fittingOverlapPercent" not in none, rule
     # The automatic settings name none: they are what "use the default analysis" would say.
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
     automatic = dict(service.track_answers(SOUND, scale="log"))
     assert "noLevels" not in automatic and "fittingOverlapPercent" not in automatic, rule
     assert all("image" not in channel for channel in cast(list[dict[str, object]], automatic["channels"])), rule
     # The memory would do, and nothing could keep the levels.
     monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: None)
     monkeypatch.setattr(type(STORE), "has_room", lambda _store, _nbytes: False)
-    assert answers(67)["noLevels"] == "no-memory", rule
+    unkept = answers(67)
+    assert all("image" not in channel for channel in cast(list[dict[str, object]], unkept["channels"])), rule
+    assert "noLevels" not in unkept, rule
+
+
+def test_the_default_analysis_is_recommended_only_where_it_fits(
+    service: AnalysisService, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    count = 8000 * 400
+    path = tmp_path / "long.wav"
+    sf.write(path, np.zeros(count, dtype=np.float32), 8000, subtype="FLOAT")
+    n_fft, hop, _window = resolve_stft_params(count, None)
+    default = (count // hop + 2) * (n_fft // 2 + 1) * analysis_engine.STFT_BYTES_PER_CELL
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    for free, said in ((default, "no-memory"), (default - 1, None)):
+        monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda free=free: free)
+        options = {"nFft": 256, "overlapPercent": 50, "window": "hann"}
+        refused = dict(service.track_answers(path, stft_options=options))
+        assert (refused.get("noLevels"), "fittingOverlapPercent" in refused) == (said, False), (
+            "Rule: a row never recommends settings that are refused next (issue #1220)."
+            " Fix: track_answers (services/analysis_service.py)"
+        )
 
 
 def test_large_stfts_are_computed_one_after_another_with_their_levels(
