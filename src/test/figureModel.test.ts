@@ -249,7 +249,7 @@ test('the structural check fails on each injected bug: every violation of class 
         ['webview/runtime/compare/trackStagePainter.ts', 'const inputOf = (layer: StageLayer) => tracks[0]?.input;', 'first-track-input'],
         // A1, A3, A7: a base group chosen by hand, of another reference or with pending files kept.
         // V9, B2: rows compared by a key of unit and reference of their own.
-        ['webview/runtime/entryTable.ts', 'const key = JSON.stringify([input.channels.length, input.unit, input.ref]);', 'identity'],
+        ['webview/runtime/entry/entryTableHtml.ts', 'const key = JSON.stringify([input.channels.length, input.unit, input.ref]);', 'identity'],
         // V8: lines put on an axis by the text of their axis name.
         ['webview/runtime/compare/pairSpectrum.ts', 'const drawn = ok.filter(curve => curve.response.axisLabel === axisLabel);', 'identity'],
         // Pending counted in n; A10: a heading's count of every recording asked for; a count of ok answers by hand.
@@ -260,7 +260,7 @@ test('the structural check fails on each injected bug: every violation of class 
         ['webview/runtime/entry/entryRuntime.ts', 'const band = `${bandLabel(model.band)} dB`;', 'bare-db'],
         ['webview/runtime/entry/entryRuntime.ts', 'const header = [strings.entryColLeq, strings.reportBaseLeq];', 'csv-column'],
         // V5: an axis named uncalibrated while any recording on it is.
-        ['webview/runtime/entrySidePlots.ts', 'const calibrated = files.every(path => !!scanned.get(path)?.calibrated);', 'every-calibrated'],
+        ['webview/runtime/entry/entryRuntime.ts', 'const calibrated = files.every(path => !!scanned.get(path)?.calibrated);', 'every-calibrated'],
         // V6: the page's calibration note from the table's rows.
         ['webview/runtime/compare/compareReport.ts', 'const uncalibrated = new Set(input.model.rows.map(row => row.uncalibrated));', 'table-calibration'],
         // V7: a level written in wandas' bare levelUnit.
@@ -271,7 +271,7 @@ test('the structural check fails on each injected bug: every violation of class 
         ['webview/runtime/comparisonRuntime.ts', 'const results = new Map([...data.results, ...measured]);', 'mixed-results'],
         // Class sweep 3: a CSV column in "dB(A)" (V6), a reference defaulted before anything is read (V9), in the layer too.
         ['shared/i18n/strings.ts', "const columns = { entryColLeq: 'Leq dB(A)' };", 'default-reference'],
-        ['webview/runtime/entrySidePlots.ts', "const label = folder.label || 'dBFS';", 'default-reference'],
+        ['webview/runtime/entry/entryRuntime.ts', "const label = folder.label || 'dBFS';", 'default-reference'],
         ['webview/runtime/common/figureModel.ts', "const unit = response?.levelReferenceLabel ?? 'dB';", 'default-reference'],
         // V4: a median line calibrated when any one is, outside medianInputOf; V8: empty axes named by the first track.
         ['webview/runtime/compare/trackStageMode.ts', "const calibrated = inputs.every(input => input?.calibrationStatus === 'calibrated');", 'every-calibrated'],
