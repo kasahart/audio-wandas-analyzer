@@ -25,3 +25,4 @@ browser-dist/
 manual-check-files/
 e2e-files/
 .skip-gate-*/
+.flaky-gate-*/
