@@ -6,6 +6,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Tracks: about 100 or more tracks no longer freeze the panel. Every row read its sound file as it was made; a recording's sound is now read when it is played (#1217).
 - **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
 - Opening a folder works when one of its subfolders cannot be read (`lost+found`, a restricted folder on a share): the rest is listed, and a message names what was left out. Nothing was listed before. The browser version does the same (#1229).
 
