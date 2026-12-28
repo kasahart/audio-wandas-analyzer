@@ -1299,3 +1299,49 @@ def test_the_steps_of_a_long_recording_are_refused_before_they_are_computed_wher
     for free in (needed, None):
         monkeypatch.setattr(scan_service, "free_memory_bytes", lambda free=free: free)
         assert _scan(service, path, stage=stage)["ok"], rule
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_a_pair_with_the_base_is_refused_before_either_recording_is_computed_where_the_memory_is_not_enough(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: bool
+) -> None:
+    from services import scan_service
+
+    rule = (
+        "Rule: the memory a recording's steps and its base's take is compared with what is free before they are"
+        " computed (issue #1264). Fix: _room_for_steps's callers (services/scan_service.py)"
+    )
+    pair = {
+        "id": "node-c",
+        "operation": "wandas.audio.coherence",
+        "version": 2,
+        "inputs": ["node-0" if before else "node-1"],
+        "params": {"$type": "map", "entries": []},
+    }
+    recipe = json.loads(json.dumps(ENTRY_RECIPE))
+    if before:
+        recipe["nodes"][1]["inputs"] = ["node-c"]
+        recipe["nodes"].insert(1, pair)
+    else:
+        recipe["nodes"] = [*recipe["nodes"][:2], pair]
+        recipe["output"] = "node-c"
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5), _sine(700, 0.5)])
+    # Twice as long: after the slice the recording itself has the room, its base has not.
+    base = _write(tmp_path / "base.wav", [np.tile(_sine(900, 0.5), 2), np.tile(_sine(700, 0.5), 2)])
+    reference = {"filePath": base, "step": "node-c", "recipe": _with_channel(recipe, 0)}
+    one = 2 * RATE * scan_service.STEP_BYTES_PER_SAMPLE
+    computed: list[object] = []
+    computed_once = scan_service.computed_once
+    monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
+    monkeypatch.setattr(scan_service, "computed_once", lambda frame: computed.append(frame) or computed_once(frame))
+
+    def asked(free: int) -> dict:
+        monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: free)
+        service = AnalysisService(AnalysisEngine())
+        return _scan(service, path, recipe=_with_channel(recipe, 1), stage="node-c", reference=reference)
+
+    refused = asked(3 * one - 1 if before else 2 * one - 1)
+    assert (refused["ok"], refused.get("misfit"), len(computed)) == (False, "no-memory", 0 if before else 1), rule
+    assert "failedStep" not in refused, rule
+    enough = asked(3 * one if before else 2 * one)
+    assert enough["ok"], enough
