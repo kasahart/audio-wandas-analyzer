@@ -379,7 +379,8 @@ class SummaryIndex:
         )
         found = self._db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
         if found is None:
-            self._db.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
+            # (Two connections may prepare the same new file at once: the first one's row stands.)
+            self._db.execute("INSERT OR IGNORE INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
             self._db.commit()
         elif found[0] == "3":
             # Schema 3 held one channel of each recording. The table only keeps what the recordings answer: its rows
