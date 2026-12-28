@@ -1395,7 +1395,14 @@ export interface UiStrings {
     pyReplacesPackages: string;
     pyExternallyManaged: string;
     pyBtnInstall: string;
-    pyBtnCreateVenv: string;
+    pyBtnCreateShared: string;
+    pyBtnUseShared: string;
+    /** The extension's own environment, used for every folder. */
+    pySharedName: string;
+    pyPickSharedDescription: string;
+    pyPickCreateSharedDetail: string;
+    pySharedBusy: string;
+    pyVenvMoved: string;
     pyBtnSelect: string;
     pyBtnShowLog: string;
     pyBtnOpenBrowser: string;
@@ -2673,13 +2680,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooOld: 'WaveGaze Audio Analyzer needs Python {minimum} or later. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
         pyCandidateNotFound: 'not found',
         pyCandidateFailed: 'did not run: {detail}',
-        pyPipUnavailable: 'pip is not available in {command}. Select another environment or create a .venv.',
+        pyPipUnavailable: 'pip is not available in {command}. Select another environment or create one.',
         pyCheckFailed: 'Could not check the Python packages in {command}. See the log for details.',
         pyMissingPackages: 'WaveGaze Audio Analyzer needs compatible Python packages in {command}: {packages}',
         pyReplacesPackages: '{command} has {installed}, which is newer than WaveGaze Audio Analyzer works with: it needs {packages}. Installing here would replace yours with an older version. A separate environment leaves it as it is.',
-        pyExternallyManaged: '{command} is managed by the operating system (PEP 668), so packages cannot be installed into it. Create a .venv or select another environment.',
+        pyExternallyManaged: '{command} is managed by the operating system (PEP 668), so packages cannot be installed into it. Create an environment or select another one.',
         pyBtnInstall: 'Install',
-        pyBtnCreateVenv: 'Create .venv and Install',
+        pyBtnCreateShared: 'Create Environment (about 570 MB)',
+        pyBtnUseShared: 'Use the WaveGaze Environment',
+        pySharedName: 'WaveGaze environment',
+        pyPickSharedDescription: 'Used for every folder',
+        pyPickCreateSharedDetail: 'Made once in the extension\'s own storage and used for every folder',
+        pySharedBusy: 'The Python environment is being created already, perhaps in another window. It is used here too when it is ready.',
+        pyVenvMoved: 'This Python wrote the environment to another place than {path} (Python from the Microsoft Store does). Install Python from python.org, or create a .venv in the folder you have open (Select Environment).',
         pyBtnSelect: 'Select Environment',
         pyBtnShowLog: 'Show Log',
         pyBtnOpenBrowser: 'Try Browser Version',
@@ -3950,13 +3963,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooOld: 'WaveGaze Audio Analyzer には Python {minimum} 以降が必要です。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザ版で試せます。',
         pyCandidateNotFound: '見つかりません',
         pyCandidateFailed: '起動できません: {detail}',
-        pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか .venv を作成してください。',
+        pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか、環境を作ってください。',
         pyCheckFailed: '{command} の Python パッケージを確認できませんでした。詳細はログを参照してください。',
         pyMissingPackages: 'WaveGaze Audio Analyzer には {command} に互換性のある Python パッケージが必要です: {packages}',
         pyReplacesPackages: '{command} には {installed} が入っていて、WaveGaze Audio Analyzer が使える版より新しいものです。必要なのは {packages} です。ここにインストールすると古い版に置き換わります。別の環境を使えば、今の版はそのまま残ります。',
-        pyExternallyManaged: '{command} は OS が管理している環境 (PEP 668) のため、パッケージをインストールできません。.venv を作成するか別の環境を選択してください。',
+        pyExternallyManaged: '{command} は OS が管理している環境 (PEP 668) のため、パッケージをインストールできません。環境を作るか、別の環境を選択してください。',
         pyBtnInstall: 'インストール',
-        pyBtnCreateVenv: '.venv を作成してインストール',
+        pyBtnCreateShared: '環境を作る（約 570 MB）',
+        pyBtnUseShared: 'WaveGaze の環境を使う',
+        pySharedName: 'WaveGaze の環境',
+        pyPickSharedDescription: 'どのフォルダでも使います',
+        pyPickCreateSharedDetail: '拡張機能の保存場所に 1 回だけ作り、どのフォルダでも使います',
+        pySharedBusy: 'Python の環境は、いま作成中です（別のウィンドウのこともあります）。できあがると、ここでも使います。',
+        pyVenvMoved: 'この Python は {path} とは別の場所に環境を作りました（Microsoft Store の Python で起こります）。python.org の Python を入れるか、「環境を選択」で、開いているフォルダに .venv を作ってください。',
         pyBtnSelect: '環境を選択',
         pyBtnShowLog: 'ログを表示',
         pyBtnOpenBrowser: 'ブラウザ版で試す',

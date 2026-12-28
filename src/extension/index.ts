@@ -28,7 +28,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
     const perfChannel = vscode.window.createOutputChannel('WaveGaze Audio Analyzer (perf)');
     const logPerf = (line: string): void => { perfChannel.appendLine(line); };
     const logChannel = vscode.window.createOutputChannel('WaveGaze Audio Analyzer', { log: true });
-    const pythonEnvironment = new PythonEnvironment(context.extensionPath);
+    const pythonEnvironment = new PythonEnvironment(context.extensionPath, context.globalStorageUri.fsPath);
     const pythonStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
     pythonStatusBarItem.command = 'audioWandasAnalyzer.selectPythonEnvironment';
     const updateStatusBarVisibility = (): void => {
