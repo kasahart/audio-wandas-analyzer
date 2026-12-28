@@ -61,8 +61,8 @@ export class PythonBackendServer extends AnalysisClient {
     private readonly armOnStart = new Map<string, () => void>();
     /** The file of each pending request, and whether Python has begun it: what a killed process was working on. */
     private readonly requestFiles = new Map<string, { file: string; begun: boolean }>();
-    /** The files of the requests given up on that Python works on still (it says `dropped` at their end): they take memory too. */
-    private readonly abandonedFiles = new Map<string, string>();
+    /** The same for each request given up on, until Python says `dropped` at its end: one that runs on takes memory too. */
+    private readonly abandonedFiles = new Map<string, { file: string; begun: boolean }>();
     private readyAt = 0;
     private crashes = 0;
     private restartNotBefore = 0;
@@ -193,12 +193,16 @@ export class PythonBackendServer extends AnalysisClient {
         if (!abandoned) return;
         this.pending.delete(requestId);
         const ofFile = this.requestFiles.get(requestId);
-        if (ofFile?.begun) this.abandonedFiles.set(requestId, ofFile.file);
+        // Also one not begun as far as is known here: Python's word that it began may still be on its way.
+        if (ofFile) this.abandonedFiles.set(requestId, ofFile);
         abandoned.reject(reason);
         this.abandoned.add(requestId);
         if (this.abandoned.size > PythonBackendServer.ABANDONED_LIMIT) {
             const oldest = this.abandoned.values().next();
-            if (!oldest.done) this.abandoned.delete(oldest.value);
+            if (!oldest.done) {
+                this.abandoned.delete(oldest.value);
+                this.abandonedFiles.delete(oldest.value);
+            }
         }
         const control: BackendCancelControl = { cmd: 'cancel', requestIds: [requestId] };
         // Without a backend there is nothing left to stop.
@@ -260,8 +264,8 @@ export class PythonBackendServer extends AnalysisClient {
     }
 
     private filesBegun(): string[] {
-        const begun = [...this.requestFiles.values()].filter(request => request.begun).map(({ file }) => file);
-        return [...new Set([...this.abandonedFiles.values(), ...begun].map(file => path.basename(file)))];
+        const begun = [...this.abandonedFiles.values(), ...this.requestFiles.values()].filter(request => request.begun);
+        return [...new Set(begun.map(({ file }) => path.basename(file)))];
     }
 
     private ensureRunning(): Promise<void> {
@@ -487,7 +491,7 @@ export class PythonBackendServer extends AnalysisClient {
     }
 
     private onStarted(requestId: string): void {
-        const ofFile = this.requestFiles.get(requestId);
+        const ofFile = this.requestFiles.get(requestId) ?? this.abandonedFiles.get(requestId);
         if (ofFile) ofFile.begun = true;
         const arm = this.armOnStart.get(requestId);
         this.armOnStart.delete(requestId);

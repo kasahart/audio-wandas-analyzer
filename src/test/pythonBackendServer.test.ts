@@ -784,6 +784,32 @@ test('a killed Python names a cancelled file it still worked on, and not one who
     } finally { server.dispose(); }
 });
 
+test('a cancelled file is named although Python\'s word that it had begun came after the cancel; one dropped from the queue is not', async () => {
+    const { server, children } = recipeRestartHarness(false);
+    try {
+        await server.warmup();
+        const cancelled = async (file: string): Promise<Record<string, unknown>> => {
+            const source = tokenSource();
+            const analysis = server.analyze(file, {}, source.token as never);
+            await settle();
+            const command = children[0].commands.at(-1)!;
+            source.cancel();
+            await assert.rejects(analysis, (error: Error) => error.name === 'Canceled');
+            return command;
+        };
+        const queued = await cancelled('/data/queued.wav');
+        children[0].stdout.write(`${JSON.stringify({ type: 'dropped', requestId: queued.requestId })}\n`);
+        await cancelled('/data/unknown.wav');
+        children[0].start(await cancelled('/data/long.wav') as never);
+        const short = server.analyze('/data/short.wav', {});
+        await settle();
+        children[0].start(children[0].commands.at(-1)!);
+        await settle();
+        children[0].exit(null, 'SIGKILL');
+        await assert.rejects(short, (error: Error) => (error.cause as BackendKilledError).files.join() === 'long.wav,short.wav');
+    } finally { server.dispose(); }
+});
+
 test('a write error on a dying backend stdin is logged instead of thrown', async () => {
     const logged: string[] = [];
     const { server, children } = recipeRestartHarness(false, false, undefined, { events: { log: line => { logged.push(line); } } });
