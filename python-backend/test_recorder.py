@@ -3,7 +3,11 @@ that every way out releases the input."""
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import sys
+import tempfile
 import threading
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -436,3 +440,163 @@ def test_a_take_of_more_than_two_channels_shows_each_channels_waveform_only() ->
     assert all("image" in channel for channel in two["channels"])
     let_go("eight")
     let_go("two")
+
+
+_TAKE_IN_ANOTHER_PROCESS = """
+import json, sys, time
+sys.path.insert(0, sys.argv[1])
+from test_recorder import RATE, _sounddevice
+from services.recorder import Recorder
+module, streams = _sounddevice()
+recorder = Recorder(lambda: module)
+opened = recorder.start("ALSA/Mic")
+streams[0].feed(1.0, 0.25)
+while recorder._take.blocks.qsize():
+    time.sleep(0.01)
+recorder._take.raw.flush()
+print(json.dumps(opened), flush=True)
+time.sleep(60)
+"""
+
+
+@pytest.fixture(autouse=True)
+def temporary(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A temporary folder of the test's own: takes other tests, or a running Analyzer, left are not in it."""
+    folder = tmp_path_factory.mktemp("temporary")
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
+
+
+@pytest.fixture
+def other_process(temporary: Path) -> Any:
+    """A backend of its own with one second of a take recorded, still running."""
+    environment = {**os.environ, "TMPDIR": str(temporary), "TEMP": str(temporary), "TMP": str(temporary)}
+    process = subprocess.Popen(
+        [sys.executable, "-c", _TAKE_IN_ANOTHER_PROCESS, str(Path(__file__).parent)],
+        stdout=subprocess.PIPE,
+        text=True,
+        env=environment,
+    )
+    assert process.stdout is not None
+    try:
+        yield process, json.loads(process.stdout.readline())
+    finally:
+        process.kill()
+        process.wait()
+        process.stdout.close()
+
+
+def _left_once_let_go(recorder: Recorder) -> Any:
+    """What was left, once the system has let go of the ended process's locks (on Windows a moment later)."""
+    for _ in range(100):
+        if left := recorder.inputs().get("left"):
+            return left
+        threading.Event().wait(0.05)
+    return []
+
+
+@pytest.mark.parametrize("step", ["stop", "cancel"])
+def test_a_take_is_saved_or_dropped_though_the_locks_of_its_ended_process_go_a_moment_later(
+    step: str, other_process: Any, temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    process, opened = other_process
+    process.kill()
+    process.wait()
+    module, _ = _sounddevice()
+    hold, asked = recorder_module._hold, []
+
+    def held_a_moment_longer(note: Any) -> bool:
+        asked.append(note)
+        return len(asked) > 3 and hold(note)
+
+    monkeypatch.setattr(recorder_module, "_hold", held_a_moment_longer)
+    recorder = Recorder(lambda: module)
+    fix = "Fix: recorder.py _left_take_let_go waits for the lock (_LET_GO_SECONDS)"
+    if step == "stop":
+        assert recorder.stop(opened["takeId"], str(tmp_path / "rec.wav"), 10**9)["frames"] == RATE, fix
+    else:
+        assert recorder.cancel(opened["takeId"]) == {"cancelled": True}, fix
+        assert not list(temporary.glob("awa-recording-*")), "a cancelled take does not come back at the next Record"
+
+
+def test_a_take_whose_process_ended_is_saved_by_the_next_one(
+    other_process: Any, temporary: Path, tmp_path: Path
+) -> None:
+    process, opened = other_process
+    module, _ = _sounddevice()
+    recorder = Recorder(lambda: module)
+    assert "left" not in recorder.inputs(), "a take still running in another window is its own"
+    with pytest.raises(InputError, match="no recording is running"):
+        recorder.stop(opened["takeId"], None, 10**9)
+    process.kill()
+    process.wait()
+
+    [left] = _left_once_let_go(recorder)
+    assert {key: left[key] for key in ("takeId", "rate", "channels")} == {
+        "takeId": opened["takeId"],
+        "rate": RATE,
+        "channels": 2,
+    }
+    with pytest.raises(InputError):
+        recorder.status(opened["takeId"])
+    assert recorder.stop(opened["takeId"], None, 10**9) == {"frames": RATE, "overflows": 0}
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(opened["takeId"], str(target), 10**9) == {"frames": RATE, "overflows": 0}
+    samples, rate = sf.read(target, dtype="float32")
+    assert rate == RATE and samples.shape == (RATE, 2)
+    np.testing.assert_array_equal(samples, 0.25)
+    assert list(temporary.iterdir()) == [], "Fix: recorder.py _LeftTake.discard_raw removes the raw file and its note"
+
+
+def test_a_take_whose_process_ended_can_be_dropped_and_a_new_start_leaves_it(
+    other_process: Any, temporary: Path
+) -> None:
+    process, opened = other_process
+    process.kill()
+    process.wait()
+    for path in temporary.iterdir():
+        os.utime(path, (0, 0))
+    module, _ = _sounddevice()
+    recorder = Recorder(lambda: module)
+    new = str(recorder.start(None)["takeId"])
+    assert recorder.cancel(new) == {"cancelled": True}
+    assert len(_left_once_let_go(recorder)) == 1, "Rule: a take is never removed before it was saved. Fix: recorder.py"
+    assert recorder.cancel(opened["takeId"]) == {"cancelled": True}
+    assert list(temporary.iterdir()) == []
+
+
+def test_a_note_that_cannot_be_read_stops_nothing(temporary: Path) -> None:
+    for name, text in (("a", "{"), ("b", "[]"), ("c", '{"takeId": "c", "rate": 0, "channels": 1, "started": 0}')):
+        (temporary / f"awa-recording-{name}.f32").write_bytes(b"\0" * 8)
+        (temporary / f"awa-recording-{name}.json").write_text(text)
+    module, _ = _sounddevice()
+    assert "left" not in Recorder(lambda: module).inputs()
+
+
+def test_a_take_being_saved_is_not_one_that_was_left(
+    temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another panel's Record asks for what was left while this take's file is written (#1225)."""
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+    write = recorder_module.write_float_wav
+    seen: list[object] = []
+    ask = "from services.recorder import Recorder; print(Recorder().left())"
+
+    def asked_while_writing(*arguments: Any) -> None:
+        seen.append(recorder.left())
+        environment = {**os.environ, "TMPDIR": str(temporary), "TEMP": str(temporary), "TMP": str(temporary)}
+        other = [sys.executable, "-c", ask]
+        folder = Path(__file__).parent
+        seen.append(json.loads(subprocess.check_output(other, env=environment, cwd=folder, text=True)))
+        write(*arguments)
+
+    monkeypatch.setattr(recorder_module, "write_float_wav", asked_while_writing)
+    assert recorder.stop(take_id, str(tmp_path / "rec.wav"), 10**9)["frames"] == RATE // 2
+    assert seen == [[], []], (
+        "Rule: a take is its process's until it is saved or dropped. Fix: recorder.py _OWN keeps its note from being"
+        " opened again, which would let go of its lock"
+    )
+    assert list(temporary.iterdir()) == []

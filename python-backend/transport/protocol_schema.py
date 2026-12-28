@@ -1565,6 +1565,21 @@ DEFINITIONS: dict[str, Schema] = {
                 },
             },
             "defaultId": {"type": "string"},
+            # Takes whose backend ended while they were made and that nobody saved: ``record-stop`` saves one by its
+            # id, ``record-cancel`` drops it. ``startedMs``: when it began (ms from 1970).
+            "left": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["takeId", "rate", "channels", "startedMs"],
+                    "properties": {
+                        "takeId": {"type": "string"},
+                        "rate": {"type": "integer", "minimum": 1},
+                        "channels": {"type": "integer", "minimum": 1, "maximum": RECORDING_MAX_CHANNELS},
+                        "startedMs": {"type": "integer"},
+                    },
+                },
+            },
         },
     },
     # The summary table (services/summary_builds.py). ``indexPath`` is the table's file, ``root`` the folder and
