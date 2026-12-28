@@ -1,3 +1,4 @@
+import type { AppliedCalibration } from '../shared/analysis/calibrationModel';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -355,9 +356,10 @@ test('a calibration change refreshes every lane that shows the file, under each 
         const refreshed = whenSeen<AnalysisUpdateMessage>((update) => update.results.length === 2
             && update.results.every((entry) => entry.analysisRevision === 1));
         const notices: string[] = [];
-        const marks: Array<number[] | undefined> = [];
-        const markOnly: Array<[string, number[]]> = [];
-        let applies = [0];
+        const marks: Array<AppliedCalibration[] | undefined> = [];
+        const markOnly: Array<[string, AppliedCalibration[]]> = [];
+        const pascal: AppliedCalibration = { channelIndex: 0, source: 'manual', factor: 10, unit: 'Pa', referenceValue: 2e-5 };
+        let applied = [pascal];
         let appliedListener: ((key: string) => void) | undefined;
         const panel: PanelHandle = {
             webview: {
@@ -366,10 +368,10 @@ test('a calibration change refreshes every lane that shows the file, under each 
                     if ((message as { type?: unknown }).type === 'analysis-update') { refreshed.see(message as AnalysisUpdateMessage); }
                     if ((message as { type?: unknown }).type === 'entry-calibration-changed') {
                         notices.push((message as { filePath: string }).filePath);
-                        marks.push((message as { calibrated?: number[] }).calibrated);
+                        marks.push((message as { calibrated?: AppliedCalibration[] }).calibrated);
                     }
                     if ((message as { type?: unknown }).type === 'entry-calibration-mark') {
-                        markOnly.push([(message as { filePath: string }).filePath, (message as { calibrated: number[] }).calibrated]);
+                        markOnly.push([(message as { filePath: string }).filePath, (message as { calibrated: AppliedCalibration[] }).calibrated]);
                     }
                     return true;
                 },
@@ -425,7 +427,7 @@ test('a calibration change refreshes every lane that shows the file, under each 
                     return { dispose: () => undefined };
                 },
                 profile: () => undefined, configureTrack: async () => undefined,
-                applies: () => applies,
+                applied: () => applied,
                 onDidChangeApplied: (listener) => {
                     appliedListener = listener;
                     return { dispose: () => undefined };
@@ -450,14 +452,14 @@ test('a calibration change refreshes every lane that shows the file, under each 
         // canonical key, which the webview cannot compare its paths with).
         assert.deepEqual(notices, [linkPath, targetPath]);
         assert.deepEqual(displayed.map((entry) => [entry.filePath, entry.analysisRevision]), [[linkPath, 1], [targetPath, 1]]);
-        assert.deepEqual(marks, [[0], [0]]);
+        assert.deepEqual(marks, [[pascal], [pascal]], 'the values go along: an export hands them on (#1290)');
 
         // A read of the file named other content than its calibration was confirmed for: the folder table's mark
         // follows under each path, and nothing is analysed again (#901 item 3).
-        applies = [];
+        applied = [];
         appliedListener?.(calibrationFileKey(targetPath));
         assert.deepEqual(markOnly, [[linkPath, []], [targetPath, []]],
-            'Rule: the calibrated mark follows what applies to the file as read (#901). Fix: PanelController posts entry-calibration-mark with calibration.applies() on onDidChangeApplied');
+            'Rule: the calibrated mark follows what applies to the file as read (#901). Fix: PanelController posts entry-calibration-mark with calibration.applied() on onDidChangeApplied');
         assert.deepEqual(notices, [linkPath, targetPath], 'Rule: a mark-only change is not a calibration change, which would make the webview scan the file again. Fix: post entry-calibration-mark, not entry-calibration-changed');
         assert.deepEqual(refreshCalls, [[linkPath], [targetPath]], 'no value changed: nothing is analysed again');
         controller.dispose();

@@ -58,9 +58,9 @@ test('a batch\'s targets.csv keeps a recording path and an id column with commas
     const picked = readDatasetCsv(new TextEncoder().encode('audio_file,"id, ""sample""",level\r\n"a, b.wav",S1,1\r\n'), 'picked.csv');
     const files = ['/d/a, b.wav'];
     const all = datasetRows(files, '/d', matchCsv(picked, files, '/d').attributes, new Map());
-    const { files: written } = batchBundle({ recipe, recipeName: 'Standard', rows: all, allRows: all, rootPath: '/d', idColumn: 'id, "sample"', now: new Date(2026, 0, 1) });
+    const { files: written } = batchBundle({ recipe, recipeName: 'Standard', rows: all, allRows: all, rootPath: '/d', idColumn: 'id, "sample"', now: new Date(2026, 0, 1), calibrations: () => [] });
     const records = assertCsvFormat(written.find(file => file.name === 'targets.csv')?.text ?? '', 'targets.csv');
-    assert.deepEqual(records, [['path', 'channel', 'recipe', 'id, "sample"'], ['a, b.wav', '', 'Standard.recipe.json', 'S1']]);
+    assert.deepEqual(records, [['path', 'channel', 'recipe', 'factor', 'unit', 'reference', 'id, "sample"'], ['a, b.wav', '', 'Standard.recipe.json', '', '', '', 'S1']]);
 });
 
 test('every CSV the Analyzer writes quotes its fields through shared/utils/csv.ts: no writer doubles quotes of its own', () => {

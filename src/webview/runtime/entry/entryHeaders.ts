@@ -3,6 +3,7 @@
  * what reading a set of recordings costs by those lengths.
  */
 import { createLatestAnswers, type AnswerVersion } from '../common/answerStore';
+import type { AppliedCalibration } from '../../../shared/analysis/calibrationModel';
 import type { EntryProbeMessage, EntryProbePublication } from '../../../shared/analysis/entryScan';
 
 /**
@@ -19,13 +20,13 @@ export function readCost(paths: readonly string[], durationOf: (path: string) =>
     return { seconds, ms: paths.length * PER_FILE_MS + PER_AUDIO_SECOND_MS * seconds };
 }
 
-export interface HeaderInfo { durationS?: number; sampleRate?: number; calibrated?: readonly number[] }
+export interface HeaderInfo { durationS?: number; sampleRate?: number; calibrated?: readonly AppliedCalibration[] }
 
 export interface HeaderProbe {
     /** Channels read from the headers, the headers that could not be read (why), and the lengths the headers say. */
     readonly channels: ReadonlyMap<string, number>;
     readonly errors: ReadonlyMap<string, string>;
-    /** Each file's own information: the length and the sample rate its header says, and which of its channels (from 0) the host has a calibration for. */
+    /** Each file's own information: the length and the sample rate its header says, and the calibrations the host has for its channels. */
     readonly info: ReadonlyMap<string, HeaderInfo>;
     /** The reading running, as far as it has come. */
     progress(): { done: number; total: number } | null;
@@ -42,8 +43,10 @@ export interface HeaderProbe {
     take(publication: EntryProbePublication): 'stale' | 'result' | 'done';
     /** Forgets every header and the reading running (another folder). */
     clear(): void;
-    /** The host says the file's calibration is another now: which of its channels have one (its header is as it was). */
-    calibrated(path: string, calibrated: readonly number[]): void;
+    /** The host says the file's calibration is another now: its channels' (its header is as it was). */
+    calibrated(path: string, calibrated: readonly AppliedCalibration[]): void;
+    /** The calibrations of these files, each file once (none: the file is uncalibrated, or its header is not in yet). */
+    calibrations(paths: readonly string[]): Array<{ path: string; channels: readonly AppliedCalibration[] }>;
 }
 
 /**
@@ -92,5 +95,6 @@ export function createHeaderProbe(versionOf: (path: string) => number = () => 0,
             running = null;
         },
         calibrated(path, calibrated) { infoAnswers.set(path, { ...infoAnswers.view.get(path), calibrated }, infoAnswers.under(path)); },
+        calibrations: paths => [...new Set(paths)].map(path => ({ path, channels: infoAnswers.view.get(path)?.calibrated ?? [] })),
     };
 }

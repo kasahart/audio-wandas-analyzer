@@ -1,3 +1,4 @@
+import type { AppliedCalibration } from './calibrationModel';
 import type { FigureCommand, FigureRequestMessage, FigureResultMessage } from '../protocol/figureMessages';
 import { type BackendPayload, type BackendResult, type ScanResult } from '../protocol/backendProtocol';
 import { AUDIO_HEAD_BYTES, channelsFromHeader, type ChannelProbe } from './audioHeader';
@@ -41,9 +42,9 @@ export interface EntryProbeCancelMessage {
     type: 'entry-probe-cancel';
 }
 
-/** Host → webview: one file's header: its channels, unknown (a format read only by its decoder), or why it could not be read; `calibrated`: the channels (from 0) with a calibration. */
+/** Host → webview: one file's header: its channels, unknown (a format read only by its decoder), or why it could not be read; `calibrated`: the calibrations that apply to its channels. */
 export type EntryProbePublication =
-    | { type: 'entry-probe-result'; requestId: string; filePath: string; channels?: number; durationS?: number; sampleRate?: number; calibrated?: number[]; unknown?: true; error?: string }
+    | { type: 'entry-probe-result'; requestId: string; filePath: string; channels?: number; durationS?: number; sampleRate?: number; calibrated?: AppliedCalibration[]; unknown?: true; error?: string }
     | { type: 'entry-probe-done'; requestId: string };
 
 /** Webview → host: keep this condition table for the next session (null forgets it). */
@@ -109,12 +110,12 @@ export type EntryPublication =
         /** The folder's stored session and CSV, at open. */
         session?: Record<string, unknown>; csv?: { name: string; text: string } }
     /** A file's calibration changed (its canonical path): what was drawn of it is of the old calibration. */
-    | { type: 'entry-calibration-changed'; filePath: string; calibrated?: number[] }
+    | { type: 'entry-calibration-changed'; filePath: string; calibrated?: AppliedCalibration[] }
     /**
      * Only the calibrated marks of the file's channels changed (a read of it named another content, #901): no calibration value
      * changed, so what is drawn of it stays (its pictures' basis does not move) and nothing is scanned again.
      */
-    | { type: 'entry-calibration-mark'; filePath: string; calibrated: number[] }
+    | { type: 'entry-calibration-mark'; filePath: string; calibrated: AppliedCalibration[] }
     /** A file was written on disk (recorded again, replaced) while the panel names it: its header and pictures are of the old version.
      *  `current`: the panel's analysis of the file already read the version now on disk (the notice came late), so
      *  only what is read apart from that analysis (its header, Compare's scans) is read again; its tracks stay. */
@@ -133,8 +134,8 @@ export const folderKey = (key: string, rootPath: string): string => `${key}:${ro
 export const compareScanAsker = (requestId: string): string => requestId.replace(/-[^-]*$/, '');
 /** Host-specific halves of the entry and the comparison's scans: how a file's header is read, a file scanned, a session stored. */
 export interface EntryScanPorts {
-    /** The file's channels (from 0) that have a calibration now (their levels are in a physical unit); absent where the host has no calibration: none has one there. */
-    calibrated?(filePath: string): number[];
+    /** The calibrations that apply to the file's channels now (their levels are in a physical unit); absent where the host has no calibration: none has one there. */
+    calibrated?(filePath: string): AppliedCalibration[];
     scan(filePath: string, stage: string, region?: EntryRegion, recipe?: RecipeDocument, reference?: ScanReference, offsetSeconds?: number): Promise<ScanResult>;
     /**
      * One request of the figure service (figure-draw / read / export / release / count), handed to the backend as it is,

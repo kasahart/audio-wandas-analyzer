@@ -669,7 +669,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** A row's file information: what the header says, and whether the host has a calibration for the row's channel (any channel, while the header has not said how many there are), in the screen's word. */
     const infoOf = (filePath: string, channel?: number): FileInfo => {
         const { calibrated: channels, ...info } = headers.info.get(filePath) ?? {};
-        const calibrated = channels && (channel === undefined ? channels.length > 0 : channels.includes(channel));
+        const calibrated = channels && (channel === undefined ? channels.length > 0 : channels.some(item => item.channelIndex === channel));
         return { ...info, ...(calibrated !== undefined ? { calibrated, calibration: calibrated ? strings.entryCalibrated : strings.entryUncalibrated } : {}) };
     };
     function groupOptions(): Array<{ id: GroupId; label: string }> {
@@ -1037,7 +1037,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const idColumn = attached.csv && attached.csv.idColumn && attached.csv.idColumn !== attached.csv.audioColumn ? attached.csv.idColumn : undefined;
         // The Web host lists a picked folder as /sources/<name>: the README then asks for the folder instead.
         const runRoot = rootPath.startsWith('/sources/') ? '' : rootPath;
-        const { folder, files } = batchBundle({ recipe, recipeName: strings.stepRecipeName, rows: targets, allRows: rows, rootPath, runRoot, idColumn, now: new Date() });
+        const { folder, files } = batchBundle({ recipe, recipeName: strings.stepRecipeName, rows: targets, allRows: rows, rootPath, runRoot, idColumn, now: new Date(), calibrations: path => headers.info.get(path)?.calibrated });
         closePopovers();
         deps.saveFolder?.(folder, files, saved => strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', () => saved));
     }
@@ -2036,9 +2036,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // A slot's row key is that row (#1027); a file's path, its slot's row else its first.
             const path = fileOfKey(line);
             const row = (line !== path ? rowOf(line) : undefined) ?? entryBase.slotRowOf(path) ?? rows.find(item => item.filePath === path);
-            const columns = attached.csv?.attributes ?? [];
+            const columns = attached.csv?.attributes ?? [], base = entryBase.resolve(against ?? line, byGroup);
             return {
-                ...rowInfo(line), channel: entryBase.stageChannel(line, against ?? line, byGroup), base: entryBase.resolve(against ?? line, byGroup).definition,
+                ...rowInfo(line), channel: entryBase.stageChannel(line, against ?? line, byGroup), base: base.definition, calibrations: headers.calibrations([line, ...base.members].map(fileOfKey)),
                 cells: row ? [...columns.map(column => row.attributes?.[column] ?? ''), ...row.folders] : [],
             };
         },

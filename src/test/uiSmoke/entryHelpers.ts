@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { backendRequired, testPython } from '../helpers/python';
+import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
 import { buildUiSmokeEntryHtml } from './buildHtml';
 import { toggleTableSize } from './viewSwitch';
 
@@ -64,14 +65,17 @@ export interface OpenEntryOptions {
      * What the files' headers say, by path: a channel count, an error, or its channels, length and rate. A file not
      * named here is answered with its fixture's own header (`result.input`). `null` leaves the probe running.
      */
-    headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] }> | null;
+    headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: AppliedCalibration[] }> | null;
     /** The table opens beside the tracks; most table checks widen it first (the switch's Table), as a user looking at many rows does. */
     docked?: boolean;
     /** The page as a new panel opens it, with none of the settings the smoke pages start with (buildHtml.ts). */
     fresh?: boolean;
 }
 
-type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] };
+/** A calibration of a file's channel (from 0), as the host tells it. */
+export const calibratedAt = (channelIndex: number, factor = 1): AppliedCalibration => ({ channelIndex, source: 'manual', factor, unit: 'Pa', referenceValue: 2e-5 });
+
+type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: AppliedCalibration[] };
 
 /**
  * A fixture file's own header, as the host's probe reads it: its channels, length, rate and whether it is calibrated.
@@ -81,7 +85,7 @@ function headerOf(file: ScannedFile): Header | undefined {
     if (file.result.ok === false) return typeof file.result.reason === 'string' && file.result.reason ? file.result.reason : 'not a WAV header';
     const input = file.result.input as { channels?: unknown[]; durationS?: number; fs?: number; calibrationStatus?: string } | undefined;
     if (!input || !Array.isArray(input.channels) || typeof input.durationS !== 'number') return undefined;
-    return { channels: input.channels.length, durationS: input.durationS, ...(typeof input.fs === 'number' ? { sampleRate: input.fs } : {}), calibrated: input.calibrationStatus === 'calibrated' ? input.channels.map((_, channel) => channel) : [] };
+    return { channels: input.channels.length, durationS: input.durationS, ...(typeof input.fs === 'number' ? { sampleRate: input.fs } : {}), calibrated: input.calibrationStatus === 'calibrated' ? input.channels.map((_, channel) => calibratedAt(channel)) : [] };
 }
 
 export async function openEntry(page: Page, files: ScannedFile[], options: OpenEntryOptions | string = {}): Promise<number> {
