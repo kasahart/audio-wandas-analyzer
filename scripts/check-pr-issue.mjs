@@ -5,7 +5,7 @@
 import { pathToFileURL } from 'node:url';
 
 /** Bots whose pull request says itself what it changes and why. */
-const EXEMPT_AUTHORS = ['dependabot[bot]'];
+const EXEMPT_AUTHORS = ['dependabot[bot]', 'github-actions[bot]'];
 
 /** GitHub's longer ways to write "#12" for an issue of this repository. */
 const LONG_REFERENCE = /(?:https:\/\/github\.com\/)?kasahart\/audio-wandas-analyzer(?:\/issues\/|#)(?=\d)/gi;

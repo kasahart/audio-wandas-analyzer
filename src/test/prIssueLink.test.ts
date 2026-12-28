@@ -35,8 +35,8 @@ test('a pull request that names no issue fails: none, a bare number, the templat
     );
 });
 
-test('Dependabot needs no issue', () => {
-    assert.deepEqual(problems([{ login: 'dependabot[bot]', body: 'Bumps x.' }]), [null], FIX);
+test('the bots that update dependencies need no issue', () => {
+    assert.deepEqual(problems([{ login: 'dependabot[bot]', body: 'Bumps x.' }, { login: 'github-actions[bot]', body: 'Moves the pins.' }]), [null, null], FIX);
 });
 
 test('CI runs the check in a job that main requires', () => {
