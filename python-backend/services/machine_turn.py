@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 
@@ -32,6 +32,15 @@ def _lock(descriptor: int) -> None:
         import fcntl
 
         fcntl.flock(descriptor, fcntl.LOCK_EX)
+
+
+def _unlock(descriptor: int) -> None:
+    """Gives the lock back at once (Windows gives it back some time after the file is closed)."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        with suppress(OSError):
+            msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
 
 
 class MachineTurn:
@@ -53,7 +62,8 @@ class MachineTurn:
             finally:
                 self._depth -= 1
                 if held is not None:
-                    os.close(held)  # Gives the lock back.
+                    _unlock(held)
+                    os.close(held)
 
     def _open(self) -> int | None:
         try:

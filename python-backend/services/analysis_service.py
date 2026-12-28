@@ -923,6 +923,8 @@ class AnalysisService:
                                 log_extents[index],
                                 spreads[index],
                             )
+                        # Let go in its turn: the next one is held to the memory free then.
+                        del stft, levels
                 else:
                     if windowed and time_window is not None:
                         hop = max(
@@ -1133,11 +1135,13 @@ class AnalysisService:
             with self.engine.room_for_stft(count, 1, n_fft, hop):
                 stft = compute_spectrogram(frame.get_channel(channel), n_fft, hop, window)
                 levels = np.asarray(stft.dB)
-            found = spectrogram_frame_centers(stft)
-            centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate
-            levels = levels[0] if levels.ndim == 3 else levels
-            freqs = np.asarray(stft.freqs, dtype=np.float64)
-            keep_tile_image(key, extent_key, centres, freqs, levels, identity, scale, count / rate)
+                found = spectrogram_frame_centers(stft)
+                centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate
+                levels = levels[0] if levels.ndim == 3 else levels
+                freqs = np.asarray(stft.freqs, dtype=np.float64)
+                keep_tile_image(key, extent_key, centres, freqs, levels, identity, scale, count / rate)
+                # Let go in its turn: the next one is held to the memory free then.
+                del stft, levels
         picture = STORE.get(key)
         if isinstance(picture, ImageData):
             answers["image"] = key
