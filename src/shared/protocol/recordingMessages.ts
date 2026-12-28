@@ -27,8 +27,8 @@ export interface RecordingValues {
     status: { frames: number; channels: number; peakDbfs: number | null; channelPeaksDbfs?: Array<number | null> };
     /** The take's newest seconds as kept answers (their keys), for the strip under the bar (#874). */
     live: RecordLiveResult;
-    /** seconds 0: nothing arrived, so no file was written. */
-    keep: { seconds: number; path?: string; gaps?: number };
+    /** seconds 0: nothing arrived, so no file was written. cut: why the take ends early (its temporary file was full). */
+    keep: { seconds: number; path?: string; gaps?: number; cut?: string };
     discard: Record<string, never>;
 }
 
