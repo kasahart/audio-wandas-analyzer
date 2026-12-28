@@ -31,9 +31,9 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   型付き request transport と表示中の calibration/STFT context を提供する。
 - `runAnalysisBatch` は逐次処理、`SessionRequests` は世代・request ID・dispose 後の応答排除を担当する。
   Web の clear は世代を進めて再利用し、native Panel dispose は閉鎖する。再生成 Panel は別 session。
-- `OpenSources` は結果 collection と owner の参照同一性を管理する。native は借用した directory cache を
-  選択解除・detach 時にも保持し、revision 不一致だけを除去する。Web は所有 source の drop/clear 時に
-  lease を無効化して Blob を解放する。Worker unload/terminate、許可パス、native 取消は adapter の責務。
+- 解析結果はどの holder も `createLatestAnswers` に置く (docs/plot-layers.md)。native の folder cache (`panelSession.ts`) は
+  選択解除では残し、作った条件 (STFT とディスク上の版) か校正 revision の不一致、別 folder、detach、dispose で手放す。Web (`staticHost.ts`) は `OpenSources` が
+  所有する source の drop/clear 時に、その解析結果と Blob を解放する。Worker unload/terminate、許可パス、native 取消は adapter の責務。
 - `AnalysisContextPolicy.current/discardStale` は native の校正 store を注入する。
   lazy request の明示 revision（0 を含む）は表示済み context として優先する。analyze は現 store の
   context を使い、一致した stale profile の破棄後だけ1回再試行する。取消 token は初回と再試行で共通。
