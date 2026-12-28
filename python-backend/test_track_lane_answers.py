@@ -304,3 +304,51 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
     monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: None)
     monkeypatch.setattr(type(STORE), "has_room", lambda _store, _nbytes: False)
     assert answers(67)["noLevels"] == "no-memory", rule
+
+
+def test_large_stfts_are_computed_one_after_another_with_their_levels(
+    service: AnalysisService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    rule = (
+        "Rule: a large STFT is held to the memory free now, so the next one waits until the levels of the one before"
+        " are made and kept too (issue #1220). Fix: large_stft around all that is made of a whole STFT"
+        " (services/analysis_engine.py, analysis_service.py)"
+    )
+    from services import tracks_answers
+
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    service.engine.get_file(SOUND)
+    keeping, go_on, second = threading.Event(), threading.Event(), threading.Event()
+    keep, compute = tracks_answers.keep_track_image, analysis_engine.compute_spectrogram
+
+    def held(*args: object, **named: object) -> object:
+        keeping.set()
+        assert go_on.wait(30)
+        return keep(*args, **named)  # type: ignore[arg-type]
+
+    def counted(frame: object, n_fft: int, hop: int, window: str) -> object:
+        if n_fft == 512:
+            second.set()
+        return compute(frame, n_fft, hop, window)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(tracks_answers, "keep_track_image", held)
+    monkeypatch.setattr(analysis_engine, "compute_spectrogram", counted)
+    replies: dict[int, dict[str, object]] = {}
+
+    def ask(n_fft: int) -> None:
+        # An overlap no other test asks for: levels kept already would not be computed.
+        options = {"nFft": n_fft, "overlapPercent": 37, "window": "hann"}
+        replies[n_fft] = dict(service.track_answers(SOUND, stft_options=options))
+
+    threads = [threading.Thread(target=ask, args=(n_fft,), daemon=True) for n_fft in (256, 512)]
+    threads[0].start()
+    assert keeping.wait(30)
+    threads[1].start()
+    assert not second.wait(0.5), rule
+    go_on.set()
+    for thread in threads:
+        thread.join(30)
+    assert second.is_set() and sorted(replies) == [256, 512], rule
+    assert all("noLevels" not in reply for reply in replies.values())

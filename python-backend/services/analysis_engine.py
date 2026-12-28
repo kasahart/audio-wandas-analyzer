@@ -278,8 +278,8 @@ class AnalysisEngine:
         self._lock = threading.RLock()
         # One build lock per file path or STFT key while requests for it are in flight; the last one out removes it.
         self._loading: dict[Hashable, _LoadSlot] = {}
-        #: Held while a large STFT is computed (``room_for_stft``).
-        self._large_stft = threading.Lock()
+        #: Held while a large STFT and its levels are computed (``large_stft``).
+        self._large_stft = threading.RLock()
 
     @contextmanager
     def _single_flight(self, key: Hashable) -> Iterator[None]:
@@ -375,11 +375,13 @@ class AnalysisEngine:
             # SciPy's padded STFT needs at least half a window of samples.
             raise AnalysisSettingsError("Audio is too short for this STFT window; choose a smaller window")
         key = (resolved.signature, n_fft, hop_length, window)
-        # Two requests for one file's STFT run at once; the second waits for the first's STFT, not a copy.
-        with self._single_flight((cached.path, key)):
+        # Two requests for one file's STFT run at once; the second waits for the first's STFT, not a copy. The turn of a
+        # large one is taken first, here as by a caller that holds it for the levels: the other order would deadlock.
+        size = (analysis_frame.n_samples, analysis_frame.n_channels, n_fft, hop_length)
+        with self.large_stft(*size), self._single_flight((cached.path, key)):
             spectrogram = cached.spectrograms.get(key)
             if spectrogram is None:
-                with self.room_for_stft(analysis_frame.n_samples, analysis_frame.n_channels, n_fft, hop_length):
+                with self.room_for_stft(*size):
                     spectrogram = (
                         compute_spectrogram(analysis_frame, n_fft, hop_length, window)
                         .astype(SPECTROGRAM_CACHE_DTYPE)
@@ -480,12 +482,18 @@ class AnalysisEngine:
         return (free is None or needed <= free) and STORE.has_room(cells * LEVEL_BYTES)
 
     @contextmanager
+    def large_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
+        """Around computing an STFT and what is made of all of it (its levels take as much memory again): large ones
+        are computed one after another, since each is held to the memory free now (``stft_fits``)."""
+        cells = (length // hop_length + 2) * (n_fft // 2 + 1) * channels
+        with self._large_stft if cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES else nullcontext():
+            yield
+
+    @contextmanager
     def room_for_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
         """Around computing an STFT: raises MemoryBudgetError, with the overlap that would do, where it does not fit
-        (``stft_fits``). Large ones are computed one after another, since each is held to the memory free now."""
-        cells = (length // hop_length + 2) * (n_fft // 2 + 1) * channels
-        large = cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES
-        with self._large_stft if large else nullcontext():
+        (``stft_fits``); a large one in its turn (``large_stft``)."""
+        with self.large_stft(length, channels, n_fft, hop_length):
             if not self.stft_fits(length, channels, n_fft, hop_length):
                 fitting = next(
                     (

@@ -5,6 +5,7 @@ import io
 import math
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, TypedDict, cast
 
@@ -515,27 +516,28 @@ class AnalysisService:
                 for index in range(count)
             ]
             if not all(extent_has_log_part(key) for key in bases):
-                try:
-                    stft = self.engine.get_spectrogram(
-                        cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
-                    )
-                except (AnalysisSettingsError, MemoryBudgetError):
-                    # Too short a recording for its STFT, or too large an STFT for the browser's Worker: no whole
-                    # extent; the lines seen widen one (below).
-                    stft = None
-                if stft is not None:
-                    levels = np.asarray(stft.dB)
-                    levels = levels[np.newaxis] if levels.ndim == 2 else levels
-                    freqs = np.asarray(stft.freqs, dtype=np.float64)
-                    for index, key in enumerate(bases):
-                        keep_track_image_extent(
-                            key,
-                            level_extent(levels[index]),
-                            identities[index],
-                            level_extent_on_log_axis(levels[index], freqs),
-                            level_spread(levels[index], identities[index][1]),
+                with self.engine.large_stft(int(frame.n_samples), count, n_fft, hop):
+                    try:
+                        stft = self.engine.get_spectrogram(
+                            cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
                         )
-                    del levels
+                    except (AnalysisSettingsError, MemoryBudgetError):
+                        # Too short a recording for its STFT, or too large an STFT for the browser's Worker: no whole
+                        # extent; the lines seen widen one (below).
+                        stft = None
+                    if stft is not None:
+                        levels = np.asarray(stft.dB)
+                        levels = levels[np.newaxis] if levels.ndim == 2 else levels
+                        freqs = np.asarray(stft.freqs, dtype=np.float64)
+                        for index, key in enumerate(bases):
+                            keep_track_image_extent(
+                                key,
+                                level_extent(levels[index]),
+                                identities[index],
+                                level_extent_on_log_axis(levels[index], freqs),
+                                level_spread(levels[index], identities[index][1]),
+                            )
+                        del levels
         keys: list[str | None] = []
         for index, base in enumerate(bases):
             row = found.rows[index]
@@ -818,18 +820,19 @@ class AnalysisService:
                             found_log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
                             found_spreads = [image.spread for image in images]
                         else:
-                            spectrogram_whole = self.engine.get_spectrogram(
-                                cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
-                            )
-                            whole = np.asarray(spectrogram_whole.dB)
-                            whole = whole[np.newaxis] if whole.ndim == 2 else whole
-                            whole_freqs = np.asarray(spectrogram_whole.freqs, dtype=np.float64)
-                            found_extents = [level_extent(whole[index]) for index in range(channel_count)]
-                            found_log_extents = [
-                                level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
-                            ]
-                            found_spreads = [level_spread(whole[i], identities[i][1]) for i in range(channel_count)]
-                            del whole
+                            with self.engine.large_stft(count, channel_count, n_fft, hop):
+                                spectrogram_whole = self.engine.get_spectrogram(
+                                    cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
+                                )
+                                whole = np.asarray(spectrogram_whole.dB)
+                                whole = whole[np.newaxis] if whole.ndim == 2 else whole
+                                whole_freqs = np.asarray(spectrogram_whole.freqs, dtype=np.float64)
+                                found_extents = [level_extent(whole[index]) for index in range(channel_count)]
+                                found_log_extents = [
+                                    level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
+                                ]
+                                found_spreads = [level_spread(whole[i], identities[i][1]) for i in range(channel_count)]
+                                del whole
                         for index, key in enumerate(image_extent_keys):
                             keep_track_image_extent(
                                 key,
@@ -839,78 +842,87 @@ class AnalysisService:
                                 found_spreads[index],
                             )
                 elif not all(kept(key) for key in image_keys):
-                    if windowed and time_window is not None:
-                        stft, centres, hop = zoom_window_spectrogram(frame, n_fft, window, time_window)
-                        frames = spectrogram_window_frames(centres, duration, time_window)
-                        stft, centres = stft[:, :, frames], centres[frames]
-                    else:
-                        stft = self.engine.get_spectrogram(
-                            cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
-                        )
-                        found = spectrogram_frame_centers(stft)
-                        centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate
-                    levels = np.asarray(stft.dB)
-                    levels = levels[np.newaxis] if levels.ndim == 2 else levels
-                    freqs = np.asarray(stft.freqs, dtype=np.float64)
-                    # The colours are the whole recording's: a window's own STFT is coloured by the whole file's levels.
-                    level_extents: list[tuple[float, float] | None]
-                    log_extents: list[tuple[float, float] | None]
-                    spreads: list[LevelSpread | None]
-                    if windowed and time_window is not None:
-                        whole_hop = resolve_stft_params(count, stft_options)[1]
-                        whole_keys = [
-                            track_image_key(
-                                cached.input_id, resolved.signature, index, ("whole", n_fft, whole_hop, window), scale
-                            )
-                            for index in range(channel_count)
-                        ]
-                        held = [STORE.get(key) for key in whole_keys]
-                        if all(isinstance(image, ImageData) for image in held):
-                            images = [image for image in held if isinstance(image, ImageData)]
-                            level_extents = [image.extent for image in images]
-                            log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
-                            spreads = [image.spread for image in images]
+                    with nullcontext() if windowed else self.engine.large_stft(count, channel_count, n_fft, hop):
+                        if windowed and time_window is not None:
+                            stft, centres, hop = zoom_window_spectrogram(frame, n_fft, window, time_window)
+                            frames = spectrogram_window_frames(centres, duration, time_window)
+                            stft, centres = stft[:, :, frames], centres[frames]
                         else:
-                            spectrogram_whole = self.engine.get_spectrogram(
-                                cached.path,
-                                n_fft,
-                                whole_hop,
-                                window,
-                                calibration_profile,
-                                source_version=cached.version,
+                            stft = self.engine.get_spectrogram(
+                                cached.path, n_fft, hop, window, calibration_profile, source_version=cached.version
                             )
-                            whole = np.asarray(spectrogram_whole.dB)
-                            whole = whole[np.newaxis] if whole.ndim == 2 else whole
-                            whole_freqs = np.asarray(spectrogram_whole.freqs, dtype=np.float64)
-                            level_extents = [level_extent(whole[index]) for index in range(channel_count)]
-                            log_extents = [
-                                level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
+                            found = spectrogram_frame_centers(stft)
+                            centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate
+                        levels = np.asarray(stft.dB)
+                        levels = levels[np.newaxis] if levels.ndim == 2 else levels
+                        freqs = np.asarray(stft.freqs, dtype=np.float64)
+                        # The colours are the whole recording's: a window's own STFT is coloured by the whole
+                        # file's levels.
+                        level_extents: list[tuple[float, float] | None]
+                        log_extents: list[tuple[float, float] | None]
+                        spreads: list[LevelSpread | None]
+                        if windowed and time_window is not None:
+                            whole_hop = resolve_stft_params(count, stft_options)[1]
+                            whole_keys = [
+                                track_image_key(
+                                    cached.input_id,
+                                    resolved.signature,
+                                    index,
+                                    ("whole", n_fft, whole_hop, window),
+                                    scale,
+                                )
+                                for index in range(channel_count)
                             ]
-                            spreads = [level_spread(whole[i], identities[i][1]) for i in range(channel_count)]
-                            del whole
-                    else:
-                        level_extents = [level_extent(levels[index]) for index in range(channel_count)]
-                        log_extents = [level_extent_on_log_axis(levels[index], freqs) for index in range(channel_count)]
-                        spreads = [level_spread(levels[i], identities[i][1]) for i in range(channel_count)]
-                    for index, key in enumerate(image_keys):
-                        keep_track_image(
-                            key,
-                            centres,
-                            freqs,
-                            levels[index],
-                            identities[index],
-                            scale,
-                            duration,
-                            level_extents[index],
-                            spread=spreads[index],
-                        )
-                        keep_track_image_extent(
-                            image_extent_keys[index],
-                            level_extents[index],
-                            identities[index],
-                            log_extents[index],
-                            spreads[index],
-                        )
+                            held = [STORE.get(key) for key in whole_keys]
+                            if all(isinstance(image, ImageData) for image in held):
+                                images = [image for image in held if isinstance(image, ImageData)]
+                                level_extents = [image.extent for image in images]
+                                log_extents = [level_extent_on_log_axis(image.values, image.ys) for image in images]
+                                spreads = [image.spread for image in images]
+                            else:
+                                with self.engine.large_stft(count, channel_count, n_fft, whole_hop):
+                                    spectrogram_whole = self.engine.get_spectrogram(
+                                        cached.path,
+                                        n_fft,
+                                        whole_hop,
+                                        window,
+                                        calibration_profile,
+                                        source_version=cached.version,
+                                    )
+                                    whole = np.asarray(spectrogram_whole.dB)
+                                    whole = whole[np.newaxis] if whole.ndim == 2 else whole
+                                    whole_freqs = np.asarray(spectrogram_whole.freqs, dtype=np.float64)
+                                    level_extents = [level_extent(whole[index]) for index in range(channel_count)]
+                                    log_extents = [
+                                        level_extent_on_log_axis(whole[i], whole_freqs) for i in range(channel_count)
+                                    ]
+                                    spreads = [level_spread(whole[i], identities[i][1]) for i in range(channel_count)]
+                                    del whole
+                        else:
+                            level_extents = [level_extent(levels[index]) for index in range(channel_count)]
+                            log_extents = [
+                                level_extent_on_log_axis(levels[index], freqs) for index in range(channel_count)
+                            ]
+                            spreads = [level_spread(levels[i], identities[i][1]) for i in range(channel_count)]
+                        for index, key in enumerate(image_keys):
+                            keep_track_image(
+                                key,
+                                centres,
+                                freqs,
+                                levels[index],
+                                identities[index],
+                                scale,
+                                duration,
+                                level_extents[index],
+                                spread=spreads[index],
+                            )
+                            keep_track_image_extent(
+                                image_extent_keys[index],
+                                level_extents[index],
+                                identities[index],
+                                log_extents[index],
+                                spreads[index],
+                            )
                 else:
                     if windowed and time_window is not None:
                         hop = max(
