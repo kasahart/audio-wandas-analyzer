@@ -20,6 +20,7 @@ import type { FigureAnswers } from '../../answers/figureRequests';
 import { FigureExportDropped } from '../../figure/index';
 import { createCompareStackScreen, type CompareStackOf, type CompareStackTold } from '../../screens/compareStack';
 import type { PictureGestures } from '../../screens/pictureFrame';
+import { keyRouterFor } from '../../shell/keyRouter';
 import { hintAttr } from '../common/hintFooter';
 
 /** The size the picture's PNG is drawn at (CSS px). */
@@ -176,15 +177,19 @@ export function createStageStack(deps: StageStackDeps): StageStack {
     document.addEventListener('pointerdown', closeMenus, true);
     // (A <details> tells of its opening and closing without bubbling.)
     missingRow.addEventListener('toggle', event => { if (!(event.target as HTMLDetailsElement).open) writeMissing(); }, true);
-    section.addEventListener('keydown', event => {
-        const open = section.querySelector<HTMLDetailsElement>('details[open]');
-        if (event.key !== 'Escape' || !open) return;
-        // One Esc closes the menu alone.
-        event.preventDefault();
-        event.stopPropagation();
-        open.open = false;
-        open.querySelector('summary')?.focus();
-    });
+    // One Esc closes the open menu alone: in front of the comparison's own Esc, which leaves it.
+    const removeKeys = document.defaultView ? keyRouterFor(document.defaultView).add({
+        layer: 'popover',
+        keydown(event) {
+            const open = section.querySelector<HTMLDetailsElement>('details[open]');
+            // (A menu left open on a screen no longer shown takes no key.)
+            if (event.key !== 'Escape' || !open || open.closest('[hidden]')) return false;
+            event.preventDefault();
+            open.open = false;
+            open.querySelector('summary')?.focus();
+            return true;
+        },
+    }) : () => undefined;
     const note = part<HTMLElement>('[data-stage-stack-note]'), png = part<HTMLButtonElement>('[data-action="stage-stack-png"]');
     const WHY: Record<string, string> = {
         'other-length': strings.stageStackWhyLength, 'no-overlap': strings.stageStackWhyNoOverlap, 'other-axis': strings.stageStackWhyRate,
@@ -290,6 +295,6 @@ export function createStageStack(deps: StageStackDeps): StageStack {
             if (action === 'stage-stack-png') { exportPng(); return true; }
             return false;
         },
-        dispose() { document.removeEventListener('pointerdown', closeMenus, true); leave(); },
+        dispose() { removeKeys(); document.removeEventListener('pointerdown', closeMenus, true); leave(); },
     };
 }

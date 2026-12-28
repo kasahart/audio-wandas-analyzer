@@ -273,6 +273,16 @@ test('a recording whose line is drawn but not its picture is named over the pict
     await expect(page.locator('[data-stage-stack-note]')).toBeHidden();
     await page.locator('[data-stage-stack-how] summary').click();
     await expect(page.locator('[data-stage-stack-levels]')).toContainText('|Δ| ≤ 3 dB');
+    // Esc closes it alone; the next one leaves the comparison.
+    await page.keyboard.press('Escape');
+    const how = page.locator('[data-stage-stack-how]');
+    const rule = 'Rule: one Esc closes one thing (docs/design-spec.md D17). Fix: the key context in stageStack.ts';
+    await expect(how, rule).not.toHaveAttribute('open', '');
+    await expect(how, rule).toBeVisible();
+    await expect(how.locator('summary')).toBeFocused();
+    await expect(page.locator('.entry-screen.is-max:not([hidden])'), rule).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.entry-screen.is-max:not([hidden])'), 'the second Esc goes back to the table').toBeVisible();
     expect(await stop()).toEqual([]);
 });
 

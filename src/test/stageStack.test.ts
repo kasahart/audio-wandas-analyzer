@@ -12,6 +12,7 @@ import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { FigureDrawPayload, FigureDrawResult, FigureKey, FigureReadPayload } from '../shared/protocol/generated/backendProtocolSchema';
 import { createStageStack, type StageStackAt } from '../webview/runtime/compare/stageStack';
+import { keyRouterFor } from '../webview/shell/keyRouter';
 import { figurePage, type FigurePage, pictureGestures } from './helpers/figureStandIn';
 
 const key = (name: string): FigureKey => ({ key: name, state: 'usable', version: name });
@@ -278,4 +279,31 @@ test('a narrow window\'s line keeps what changes how the picture is read; the tw
     assert.equal(text('[data-stage-stack-short]'), '上 1 fan-09.wav・下 0 fan-01.wav｜薄くても無音ではない');
     assert.match(text('[data-stage-stack-levels]'), /≤ 3 dB.*≥ 9 dB/u);
     assert.equal(stack.section.dataset.brief, 'true');
+});
+
+test('one Esc closes the open menu alone, before a key context behind it; a menu on a screen not shown takes no key (D17)', () => {
+    const { stack, drawn, page } = made('en');
+    const window = page.document.defaultView!;
+    let behind = 0;
+    const remove = keyRouterFor(window).add({ layer: 'stage', keydown: () => { behind++; return true; } });
+    const escape = (): void => { page.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    stack.act('stage-stack');
+    stack.paint(of());
+    drawn();
+    const how = stack.section.querySelector<HTMLDetailsElement>('[data-stage-stack-how]')!;
+    const rule = 'Rule: one Esc closes one thing (docs/design-spec.md D17). Fix: the key context in stageStack.ts';
+    how.open = true;
+    escape();
+    assert.deepEqual([how.open, behind], [false, 0], rule);
+    escape();
+    assert.equal(behind, 1, rule);
+    how.open = true;
+    stack.section.hidden = true;
+    escape();
+    assert.equal(behind, 2, rule);
+    stack.section.hidden = false;
+    stack.dispose();
+    escape();
+    assert.equal(behind, 3, 'taken off with the comparison');
+    remove();
 });
