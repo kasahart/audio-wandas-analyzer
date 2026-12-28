@@ -34,6 +34,7 @@ import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
+import { createRowNotes } from './rowNotes';
 import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
 import type { ComparisonState, Slots } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
@@ -548,8 +549,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** The CSV the open folder brought with it (the samples' scores): its session keeps that one, not the user's kept CSV. */
     let brought: { name: string; text: string } | undefined;
     const chosen: EntryChoices = defaultChoices();
-    const excluded = new Set<string>();
-    const memo = new Map<string, string>();
+    const rowNotes = createRowNotes();
+    const { memo, excluded } = rowNotes;
     const tracks: {
         /** The files a click on the head would show, waiting for the count to be confirmed (more than LARGE_BASE). */
         pending: string[] | null;
@@ -719,8 +720,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const keys = new Set(rows.map(row => row.key));
         const settled = (key: string): string | null => settledKey(key, keys, headers.channels);
         comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
-        for (const key of [...excluded]) { const to = settled(key); if (to !== key) { excluded.delete(key); if (to) excluded.add(to); } }
-        for (const [key, note] of [...memo]) { const to = settled(key); if (to && to !== key) { memo.delete(key); if (!memo.has(to)) memo.set(to, note); } }
+        rowNotes.settle(settled);
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
     }
     function rebuild(): void {
@@ -1044,7 +1044,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function sessionOf(): Record<string, unknown> {
         const edited = steps.edited();
         return {
-            version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), slots: slots(), memo: [...memo], excluded: [...excluded],
+            version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), slots: slots(), ...rowNotes.stored(),
             ...(edited ? { recipe: edited } : {}),
             ...(pictures ? {} : { pictures: false }),
             ...(distBeside === null ? {} : { distBeside }),
@@ -1065,10 +1065,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pictures = kept.pictures !== false;
         distBeside = kept.distBeside ?? null;
         if (kept.slots) { comparison.setSlots(kept.slots); deps.saveSlots(kept.slots); }
-        memo.clear();
-        for (const [key, note] of kept.memo) memo.set(key, note);
-        excluded.clear();
-        for (const key of kept.excluded) excluded.add(key);
+        rowNotes.restore(kept.notes, new Set(filePaths));
         // A chain saved with the session is the one the comparison opens with.
         const recipe = kept.recipe;
         if (recipe && recipeKey(recipe) !== recipeKey(steps.edited() ?? undefined)) { steps.restore(recipe); deps.saveRecipe?.(recipe); }
@@ -1825,8 +1822,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // count that began again at 0 would name a picture taken before the file was rewritten as the file's now.
             requests.clear();
             rowsDirty = true;
-            excluded.clear();
-            memo.clear();
+            rowNotes.clear();
             chosen.filters = [];
             chosen.tracksOnly = false;
             pictures = true;
@@ -1915,6 +1911,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (screen.hidden) { this.open(fresh, '', false); return; }
             filePaths = [...filePaths, ...fresh];
             rowsDirty = true;
+            rowNotes.filesCame(fresh);
             if (attached.csv) attached.match = matchCsv(attached.csv, filePaths, rootPath);
             // A new probe replaces one still running, so it asks again for every header not read yet.
             probe(filePaths);

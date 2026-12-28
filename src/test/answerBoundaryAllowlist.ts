@@ -69,8 +69,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/playback/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
 
     // ── The user's choices and the files open ──
-    'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('rows the user took off'),
-    'src/webview/runtime/entry/entryRuntime.ts#memo': notAnswer('the user\'s memo per row'),
+    'src/webview/runtime/entry/rowNotes.ts#excluded': notAnswer('rows the user took off'),
+    'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('no row: the list of the rows taken off leaves none of them out'),
+    'src/webview/runtime/entry/rowNotes.ts#memo': notAnswer('the user\'s memo per row'),
     'src/webview/runtime/entry/entryRuntime.ts#byKey': notAnswer('the table\'s rows by key, made again when the rows are'),
     'src/webview/runtime/entry/entryRuntime.ts#filtered': notAnswer('rows the filter keeps, made again on each filter change'),
     'src/webview/runtime/common/selectionSync.ts#hostSelection': notAnswer('the files the host has selected'),
@@ -137,6 +138,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/panelSession.ts#readUnder': notAnswer('per shown file, its version on disk taken before the analysis shown read it (analysedUnder), so the folder watcher tells only a write the panel has not read'),
     'src/extension/pythonBackendServer.ts#abandoned': notAnswer('requests given up on whose reply may still come (dropped, not reported)'),
     'src/extension/pythonBackendServer.ts#armOnStart': notAnswer('timeouts to arm once Python starts a request'),
+    'src/extension/pythonBackendServer.ts#abandonedFiles': notAnswer('the files of the requests given up on that Python works on still, named when the system kills it'),
+    'src/extension/pythonBackendServer.ts#requestFiles': notAnswer('the file of each pending request, named when the system kills Python'),
     'src/extension/pythonEnvironment.ts#found': notAnswer('Python interpreters found by one search'),
     'src/extension/pythonEnvironment.ts#seen': notAnswer('interpreter paths already looked at by one search'),
     'src/extension/targetDiscovery.ts#waiting': notAnswer('folders waiting to be read by one discovery'),

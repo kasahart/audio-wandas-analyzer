@@ -3393,6 +3393,23 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "BackendDroppedNotification": {
+            "type": "object",
+            "required": [
+                "type",
+                "requestId"
+            ],
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "const": "dropped"
+                },
+                "requestId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
         "BackendCancelControl": {
             "type": "object",
             "required": [
@@ -5415,6 +5432,11 @@ export interface BackendHeartbeatNotification {
 
 export interface BackendStartedNotification {
     type: "started";
+    requestId: string;
+}
+
+export interface BackendDroppedNotification {
+    type: "dropped";
     requestId: string;
 }
 

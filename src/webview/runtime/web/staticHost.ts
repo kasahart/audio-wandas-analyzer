@@ -138,7 +138,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const emit = (message: HostInboundMessage): void => { inboundListeners.forEach(listener => listener(message)); };
     /** The listed source files keyed by the `/sources/<relative path>` each one loads under. */
     const folder = new Map<string, File>();
-    const folderKeys = createFolderKeys(folder);
+    const folderKeys = createFolderKeys(folder, folderStore);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
     const pendingTreePaths = new Set<string>();
     let selectionRequests = 0;
@@ -508,8 +508,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 return new Uint8Array(await file.slice(0, length).arrayBuffer());
             },
             // A folder's session and CSV in IndexedDB (they outgrow localStorage); the rest as before.
-            read: async key => (folderKeys.isFolderKey(key) ? folderStore.read(await folderKeys.tagged(key)) : readSaved(key)),
-            write: async (key, value) => (folderKeys.isFolderKey(key) ? folderStore.write(await folderKeys.tagged(key), value) : save(key, value)),
+            read: async key => (folderKeys.isFolderKey(key) ? folderKeys.read(key) : readSaved(key)),
+            write: async (key, value) => (folderKeys.isFolderKey(key) ? folderKeys.write(key, value) : save(key, value)),
         },
     };
     const controller = new ComparisonSessionController(ports);
