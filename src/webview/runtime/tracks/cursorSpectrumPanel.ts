@@ -44,9 +44,6 @@ export interface CursorSpectrumPanelDeps {
     keepPeakMarks(on: boolean): void;
 }
 
-/** Two times nearer than this (s) are written alike (formatClockTime): the harmonic lines are of the spectrum on show. */
-const SAME_TIME_S = 0.005;
-
 export type CursorSpectrumPanel = ReturnType<typeof createCursorSpectrumPanel>;
 
 export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
@@ -158,8 +155,9 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         holder.hidden = !shown;
         const text = holder.querySelector<HTMLElement>('.spectrum-harmonics-text');
         if (!shown || !text || !harmonics) return;
-        const seconds = harmonics.seconds, frequency = frequencyText(harmonics.at), time = formatClockTime(seconds);
-        const elsewhere = Math.abs(secondsAt(cursor) - seconds) >= SAME_TIME_S;
+        const frequency = frequencyText(harmonics.at), time = formatClockTime(harmonics.seconds);
+        // Compared as the header writes them: two times it writes alike are never called another time.
+        const elsewhere = formatClockTime(secondsAt(cursor)) !== time;
         const fill = (words: string): string => words.replace('{frequency}', () => frequency).replace('{time}', () => time);
         text.textContent = fill(elsewhere ? strings.harmonicsShownFrom : strings.harmonicsShown);
         if (elsewhere) text.setAttribute('data-hint', fill(strings.hintHarmonicsFrom)); else text.removeAttribute('data-hint');
