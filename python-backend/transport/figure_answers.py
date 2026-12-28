@@ -404,3 +404,4 @@ BUDGET = Budget(lambda: STORE.budget + FIGURE_BUDGET_BYTES, lambda: STORE.nbytes
 
 #: The process's one figure service (the native backend's workers and the browser Worker alike).
 FIGURES = FigureService(StoreAnswers(), CombineOps(), BUDGET)
+STORE.in_use = FIGURES.answers_in_use

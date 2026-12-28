@@ -177,3 +177,33 @@ def test_rows_kept_by_many_threads_at_once_are_counted_once() -> None:
     del held
     store.clear()
     assert (store.nbytes(), disk.nbytes()) == (0, 0)
+
+
+def test_a_row_a_figure_shows_is_not_let_go_when_memory_and_disk_are_full() -> None:
+    rule = (
+        "Rule: what is on the screen is not pushed out by its neighbours, and letting go of it would free nothing"
+        " (issue #1222). Fix: AnswerStore.in_use, _drop_oldest_on_disk (services/answer_store.py)"
+    )
+    disk = DiskArrays(budget=8_000, left_free=0)
+    store: AnswerStore[Any] = AnswerStore(8_000, disk)
+    names = [f"row-{n}" for n in range(4)]
+    for n, name in enumerate(names):
+        store.put(name, _signal(n))
+    # (As a Figure does: it holds the arrays of its rows.)
+    shown = [store.get(name).values for name in names]
+    assert disk.nbytes() == 8_000 and store.nbytes() == 8_000
+    assert store.make_room(4_000, frozenset(names)) == 0
+    assert all(store.has(name) for name in names), rule
+    # A new row finds no room beside them, and takes none of theirs.
+    store.in_use = lambda: frozenset(names)
+    store.put("new", _signal(5))
+    assert [store.has(name) for name in (*names, "new")] == [True] * 4 + [False], rule
+    # Two rows leave the screen: there is room for it now.
+    store.in_use = lambda: frozenset(names[2:])
+    del shown
+    store.put("new", _signal(5))
+    assert store.has("new") and all(store.has(name) for name in names[2:]), rule
+
+
+def test_the_store_asks_the_figure_service_what_is_on_the_screen() -> None:
+    assert STORE.in_use == figure_answers.FIGURES.answers_in_use

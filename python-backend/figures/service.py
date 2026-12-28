@@ -1169,12 +1169,21 @@ class FigureService:
             while True:
                 # The Figure's own holding is not counted: this draw's takes its place.
                 held = sum(item.nbytes for key, item in self._holdings.items() if key != figure_id)
-                in_use = named.union(*(item.answers for item in self._holdings.values()))
+                in_use = named | self._answers_held()
                 verdict = self._budget.reserve(nbytes, held, in_use)
                 other = next((key for key in self._holdings if key != figure_id), None)
                 if verdict == "ok" or other is None or nbytes > self._budget.limit:
                     return verdict
                 self._let_go(other)
+
+    def _answers_held(self) -> frozenset[str]:
+        """The keys of the answers the Figures' holdings are of (the lock is held)."""
+        return frozenset[str]().union(*(item.answers for item in self._holdings.values()))
+
+    def answers_in_use(self) -> frozenset[str]:
+        """The keys of the answers the Figures are drawn from now: what the answers' store never lets go of."""
+        with self._lock:
+            return self._answers_held()
 
     def _let_go(self, figure_id: str) -> None:
         """Drop a Figure's holding over the budget (the lock is held): its next read is answered ``no-picture``."""
