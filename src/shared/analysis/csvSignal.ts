@@ -10,18 +10,30 @@ const MOST_OFF_GRID = 0.25;
 /** Intervals that differ by less than this share of one are even: the times were not rounded as they were written. */
 const EVEN = 1e-6;
 
-/** A line's cells. A cell that begins with a quote runs to its closing one, commas and all, as wandas reads it. */
-const cellsOf = (line: string): string[] => [...`,${line}`.matchAll(/,(?:"([^"]*(?:""[^"]*)*)"[^,]*|([^,]*))/g)].map(([, quoted, plain]) => (quoted ?? plain).trim());
+/**
+ * The file's rows, each its cells. A cell that begins with a quote runs to its closing one, commas, line breaks and all,
+ * as wandas reads it.
+ */
+function rowsOf(text: string): string[][] {
+    const rows: string[][] = [[]];
+    for (const [, quoted, plain, end] of text.matchAll(/(?:"([^"]*(?:""[^"]*)*)"[^,\r\n]*|([^,\r\n]*))(,|\r\n|\n|\r|$)/g)) {
+        rows[rows.length - 1].push((quoted ?? plain).trim());
+        if (end === '') break;
+        if (end !== ',') rows.push([]);
+    }
+    return rows;
+}
 const isNumber = (cell: string): boolean => cell !== '' && Number.isFinite(Number(cell));
-/** A sample not there: wandas reads it as NaN. */
-const isBlank = (cell: string): boolean => cell === '' || /^nan$/i.test(cell);
+/** A sample not there, or no finite number: the words wandas reads as NaN or as infinity, in the letters it takes them in. */
+const NO_VALUE = /^(?:-?nan|-?NaN|NA|N\/A|n\/a|NULL|null|None|<NA>|#NA|#N\/A(?: N\/A)?|-?1\.#(?:IND|QNAN)|[+-]?inf(?:inity)?|[+-]?Inf(?:inity)?)?$/;
+const isBlank = (cell: string): boolean => NO_VALUE.test(cell);
 const decimalsOf = (cell: string): number => (/^[^.eE]*\.(\d*)$/.exec(cell)?.[1].length ?? 0);
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */
 export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
-    const lines = new TextDecoder('utf-8').decode(bytes).split(/\r\n|\n|\r/);
+    const lines = rowsOf(new TextDecoder('utf-8').decode(bytes));
     const cut = whole ? undefined : lines.pop();
-    const [names, ...rows] = lines.filter(line => line.trim() !== '').map(cellsOf);
+    const [names, ...rows] = lines.filter(cells => cells.length > 1 || cells[0] !== '');
     // Rows so long that two of them do not fit in what was read: nothing to judge by, so wandas is left to say.
     if (cut !== undefined && rows.length < 2) return names && names.length > 1 ? { channels: names.length - 1 } : { unknown: true };
     if (!names || names.length < 2 || rows.length < 2) return { table: true };

@@ -30,6 +30,8 @@ export interface HeaderProbe {
     isRecording(this: void, path: string): boolean;
     /** Whether the file is a CSV whose first rows are a table of values. */
     isTable(this: void, path: string): boolean;
+    /** Whether the file is a CSV not known yet to be either: its folder is counted among the groups, so that a grouping kept from last time does not go while it is read. */
+    isUnread(this: void, path: string): boolean;
     /** Each file's own information: the length and the sample rate its header says, and which of its channels (from 0) the host has a calibration for. */
     readonly info: ReadonlyMap<string, HeaderInfo>;
     /** The reading running, as far as it has come. */
@@ -67,10 +69,11 @@ export function createHeaderProbe(versionOf: (path: string) => number = () => 0,
     let stopped = false;
     const channels = channelAnswers.view, errors = channelAnswers.failures;
     let running: { requestId: string; done: number; total: number; asked: ReadonlyMap<string, AnswerVersion> } | null = null;
+    const isRecording = (path: string): boolean => !isMetadataCandidate(path) || (csvAnswers.get(path) ?? (stopped ? 'recording' : null)) === 'recording';
     return {
         channels, errors, info: infoAnswers.view,
-        isTable,
-        isRecording: path => !isMetadataCandidate(path) || (csvAnswers.get(path) ?? (stopped ? 'recording' : null)) === 'recording',
+        isTable, isRecording,
+        isUnread: path => !isRecording(path) && !isTable(path),
         progress: () => (running ? { done: running.done, total: running.total } : null),
         start(paths, nextId) {
             const pending = paths.filter(path => (isTable(path) ? csvAnswers : channelAnswers).wanted(path, version(path)));

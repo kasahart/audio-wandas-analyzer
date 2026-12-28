@@ -42,7 +42,7 @@ import type { StepsState } from '../../state/steps';
 import { setHint } from '../common/hintFooter';
 import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
-    annotatedCsv, datasetRows, filteredRows, fileOfKey, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
+    annotatedCsv, datasetRows, filteredRows, fileOfKey, folderLevels, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
     type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
     type ValueRange,
     rowTitle,
@@ -677,7 +677,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         return { ...info, ...(calibrated !== undefined ? { calibrated, calibration: calibrated ? strings.entryCalibrated : strings.entryUncalibrated } : {}) };
     };
     function groupOptions(): Array<{ id: GroupId; label: string }> {
-        const folders = rows.reduce((most, row) => Math.max(most, row.folders.length), 0);
+        const folders = rows.reduce((most, row) => Math.max(most, row.folders.length), folderLevels(listing.filter(headers.isUnread), rootPath));
         return [
             ...(attached.csv?.attributes ?? []).map(column => ({ id: `csv:${column}` as GroupId, label: column })),
             ...Array.from({ length: folders }, (_, index) => ({ id: `folder:${index + 1}` as GroupId, label: strings.entryFolderLevel.replace('{n}', String(index + 1)) })),

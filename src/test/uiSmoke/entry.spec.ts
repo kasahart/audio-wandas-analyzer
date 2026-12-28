@@ -168,6 +168,12 @@ test('a folder of CSV recordings lists them; a CSV of values among them is no ro
     await expect(names, 'the list that was open has nothing left: the table is back').toHaveCount(3);
 });
 
+test('CSV recordings in subfolders are grouped by them, as other recordings are: the grouping waits for their first rows (#1230)', async ({ page }) => {
+    const files: ScannedFile[] = ['line-A/log.csv', 'line-B/log.csv'].map(name => ({ filePath: `/entry100/${name}`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 1000 } } }));
+    await openEntry(page, files);
+    await expect(page.locator('[data-action="entry-group"]'), 'Rule: a grouping does not go while the CSVs are read. Fix: groupOptions() in entryRuntime.ts').toHaveValue('folder:1');
+});
+
 test('a picked CSV attaches its attributes by asd-insight\'s rules and lists what did not match with why (I5)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');
