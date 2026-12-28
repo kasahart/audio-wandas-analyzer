@@ -130,7 +130,7 @@ test('narrower than 1200 px the list opens by itself where nothing is shown yet,
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     })) } })), paths);
     await expect(page.locator('.track-row')).toHaveCount(1);
-    await expect(list, 'Rule: a list that opened by itself does not cover the tracks that come after it. Fix: comparisonRuntime.ts listOffered').toBeHidden();
+    await expect(list, 'Rule: a list that opened by itself does not cover the tracks that come after it. Fix: entry/sourcesPanel.ts shown()').toBeHidden();
     // Opened by the person it stays, whatever comes.
     await page.locator('#selection-list-button').click();
     await expect(list).toBeVisible();
@@ -138,7 +138,7 @@ test('narrower than 1200 px the list opens by itself where nothing is shown yet,
 
 test('the recording picked stays the one chosen in every arrangement: its row, its tile, the mark on its track and the comparison shown; chosen on a track or by a comparison\'s number, it is the picked row when back', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const CHOSEN = 'Rule: one recording is chosen for every arrangement: picked in the table it is the picked tile, the marked track and the comparison shown, and the other way round. Fix: comparisonRuntime.ts chooseRecording (entryRuntime.ts pickFile, trackStageMode.ts showCompared)';
+    const CHOSEN = 'Rule: one recording is chosen for every arrangement: picked in the table it is the picked tile, the marked track and the comparison shown, and the other way round. Fix: tracks/chosenRecording.ts choose (entryRuntime.ts pickFile, trackStageMode.ts showCompared)';
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     const rows = page.locator('[data-entry-rows] tr.entry-row');

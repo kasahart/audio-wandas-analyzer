@@ -214,7 +214,7 @@ test('書き出し writes the transfer function and coherence as PNG and CSV whi
     const id = await page.locator(PAIR_FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
     await menu.locator('summary').click();
     await item('png').click();
-    await expect.poll(async () => (await saved()).map(file => file.name), { message: 'Rule: the pair figure can be written from 書き出し. Fix: comparisonRuntime.ts exportPair' }).toContain(`transfer-function_${id}.png`);
+    await expect.poll(async () => (await saved()).map(file => file.name), { message: 'Rule: the pair figure can be written from 書き出し. Fix: compare/pairExports.ts' }).toContain(`transfer-function_${id}.png`);
     const png = (await saved()).find(file => file.name.endsWith('.png'))!;
     expect(png.href).toMatch(/^data:image\/png;base64,/u);
     if (!await item('csv').isVisible()) await menu.locator('summary').click();

@@ -1,10 +1,10 @@
-import { RT, t, tt, type ChartContract } from '../model';
+import { t, tt, type ChartContract } from '../model';
 
 /** トラックの見出しとツールバーの数（カーソルの時刻、ずらし、ピーク、解析窓） */
 export const trackHeader: ChartContract = {
     chart: {
         id: 'track-header', name: 'トラックの見出しとツールバーの数（カーソルの時刻、ずらし、ピーク、解析窓）',
-        paintedBy: ['src/webview/runtime/tracks/calibrationDecorations.ts:channelMetricSummaryHtml', `${RT}:updateCursorDisplay`],
+        paintedBy: ['src/webview/runtime/tracks/calibrationDecorations.ts:channelMetricSummaryHtml', 'src/webview/runtime/tracks/cursorPlace.ts:show'],
         requires: ['summary', 'label'],
     },
     rows: [
@@ -29,7 +29,7 @@ export const trackHeader: ChartContract = {
         },
         {
             id: 'track-header.cursor', value: 'label', what: 'カーソルの時刻、再生の時刻、ループの範囲',
-            computedIn: [`${RT}:updateCursorDisplay`, 'src/webview/runtime/tracks/cursorSpectrumPanel.ts:writeCursorTime', 'src/webview/runtime/tracks/trackExports.ts:writeCsvWhenAnswered', 'src/webview/runtime/playback/playbackDisplay.ts:update', 'src/webview/runtime/common/bottomControls.ts:sync'],
+            computedIn: ['src/webview/runtime/tracks/cursorPlace.ts:show', 'src/webview/runtime/tracks/cursorSpectrumPanel.ts:writeCursorTime', 'src/webview/runtime/tracks/trackExports.ts:writeCsvWhenAnswered', 'src/webview/runtime/playback/playbackDisplay.ts:update', 'src/webview/runtime/common/bottomControls.ts:sync'],
             from: 'input', trace: 'カーソル・再生・ループの位置（利用者の操作）を m:ss.ss で書く。カーソル位置のスペクトルの CSV は、ファイルの名前に同じ時刻を書く（値はすべて図の処理部の答え）。',
             tests: [
                 t('src/test/uiSmoke/toolbar.spec.ts', 'the cursor readout is labelled and follows a loop drag to where it was released'),

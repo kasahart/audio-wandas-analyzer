@@ -216,7 +216,7 @@ test('in the table, which shows no cursor, a row\'s ▶ plays the recording from
         filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     })) } })), [first, second]);
-    const FROM = 'Rule: docs/display-rules.md R1, from a list a recording is heard from its start. Fix: playListed in src/webview/runtime/comparisonRuntime.ts';
+    const FROM = 'Rule: docs/display-rules.md R1, from a list a recording is heard from its start. Fix: listed in src/webview/runtime/tracks/pressedPlay.ts';
     await page.evaluate(() => {
         for (const id of ['track-audio-0', 'track-audio-1']) {
             const audio = document.createElement('audio');
@@ -264,7 +264,7 @@ test('a recording played from the table and made a track while it sounds: its �
     await expect(row).toHaveClass(/is-shown/);
     await expect(press).toHaveText('■');
     await press.click();
-    await expect(press, 'Rule: ■ stops what sounds, whichever sounds it. Fix: play of the entry table in src/webview/runtime/comparisonRuntime.ts').toHaveText('▶');
+    await expect(press, 'Rule: ■ stops what sounds, whichever sounds it. Fix: listed in src/webview/runtime/tracks/pressedPlay.ts').toHaveText('▶');
 });
 
 test('an empty role\'s chip gives the role to the picked recording; a filled one goes to its recording in every arrangement; Touch plays and the roles are reachable over the maximized table and the tiles', async ({ page }) => {
@@ -392,6 +392,6 @@ test('a recording given a role from the bar in Tracks, its row not ticked, is a 
         const line = (await rendered(page)).entry.slots[slot];
         expect(line, `${RULE} ${FIX}`).not.toBeNull();
         const asked = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; filePaths?: string[] }> }).__uiSmokePostedMessages.filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths ?? []);
-        expect(asked, 'Rule: a role given by hand shows its recording as a track, from the bar as in the table. Fix: roleAtHand in comparisonRuntime.ts').toContain(line!.split('#')[0]);
+        expect(asked, 'Rule: a role given by hand shows its recording as a track, from the bar as in the table. Fix: roleAtHand in playback/bottomBar.ts').toContain(line!.split('#')[0]);
     }
 });

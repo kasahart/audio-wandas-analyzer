@@ -422,7 +422,7 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('Enter');
     await expect(page.locator('.track-stage')).toBeVisible();
     // The focus goes along: the comparison's controls are the next ones Tab reaches, and Esc takes it back to the table.
-    const rule = 'Rule: Enter on the table leaves the focus in the comparison, not on the page. Fix: comparisonRuntime.ts openFiles';
+    const rule = 'Rule: Enter on the table leaves the focus in the comparison, not on the page. Fix: compare/comparisonView.ts openFromTable';
     await expect(page.locator('.track-stage-controls'), rule).toBeFocused();
     expect(await page.locator('.track-stage-controls').evaluate(element => getComputedStyle(element).outlineStyle), 'and is seen there').toBe('solid');
     await page.keyboard.press('Tab');

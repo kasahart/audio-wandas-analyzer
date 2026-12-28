@@ -224,7 +224,7 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
 test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, the bottom bar says that band; a Δ over time has no button', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
-    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/compare/trackStageMode.ts listenToDelta, src/webview/runtime/comparisonRuntime.ts listenThrough.';
+    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/compare/trackStageMode.ts listenToDelta, src/webview/runtime/tracks/pressedPlay.ts lineThrough.';
     // (Each track with a sound to play: a WAV of no samples stands for the recording's own, which is never played here.)
     const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
     await page.locator('[data-action="stage-diff"]').click();
@@ -730,7 +730,7 @@ test('the 書き出し menu offers the figure as PNG beside the report folder, a
     const offered = await page.locator('#export-menu .tb-btn:visible').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-action')));
     expect(offered.filter(action => action?.startsWith('stage-')), 'Rule: the figure alone, then the folder. Fix: toolbarHtml.ts exportGroupsHtml').toEqual(['stage-png', 'stage-report']);
     // VS Code's dialog is still open: nothing is said to be saved; called off, nothing at all is said; saved, its name is.
-    const rule = 'Rule: "exported" is said once the file is saved. Fix: HostMessenger.saveFile (hostMessaging.ts), saveExport (comparisonRuntime.ts)';
+    const rule = 'Rule: "exported" is said once the file is saved. Fix: HostMessenger.saveFile (hostMessaging.ts), sayOnceSaved (fileSaving.ts)';
     const status = page.locator('#task-status');
     const dialog = (state: 'open' | 'cancel' | undefined): Promise<void> => page.evaluate(next => { (window as unknown as { __uiSmokeSaveDialog?: string }).__uiSmokeSaveDialog = next; }, state);
     const asked = (): Promise<Array<{ requestId: string; name: string }>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; name: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'save-file'));

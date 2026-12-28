@@ -37,7 +37,7 @@ test('the cursor spectrum\'s level axis is of the whole recording and stays stil
     expect(ranges.every(range => range[0] === ranges[0][0] && range[1] === ranges[0][1]), `Rule: the cursor spectrum's automatic level axis does not follow the cursor (display-rules.md R16); got ${JSON.stringify(ranges)}. Fix: the lane's scaleWith (figures/service.py confirmed_range shared).`).toBe(true);
     expect(ranges[0][1], JSON.stringify({ ranges, peaks })).toBeGreaterThanOrEqual(Math.max(...peaks));
     const spec = await lastCursorSpec(page);
-    expect(spec?.lanes[0].scaleWith?.length, 'Rule: the cursor spectrum names its recordings\' whole-file STFT extents (display-rules.md R16). Fix: renderOverlaySpectrum in comparisonRuntime.ts and cursorSpectrum.ts.').toBeGreaterThan(0);
+    expect(spec?.lanes[0].scaleWith?.length, 'Rule: the cursor spectrum names its recordings\' whole-file STFT extents (display-rules.md R16). Fix: draw in tracks/cursorSpectrumPanel.ts and cursorSpectrum.ts.').toBeGreaterThan(0);
 });
 
 /** The page's stand-in leaves the cursor spectrum's askings to the test below. */
@@ -89,7 +89,7 @@ test('in 1/3 octave the cursor spectrum\'s level axis is of the whole recording\
         ranges.push([...laneOf(await drawnFigure(page)).range!.y]);
     }
     const spec = await lastCursorSpec(page);
-    expect(spec?.lanes[0].scaleWith?.length, 'Rule: the band lines name their recording\'s whole band level extent (display-rules.md R16). Fix: renderOverlaySpectrum in comparisonRuntime.ts takes each answer\'s `extent`.').toBeGreaterThan(0);
+    expect(spec?.lanes[0].scaleWith?.length, 'Rule: the band lines name their recording\'s whole band level extent (display-rules.md R16). Fix: draw in tracks/cursorSpectrumPanel.ts takes each answer\'s `extent`.').toBeGreaterThan(0);
     expect(ranges.every(range => range[0] === ranges[0][0] && range[1] === ranges[0][1]), `Rule: in 1/N octave too the cursor spectrum's automatic level axis does not follow the cursor (display-rules.md R16); got ${JSON.stringify(ranges)}. Fix: the cursor answers' \`extent\` (analysis_service.py _whole_extent_keys) as the lane's scaleWith.`).toBe(true);
     expect(ranges[0][1]).toBeGreaterThanOrEqual(-10);
 });
