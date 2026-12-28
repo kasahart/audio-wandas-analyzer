@@ -662,10 +662,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setHeight,
         onActiveChange: active => document.body.classList.toggle('is-height-resizing', active),
     });
-    /**
-     * The spectrogram lanes' frequency zoom, in Hz (null: the band the display settings show). Held in Hz, not as a
-     * fraction of a lane's band, so lanes of different sample rates (different Nyquist tops) show the same frequencies.
-     */
     /** What is compared, for every screen, playback and the report (state/comparison.ts). */
     const comparison = createComparisonState();
     /** The steps they are analysed by, the same for every one (state/steps.ts). */
