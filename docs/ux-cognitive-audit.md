@@ -60,7 +60,7 @@ node scripts/ux-cognitive-audit.js
     ↓ (loads Extension Tests)
 [src/e2e/suite/uxAudit.ts]
     ↓
-    ├─► VS Code API: コマンド実行 (analyzeDebugFile) で拡張機能Webviewをアクティブ化
+    ├─► VS Code API: コマンド実行 (analyzeThisTarget) で拡張機能Webviewをアクティブ化
     ├─► Playwright: CDP (Port 9222, UX_AUDIT_CDP_PORT で変更可) 経由でElectronにアタッチ
     └─► Playwright: シミュレーション操作のトレース ＆ スクリーンショット撮影
 

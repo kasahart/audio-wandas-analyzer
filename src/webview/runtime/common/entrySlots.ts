@@ -65,11 +65,6 @@ export function trackChanges(before: readonly (string | null)[], after: readonly
     };
 }
 
-/** A key of a file taken before its channels were known, once the file has rows by channel: its ch 1 row; else null. */
-export function channelRowKey(key: string, keys: ReadonlySet<string>): string | null {
-    return !keys.has(key) && fileOfKey(key) === key && keys.has(rowKey(key, 1, 2)) ? rowKey(key, 1, 2) : null;
-}
-
 /**
  * Where a key taken of a file goes once the file's channel count is known (`channels`: by file, absent until its
  * header is read): itself while it is a row, or while the file has no rows to go to; the file's ch 1 row under its

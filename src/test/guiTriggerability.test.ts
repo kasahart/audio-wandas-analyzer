@@ -65,7 +65,6 @@ test('GUI triggerability inventory lists in-scope commands and excludes debug-on
         'audioWandasAnalyzer.openSamples',
     ]);
     assert.deepEqual(inventory.GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS, [
-        'audioWandasAnalyzer.analyzeDebugFile',
     ]);
     assert.ok(inventory.GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS.includes('entry-row-slot'));
     assert.ok(inventory.GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS.includes('track-split-drag'));

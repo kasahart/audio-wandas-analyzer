@@ -24,9 +24,3 @@ export function syncCanvasSize(canvas: SizableCanvas, width: number, height: num
         canvas.height = h;
     }
 }
-
-
-export interface HorizontalPadding {
-    paddingLeft: string;
-    paddingRight: string;
-}

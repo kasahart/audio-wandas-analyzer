@@ -6,7 +6,7 @@ import {
     globalNormFromTrackTime,
     trackTimeFromGlobalNorm,
 } from '../webview/runtime/playback/playback';
-import { parseBoundedInteger, positionPopover } from '../webview/runtime/common/settingsPopover';
+import { positionPopover } from '../webview/runtime/common/settingsPopover';
 import { PersistedStateStore, sanitizePersistedState } from '../webview/runtime/common/stateStore';
 import type { PersistedWebviewState, RuntimeWindow, WebviewHostApi } from '../webview/runtime/common/types';
 
@@ -18,9 +18,7 @@ test('playback mapping converts between track time and the global timeline', () 
     assert.equal(trackTimeFromGlobalNorm(mapping, 1), 4);
 });
 
-test('settings helpers clamp input and keep popovers inside the viewport', () => {
-    assert.equal(parseBoundedInteger('999', 80, 220), 220);
-    assert.equal(parseBoundedInteger('invalid', 80, 220), null);
+test('settings popovers are kept inside the viewport', () => {
     assert.deepEqual(positionPopover(190, 90, 80, 60, 200, 100), { left: 102, top: 22 });
 });
 

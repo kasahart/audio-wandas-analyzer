@@ -181,16 +181,3 @@ export async function pickAudioFiles(
     });
     return selected ?? [];
 }
-
-export function getDebugTargetUri(
-    extensionUri: vscode.Uri,
-    debugFilePath: string,
-    workspaceFolder?: vscode.WorkspaceFolder,
-): vscode.Uri | undefined {
-    const configuredPath = debugFilePath.trim();
-    if (!configuredPath) { return undefined; }
-    if (path.isAbsolute(configuredPath)) { return vscode.Uri.file(configuredPath); }
-    return workspaceFolder
-        ? vscode.Uri.joinPath(workspaceFolder.uri, configuredPath)
-        : vscode.Uri.joinPath(extensionUri, configuredPath);
-}

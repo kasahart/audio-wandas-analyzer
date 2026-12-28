@@ -3,11 +3,6 @@ export interface PopoverPosition {
     top: number;
 }
 
-export function parseBoundedInteger(value: string | number, min: number, max: number): number | null {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, Math.round(parsed))) : null;
-}
-
 export function positionPopover(
     clientX: number,
     clientY: number,

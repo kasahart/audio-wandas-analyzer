@@ -75,7 +75,6 @@ test('package manifest limits untrusted workspaces to user-level executable sett
     const untrusted = manifest.capabilities?.untrustedWorkspaces;
     assert.equal(untrusted?.supported, 'limited');
     assert.deepEqual([...(untrusted?.restrictedConfigurations ?? [])].sort(), [
-        'audioWandasAnalyzer.debugFilePath',
         'audioWandasAnalyzer.pythonCommand',
     ]);
     assert.ok(untrusted?.description, 'limited support needs a description for the Restricted Mode view');
@@ -194,6 +193,7 @@ test('.vscodeignore excludes development-only assets from the published VSIX', (
         '.agents/**',
         'AGENTS.md',
         'media/debug.wav',
+        'media/debug/**',
         '**/__pycache__/**',
         'python-backend/conftest.py',
         'python-backend/__pycache__/**',

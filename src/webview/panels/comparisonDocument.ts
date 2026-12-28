@@ -208,10 +208,9 @@ export function renderComparisonStyles(): string {
         #toolbar .tb-more > summary.is-holding { border-color: var(--text); }
         .tb-menu-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .tb-menu-over:not(:has(> [data-cond])) { display: none; }
-        .tb-menu-popover .tb-menu-over .tb-btn, .tb-menu-popover .tb-menu-line .tb-btn { width: auto; }
+        .tb-menu-popover .tb-menu-over .tb-btn { width: auto; }
         .tb-menu-group { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
         .tb-menu-head { color: var(--muted); font-size: 12px; }
-        .tb-menu-line { display: flex; flex-wrap: wrap; gap: 6px; }
         /* In Compare the row lies in the comparison's own line of controls: one line for both. */
         .track-stage-controls > #toolbar, .track-stage-controls > #toolbar > .tb-conds { display: contents; }
         .tb-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -233,7 +232,6 @@ export function renderComparisonStyles(): string {
         /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
         .tb-btn.is-recording { background: var(--recording); color: var(--recording-ink); border-color: transparent; }
         .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .tb-sep { width: 1px; height: 16px; background: var(--line); margin: 0 2px; }
         .tb-menu { position: relative; display: inline-flex; }
         .tb-menu > summary { list-style: none; }
         .tb-menu > summary::-webkit-details-marker { display: none; }
@@ -246,13 +244,6 @@ export function renderComparisonStyles(): string {
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
         }
         .tb-menu-popover .tb-btn { width: 100%; text-align: left; }
-        .tb-menu-row { display: flex; align-items: center; gap: 6px; }
-        .tb-menu-row .tb-label:first-child { width: 58px; }
-        .tb-menu-row .tb-btn { width: auto; }
-        .tb-menu-row select {
-            flex: 1; min-width: 0; min-height: 28px; font-size: 12px; padding: 2px 4px; border-radius: 3px;
-            border: 1px solid var(--edge); background: var(--surface); color: var(--text);
-        }
         #cursor-display { font-size: 12px; font-family: var(--font-mono); color: var(--muted); min-width: 80px; }
         /* The plots' readout (R7) keeps its room in the toolbar whether shown or not (hidden only from sight), so a hover
            never wraps the toolbar and moves the plots under the pointer: the toolbar wraps by its basis, never by its
@@ -295,7 +286,6 @@ export function renderComparisonStyles(): string {
         .entry-more-over > .entry-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
         .entry-more-group { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
         .entry-more-head { color: var(--muted); font-size: 12px; }
-        .entry-more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .entry-screen .entry-more-group button { display: inline-flex; align-items: center; text-align: left; white-space: nowrap; }
         #add-menu [data-entry-source] { overflow-wrap: anywhere; white-space: normal; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */
@@ -607,9 +597,7 @@ export function renderComparisonStyles(): string {
         /* The ▾ and the place it keeps while the value is not computed are one size, so the name wraps the same either way:
            the place holds an unseen ▾ in the ▾'s own font and padding. Neither is wider than its glyph, so a short head
            ("ch" in its narrow column) keeps the room it had in every font. */
-        .entry-screen .entry-table .entry-fbtn, .entry-table .entry-fbtn-slot { flex: none; box-sizing: border-box; min-width: 28px; min-height: 0; height: 28px; padding: 0 3px; border: 0; font-size: 12px; line-height: 28px; }
-        .entry-table .entry-fbtn-slot { visibility: hidden; }
-        .entry-table .entry-fbtn-slot::before { content: '▾'; }
+        .entry-screen .entry-table .entry-fbtn { flex: none; box-sizing: border-box; min-width: 28px; min-height: 0; height: 28px; padding: 0 3px; border: 0; font-size: 12px; line-height: 28px; }
         .entry-th-count { color: var(--muted); font-weight: normal; }
         /* A narrow window: under the name, whole, not cut beside it. */
         @media (max-width: 480px) { .entry-th-count { display: block; } }
@@ -756,10 +744,8 @@ export function renderComparisonStyles(): string {
         .entry-batch-opt { display: flex; align-items: center; gap: 6px; }
         .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
         .compare-play:hover { border-color: var(--accent); color: var(--accent-text); }
-        .compare-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; }
-        .compare-zoom-box[hidden] { display: none; }
         .entry-side { position: relative; }
-        .track-stage-bar[hidden], .track-stage[hidden], .track-stage-panel[hidden], .track-stage-diff[hidden] { display: none; }
+        .track-stage-bar[hidden], .track-stage[hidden], .track-stage-panel[hidden] { display: none; }
         .track-stage { position: relative; z-index: 20; display: flex; flex-direction: column; flex-shrink: 0; font-family: var(--font-ui); font-size: 12px; color: var(--text); }
         /* Short of room, the note and the readout take a line of their own under the buttons (still above the plots), never past the row's end; a note coming or going moves no control. */
         .track-stage-controls:focus { outline: none; }
@@ -796,7 +782,7 @@ export function renderComparisonStyles(): string {
         /* The spectrum overlay and its Δ lane on the new path: one Figure drawn at its box's size (screens/compareOverlay.ts). */
         .track-stage-figure { flex: 1 1 0; width: 100%; min-height: 0; position: relative; overflow: hidden; }
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-        .track-stage-figure[hidden], .track-stage-figure-head[hidden] { display: none; }
+        .track-stage-figure[hidden] { display: none; }
         /* The two spectrograms laid over one another, above the comparison's lines: its row of words (what is drawn, and the readout, R7), then its Figure. */
         .track-stage-stack { display: flex; flex-direction: column; flex: 1 1 auto; min-height: min-content; border-bottom: 1px solid var(--line); }
         .track-stage-stack[hidden] { display: none; }
@@ -896,18 +882,8 @@ export function renderComparisonStyles(): string {
         .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
 
-        .track-stage-diff { display: flex; flex-direction: column; flex: 0 0 35%; min-height: 0; border-top: 1px solid var(--line); }
-        .track-stage-diff > canvas { flex: 1 1 0; width: 100%; min-height: 0; }
-        .track-stage-diff-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 0 2px; }
-        .track-stage-diff-head > [data-stage-diff-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .track-stage-diff-head > .plot-readout { justify-content: flex-end; }
         /* Only while the lanes sit under a trigger's events plot; its room is kept while empty so the lanes stay put. */
-        .track-stage-lanes-head { display: none; min-height: 18px; padding: 0 12px 2px; justify-content: flex-end; align-items: center; }
-        .track-stage[data-layout="overlay"][data-marked="true"] .track-stage-lanes-head { display: flex; }
-        .track-stage-lanes-head > .plot-readout { justify-content: flex-end; }
         .track-stage-bar { flex-shrink: 0; font-family: var(--font-ui); }
-        .entry-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; z-index: 2; }
-        .entry-zoom-box[hidden] { display: none; }
         /* ── Controls of the entry table and the comparison (the approved chip design) ──
            Anything one can press is 28 px high with 12 px text; information that cannot be pressed is a
            20 px tag without a border. Colour keeps to roles; focus is a white ring. Greys derive from the
@@ -1282,7 +1258,6 @@ export function renderComparisonStyles(): string {
         .track-offset-input { width: 5em; font-size: inherit; font-family: var(--font-mono); text-align: right; background: var(--vscode-input-background, var(--surface)); color: var(--vscode-input-foreground, var(--text)); border: 1px solid var(--vscode-input-border, var(--edge)); border-radius: 2px; }
         .track-canvas-stack { flex: 1; position: relative; min-width: 0; }
         /* A trigger's tracks: a mark per event over the lane (▶ plays it, × leaves it out), the lane's count in its corner. */
-        .stage-event-marks { position: absolute; top: 0; pointer-events: none; }
         .stage-event-mark { position: absolute; top: 2px; transform: translateX(-50%); display: flex; gap: 1px; pointer-events: auto; }
         .stage-event-mark button { box-sizing: border-box; min-width: 24px; height: 24px; font: 12px/1 sans-serif; padding: 0 3px; border: 1px solid var(--edge); border-radius: 3px; background: var(--track-bg); color: var(--text); cursor: pointer; }
         .stage-event-mark.is-out [data-action="stage-event-play"] { opacity: 0.5; }
@@ -1402,12 +1377,10 @@ export function renderComparisonStyles(): string {
         #spectrum-axis-legend[hidden] { display: none; }
         .spectrum-axis-legend-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; min-width: 0; overflow: hidden; }
         .spectrum-axis-legend-swatch { flex: none; width: 10px; height: 2px; border-radius: 1px; }
-        .spectrum-axis-legend-mark { color: var(--muted); }
         /* Whole entries until the row is full: the ones past its end are left out, not each squeezed to a few letters. */
         .spectrum-axis-legend-label { display: inline-flex; flex: none; margin-right: 4px; }
         .spectrum-axis-legend-file { max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
         .spectrum-axis-legend-channel { flex: none; white-space: pre; }
-        .spectrum-axis-legend-reference { color: var(--muted); flex: none; margin-right: 4px; }
         /* Gain, phase and γ² one above another, the lanes of one Figure (screens/tracksFigure.ts) that fills the box. */
         #pair-spectrum-plot { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         #pair-spectrum-figure { flex: 1 1 auto; height: auto; min-height: 0; }

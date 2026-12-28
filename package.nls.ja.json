@@ -1,7 +1,6 @@
 {
   "command.analyzeFile.title": "Audio Analyzer: ファイル・フォルダを解析",
   "command.analyzeThisTarget.title": "Audio Analyzer で解析",
-  "command.analyzeDebugFile.title": "Audio Analyzer: デバッグパスを解析",
   "command.selectPythonEnvironment.title": "Audio Analyzer: Python 環境を選択",
   "command.configureCalibration.title": "Audio Analyzer: 校正値を設定",
   "command.openSamples.title": "Audio Analyzer: サンプルを開く",
@@ -16,7 +15,6 @@
   "walkthrough.own.description": "ファイルかフォルダを選びます。エクスプローラーで右クリックして **Audio Analyzer で解析** を選んでも開けます。\n[ファイル・フォルダを選ぶ](command:audioWandasAnalyzer.analyzeFile)",
   "configuration.title": "WaveGaze Audio Analyzer",
   "configuration.pythonCommand.description": "解析バックエンドを起動する Python 環境フォルダ。既存の Python 実行ファイル指定も引き続き利用できます。未設定なら Python 拡張の環境か VIRTUAL_ENV を使い、なければ py -3, python（Windows）または python3, python（その他）のうち最初に起動できたものを使います。",
-  "configuration.debugFilePath.description": "Audio Analyzer: デバッグパスを解析 コマンドで開く既定パス。相対パスは最初のワークスペースフォルダから解決されます。",
   "configuration.cacheMemoryMb.description": "Python バックエンドがメモリに保持するデコード済み音声の上限（MB）。",
-  "capabilities.untrustedWorkspaces.description": "制限モードでは、Python 環境とデバッグ用パスはユーザー設定の値だけを使い、ワークスペースの設定値は無視します。"
+  "capabilities.untrustedWorkspaces.description": "制限モードでは、Python 環境はユーザー設定の値だけを使い、ワークスペースの設定値は無視します。"
 }

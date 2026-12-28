@@ -30,12 +30,3 @@ export function buttonById(doc: { getElementById(elementId: string): unknown }, 
 export function buttonMatching(root: { querySelector(selectors: string): unknown }, selectors: string): HTMLButtonElement | null {
     return root.querySelector(selectors) as HTMLButtonElement | null;
 }
-
-export function inputMatching(root: { querySelector(selectors: string): unknown }, selectors: string): HTMLInputElement | null {
-    return root.querySelector(selectors) as HTMLInputElement | null;
-}
-
-export function inputsMatching(root: { querySelectorAll(selectors: string): ArrayLike<unknown> }, selectors: string): HTMLInputElement[] {
-    return Array.from(root.querySelectorAll(selectors)) as HTMLInputElement[];
-}
-
