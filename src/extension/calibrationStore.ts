@@ -13,6 +13,7 @@ import type {
     CalibrationProfile,
     ChannelCalibrationDefinition,
 } from '../shared/analysis/analysisTypes';
+import { askInput, pickItem, showInformation } from './notify';
 
 const CALIBRATION_PROFILES_KEY = 'audioWandasAnalyzer.calibrationProfiles.v1';
 const PROFILE_UNCHANGED = Symbol('profile-unchanged');
@@ -201,7 +202,7 @@ export class CalibrationStore {
     async configureTrack(result: AnalysisResultWithError): Promise<void> {
         const [first] = result.channels ?? [];
         if (!first) {
-            void vscode.window.showInformationMessage(getStrings(vscode.env.language).calNoChannels);
+            void showInformation(getStrings(vscode.env.language).calNoChannels);
             return;
         }
         await this.configureProfile(result.filePath, channelDescriptors(result), {
@@ -224,16 +225,18 @@ export class CalibrationStore {
 
         const current = profileForChannels(this.profile(filePath), channels);
         const resetAll = Symbol('reset-all');
-        const picked = await vscode.window.showQuickPick(
+        const picked = await pickItem(
             [
                 ...channels.map((channel) => ({
-                    label: `$(settings-gear) ${channelName(channel.channelIndex, channel.label)}`,
+                    icon: 'settings-gear',
+                    label: channelName(channel.channelIndex, channel.label),
                     description: describeChannelCalibration(strings, wording, current.channels[channel.channelIndex], channel.measurement),
                     value: channel.channelIndex,
                 })),
                 // Last: the first entry is the one a bare Enter takes, and this one drops the saved values.
                 {
-                    label: `$(discard) ${wording.calResetAllLabel}`,
+                    icon: 'discard',
+                    label: wording.calResetAllLabel,
                     description: strings.calResetAllDescription,
                     value: resetAll,
                 },
@@ -249,7 +252,7 @@ export class CalibrationStore {
 
         if (picked.value === resetAll) {
             await this.persistProfile(filePath, () => undefined);
-            void vscode.window.showInformationMessage(fillTemplate(wording.calResetDone, { file: path.basename(filePath) }));
+            void showInformation(fillTemplate(wording.calResetDone, { file: path.basename(filePath) }));
             return true;
         }
 
@@ -260,7 +263,7 @@ export class CalibrationStore {
         }
         const existing = current.channels[channelIndex] ?? identityChannel(channel);
         const name = channelName(channelIndex, channel.label);
-        const mode = await vscode.window.showQuickPick(
+        const mode = await pickItem(
             [
                 {
                     label: strings.calModeCalibratedLabel,
@@ -286,7 +289,7 @@ export class CalibrationStore {
             return true;
         }
 
-        const factor = await vscode.window.showInputBox({
+        const factor = await askInput({
             title: fillTemplate(strings.calFactorTitle, { channel: name }),
             prompt: wording.calFactorPrompt,
             value: existing.status === 'calibrated' ? String(existing.factor) : '1',
@@ -296,7 +299,7 @@ export class CalibrationStore {
             return false;
         }
 
-        const unit = await vscode.window.showInputBox({
+        const unit = await askInput({
             title: fillTemplate(strings.calUnitTitle, { channel: name }),
             prompt: strings.calUnitPrompt,
             value: existing.status === 'calibrated' ? existing.unit : 'Pa',
@@ -311,7 +314,7 @@ export class CalibrationStore {
         const defaultReference = existing.status === 'calibrated' && existing.unit === normalizedUnit
             ? existing.referenceValue
             : defaultReferenceOf(normalizedUnit);
-        const referenceValue = await vscode.window.showInputBox({
+        const referenceValue = await askInput({
             title: fillTemplate(strings.calReferenceTitle, { channel: name }),
             prompt: normalizedUnit === 'Pa'
                 ? strings.calReferencePromptPa

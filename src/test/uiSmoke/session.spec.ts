@@ -78,12 +78,13 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     }).toContain(fileOfKey(first!));
     await expect(page.locator('[data-entry-source]')).toContainText('motor.csv');
     await expect.poll(async () => (await snapshot(page)).value).toBe('csv:temp_c');
+    // (The distribution comes once the values are counted.)
+    await expect.poll(async () => (await snapshot(page)).dist?.base).toBe('1500');
     const restored = await snapshot(page);
     await expect(page.locator('[data-action="play-region-clear"]'), 'opened again: no region').toBeHidden();
     expect(restored).toMatchObject({ group: 'csv:rpm', memo: { [first!]: 'ベアリングかも' }, excluded: [second] });
     expect((restored.filters as Array<{ column: string }>).map(filter => filter.column)).toEqual(['ch']);
     expect((restored.slots as string[])[1]).toBe(first);
-    expect(restored.dist?.base).toBe('1500');
     await expect(page.locator('[data-action="entry-base"]')).toHaveValue('group:1500');
     // setContent keeps the window: the saves posted so far are the first page's; the reopening adds none.
     const before = (await saves(page)).length;

@@ -6,6 +6,7 @@ import type { AnalyzeOptions } from '../shared/analysis/analysisClient';
 import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
 import { userErrorText } from '../shared/protocol/backendProtocol';
 import { AnalysisRequestError } from './analysisRequestError';
+import { withProgress } from './notify';
 
 export interface AnalysisBackend {
     analyze(
@@ -34,7 +35,7 @@ export interface AnalysisHost {
 
 const defaultHost: AnalysisHost = {
     language: () => vscode.env.language,
-    withProgress: (options, task) => vscode.window.withProgress(options, task),
+    withProgress: (options, task) => withProgress(options, task),
 };
 
 function errorAnalysisRevision(error: unknown): number {
