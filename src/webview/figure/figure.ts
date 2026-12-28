@@ -282,6 +282,11 @@ export interface FigureOptions {
     /** Each lane's plot height (CSS px), by lane id, or by the Figure's height; lanes not named share what is left. */
     laneHeights?: Readonly<Record<string, number>> | ((height: number) => Readonly<Record<string, number>>);
     /**
+     * A lane of the spec that the picture has nothing of keeps its room (`laneHeights`), so the lanes under it stay in
+     * their places and the screen can say there why it is empty. Without it the others move up.
+     */
+    keepsEmptyLanes?: boolean;
+    /**
      * How much of the range's length the picture's time lanes (a band, an image) are drawn past each end (the
      * service's `ahead`): a range moved across shows that part of the last picture at once, while the next is on its
      * way. The picture's confirmed range, and so every read, is the range itself. None by default.
@@ -966,13 +971,17 @@ export function createFigure(options: FigureOptions): Figure {
         const out = new Map<string, { left: number; top: number; width: number; height: number }>();
         const width = plotWidth();
         const named = typeof options.laneHeights === 'function' ? options.laneHeights(size.height) : options.laneHeights ?? {};
-        const free = picture.lanes.filter(lane => named[lane.id] === undefined);
-        const taken = picture.lanes.reduce((sum, lane) => sum + (named[lane.id] ?? 0), 0);
+        const drawn = new Set(picture.lanes.map(lane => lane.id));
+        const kept = (options.keepsEmptyLanes && spec?.lanes.filter(lane => drawn.has(lane.id) || named[lane.id])) || [];
+        // (The last picture may have a lane the spec shown now has no more.)
+        const lanes = picture.lanes.every(lane => kept.some(item => item.id === lane.id)) ? kept : picture.lanes;
+        const free = lanes.filter(lane => named[lane.id] === undefined);
+        const taken = lanes.reduce((sum, lane) => sum + (named[lane.id] ?? 0), 0);
         // (A bins lane's heading is written above its frame: the first one's needs the room of its line.)
         const above = spec?.lanes.some(lane => lane.kind === 'bins') ? BINS_HEADING_ROOM : margin.top;
-        const rest = Math.max(1, size.height - above - margin.bottom - laneGap * (picture.lanes.length - 1) - taken);
+        const rest = Math.max(1, size.height - above - margin.bottom - laneGap * (lanes.length - 1) - taken);
         let top = above;
-        for (const lane of picture.lanes) {
+        for (const lane of lanes) {
             const height = named[lane.id] ?? rest / Math.max(1, free.length);
             out.set(lane.id, { left: leftRoom(), top, width, height });
             top += height + laneGap;

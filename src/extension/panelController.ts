@@ -737,6 +737,10 @@ export class PanelController implements vscode.Disposable {
             saveAs: async (name) => (await vscode.window.showSaveDialog({
                 defaultUri: vscode.Uri.file(name), filters: { WAV: ['wav'] }, saveLabel: this.strings().recordingSaveLabel,
             }))?.fsPath,
+            dropUnsaved: async (time) => {
+                const text = this.strings();
+                return await vscode.window.showWarningMessage(fillTemplate(text.recordingDropAsk, { time }), { modal: true }, text.recordingDropSave, text.recordingDrop) === text.recordingDrop;
+            },
             exists: async (filePath) => fs.access(filePath).then(() => true, () => false),
             notify: (message) => this.host.showInformation(message),
             addFile: (filePath) => this.addFiles(session, [filePath]),
