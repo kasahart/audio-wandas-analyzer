@@ -138,6 +138,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/pythonEnvironment.ts#seen': notAnswer('interpreter paths already looked at by one search'),
     'src/extension/targetDiscovery.ts#waiting': notAnswer('folders waiting to be read by one discovery'),
     'src/extension/targetDiscovery.ts#reads': notAnswer('one discovery\'s folder listings on their way'),
+    'src/extension/targetDiscovery.ts#unreadable': notAnswer('the subfolders one discovery could not read, by name'),
     'src/shared/analysis/analysisClient.ts#listeners': notAnswer('backend progress listeners'),
     'src/shared/analysis/analysisSession.ts#records': notAnswer('the recordings the browser version has open: each one\'s file, name and address (its analysis is in staticHost\'s analyses)'),
     'src/shared/dataset/asdData.ts#audioIndexes': notAnswer('a dataset\'s audio file index, keyed by the dataset object itself'),

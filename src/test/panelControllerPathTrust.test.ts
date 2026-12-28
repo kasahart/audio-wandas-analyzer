@@ -51,15 +51,19 @@ const tick = () => new Promise<void>(resolve => setImmediate(resolve));
 // The vscode mock joins URIs with the platform separator; synthetic listings are keyed by POSIX paths, temp-folder ones by host paths.
 const posixPath = (fsPath: string) => fsPath.replace(/\\/gu, '/');
 
-function directoryFileSystem(listing: Record<string, Array<[string, number]>>): TargetFileSystem {
+/** `refused`: the folders that cannot be read (no permission). */
+function directoryFileSystem(listing: Record<string, Array<[string, number]>>, refused?: RegExp): TargetFileSystem {
     return {
         stat: async () => ({ type: FileType.Directory, ctime: 0, mtime: 0, size: 0 }),
-        readDirectory: async (source) => ((listing[source.fsPath] ?? listing[posixPath(source.fsPath)]) ?? []),
+        readDirectory: async (source) => {
+            if (refused?.test(posixPath(source.fsPath))) throw new Error(`EACCES: permission denied, scandir '${source.fsPath}'`);
+            return (listing[source.fsPath] ?? listing[posixPath(source.fsPath)]) ?? [];
+        },
     };
 }
 
 /** A folder panel over a real folder (so an unguarded read would succeed) and a file outside it. */
-function folderPanel(options: { listing?: (root: string) => Record<string, Array<[string, number]>>; withProgress?: PanelControllerHost['withProgress']; analysing?: () => void } = {}) {
+function folderPanel(options: { listing?: (root: string) => Record<string, Array<[string, number]>>; refused?: RegExp; withProgress?: PanelControllerHost['withProgress']; analysing?: () => void } = {}) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-trust-root-'));
     const outside = path.join(mkdtempSync(path.join(os.tmpdir(), 'awa-trust-outside-')), 'secret.wav');
     writeFileSync(path.join(root, 'a.wav'), Buffer.alloc(64));
@@ -81,7 +85,7 @@ function folderPanel(options: { listing?: (root: string) => Record<string, Array
     };
     const errors: string[] = [], infos: string[] = [];
     const host: PanelControllerHost = {
-        fileSystem: directoryFileSystem(options.listing?.(root) ?? { [root]: [['a.wav', FileType.File]] }),
+        fileSystem: directoryFileSystem(options.listing?.(root) ?? { [root]: [['a.wav', FileType.File]] }, options.refused),
         showOpenDialog: async () => undefined, executeCommand: async () => undefined,
         showInformation: message => { infos.push(message); }, showError: message => { errors.push(message); },
         language: () => 'en',
@@ -359,6 +363,18 @@ test('a truncated listing does not wait on a subfolder it has no room left for',
     assert.deepEqual(tree.map(node => node.relativePath), ['a.wav']);
 });
 
+test('a subfolder that cannot be read is left out and named; the folder itself failing is an error', async () => {
+    const refusing = (refused: RegExp): TargetFileSystem => directoryFileSystem({
+        '/r': [['a.wav', FileType.File], ['locked', FileType.Directory], ['sub', FileType.Directory]],
+        '/r/sub': [['b.wav', FileType.File], ['locked too', FileType.Directory]],
+    }, refused);
+    const { tree, truncated, unreadable } = await buildDirectoryTree(uri('/r') as vscode.Uri, refusing(/locked/u));
+    assert.deepEqual(tree.map(node => node.relativePath), ['sub', 'a.wav']);
+    assert.deepEqual(unreadable, ['locked', 'sub/locked too']);
+    assert.equal(truncated, false);
+    await assert.rejects(buildDirectoryTree(uri('/r') as vscode.Uri, refusing(/r$/u)), /EACCES/u);
+});
+
 test('directory listing stops when cancelled', async () => {
     let reads = 0;
     const fileSystem = directoryFileSystem({ '/r': [['a', FileType.Directory]], '/r/a': [['b', FileType.Directory]], '/r/a/b': [['x.wav', FileType.File]] });
@@ -385,6 +401,16 @@ test('opening a folder lists it under a cancellable progress notification and re
     const before = env.published.length;
     await env.controller.analyzeTarget(uri(env.root) as vscode.Uri, env.panel);
     assert.equal(env.published.length, before, 'a cancelled listing leaves the panel as it was');
+    assert.deepEqual(env.errors, []);
+});
+
+test('a folder with a subfolder that cannot be read opens with a message naming it', async () => {
+    const env = folderPanel({
+        listing: root => ({ [root]: [['a.wav', FileType.File], ['locked', FileType.Directory]] }), refused: /locked$/u,
+    });
+    await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
+    assert.deepEqual(env.infos, [`Not listed from ${env.root}, because reading failed: locked`]);
+    assert.ok(env.published.length > 0);
     assert.deepEqual(env.errors, []);
 });
 
