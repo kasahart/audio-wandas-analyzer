@@ -18,6 +18,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
 - Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
 - VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
+- Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
 
 ## 0.4.1
 
