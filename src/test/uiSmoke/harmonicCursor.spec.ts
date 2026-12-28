@@ -181,7 +181,22 @@ test('harmonic lines stay as the cursor goes to another time, and the header the
     await expect(words).toHaveText('Harmonic lines: multiples of 500 Hz');
     await expect(words, 'nothing to say while they are of the spectrum shown').not.toHaveAttribute('data-hint');
 
-    // The cursor to another time: the lines stay, and the words say where they are from.
+    // The cursor to another time: the lines stay, and the words say where they are from, once the picture of that time
+    // is drawn: each change of the words is kept with the time the header then named.
+    await page.evaluate(() => {
+        const el = document.querySelector('#spectrum-harmonics .spectrum-harmonics-text')!;
+        const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')!;
+        const log: Array<{ words: string; time: string }> = [];
+        (window as typeof window & { __harmonicWords: typeof log }).__harmonicWords = log;
+        Object.defineProperty(el, 'textContent', {
+            configurable: true,
+            get() { return own.get!.call(this) as string; },
+            set(value: string) {
+                if (value !== own.get!.call(this)) log.push({ words: value, time: document.getElementById('spectrum-cursor-time')?.textContent ?? '' });
+                own.set!.call(this, value);
+            },
+        });
+    });
     await drawnRow(page);
     const at = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.7);
     await page.mouse.click(at.x, at.y);
@@ -210,4 +225,7 @@ test('harmonic lines stay as the cursor goes to another time, and the header the
     await clickPeak(1);
     await expect(words, 'lines taken from the spectrum shown name no time').toHaveText('Harmonic lines: multiples of 1 kHz');
     await expect(words).not.toHaveAttribute('data-hint');
+    const log = await page.evaluate(() => (window as typeof window & { __harmonicWords: Array<{ words: string; time: string }> }).__harmonicWords);
+    expect(log.length).toBeGreaterThanOrEqual(4);
+    expect(log.filter(entry => entry.time.startsWith(`@ ${/spectrum at ([\d:.]+)/u.exec(entry.words)?.[1]}`)), 'Rule: the words change with the picture, as the header\'s time does. Fix: pictureArrived (runtime/tracks/cursorSpectrumPanel.ts).').toEqual([]);
 });

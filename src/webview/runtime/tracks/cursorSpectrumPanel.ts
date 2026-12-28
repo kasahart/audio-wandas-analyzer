@@ -262,18 +262,17 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             shownCursor.keep();
             return;
         }
-        // With the picture asked for: the header says what its harmonic lines are (a kept picture keeps its own).
-        writeHarmonicsHeader(lines, cursor);
         figure.show(cursorSpectrum(lines, harmonics, peakMarks, deps.listenBand()), paint, deps.settingsRange());
         if (figure.inspect()?.mapped) {
-            // The picture of these lines is on its way and the one before stays on show: the header's time and the
-            // legend stay that picture's until this one arrives (pictureArrived).
+            // The picture of these lines is on its way and the one before stays on show: the header's time, its words
+            // on the harmonic lines and the legend stay that picture's until this one arrives (pictureArrived).
             shownCursor.keep();
             toShow = { norm: cursor, lines };
             return;
         }
         toShow = null;
         shownCursor.drawn(cursor);
+        writeHarmonicsHeader(lines, cursor);
         writeLegend(lines);
     }
     function pictureArrived() {
@@ -285,6 +284,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (next.norm !== answers.cursor()) shownCursor.keep();
         writeLegend(next.lines);
         writeCursorTime();
+        writeHarmonicsHeader(next.lines, next.norm);
     }
     function writeCursorTime() {
         const el = document.getElementById('spectrum-cursor-time');
