@@ -30,6 +30,12 @@ All answers from the host are kept in the answer store and nowhere else. An answ
 file's version and calibration, the full recipe, the region and the analysis condition, plus what was asked. Two
 answers share a key only when every part is the same.
 
+Some screens show the latest answer of each file while a newer one is on its way (the table's lengths and channels).
+They keep it with `createLatestAnswers`, under the version it was asked under. `wanted(file, version)` then says
+whether to ask again: there is no answer of that version, or its failure is past its pause. An answer that comes after
+its file changed keeps the version it was asked under, so it is never taken for the new file's.
+Tests: `src/test/entryHeaders.test.ts` › a header asked for before the file was written again is not taken for the new file's: it is read once more
+
 This is the rule for new code, and it is not yet true of all the old code. The move onto the store is still in
 progress: `src/test/answerBoundaryAllowlist.ts` lists every collection outside the store that outlives a call, and
 marks the ones that still keep answers with their own key rules as `unmigrated`. Their number is

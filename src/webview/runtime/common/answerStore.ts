@@ -63,10 +63,14 @@ export interface AnswerKeyParts {
     condition?: string;
 }
 
+const versionParts = (version: AnswerVersion): string[] =>
+    ('by' in version ? ['by', version.by] : 'basis' in version ? ['basis', version.basis] : [version.fileVersion, version.calibration]);
+const versionText = (version: AnswerVersion): string => JSON.stringify(versionParts(version));
+
 /** The key of an answer: every part, in one order, written exactly (JSON reads each number back to the same double). */
 export function answerKey(parts: AnswerKeyParts): AnswerKey {
     const ask = typeof parts.ask === 'string' ? parts.ask : JSON.stringify(parts.ask ?? null);
-    const version = 'by' in parts.version ? ['by', parts.version.by] : 'basis' in parts.version ? ['basis', parts.version.basis] : [parts.version.fileVersion, parts.version.calibration];
+    const version = versionParts(parts.version);
     const id = JSON.stringify([ask, parts.file ?? '', version, parts.recipe ?? '', parts.region ?? '', parts.condition ?? '']);
     return { id, ask } as AnswerKey;
 }
@@ -341,31 +345,44 @@ export function createAnswerStore<T>(options: AnswerStoreOptions): AnswerStore<T
     return store;
 }
 
+/** What a latest answer was asked under: the recipe and condition, and the version of its subject (`wanted` reads it). */
+export interface AskedUnder { recipeKey?: string; condition?: string; version?: AnswerVersion }
+
 /**
  * The latest answer for each subject (a file, a track's channel): what a table shows of each file whatever it was last
- * asked under, with what it was asked under (`recipeKey`, `condition`) so a stale one is told apart. `view` is the
- * ready values, for the readers that take a map of them.
+ * asked under, with what it was asked under so a stale one is told apart. `view` is the ready values, for the readers
+ * that take a map of them. A subject that changes (a file written again) is asked for when `wanted` says so: what it
+ * has shows until the new answer is in, and an answer that was asked of an older version stays wanted.
  */
 export interface LatestAnswers<T, K extends string | number = string> {
     readonly view: ReadonlyMap<K, T>;
     get(subject: K): T | undefined;
     has(subject: K): boolean;
-    /** What the subject's answer was asked under (the recipe, the condition), as it was set. */
-    under(subject: K): { recipeKey?: string; condition?: string } | undefined;
-    set(subject: K, value: T, under?: { recipeKey?: string; condition?: string }): void;
+    /** What the subject's answer was asked under, as it was set. */
+    under(subject: K): AskedUnder | undefined;
+    set(subject: K, value: T, under?: AskedUnder): void;
     /** The subject could not be answered, and why (a header that could not be read). */
-    fail(subject: K, reason: string): void;
+    fail(subject: K, reason: string, under?: AskedUnder): void;
     /** Why the subject's answer failed, while it has none. */
     failure(subject: K): string | undefined;
     readonly failures: ReadonlyMap<K, string>;
+    /** Whether the subject is to be asked for now: it has no answer of `version`, or its failure is FAILED_RETRY_MS old. */
+    wanted(subject: K, version: AnswerVersion): boolean;
     delete(subject: K): void;
     clear(): void;
 }
 
-export function createLatestAnswers<T, K extends string | number = string>(): LatestAnswers<T, K> {
+/** `retried`: called once a failure's pause is over, so the subject is asked for anew. */
+export function createLatestAnswers<T, K extends string | number = string>(now: () => number = () => Date.now(), retried?: () => void): LatestAnswers<T, K> {
     const values = new Map<K, T>();
-    const unders = new Map<K, { recipeKey?: string; condition?: string }>();
+    const unders = new Map<K, AskedUnder>();
     const failures = new Map<K, string>();
+    const retryAt = new Map<K, number>();
+    const put = (subject: K, under: AskedUnder | undefined): void => {
+        retryAt.delete(subject);
+        if (under) unders.set(subject, under);
+        else unders.delete(subject);
+    };
     return {
         view: values,
         failures,
@@ -375,18 +392,23 @@ export function createLatestAnswers<T, K extends string | number = string>(): La
         set(subject, value, under) {
             values.set(subject, value);
             failures.delete(subject);
-            if (under) unders.set(subject, under);
-            else unders.delete(subject);
+            put(subject, under);
         },
-        fail(subject, reason) {
+        fail(subject, reason, under) {
             // The failure is the subject's answer now: what it had before is not shown for it.
             values.delete(subject);
-            unders.delete(subject);
             failures.set(subject, reason);
+            put(subject, under);
+            retryAt.set(subject, now() + FAILED_RETRY_MS);
+            afterPause(retried);
         },
         failure: subject => failures.get(subject),
-        delete(subject) { values.delete(subject); unders.delete(subject); failures.delete(subject); },
-        clear() { values.clear(); unders.clear(); failures.clear(); },
+        wanted(subject, version) {
+            const at = unders.get(subject)?.version;
+            return !at || versionText(at) !== versionText(version) || now() >= (retryAt.get(subject) ?? Infinity);
+        },
+        delete(subject) { values.delete(subject); failures.delete(subject); put(subject, undefined); },
+        clear() { values.clear(); unders.clear(); failures.clear(); retryAt.clear(); },
     };
 }
 

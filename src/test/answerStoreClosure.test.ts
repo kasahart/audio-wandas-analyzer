@@ -53,7 +53,7 @@ test('a header that could not be read is read again by itself once its pause is 
     try {
         let now = 0;
         const reads: string[][] = [];
-        const probe = createHeaderProbe(() => now, () => { const message = probe.start(['/a.wav'], () => 'probe-2'); if (message) reads.push(message.filePaths); });
+        const probe = createHeaderProbe(undefined, () => now, () => { const message = probe.start(['/a.wav'], () => 'probe-2'); if (message) reads.push(message.filePaths); });
         const first = probe.start(['/a.wav'], () => 'probe-1');
         assert.ok(first);
         probe.take({ type: 'entry-probe-result', requestId: 'probe-1', filePath: '/a.wav', error: 'being written' });

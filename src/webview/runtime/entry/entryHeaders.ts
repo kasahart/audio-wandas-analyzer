@@ -2,7 +2,7 @@
  * The entry table's reading of the files' headers (their channels, lengths and sample rates; no audio decoded), and
  * what reading a set of recordings costs by those lengths.
  */
-import { createFailureHold, createLatestAnswers } from '../common/answerStore';
+import { createLatestAnswers, type AnswerVersion } from '../common/answerStore';
 import type { EntryProbeMessage, EntryProbePublication } from '../../../shared/analysis/entryScan';
 
 /**
@@ -30,8 +30,10 @@ export interface HeaderProbe {
     /** The reading running, as far as it has come. */
     progress(): { done: number; total: number } | null;
     /**
-     * The request for the headers of `paths` not read yet (none when all are), replacing one still running;
-     * `nextId` is asked only when there is one.
+     * The request for the headers of `paths` not read yet, or read before the file was written again (none when there
+     * are none), replacing one still running; `nextId` is asked only when there is one. What an earlier header said
+     * stays until the new one is in: the file's rows and their channels do not go and come back, and what is compared as
+     * one of its channels stays that channel meanwhile.
      */
     start(paths: readonly string[], nextId: () => string): EntryProbeMessage | null;
     /** Stops the reading; whether one was running. */
@@ -40,36 +42,32 @@ export interface HeaderProbe {
     take(publication: EntryProbePublication): 'stale' | 'result' | 'done';
     /** Forgets every header and the reading running (another folder). */
     clear(): void;
-    /**
-     * One file's header is read again by the next reading (the file was written on disk). What it said stays until
-     * the new header is in: the file's rows and their channels do not go and come back, and what is compared as one
-     * of its channels stays that channel meanwhile.
-     */
-    forget(path: string): void;
     /** The host says the file's calibration is another now: which of its channels have one (its header is as it was). */
     calibrated(path: string, calibrated: readonly number[]): void;
 }
 
-/** `retried`: called once a header that could not be read may be read again (its pause is over): the screen reads it then. */
-export function createHeaderProbe(now: () => number = () => Date.now(), retried?: () => void): HeaderProbe {
-    // Each file's header as read: its channels (or why it could not be read) and its length.
-    const channelAnswers = createLatestAnswers<number>();
+/**
+ * `versionOf`: how many times the file on disk was told to have changed; a header read of an earlier one is read again.
+ * `retried`: called once a header that could not be read may be read again (its pause is over): the screen reads it then.
+ */
+export function createHeaderProbe(versionOf: (path: string) => number = () => 0, now: () => number = () => Date.now(), retried?: () => void): HeaderProbe {
+    // A header is of the file alone: which of its channels are calibrated the host tells with each change (calibrated).
+    const version = (path: string): AnswerVersion => ({ fileVersion: String(versionOf(path)), calibration: '' });
+    // Each file's header as read: its channels (or why it could not be read; read again once the store's pause is over) and its length.
+    const channelAnswers = createLatestAnswers<number>(now, retried);
     const infoAnswers = createLatestAnswers<HeaderInfo>();
     const channels = channelAnswers.view, errors = channelAnswers.failures;
-    // A header that could not be read (a file still being written) is read again once the store's pause is over.
-    const unread = createFailureHold(now, retried);
-    let running: { requestId: string; done: number; total: number } | null = null;
-    // Headers to read again though one is held (forget).
-    const again = new Set<string>();
+    let running: { requestId: string; done: number; total: number; asked: ReadonlyMap<string, AnswerVersion> } | null = null;
     return {
         channels, errors, info: infoAnswers.view,
         progress: () => (running ? { done: running.done, total: running.total } : null),
         start(paths, nextId) {
-            const pending = paths.filter(path => again.has(path) || (!channels.has(path) && !unread.holds(path)));
+            const pending = paths.filter(path => channelAnswers.wanted(path, version(path)));
             if (!pending.length) return null;
             const requestId = nextId();
-            running = { requestId, done: 0, total: pending.length };
-            return { type: 'entry-probe', requestId, filePaths: [...pending] };
+            // Each answer is of the version asked for, not the one there is when it comes.
+            running = { requestId, done: 0, total: pending.length, asked: new Map(pending.map(path => [path, version(path)])) };
+            return { type: 'entry-probe', requestId, filePaths: pending };
         },
         cancel() {
             if (!running) return false;
@@ -80,22 +78,19 @@ export function createHeaderProbe(now: () => number = () => Date.now(), retried?
             if (!running || header.requestId !== running.requestId) return 'stale';
             if (header.type === 'entry-probe-done') { running = null; return 'done'; }
             running.done++;
-            again.delete(header.filePath);
+            const under = { version: running.asked.get(header.filePath) };
             const { durationS, sampleRate, calibrated } = header;
             if (durationS !== undefined || sampleRate !== undefined || calibrated !== undefined) {
-                infoAnswers.set(header.filePath, { ...(durationS !== undefined ? { durationS } : {}), ...(sampleRate !== undefined ? { sampleRate } : {}), ...(calibrated !== undefined ? { calibrated } : {}) });
+                infoAnswers.set(header.filePath, { ...(durationS !== undefined ? { durationS } : {}), ...(sampleRate !== undefined ? { sampleRate } : {}), ...(calibrated !== undefined ? { calibrated } : {}) }, under);
             }
-            if (header.channels) channelAnswers.set(header.filePath, header.channels);
-            else if (header.error) { channelAnswers.fail(header.filePath, header.error); unread.fail(header.filePath); }
+            if (header.channels) channelAnswers.set(header.filePath, header.channels, under);
+            else if (header.error) channelAnswers.fail(header.filePath, header.error, under);
             return 'result';
         },
         clear() {
-            channelAnswers.clear(); infoAnswers.clear(); unread.clear(); again.clear();
+            channelAnswers.clear(); infoAnswers.clear();
             running = null;
         },
-        forget(path) {
-            again.add(path); unread.clear(path);
-        },
-        calibrated(path, calibrated) { infoAnswers.set(path, { ...infoAnswers.view.get(path), calibrated }); },
+        calibrated(path, calibrated) { infoAnswers.set(path, { ...infoAnswers.view.get(path), calibrated }, infoAnswers.under(path)); },
     };
 }
