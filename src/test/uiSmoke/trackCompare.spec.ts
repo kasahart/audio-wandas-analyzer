@@ -819,6 +819,12 @@ test('bypass keeps a step in place but runs the chain without it; ↶ ↷ and Ct
     await bar.locator('.step-menu-item[data-op="wandas.audio.fft"]').click();
     const welch = bar.locator('.step-chip', { hasText: STR.stepAverage });
     await expect(welch).toHaveClass(/is-invalid/);
+    // Folded, the bar stays while a step cannot run: its ⚠ is on it.
+    const fold = page.locator('[data-action="stage-steps"]');
+    await fold.click();
+    await expect(fold).toHaveText(/^Steps: /u);
+    await expect(bar, 'Rule: docs/design-spec.md D04. Fix: foldSteps in compare/trackStageMode.ts').toBeVisible();
+    await fold.click();
     await welch.locator('[data-step-hold]').click();
     await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-drawn', '0');
     await expect(page.locator('[data-stage-headline]')).toHaveText('');

@@ -7,6 +7,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **New**
 
 - **Compare opens with its conclusion as a sentence**: "fan-09 is 25.8 dB louder than fan-01 at 3.5 kHz", with the step and the region it is of, and that no absolute level can be said when the recordings are not calibrated. Beside it are a button for each recording to hear that band, and one to export the result. The numbers are the ones the largest Δ gave before (#1118).
+- Compare's steps are folded to one line, "Steps: HPF 20 Hz → Average spectrum", and open at a press; which of the two you left is kept (#1118).
 
 **Changed**
 

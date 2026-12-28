@@ -197,7 +197,8 @@ test('Touch plays off is handed to the extension to keep, and a new panel opens 
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await touch(page).click();
     const kept = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; settings?: unknown }> }).__uiSmokePostedMessages.filter(message => message.type === 'update-view-settings').at(-1)?.settings);
-    expect(kept, 'Rule: docs/display-rules.md R1 (触れると鳴る is remembered). Fix: persistWebviewState in src/webview/runtime/comparisonRuntime.ts').toEqual({ touchPlays: false });
+    // (Compare's steps are open on a smoke page: buildHtml.ts.)
+    expect(kept, 'Rule: docs/display-rules.md R1 (触れると鳴る is remembered). Fix: persistWebviewState in src/webview/runtime/comparisonRuntime.ts').toEqual({ touchPlays: false, stepsOpen: true });
     // The next panel is another page: its own state is empty, the document carries what the extension kept.
     const html = buildUiSmokeHtml(), at = '"spectrogramSettings":';
     expect(html).toContain(at);

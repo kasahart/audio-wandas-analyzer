@@ -425,6 +425,9 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     const rule = 'Rule: Enter on the table leaves the focus in the comparison, not on the page. Fix: compare/comparisonView.ts openFromTable';
     await expect(page.locator('.track-stage-controls'), rule).toBeFocused();
     expect(await page.locator('.track-stage-controls').evaluate(element => getComputedStyle(element).outlineStyle), 'and is seen there').toBe('solid');
+    // The row's first control is the line of steps (#1118).
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-action="stage-steps"]'), rule).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('[data-action="stage-layout"]'), rule).toBeFocused();
     await page.keyboard.press('Escape');

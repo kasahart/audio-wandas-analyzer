@@ -97,7 +97,7 @@ window.__uiSmokeDownloads = [];
 window.__uiSmokeClipboardWrites = [];
 window.__uiSmokeState = {};
 window.__AWA_TEST_HOOKS__ = true;
-// Smoke pages open with the cursor spectrum unfolded (a fresh panel folds it); a test sets __uiSmokeViewState for a fresh one.
+// Smoke pages open with the cursor spectrum unfolded and Compare's steps open (a fresh panel folds both); a test sets __uiSmokeViewState for a fresh one.
 // The pictures a test answers with, kept as the backend keeps a step's values: each is taken as the step's full
 // resolution and named by a key (the figure service's stand-in below is handed them).
 window.__uiSmokeStageData = {};
@@ -152,7 +152,7 @@ window.acquireVsCodeApi = function() {
             if (message && message.type === 'figure-request' && !window.__uiSmokeRealFigures) { uiSmokeFigure(message); return; }
         },
         setState() {},
-        getState() { return window.__uiSmokeViewState === undefined ? { spectrumCollapsed: false } : window.__uiSmokeViewState; },
+        getState() { return window.__uiSmokeViewState === undefined ? { spectrumCollapsed: false, stepsOpen: true } : window.__uiSmokeViewState; },
     };
 };
 if (!navigator.clipboard) {
@@ -315,7 +315,7 @@ window.acquireVsCodeApi = function() {
             }, ${responseDelayMs});
         },
         setState() {},
-        getState() { return window.__uiSmokeViewState === undefined ? { spectrumCollapsed: false } : window.__uiSmokeViewState; },
+        getState() { return window.__uiSmokeViewState === undefined ? { spectrumCollapsed: false, stepsOpen: true } : window.__uiSmokeViewState; },
     };
 };
 const originalClearRect = CanvasRenderingContext2D.prototype.clearRect;

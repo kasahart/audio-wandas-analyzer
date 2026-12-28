@@ -17,7 +17,7 @@ export const LIST_BESIDE_FROM = 1200;
 
 export type LayoutChange = 'track-height' | 'spectrum-height' | 'wave-share' | 'sidebar-collapsed' | 'spectrum-collapsed' | 'spectrum-maximized' | 'touch-plays' | 'stack-spectrograms';
 
-type PersistedLayout = Pick<PersistedWebviewState, 'waveShare' | 'sidebarCollapsed' | 'spectrumCollapsed' | 'touchPlays' | 'stackSpectrograms'>;
+type PersistedLayout = Pick<PersistedWebviewState, 'waveShare' | 'sidebarCollapsed' | 'spectrumCollapsed' | 'touchPlays' | 'stackSpectrograms' | 'stepsOpen'>;
 
 /**
  * The comparison's layout: lane and spectrum heights, the waveform's share of a lane, the folded and maximized
@@ -37,6 +37,7 @@ export class LayoutSettings {
     private spectrumMaximizedValue = false;
     private touchPlaysValue: boolean;
     private stackSpectrogramsValue: boolean;
+    private stepsOpenValue: boolean;
     private readonly canvasSizes = new Map<string, string>();
     private readonly listeners = new Set<(change: LayoutChange) => void>();
 
@@ -49,6 +50,7 @@ export class LayoutSettings {
         this.touchPlaysValue = persisted.touchPlays !== false;
         // The compared recording's spectrogram over the base's, where the two can be laid so, until it is turned off.
         this.stackSpectrogramsValue = persisted.stackSpectrograms !== false;
+        this.stepsOpenValue = persisted.stepsOpen === true;
     }
 
     get trackHeight(): number { return this.trackHeightValue; }
@@ -61,6 +63,7 @@ export class LayoutSettings {
     get spectrumMaximized(): boolean { return this.spectrumMaximizedValue; }
     get touchPlays(): boolean { return this.touchPlaysValue; }
     get stackSpectrograms(): boolean { return this.stackSpectrogramsValue; }
+    get stepsOpen(): boolean { return this.stepsOpenValue; }
 
     onChange(listener: (change: LayoutChange) => void): () => void {
         this.listeners.add(listener);
@@ -151,6 +154,13 @@ export class LayoutSettings {
         this.stackSpectrogramsValue = next;
         this.persist({ stackSpectrograms: next });
         this.emit('stack-spectrograms');
+    }
+
+    /** Whether Compare shows its bar of steps, or one line that says them; kept across sessions. */
+    setStepsOpen(next: boolean): void {
+        if (next === this.stepsOpenValue) return;
+        this.stepsOpenValue = next;
+        this.persist({ stepsOpen: next });
     }
 
     /** Records `size` for the canvas `key`; false when it is the size already applied, so the canvas need not be touched. */

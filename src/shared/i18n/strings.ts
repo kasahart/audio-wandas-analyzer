@@ -664,6 +664,9 @@ export interface UiStrings {
     hintStageDeltaNoBand: string;
     /** The comparison's first line, a sentence ({compared} and {base}: the recordings' names; {amount}, {at}: the largest Δ's), what it is of ({step}: the step shown; {region}: empty, or " · Region a–b"), and its buttons. */
     ariaStageConclusion: string;
+    stageSteps: string;
+    stageStepsOpened: string;
+    hintStageSteps: string;
     stageConclusionLouder: string;
     stageConclusionQuieter: string;
     stageConclusionHigher: string;
@@ -1943,6 +1946,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintStageDeltaListen: 'Click, or Enter: play the compared recording from its start through this band only (where the Δ stays at least half its largest, and 3 dB) / again: stop. Every ▶ then plays this band; the × of Band in the bar at the bottom plays the whole sound again',
         hintStageDeltaNoBand: 'No band to listen through here: this Δ is not over frequency',
         ariaStageConclusion: 'What this comparison says',
+        stageSteps: 'Steps: {steps}',
+        stageStepsOpened: 'Fold the steps',
+        hintStageSteps: 'The steps the figures are made with. Press to open them, to change them or to show another; press again to fold them.',
         stageConclusionLouder: '{compared} is {amount} louder than {base} at {at}',
         stageConclusionQuieter: '{compared} is {amount} quieter than {base} at {at}',
         stageConclusionHigher: '{compared} is {amount} higher than {base} at {at}',
@@ -3157,6 +3163,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintStageDeltaListen: 'クリックか Enter: 比較の録音を始めから、この帯だけで再生（Δ が最大の半分以上、かつ 3 dB 以上の範囲）/ もう一度: 停止。以後どの ▶ もこの帯で再生します。下のバーの「帯」の × で元の音に戻ります',
         hintStageDeltaNoBand: 'ここには聞く帯がありません：この Δ は周波数の上の差ではありません',
         ariaStageConclusion: 'この比較で分かること',
+        stageSteps: '手順：{steps}',
+        stageStepsOpened: '手順をたたむ',
+        hintStageSteps: '図を作っている手順です。押すと開き、変えたり、別の手順の結果を出したりできます。もう一度押すとたたみます。',
         stageConclusionLouder: '{compared} は {base} より、{at} で {amount} 高い',
         stageConclusionQuieter: '{compared} は {base} より、{at} で {amount} 低い',
         stageConclusionHigher: '{compared} は {base} より、{at} で {amount} 高い',
