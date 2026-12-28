@@ -665,6 +665,8 @@ export interface UiStrings {
     ariaStageConclusion: string;
     stageConclusionLouder: string;
     stageConclusionQuieter: string;
+    stageConclusionHigher: string;
+    stageConclusionLower: string;
     stageConclusionGroup: string;
     stageConclusionOf: string;
     stageConclusionUncalibrated: string;
@@ -1940,6 +1942,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaStageConclusion: 'What this comparison says',
         stageConclusionLouder: '{compared} is {amount} louder than {base} at {at}',
         stageConclusionQuieter: '{compared} is {amount} quieter than {base} at {at}',
+        stageConclusionHigher: '{compared} is {amount} higher than {base} at {at}',
+        stageConclusionLower: '{compared} is {amount} lower than {base} at {at}',
         stageConclusionGroup: 'the median of the base group',
         stageConclusionOf: 'Where the two differ most in: {step}{region}.',
         stageConclusionUncalibrated: 'Not calibrated: no absolute levels.',
@@ -3150,6 +3154,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaStageConclusion: 'この比較で分かること',
         stageConclusionLouder: '{compared} は {base} より、{at} で {amount} 高い',
         stageConclusionQuieter: '{compared} は {base} より、{at} で {amount} 低い',
+        stageConclusionHigher: '{compared} は {base} より、{at} で {amount} 高い',
+        stageConclusionLower: '{compared} は {base} より、{at} で {amount} 低い',
         stageConclusionGroup: '基準グループの中央値',
         stageConclusionOf: '「{step}」どうしの差がいちばん大きい所{region}。',
         stageConclusionUncalibrated: '未校正なので、絶対の大きさは言えません。',

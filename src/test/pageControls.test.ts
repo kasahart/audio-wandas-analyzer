@@ -74,7 +74,7 @@ test('Reset analyses again only where the STFT was another', () => {
 
 test('the row of conditions lies in the comparison\'s line while it shows, and back above the lanes after', () => {
     const { document } = page('<div id="home"><div id="toolbar"><div data-cond-items></div><details data-cond-more><summary></summary></details><div data-cond-over></div></div><p id="after"></p></div>'
-        + '<div id="compare"><div class="track-stage-controls"><i data-stage-figure-head></i></div></div>');
+        + '<div id="compare"><div class="track-stage-controls"><i class="track-stage-words"></i></div></div>');
     let compared = false;
     const bar = createConditionBar({ document, linePx: 26, gapPx: 4, compared: () => (compared ? document.getElementById('compare') : null) });
     const toolbar = document.getElementById('toolbar')!;
@@ -82,7 +82,7 @@ test('the row of conditions lies in the comparison\'s line while it shows, and b
     bar.attach();
     compared = true;
     bar.place();
-    assert.equal(toolbar.nextElementSibling?.hasAttribute('data-stage-figure-head'), true);
+    assert.equal(toolbar.nextElementSibling?.className, 'track-stage-words', 'the row\'s words stay behind its buttons');
     compared = false;
     bar.place();
     assert.equal(toolbar.parentElement?.id, 'home');

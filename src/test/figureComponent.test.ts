@@ -1156,6 +1156,22 @@ test('the Δ headline writes the band its point stands in as the picture says it
     for (const draw of page.draws()) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'banded'), headlines: [headed({ low: 2343.75, high: 2656.25 })] });
     assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at .* · band 2\.344 kHz–2\.656 kHz$/u, fix);
     assert.deepEqual(figure.inspect().headlineBand, [2343.75, 2656.25], `the band's ends as they came, unrounded. ${fix}`);
+    // Calibrated where every recording the Δ is taken of is: one the service left out of it has no say.
+    const calibrated = (marked: readonly string[]): boolean | undefined => {
+        const spec = sceneSpec();
+        figure.show({ ...spec, keys: spec.keys.map(key => ({ ...key, calibrated: marked.includes(key.key) })) }, null);
+        for (const draw of page.draws()) {
+            const picture = scenePicture(SCENE, draw.message.payload as never, `calibrated-${marked.length}`);
+            if (picture.status !== 'picture') throw new Error('a picture');
+            picture.lanes = picture.lanes?.map(lane => ({ ...lane, kind: 'lines', axis: { ...lane.axis, x: 'frequency' } }));
+            picture.members!.lines = picture.members!.lines.map(line => (line.line === 'delta' ? { ...line, used: ['cmp', 'b1'], excluded: [{ key: 'b2', reason: 'other-reference' }] } : line));
+            draw.answer({ ...picture, headlines: [headed()] });
+        }
+        return figure.inspect().headlinePeak?.calibrated;
+    };
+    assert.deepEqual([calibrated(['cmp', 'b1']), calibrated(['cmp', 'b2'])], [true, false], 'Rule: the conclusion says of the recordings actually compared whether they are calibrated (docs/display-rules.md R4). Fix: headlineWords in src/webview/figure/figure.ts');
+    figure.show(sceneSpec(), null);
+    for (const draw of page.draws()) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'banded-again'), headlines: [headed({ low: 2343.75, high: 2656.25 })] });
     // The compared recording's answer went stale: neither the headline nor its band is shown.
     figure.show(sceneSpec({ cmp: 'stale' }), null);
     assert.deepEqual([figure.inspect().headline, figure.inspect().headlineBand], ['', null], fix);

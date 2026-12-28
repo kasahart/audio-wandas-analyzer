@@ -60,7 +60,7 @@ import { createCompareOverlayScreen, type OverlayPaint, type OverlayRecordings }
 import { FigureExportDropped, type FigureKey } from '../../figure/index';
 import { uncalibratedUnits } from '../../../shared/utils/format';
 import { DIFF_COLOR, ROLE_COLORS } from '../../../shared/gui/roleColors';
-import { countedSet, medianInputOf } from '../common/figureModel';
+import { countedSet } from '../common/figureModel';
 import { csvFile } from '../../../shared/utils/csv';
 
 /** How many pictures in a row that lack a kept answer have its scan asked again (trackStageMode `askedAgain`). */
@@ -1116,15 +1116,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         root.dataset.figure = 'true';
         // (The base's line only where it is one recording: a group has no one sound.)
         basePath = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
-        const region = comparison.region();
-        conclusion.of(said && comparePath ? {
-            compared: { name: named(comparePath, role(comparePath)).label, slot: role(comparePath) ?? 1 },
-            base: basePath ? { name: named(basePath, role(basePath)).label, group: false } : { name: strings.stageConclusionGroup, group: true },
-            step: at.step ? stepChipLabel(at.step, strings, region) : '',
-            region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
-            uncalibrated: medianInputOf([comparePath, ...allowed].map(at.levelOf))?.calibrationStatus !== 'calibrated',
-        } : null);
-        syncDeltaListen();
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
         const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
@@ -1217,7 +1208,19 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 return items.filter(item => item.memo).length;
             },
         };
-        screen.show(recordings, paint);
+        // (While the picture before stays, so does what its sentence is of.)
+        if (screen.show(recordings, paint)) {
+            const region = comparison.region();
+            // (Played by its file, every channel of it: a base that is no track, or another channel of the compared file, has no sound of its own.)
+            const heard = !!basePath && !!comparePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath);
+            conclusion.of(said && comparePath ? {
+                compared: { name: named(comparePath, role(comparePath)).label, slot: role(comparePath) ?? 1 },
+                base: { name: basePath ? named(basePath, role(basePath)).label : strings.stageConclusionGroup, heard },
+                step: at.step ? stepChipLabel(at.step, strings, region) : '',
+                region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
+            } : null);
+        }
+        syncDeltaListen();
         // The spectrograms of the sound the spectrum shown is of, laid over one another: offered where the step shown
         // makes a spectrum of the sound itself, drawn of one base recording and the compared one, and asked for only
         // while the choice is on.

@@ -219,6 +219,14 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     await compared.locator('[data-action="track-role-set"][data-slot="2"]').click();
     await expect(headline, `${said}, by the role it has now`).toHaveText(/^largest Δ \(Compare 2 − Base\) 1\.5/u, { timeout: 30_000 });
     expect(await stop(), 'the backend answered every request').toEqual([]);
+    // Another step asked for, its answers not in: the picture before stays, and the sentence with what it is of.
+    const sentence = page.locator('[data-stage-conclusion]'), of = page.locator('[data-stage-conclusion-of]');
+    await expect(of).toContainText('Average spectrum');
+    const whole = [await sentence.textContent(), await of.textContent()];
+    expect(whole[0]).toMatch(/ louder than /u);
+    await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
+    await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input');
+    expect([await sentence.textContent(), await of.textContent()], 'Rule: the sentence says what its own numbers are of, not what is still being computed (docs/display-rules.md R1). Fix: conclusion.of in paintFigure (compare/trackStageMode.ts), show in screens/compareOverlay.ts').toEqual(whole);
 });
 
 test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, the bottom bar says that band; a Δ over time has no button', async ({ page }) => {
@@ -306,6 +314,10 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect(chip).toBeHidden();
     // The base through the same band, from its own button: to hear the two one after the other.
     const base = page.locator('[data-action="stage-delta-listen-base"]');
+    await button.focus();
+    await page.keyboard.press('Tab');
+    await expect(base).toBeFocused();
+    await expect(page.locator('#hint-footer'), 'Rule: the footer says what the button in focus does. Fix: attachFocusHint for the base\'s button (comparisonRuntime.ts)').toHaveText(/base recording from its start through the same band/u);
     await base.click();
     await expect.poll(async () => (await asks()).length, { message: fix }).toBe(2);
     const second = (await asks())[1];

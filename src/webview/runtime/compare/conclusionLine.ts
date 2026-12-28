@@ -7,18 +7,17 @@ import type { HeadlinePeak } from '../../figure/index';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
-type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
+type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
     | 'ariaStageConclusion' | 'compareReportHint' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
 
 /** What the sentence is of, besides the Figure's peak. */
 export interface Compared {
     compared: { name: string; slot: number };
-    /** The base as the legend names it; a group has no one sound to play. */
-    base: { name: string; group: boolean };
-    /** The step shown, by its chip's name, and the region compared (null: the whole recordings). */
+    /** The base as the legend names it, and whether it has a sound of its own to hear beside the compared one's. */
+    base: { name: string; heard: boolean };
+    /** The step shown, by its chip's name (empty while one is held: the picture is of the chain without it), and the region compared (null: the whole recordings). */
     step: string;
     region: string | null;
-    uncalibrated: boolean;
 }
 
 export function conclusionLineHtml(strings: Strings, reportHint: string): string {
@@ -38,14 +37,15 @@ export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: 
     const name = (text: string, slot: number): string => `<b class="stage-conclusion-name" data-slot="${slot}">${escapeHtml(text)}</b>`;
     const parts: Record<string, string> = { compared: name(of.compared.name, of.compared.slot), base: name(of.base.name, 0), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
     // (Filled in one pass: a recording's name with a brace in it is not a place to fill.)
-    return escapeHtml(peak.above ? strings.stageConclusionLouder : strings.stageConclusionQuieter).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
+    const said = peak.gain ? (peak.above ? strings.stageConclusionHigher : strings.stageConclusionLower) : peak.above ? strings.stageConclusionLouder : strings.stageConclusionQuieter;
+    return escapeHtml(said).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
 }
 
 /** What cannot be said of recordings not calibrated (first: a narrow page cuts the end), then what the sentence is of: the step, the region. */
 export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
     if (!peak) return '';
-    const what = strings.stageConclusionOf.replace(/\{(step|region)\}/g, (_, key: string) => (key === 'step' ? of.step : of.region ? ` · ${of.region}` : ''));
-    return of.uncalibrated ? `${strings.stageConclusionUncalibrated} ${what}` : what;
+    const what = !of.step ? '' : strings.stageConclusionOf.replace(/\{(step|region)\}/g, (_, key: string) => (key === 'step' ? of.step : of.region ? ` · ${of.region}` : ''));
+    return [...(peak.calibrated ? [] : [strings.stageConclusionUncalibrated]), ...(what ? [what] : [])].join(' ');
 }
 
 export interface ConclusionLine {
@@ -74,9 +74,9 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             base.textContent = `${playing === 'base' ? '■' : '▶'} ${strings.entryBase}`;
             compared.setAttribute('aria-pressed', String(playing === 'compared'));
             base.setAttribute('aria-pressed', String(playing === 'base'));
-            // With no band to listen through (a Δ over time) the first button says why (compareOverlay.ts); a group has no one sound.
+            // With no band to listen through (a Δ over time) the first button says why (compareOverlay.ts).
             listen.hidden = !band;
-            base.hidden = !band || !!now?.base.group;
+            base.hidden = !band || !now?.base.heard;
         },
     };
 }
