@@ -434,7 +434,7 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
 | `src/webview/charts/` | 図の宣言。1 図 1 ファイル。データだけ | `figure` の宣言の型、`state` の型 |
 | `src/webview/figure/` | Figure 部品。座標変換、描画、目盛り、印、操作、範囲入力 | `answers`、`shell`、`src/shared/utils` の目盛りの値（`ticks`）、見た目の 1 文字の区切り（`graphemes`。名前を切るとき）、数の書き方（`numberText`）。画面や状態は知らない |
 | `src/webview/answers/` | 2 層目への要求と答え。鍵、鮮度、再試行 | プロトコルの型だけ |
-| `src/webview/state/` | 状態の型、入れ物、操作。いまは比べる録音とその役割、基準、区間（`comparison.ts`）。手順は、まだ `src/webview/runtime/` にある | なし |
+| `src/webview/state/` | 状態の型、入れ物、操作。比べる録音とその役割、基準、区間（`comparison.ts`）、手順（`steps.ts`）。画面、再生、報告はここを読み、写しを持たない | なし |
 | `src/webview/shell/` | 文字列、DOM の小道具、ポップオーバー | `src/shared/utils` の数の書き方（`numberText`）だけ |
 | `python-backend/figures/` | 図のサービス。第 5 節の 3 つの手順。規則ごとに 1 ファイル（`members`、`ranges`、`thinning`、`pick`、`headline`）と、絵を組み立てる `picture`。答えを引くインターフェース | `frames`、wandas と wandas-extras の演算。numpy を使えるのは、第 1 節の 5 種類の計算のファイルだけ |
 | `python-backend/frames/` | Frame の種類ごとに、値・軸・量・単位・基準を取り出す。算術をしない | wandas |

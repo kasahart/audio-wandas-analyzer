@@ -36,6 +36,7 @@ import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
 import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
 import type { ComparisonState, Slots } from '../../state/comparison';
+import type { StepsState } from '../../state/steps';
 import { setHint } from '../common/hintFooter';
 import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
@@ -136,6 +137,8 @@ export interface EntryScreenDeps {
     strings: UiStrings;
     /** What is compared: its slots and base group are read and set here. */
     comparison: ComparisonState;
+    /** The steps: kept with the folder's session here. */
+    steps: StepsState<RecipeDocument>;
     /** The side panel's width (CSS px), as a drag of its edge sets it. */
     setListWidth?(width: number): void;
     post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage | EntryCalibrateAllMessage): void;
@@ -259,8 +262,6 @@ export interface EntryScreen {
     handle(message: { type: string }): boolean;
     /** Shows the table again as it was, without scanning (the comparison's way back). */
     show(slots: (string | null)[]): void;
-    /** A Recipe edited on the comparison's step bar: the table keeps it (the folder's session, the bundle). */
-    setRecipe(recipe: RecipeDocument): void;
     /** A step that failed on a file (a comparison scan's): it is left out of the chain run. */
     stepFailed(step: string, reason: string): void;
     /** What the comparison needs of the table: its slots and Recipes. */
@@ -519,14 +520,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         return true;
     };
     // The chain is edited where the analysis is decided: the track view's steps (trackStageMode.ts). The table
-    // only keeps its state (the folder's session, the bundle it writes).
-    const recipeState: {
-        /** The host's Recipe, and the one edited in the comparison's step bar. */
-        standard: RecipeDocument | null;
-        edited: RecipeDocument | null;
-        /** Steps that failed on a file, with wandas' reason: the chain is broken until the Recipe changes. */
-        failed: Record<string, string>;
-    } = { standard: null, edited: null, failed: {} };
+    // only keeps it over an opening (the folder's session, the webview's own state) and writes its bundle.
+    const { steps } = deps;
 
     let filePaths: string[] = [];
     /** The names with a folder before them, of the files as listed. */
@@ -534,7 +529,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** What the table asked the host for at open: the folder's session and the host's Recipe (only the latest asking is answered). */
     const requests = new HostRequests<undefined>();
     /** Whether the chain cannot run (a step that cannot, and so nothing after it). */
-    const broken = (): boolean => { const recipe = recipeState.edited ?? recipeState.standard; return !!recipe && !!brokenStep(recipe, limits()); };
+    const broken = (): boolean => { const recipe = steps.current(); return !!recipe && !!brokenStep(recipe, limits()); };
     /** How many times each file's calibration changed while the folder is open (the host says so). */
     const calibrations = createLatestAnswers<number>();
     const calibrationEpoch = (path: string): number => calibrations.get(path) ?? 0;
@@ -1033,11 +1028,11 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** The bundle: the Recipe as it runs (per channel when the rows are channels), targets.csv, run_recipe.py, README. */
     function exportBatch(): void {
         const choice = (screen.querySelector<HTMLInputElement>('[data-entry-batch-scope]:checked')?.value as 'filtered' | 'all' | undefined) ?? popovers.batch ?? 'all';
-        const recipe = runRecipe() ?? recipeState.standard;
+        const recipe = runRecipe() ?? steps.standard();
         if (!recipe || broken()) { deps.announce(strings.entryChainBroken); return; }
         if (endsInEvents(recipe, limits())) { deps.announce(strings.entryBatchEvents); return; }
         // A step measured against the base slot needs that one recording beside each: not a bundle of single files.
-        if (activeSlotReferenced(recipeState.edited).length) { deps.announce(strings.entryBatchNoBase); return; }
+        if (activeSlotReferenced(steps.edited()).length) { deps.announce(strings.entryBatchNoBase); return; }
         const targets = batchRows(choice);
         const idColumn = attached.csv && attached.csv.idColumn && attached.csv.idColumn !== attached.csv.audioColumn ? attached.csv.idColumn : undefined;
         // The Web host lists a picked folder as /sources/<name>: the README then asks for the folder instead.
@@ -1047,9 +1042,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         deps.saveFolder?.(folder, files, saved => strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', () => saved));
     }
     function sessionOf(): Record<string, unknown> {
+        const edited = steps.edited();
         return {
             version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), slots: slots(), memo: [...memo], excluded: [...excluded],
-            ...(recipeState.edited ? { recipe: recipeState.edited } : {}),
+            ...(edited ? { recipe: edited } : {}),
             ...(pictures ? {} : { pictures: false }),
             ...(distBeside === null ? {} : { distBeside }),
         };
@@ -1075,7 +1071,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         for (const key of kept.excluded) excluded.add(key);
         // A chain saved with the session is the one the comparison opens with.
         const recipe = kept.recipe;
-        if (recipe && recipeKey(recipe) !== recipeKey(recipeState.edited ?? undefined)) { recipeState.edited = recipe; deps.saveRecipe?.(recipe); }
+        if (recipe && recipeKey(recipe) !== recipeKey(steps.edited() ?? undefined)) { steps.restore(recipe); deps.saveRecipe?.(recipe); }
     }
     const chipText = (filter: DatasetFilter): string => filterChipText(filter, columnLabel, formatColumn, text);
     /** What a compared row is measured against: the slot-0 recording, else a group's recordings. */
@@ -1141,7 +1137,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * file's length is among them: a recording too short for a step says so itself, and the others go on.
      */
     function limits(compared?: ComparedLimits) {
-        const known = stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), fastestRate: compared?.fastestRate, channels: compared?.channels ?? channelCounts()?.fewest, failed: recipeState.failed });
+        const known = stepLimits({ sampleRate: compared?.sampleRate ?? sampleRate(), fastestRate: compared?.fastestRate, channels: compared?.channels ?? channelCounts()?.fewest, failed: steps.failed() });
         return compared ? known : { ...known, mostChannels: channelCounts()?.most };
     }
     /** The fewest and the most channels of the files whose headers were read (`StepLimits.mostChannels` says which bounds what). */
@@ -1153,32 +1149,29 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     /** The Recipe that runs; undefined is the host's own, unchanged (nothing edited, no step left out). */
     function runRecipe(compared?: ComparedLimits): RecipeDocument | undefined {
-        const recipe = recipeState.edited ?? (Object.keys(recipeState.failed).length ? recipeState.standard : null);
+        const recipe = steps.edited() ?? (Object.keys(steps.failed()).length ? steps.standard() : null);
         return recipe ? runnableRecipe(recipe, limits(compared)) : undefined;
     }
     function compareData(stage?: string): CompareData {
-        return { slots: slotFiles(), recipe: recipeState.edited ?? recipeState.standard, runRecipe: runRecipe(), failed: recipeState.failed, fileEpoch, ...(stage ? { stage } : {}) };
+        return { slots: slotFiles(), recipe: steps.current(), runRecipe: runRecipe(), failed: steps.failed(), fileEpoch, ...(stage ? { stage } : {}) };
     }
     /**
      * A step that failed on a file breaks the chain (⚠ on its chip and on every step after it) until the steps
      * change; a step already marked, or one this Recipe does not have, changes nothing.
      */
     function stepFailed(step: string, reason: string): void {
-        const recipe = recipeState.edited ?? recipeState.standard;
+        const recipe = steps.current();
         const known = recipeNodes(recipe).some(node => node.id === step);
-        if (!known || recipeState.failed[step] !== undefined) return;
-        recipeState.failed = { ...recipeState.failed, [step]: reason };
+        if (!known || steps.failed()[step] !== undefined) return;
+        steps.fail(step, reason);
         rebuild();
         deps.stepsChanged?.();
     }
-    /** A new Recipe from the comparison's step bar: kept, and tried whole again. */
-    function setRecipe(recipe: RecipeDocument): void {
-        recipeState.edited = recipe;
-        // A new Recipe is tried whole again: a step that failed under the old one may not now.
-        recipeState.failed = {};
+    // A new chain, from the comparison's step bar or a file: kept, and the rows built for it.
+    steps.onEdit(recipe => {
         deps.saveRecipe?.(recipe);
         rebuild();
-    }
+    });
     /** The files shown as tracks now (a hidden track is not). */
     const shownFiles = (): Set<string> => new Set([...deps.shownTracks?.() ?? []].filter(([, hidden]) => !hidden).map(([filePath]) => filePath));
     const focusHeadMark = (): void => { head.querySelector<HTMLElement>('[data-action="entry-tracks-all"]')?.focus(); };
@@ -1846,8 +1839,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => filePaths.includes(path)));
             focus.key = null; focus.picked = false;
             const savedRecipe = deps.loadRecipe?.();
-            recipeState.edited = isRecipeChain(savedRecipe) ? savedRecipe : null;
-            if (savedRecipe !== undefined && savedRecipe !== null && !recipeState.edited) { deps.saveRecipe?.(undefined); deps.announce(strings.stepRecipeWarning); }
+            steps.restore(isRecipeChain(savedRecipe) ? savedRecipe : null);
+            if (savedRecipe !== undefined && savedRecipe !== null && !steps.edited()) { deps.saveRecipe?.(undefined); deps.announce(strings.stepRecipeWarning); }
             // The CSV picked last time comes back if it still reads (and matches these recordings by its own rules).
             attached.csv = null; attached.match = null; chosen.value = 'none'; chosen.group = rootPath && filePaths.some(path => path.replaceAll('\\', '/').slice(rootPath.length + 1).includes('/')) ? 'folder:1' : 'none';
             // A CSV the folder brings is the folder's own: it is not kept as the CSV picked last time, so it never
@@ -1936,7 +1929,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // With 「☑ のみ」 on, the row leaves with its lane.
             if (chosen.tracksOnly) rebuild();
         }),
-        setRecipe,
         stepFailed,
         show(next: (string | null)[]): void {
             comparison.setSlots(slotsForFiles(next, slots()));
@@ -1988,7 +1980,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // Only the latest asking's answer counts (a folder opened again meanwhile).
             if (!requests.answering('open', publication.requestId)) return true;
             requests.settle(publication.requestId);
-            if (publication.recipe) recipeState.standard = publication.recipe;
+            if (publication.recipe) steps.setStandard(publication.recipe);
             // At open the folder's session comes back; from then on, changes are saved.
             const loading = !session.loaded;
             if (loading) {
@@ -2008,7 +2000,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         compareOn(basePath, comparedPath, operation) {
             const keyOf = (path: string): string => rows.find(row => row.filePath === path)?.key ?? path;
             setSlots([keyOf(basePath), keyOf(comparedPath), null, null], false);
-            const recipe = recipeState.edited ?? recipeState.standard;
+            const recipe = steps.current();
             openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
         },
         grouped: () => chosen.group !== 'none',
@@ -2092,8 +2084,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             choose({ filters: [{ column: 'name', kind: 'values', values: [...new Set(rows.filter(row => wanted.has(row.filePath)).map(row => row.name))] }], mode: 'all', tracksOnly: false }, true);
         },
         recipes(compared) {
-            const recipe = recipeState.edited ?? recipeState.standard;
-            return recipe ? { recipe, runRecipe: runRecipe(compared), failed: recipeState.failed } : null;
+            const recipe = steps.current();
+            return recipe ? { recipe, runRecipe: runRecipe(compared), failed: steps.failed() } : null;
         },
         snapshot: () => {
             // A table column's distribution, as the Figure drew it: its groups, their n and how many a selected range

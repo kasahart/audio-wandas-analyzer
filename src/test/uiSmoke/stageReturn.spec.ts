@@ -177,7 +177,7 @@ test('a selection on the tracks becomes the comparison\'s region as it opens, on
         type: 'comparison-panel-test-action', actions: [{ action: 'set-loop-region', payload: { start: .25, end: .5 } }],
     } })));
     await showView(page, 'compare');
-    await expect(root, 'Rule: a frame drawn again in Tracks is the region of Compare (docs/display-rules.md, 区間は一つ). Fix: setRegion in comparisonRuntime.ts').toHaveAttribute('data-region', '0.50–1.00');
+    await expect(root, 'Rule: a frame drawn again in Tracks is the region of Compare (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts').toHaveAttribute('data-region', '0.50–1.00');
     await expect.poll(async () => ((await posted(page)).filter(message => message.type === 'compare-scan').at(-1) as { region?: unknown } | undefined)?.region).toEqual({ start: 0.5, end: 1 });
     // Changed in Compare, it is the frame of Tracks too.
     const region = bar.locator('.step-chip', { hasText: STR.stepRegion });

@@ -2,6 +2,7 @@ import { channelLabel, channelsForResult, formatClockTime } from '../../shared/u
 import { spectrogramFailureText } from './tracks/spectrogramRaster';
 import { slotFiles } from './common/entrySlots';
 import { createComparisonState } from '../state/comparison';
+import { createStepsState } from '../state/steps';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
 import { bandText, createBandAudio, wavUrl, type ListenBand } from './playback/bandAudio';
@@ -100,7 +101,7 @@ import { trackLevelInput } from './compare/comparePanes';
 import { reportFiles } from './compare/compareReport';
 import { activeSlotReferenced } from '../../shared/recipe/recipeSteps';
 import { openedRecipe } from '../../shared/recipe/recipeOpen';
-import { isRecipeDocument } from '../../shared/recipe/recipeSelection';
+import { isRecipeDocument, type RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
 import { useLightLevelColors } from '../shell/levelColours';
 import { createTrackStageMode, type StageTrack, type TrackStageMode } from './compare/trackStageMode';
@@ -1149,6 +1150,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let spectrogramFrequencyView: { lowHz: number; highHz: number } | null = null;
     /** What is compared, for every screen, playback and the report (state/comparison.ts). */
     const comparison = createComparisonState();
+    /** The steps they are analysed by, the same for every one (state/steps.ts). */
+    const steps = createStepsState<RecipeDocument>();
     /** The trigger's event being listened to: the view's loop is, for now, its stretch and not the region. */
     let eventHeard: { path: string; start: number; end: number } | null = null;
     /**
@@ -1884,6 +1887,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         figures,
         window,
         comparison,
+        steps,
         strings: STR,
         dock: document.getElementById('entry-dock'),
         maximizedChanged(maximized) {
@@ -2319,7 +2323,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const stacked = document.getElementById('stacked-wrap');
             if (stacked) stacked.style.display = visible ? '' : 'none';
         },
-        recipeChanged: recipe => entryScreen.setRecipe(recipe),
+        recipeChanged: recipe => steps.edit(recipe),
         tracks() {
             const tracks: StageTrack[] = [];
             // A file is a line for each slot that holds a row of it (#1027), else one line of its own (its path).
@@ -4052,7 +4056,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const said = (region ? STR.recipeOpenedRegion.replace('{range}', secondsSpanText(start, end)) : STR.recipeOpened).replace('{name}', file.name);
             // One edit of the step bar: ↶ brings back the chain and the region that were there.
             if (stageMode) stageMode.openRecipe(opened.recipe, said, region, file.name.replace(/(\.recipe)?\.json$/iu, ''));
-            else { entryScreen.setRecipe(opened.recipe); if (region) comparison.setRegion(region); }
+            else { steps.edit(opened.recipe); if (region) comparison.setRegion(region); }
             taskStatus(said, 'done');
         })(); });
         input.click();
