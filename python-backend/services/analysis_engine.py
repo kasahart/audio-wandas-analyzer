@@ -96,7 +96,7 @@ def read_source(path: Path) -> wd.ChannelFrame:
 #: 48 kHz with 50 % overlap: 173 million cells, 8.5 GB), and some room.
 STFT_BYTES_PER_CELL = 52
 
-#: Of these, what one channel's levels take in the answer store for each cell (float64).
+#: Of these, what the levels take in the answer store for each cell (float64).
 LEVEL_BYTES = 8
 
 #: An STFT that takes less than this is computed without asking how much memory is free, beside any other.
@@ -469,16 +469,18 @@ class AnalysisEngine:
         with self._lock:
             self._files.clear()
 
-    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int) -> bool:
+    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
         """Whether an STFT of ``length`` samples can be computed and its levels kept, told before anything is computed
         (issue #1220): the system ends a process that takes more memory than there is. (The browser's Worker has a
-        budget of its own.)"""
-        cells = (length // hop_length + 2) * (n_fft // 2 + 1)
-        needed = cells * channels * STFT_BYTES_PER_CELL
-        if needed <= SMALL_STFT_BYTES:
-            return True
+        budget of its own.) A small one is not held to it, but with ``small_too``: one that is recommended is."""
+        needed = (length // hop_length + 2) * (n_fft // 2 + 1) * channels * STFT_BYTES_PER_CELL
+        return (needed <= SMALL_STFT_BYTES and not small_too) or self._has_memory(needed)
+
+    @staticmethod
+    def _has_memory(needed: int) -> bool:
+        """Whether an STFT taking ``needed`` bytes fits in the free memory, and its levels in what keeps them."""
         free = free_memory_bytes()
-        return (free is None or needed <= free) and STORE.has_room(cells * LEVEL_BYTES)
+        return (free is None or needed <= free) and STORE.has_room(needed // STFT_BYTES_PER_CELL * LEVEL_BYTES)
 
     @contextmanager
     def large_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
@@ -500,7 +502,7 @@ class AnalysisEngine:
                         percent
                         for percent in range(99, -1, -1)
                         if (hop := max(1, round(n_fft * (1 - percent / 100)))) > hop_length
-                        and self.stft_fits(length, channels, n_fft, hop)
+                        and self.stft_fits(length, channels, n_fft, hop, small_too=True)
                     ),
                     None,
                 )

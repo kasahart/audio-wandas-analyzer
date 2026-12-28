@@ -299,6 +299,12 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
     assert "signal" in channel and "image" not in channel, "the waveform is drawn all the same. " + rule
     fits = answers(50)
     assert "noLevels" not in fits and "image" in cast(list[dict[str, object]], fits["channels"])[0]
+    # One that is small enough to be computed without asking is recommended only where it fits too.
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", needs(60))
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(40))
+    named = answers(75).get("fittingOverlapPercent")
+    assert isinstance(named, int) and needs(named) <= needs(40), rule
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
     # Not even without an overlap: no overlap is named (the default analysis fits).
     monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
     none = answers(67)

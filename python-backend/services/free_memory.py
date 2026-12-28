@@ -17,6 +17,21 @@ def _linux(meminfo: str) -> int | None:
         return None
 
 
+def _left_of_group(group: Path) -> int | None:
+    """What the container this process runs in (a dev container, a systemd limit: its control group, version 2) may
+    still take, in bytes: its limit less what it takes. The file cache in it is given back when memory is short. None
+    where there is no limit."""
+    try:
+        limit = (group / "memory.max").read_text(encoding="ascii").strip()
+        if limit == "max":
+            return None
+        taken = int((group / "memory.current").read_text(encoding="ascii"))
+        stat = dict(line.split() for line in (group / "memory.stat").read_text(encoding="ascii").splitlines())
+        return max(0, int(limit) - taken + int(stat.get("active_file", 0)) + int(stat.get("inactive_file", 0)))
+    except (OSError, ValueError):
+        return None
+
+
 class _MemoryStatus(ctypes.Structure):
     """MEMORYSTATUSEX of the Windows API."""
 
@@ -44,7 +59,9 @@ def free_memory_bytes() -> int | None:
         if sys.platform == "win32":
             return _windows()
         if sys.platform == "linux":
-            return _linux(Path("/proc/meminfo").read_text(encoding="ascii"))
+            free = _linux(Path("/proc/meminfo").read_text(encoding="ascii"))
+            left = _left_of_group(Path("/sys/fs/cgroup"))
+            return left if free is None or (left is not None and left < free) else free
         return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, AttributeError):
         return None
