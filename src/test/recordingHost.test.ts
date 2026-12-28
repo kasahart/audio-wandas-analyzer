@@ -3,13 +3,15 @@ import path from 'node:path';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { RecordCommand } from '../shared/protocol/backendProtocol';
+import type { RecordInputsResult } from '../shared/protocol/generated/backendProtocolSchema';
+import { recordingFileName } from '../shared/utils/recordingFile';
 import { RECORDING_MAX_BYTES, RecordingClaim, RecordingHost, type RecordingHostDeps } from '../extension/recordingHost';
 
 const strings = getStrings('en');
 const FIX = 'Fix: src/extension/recordingHost.ts';
 
 /** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
-function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number } = {}) {
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number; left?: RecordInputsResult['left']; dialog?: Promise<void> } = {}) {
     const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
     const added: string[] = [];
     const offered: string[] = [];
@@ -20,7 +22,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
             record: (async (command: RecordCommand, payload: Record<string, unknown>) => {
                 asked.push({ command, payload });
                 switch (command) {
-                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
+                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }], ...(options.left ? { left: options.left } : {}) };
                     case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
                     case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6, channelPeaksDbfs: [-6, -12] };
                     case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
@@ -35,7 +37,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
         offerInstall: async message => { offered.push(message); },
         showWarning: message => { warned.push(message); },
         folder: () => options.folder,
-        saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); return options.saveAs; },
+        saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); await options.dialog; return options.saveAs; },
         exists: async filePath => (options.taken ?? []).includes(filePath),
         notify: message => { notified.push(message); },
         addFile: async filePath => { added.push(filePath); },
@@ -162,4 +164,47 @@ test('the strip under the bar asks Python for the open take\'s newest seconds, b
     const live = await h.recording.handle({ type: 'recording', requestId: 'l', op: 'live' });
     assert.deepEqual(h.asked.at(-1), { command: 'record-live', payload: { takeId: 't1' } }, 'Fix: src/extension/recordingHost.ts handle(\'live\') names the take');
     assert.deepEqual((live as { channels: unknown[] }).channels, [{ signal: 'k' }]);
+});
+
+test('a take left unsaved by a VS Code that is gone is saved and told of before the next one begins (#1225)', async () => {
+    const startedMs = Date.UTC(2026, 11, 28, 3);
+    const left = [{ takeId: 'old', rate: 48000, channels: 1, startedMs }];
+    const budget = { type: 'recording', requestId: 'b', op: 'budget' } as const;
+    const h = host({ folder: '/data', left });
+    assert.deepEqual(await h.recording.handle(budget), { maxBytes: RECORDING_MAX_BYTES });
+    const target = path.join('/data', recordingFileName(new Date(startedMs)));
+    assert.deepEqual(h.asked.at(-1), { command: 'record-stop', payload: { takeId: 'old', path: target, maxFrames: Math.floor((RECORDING_MAX_BYTES - 44) / 4) } },
+        `${FIX}: budget saves what record-inputs says was left, under the time it began`);
+    assert.deepEqual(h.added, [target]);
+    assert.ok(h.notified[0].startsWith(strings.recordingLeft) && h.notified[0].includes(target), h.notified[0]);
+    // While another panel records, the backend is that take's: the one left waits for the next Record.
+    const claim = new RecordingClaim();
+    await host({ claim }).recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    const other = host({ claim, left });
+    await other.recording.handle(budget);
+    assert.deepEqual(other.asked.map(item => item.command), ['record-inputs']);
+});
+
+test('while a take that was left waits in its save dialog, another panel\'s Record is refused and its own waits (#1225)', async () => {
+    const claim = new RecordingClaim();
+    let answer = () => {};
+    const first = host({ claim, left: [{ takeId: 'old', rate: 48000, channels: 1, startedMs: 0 }], saveAs: '/kept/old.wav', dialog: new Promise(resolve => { answer = resolve; }) });
+    const second = host({ claim });
+    const budget = first.recording.handle({ type: 'recording', requestId: 'b', op: 'budget' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(first.asked.at(-1)?.command, 'save-dialog');
+    const open = { type: 'recording', requestId: 'o', op: 'open' } as const;
+    await assert.rejects(second.recording.handle(open), new RegExp(strings.recordingElsewhere.slice(0, 20)),
+        `${FIX}: saveLeft holds the RecordingClaim, or the backend drops the take for the new one`);
+    // Nor its own panel's, cancelled and pressed again meanwhile: it waits for the save, and never takes the claim over.
+    await assert.rejects(first.recording.handle(open), new RegExp(strings.recordingElsewhere.slice(0, 20)), `${FIX}: the claim of saveLeft is its own`);
+    const again = first.recording.handle({ type: 'recording', requestId: 'b2', op: 'budget' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(first.asked.map(item => item.command), ['record-inputs', 'record-stop', 'save-dialog'], `${FIX}: budget waits for savingLeft`);
+    answer();
+    await budget;
+    await again;
+    assert.equal(first.added[0], '/kept/old.wav');
+    await second.recording.handle(open);
+    assert.equal(second.asked.at(-1)?.command, 'record-start');
 });
