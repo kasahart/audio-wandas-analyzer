@@ -24,7 +24,7 @@ export interface ResultsPaneParts {
 export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaToolbar' | 'spectrumSectionTitle' | 'spectrumNoData' | 'heightSpectrumLabel' | 'ariaResizeSpectrumHeight'
     | 'ariaSpecZoomOut' | 'ariaSpecZoomIn' | 'ariaSpecZoomReset' | 'btnSpecZoomReset'
-    | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
+    | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'btnAnalysisSettings' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
     | 'hintSpectrumFft' | 'hintSpectrumOctave1' | 'hintSpectrumOctave3' | 'btnPeakMarks' | 'hintPeakMarks' | 'btnHarmonicsClear' | 'hintHarmonicsClear'
     | 'pairSectionTitle' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'sampleNoteLabel' | 'sampleNoteClose' | 'emptyAdd'> & SampleSetStrings & PanelCollapseStrings;
 
@@ -75,7 +75,7 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '    <span style="margin-left:auto;display:flex;flex-wrap:wrap;gap:2px;">'
         + '<button class="tb-btn' + (parts.peakMarks !== false ? ' is-active' : '') + '" data-action="peak-marks"' + hintAttr(strings.hintPeakMarks) + ' aria-pressed="' + String(parts.peakMarks !== false) + '" style="margin-right:6px">' + escapeHtml(strings.btnPeakMarks) + '</button>'
         + spectrumBandsButtons(parts.spectrumBandsPerOctave, strings) + '</span>'
-        + '    <button class="tb-btn" data-action="spectrum-settings"' + hintAttr(strings.btnSpectrumSettingsTitle) + ' aria-label="' + escapeHtml(strings.btnSpectrumSettingsTitle) + '">⚙</button>'
+        + '    <button class="tb-btn" data-action="spectrum-settings"' + hintAttr(strings.btnSpectrumSettingsTitle) + ' aria-label="' + escapeHtml(strings.btnSpectrumSettingsTitle) + '">⚙ ' + escapeHtml(strings.btnAnalysisSettings) + '</button>'
         + '  </div>'
         + '  <div id="spectrum-split">'
         + '    <div id="spectrum-overlay-wrap"><div id="spectrum-overlay-header" class="spectrum-pane-header"><span id="spectrum-harmonics" class="spectrum-harmonics" hidden><span class="spectrum-harmonics-text"></span><button class="tb-btn" data-action="harmonics-clear"' + hintAttr(strings.hintHarmonicsClear) + '>' + escapeHtml(strings.btnHarmonicsClear) + '</button></span><span id="spectrum-cursor-time"></span><span id="spectrum-axis-legend" hidden></span><span id="spectrum-freq-readout" class="plot-readout spectrum-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div><div id="spectrum-overlay-plot" class="tracks-figure"></div><div id="spectrum-overlay-empty" class="tracks-figure-empty" hidden>' + escapeHtml(strings.spectrumNoData) + '</div></div>'

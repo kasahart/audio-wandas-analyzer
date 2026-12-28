@@ -66,7 +66,7 @@ export function toolbarHtml(spec: ToolbarSpec, strings: UiStrings): string {
         // One setting for every figure's frequency axis (Tracks, the cursor spectrum, Compare): in both arrangements.
         + '<button class="tb-btn tb-cond"' + cond('frequency', 'tracks compare', 60) + ' data-action="frequency-scale" data-frequency-scale="' + (spec.frequencyScale ?? 'linear') + '"' + hintAttr(strings.hintFrequencyScale) + '>' + escapeHtml(spec.frequencyScale === 'log' ? strings.btnFrequencyLog : strings.btnFrequencyLinear) + '</button>'
         // The frequency analysis settings (the spectrograms' and the cursor spectrum's), beside the figures' other display settings (#990).
-        + '<button class="tb-btn tb-cond"' + cond('analysis', 'tracks', 50) + ' data-action="spectrogram-settings" data-hint="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '" aria-label="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '">⚙</button>'
+        + '<button class="tb-btn tb-cond"' + cond('analysis', 'tracks', 50) + ' data-action="spectrogram-settings" data-hint="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '" aria-label="' + escapeHtml(strings.btnSpectrogramSettingsTitle) + '">⚙ ' + escapeHtml(strings.btnAnalysisSettings) + '</button>'
         + '<span class="tb-cond tb-cursor"' + cond('cursor', 'tracks', null) + '>'
         + '<span class="tb-label" aria-hidden="true">' + escapeHtml(strings.toolbarCursorLabel) + '</span>'
         + '<span id="cursor-display" aria-label="' + escapeHtml(strings.toolbarCursorLabel) + '"' + hintAttr(strings.cursorDisplayHint) + '>—</span>'

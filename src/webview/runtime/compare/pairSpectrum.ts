@@ -29,7 +29,7 @@ export interface PairCurve {
 }
 
 export type PairStrings = Pick<UiStrings,
-    | 'pairStep' | 'pairStepHint' | 'pairReferenceHint' | 'pairReferenceClearHint' | 'pairReferenceBadge' | 'pairAverages' | 'pairFewAveragesHint'
+    | 'pairStep' | 'pairStepHint' | 'pairReferenceHint' | 'pairReferenceClearHint' | 'pairReferenceSet' | 'pairReferenceBadge' | 'pairAverages' | 'pairFewAveragesHint'
     | 'pairResampledHint' | 'pairNoOverlapHint' | 'pairTooShortHint' | 'pairOtherUnitHint'>;
 
 /** Below this many averages the γ² estimate is biased high enough to mislead. */
@@ -42,7 +42,7 @@ const REFERENCE_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hid
 export function referenceButtonHtml(trackId: string, channelIndex: number, strings: PairStrings): string {
     return '<button class="track-btn pair-ref-btn" data-action="set-pair-reference" data-track-id="' + trackId + '" data-channel-index="' + channelIndex + '"'
         + hintAttr(strings.pairReferenceHint) + ' aria-label="' + escapeHtml(strings.pairReferenceHint) + '" aria-pressed="false">'
-        + REFERENCE_ICON + '<span class="pair-ref-badge">' + escapeHtml(strings.pairReferenceBadge) + '</span></button>';
+        + REFERENCE_ICON + '<span class="pair-ref-badge">' + escapeHtml(strings.pairReferenceSet) + '</span></button>';
 }
 
 /** Marks the reference lane's button and returns whether any button matched. */
@@ -57,6 +57,8 @@ export function syncReferenceButtons(root: ParentNode, reference: PairReference 
         const hint = active ? strings.pairReferenceClearHint : strings.pairReferenceHint;
         button.setAttribute('data-hint', hint);
         button.setAttribute('aria-label', hint);
+        const word = button.querySelector('.pair-ref-badge');
+        if (word) word.textContent = active ? strings.pairReferenceBadge : strings.pairReferenceSet;
     });
     return found;
 }

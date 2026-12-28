@@ -8,6 +8,12 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - **Compare opens with its conclusion as a sentence**: "fan-09 is 25.8 dB louder than fan-01 at 3.5 kHz", with the step and the region it is of, and that no absolute level can be said when the recordings are not calibrated. Beside it are a button for each recording to hear that band, and one to export the result. The numbers are the ones the largest Δ gave before (#1118).
 
+**Changed**
+
+- Tracks: **Link axes is on from the start**, so one colour means one level (and one height one amplitude) in every row, per unit. The button still turns it off, and off stays off (#1130).
+- Compare: the two-colour bar of the overlaid spectrograms says which colour is which recording (#1130).
+- Tracks: ⚙ (analysis settings) and ◎ (transfer function reference) have a word beside the symbol (#1130).
+
 **Fixed**
 
 - Going from one arrangement to another, a recording's picture starts from and goes to its own place: also after the tiles were sorted anew, after another column of values was chosen for the distribution, and with a recording listed as its second channel, which no longer travels as its first channel's spectrogram. A press on the row of arrangements let go elsewhere no longer lets a later drag change the arrangement (#1120).

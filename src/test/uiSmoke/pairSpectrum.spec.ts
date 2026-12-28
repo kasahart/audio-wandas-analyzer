@@ -18,7 +18,7 @@ test('a reference lane splits the spectrum section into the power spectrum and t
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     const buttons = page.locator('[data-action="set-pair-reference"]');
-    await expect(buttons.first()).toBeVisible();
+    await expect(buttons.first()).toHaveText('Set reference');
     await expect(page.locator('#pair-spectrum-wrap')).toBeHidden();
 
     await page.locator('[data-action="spectrum-octave-3"]').click();
@@ -26,7 +26,8 @@ test('a reference lane splits the spectrum section into the power spectrum and t
 
     await buttons.first().click();
     await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
-    await expect(buttons.first().locator('.pair-ref-badge')).toBeVisible();
+    await expect(buttons.first()).toHaveText('Reference');
+    await expect(buttons.nth(1)).toHaveText('Set reference');
     await expect(page.locator('#pair-spectrum-wrap')).toBeVisible();
     // The pair view has only an FFT axis, so the octave bands give way to it.
     await expect(page.locator('[data-action="spectrum-fft"]')).toHaveAttribute('aria-pressed', 'true');

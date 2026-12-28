@@ -120,7 +120,7 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         + `<details class="track-stage-stack-how" data-stage-stack-how hidden><summary class="tb-btn">${escapeHtml(strings.stageStackHow)}</summary><div class="stack-menu" data-stage-stack-levels></div></details>`
         + `<button type="button" class="tb-btn" data-action="stage-stack-png"${hintAttr(strings.stageStackPngTitle)} hidden>${escapeHtml(strings.btnExportPng)}</button></div>`
         // The pointer's readout on the picture below (R7): in the row just above it, as the comparison's other Figure under its own.
-        + `<div class="track-stage-lanes-row"><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
+        + `<div class="track-stage-lanes-row"><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span><span class="stack-bar-names" data-stage-stack-names hidden></span></div>`
         + `<div class="track-stage-figure track-stage-stack-figure" data-stage-stack-figure hidden></div>`;
     const part = <T extends HTMLElement>(selector: string): T => {
         const found = section.querySelector<T>(selector);
@@ -190,6 +190,15 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         'other-length': strings.stageStackWhyLength, 'no-overlap': strings.stageStackWhyNoOverlap, 'other-axis': strings.stageStackWhyRate,
         'other-reference': strings.stageStackWhyReference, 'other-channels': strings.stageStackWhyReference,
     };
+    let shown: CompareStackOf | null = null;
+    /** The two recordings' names over the two halves of the colour bar, the lower image's first as in the bar. */
+    const writeBarNames = (drawn: boolean): void => {
+        const place = part<HTMLElement>('[data-stage-stack-names]');
+        place.hidden = !drawn || !shown;
+        if (!shown) return;
+        const html = [shown.base, shown.compare].map(of => `<span class="stack-bar-name" title="${escapeHtml(of.name)}"><i style="background:${escapeHtml(of.colour)}"></i><span>${escapeHtml(of.short ?? of.name)}</span></span>`).join('');
+        if (place.dataset.written !== html) { place.innerHTML = html; place.dataset.written = html; }
+    };
     /** What is drawn, in words, and for tests (`data-stack`). */
     const say = (state: string, text: string, brief = '', levels = ''): void => {
         section.dataset.stack = state;
@@ -199,9 +208,9 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         section.dataset.brief = String(!!brief);
         how.hidden = !levels;
         part<HTMLElement>('[data-stage-stack-levels]').textContent = levels;
+        writeBarNames(state === 'drawn');
         png.hidden = !(state === 'drawn' || state.startsWith('apart'));
     };
-    let shown: CompareStackOf | null = null;
     const told = (said: CompareStackTold): void => {
         if (!pressed && shown && (said.state === 'apart' || said.state === 'failed')) {
             // Nobody asked for it here: the comparison is its lines, with no word of what is not there.
