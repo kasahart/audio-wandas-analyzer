@@ -288,6 +288,11 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     const amount = /\+(\d+\.\d dB)/u.exec((await page.locator('[data-stage-figure-headline]').textContent())!)![1];
     await expect(line, 'the number is the headline\'s own').toContainText(` ${amount} `);
     await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: no absolute levels\. Where the two differ most in: Average spectrum/u);
+    // Exported from the button beside it, the folder's first page says the same (#1131).
+    await page.locator('[data-action="stage-conclusion-report"]').click();
+    const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);
+    await expect.poll(async () => (await folder())?.[0].name, { timeout: 30_000 }).toBe('0-result.html');
+    expect((await folder())![0].text, 'Fix: src/webview/runtime/compare/reportPage.ts').toContain(`<h1>${await line.textContent()}</h1>`);
     // The bottom bar says the band ▶ now plays through, as on every arrangement (R1).
     const chip = page.locator('[data-bc-band-said]');
     await expect(chip, fix).toHaveText(/^1\.\d+–1\.\d+ kHz…?$/u);

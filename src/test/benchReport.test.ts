@@ -10,6 +10,7 @@ import { recipeNodes, recipeSteps } from '../shared/recipe/recipeSteps';
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { reportCalibrated } from '../webview/runtime/compare/reportPage';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
 
 import { testPython } from './helpers/python';
@@ -193,4 +194,46 @@ test('two channels of one file in two compared slots are two rows of the report,
     assert.equal(lines.length, 3);
     assert.match(lines[1], /^stereo\.wav ch1,/);
     assert.match(lines[2], /^stereo\.wav ch2,/);
+});
+
+test('the first file to open is one page: Compare\'s own sentence, the figure in it, what it is of, and which files repeat the calculation; with no words of Compare the folder is as it was (#1131)', () => {
+    const result = { said: 'run2 is 25.8 dB louder than run1 at 3.5 kHz', of: 'Not calibrated: no absolute levels. Where the two differ most in: <b>', steps: 'HPF 20 Hz → Average spectrum', calibrated: false };
+    const figure = { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']] } };
+    const before = reportFiles(reportInput({ figure }), strings).files, { files } = reportFiles(reportInput({ figure, result }), strings);
+    assert.deepEqual(files.slice(1), before, 'the files there were are as they were');
+    assert.equal(files[0].name, '0-result.html');
+    const page = (files[0] as { text: string }).text;
+    assert.match(page, /<h1>run2 is 25\.8 dB louder than run1 at 3\.5 kHz<\/h1>\n<p class="warn">Not calibrated: no absolute levels\. Where the two differ most in: &lt;b&gt;<\/p>/u);
+    assert.match(page, /<img alt="[^"]+" src="data:image\/png;base64,iVBORw0=">/u);
+    // The rows of the CSV: the conditions, the memo and the base in words; a name is text, whatever is in it.
+    assert.match(page, /<td>Compare 1<\/td><td>run2<\/td><td>L1<\/td><td>night<\/td><td>Base group line L1 · shift: night<\/td><td>rattle, &quot;loud&quot;<\/td>/u);
+    assert.match(page, /<dt>Region<\/dt><dd>0\.50–1\.50 s · The first and last 0\.15 s of each recording are not used\.<\/dd>/u);
+    assert.match(page, /<dd>HPF 20 Hz → Average spectrum<\/dd>/u);
+    for (const file of before) assert.ok(page.includes(`<td>${file.name}</td>`), `${file.name} is said`);
+    assert.match(page, /<td>entry-scan\.recipe\.json<\/td><td>Repeats the calculation/u);
+    // It runs nothing and loads nothing.
+    assert.doesNotMatch(page, /<script|https?:|\son\w+=/iu);
+    const [none] = reportFiles(reportInput({ result: { said: '', of: '', steps: 'input', calibrated: null } }), strings).files;
+    assert.match((none as { text: string }).text, /<h1>Compared recordings<\/h1>\n<h2>/u);
+    // Two conditions of one name (a CSV's column named as a folder's): both are there.
+    const twins = reportFiles(reportInput({ columns: ['Folder 1', 'Folder 1'], result }), strings).files[0] as { text: string };
+    assert.match(twins.text, /<th>Folder 1<\/th><th>Folder 1<\/th>/u);
+    assert.match(twins.text, /<td>run2<\/td><td>L1<\/td><td>night<\/td>/u);
+    // The Δ's own words, or why there is none, are no title; and of two Recipes each says which it is.
+    const early = reportFiles(reportInput({ region: { start: -1.5, end: 1 }, offsets: [{ path: '/d/run2.wav', seconds: 2 }], result: { said: '', of: 'No Δ: another unit', steps: 'input', calibrated: null } }), strings).files;
+    const said = (early[0] as { text: string }).text;
+    assert.match(said, /<h1>Compared recordings<\/h1>\n<p>No Δ: another unit<\/p>/u);
+    assert.match(said, /<td>entry-scan\.recipe\.json<\/td><td>The steps to open in the app again[^<]*Time offsets and events left out are not in it: definitions\.json has them\.<\/td>/u);
+    assert.match(said, /<td>entry-scan\.from0\.recipe\.json<\/td><td>Repeats the calculation in wandas/u);
+});
+
+test('the page says calibrated only when every recording in its table is, those of slots 2 and 3 too (#1131)', () => {
+    const yes = { calibrationStatus: 'calibrated' }, no = { calibrationStatus: 'uncalibrated' };
+    assert.equal(reportCalibrated(true, { sides: [yes, yes], slotted: [yes] }), true);
+    assert.equal(reportCalibrated(true, { sides: [yes, yes], slotted: [no] }), false, 'the Δ is of two calibrated ones, slot 2 is not');
+    // Of a base group the service says which it took: one it left out does not count.
+    assert.equal(reportCalibrated(true, { sides: [yes, no], slotted: [] }), true);
+    assert.equal(reportCalibrated(undefined, { sides: [yes, no], slotted: [] }), false);
+    assert.equal(reportCalibrated(undefined, { sides: [yes, undefined], slotted: [] }), null);
+    assert.equal(reportCalibrated(undefined, { sides: [], slotted: [] }), null, 'nothing compared');
 });

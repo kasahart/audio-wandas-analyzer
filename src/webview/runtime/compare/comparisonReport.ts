@@ -40,7 +40,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): TrackStageDe
             slots, region, recipe: deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),
             slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
-            offsets: deps.offsets(slots, shown.groupBase),
+            offsets: deps.offsets(slots, shown.groupBase), result: shown.result,
         };
         // The figure on show as the figure service wrote it. No number is made here.
         return figure => {

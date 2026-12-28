@@ -239,6 +239,25 @@ export interface UiStrings {
     reportFigure: string;
     reportGroupFiles: string;
     reportSaved: string;
+    reportPage: string;
+    reportPageNoResult: string;
+    reportPageRecordings: string;
+    reportPageOf: string;
+    reportPageSteps: string;
+    reportPageCalibration: string;
+    reportPageCalibrated: string;
+    reportPageEnds: string;
+    reportPageExcluded: string;
+    reportPageFiles: string;
+    reportPageRecipe: string;
+    reportPageRecipeRun: string;
+    reportPageRecipeApp: string;
+    reportPageRecipeLacks: string;
+    reportPageFigure: string;
+    reportPageTable: string;
+    reportPageCsv: string;
+    reportPageDefinitions: string;
+    reportPageMade: string;
     stepRegion: string;
     stepAll: string;
     stepMetrics: string;
@@ -1555,7 +1574,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedBelow: 'Must be below {max}',
         stepNeedPow2: 'A power of two from 64 to {max}',
         compareReport: 'Export folder (figure, values, recipe)',
-        compareReportHint: 'This comparison in one folder: hand all of it over. The .recipe.json in it is the steps alone; run by itself it also uses the first and last {ends} s of each recording, which Compare does not, so its numbers differ a little',
+        compareReportHint: 'This comparison in one folder: hand all of it over, 0-result.html is the page to open first. The .recipe.json in it is the steps alone; run by itself it also uses the first and last {ends} s of each recording, which Compare does not, so its numbers differ a little',
         stageExportPng: 'Figure as PNG',
         entryBaseMedian: 'median of {count}',
         entryBaseMedianWaiting: '{done} of {total} computed · the median once all are',
@@ -1571,6 +1590,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportFigure: 'figure',
         reportGroupFiles: 'Base group files',
         reportSaved: 'Report saved: ',
+        reportPage: '0-result',
+        reportPageNoResult: 'Compared recordings',
+        reportPageRecordings: 'Recordings compared',
+        reportPageOf: 'What it is of',
+        reportPageSteps: 'Steps',
+        reportPageCalibration: 'Calibration',
+        reportPageCalibrated: 'Every recording compared is calibrated.',
+        reportPageEnds: 'The first and last {ends} s of each recording are not used.',
+        reportPageExcluded: 'Events left out',
+        reportPageFiles: 'The other files of this folder',
+        reportPageRecipe: 'Repeats the calculation: the steps, for wandas or to open in the app again. Run by itself it also uses the ends of each recording.',
+        reportPageRecipeRun: 'Repeats the calculation in wandas: the steps. Run by itself it also uses the ends of each recording.',
+        reportPageRecipeApp: 'The steps to open in the app again, with the region as compared.',
+        reportPageRecipeLacks: 'Time offsets and events left out are not in it: {file} has them.',
+        reportPageFigure: 'The figure above.',
+        reportPageTable: 'Every value of the figure’s lines.',
+        reportPageCsv: 'The recordings and what each is compared with, as a table.',
+        reportPageDefinitions: 'What the comparison is of, for a program to read.',
+        reportPageMade: 'Written {when} by WaveGaze.',
         stepRegion: 'Region',
         stepAll: 'all',
         stepMetrics: 'Metrics',
@@ -2772,7 +2810,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedBelow: '{max} 未満にしてください',
         stepNeedPow2: '64〜{max} の 2 の冪にしてください',
         compareReport: 'フォルダに書き出し（図・数値・レシピ）',
-        compareReportHint: 'この比較を 1 つのフォルダにまとめる。渡すときはフォルダごと。中の .recipe.json は手順だけで、単独で実行すると、比較では使わない録音の始めと終わりの {ends} 秒も計算に入り、値が少し変わります',
+        compareReportHint: 'この比較を 1 つのフォルダにまとめる。渡すときはフォルダごと。最初に開くのは 0-結果.html。中の .recipe.json は手順だけで、単独で実行すると、比較では使わない録音の始めと終わりの {ends} 秒も計算に入り、値が少し変わります',
         stageExportPng: '図を PNG で',
         entryBaseMedian: '{count} 件の中央値',
         entryBaseMedianWaiting: '計算済み {done}/{total} 本 · 中央値はそろってから',
@@ -2788,6 +2826,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportFigure: '図',
         reportGroupFiles: '基準群ファイル',
         reportSaved: '報告を保存しました: ',
+        reportPage: '0-結果',
+        reportPageNoResult: '録音の比較',
+        reportPageRecordings: '比べた録音',
+        reportPageOf: '何を比べたか',
+        reportPageSteps: '手順',
+        reportPageCalibration: '校正',
+        reportPageCalibrated: '比べた録音はすべて校正済みです。',
+        reportPageEnds: '各録音の始めと終わりの {ends} 秒は使っていません。',
+        reportPageExcluded: '除いたイベントの数',
+        reportPageFiles: 'このフォルダのほかのファイル',
+        reportPageRecipe: '計算を再現するファイル。手順が入っていて、wandas で実行でき、アプリでも開けます。単独で実行すると録音の始めと終わりも計算に入ります。',
+        reportPageRecipeRun: 'wandas で計算を再現するファイル。手順が入っています。単独で実行すると録音の始めと終わりも計算に入ります。',
+        reportPageRecipeApp: 'アプリでもう一度開くための手順。区間は比べたときのままです。',
+        reportPageRecipeLacks: '時間のずらしと除いたイベントは入っていません。{file} にあります。',
+        reportPageFigure: '上の図。',
+        reportPageTable: '図の線のすべての値。',
+        reportPageCsv: '録音と、それぞれの比べる相手の表。',
+        reportPageDefinitions: '何を比べたか（プログラムで読むため）。',
+        reportPageMade: 'WaveGaze が {when} に作成。',
         stepRegion: '区間',
         stepAll: '全体',
         stepMetrics: '指標',
