@@ -9,15 +9,15 @@ import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
 export type ReportPageStrings = Pick<UiStrings,
-    | 'uiLocale' | 'entryColFile' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
+    | 'uiLocale' | 'entryColFile' | 'reportDefinitions' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
     | 'reportPage' | 'reportCsv' | 'reportPageNoResult' | 'reportPageRecordings' | 'reportPageOf' | 'reportPageSteps' | 'reportPageCalibration' | 'reportPageCalibrated' | 'stageConclusionUncalibrated'
-    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageMade'>;
+    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageMade'>;
 
 /** What Compare says of the picture on show, in its own words, taken at the click. */
 export interface ReportResult {
-    /** The conclusion's sentence, or the largest Δ as the figure words it; empty where the picture names none. */
+    /** The conclusion's sentence; empty where there is none. */
     said: string;
-    /** What the sentence is of; empty with none. */
+    /** What the sentence is of; with none, the Δ as the figure words it, or why there is none. */
     of: string;
     /** The steps up to the one on screen. */
     steps: string;
@@ -57,6 +57,8 @@ export interface ReportPageInput {
     png: string | null;
     /** The folder's other files. */
     files: readonly string[];
+    /** The end of the name of the Recipe to run in wandas, where the folder has one beside the Recipe to open in the app. */
+    runSuffix: string;
     now: Date;
 }
 
@@ -65,8 +67,13 @@ const STYLE = 'body{margin:0 auto;padding:24px;max-width:960px;font:15px/1.6 sys
     + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table{break-inside:avoid}}';
 
 /** What one file of the folder is for. */
-function fileWords(name: string, strings: ReportPageStrings): string {
-    if (name.endsWith('.recipe.json')) return strings.reportPageRecipe;
+function fileWords(name: string, { files, runSuffix, offsets, excluded }: ReportPageInput, strings: ReportPageStrings): string {
+    if (name.endsWith('.recipe.json')) {
+        const which = !files.some(file => file.endsWith(runSuffix)) ? strings.reportPageRecipe : name.endsWith(runSuffix) ? strings.reportPageRecipeRun : strings.reportPageRecipeApp;
+        const channel = /\.(ch\d+)(?:\.from0)?\.recipe\.json$/u.exec(name)?.[1];
+        // (A Recipe has no place for them: what a reader who runs it must add is said in the definitions.)
+        return [...(channel ? [`${channel}:`] : []), which, ...(offsets || excluded ? [fillTemplate(strings.reportPageRecipeLacks, { file: `${strings.reportDefinitions}.json` })] : [])].join(' ');
+    }
     if (name.endsWith('.png')) return strings.reportPageFigure;
     if (name.endsWith('.json')) return strings.reportPageDefinitions;
     return name.startsWith(strings.reportCsv) ? strings.reportPageCsv : strings.reportPageTable;
@@ -94,10 +101,10 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
     ];
     return `<!DOCTYPE html>\n<html lang="${text(strings.uiLocale)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
         + `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${text(said)}</title><style>${STYLE}</style></head><body>\n`
-        + `<h1>${text(said)}</h1>\n${result.of ? `<p${result.calibrated === false ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
+        + `<h1>${text(said)}</h1>\n${result.of ? `<p${result.of.startsWith(strings.stageConclusionUncalibrated) ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
         + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
         + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
         + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`
-        + `<h2>${text(strings.reportPageFiles)}</h2>\n<table class="files">${input.files.map(name => row([name, fileWords(name, strings)])).join('')}</table>\n`
+        + `<h2>${text(strings.reportPageFiles)}</h2>\n<table class="files">${input.files.map(name => row([name, fileWords(name, input, strings)])).join('')}</table>\n`
         + `<footer>${text(fillTemplate(strings.reportPageMade, { when: minuteText(input.now) }))}</footer>\n</body></html>\n`;
 }

@@ -215,6 +215,12 @@ test('the first file to open is one page: Compare\'s own sentence, the figure in
     assert.doesNotMatch(page, /<script|https?:|\son\w+=/iu);
     const [none] = reportFiles(reportInput({ result: { said: '', of: '', steps: 'input', calibrated: null } }), strings).files;
     assert.match((none as { text: string }).text, /<h1>Compared recordings<\/h1>\n<h2>/u);
+    // The Δ's own words, or why there is none, are no title; and of two Recipes each says which it is.
+    const early = reportFiles(reportInput({ region: { start: -1.5, end: 1 }, offsets: [{ path: '/d/run2.wav', seconds: 2 }], result: { said: '', of: 'No Δ: another unit', steps: 'input', calibrated: null } }), strings).files;
+    const said = (early[0] as { text: string }).text;
+    assert.match(said, /<h1>Compared recordings<\/h1>\n<p>No Δ: another unit<\/p>/u);
+    assert.match(said, /<td>entry-scan\.recipe\.json<\/td><td>The steps to open in the app again[^<]*Time offsets and events left out are not in it: definitions\.json has them\.<\/td>/u);
+    assert.match(said, /<td>entry-scan\.from0\.recipe\.json<\/td><td>Repeats the calculation in wandas/u);
 });
 
 test('the page says calibrated only when every recording in its table is, those of slots 2 and 3 too (#1131)', () => {

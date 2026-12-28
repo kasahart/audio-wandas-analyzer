@@ -53,7 +53,7 @@ export interface ConclusionLine {
     of(next: Compared | null): void;
     /** The Figure's peak, or what is listened to, changed. */
     paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
-    /** What the line says now, for the report's page: the sentence, or the Δ as the Figure words it, and what it is of. */
+    /** What the line says now, for the report's page: the sentence (empty with none), and what it is of, or the Δ as the Figure words it. */
     words(): { said: string; of: string };
 }
 
@@ -80,6 +80,6 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             listen.hidden = !band;
             base.hidden = !band || !now?.base.heard;
         },
-        words: () => ({ said: line.hidden ? '' : say.textContent || delta.textContent || '', of: line.hidden ? '' : note.textContent ?? '' }),
+        words: () => ({ said: line.hidden ? '' : say.textContent ?? '', of: line.hidden ? '' : note.textContent || delta.textContent || '' }),
     };
 }

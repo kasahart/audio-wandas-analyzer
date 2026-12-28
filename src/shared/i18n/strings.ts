@@ -250,6 +250,9 @@ export interface UiStrings {
     reportPageExcluded: string;
     reportPageFiles: string;
     reportPageRecipe: string;
+    reportPageRecipeRun: string;
+    reportPageRecipeApp: string;
+    reportPageRecipeLacks: string;
     reportPageFigure: string;
     reportPageTable: string;
     reportPageCsv: string;
@@ -1598,6 +1601,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageExcluded: 'Events left out',
         reportPageFiles: 'The other files of this folder',
         reportPageRecipe: 'Repeats the calculation: the steps, for wandas or to open in the app again. Run by itself it also uses the ends of each recording.',
+        reportPageRecipeRun: 'Repeats the calculation in wandas: the steps. Run by itself it also uses the ends of each recording.',
+        reportPageRecipeApp: 'The steps to open in the app again, with the region as compared.',
+        reportPageRecipeLacks: 'Time offsets and events left out are not in it: {file} has them.',
         reportPageFigure: 'The figure above.',
         reportPageTable: 'Every value of the figure’s lines.',
         reportPageCsv: 'The recordings and what each is compared with, as a table.',
@@ -2829,8 +2835,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageCalibrated: '比べた録音はすべて校正済みです。',
         reportPageEnds: '各録音の始めと終わりの {ends} 秒は使っていません。',
         reportPageExcluded: '除いたイベントの数',
-        reportPageFiles: 'このフォルダーのほかのファイル',
+        reportPageFiles: 'このフォルダのほかのファイル',
         reportPageRecipe: '計算を再現するファイル。手順が入っていて、wandas で実行でき、アプリでも開けます。単独で実行すると録音の始めと終わりも計算に入ります。',
+        reportPageRecipeRun: 'wandas で計算を再現するファイル。手順が入っています。単独で実行すると録音の始めと終わりも計算に入ります。',
+        reportPageRecipeApp: 'アプリでもう一度開くための手順。区間は比べたときのままです。',
+        reportPageRecipeLacks: '時間のずらしと除いたイベントは入っていません。{file} にあります。',
         reportPageFigure: '上の図。',
         reportPageTable: '図の線のすべての値。',
         reportPageCsv: '録音と、それぞれの比べる相手の表。',

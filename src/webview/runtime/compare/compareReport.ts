@@ -165,7 +165,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
 /** The page to open first (reportPage.ts), of the same rows and region as the CSV. */
 function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], strings: ReportStrings): string {
     return reportPageHtml({
-        result, files, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
+        result, files, runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
         excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
         recordings: compared(input).map(({ slot, path }) => {
             const row = input.row(path);

@@ -367,7 +367,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts): the first line says it.
     const conclusion = createConclusionLine(query<HTMLElement>('[data-stage-figure-head]'), strings);
-    /** What the levels of the report's recordings are in: the Δ's two sides, and the other compare slots'. */
+    /** What the levels of the report's recordings are in: the Δ's two sides, and the other compare slots' (none with no figure drawn). */
     let reportLevels: ReportLevels = { sides: [], slotted: [] };
     /** The base's line, where it is one recording: what its ▶ in the first line plays. */
     let basePath: string | null = null;
@@ -770,6 +770,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A region changed on another screen the bar takes as one edit, which asks for the next drawing.
         if (stepBar.follow({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: comparison.region(), regionReached: liveRegion(), failed: recipe?.failed, ...earliest() })) return;
         source.drawing();
+        reportLevels = { sides: [], slotted: [] };
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {
@@ -1135,7 +1136,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         root.dataset.figure = 'true';
         // (The base's line only where it is one recording: a group has no one sound.)
         basePath = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
-        reportLevels = { sides: comparePath ? [comparePath, ...allowed].map(at.levelOf) : [], slotted: slotted.map(track => at.levelOf(track.key)) };
+        // (Every slot is a row of the report, its track hidden or not; a base recording not counted yet is not known.)
+        reportLevels = {
+            sides: comparePath ? [...[comparePath, ...allowed, ...(at.referencePath ? [at.referencePath] : [])].map(at.levelOf), ...(at.gated || at.unreadable.length ? [undefined] : [])] : [],
+            slotted: comparison.slots().slice(1).filter((path): path is string => !!path && path !== comparePath && !allowed.includes(path)).map(at.levelOf),
+        };
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
         const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
