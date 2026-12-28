@@ -18,7 +18,7 @@ import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
 import { createDeltaHeadline } from './deltaHeadline';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
-import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
 /** The recordings of one paint, by path, in the order the chart declares them. */
 export interface OverlayRecordings {
@@ -150,7 +150,7 @@ export interface CompareOverlayScreen {
     /** + / − / R with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
-    headline(): { text: string; band: [number, number] | null } | null;
+    headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;
     /** The CSV of what is shown: every answer of its lines, of the picture's data id (第 6 節). */

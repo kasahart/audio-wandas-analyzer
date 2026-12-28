@@ -1,0 +1,82 @@
+/**
+ * The comparison's first line: which recording is louder than which, by how much and where, as a sentence, with what
+ * that is the difference of; beside it the two recordings through that band, and the result written out
+ * (docs/display-rules.md R7). Every number is the Figure's own text (figure.ts `headlinePeak`): none is worked out here.
+ */
+import type { HeadlinePeak } from '../../figure/index';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+
+type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
+    | 'ariaStageConclusion' | 'compareReportHint' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
+
+/** What the sentence is of, besides the Figure's peak. */
+export interface Compared {
+    compared: { name: string; slot: number };
+    /** The base as the legend names it; a group has no one sound to play. */
+    base: { name: string; group: boolean };
+    /** The step shown, by its chip's name, and the region compared (null: the whole recordings). */
+    step: string;
+    region: string | null;
+    uncalibrated: boolean;
+}
+
+export function conclusionLineHtml(strings: Strings, reportHint: string): string {
+    return `<section class="stage-conclusion" data-stage-figure-head aria-label="${escapeHtml(strings.ariaStageConclusion)}" hidden>`
+        + `<div class="stage-conclusion-words"><p class="stage-conclusion-say" data-stage-conclusion></p>`
+        // What the sentence is of; then the Δ as the Figure words it, or why there is none.
+        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span class="compare-value" data-stage-figure-headline></span></p></div>`
+        + `<div class="stage-conclusion-acts"><span data-stage-conclusion-listen>${escapeHtml(strings.stageConclusionListen)}</span>`
+        + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"></button>`
+        + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen-base" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageBaseListen)}" aria-description="${escapeHtml(strings.hintStageBaseListen)}">▶ ${escapeHtml(strings.entryBase)}</button>`
+        + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
+}
+
+/** The sentence, each recording's name in its role's colour; empty with no peak a sentence can be made of. */
+export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
+    if (!peak) return '';
+    const name = (text: string, slot: number): string => `<b class="stage-conclusion-name" data-slot="${slot}">${escapeHtml(text)}</b>`;
+    const parts: Record<string, string> = { compared: name(of.compared.name, of.compared.slot), base: name(of.base.name, 0), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
+    // (Filled in one pass: a recording's name with a brace in it is not a place to fill.)
+    return escapeHtml(peak.above ? strings.stageConclusionLouder : strings.stageConclusionQuieter).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
+}
+
+/** What cannot be said of recordings not calibrated (first: a narrow page cuts the end), then what the sentence is of: the step, the region. */
+export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
+    if (!peak) return '';
+    const what = strings.stageConclusionOf.replace(/\{(step|region)\}/g, (_, key: string) => (key === 'step' ? of.step : of.region ? ` · ${of.region}` : ''));
+    return of.uncalibrated ? `${strings.stageConclusionUncalibrated} ${what}` : what;
+}
+
+export interface ConclusionLine {
+    /** What the line is of now; null: nothing is compared. */
+    of(next: Compared | null): void;
+    /** The Figure's peak, or what is listened to, changed. */
+    paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
+}
+
+export function createConclusionLine(line: HTMLElement, strings: Strings): ConclusionLine {
+    const query = (selector: string): HTMLElement => {
+        const found = line.querySelector<HTMLElement>(selector);
+        if (!found) throw new Error(`the conclusion's line has no ${selector}`);
+        return found;
+    };
+    const say = query('[data-stage-conclusion]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]');
+    const compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
+    let now: Compared | null = null, written = '';
+    return {
+        of(next) { now = next; line.hidden = !next; },
+        paint(peak, playing, band) {
+            const html = now ? conclusionHtml(strings, peak, now) : '';
+            if (html !== written) say.innerHTML = written = html;
+            note.textContent = now ? conclusionOf(strings, peak, now) : '';
+            compared.textContent = `${playing === 'compared' ? '■' : '▶'} ${strings.dsSlotCompare.replace('{n}', String(now?.compared.slot ?? 1))}`;
+            base.textContent = `${playing === 'base' ? '■' : '▶'} ${strings.entryBase}`;
+            compared.setAttribute('aria-pressed', String(playing === 'compared'));
+            base.setAttribute('aria-pressed', String(playing === 'base'));
+            // With no band to listen through (a Δ over time) the first button says why (compareOverlay.ts); a group has no one sound.
+            listen.hidden = !band;
+            base.hidden = !band || !!now?.base.group;
+        },
+    };
+}

@@ -5,7 +5,7 @@
  */
 import type { FigureAnswers } from '../answers/figureRequests';
 import { DELTA_LANE } from '../charts/compareOverlay';
-import { createFigure, type Figure, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureSpec, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
 /** The size the lane is asked at: its points are not shown, and the headline does not depend on them. */
 const SIZE = { width: 200, height: 100 };
@@ -28,7 +28,7 @@ export interface DeltaHeadline {
     show(spec: FigureSpec, view: FigureView | null): void;
     hide(): void;
     /** The band the point stands in, and the words; null while there is no Δ. */
-    said(): { text: string; band: [number, number] | null } | null;
+    said(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
 }
 
 export function createDeltaHeadline(deps: DeltaHeadlineDeps): DeltaHeadline {
@@ -62,7 +62,7 @@ export function createDeltaHeadline(deps: DeltaHeadlineDeps): DeltaHeadline {
         },
         said() {
             const seen = figure?.inspect();
-            return seen ? { text: seen.headline, band: seen.headlineBand } : null;
+            return seen ? { text: seen.headline, band: seen.headlineBand, peak: seen.headlinePeak } : null;
         },
     };
 }

@@ -474,6 +474,9 @@ export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | n
     return points.flatMap((point, at): Array<[number, number]> => (point && far(point, points[at - 1]) && far(point, points[at + 1]) ? [[point[0], point[1]]] : []));
 }
 
+/** Where a Δ of levels is largest, in words: the frequency, the amount without its sign, and whether the compared line is the one above. */
+export interface HeadlinePeak { at: string; amount: string; above: boolean }
+
 /** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
 export interface FigureInspection {
     figureId: string;
@@ -493,6 +496,8 @@ export interface FigureInspection {
      * headline writes it; null while the headline names no point, and for a Δ not over frequency.
      */
     headlineBand: [number, number] | null;
+    /** The headline's point of a Δ of levels over frequency, in the headline's own words; null where it is none, or 0. */
+    headlinePeak: HeadlinePeak | null;
     /** The whole axis across (its ends with nothing specified), as the range popover and the zoom steps take it. */
     whole: [number, number] | null;
     /** The box being dragged (canvas CSS px), while one is. */
@@ -1268,6 +1273,12 @@ export function createFigure(options: FigureOptions): Figure {
         const band = headlinePeak()?.peak.band;
         return band ? [band.low, band.high] : null;
     };
+    /** The headline's point as a sentence takes it: where, and by how much without its sign, which says which side is above. */
+    const headlineWords = (): HeadlinePeak | null => {
+        const found = headlinePeak();
+        if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.peak.value) return null;
+        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), above: found.peak.value > 0 };
+    };
     /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
     const headlineText = (): string => {
         const picture = current();
@@ -1374,7 +1385,7 @@ export function createFigure(options: FigureOptions): Figure {
         const markLane = mark ? lanes.find(lane => lane.id === mark.lane) : undefined;
         return {
             figureId: requests.figureId, generation, pictureId: current()?.pictureId ?? null, waiting: waiting || keptOver, mapped: ((waiting && mapped) || keptOver) && lanes.length > 0, held: held(), failure,
-            readout: readoutText(), headline: headlineText(), headlineBand: headlineBand(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
+            readout: readoutText(), headline: headlineText(), headlineBand: headlineBand(), headlinePeak: headlineWords(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
             box: box ? { left: Math.min(box.from.x, box.to.x), top: Math.min(box.from.y, box.to.y), width: Math.abs(box.to.x - box.from.x), height: Math.abs(box.to.y - box.from.y) } : null,
             boxLabel: box?.label ?? null,
             stacks: ((waiting ? (mapped ? last : null) : last)?.lanes ?? []).flatMap(lane => {
