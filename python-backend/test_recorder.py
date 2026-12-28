@@ -298,7 +298,7 @@ def test_a_take_whose_temporary_file_is_full_stops_says_why_and_is_saved_as_far_
     assert take.frames == taken, "nothing more is taken once the file cannot be written"
     stopped = recorder.stop(take_id, None, 10**9)
     assert (stopped["frames"], streams[0].closed) == (fitting, True)
-    assert "No space left" in str(stopped["cut"])
+    assert "No space left" in str(stopped["cut"]) and "[Errno" not in str(stopped["cut"])
     target = tmp_path / "rec.wav"
     assert recorder.stop(take_id, str(target), 10**9) == stopped
     samples = sf.read(target, dtype="float32", always_2d=True)[0]

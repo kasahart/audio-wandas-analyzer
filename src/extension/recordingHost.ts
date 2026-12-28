@@ -220,8 +220,10 @@ export class RecordingHost {
         // The input stops at Stop: a save dialog may wait minutes, and nothing heard then belongs to the take.
         const stopped = await backend.record('record-stop', { takeId: take.id, maxFrames });
         if (!stopped.frames) {
-            await backend.record('record-cancel', { takeId: take.id });
-            // Sound came, and not one block of it could be written: that is no silent microphone.
+            const dropped = backend.record('record-cancel', { takeId: take.id });
+            // Sound came, and not one block of it could be written: that is no silent microphone. (The person reads
+            // this reason also when dropping the empty take fails.)
+            await (stopped.cut ? dropped.catch(() => undefined) : dropped);
             if (stopped.cut) throw new Error(fillTemplate(this.deps.strings().recordingNoRoom, { reason: stopped.cut }));
             return { seconds: 0 };
         }
