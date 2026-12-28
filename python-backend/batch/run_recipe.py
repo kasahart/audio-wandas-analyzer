@@ -5,7 +5,8 @@ Written by WaveGaze Audio Analyzer with 「レシピをまとめて書き出す�
 Recipe starts with ``get_channel``), ``RecipePlan.apply`` runs it, and the output Frame is saved with ``save``
 (WDF; read it back with ``wandas.load``). A recording calibrated in the Analyzer has its factor, unit and reference in
 targets.csv: they are given to it with ``with_calibration`` before the Recipe runs, as the Analyzer does. One recording
-that fails does not stop the rest: ``results_index.csv`` says, per recording, whether it ran and why not.
+that fails does not stop the rest, not even one whose process the system ends (no memory left for it):
+``results_index.csv`` says, per recording, whether it ran and why not.
 
     python run_recipe.py --root /path/to/recordings --out outputs --jobs 4
 """
@@ -20,7 +21,9 @@ import re
 import sys
 import time
 import traceback
-from concurrent.futures import ProcessPoolExecutor
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 # The Recipe is written by the Analyzer's wandas: the same range as its own dependency (pyproject.toml).
@@ -147,6 +150,47 @@ def run_one(root: str, out: str, row: dict[str, str]) -> dict[str, str]:
     }
 
 
+def _lost(row: dict[str, str]) -> dict[str, str]:
+    error = "The system ended the process that ran this recording: most often the memory was not enough for it"
+    print(f"{row['path']}: {error}", file=sys.stderr)
+    return {**row, "status": "error", "output": "", "error": error, "seconds": ""}
+
+
+def run_all(root: str, out: str, rows: list[dict[str, str]], jobs: int) -> list[dict[str, str]]:
+    """``run_one`` of every row, ``jobs`` at a time, each in a process of its own pool (one job too: a recording that
+    has its process ended by the system must not end the script).
+
+    A process that ends breaks the whole pool, and nothing tells which of the recordings running then ended it. Those
+    are run again one at a time, in a new pool: the one that ends its process alone is the one that failed, and the
+    others only shared the memory with it.
+    """
+    results: dict[int, dict[str, str]] = {}
+    waiting, alone = deque(range(len(rows))), deque[int]()
+    while waiting or alone:
+        queue, width = (alone, 1) if alone else (waiting, max(1, jobs))
+        running: dict[Future[dict[str, str]], int] = {}
+        with ProcessPoolExecutor(max_workers=width) as pool:
+            try:
+                while queue or running:
+                    while queue and len(running) < width:
+                        running[pool.submit(run_one, root, out, rows[queue[0]])] = queue[0]
+                        queue.popleft()
+                    # Those that came to an end by themselves first: a broken pool's other futures raise.
+                    done = sorted(
+                        wait(running, return_when=FIRST_COMPLETED).done, key=lambda it: it.exception() is not None
+                    )
+                    for future in done:
+                        results[running[future]] = future.result()
+                        del running[future]
+            except BrokenProcessPool:
+                if len(running) == 1:
+                    index = next(iter(running.values()))
+                    results[index] = _lost(rows[index])
+                else:
+                    alone.extend(sorted(running.values()))
+    return [results[index] for index in range(len(rows))]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the bundle's wandas Recipe over the recordings in targets.csv.")
     parser.add_argument("--root", required=True, help="the folder the paths in targets.csv are relative to")
@@ -158,11 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         rows = list(csv.DictReader(source))
     _check_wandas([HERE / name for name in dict.fromkeys(row["recipe"] for row in rows)])
     Path(args.out).mkdir(parents=True, exist_ok=True)
-    if args.jobs > 1:
-        with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-            results = list(pool.map(run_one, [args.root] * len(rows), [args.out] * len(rows), rows))
-    else:
-        results = [run_one(args.root, args.out, row) for row in rows]
+    results = run_all(args.root, args.out, rows, args.jobs)
     fields = [*(rows[0].keys() if rows else ["path", "channel", "recipe"]), "status", "output", "error", "seconds"]
     # As every CSV the Analyzer writes (src/shared/utils/csv.ts): UTF-8 with a BOM, CRLF (the csv module's line end).
     with open(Path(args.out) / "results_index.csv", "w", encoding="utf-8-sig", newline="") as index:

@@ -20,6 +20,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
+- The Recipe for many files: `run_recipe.py` goes on when the system ends the process of one recording (no memory left for it). It stopped with no `results_index.csv`; the recording is in the index as failed now, with the reason, and the others have run (#1279).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
 
 ## 0.4.0
