@@ -379,7 +379,7 @@ export class PlaybackController {
             return;
         }
         deps.notThere?.(idx);
-        this.toggle(trackId, loop ? loop.start : mapping.trackStart);
+        this.toggle(trackId, loop ? loop.start : mapping.trackStart, false, backTo);
     }
 
     /**
@@ -526,6 +526,8 @@ export class PlaybackController {
     /** Stops a track (null: whatever element plays); stopping the current one puts the cursor back where it started. */
     stop(trackId: TrackId | null, options: { keepCursor?: boolean } = {}): void {
         const { deps } = this;
+        // A press still waiting for its sound, nothing playing: what it would have gone back to.
+        const waitedBack = trackId !== null && trackId === this.waiting && this.current === null ? this.waitingFrom.backTo : null;
         this.dropBandPress();
         this.swapping = false;
         const trackIndex = trackId ? deps.indexOf(trackId) : null;
@@ -545,6 +547,12 @@ export class PlaybackController {
             deps.scheduleRender();
             deps.refreshSpectrum('immediate');
             return;
+        }
+        if (waitedBack !== null && options.keepCursor !== true) {
+            deps.moveCursor(waitedBack);
+            deps.invalidateSpectrumRequests();
+            deps.scheduleRender();
+            deps.refreshSpectrum('immediate');
         }
         this.notify('playback');
     }

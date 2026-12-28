@@ -466,13 +466,13 @@ test('another recording is heard in place of the one that sounds from the same t
     assert.ok(!calls.some(call => call.startsWith('not there')));
     playback.stop(A);
     assert.equal(cursor.norm, 0.2, 'a stop goes back to where the person started the first one');
-    // Past its end: said, and from its first second, where a stop goes back to.
+    // Past its end: said, and from its first second; a stop still goes back to where the first one was started.
     playback.toggle(A);
     playback.playInstead(B, 1.2);
     assert.ok(calls.includes('not there 1'), rule);
     assert.equal(audios[1].currentTime, 0);
     playback.stop(B);
-    assert.equal(cursor.norm, 0);
+    assert.equal(cursor.norm, 0.2);
 
     const looped = setup({ loop: { start: 0.5, end: 0.8 } });
     looped.playback.toggle(A);
@@ -504,8 +504,17 @@ test('through a band the recording heard in place of another waits for its sound
     await settle();
     assert.deepEqual(asked, [[0, 0.2], [1, 0.4], [0, 0.4]]);
     assert.deepEqual([playback.playingTrackId(), audios[0].currentTime, audios[1].paused], [A, 0, true]);
-    playback.stop(A);
-    assert.equal(cursor.norm, 0.2, 'a stop goes back to where the person started the first one');
+    playback.playInstead(B, 0.4);
+    cursor.norm = 0.4;
+    playback.stop(B, { keepCursor: true });
+    assert.equal(cursor.norm, 0.4, 'Esc takes the press back where it is');
+    cursor.norm = 0.2;
+    playback.toggle(A);
+    await settle();
+    cursor.norm = 0.4;
+    playback.playInstead(B, 0.4);
+    playback.stop(B);
+    assert.deepEqual([cursor.norm, playback.waitingTrackId], [0.2, null], 'a stop goes back to where the person started the first one, also while the sound is made');
 });
 
 test('a click in the last 50 ms of a recording plays what is left from there, also through a band; ▶ there begins again from its start', async () => {
