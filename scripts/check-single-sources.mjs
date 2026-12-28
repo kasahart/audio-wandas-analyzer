@@ -87,7 +87,7 @@ const limitRows = {
         `| Per file | Up to ${mib(constants.MAX_INPUT_BYTES)} MiB; tried with mono and stereo files |`,
         `| Sample rate | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
         `| Comparison | Up to ${constants.MAX_SOURCES} tracks, ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB of input files and about ${stereoMinutes} minutes of 48 kHz stereo audio in total |`,
-        `| WAV export | Uncalibrated PCM16 audio; up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
+        `| WAV export | Uncalibrated audio, 16-bit PCM of a 16-bit file, else 32-bit float; up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
     ],
     'README.ja.md': [
         '| 制限 | ブラウザー版 |',
@@ -96,7 +96,7 @@ const limitRows = {
         `| 1 ファイル | ${mib(constants.MAX_INPUT_BYTES)} MiB まで（動作を確かめたのはモノラルとステレオ） |`,
         `| サンプリング周波数 | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
         `| 比較 | 最大 ${constants.MAX_SOURCES} トラック、入力ファイルの合計 ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB・48 kHz ステレオで合計約 ${stereoMinutes} 分まで |`,
-        `| WAV 出力 | 校正を適用しない PCM16 音声、合計 ${mib(constants.MAX_EXPORT_BYTES)} MiB まで |`,
+        `| WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）、合計 ${mib(constants.MAX_EXPORT_BYTES)} MiB まで |`,
     ],
 };
 // The browser page's About panel repeats the same limits in both languages.

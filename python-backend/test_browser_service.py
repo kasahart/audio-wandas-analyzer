@@ -267,7 +267,7 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
         "maxSampleRateHz": 96000,
         "maxSources": 8,
         "maxTotalInputBytes": 256 * 1024 * 1024,
-        "maxExportBytes": 32 * 1024 * 1024,
+        "maxExportBytes": 64 * 1024 * 1024,
     }
     with pytest.raises(ValueError, match="up to 80 MiB"):
         browser.create_service().engine.load("selected.wav", b"")

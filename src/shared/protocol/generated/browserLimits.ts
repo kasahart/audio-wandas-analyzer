@@ -10,5 +10,5 @@ export const BROWSER_LIMITS: BrowserLimits = {
     maxSampleRateHz: 96000,
     maxSources: 8,
     maxTotalInputBytes: 268435456,
-    maxExportBytes: 33554432,
+    maxExportBytes: 67108864,
 };

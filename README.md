@@ -104,7 +104,7 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 | Per file | Up to 80 MiB; tried with mono and stereo files |
 | Sample rate | 1–96 kHz |
 | Comparison | Up to 8 tracks, 256 MiB of input files and about 17 minutes of 48 kHz stereo audio in total |
-| WAV export | Uncalibrated PCM16 audio; up to 32 MiB in total |
+| WAV export | Uncalibrated audio, 16-bit PCM of a 16-bit file, else 32-bit float; up to 64 MiB in total |
 <!-- browser-limits:end -->
 
 Use a desktop browser for the full set of mouse controls. Exported notebooks refer to the audio by file name, so place copies of the audio beside the notebook.
