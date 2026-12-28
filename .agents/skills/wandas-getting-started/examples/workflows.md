@@ -55,8 +55,7 @@ print(f"SPL: {np.mean(spl.data):.1f} dB(A)")  # ~80 dB(A)
 | `ch_units` | 物理量 | 参照値 | 用途 |
 |-----------|--------|--------|------|
 | `"Pa"` | 音圧 | 2e-5 Pa | 騒音・音響 |
-| `"m/s²"` | 加速度 | 1e-6 m/s² | 振動計測 |
-| `"V"` | 電圧 | 1 V | 電気信号 |
+| `"m/s²"`, `"V"` など | 加速度、電圧など | 1 | 別の参照値は `.with_calibration([wd.ChannelCalibration(unit="m/s²", ref=1e-6)])` |
 
 ## Recipe 4: テスト信号を生成する
 

@@ -5,14 +5,13 @@
 ```python
 wd.read_wav(
     filename: str | Path,
-    labels: list[str] | None = None,
-    normalize: bool = False
+    labels: list[str] | None = None
 ) -> ChannelFrame
 ```
 
 - `filename`: WAV ファイルパス
 - `labels`: チャンネル名リスト（省略時は "ch0", "ch1", ...）
-- `normalize`: `True` で [-1, 1] に正規化。`False`（デフォルト）は生 PCM 値（16bit なら ±32768 スケール）
+- 値はフルスケールを 1 とした [-1, 1]（ピークが半分の 16bit WAV は 0.5）。32768 で割らない。`normalize` パラメータは存在しない
 
 ## wd.read_csv
 
@@ -75,9 +74,17 @@ wd.from_folder(
 | `ch_units` 値 | 物理量 | 自動設定される参照値 | dB 式 |
 |--------------|--------|-------------------|-------|
 | `"Pa"` | 音圧 | 2e-5 Pa (20 μPa) | 20·log₁₀(p/2e-5) = dB SPL |
-| `"m/s²"` | 加速度 | 1e-6 m/s² | 20·log₁₀(a/1e-6) = dB (振動) |
-| `"V"` | 電圧 | 1 V | 20·log₁₀(V/1) |
-| その他 / None | — | 1.0（デフォルト）| — |
+| その他（`"m/s²"`, `"V"` など）/ None | — | 1.0 | 20·log₁₀(x/1) |
+
+`Pa` 以外の参照値や、値から物理量への係数は `with_calibration` で指定する:
+
+```python
+import wandas as wd
+
+frame = wd.generate_sin(freqs=80, sampling_rate=8000)
+# 1 V = 10 m/s² の加速度計、dB の参照値は 1e-6 m/s²
+acceleration = frame.with_calibration([wd.ChannelCalibration(factor=10, unit="m/s²", ref=1e-6)])
+```
 
 ## フレーム型遷移図
 
@@ -91,7 +98,7 @@ ChannelFrame（時間域）
     │
     ├─ .stft(n_fft, hop_length) ─────────→ SpectrogramFrame（時間-周波数域）
     │                                            ├─ .istft() → ChannelFrame
-    │                                            └─ .get_frame_at(t) → SpectralFrame
+    │                                            └─ .get_frame_at(番号) → SpectralFrame
     │
     ├─ .noct_spectrum(fmin, fmax, n) ────→ NOctFrame（オクターブ帯域）
     │
@@ -112,16 +119,15 @@ ChannelFrame.from_file(
     start=None,
     end=None,
     ch_labels=None,
-    file_type=None,       # None で自動判定
-    normalize=False
+    file_type=None        # None で自動判定
 ) -> ChannelFrame
 
 # WAV として保存
 frame.to_wav(path, format=None)
 
-# HDF5 として保存
-frame.save(path, format="hdf5", compress="gzip", overwrite=False)
+# WDF（wandas の HDF5）として保存
+frame.save(path, compress="gzip", overwrite=False)
 
-# HDF5 から読み込み
-ChannelFrame.load(path, format="hdf5")
+# WDF から読み込み
+ChannelFrame.load(path)
 ```
