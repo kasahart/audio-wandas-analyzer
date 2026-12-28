@@ -295,6 +295,29 @@ def test_a_recording_whose_process_the_system_ends_does_not_stop_the_others(tmp_
     assert all((tmp_path / "out" / row["output"]).exists() for row in rows if row["status"] == "ok"), rule
 
 
+def test_a_recording_that_ran_beside_idle_processes_is_run_again_alone_before_it_is_lost(tmp_path: Path) -> None:
+    script = (REPO / "python-backend" / "batch" / "run_recipe.py").read_text(encoding="utf-8")
+    start = "    started = time.perf_counter()\n"
+    # Its process is ended the first time only: alone, it has the memory the idle ones held.
+    first = '    if not Path("ended").exists():\n        Path("ended").touch()\n        __import__("os")._exit(137)\n'
+    (tmp_path / "run_recipe.py").write_text(script.replace(start, start + first), encoding="utf-8")
+    shutil.copy(REPO / "python-backend" / "recipes" / "filter-welch.recipe.json", tmp_path / "r.recipe.json")
+    sf.write(tmp_path / "a.wav", 0.1 * np.sin(np.arange(48000) / 5), 48000)
+    (tmp_path / "targets.csv").write_text("path,channel,recipe\na.wav,,r.recipe.json\n", encoding="utf-8")
+    run = subprocess.run(
+        [sys.executable, "run_recipe.py", "--root", ".", "--out", "out", "--jobs", "3"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+    )
+    assert run.returncode == 0 and "1 ok, 0 failed" in run.stdout, (
+        "Rule: only a recording that ends its process in a pool of one is lost (#1279)."
+        f" Fix: run_all in python-backend/batch/run_recipe.py\n{run.stdout}{run.stderr}"
+    )
+
+
 def test_the_scripts_extras_cover_every_operation_that_needs_an_optional_package() -> None:
     module = _script()
     import wandas.processing.effects as effects

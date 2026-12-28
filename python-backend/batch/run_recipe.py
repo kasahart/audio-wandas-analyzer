@@ -200,7 +200,8 @@ def run_all(root: str, out: str, rows: list[dict[str, str]], jobs: int) -> list[
                         results[running[future]] = future.result()
                         del running[future]
             except BrokenProcessPool:
-                if len(running) == 1:
+                # (With other processes in the pool, idle ones too, the last recording running did not run alone.)
+                if width == 1 and running:
                     index = next(iter(running.values()))
                     results[index] = _lost(rows[index])
                 else:
