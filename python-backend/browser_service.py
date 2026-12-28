@@ -194,7 +194,7 @@ class BrowserEngine(AnalysisEngine):
         super().clear()
         self._passing.clear()
 
-    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int) -> bool:
+    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
         return self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) <= MAX_ESTIMATED_BYTES
 
     def discard_spectrograms(self, file_path: str | Path) -> None:
