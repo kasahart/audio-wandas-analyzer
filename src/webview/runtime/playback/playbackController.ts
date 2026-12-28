@@ -99,8 +99,8 @@ export class PlaybackController {
     private starts = 0;
     /** The track whose press waits for its band clip. */
     private waiting: TrackId | null = null;
-    /** Where the press that waits begins, and where a stop after it goes back to. */
-    private waitingFrom = { at: 0, backTo: 0 };
+    /** Where the press that waits begins, and where a stop after it goes back to (undefined: there too). */
+    private waitingFrom: { at: number; backTo?: number } = { at: 0 };
     /** What plays is fading out to go on at once as another sound of the same place (goOn): it still plays. */
     private swapping = false;
 
@@ -219,7 +219,7 @@ export class PlaybackController {
             // Through a band: the backend makes the stretch first; the element plays it once it is here.
             fader.prepare(audio);
             this.waiting = trackId;
-            this.waitingFrom = { at: startNorm, backTo: backTo ?? startNorm };
+            const asked = this.waitingFrom = { at: startNorm, backTo };
             deps.bandState?.('making', trackId);
             clip.then(made => {
                 if (pressed !== this.bandPresses) return;
@@ -232,7 +232,7 @@ export class PlaybackController {
                 // (Moved past the recording's end, there is nothing to play.)
                 if (loopKey(deps.loopRegion()) !== madeFor && deps.holdsLoop?.() !== true) {
                     const moved = deps.loopRegion();
-                    if (!moved || this.soundsFrom(trackId, moved.start)) this.toggle(trackId);
+                    if (!moved || this.soundsFrom(trackId, moved.start)) this.askAgain(trackId, asked);
                     return;
                 }
                 this.playClip(audio, made, madeFor, madeRegion);
@@ -261,7 +261,7 @@ export class PlaybackController {
         this.dropBandPress();
         if (trackId === null) {
             // A press still waiting for its sound asks for the one it is now.
-            if (waited !== null) this.toggle(waited);
+            if (waited !== null) this.askAgain(waited, this.waitingFrom);
             return;
         }
         const idx = deps.indexOf(trackId), audio = this.element;
@@ -303,6 +303,13 @@ export class PlaybackController {
             // Played on as it was, it would not be what the band's switch says.
             if (this.current === trackId) this.stop(trackId, { keepCursor: true });
         });
+    }
+
+    /** A press that waited asks for the sound it is now. One in place of another recording (playInstead) keeps its place, and where a stop goes back to. */
+    private askAgain(trackId: TrackId, { at, backTo }: { at: number; backTo?: number }): void {
+        if (backTo === undefined) { this.toggle(trackId); return; }
+        const loop = this.deps.loopRegion();
+        this.toggle(trackId, loop && !(at >= loop.start && at < loop.end) ? loop.start : at, true, backTo);
     }
 
     /** Where the element is, and where it goes on in the loop there is now (its start, from a place outside it). */
@@ -368,7 +375,7 @@ export class PlaybackController {
     playInstead(trackId: TrackId, at: number): void {
         const { deps } = this;
         const idx = deps.requireIndex(trackId), mapping = deps.timeMapping(idx);
-        const backTo = this.playingTrackId() !== null ? this.startNorm : this.waiting !== null ? this.waitingFrom.backTo : at;
+        const backTo = this.playingTrackId() !== null ? this.startNorm : this.waiting !== null ? this.waitingFrom.backTo ?? this.waitingFrom.at : at;
         this.dropBandPress();
         if (this.current !== null) this.stop(this.current, { keepCursor: true });
         if (deps.outsideRegion?.(idx)) { this.notify('playback'); return; }
@@ -527,7 +534,7 @@ export class PlaybackController {
     stop(trackId: TrackId | null, options: { keepCursor?: boolean } = {}): void {
         const { deps } = this;
         // A press still waiting for its sound, nothing playing: what it would have gone back to.
-        const waitedBack = trackId !== null && trackId === this.waiting && this.current === null ? this.waitingFrom.backTo : null;
+        const waitedBack = trackId !== null && trackId === this.waiting && this.current === null ? this.waitingFrom.backTo ?? this.waitingFrom.at : null;
         this.dropBandPress();
         this.swapping = false;
         const trackIndex = trackId ? deps.indexOf(trackId) : null;
