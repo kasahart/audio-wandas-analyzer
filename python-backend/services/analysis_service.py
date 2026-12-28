@@ -954,8 +954,13 @@ class AnalysisService:
                 image_keys, image_extent_keys = [], []
             except MemoryBudgetError as error:
                 # Said before computing: the samples are drawn, and the row names a setting that fits.
-                # With the automatic settings there is none to name: the row says there is not enough memory.
-                if normalize_stft_options(stft_options) is not None:
+                # Without an overlap that fits it is the automatic settings, where those do (many channels may have no
+                # memory for them either); without any the row says there is not enough memory.
+                automatic_fft, automatic_hop, _ = resolve_stft_params(count, None)
+                if normalize_stft_options(stft_options) is not None and (
+                    error.fitting_overlap is not None
+                    or self.engine.stft_fits(count, channel_count, automatic_fft, automatic_hop, small_too=True)
+                ):
                     no_levels, fitting_overlap = "no-memory", error.fitting_overlap
                 image_keys, image_extent_keys = [], []
 

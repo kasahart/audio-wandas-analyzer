@@ -18,7 +18,7 @@ def _linux(meminfo: str) -> int | None:
 
 
 def _left_of_group(group: Path) -> int | None:
-    """What the container this process runs in (a dev container, a systemd limit: its control group, version 2) may
+    """What the container this process runs in (a dev container: its control group, version 2) may
     still take, in bytes: its limit less what it takes. The file cache in it is given back when memory is short. None
     where there is no limit."""
     try:

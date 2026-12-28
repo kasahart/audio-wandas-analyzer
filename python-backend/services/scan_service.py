@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
@@ -192,6 +192,26 @@ def _room_for_steps(needed: int) -> Iterator[None]:
                 f" {free / 2**30:.1f} GiB is free"
             )
         yield
+
+
+def _whole_need(frame: wd.ChannelFrame, steps: Collection[str]) -> int:
+    """What ``steps`` take over the whole of ``frame``, in bytes."""
+    channels = 1 if CHANNEL_NODE in steps else int(frame.n_channels)
+    return int(frame.n_samples) * channels * STEP_BYTES_PER_SAMPLE
+
+
+def _region_need(frame: wd.ChannelFrame, upstream: Collection[str], region: Any) -> int:
+    """What the region of ``frame`` takes, in bytes: with steps before the slice, those over the whole recording."""
+    if all(step == CHANNEL_NODE for step in upstream):
+        return int(region.n_samples) * int(region.n_channels) * SLICE_BYTES_PER_SAMPLE
+    return _whole_need(frame, upstream)
+
+
+def _base_need(reference: tuple[CachedAnalysis, ScanReference]) -> int:
+    """What the base recording's steps before a pair over both whole files take, in bytes."""
+    cached, described = reference
+    nodes = RecipePlan.from_dict(dict(described["recipe"])).to_dict()["nodes"]
+    return _whole_need(cached.frame, [str(node["id"]) for node in nodes])
 
 
 def _unsettled() -> MisfitError:
@@ -696,37 +716,41 @@ def scan_cached(
     if paired_upstream and stage not in plans["upstream"]:
         raise InputError("A step paired with the base recording before the time slice gives no time signal to slice")
     # What the steps before the slice take: they run over the whole recording.
-    computed_channels = 1 if CHANNEL_NODE in plans["upstream"] else int(picked.n_channels)
-    steps_need = int(picked.n_samples) * computed_channels * STEP_BYTES_PER_SAMPLE
+    steps_need = _whole_need(picked, plans["upstream"])
     if stage in plans["upstream"]:
         # A step before the slice runs over the whole file; nothing after it is needed.
         paired_here = paired_upstream and reference is not None and _on_path(recipe, stage, reference[1]["step"])
         try:
-            alone = not (paired_here or after_events)
-            steps = _steps_until(recipe, stage, input_name) if offset is not None and alone else []
-            made = _column_spacings(steps, picked, stage)
-            cut, heard = cut_of(picked, 0.0 if alone else None), None
-            if made:
-                upstream, place = picked, Place(span_of(picked)[0], 0.0, sampling_rate)
-                for step, plan in steps:
-                    given = upstream
-                    if step in made:
-                        picked, cut = place.on_columns(upstream, made[step])
-                        given = picked
-                    upstream = plan.apply({input_name: given})
-                    heard = _heard_after(heard, given, upstream, cut.silence if cut and step in made else 0.0)
-                    place.after(given, upstream)
-            elif paired_here and reference is not None:
-                upstream = _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
-            else:
-                upstream = _upstream_step(recipe, stage, input_name, picked)
-                heard = _heard_until(recipe, stage, input_name, picked) if alone else None
-            if stage in settled:
-                _check_settled(upstream)
-            length = _length_s(picked)
-            # (A signal too large to be kept is not computed: it needs no room.)
-            with _room_for_steps(0 if _signal_too_large(upstream) else steps_need):
-                return _stage_result(described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard)
+            # Making a pair computes both recordings up to it.
+            base_need = _base_need(reference) if paired_here and reference is not None else 0
+            with _room_for_steps(steps_need + base_need if paired_here else 0):
+                alone = not (paired_here or after_events)
+                steps = _steps_until(recipe, stage, input_name) if offset is not None and alone else []
+                made = _column_spacings(steps, picked, stage)
+                cut, heard = cut_of(picked, 0.0 if alone else None), None
+                if made:
+                    upstream, place = picked, Place(span_of(picked)[0], 0.0, sampling_rate)
+                    for step, plan in steps:
+                        given = upstream
+                        if step in made:
+                            picked, cut = place.on_columns(upstream, made[step])
+                            given = picked
+                        upstream = plan.apply({input_name: given})
+                        heard = _heard_after(heard, given, upstream, cut.silence if cut and step in made else 0.0)
+                        place.after(given, upstream)
+                elif paired_here and reference is not None:
+                    upstream = _paired_upstream_step(recipe, stage, input_name, picked, reference, offset is not None)
+                else:
+                    upstream = _upstream_step(recipe, stage, input_name, picked)
+                    heard = _heard_until(recipe, stage, input_name, picked) if alone else None
+                if stage in settled:
+                    _check_settled(upstream)
+                length = _length_s(picked)
+                # (A signal too large to be kept is not computed: it needs no room. A pair has its room already.)
+                with _room_for_steps(0 if paired_here or _signal_too_large(upstream) else steps_need):
+                    return _stage_result(
+                        described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard
+                    )
         except MemoryBudgetError:
             raise
         except Exception as error:  # noqa: BLE001 - a step that fails on this file is named, whatever it raised.
@@ -743,9 +767,7 @@ def scan_cached(
         if stage == plans["region"].output and _signal_too_large(result):
             return _stage_result(described, result, None, data_key)
         # Computed once: every later step and branch reads it, and a lazy frame would rerun the steps before.
-        if all(node == CHANNEL_NODE for node in plans["upstream"]):
-            steps_need = int(result.n_samples) * int(result.n_channels) * SLICE_BYTES_PER_SAMPLE
-        with _room_for_steps(steps_need):
+        with _room_for_steps(_region_need(picked, plans["upstream"], result)):
             region_frame = computed_once(result)
     except (RecipeExecutionError, ValueError) as error:
         named = _named_node(error)
@@ -1066,8 +1088,9 @@ def _reference_region(
         )
     begins = _slice_begins(reference[1]["recipe"], calibrated, placed)
     plans = scan_plans(reference[1]["recipe"], start, end, sampling_rate, begins)
-    region = computed_once(plans["region"].apply({plans["region"].inputs[0].name: calibrated}))
-    return region, dict(plans["steps"])
+    region = plans["region"].apply({plans["region"].inputs[0].name: calibrated})
+    with _room_for_steps(_region_need(calibrated, plans["upstream"], region)):
+        return computed_once(region), dict(plans["steps"])
 
 
 def _reference_step(steps: Mapping[str, RecipePlan], step: str, frame: wd.ChannelFrame) -> wd.ChannelFrame:
