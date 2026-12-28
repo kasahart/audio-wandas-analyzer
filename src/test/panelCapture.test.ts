@@ -58,7 +58,7 @@ test('an open take reports what arrived until it is kept, and the saved file is 
 });
 
 test('a take whose status fails has ended: that is said once to the session, and with the saved file to the person (#1225)', async () => {
-    let cut: string | undefined;
+    let cut = '';
     const p = panel(message => (message.op === 'open' ? { type: 'recording-result', requestId: message.requestId, value: { rate: 48000, channels: 2, inputId: 'ALSA/Mic' } }
         : message.op === 'keep' ? { type: 'recording-result', requestId: message.requestId, value: { seconds: 2, path: '/data/rec.wav', ...(cut ? { cut } : {}) } }
             : { type: 'recording-result', requestId: message.requestId, error: 'PythonBackendServer exited unexpectedly' }));

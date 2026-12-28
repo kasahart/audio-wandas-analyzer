@@ -172,6 +172,11 @@ class _Note:
         file.close()
         return None
 
+    def leave(self) -> None:
+        """Lets go of the take without removing it, as when its process ends."""
+        self.file.close()
+        _OWN.discard(self.raw)
+
     def remove(self) -> None:
         try:
             self.file.close()
@@ -485,7 +490,7 @@ class Recorder:
                     else:  # another take began meanwhile: the next Record finds this one
                         live_answers.let_go(take.take_id)
                         take.raw.close()
-                        take.note.file.close()
+                        take.note.leave()
 
     @staticmethod
     def _save(take: _Take | _LeftTake, target: Path, frames: int, *, overwrite: bool) -> None:

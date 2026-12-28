@@ -594,3 +594,23 @@ def test_a_take_being_saved_is_not_one_that_was_left(
         " opened again, which would let go of its lock"
     )
     assert list(temporary.iterdir()) == []
+
+
+def test_a_take_that_could_not_be_written_while_another_began_is_found_by_the_next_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    first = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+
+    def begun_meanwhile(*_args: Any) -> None:
+        recorder.start(None)
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(recorder_module, "write_float_wav", begun_meanwhile)
+        assert "notWritten" in recorder.stop(first, str(tmp_path / "rec.wav"), 10**9)
+    assert [left["takeId"] for left in recorder.left()] == [first]
+    recorder.cancel()
+    assert recorder.stop(first, str(tmp_path / "rec.wav"), 10**9)["frames"] == RATE // 2
