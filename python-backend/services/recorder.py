@@ -180,6 +180,11 @@ def remove_stale_raw_files(folder: str | None = None, now: float | None = None) 
     return removed
 
 
+def _whole_frames(raw: Any, channels: int) -> int:
+    """The whole frames a raw file holds: its writing may have ended within one."""
+    return os.fstat(raw.fileno()).st_size // (4 * channels)
+
+
 class _Take:
     def __init__(self, stream: Any, rate: int, channels: int, input_id: str) -> None:
         # Every step after start names its take: a step meant for an earlier one never reaches this one.
@@ -201,7 +206,8 @@ class _Take:
         self.ended = False
         # The newest seconds, for the strip that shows the take while it is made (live_answers.py).
         self.window = live_answers.LiveWindow(rate, channels)
-        self.raw = tempfile.NamedTemporaryFile(prefix=_RAW_PREFIX, suffix=".f32", delete=False)  # noqa: SIM115
+        # Unbuffered: what a full disk refused is not kept back and tried again, so the file still reads and closes.
+        self.raw = tempfile.NamedTemporaryFile(buffering=0, prefix=_RAW_PREFIX, suffix=".f32", delete=False)  # noqa: SIM115
         try:
             self.note = _Note.write(Path(self.raw.name), self.take_id, rate, channels)
         except OSError:
@@ -216,7 +222,9 @@ class _Take:
             if self.failure is not None:
                 continue
             try:
-                self.raw.write(np.ascontiguousarray(block, dtype="<f4").tobytes())
+                left = memoryview(np.ascontiguousarray(block, dtype="<f4").tobytes())
+                while left:
+                    left = left[self.raw.write(left) :]  # a disk about to be full takes a part
             except OSError as error:
                 with self.lock:
                     self.failure = str(error) or type(error).__name__
@@ -241,12 +249,15 @@ class _Take:
             return
         self.ended = True
         try:
-            self.stream.stop()
+            try:
+                self.stream.stop()
+            finally:
+                self.stream.close()
         finally:
-            self.stream.close()
             self.blocks.put(None)
             self.writer.join()
-            self.raw.flush()
+            if self.failure is not None:
+                self.frames = _whole_frames(self.raw, self.channels)
 
     def discard_raw(self) -> None:
         live_answers.let_go(self.take_id)
@@ -265,8 +276,7 @@ class _LeftTake:
         self.take_id, self.rate, self.channels = note.take_id, note.rate, note.channels
         self.raw = open(note.raw, "rb")  # noqa: SIM115
         self.lock = threading.Lock()
-        # Whole frames: the process may have ended within one.
-        self.frames = os.fstat(self.raw.fileno()).st_size // (4 * self.channels)
+        self.frames = _whole_frames(self.raw, self.channels)
         self.overflows = 0
         self.failure: str | None = None
         self.ended = True
@@ -423,48 +433,64 @@ class Recorder:
         take is then written beside it first and moved over it, so the old file stays whole until the new one is. A
         file this call created and could not finish (a full disk) is removed: no cut-short take under its name.
 
-        A take whose process ended while it was made is saved the same way, as far as it reached the disk.
+        A ``path`` that cannot be written is told in ``notWritten`` (why), and the take waits on for another one: the
+        only copy of what was recorded is never dropped for that (issue #1228).
+
+        A take cut short, because its temporary file could not be written any more, is saved as far as it was, and
+        ``cut`` says why. One whose process ended while it was made is saved the same way.
         """
         with self._lock:
             take = self._current_or_left(take_id)
             if path is not None:
                 self._take = None
-        waiting = False
+        saved = False
         try:
-            take.close()
+            try:
+                take.close()
+            except Exception as error:  # an input that is gone cannot be stopped; what it sent is in the raw file
+                print(f"[recorder] the input did not stop: {error}", file=sys.stderr)
             with take.lock:
                 frames, overflows, failure = min(take.frames, max_frames), take.overflows, take.failure
+            answer: dict[str, object] = {"frames": frames, "overflows": overflows}
             if failure is not None:
-                raise InputError(f"the recording could not be written to a temporary file: {failure}")
-            if path is None:
-                waiting = True  # nothing written yet: the take is kept for the second stop
-                return {"frames": frames, "overflows": overflows}
-            if frames == 0:
-                return {"frames": 0, "overflows": 0}
-            target = Path(path)
-            written = target.with_name(f".{target.name}.recording") if overwrite else target
-            created = False
-            try:
-                # Read through the take's own handle, not by name: a frozen take left waiting long in a save dialog
-                # looks stale to another window's cleanup (remove_stale_raw_files), and on Linux and macOS the open
-                # handle still reads a file unlinked by name (Windows refuses to remove an open file).
-                take.raw.seek(0)
-                with written.open("wb" if overwrite else "xb") as out:
-                    created = True
-                    write_float_wav(out, take.raw, frames, take.channels, take.rate)
-                if overwrite:
-                    os.replace(written, target)
-            except BaseException:
-                if created:
-                    written.unlink(missing_ok=True)
-                raise
-            return {"frames": frames, "overflows": overflows}
+                answer["cut"] = failure
+            if path is not None and frames:
+                try:
+                    self._save(take, Path(path), frames, overwrite=overwrite)
+                except OSError as error:
+                    return {**answer, "notWritten": error.strerror or str(error) or type(error).__name__}
+            saved = path is not None
+            return answer
         finally:
-            if not waiting:
-                with self._lock:
-                    if self._take is take:
-                        self._take = None
+            if saved:
                 take.discard_raw()
+            elif path is not None:
+                with self._lock:
+                    if self._take is None:
+                        self._take = take
+                    else:  # another take began meanwhile: the next Record finds this one
+                        live_answers.let_go(take.take_id)
+                        take.raw.close()
+                        take.note.file.close()
+
+    @staticmethod
+    def _save(take: _Take | _LeftTake, target: Path, frames: int, *, overwrite: bool) -> None:
+        written = target.with_name(f".{target.name}.recording") if overwrite else target
+        created = False
+        try:
+            # Read through the take's own handle, not by name: a frozen take left waiting long in a save dialog
+            # looks stale to another window's cleanup (remove_stale_raw_files), and on Linux and macOS the open
+            # handle still reads a file unlinked by name (Windows refuses to remove an open file).
+            take.raw.seek(0)
+            with written.open("wb" if overwrite else "xb") as out:
+                created = True
+                write_float_wav(out, take.raw, frames, take.channels, take.rate)
+            if overwrite:
+                os.replace(written, target)
+        except BaseException:
+            if created:
+                written.unlink(missing_ok=True)
+            raise
 
     def cancel(self, take_id: str | None = None) -> dict[str, object]:
         """Drops the take named ``take_id`` (any take when None, as on reset); another take is left running."""

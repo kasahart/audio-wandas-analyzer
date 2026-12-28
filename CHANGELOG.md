@@ -7,6 +7,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - VS Code: a recording is no longer lost when Python stops while it is made (out of memory on another recording, or restarted because it did not answer). The recording ends there, and what had been recorded is saved and added as on Stop, with a word that it was cut off. If VS Code itself was gone too, the next Record saves it first (#1225).
+- VS Code: a recording that could not be saved (a write-protected card, a full disk, a drive that was pulled) is no longer deleted. The panel says why and asks for another place, and closing the save dialog asks before the recording is dropped. When the disk of its temporary file fills while recording, what had been written is saved (#1228).
 
 ## 0.4.0
 

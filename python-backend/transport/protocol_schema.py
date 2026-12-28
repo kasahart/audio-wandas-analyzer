@@ -1920,10 +1920,17 @@ DEFINITIONS: dict[str, Schema] = {
         },
     },
     # ``overflows``: blocks the input dropped because they were not taken in time, gaps the person is told about.
+    # ``cut``: why the take ends early (its temporary file could not be written any more). ``notWritten``: why ``path``
+    # could not be written; the take waits on for a stop with another one.
     "RecordStopResult": {
         "type": "object",
         "required": ["frames", "overflows"],
-        "properties": {"frames": {"type": "integer", "minimum": 0}, "overflows": {"type": "integer", "minimum": 0}},
+        "properties": {
+            "frames": {"type": "integer", "minimum": 0},
+            "overflows": {"type": "integer", "minimum": 0},
+            "cut": {"type": "string"},
+            "notWritten": {"type": "string"},
+        },
     },
     "RecordCancelPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
     "RecordCancelResult": {

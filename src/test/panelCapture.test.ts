@@ -58,8 +58,9 @@ test('an open take reports what arrived until it is kept, and the saved file is 
 });
 
 test('a take whose status fails has ended: that is said once to the session, and with the saved file to the person (#1225)', async () => {
+    let cut: string | undefined;
     const p = panel(message => (message.op === 'open' ? { type: 'recording-result', requestId: message.requestId, value: { rate: 48000, channels: 2, inputId: 'ALSA/Mic' } }
-        : message.op === 'keep' ? { type: 'recording-result', requestId: message.requestId, value: { seconds: 2, path: '/data/rec.wav' } }
+        : message.op === 'keep' ? { type: 'recording-result', requestId: message.requestId, value: { seconds: 2, path: '/data/rec.wav', ...(cut ? { cut } : {}) } }
             : { type: 'recording-result', requestId: message.requestId, error: 'PythonBackendServer exited unexpectedly' }));
     let ended = 0;
     const capture = await p.port.open('ALSA/Mic', () => undefined, () => { ended++; });
@@ -68,4 +69,7 @@ test('a take whose status fails has ended: that is said once to the session, and
     assert.equal(ended, 1, 'Fix: panelCapture.ts poll tells the session when the status fails');
     await capture.keep({ maxFrames: 100, name: 'rec.wav', limitReached: false });
     assert.deepEqual(p.said, [`${strings.recordingInterrupted}Recorded rec.wav (0:02) and saved it as /data/rec.wav.`]);
+    cut = 'No space left on device';
+    await capture.keep({ maxFrames: 100, name: 'rec.wav', limitReached: false });
+    assert.ok(p.said[1].startsWith(strings.recordingCut.replace('{reason}', cut)), `Fix: panelCapture.ts keep names the full disk, not Python (#1228): ${p.said[1]}`);
 });

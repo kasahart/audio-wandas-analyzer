@@ -36,6 +36,8 @@ export interface RecordingHostDeps {
     folder(): string | undefined;
     /** Asks where to save `name` when no folder is open; undefined if the person cancelled. */
     saveAs(name: string): Promise<string | undefined>;
+    /** Asks whether to drop a take of this length that is not saved: true to drop it, false to choose a place again. */
+    dropUnsaved(time: string): Promise<boolean>;
     exists(filePath: string): Promise<boolean>;
     /** Says something to the person when the panel cannot (it is hidden). */
     notify(message: string): void;
@@ -61,7 +63,8 @@ export class RecordingClaim {
 
 /** Where a kept take went, and its gaps. */
 function savedText(text: UiStrings, name: string, kept: RecordingValues['keep']): string {
-    return fillTemplate(text.recordingSaved, { name, time: clockText(kept.seconds), path: kept.path ?? name })
+    return (kept.cut ? fillTemplate(text.recordingCut, { reason: kept.cut }) : '')
+        + fillTemplate(text.recordingSaved, { name, time: clockText(kept.seconds), path: kept.path ?? name })
         + (kept.gaps ? fillTemplate(text.recordingGaps, { count: kept.gaps }) : '');
 }
 
@@ -201,39 +204,56 @@ export class RecordingHost {
         }
     }
 
-    /** Python saves the take, also one its own process left when it ended (services/recorder.py stop). */
+    /**
+     * Python saves the take, also one its own process left when it ended (services/recorder.py stop). It is the only
+     * copy: a place that cannot be written is told and another one asked for, until it is saved or the person drops it.
+     */
     private async save(take: { id: string; rate: number }, name: string, maxFrames: number): Promise<RecordingValues['keep']> {
         const { backend } = this.deps;
         // The input stops at Stop: a save dialog may wait minutes, and nothing heard then belongs to the take.
-        await backend.record('record-stop', { takeId: take.id, maxFrames });
-        const target = await this.target(name);
-        if (!target) {
+        const stopped = await backend.record('record-stop', { takeId: take.id, maxFrames });
+        if (!stopped.frames) {
             await backend.record('record-cancel', { takeId: take.id });
-            throw new Error(this.deps.strings().recordingNotSaved);
+            return { seconds: 0 };
         }
-        // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
-        const { frames, overflows } = await backend.record('record-stop', {
-            takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
-        });
-        if (!frames) return { seconds: 0 };
-        await this.deps.addFile(target.path);
-        return { seconds: frames / take.rate, path: target.path, ...(overflows ? { gaps: overflows } : {}) };
+        let target = await this.freeName(name);
+        for (;;) {
+            const chosen = target === undefined;
+            target ??= await this.chosenPlace(name, stopped.frames / take.rate);
+            if (target === undefined) {
+                await backend.record('record-cancel', { takeId: take.id });
+                throw new Error(this.deps.strings().recordingNotSaved);
+            }
+            // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
+            const { frames, overflows, cut, notWritten } = await backend.record('record-stop', {
+                takeId: take.id, path: target, maxFrames, ...(chosen ? { overwrite: true } : {}),
+            });
+            if (notWritten === undefined) {
+                await this.deps.addFile(target);
+                return { seconds: frames / take.rate, path: target, ...(overflows ? { gaps: overflows } : {}), ...(cut ? { cut } : {}) };
+            }
+            this.deps.showWarning(fillTemplate(this.deps.strings().recordingNotWritten, { path: target, reason: notWritten }));
+            target = undefined;
+        }
     }
 
-    /**
-     * Where the take goes: the opened folder, under a name no file there has yet; else where the person says
-     * (`chosen`: the save dialog has already asked them about replacing a file there).
-     */
-    private async target(name: string): Promise<{ path: string; chosen: boolean } | undefined> {
+    /** A path in the opened folder under a name no file there has yet; undefined with no folder open. */
+    private async freeName(name: string): Promise<string | undefined> {
         const folder = this.deps.folder();
-        if (folder) {
-            const stem = name.replace(/\.wav$/u, '');
-            for (let n = 1; n < 100; n++) {
-                const candidate = path.join(folder, n === 1 ? name : `${stem}-${n}.wav`);
-                if (!await this.deps.exists(candidate)) return { path: candidate, chosen: false };
-            }
+        if (!folder) return undefined;
+        const stem = name.replace(/\.wav$/u, '');
+        for (let n = 1; n < 100; n++) {
+            const candidate = path.join(folder, n === 1 ? name : `${stem}-${n}.wav`);
+            if (!await this.deps.exists(candidate)) return candidate;
         }
-        const chosen = await this.deps.saveAs(name);
-        return chosen ? { path: chosen, chosen: true } : undefined;
+        return undefined;
+    }
+
+    /** Where the person says in the save dialog; undefined once they agreed to drop the take instead. */
+    private async chosenPlace(name: string, seconds: number): Promise<string | undefined> {
+        for (;;) {
+            const chosen = await this.deps.saveAs(name);
+            if (chosen || await this.deps.dropUnsaved(clockText(seconds))) return chosen;
+        }
     }
 }

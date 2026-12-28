@@ -11,7 +11,7 @@ const strings = getStrings('en');
 const FIX = 'Fix: src/extension/recordingHost.ts';
 
 /** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
-function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number; left?: RecordInputsResult['left']; dialog?: Promise<void> } = {}) {
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number; left?: RecordInputsResult['left']; dialog?: Promise<void>; unwritable?: string[]; cut?: string; drop?: boolean[] } = {}) {
     const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
     const added: string[] = [];
     const offered: string[] = [];
@@ -25,7 +25,10 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
                     case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }], ...(options.left ? { left: options.left } : {}) };
                     case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
                     case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6, channelPeaksDbfs: [-6, -12] };
-                    case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
+                    case 'record-stop': return {
+                        frames: options.frames ?? 96000, overflows: options.overflows ?? 0, ...(options.cut ? { cut: options.cut } : {}),
+                        ...(options.unwritable?.includes(String(payload['path'])) ? { notWritten: 'Permission denied' } : {}),
+                    };
                     case 'record-cancel': return { cancelled: true };
                     case 'record-live': return { fromSeconds: 0, toSeconds: 0.1, windowSeconds: 10, channels: [{ signal: 'k' }] };
                 }
@@ -38,6 +41,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
         showWarning: message => { warned.push(message); },
         folder: () => options.folder,
         saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); await options.dialog; return options.saveAs; },
+        dropUnsaved: async time => { asked.push({ command: 'drop?' as RecordCommand, payload: { time } }); return options.drop?.shift() ?? true; },
         exists: async filePath => (options.taken ?? []).includes(filePath),
         notify: message => { notified.push(message); },
         addFile: async filePath => { added.push(filePath); },
@@ -82,11 +86,13 @@ test('a kept take is saved into the opened folder under a name not taken yet, th
     assert.deepEqual(h.added, [target], `${FIX}: the take joins the panel's added files`);
 });
 
-test('with no folder open the person is asked where; cancelling that drops the take and says so', async () => {
-    const h = host();
+test('with no folder open the person is asked where; cancelling that drops the take only once they agree (#1228)', async () => {
+    const h = host({ drop: [false, true] });
     await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
     await assert.rejects(h.recording.handle(keep), new RegExp(strings.recordingNotSaved.replace(/[.]/g, '\\.')));
-    assert.equal(h.asked.at(-1)?.command, 'record-cancel', `${FIX}: the input is released`);
+    assert.deepEqual(h.asked.slice(1).map(item => item.command), ['record-stop', 'save-dialog', 'drop?', 'save-dialog', 'drop?', 'record-cancel'],
+        `${FIX}: chosenPlace asks before the only copy is dropped, and asks for a place again when it is not to be`);
+    assert.equal(h.asked[3].payload['time'], '0:02');
     assert.deepEqual(h.added, []);
     const chosen = host({ saveAs: '/tmp/mine.wav' });
     await chosen.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
@@ -94,6 +100,18 @@ test('with no folder open the person is asked where; cancelling that drops the t
     // The save dialog has asked the person about replacing a file there: Python may replace it (#873 review).
     assert.deepEqual(chosen.asked.at(-1), { command: 'record-stop', payload: { takeId: 't1', path: '/tmp/mine.wav', maxFrames: 1000000, overwrite: true } },
         `${FIX}: a file chosen in the save dialog is written with overwrite`);
+});
+
+test('a take the opened folder cannot hold is kept, told of and saved where the person says (#1228)', async () => {
+    const inFolder = path.join('/card', keep.name);
+    const h = host({ folder: '/card', unwritable: [inFolder], saveAs: '/tmp/mine.wav', cut: 'No space left on device' });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    assert.deepEqual(await h.recording.handle(keep), { seconds: 2, path: '/tmp/mine.wav', cut: 'No space left on device' });
+    assert.deepEqual(h.asked.slice(1).map(item => [item.command, item.payload['path'], item.payload['overwrite']]),
+        [['record-stop', undefined, undefined], ['record-stop', inFolder, undefined], ['save-dialog', undefined, undefined], ['record-stop', '/tmp/mine.wav', true]],
+        `${FIX}: save asks for another place when Python says notWritten`);
+    assert.ok(h.warned[0].includes(inFolder) && h.warned[0].includes('Permission denied'), h.warned[0]);
+    assert.deepEqual(h.added, ['/tmp/mine.wav']);
 });
 
 test('the input stops at Stop, before the save dialog waits for the person: nothing heard then joins the take', async () => {
