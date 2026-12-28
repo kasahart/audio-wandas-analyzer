@@ -494,10 +494,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
             hint: where => { if (where) hintFooter.show(where === 'plot' ? hints.plot : hints.axis); else hintFooter.clear(); },
         });
-    /**
-     * The rows: each channel's waveform and spectrogram are one Figure
-     * (screens/trackRows.ts), joined to this screen's state by screens/trackRowsScreen.ts.
-     */
     /** The room between a row's two lanes: the split's height (comparisonDocument.ts `.track-split`). */
     const ROW_SPLIT_PX = 5;
     function screenRows(): ScreenRow[] {
