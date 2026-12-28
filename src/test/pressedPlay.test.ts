@@ -10,7 +10,7 @@ function mount(withTiles = true) {
     const page = { sounds: null as string | null, heard: null as Heard | null, band: null as { low: number; high: number } | null, tableOpen: false, tiles: false, tile: null as string | null, hidden: false };
     const say = (what: string) => (id: unknown) => { calls.push(`${what} ${String(id)}`); };
     const play = createPressedPlay({
-        sounds: { player: { waitingTrackId: null, playingTrackId: () => (page.sounds ? 'one' : null), toggle: say('toggle'), toggleFromStart: say('start'), listenFromStart: say('listen'), stop: say('stop') }, playingFile: () => page.sounds, globalNorm: (_index: number, seconds: number) => seconds / 10 },
+        sounds: { player: { waitingTrackId: null, playingTrackId: () => (page.sounds ? 'one' : null), toggle: say('toggle'), toggleFromStart: say('start'), listenFromStart: say('listen'), stop: say('stop') }, playingFile: () => page.sounds, globalNorm: (_index: number, seconds: number) => seconds / 10, playInstead: (id: string, at: number) => { calls.push(`instead ${id} ${at}`); } },
         tracks: { ofFile: (path: string) => (path === '/a.wav' ? { id: 'one', runtime: { hidden: page.hidden } } : undefined), indexOf: () => 0, offsets: () => new Map([['/a.wav', 2]]) },
         region: { event: () => page.heard, show: () => { calls.push('region'); }, hear: (event: Heard, at: { start: number; end: number }) => { calls.push(`hear ${at.start}-${at.end}`); } },
         band: { heard: () => page.band, set: (band: { low: number }) => { calls.push(`band ${band.low}`); } },
@@ -36,6 +36,17 @@ test('a line plays its file; an event of it is heard over its own stretch, on th
     play.line('/a.wav', null);
     play.line('/b.wav', null);
     assert.deepEqual(calls, []);
+});
+
+test('a line heard in place of another goes on from its time, out of an event of the other; the one that sounds stops', () => {
+    const { play, page, calls } = mount();
+    page.sounds = '/b.wav';
+    page.heard = { path: '/b.wav', start: 5, end: 6 };
+    play.line('/a.wav', null, false, 4);
+    assert.deepEqual(calls.splice(0), ['region', 'instead one 4']);
+    page.sounds = '/a.wav';
+    play.line('/a.wav', null, false, 4);
+    assert.deepEqual(calls, ['toggle one']);
 });
 
 test('a line through a band sets it, unless it plays through that band already', () => {

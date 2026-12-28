@@ -273,7 +273,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         holdsLoop: () => listenedFrame.moving(),
         band: () => listenBand,
         region: () => regionInView.heard(),
-        tile: () => tilePanel,
+        tile: () => tilePanel, offsetOf: filePath => tracks.offsetOf(filePath),
         say: text => sayHere(text),
         failed(text) { announce(text); messaging.post({ type: 'show-info', message: text }); },
         syncBar: () => bottom.controls?.sync(),
@@ -789,7 +789,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
         document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
-        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, eventHeard: regionInView.event,
+        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, sharedTime: sounds.sharedTime, playInstead: sounds.playInstead, eventHeard: regionInView.event,
         chosen: chosenRecording.file,
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
         showTrack: filePath => trackActions.setShown([filePath], true),

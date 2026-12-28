@@ -45,7 +45,7 @@ function fakeFader(): AudioFader & { fades: Array<[number, number]> } {
 const A = 'track-a' as TrackId;
 const B = 'track-b' as TrackId;
 
-function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds?: () => boolean; loopPlace?: () => number | null } = {}) {
+function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?: () => boolean; offsetSeconds?: number; band?: (idx: number, startNorm: number, endNorm: number) => Promise<PlaybackClip>; holds?: () => boolean; outside?: () => boolean; loopPlace?: () => number | null } = {}) {
     const audios = [new FakeAudio(), new FakeAudio()];
     const frames = new Map<number, () => void>();
     let frameId = 0;
@@ -77,6 +77,8 @@ function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?
         requestAnimationFrame: callback => { frames.set(++frameId, callback); return frameId; },
         cancelAnimationFrame: id => { frames.delete(id); },
         holdsLoop: () => options.holds?.() === true,
+        outsideRegion: () => options.outside?.() === true,
+        notThere: idx => { calls.push(`not there ${idx}`); },
         ...(options.band ? {
             bandClip: (idx: number, startNorm: number, endNorm: number) => options.band?.(idx, startNorm, endNorm) ?? null,
             bandState: (state: 'making' | 'failed' | null, trackId: TrackId, why?: string) => { calls.push(`band ${state ?? 'none'} ${trackId}${why ? ' ' + why : ''}`); },
@@ -447,6 +449,63 @@ test('a press on a recording\'s picture plays it from the cursor whatever plays:
     playback.playFrom(A);
     assert.equal(audios[0].currentTime, 1);
     assert.equal(playback.playingTrackId(), A);
+});
+
+test('another recording is heard in place of the one that sounds from the same time, in a loop too, and a stop goes back to where the first was started; with no sound there it plays from the start and says so (playInstead)', () => {
+    const rule = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: src/webview/runtime/playback/playbackController.ts playInstead';
+    const { playback, audios, calls, cursor } = setup();
+    assert.equal(playback.soundingAt(), null);
+    playback.toggle(A);
+    audios[0].currentTime = 4;
+    assert.equal(playback.soundingAt(), 0.4);
+    playback.playInstead(B, 0.4);
+    assert.deepEqual([audios[0].paused, audios[1].paused, audios[1].currentTime, playback.playingTrackId()], [true, false, 4, B], rule);
+    audios[1].currentTime = 6;
+    playback.playInstead(A, 0.6);
+    assert.equal(audios[0].currentTime, 6, rule);
+    assert.ok(!calls.some(call => call.startsWith('not there')));
+    playback.stop(A);
+    assert.equal(cursor.norm, 0.2, 'a stop goes back to where the person started the first one');
+    // Past its end: said, and from its first second, where a stop goes back to.
+    playback.toggle(A);
+    playback.playInstead(B, 1.2);
+    assert.ok(calls.includes('not there 1'), rule);
+    assert.equal(audios[1].currentTime, 0);
+    playback.stop(B);
+    assert.equal(cursor.norm, 0);
+
+    const looped = setup({ loop: { start: 0.5, end: 0.8 } });
+    looped.playback.toggle(A);
+    looped.audios[0].currentTime = 7;
+    looped.playback.playInstead(B, 0.7);
+    assert.equal(looped.audios[1].currentTime, 7, rule);
+    looped.audios[1].currentTime = 8.01;
+    looped.runFrame();
+    assert.equal(looped.audios[1].currentTime, 5, 'the loop is gone round');
+
+    const refused = { now: false };
+    const none = setup({ loop: { start: 0.5, end: 0.8 }, outside: () => refused.now });
+    none.playback.toggle(A);
+    refused.now = true;
+    none.playback.playInstead(B, 0.7);
+    assert.deepEqual([none.playback.playingTrackId(), none.audios[1].paused, none.calls.some(call => call.startsWith('not there'))], [null, true, false], 'none of it in the region: nothing plays, and the region\'s own words are said');
+});
+
+test('through a band the recording heard in place of another waits for its sound, and a third pressed meanwhile goes on from the same time', async () => {
+    const asked: Array<[number, number]> = [];
+    const { playback, audios, cursor } = setup({ band: (idx, start) => { asked.push([idx, start]); return Promise.resolve({ url: `blob:${idx}-${start}`, startSeconds: start * 10, durationSeconds: 5 }); } });
+    playback.toggle(A);
+    await settle();
+    audios[0].currentTime = 2;
+    assert.equal(playback.soundingAt(), 0.4, 'the clip begins at 2 s');
+    playback.playInstead(B, 0.4);
+    assert.deepEqual([audios[0].paused, playback.waitingTrackId, playback.soundingAt()], [true, B, 0.4]);
+    playback.playInstead(A, 0.4);
+    await settle();
+    assert.deepEqual(asked, [[0, 0.2], [1, 0.4], [0, 0.4]]);
+    assert.deepEqual([playback.playingTrackId(), audios[0].currentTime, audios[1].paused], [A, 0, true]);
+    playback.stop(A);
+    assert.equal(cursor.norm, 0.2, 'a stop goes back to where the person started the first one');
 });
 
 test('a click in the last 50 ms of a recording plays what is left from there, also through a band; ▶ there begins again from its start', async () => {

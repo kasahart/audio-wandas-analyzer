@@ -36,11 +36,14 @@ export interface BottomBarDeps {
         pickedLine(): string | null; pickHidden(): boolean; setTrackRole(filePath: string, slot: number): void;
     };
     /** The comparison, once it is made; the tiles, where the page has them. */
-    compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string): boolean } | null;
-    tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number): void; heardChanged(): void } | undefined;
+    compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string, at?: number | null): boolean } | null;
+    tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number, at: number | null): void; heardChanged(): void } | undefined;
     /** The recording that sounds as a track, the track that does or waits to, and the event heard alone. */
     playingPath(): string | null;
     sounding(): TrackId | null;
+    /** Where what sounds is on the time all tracks share (s; null: nothing sounds), and a track heard in its place from there. */
+    sharedTime(): number | null;
+    playInstead(trackId: TrackId, at: number): void;
     eventHeard(): { path: string; start: number; end: number } | null;
     /** The recording chosen, on every screen; another is. */
     chosen(): string | null;
@@ -167,8 +170,9 @@ export function createBottomBar(deps: BottomBarDeps) {
     }
     /**
      * A role's chip. A filled one goes to its recording, and where a press on a recording plays ("touch plays" on) it
-     * plays it: in Tracks and Compare after going to it, among the tiles in place of going. An empty one gives the role
-     * to the recording chosen.
+     * plays it: in Tracks and Compare after going to it, among the tiles in place of going. While another recording
+     * sounds, it goes on in its place from the same time, for one moment of both to be compared by ear; the one that
+     * sounds stops. An empty one gives the role to the recording chosen.
      */
     function roleAtHand(slot: number) {
         const line = comparison.slots()[slot];
@@ -184,14 +188,18 @@ export function createBottomBar(deps: BottomBarDeps) {
         }
         const filePath = fileOfKey(line);
         const stop = deps.arrangement();
+        const at = deps.sharedTime(), sounds = (tiles?.playing() ?? deps.playingPath()) === filePath;
         // Among the tiles a role is listened to where the person is: the picked tile and the scroll stay.
-        if (stop === 'tiles' && layout.touchPlays) { tiles?.playSlot(slot); return; }
+        if (stop === 'tiles' && layout.touchPlays) { if (!sounds || !stopWhatSounds()) tiles?.playSlot(slot, at); return; }
         deps.choose(filePath, line);
         const record = deps.recordOf(filePath);
         if (stop === 'tracks' && record) deps.document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' });
-        if (!layout.touchPlays) return;
-        if (stop === 'compare') deps.compare()?.play(line);
-        else if (stop === 'tracks' && record && !record.runtime.hidden) playback.toggle(record.id);
+        if (!layout.touchPlays || (stop !== 'compare' && stop !== 'tracks')) return;
+        if (sounds && stopWhatSounds()) return;
+        if (stop === 'compare') deps.compare()?.play(line, at);
+        else if (record && !record.runtime.hidden) {
+            if (at === null || playback.waitingTrackId === record.id) playback.toggle(record.id); else deps.playInstead(record.id, at);
+        }
     }
 
     return { state, act, trackAtHand, stopWhatSounds };
