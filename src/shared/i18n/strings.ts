@@ -1302,6 +1302,7 @@ export interface UiStrings {
     pairPhaseLabel: string;
     pairCoherenceLabel: string;
     pairSectionTitle: string;
+    pairFigureName: string;
     pairWaiting: string;
     pairNoResponses: string;
     pairFailed: string;
@@ -2547,6 +2548,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairPhaseLabel: 'Phase [°]',
         pairCoherenceLabel: 'Coherence γ² [–]',
         pairSectionTitle: 'Transfer function and coherence against the reference',
+        pairFigureName: 'Transfer function and coherence',
         pairWaiting: 'Computing…',
         pairNoResponses: 'Show another channel to compare with the reference',
         pairFailed: 'Pair spectrum failed: {error}',
@@ -3784,6 +3786,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairPhaseLabel: '位相 [°]',
         pairCoherenceLabel: 'コヒーレンス γ² [–]',
         pairSectionTitle: '参照に対する伝達関数とコヒーレンス',
+        pairFigureName: '伝達関数とコヒーレンス',
         pairWaiting: '計算中…',
         pairNoResponses: '参照と比べる別のチャンネルを表示してください',
         pairFailed: 'ペアスペクトルの計算に失敗しました: {error}',
