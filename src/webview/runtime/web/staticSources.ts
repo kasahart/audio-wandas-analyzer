@@ -136,7 +136,8 @@ export class LoadFailures {
 /**
  * A picked folder is known by its name only (/sources/<name>), so its stored session and CSV are found by its files: of
  * the folders of that name stored before, the one most of whose files are here. A folder with some recordings added,
- * rewritten or taken away finds its own again; another folder of the same name has its own.
+ * rewritten or taken away finds its own again; another folder of the same name has its own. One of which as many files
+ * are rewritten as are the same is taken for another: a memo may be out of sight, but is never on another recording.
  */
 export interface FolderKeys {
     /** Keys that belong to one folder's session or CSV (kept in IndexedDB, as they outgrow localStorage). */
@@ -153,7 +154,7 @@ export interface FolderKeys {
 const FOLDER_KEY = /^awa\.(session|sessionCsv)\./;
 const FOLDERS_KEY = 'awa.folders.v1:';
 
-/** A folder stored before: the tag its keys end with, and every file it was seen with (one missing for a visit is still its own). */
+/** A folder stored before: the tag its keys end with, and every file (`path.identity`, hashed) it was seen with (one missing for a visit is still its own). */
 interface KnownFolder { tag: string; files: string[] }
 
 /** FNV-1a, 32 bits, as hex: a short tag, not a security hash. */
@@ -168,13 +169,15 @@ const isKnownFolder = (value: unknown): value is KnownFolder => {
     return typeof known?.tag === 'string' && Array.isArray(known.files);
 };
 
-/** The known folder that shares the most files with `files`, at least half of the smaller of the two; the later saved of equals. */
+/** The known folder that shares the most files with `files`: at least half of the smaller of the two, and more than have their path only; the later saved of equals. */
 function sameFolder(known: KnownFolder[], files: string[]): KnownFolder | undefined {
-    const here = new Set(files);
+    const pathOf = (file: string): string => file.slice(0, file.indexOf('.'));
     let best: KnownFolder | undefined, most = 0;
     for (const folder of known) {
-        const shared = folder.files.filter(file => here.has(file)).length;
-        if (shared > 0 && shared >= most && shared * 2 >= Math.min(files.length, folder.files.length)) { best = folder; most = shared; }
+        const known = new Set(folder.files), paths = new Set(folder.files.map(pathOf));
+        const shared = files.filter(file => known.has(file)).length;
+        const rewritten = files.filter(file => !known.has(file) && paths.has(pathOf(file))).length;
+        if (shared > rewritten && shared >= most && shared * 2 >= Math.min(files.length, folder.files.length)) { best = folder; most = shared; }
     }
     return best;
 }
@@ -188,7 +191,7 @@ export function createFolderKeys(folder: ReadonlyMap<string, File>, store: Async
     async function place(key: string): Promise<{ root: string; tag: string; files: string[]; known: KnownFolder[] }> {
         const root = key.slice(key.indexOf(':') + 1);
         const paths = [...folder.keys()].filter(path => !root || path.startsWith(`${root}/`)).sort();
-        const files = paths.map(path => shortHash(`${path.slice(root.length)}|${identity(path) ?? '-'}`));
+        const files = paths.map(path => `${shortHash(path.slice(root.length))}.${shortHash(identity(path) ?? '-')}`);
         const listed = await store.read(FOLDERS_KEY + root);
         const known = Array.isArray(listed) ? listed.filter(isKnownFolder) : [];
         const found = sameFolder(known, files);

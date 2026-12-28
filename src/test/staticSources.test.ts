@@ -137,7 +137,7 @@ test('a folder finds its session again with a recording added, rewritten or take
     assert.equal(await visit(b, c).read(SESSION), 'memos');
     assert.equal(await visit(a, b, c).read(SESSION), 'memos', 'one added, first in the list');
     assert.equal(await visit(b).read(SESSION), 'memos', 'one missing');
-    assert.equal(await visit(file('b.wav', 11), c).read(SESSION), 'memos', 'one rewritten');
+    assert.equal(await visit(a, file('b.wav', 11), c).read(SESSION), 'memos', 'one rewritten');
     await visit(a, b, c).write(SESSION, 'more memos');
     assert.equal(await visit(b, c).read(SESSION), 'more memos', 'one session goes on, not one for each listing');
 });
@@ -150,6 +150,10 @@ test('another folder of the same name has a session of its own, also where a few
     assert.equal(await visit(...day(2), noise).read(SESSION), undefined, 'the same names with other content, and one file in both');
     await visit(...day(2), noise).write(SESSION, 'day 2');
     assert.deepEqual([await visit(...day(1), noise).read(SESSION), await visit(...day(2), noise).read(SESSION)], ['day 1', 'day 2']);
+    // A folder a day of one recording and the same calibration beside it: half of the files are in both.
+    const small = folderVisits().visit;
+    await small(file('r.wav', 10, 1), noise).write(SESSION, 'day 1');
+    assert.equal(await small(file('r.wav', 10, 2), noise).read(SESSION), undefined, 'Rule: a memo is never shown on another recording. Fix: staticSources.ts sameFolder()');
 });
 
 test('a session stored by a version up to 0.4.0 is found, and from then on also with a recording added (#1231)', async () => {
