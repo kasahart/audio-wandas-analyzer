@@ -11,6 +11,7 @@ import type {
     ComparisonState,
     DirectorySelectionState,
 } from '../runtime/common/types';
+import { createLatestAnswers, type LatestAnswers } from '../../shared/answers/latestAnswers';
 import type { ViewSettings } from '../../shared/analysis/savedViewSettings';
 import { hasPlayableAudio } from '../../shared/utils/audioTarget';
 import { renderComparisonDocument } from './comparisonDocument';
@@ -143,10 +144,14 @@ export class ComparisonPanel {
         ComparisonPanel.shownListener = listener;
     }
 
-    private static resultsByPanel = new WeakMap<object, AnalysisResultWithError[]>();
+    /** The analyses each panel was last sent, by their place among its tracks. */
+    private static resultsByPanel = new WeakMap<object, LatestAnswers<AnalysisResultWithError, number>>();
 
     public static updateResults(panel: object, results: AnalysisResultWithError[]): void {
-        ComparisonPanel.resultsByPanel.set(panel, [...results]);
+        const kept = ComparisonPanel.resultsByPanel.get(panel) ?? createLatestAnswers<AnalysisResultWithError, number>();
+        ComparisonPanel.resultsByPanel.set(panel, kept);
+        kept.clear();
+        results.forEach((result, place) => { kept.set(place, result, { version: { fileVersion: result.sourceVersion ?? '', calibration: String(result.analysisRevision ?? 0) } }); });
     }
 
     /** The address the panel's page plays a recording from ('' where Chromium cannot play this kind of file). */
@@ -155,7 +160,7 @@ export class ComparisonPanel {
     }
 
     public static getResults(panel: object): AnalysisResultWithError[] {
-        return ComparisonPanel.resultsByPanel.get(panel) ?? [];
+        return [...ComparisonPanel.resultsByPanel.get(panel)?.view.values() ?? []];
     }
 
     public static updateDirectoryResults(
@@ -185,15 +190,15 @@ export class ComparisonPanel {
         panel: object,
         replacement: AnalysisResultWithError,
     ): AnalysisResultWithError[] | undefined {
-        const current = ComparisonPanel.resultsByPanel.get(panel);
-        if (!current?.some((result) => result.filePath === replacement.filePath)) {
+        const current = ComparisonPanel.getResults(panel);
+        if (!current.some((result) => result.filePath === replacement.filePath)) {
             return undefined;
         }
         const next = current.map((result) => (
             result.filePath === replacement.filePath ? replacement : result
         ));
-        ComparisonPanel.resultsByPanel.set(panel, next);
-        return [...next];
+        ComparisonPanel.updateResults(panel, next);
+        return next;
     }
 
     public static show(

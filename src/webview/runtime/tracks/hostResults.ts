@@ -17,8 +17,8 @@ export interface HostResultsDeps {
     forgetChoices(): void;
     /** Spectra and reads asked for are of the results before. */
     forgetAnswers(): void;
-    /** The page's results are these now (another analysis id with them). */
-    keep(results: ComparisonTrackState[]): void;
+    /** The tracks are of new results now (another analysis id with them). */
+    renewed(): void;
     /** The rows and the sound made again; `reordered`: the tracks stand at other places among the results. */
     rebuild(reordered: boolean): void;
     announce(text: string): void;
@@ -44,7 +44,7 @@ export function createHostResults(deps: HostResultsDeps) {
         deps.busy(false);
         deps.forgetAnswers();
         const changed = store.applyAnalysisUpdate(results);
-        deps.keep(changed.results);
+        deps.renewed();
         deps.rebuild(changed.protocolOrderChanged);
         deps.announce((strings.announceAnalysisDone || 'Analysis complete: {count} tracks').replace('{count}', String(changed.results.length)));
         deps.updated();

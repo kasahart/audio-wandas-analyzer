@@ -12,7 +12,8 @@ import { OWN_COLORS } from '../../../shared/gui/roleColors';
 
 export interface TrackRecord {
     readonly id: TrackId;
-    result: ComparisonTrackState;
+    /** The track's analysis, as the host last sent it (the store's slot behind it: TrackStore.applyAnalysisUpdate). */
+    readonly result: ComparisonTrackState;
     protocolIndex: number;
     active: boolean;
     readonly runtime: TrackRuntimeState;
@@ -27,6 +28,11 @@ export interface TrackRecord {
     sourceChanged: boolean;
 }
 
+/** A record with the slot its analysis is kept in: only the store writes it. */
+interface KeptRecord extends TrackRecord {
+    readonly analysis: AnswerSlot<ComparisonTrackState>;
+}
+
 export interface ReconcileResult {
     added: TrackId[];
     removed: TrackId[];
@@ -34,14 +40,16 @@ export interface ReconcileResult {
 }
 
 export class TrackStore {
-    private readonly records = new Map<TrackId, TrackRecord>();
+    private readonly records = new Map<TrackId, KeptRecord>();
     private readonly locallyRemovedIds = new Map<TrackId, string>();
     private protocolOrder: TrackId[] = [];
     private nextTrackId = 1;
     displayOrder: TrackId[] = [];
+    /** The fastest sample rate (Hz) of the recordings the host last sent: one closed since still counts. */
+    fastestRateHz = 0;
 
     constructor(
-        results: ComparisonTrackState[],
+        results: readonly ComparisonTrackState[],
         private readonly createRuntime: () => TrackRuntimeState,
     ) {
         results.forEach((result, protocolIndex) => {
@@ -50,6 +58,11 @@ export class TrackStore {
             this.displayOrder.push(record.id);
             this.assignOwnColor(record);
         });
+        this.noteRates();
+    }
+
+    private noteRates(): void {
+        this.fastestRateHz = Math.max(0, ...this.activeResults().map(result => result.sampleRateHz || 0));
     }
 
     /**
@@ -159,6 +172,7 @@ export class TrackStore {
     applyAnalysisUpdate(results: ComparisonTrackState[]): ReconcileResult & { results: ComparisonTrackState[] } {
         const reconciliation = this.reconcile(results, (nextResult, previousResult) =>
             Object.assign({}, nextResult, { audioSource: previousResult?.audioSource || nextResult.audioSource || '' }));
+        this.noteRates();
         return { ...reconciliation, results: this.activeResults() };
     }
 
@@ -168,7 +182,7 @@ export class TrackStore {
     ): ReconcileResult {
         const previousProtocolOrder = this.activeIds();
         const previousProtocolIndices = new Map(previousProtocolOrder.map((id) => [id, this.require(id).protocolIndex]));
-        const candidatesByPath = new Map<string, TrackRecord[]>();
+        const candidatesByPath = new Map<string, KeptRecord[]>();
         this.protocolOrder.forEach((id) => {
             const record = this.records.get(id);
             if (!record?.active) {
@@ -192,8 +206,7 @@ export class TrackStore {
             const candidates = candidatesByPath.get(nextResult.filePath);
             const existing = candidates?.shift();
             if (existing) {
-                existing.result = mergeResult(nextResult, existing.result);
-                existing.result.trackId = existing.id;
+                existing.analysis.set({ ...mergeResult(nextResult, existing.result), trackId: existing.id });
                 existing.protocolIndex = protocolIndex;
                 existing.active = true;
                 this.clearAnalysisState(existing);
@@ -238,9 +251,16 @@ export class TrackStore {
 
     private createRecord(result: ComparisonTrackState, protocolIndex: number): TrackRecord {
         const id = `track-${this.nextTrackId++}` as TrackId;
-        const record: TrackRecord = {
+        const analysis = createAnswerSlot<ComparisonTrackState>();
+        analysis.set(result);
+        const record: KeptRecord = {
             id,
-            result,
+            analysis,
+            get result() {
+                const kept = analysis.get();
+                if (!kept) throw new Error(`No analysis is kept of ${id}`);
+                return kept;
+            },
             protocolIndex,
             active: true,
             runtime: this.createRuntime(),

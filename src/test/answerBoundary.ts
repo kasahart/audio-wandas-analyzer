@@ -242,11 +242,12 @@ export function answerProgram(repoRoot: string, files: readonly string[], extra:
     return ts.createProgram([...files, ...Object.keys(extra)].map(file => `${repoRoot}/${file}`), options, host);
 }
 
-/** Whether a type is, holds (an array's items, a union's members, a type's arguments) or is part of a host answer. */
+/** Whether a type is, extends, holds (an array's items, a union's members, a type's arguments) or is part of a host answer. */
 function isAnswerType(type: ts.Type, checker: ts.TypeChecker, answerFiles: ReadonlySet<string>, depth = 0): boolean {
     if (depth > 4) return false;
     const declared = (symbol: ts.Symbol | undefined): boolean => !!symbol?.declarations?.some(item => answerFiles.has(ts.sys.resolvePath(item.getSourceFile().fileName)));
     if (declared(type.aliasSymbol) || declared(type.getSymbol())) return true;
+    if (type.isClassOrInterface() && checker.getBaseTypes(type).some(base => isAnswerType(base, checker, answerFiles, depth + 1))) return true;
     if (type.isUnionOrIntersection()) return type.types.some(member => isAnswerType(member, checker, answerFiles, depth + 1));
     const args = [...(type.aliasTypeArguments ?? []), ...(checker.isArrayType(type) || checker.isTupleType(type) || (type.flags & ts.TypeFlags.Object && ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference)) ? checker.getTypeArguments(type as ts.TypeReference) : [])];
     return args.some(arg => isAnswerType(arg, checker, answerFiles, depth + 1));

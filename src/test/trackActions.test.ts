@@ -16,7 +16,7 @@ function mount() {
     const { document } = new JSDOM('<!doctype html><body><div id="stacked-wrap"><p id="track-row-0"></p><p id="track-row-1"></p><p id="track-row-2"></p></div></body>').window;
     const chosen = new Set(['/a.wav', '/b.wav']), calls: string[] = [];
     const say = (what: string) => () => { calls.push(what); };
-    const tracks = createTrackLookup(store, say('out of date'), () => opened);
+    const tracks = createTrackLookup(store, say('out of date'));
     const actions = createTrackActions({
         document, strings: STR, store, tracks,
         selection: { has: path => chosen.has(path), add: path => { chosen.add(path); }, remove: path => { chosen.delete(path); }, clear: () => { chosen.clear(); } },

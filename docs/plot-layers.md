@@ -31,20 +31,17 @@ file's version and calibration, the full recipe, the region and the analysis con
 answers share a key only when every part is the same.
 
 Some screens show the latest answer of each file while a newer one is on its way (the table's lengths and channels).
-They keep it with `createLatestAnswers` (as the extension host keeps a folder's analyses, `panelSession.ts`), under the version it was asked under. `wanted(file, version)` then says
-whether to ask again: there is no answer of that version, or its failure is past its pause. An answer that comes after
+They keep it with `createLatestAnswers`, under the version it was asked under; the hosts keep their analyses so too
+(`panelSession.ts`, `ComparisonPanel.ts`, `staticHost.ts`). `wanted(file, version)` then says whether to ask again:
+there is no answer of that version, or its failure is past its pause. An answer that comes after
 its file changed keeps the version it was asked under, so it is never taken for the new file's.
 Tests: `src/test/entryHeaders.test.ts` › a header asked for before the file was written again is not taken for the new file's: it is read once more
 
-This is the rule for new code, and it is not yet true of all the old code. The move onto the store is still in
-progress: `src/test/answerBoundaryAllowlist.ts` lists every collection outside the store that outlives a call, and
-marks the ones that still keep answers with their own key rules as `unmigrated`. Their number is
-`UNMIGRATED_CEILING` in that file (the file is the place to read the current count), and it only goes down: a new
-holder of answers outside the store fails `src/test/answerStoreBoundary.test.ts`, and moving a listed one onto the
-store lowers the ceiling. Until the ceiling is 0, an answer read from one of the `unmigrated` places follows that
-place's own rules for keys, pauses and retries, not the store's.
+`src/test/answerBoundaryAllowlist.ts` lists every collection outside the store that outlives a call, each as holding no
+answer (`notAnswer`) or as the store's own (`inLayer`). No place keeps answers with rules of its own, and a new one
+fails `src/test/answerStoreBoundary.test.ts`.
 
-For new code: outside the store, keep no `Map`, `Set` or array of answers that outlives a call, and write no pause or
+Outside the store, keep no `Map`, `Set` or array of answers that outlives a call, and write no pause or
 retry of your own after a failure. The test finds such a holder by the type of what it holds and fails.
 
 When a failed answer is asked again is the store's alone. A reader that wants to read a failed answer again subscribes
@@ -59,7 +56,7 @@ answer source and times its own drawing or gathering (not a failure) is listed i
 timers are for; that list only shrinks (`SCHEDULING_OWNERS_CEILING`). The behaviour is held by `answerStore.test.ts` › "a failed answer's readers
 are told exactly when its hold ends…". If the test
 names your new collection and it holds no answers (a gesture's state, a canvas's drawing), list it in
-`src/test/answerBoundaryAllowlist.ts` as `notAnswer` with what it holds. Never add an `unmigrated` entry.
+`src/test/answerBoundaryAllowlist.ts` as `notAnswer` with what it holds.
 
 The answers the picture on show needs are kept however many they are. A store that lets go by the ask
 (`evictBy: 'ask'`) never lets go an ask that is `wanted`; its `capacity` counts only the others. For the comparison's

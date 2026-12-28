@@ -1,13 +1,13 @@
 /** Which track is meant: by its place in the host's results, a row's element, its file, or an answer that came for it. */
 import type { PeakTrack } from '../common/regionPeak';
-import type { TrackId, TrackRuntimeState } from '../common/types';
+import type { ComparisonTrackState, TrackId, TrackRuntimeState } from '../common/types';
 import { isOfShownVersion } from './lazyResponses';
 import type { TrackRecord, TrackStore } from './trackStore';
 
 type Marked = Pick<Element, 'getAttribute'>;
 
-/** `outOfDate`: a track's file was found written again since it was analysed. `opened`: the host's results, a closed track's too. */
-export function createTrackLookup(store: TrackStore, outOfDate: () => void, opened: () => ReadonlyArray<{ sampleRateHz?: number }>) {
+/** `outOfDate`: a track's file was found written again since it was analysed. */
+export function createTrackLookup(store: TrackStore, outOfDate: () => void) {
     const idAt = (index: number): TrackId | null => store.idAtProtocolIndex(index);
     const recordAt = (index: number): TrackRecord | undefined => {
         const id = idAt(index);
@@ -28,6 +28,9 @@ export function createTrackLookup(store: TrackStore, outOfDate: () => void, open
     };
     return {
         idAt, recordAt, active, ofFile, fromElement,
+        resultAt: (index: number): ComparisonTrackState | undefined => recordAt(index)?.result,
+        /** The analysis shown of a file, unless it failed. */
+        analysisOf: (filePath: string): ComparisonTrackState | undefined => active().find(({ result }) => result.filePath === filePath && !result.error)?.result,
         runtimeAt: (index: number): TrackRuntimeState => requireAt(index).runtime,
         /** The place of a track that must be active. */
         indexOf(this: void, id: TrackId): number {
@@ -40,8 +43,8 @@ export function createTrackLookup(store: TrackStore, outOfDate: () => void, open
             return id ? store.protocolIndexForId(id) : null;
         },
         isTrack: (filePath: string): boolean => !!ofFile(filePath),
-        /** The highest frequency any recording opened has (Hz). */
-        topFrequency: (): number => Math.max(0, ...opened().map(result => (result.sampleRateHz || 0) / 2)),
+        /** The highest frequency any recording the host last sent has (Hz), a closed one's too. */
+        topFrequency: (): number => store.fastestRateHz / 2,
         /** Where a recording begins on the tracks' shared time (s): 0 for one that is no track. */
         offsetOf: (filePath: string): number => ofFile(filePath)?.runtime.offsetSeconds ?? 0,
         /** The time offsets set on the tracks (s), by file, none of 0: where the comparison draws, pairs and plays them. */

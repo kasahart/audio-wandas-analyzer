@@ -1,18 +1,13 @@
 /**
- * Why a place is listed, in one of three kinds:
+ * Why a place is listed, in one of two kinds:
  * - notAnswer: it holds no answer (a request on its way, a drawing, a listener, a constant, the user's choice);
- * - inLayer: it is the layer's own implementation or goes through the store (its key and states are the store's);
- * - unmigrated: it keeps answers outside the store still, with its own key rules. Their number is UNMIGRATED_CEILING,
- *   which only goes down: a new one fails the test, and one moved onto the store lowers it.
+ * - inLayer: it is the layer's own implementation or goes through the store (its key and states are the store's).
+ * There is no third kind: a place that keeps answers with key rules of its own is moved onto the store, never listed.
  */
-export type ListedKind = 'not-answer' | 'in-layer' | 'unmigrated';
+export type ListedKind = 'not-answer' | 'in-layer';
 export interface Listed { readonly kind: ListedKind; readonly why: string }
 const notAnswer = (why: string): Listed => ({ kind: 'not-answer', why });
 const inLayer = (why: string): Listed => ({ kind: 'in-layer', why });
-const unmigrated = (why: string): Listed => ({ kind: 'unmigrated', why });
-
-/** How many listed places still keep answers outside the store (kind unmigrated): it only goes down. */
-export const UNMIGRATED_CEILING = 5;
 
 /** How many answer sources may keep timers of their own (SCHEDULING_OWNERS): it only goes down. */
 export const SCHEDULING_OWNERS_CEILING = 2;
@@ -81,7 +76,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/selectionSync.ts#awaiting': notAnswer('the files of the last request to analyse that the host has not answered for yet (paths only; the answers are the tracks)'),
     'src/webview/runtime/steps/stepHistory.ts#past': notAnswer('the step bar\'s undo history'),
     'src/webview/runtime/steps/stepHistory.ts#future': notAnswer('the step bar\'s redo history (kept back for an edit taken back, retract)'),
-    'src/webview/runtime/tracks/trackStore.ts#records': unmigrated('the tracks open: each track\'s answers are its answer slots (range, spectrogram, zoom window, cursor slices); its analysis is the one result the host sent (state.results), which mergeDetailSpectrograms completes with the spectrogram sent later for that analysis, file version and STFT (see NOT_ANSWER_WRITES)'),
+    'src/webview/runtime/tracks/trackStore.ts#records': inLayer('the tracks open: each track\'s analysis and cursor spectra are in its answer slots'),
     'src/webview/runtime/tracks/trackStore.ts#locallyRemovedIds': notAnswer('tracks the user removed, until the host confirms'),
     'src/webview/runtime/tracks/trackStore.ts#protocolOrder': notAnswer('the tracks\' order on the protocol'),
     'src/webview/runtime/tracks/trackStore.ts#displayOrder': notAnswer('the tracks\' order on screen'),
@@ -117,7 +112,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/panelController.ts#summaries': notAnswer('each panel\'s summary host, which remembers the id of the update that panel started'),
     'src/webview/runtime/web/browserCapture.ts#chunks': notAnswer('the microphone samples of the take being recorded, before they become its WAV file'),
     'src/webview/panels/ComparisonPanel.ts#testSnapshotsByActionId': notAnswer('test bridge snapshots by action id'),
-    'src/webview/panels/ComparisonPanel.ts#resultsByPanel': unmigrated('host side: the analysis results each panel was last sent, to send again on reload'),
+    'src/webview/panels/ComparisonPanel.ts#resultsByPanel': inLayer('host side: per panel, the store its analyses are in (LATEST_ANSWERS)'),
 
     // ── Host side and shared (src/extension, src/shared) ──
     'src/extension/analysisOrchestrator.ts#results': notAnswer('one analysis batch\'s results, returned at its end (the batch is the call)'),
@@ -144,7 +139,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/targetDiscovery.ts#waiting': notAnswer('folders waiting to be read by one discovery'),
     'src/extension/targetDiscovery.ts#reads': notAnswer('one discovery\'s folder listings on their way'),
     'src/shared/analysis/analysisClient.ts#listeners': notAnswer('backend progress listeners'),
-    'src/shared/analysis/analysisSession.ts#records': unmigrated('the recordings the browser version has open, each with its analysis (staticHost\'s source.result)'),
+    'src/shared/analysis/analysisSession.ts#records': notAnswer('the recordings the browser version has open: each one\'s file, name and address (its analysis is in staticHost\'s analyses)'),
     'src/shared/dataset/asdData.ts#audioIndexes': notAnswer('a dataset\'s audio file index, keyed by the dataset object itself'),
     'src/shared/dataset/csvDiagnostics.ts#positions': notAnswer('row positions of one CSV check'),
     'src/shared/dataset/datasetTable.ts#nameOrder': notAnswer('names\' natural sort order (text only, no answer)'),
@@ -177,13 +172,12 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/runtime/tracks/spectrogramSettingsStore.ts#this.current.display': notAnswer('the spectrogram\'s display range as the user set it (settings)'),
     'src/webview/runtime/web/staticHost.ts#appState.spectrogramSettings': notAnswer('the browser host\'s spectrogram settings (settings, not an answer)'),
     'src/webview/runtime/compare/trackStageMode.ts#track.input': notAnswer('a track of this paint (deps.tracks() makes them on each call), named by its step\'s fresh scan'),
-    'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.resultsByPanel.set': unmigrated('host side: the results each panel was last sent, to send again on reload (resultsByPanel)'),
+    'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.resultsByPanel.set': inLayer('host side: the panel is given its store of analyses (LATEST_ANSWERS)'),
     'src/webview/runtime/web/staticHost.ts#regions.add': notAnswer('regions of a download in progress'),
     'src/extension/analysisOrchestrator.ts#results.push': notAnswer('one batch\'s results, returned at its end'),
     'src/extension/calibrationStore.ts#next[key]': notAnswer('the calibration profiles being written (the user\'s settings, not an answer)'),
     'src/extension/calibrationStore.ts#latest.channels[channelIndex]': notAnswer('a channel\'s calibration as the user set it (settings)'),
     'src/extension/calibrationStore.ts#this.readContent.set': notAnswer('the content id a calibration write confirmed (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
-    'src/webview/runtime/web/staticHost.ts#source.result': unmigrated('the browser host\'s analysis of a file it opened (the host side, as the extension\'s panel results)'),
 };
 
 /** answerKey calls that name no file, each with where its versions are instead (answerStoreBoundary.test.ts). */
@@ -200,6 +194,8 @@ export const LATEST_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entry/entryHeaders.ts#channelAnswers': inLayer('per file, its header\'s channels, kept under the file version asked (how many writes the watcher told of): one of another version, or a failure past its pause, is wanted again (LatestAnswers.wanted), and the earlier one shows until the new is in'),
     'src/webview/runtime/entry/entryHeaders.ts#infoAnswers': inLayer('per file, its header\'s length and sample rate, kept under the same version as its channels; which channels are calibrated is set again when the host says the calibration changed'),
     'src/extension/panelSession.ts#cached': inLayer('per file of the folder, its analysis, kept under what it was made under (the STFT asked and the file\'s size, ns mtime, ns ctime and inode) and its calibration revision; one of another is analysed again (hasCachedResult), and a watcher\'s change forgets it (forgetCached)'),
+    'src/webview/panels/ComparisonPanel.ts#kept': inLayer('per place among a panel\'s tracks, the analysis it was last sent, under its file version and calibration revision; all are set anew by each update, to send again on reload'),
+    'src/webview/runtime/web/staticHost.ts#analyses': inLayer('per file open in the browser version, its analysis, under its file version and calibration revision; one made again takes its place, and a source closed lets its analysis go'),
     'src/webview/runtime/compare/stageSource.ts#known': inLayer('per file, the basis string last computed (scan condition, calibration, sourceVersion, fileEpoch): the version of the pictures\' keys'),
 };
 
