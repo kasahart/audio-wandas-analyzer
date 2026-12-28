@@ -207,6 +207,20 @@ test('Esc closes a track\'s … menu alone: the region stays, and the focus is b
     await expect(more, 'Rule: one Esc closes one thing, the front one (docs/design-spec.md). Fix: the popover layer in trackLaneActions.ts').not.toHaveAttribute('open', '');
     await expect(button).toBeFocused();
     await regionIs(page, 0.5, 1);
+    // Opened with the keys, a second track's menu closes the first: the one Esc closes is the one at hand.
+    await showView(page, 'tracks');
+    const next = page.locator('details.track-more').nth(1);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('open', '');
+    await next.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toHaveAttribute('open', '');
+    await expect(more, 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts').not.toHaveAttribute('open', '');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    await expect(next).not.toHaveAttribute('open', '');
+    await expect(next.locator('summary')).toBeFocused();
     // Left open on the way to another view, it takes no Esc there.
     await showView(page, 'tracks');
     await button.focus();

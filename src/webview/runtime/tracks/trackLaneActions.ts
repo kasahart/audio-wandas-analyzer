@@ -62,6 +62,15 @@ export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLane
             if (!target || !menu.contains(target)) menu.open = false;
         });
     }, true);
+    // One is open at a time, also when the next one is opened with the keys (which press nowhere).
+    // (A <details> tells of its opening without bubbling.)
+    wrapper.addEventListener('toggle', function (e) {
+        const opened = eventTarget(e) as HTMLDetailsElement | null;
+        if (!opened?.open || !opened.classList?.contains('track-more')) return;
+        wrapper.querySelectorAll<HTMLDetailsElement>('details.track-more[open]').forEach(function (menu) {
+            if (menu !== opened) menu.open = false;
+        });
+    }, true);
     // One Esc closes it alone, before a sound, a zoom or a view behind it.
     const keyWindow = wrapper.ownerDocument.defaultView;
     return keyWindow ? keyRouterFor(keyWindow).add({

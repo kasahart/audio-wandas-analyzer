@@ -82,3 +82,12 @@ test('a used offset item and a press elsewhere close the track\'s time offset me
     boxes = 0;
     assert.equal(esc(), false, rule);
 });
+
+test('opening a track\'s … menu closes the one another track had open, however it was opened', () => {
+    const dom = new JSDOM('<body><div id="wrap"><details id="a" class="track-more" open><summary>…</summary></details><details id="b" class="track-more" open><summary>…</summary></details></div></body>');
+    const doc = dom.window.document;
+    attachTrackLaneActions(doc.getElementById('wrap') as unknown as HTMLElement, { trackIdFromElement: () => null, trackIndexForId: () => null }, {} as TrackLaneHandlers);
+    const a = doc.getElementById('a') as HTMLDetailsElement, b = doc.getElementById('b') as HTMLDetailsElement;
+    b.dispatchEvent(new dom.window.Event('toggle'));
+    assert.deepEqual([a.open, b.open], [false, true], 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts');
+});
