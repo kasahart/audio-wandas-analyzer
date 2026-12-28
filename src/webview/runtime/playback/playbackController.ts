@@ -261,14 +261,23 @@ export class PlaybackController {
         }
         const idx = deps.indexOf(trackId), audio = this.element;
         if (idx === null || !audio) return;
+        if (this.swapping) {
+            // Switched again within the fade-out of the switch before: what plays sounds on until its next sound is here.
+            this.swapping = false;
+            if (deps.fader.isPausing(audio)) deps.fader.fadeTo(audio, 1, passFadeSeconds(this.mappingOf(idx), audio.currentTime, this.loopPlayed(audio), this.duration(idx)));
+        }
         if (deps.outsideRegion?.(idx)) { this.stop(trackId, { keepCursor: true }); return; }
         const loop = deps.loopRegion(), madeFor = loopKey(loop), region = loop ? { ...loop } : null;
         const place = this.placeNow(idx, audio);
         const pressed = this.bandPresses;
-        const clip = this.bandClipFor(idx, loop ? loop.start : place.goesOn, !loop);
+        // (A clip goes round its old loop until then, and may begin again meanwhile: the new one holds that loop whole.)
+        const round = this.clips.get(audio)?.region;
+        const clip = round && !loop && place.at >= round.start && place.at < round.end
+            ? this.bandClipFor(idx, round.start, true, round.end)
+            : this.bandClipFor(idx, loop ? loop.start : place.goesOn, !loop);
         if (!clip) {
             // The recording itself plays already, and is where it may be: nothing is heard to change.
-            if (!this.swapping && !this.clips.has(audio) && place.goesOn === place.at) return;
+            if (!this.clips.has(audio) && place.goesOn === place.at) return;
             this.goOn(trackId, idx, audio, () => this.playRecording(audio));
             return;
         }
@@ -374,8 +383,8 @@ export class PlaybackController {
         return !mapping || (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds < mapping.durationSeconds - (placed ? 0 : endMargin(mapping.durationSeconds));
     }
 
-    /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press. */
-    private bandClipFor(idx: number, startNorm: number, placed: boolean): Promise<PlaybackClip> | null {
+    /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press (from `beyond`, where a stretch from the press to there is played first). */
+    private bandClipFor(idx: number, startNorm: number, placed: boolean, beyond = startNorm): Promise<PlaybackClip> | null {
         const { deps } = this;
         const mapping = deps.timeMapping(idx);
         const fileSeconds = deps.durationSeconds(idx);
@@ -385,7 +394,7 @@ export class PlaybackController {
         const from = Math.min(playbackStartTime(mapping, startNorm, fileSeconds, placed), fileSeconds - endMargin(fileSeconds));
         const loopEnd = loop ? trackTimeFromGlobalNorm(mapping, loop.end) : from;
         // A loop outside this recording (its end clamps to where the press starts): the press plays on from there.
-        const to = loopEnd > from ? loopEnd + BAND_LOOP_TAIL_SECONDS : from + BAND_CLIP_SECONDS;
+        const to = loopEnd > from ? loopEnd + BAND_LOOP_TAIL_SECONDS : Math.max(from, trackTimeFromGlobalNorm(mapping, beyond)) + BAND_CLIP_SECONDS;
         return deps.bandClip(idx, from / fileSeconds, Math.min(1, to / fileSeconds));
     }
 

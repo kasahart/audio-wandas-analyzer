@@ -781,7 +781,42 @@ test('a region switched off under a band: its clip goes round until the longer o
     runFrame();
     assert.equal(playback.playingTrackId(), A, 'the clip of the old stretch is not stopped by the loop gone');
     await settle();
-    assert.deepEqual([audios[0].src, audios[0].currentTime, audios[0].paused], ['blob:0.3-1', 0, false], GOES_ON);
+    assert.deepEqual([audios[0].src, audios[0].currentTime.toFixed(3), audios[0].paused], ['blob:0.2-1', '1.000', false], GOES_ON);
+});
+
+test('a region switched off under a band whose clip begins its round again before the longer one is here: it goes on from there', async () => {
+    let answer: (() => void) | null = null;
+    const options = { loop: { start: 0.2, end: 0.4 } as LoopRegion | null, band: (_idx: number, start: number, end: number): Promise<PlaybackClip> => new Promise(resolve => { answer = () => { resolve({ url: `blob:${start}-${end}`, startSeconds: start * 10, durationSeconds: (end - start) * 10 }); }; }) };
+    const { playback, audios, runFrame } = setup(options);
+    const come = async (): Promise<void> => { answer?.(); await settle(); };
+    playback.toggle(A);
+    await come();
+    audios[0].currentTime = 1.8;
+    options.loop = null;
+    playback.heardChanged();
+    audios[0].currentTime = 2.01;
+    runFrame();
+    assert.equal(audios[0].currentTime, 0);
+    audios[0].currentTime = 0.25;
+    await come();
+    assert.deepEqual([audios[0].src, audios[0].currentTime.toFixed(3), audios[0].paused], ['blob:0.2-1', '0.250', false], GOES_ON);
+});
+
+test('switched off and on within the fade between the two sounds, what plays sounds on until the band\'s is here', async () => {
+    const { playback, audios, fader } = setup({ band: async (_idx, start) => ({ url: 'blob:band', startSeconds: start * 10, durationSeconds: 8 }) });
+    playback.toggle(A);
+    await settle();
+    audios[0].currentTime = 1;
+    // A fade that takes its time; turned up again it is taken back.
+    let fading = false;
+    fader.pauseSmoothly = () => { fading = true; };
+    fader.isPausing = () => fading;
+    fader.fadeTo = (_el, value) => { if (value === 1) fading = false; };
+    playback.heardChanged();
+    await settle();
+    assert.equal(fading, true, 'the new sound is here: what plays fades out for it');
+    playback.heardChanged();
+    assert.deepEqual([fading, audios[0].paused, playback.playingTrackId()], [false, false, A], GOES_ON);
 });
 
 test('▶ pressed, or the sound failing, while a switched band is made: it pauses, or stops and says why', async () => {
