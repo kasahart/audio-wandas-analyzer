@@ -766,8 +766,9 @@ export interface UiStrings {
     hintHelpOpen: string;
     /** The help's first lines: the app's flow in three steps, one per line. */
     helpFlow: string;
-    /** What a spectrogram shows, for who sees one for the first time: at most four lines, one per line. */
+    /** The heading over helpSpectrogram. */
     helpSpectrogramTitle: string;
+    /** What a spectrogram shows, for who sees one for the first time: at most four lines, one per line. */
     helpSpectrogram: string;
     screenHelpSymbols: string;
     hintRegionMark: string;
