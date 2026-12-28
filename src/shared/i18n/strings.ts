@@ -125,6 +125,7 @@ export interface UiStrings {
     roleChoose: string;
     stageChooseRoles: string;
     stageLayoutOverlay: string;
+    btnAnalysisSettings: string;
     btnSpectrogramSettingsTitle: string;
     btnSpectrumSettingsTitle: string;
     toolbarZoomLabel: string;
@@ -1261,6 +1262,7 @@ export interface UiStrings {
     pairReferenceHint: string;
     pairReferenceClearHint: string;
     pairReferenceBadge: string;
+    pairReferenceSet: string;
     pairAverages: string;
     /** The step between two frequency points of the pair figure's lines. */
     pairStep: string;
@@ -1460,8 +1462,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleChoose: 'Role',
         stageChooseRoles: 'Choose recordings to compare: their chips in the legend',
         stageLayoutOverlay: 'Overlay',
-        btnSpectrogramSettingsTitle: 'Frequency analysis settings (the spectrograms and the cursor spectrum)',
-        btnSpectrumSettingsTitle: 'Frequency analysis settings (the spectrograms and the cursor spectrum)',
+        btnAnalysisSettings: 'Analysis',
+        btnSpectrogramSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
+        btnSpectrumSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
         toolbarZoomLabel: 'Time',
         btnZoomReset: 'All',
         toolbarExportLabel: 'Export',
@@ -2479,9 +2482,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpecApply: 'Recompute the spectrograms and the cursor spectrum with these STFT settings',
         hintBrowserOpenFolder: 'Open a folder in the table',
         hintBrowserAbout: 'Show limits, unavailable features and how audio is handled',
-        pairReferenceHint: 'Transfer function reference',
+        pairReferenceHint: 'Set reference of the transfer function',
         pairReferenceClearHint: 'Clear the reference',
-        pairReferenceBadge: 'Ref',
+        pairReferenceBadge: 'Reference',
+        pairReferenceSet: 'Set reference',
         pairAverages: '{n} avg',
         pairStep: 'Δf {step}',
         pairStepHint: 'Δf is the step between two frequency points. γ² reads low at a resonance sharper than it: a larger FFT size (…) makes it finer',
@@ -2672,6 +2676,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleChoose: '役割',
         stageChooseRoles: '比べる録音を選ぶ：凡例のチップで',
         stageLayoutOverlay: '線を 1 段に重ねる',
+        btnAnalysisSettings: '解析の設定',
         btnSpectrogramSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
         btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
         toolbarZoomLabel: '時間',
@@ -3691,9 +3696,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpecApply: 'この STFT 設定でスペクトログラムと下のスペクトルを再計算',
         hintBrowserOpenFolder: 'フォルダを開き、表で選ぶ',
         hintBrowserAbout: '制限・未対応機能・音声の扱いを表示',
-        pairReferenceHint: '伝達関数の参照',
-        pairReferenceClearHint: '参照を解除',
-        pairReferenceBadge: '参照',
+        pairReferenceHint: '伝達関数の参照にする',
+        pairReferenceClearHint: '伝達関数の参照中（押すと解除）',
+        pairReferenceBadge: '参照中',
+        pairReferenceSet: '参照にする',
         pairAverages: '{n}平均',
         pairStep: 'Δf {step}',
         pairStepHint: 'Δf は周波数の刻み幅です。これより鋭い共振では γ² が低めに出ます。… で FFT サイズを上げると細かくなります',

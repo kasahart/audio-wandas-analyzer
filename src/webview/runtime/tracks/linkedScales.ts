@@ -24,7 +24,7 @@ export const amplitudeUnitKey = (channel: ChannelSummary | undefined): string =>
 export function createLinkedScales(deps: {
     document: Document;
     trackStore: Pick<TrackStore, 'displayOrder' | 'require'>;
-    /** As it was left the last time. */
+    /** On from the start, so one colour is one level in every row; off where it was left off. */
     on: boolean;
     /** Turned on or off: it is kept, and the rows and the spectra are drawn on the other scales. */
     changed(on: boolean): void;

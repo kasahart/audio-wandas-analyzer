@@ -2035,7 +2035,8 @@ test('renderScript: a detail error is not asked again on every render until the 
         } }));
         await nextAnimationFrame(env.dom);
     }
-    const failedTrackRequests = detailRequests().filter((msg: any) => msg.filePath === initial.filePath);
+    // (Linked, the scales' extents are asked for by themselves, once: they are not the lane's.)
+    const failedTrackRequests = detailRequests().filter((msg: any) => msg.filePath === initial.filePath && !msg.extents);
     assert.equal(failedTrackRequests.length, 1, 'renders after the error must not ask for the spectrogram again');
     env.dom.window.close();
 });
@@ -2060,7 +2061,8 @@ test('renderScript: a failed spectrogram is asked for again once the retry pause
         actions: [{ action: 'set-loop-region', payload: { start: 0.1, end: 0.2 } }],
     } }));
     await nextAnimationFrame(env.dom);
-    const failedTrackRequests = detailRequests().filter((msg: any) => msg.filePath === initial.filePath);
+    // (Linked, the scales' extents are asked for by themselves, once: they are not the lane's.)
+    const failedTrackRequests = detailRequests().filter((msg: any) => msg.filePath === initial.filePath && !msg.extents);
     assert.equal(failedTrackRequests.length, 2, 'after the pause the lane asks for its spectrogram again');
     env.dom.window.Date.now = realNow;
     env.dom.window.close();

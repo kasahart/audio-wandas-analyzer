@@ -101,8 +101,8 @@ test('a button\'s or menu\'s spoken name contains the words it shows, in both la
         const html = resultsPaneHtml({ toolbarHtml: toolbarHtml(spec, getStrings(locale)), tracksHtml: '', audioHtml: '', emptyMessage: '', axisWidth: 64, spectrumBandsPerOctave: 0 }, getStrings(locale));
         let checked = 0;
         for (const [, label, text] of html.matchAll(/<(?:button|summary)\b[^>]* aria-label="([^"]*)"[^>]*>([^<]*)<\/(?:button|summary)>/g)) {
-            const shown = text.trim();
-            if (!/[\p{L}\p{N}]/u.test(shown)) continue; // a symbol such as ⚙ or −: its name says what it does instead
+            const shown = text.replace(/^⚙/u, '').trim(); // the word beside a symbol is what is said
+            if (!/[\p{L}\p{N}]/u.test(shown)) continue; // a symbol such as −: its name says what it does instead
             checked += 1;
             assert.ok(label.includes(shown), `Rule: a control's aria-label contains its visible text (${locale}: "${shown}" vs "${label}"). Fix: the aria* string in src/shared/i18n/strings.ts.`);
         }

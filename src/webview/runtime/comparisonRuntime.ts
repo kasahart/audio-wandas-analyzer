@@ -314,7 +314,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** What a channel's levels are of (unit, reference, the reference's name): channels of another are on another scale (R4). */
     const levelOf = (ch: ChannelSummary | undefined): string => levelKeyOf(trackLevelInput([ch], undefined));
     const linkedScales = createLinkedScales({
-        document, trackStore, on: persistedWebviewState.linkScales === true,
+        document, trackStore, on: persistedWebviewState.linkScales !== false,
         changed(on) { persistWebviewState({ linkScales: on }); scheduleRender(); cursorAnswers.schedule('immediate'); },
     });
     const spectrumBands = createSpectrumBands({

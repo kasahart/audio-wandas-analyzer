@@ -1,16 +1,21 @@
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { buildUiSmokeLoudLastHtml, buildUiSmokeTwoLevelsHtml } from './buildHtml';
+import { buildUiSmokeHtml, buildUiSmokeLoudLastHtml, buildUiSmokeTwoLevelsHtml } from './buildHtml';
 import { openRowRange, pointOnLane, pointOnRowAxis, rowFigure, rowRange, ROW_SPECTROGRAM, type RowAxis } from './tracksFigures';
 
 
 /** The range popover's Min and Max after double-clicking that axis of track `trackIndex`'s row. */
 const rangeAt = (page: Page, axis: RowAxis, trackIndex: number): Promise<{ min: string; max: string }> => rowRange(page, axis, trackIndex);
 
-test('linking the scales gives every track the same amplitude and colour scale; unlinking gives each its own again', async ({ page }) => {
+test('every track has the same amplitude and colour scale from the start; Link axes off gives each its own, and on again the same', async ({ page }) => {
     await page.setContent(buildUiSmokeTwoLevelsHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row')).toHaveCount(2);
     const link = page.locator('#toolbar [data-action="link-scales"]');
+    // Linked from the start (docs/design-spec.md 10): one colour is one level in every row.
+    await expect(link).toHaveAttribute('aria-pressed', 'true');
+    expect(await rangeAt(page, 'colour', 0)).toEqual({ min: '-92', max: '-16' });
+    expect(await rangeAt(page, 'colour', 1)).toEqual({ min: '-92', max: '-16' });
+    await link.click();
     await expect(link).toHaveAttribute('aria-pressed', 'false');
 
     const loud = await rangeAt(page, 'amplitude', 0);
@@ -46,10 +51,13 @@ test('linked, the rows in view share the scale of every recording, also of one f
     await page.setContent(buildUiSmokeLoudLastHtml(20), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row')).toHaveCount(20);
     await expect(page.locator(rowFigure(19))).toHaveCount(0);
+    const link = page.locator('#toolbar [data-action="link-scales"]');
+    await link.click();
+    await expect(link).toHaveAttribute('aria-pressed', 'false');
     const quiet = await rangeAt(page, 'amplitude', 0);
     expect(await rangeAt(page, 'colour', 0)).toEqual({ min: '-102', max: '-36' });
 
-    await page.locator('#toolbar [data-action="link-scales"]').click();
+    await link.click();
     await expect.poll(async () => Number((await rangeAt(page, 'amplitude', 0)).max), { timeout: 15000 }).toBeCloseTo(Number(quiet.max) * 4, 3);
     // The loud take's top, and 80 dB under it at most, each end then rounded outward to even dB (R9).
     await expect.poll(() => rangeAt(page, 'colour', 0), { timeout: 15000 }).toEqual({ min: '-98', max: '-16' });
@@ -63,6 +71,7 @@ test('linked, the rows in view share the scale of every recording, also of one f
 test('a waveform\'s amplitude range can be typed wider than the automatic one, and the other track (the scales not linked) shows the same numbers, as typed', async ({ page }) => {
     await page.setContent(buildUiSmokeTwoLevelsHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row')).toHaveCount(2);
+    await page.locator('#toolbar [data-action="link-scales"]').click();
     const loud = await rangeAt(page, 'amplitude', 0);
     const quiet = await rangeAt(page, 'amplitude', 1);
     // Twice the quiet track's automatic range, typed on it.
@@ -124,9 +133,13 @@ test('the colour bar says it sets the colour scale when the pointer is on it', a
 test('tracks in another unit keep their own scales when linked', async ({ page }) => {
     await page.setContent(buildUiSmokeTwoLevelsHtml('Pa'), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row')).toHaveCount(2);
+    const link = page.locator('#toolbar [data-action="link-scales"]');
+    await link.click();
+    await expect(link).toHaveAttribute('aria-pressed', 'false');
     const quiet = await rangeAt(page, 'amplitude', 1);
     const quietColour = await rangeAt(page, 'colour', 1);
-    await page.locator('#toolbar [data-action="link-scales"]').click();
+    await link.click();
+    await expect(link).toHaveAttribute('aria-pressed', 'true');
     expect(await rangeAt(page, 'amplitude', 1)).toEqual(quiet);
     expect(await rangeAt(page, 'colour', 1)).toEqual(quietColour);
 });
@@ -146,3 +159,14 @@ test('a new STFT from ⚙ keeps the lower frequency set on the axis', async ({ p
     });
     expect(display).toMatchObject({ minFrequencyHz: 500, maxFrequencyHz: 2000 });
 });
+
+for (const language of ['en', 'ja'] as const) {
+    test(`the settings and reference buttons say what they are in words, and a row is no higher for it: ${language}`, async ({ page }) => {
+        const strings = getStrings(language);
+        await page.setContent(buildUiSmokeHtml(language), { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('#toolbar [data-action="spectrogram-settings"]')).toHaveText(`⚙ ${strings.btnAnalysisSettings}`);
+        await expect(page.locator('[data-action="set-pair-reference"]')).toHaveText(strings.pairReferenceSet);
+        // (166 px with symbols alone; the words of every button would make it 189.)
+        expect((await page.locator('.track-row').boundingBox())!.height, 'Rule: words are on ⚙ and ◎ only (docs/design-spec.md 10). Fix: src/webview/runtime/tracks/trackLaneHtml.ts').toBeLessThanOrEqual(170);
+    });
+}

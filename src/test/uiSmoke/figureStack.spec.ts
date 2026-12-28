@@ -123,6 +123,10 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     const stack = await drawnStack(page);
     expect(stack.failure).toBeNull();
     expect(stack.lanes.map(lane => lane.id)).toEqual(['stack']);
+    // The two-colour bar says whose each colour is, the base's first as in the bar.
+    const names = page.locator('[data-stage-stack-names] .stack-bar-name');
+    await expect(names).toHaveCount(2);
+    for (const [at, file] of [files![ROW.base], files![ROW.differs]].entries()) await expect(names.nth(at)).toContainText(path.basename(file.filePath, '.wav'));
     const [said] = stack.stacks;
     expect(said).toMatchObject({ lane: 'stack', status: 'drawn', gone: 3, full: 9 });
     // Two heights stay (the band the compared recording has more in, the tone the base has more of); most are faint.

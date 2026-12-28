@@ -974,6 +974,8 @@ for (const language of ['en', 'ja'] as const) {
         // 340 px: a narrow panel. The conditions that have no room wait in the menu, the least needed first, and are used there.
         await page.setViewportSize({ width: 340, height: 700 });
         await expect.poll(async () => (await rowSeen(page)).more.length, { message: 'at 340 px some conditions wait in the menu' }).toBeGreaterThan(0);
+        // (Some may wait there at 556 px already: the row is laid again for its new width a moment after.)
+        await expect.poll(async () => (await rowSeen(page)).lines, { message: `${ROW_RULE} (340 px, ${language})` }).toBeLessThanOrEqual(3);
         now = await rowSeen(page);
         expect(now.lines, `${ROW_RULE} (340 px, ${language})`).toBeLessThanOrEqual(3);
         expect([...now.row, ...now.more].sort(), `${ROW_RULE} No condition is lost.`).toEqual([...every].sort());
@@ -984,8 +986,11 @@ for (const language of ['en', 'ja'] as const) {
         await menu.locator('> summary').click();
         const link = menu.locator('[data-cond-over] [data-action="link-scales"]');
         await expect(link, `${ROW_RULE} A condition in the menu is in reach.`).toBeVisible();
-        await link.click();
-        await expect(link, 'used from the menu, its state is written on it').toHaveAttribute('aria-pressed', 'true');
+        // (On from the start: a press turns it off, the next on again.)
+        for (const pressed of ['false', 'true']) {
+            await link.click();
+            await expect(link, 'used from the menu, its state is written on it').toHaveAttribute('aria-pressed', pressed);
+        }
         await expect(menu, 'the menu stays open for a condition used in it').toHaveAttribute('open', '');
         await page.keyboard.press('Escape');
         await expect(menu).not.toHaveAttribute('open', '');

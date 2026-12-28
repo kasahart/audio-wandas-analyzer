@@ -836,6 +836,12 @@ export function renderComparisonStyles(): string {
         /* Under a trigger's events: the lanes' Figure, its readout row above it and each event's controls over it. */
         .track-stage-lanes-row { display: flex; justify-content: flex-end; align-items: center; min-height: 18px; padding: 0 2px; flex: 0 0 auto; }
         .track-stage-lanes-row[hidden] { display: none; }
+        /* Whose colour each half of the two-colour bar is, right above it; the readout has what is left of the row. */
+        .stack-bar-names { display: flex; gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 60%; font-size: 12px; margin-left: 10px; }
+        .stack-bar-names[hidden] { display: none; }
+        .stack-bar-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+        .stack-bar-name > i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+        .stack-bar-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .track-stage-lanes-row > .plot-readout { justify-content: flex-end; }
         /* The events' plot and each lane keep a height to be read at; a few fill the window, many grow the view, which scrolls. */
         .track-stage[data-layout="overlay"][data-lanes-figure="true"] { flex: 1 0 auto; }
@@ -1377,9 +1383,8 @@ export function renderComparisonStyles(): string {
         .pair-ref-btn { display: inline-flex; align-items: center; gap: 2px; }
         .pair-ref-btn > * { pointer-events: none; }
         .track-channel-lane-header .pair-ref-btn { margin-left: auto; padding: 0 3px; min-height: 0; height: 20px; }
-        .pair-ref-badge { display: none; font-size: 12px; }
+        .pair-ref-badge { font-size: 12px; white-space: nowrap; }
         .pair-ref-btn.is-active { color: var(--accent-text); }
-        .pair-ref-btn.is-active .pair-ref-badge { display: inline; }
         .spectrum-height-resizer { left: 0; right: 0; top: -3px; height: 6px; }
         /* A Figure of the bottom panel (screens/tracksFigure.ts): its canvas fills the box the panel sizes. */
         .tracks-figure { position: relative; width: 100%; height: 140px; overflow: hidden; }
