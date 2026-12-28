@@ -431,3 +431,30 @@ def test_a_table_that_is_locked_is_not_taken_for_a_damaged_one(tmp_path: Path) -
             index.rows()
         other.rollback()
     assert len(index.rows()) == 2
+
+
+def test_an_update_goes_on_when_another_connection_makes_the_damaged_table_afresh(tmp_path: Path) -> None:
+    file = tmp_path / "t.sqlite"
+    names = [f"r{i}.wav" for i in range(3)]
+    for name in names:
+        _write(tmp_path / name, seconds=0.3)
+    targets = [_target(tmp_path, name) for name in names]
+    update = SummaryIndex(file)
+    update.build(tmp_path, targets)
+    held = file.read_bytes()
+    # The last page, of the last rows: a screen that reads them all meets it, the update's first row does not.
+    file.write_bytes(held[:-4096] + b"\xa5" * 4096)
+    if os.name == "nt":
+        with pytest.raises(sqlite3.DatabaseError):  # a file an update holds open cannot be removed there
+            SummaryIndex(file).rows()
+        return
+    assert SummaryIndex(file).rows() == []
+    update.build(tmp_path, targets[:1])
+    update.keep_seconds_per_row(2.0)
+    assert {row["path"] for row in SummaryIndex(file).rows()} == {"r0.wav"}
+    assert update.seconds_per_row() == 2.0
+
+
+def test_a_table_that_cannot_be_opened_says_so(tmp_path: Path) -> None:
+    with pytest.raises(sqlite3.OperationalError, match="unable to open database file"):
+        SummaryIndex(tmp_path / "no-such-folder" / "t.sqlite")

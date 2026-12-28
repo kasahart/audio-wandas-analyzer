@@ -331,34 +331,40 @@ class SummaryIndex:
         self._file = str(file)
         self._definition = definition
         self._key = definition_key(definition)
+        self._db = sqlite3.connect(self._file)
         try:
-            self._open()
+            self._prepare()
         except sqlite3.DatabaseError as error:
             self._start_afresh(error)
 
     def _start_afresh(self, error: sqlite3.DatabaseError) -> None:
-        self._db.close()
         if not _damaged(error):
             raise error
+        self._db.close()
         try:
             for name in (self._file, f"{self._file}-journal", f"{self._file}-wal", f"{self._file}-shm"):
                 Path(name).unlink(missing_ok=True)
         except OSError as removing:
             raise error from removing
         LOG.warning("a damaged summary table is made afresh (%s): %s", self._file, error)
-        self._open()
+        self._db = sqlite3.connect(self._file)
+        self._prepare()
 
     def _with_table(self, step: Callable[[sqlite3.Connection], Answer]) -> Answer:
         try:
             return step(self._db)
         except sqlite3.DatabaseError as error:
-            if not _damaged(error):
-                raise
-            self._start_afresh(error)
+            if getattr(error, "sqlite_errorcode", 0) == sqlite3.SQLITE_READONLY_DBMOVED:
+                # Another connection made the file afresh meanwhile (a screen read the table during an update): on
+                # with the new file.
+                self._db.close()
+                self._db = sqlite3.connect(self._file)
+                self._prepare()
+            else:
+                self._start_afresh(error)
             return step(self._db)
 
-    def _open(self) -> None:
-        self._db = sqlite3.connect(self._file)
+    def _prepare(self) -> None:
         self._db.executescript(
             """
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -491,12 +497,17 @@ class SummaryIndex:
 
     def seconds_per_row(self) -> float | None:
         """Seconds of one process one recording (all its channels) took in the last update; None before one."""
-        found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
+        found = self._with_table(
+            lambda db: db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
+        )
         return float(found[0]) if found is not None else None
 
     def keep_seconds_per_row(self, seconds: float) -> None:
-        self._db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', ?)", (repr(float(seconds)),))
-        self._db.commit()
+        def keep(db: sqlite3.Connection) -> None:
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', ?)", (repr(float(seconds)),))
+            db.commit()
+
+        self._with_table(keep)
 
     def rows(self) -> list[Row]:
         return [
