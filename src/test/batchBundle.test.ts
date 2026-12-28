@@ -33,7 +33,7 @@ test('a recording whose channels are all targets runs whole; one with only some 
     assert.equal(folder, 'Standard_batch_20261026-010203');
     assert.deepEqual(files.map(file => file.name), ['Standard.recipe.json', 'Standard.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'README.txt']);
     assert.equal(JSON.parse(files[1].text).nodes[0].operation, 'wandas.frame.get_channel');
-    assert.equal(files[2].text, '\uFEFFpath,channel,recipe,factor,unit,reference,sample_id\r\nL1/a.wav,,Standard.recipe.json,,,,S1\r\nL2/b.wav,2,Standard.ch2.recipe.json,,,,S2\r\nm.wav,,Standard.recipe.json,,,,S3\r\n');
+    assert.equal(files[2].text, '\uFEFFpath,channel,recipe,factor,unit,reference,content_id,sample_id\r\nL1/a.wav,,Standard.recipe.json,,,,,S1\r\nL2/b.wav,2,Standard.ch2.recipe.json,,,,,S2\r\nm.wav,,Standard.recipe.json,,,,,S3\r\n');
     const readme = files[4].text;
     assert.ok(readme.indexOf('実行') < readme.indexOf('Run (wandas'), 'Japanese first, English under it');
     assert.match(readme, /--root "\/d"/);
@@ -59,7 +59,7 @@ test('a CSV id column called path, channel or recipe is written as id_<name>, so
     const attributes = new Map([['/d/a.wav', { path: '/archive/a_original.wav' }]]);
     const all = datasetRows(['/d/a.wav'], '/d', attributes, new Map([['/d/a.wav', 1]]));
     const { files } = batchBundle({ recipe, recipeName: 'Standard', rows: all, allRows: all, rootPath: '/d', idColumn: 'path', now: new Date(2026, 9, 26), calibrations: () => [] });
-    assert.equal(files.find(file => file.name === 'targets.csv')?.text, '\uFEFFpath,channel,recipe,factor,unit,reference,id_path\r\na.wav,,Standard.recipe.json,,,,/archive/a_original.wav\r\n');
+    assert.equal(files.find(file => file.name === 'targets.csv')?.text, '\uFEFFpath,channel,recipe,factor,unit,reference,content_id,id_path\r\na.wav,,Standard.recipe.json,,,,,/archive/a_original.wav\r\n');
 });
 
 test('a Recipe that compares two channels of a recording runs on whole recordings: one Recipe, no channel targets', () => {
@@ -70,7 +70,7 @@ test('a Recipe that compares two channels of a recording runs on whole recording
     const rows = all.filter(row => row.filePath !== '/d/a.wav' || row.ch === 2);
     const { files } = batchBundle({ recipe: cross, recipeName: 'Pair', rows, allRows: all, rootPath: '/d', idColumn: '', now: new Date(2026, 9, 26), calibrations: () => [] });
     assert.deepEqual(files.map(file => file.name), ['Pair.recipe.json', 'targets.csv', 'run_recipe.py', 'README.txt']);
-    assert.equal(files[1].text, '\uFEFFpath,channel,recipe,factor,unit,reference\r\na.wav,,Pair.recipe.json,,,\r\nb.wav,,Pair.recipe.json,,,\r\n');
+    assert.equal(files[1].text, '\uFEFFpath,channel,recipe,factor,unit,reference,content_id\r\na.wav,,Pair.recipe.json,,,,\r\nb.wav,,Pair.recipe.json,,,,\r\n');
 });
 
 test('the README says that the Recipe uses the ends of a recording which the plots leave out (R1)', () => {
@@ -84,7 +84,7 @@ test('the bundle hands on each recording\'s calibration, and names those that ha
     const all = datasetRows(files, '/d', new Map(), new Map([[files[0], 2], [files[1], 2], [files[2], 2], [files[3], 1], [files[4], 1], [files[5], 1]]));
     const pascal = (channelIndex: number, factor: number): AppliedCalibration => ({ channelIndex, source: 'manual', factor, unit: 'Pa', referenceValue: 2e-5 });
     const known: Record<string, AppliedCalibration[]> = {
-        '/d/both.wav': [pascal(0, 0.1), { ...pascal(1, 12.345678901234567), unit: 'm/s^2', referenceValue: 1e-6 }], '/d/one.wav': [pascal(1, 10)], '/d/ch2.wav': [pascal(0, 3), pascal(1, 10)], '/d/plain.wav': [],
+        '/d/both.wav': [pascal(0, 0.1), { ...pascal(1, 12.345678901234567), unit: 'V;rms', referenceValue: 1e-6, sourceContentId: 'sha256:ab' }], '/d/one.wav': [pascal(1, 10)], '/d/ch2.wav': [pascal(0, 3), pascal(1, 10)], '/d/plain.wav': [],
         // Its own calibration comes with the file: given again, the factor would count twice.
         '/d/own.wdf': [{ ...pascal(0, 20), source: 'embedded' }],
     };
@@ -92,13 +92,13 @@ test('the bundle hands on each recording\'s calibration, and names those that ha
     const written = batchBundle({ recipe, recipeName: 'Standard', rows, allRows: all, rootPath: '/d', now: new Date(2026, 9, 26), calibrations: path => known[path] }).files;
     const text = (name: string): string => written.find(file => file.name === name)?.text ?? '';
     assert.deepEqual(csvRecords(text('targets.csv')), [
-        ['path', 'channel', 'recipe', 'factor', 'unit', 'reference'],
-        ['both.wav', '', 'Standard.recipe.json', '0.1;12.345678901234567', 'Pa;m/s^2', '0.00002;0.000001'],
-        ['one.wav', '', 'Standard.recipe.json', ';10', ';Pa', ';0.00002'],
-        ['ch2.wav', '2', 'Standard.ch2.recipe.json', '10', 'Pa', '0.00002'],
-        ['plain.wav', '', 'Standard.recipe.json', '', '', ''],
-        ['own.wdf', '', 'Standard.recipe.json', '', '', ''],
-        ['late.wav', '', 'Standard.recipe.json', '', '', ''],
+        ['path', 'channel', 'recipe', 'factor', 'unit', 'reference', 'content_id'],
+        ['both.wav', '', 'Standard.recipe.json', '0.1;12.345678901234567', 'Pa;"V;rms"', '0.00002;0.000001', ';sha256:ab'],
+        ['one.wav', '', 'Standard.recipe.json', ';10', ';Pa', ';0.00002', ';'],
+        ['ch2.wav', '2', 'Standard.ch2.recipe.json', '10', 'Pa', '0.00002', ''],
+        ['plain.wav', '', 'Standard.recipe.json', '', '', '', ''],
+        ['own.wdf', '', 'Standard.recipe.json', '', '', '', ''],
+        ['late.wav', '', 'Standard.recipe.json', '', '', '', ''],
     ], 'Rule: a bundle holds the calibration the app\'s numbers are of (#1290). Fix: calibrationCells() in batchBundle.ts.');
     const readme = text('README.txt');
     for (const said of ['次の 2 件は、校正していません', 'Uncalibrated (2)', 'not read yet when this was exported (1)', '次の 1 件は、書き出したときに校正をまだ読めていませんでした', '\n    one.wav ch1\n    plain.wav\n', '\n    late.wav\n']) {

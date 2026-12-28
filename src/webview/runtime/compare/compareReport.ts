@@ -143,18 +143,19 @@ const settlingNote = (input: ReportInput): string => (input.recipe && recipeNode
     ? `; the trim after a sharpness leaves out its first ${SETTLING_S} s, where the calculation is still settling, as the comparison does` : '');
 
 /** What they add of calibrated recordings: the comparison runs the chain on Frames that hold their calibration, which the Recipe does not. */
-const calibrationNote = (input: ReportInput): string => (calibrationsIn(input).some(file => file.channels.length)
+const calibrationNote = (input: ReportInput): string => (calibrationsIn(input).some(file => file.channels?.length)
     ? '; it holds no calibration: before it, give each file of calibrations its channels\' own, with_calibration (a factor is of the values the file gives, so a .wdf that holds a factor takes the two multiplied)' : '');
 
 /**
  * The calibrations of the files compared and of their bases, each file once, its channels from 1 as every file of the
- * folder writes them. No channels: uncalibrated. One the file holds itself (a .wdf) says so: whoever loads it has it.
+ * folder writes them: the ones entered in the app. A channel not named is uncalibrated; of a .wdf it has the calibration
+ * the file holds, if it holds one, which whoever loads it gets with it (`inFile`). null: not known yet.
  */
-function calibrationsIn(input: Pick<ReportInput, 'slots' | 'row'>): Array<{ file: string; path: string; channels: Array<Record<string, unknown>> }> {
+function calibrationsIn(input: Pick<ReportInput, 'slots' | 'row'>): Array<{ file: string; path: string; inFile?: true; channels: Array<Record<string, unknown>> | null }> {
     const files = new Map(compared(input).flatMap(({ path }) => input.row(path).calibrations).map(item => [item.path, item.channels]));
     return [...files].map(([path, channels]) => ({
-        file: baseName(path), path,
-        channels: channels.map(({ channelIndex, source, factor, unit, referenceValue }) => ({ channel: channelIndex + 1, ...(source === 'embedded' ? { inFile: true } : { factor }), unit, reference: referenceValue })),
+        file: baseName(path), path, ...(path.toLowerCase().endsWith('.wdf') ? { inFile: true as const } : {}),
+        channels: channels && channels.filter(item => item.source !== 'embedded').map(({ channelIndex, factor, unit, referenceValue }) => ({ channel: channelIndex + 1, factor, unit, reference: referenceValue })),
     }));
 }
 
@@ -174,7 +175,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         ...(input.selection ? { selection: input.selection } : {}),
         // Events picked out on the comparison: the figure is without them, the Recipe file (one for all recordings) is not.
         ...(input.excluded?.length ? { excludedEvents: input.excluded.map(item => ({ step: item.trigger, file: baseName(item.path), path: item.path, channel: item.channel, eventIds: [...item.ids] })) } : {}),
-        // Factor, unit and level reference (0 dB) of each file's channels, as the app applies them (no channels: uncalibrated).
+        // Factor, unit and level reference (0 dB) of each file's channels, as entered in the app. A channel not named is uncalibrated, or of an `inFile` file has what the file holds.
         calibrations: calibrationsIn(input),
         comparisons: compared(input).map(({ slot, path }) => { const row = input.row(path); return { slot, file: row.label, channel: row.channel, base: row.base }; }),
     };

@@ -34,6 +34,11 @@ export function csvField(text: string): string {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/** Several values in one field, joined with ';': one is quoted as a field is when it holds a ';', a quote or a line break. */
+export function csvList(values: readonly string[]): string {
+    return values.map(text => (/[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)).join(';');
+}
+
 /**
  * A CSV the Analyzer wrote, as records of fields: the inverse of `csvField` (RFC 4180: quoted fields, doubled quotes,
  * line breaks inside quotes; CRLF or LF between records; a leading BOM dropped; a last line break ends the last record).

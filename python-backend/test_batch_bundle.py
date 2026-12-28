@@ -14,6 +14,7 @@ import soundfile as sf
 import wandas as wd
 from wandas.pipeline import RecipePlan
 
+from services.analysis_engine import file_content_id
 from services.calibration_profile import resolve_calibration_profile
 
 REPO = Path(__file__).parents[1]
@@ -81,7 +82,7 @@ def test_an_exported_bundle_runs_its_recipe_over_its_targets_and_the_outputs_loa
     ]
     # A missing recording is written down and does not stop the rest.
     with open(folder / "targets.csv", "a", encoding="utf-8", newline="") as targets:
-        targets.write("gone.wav,,Standard.recipe.json,,,,S9\r\n")
+        targets.write("gone.wav,,Standard.recipe.json,,,,,S9\r\n")
     out = tmp_path / "out"
     run = subprocess.run(
         [sys.executable, str(folder / "run_recipe.py"), "--root", str(root), "--out", str(out), "--jobs", "2"],
@@ -207,13 +208,34 @@ def test_a_calibration_that_does_not_fit_the_recording_is_an_error_not_an_uncali
     module = _script()
     sf.write(tmp_path / "a.wav", np.zeros(100), 8000)
     frame = wd.read(tmp_path / "a.wav")
-    assert module._calibrated(frame, {"path": "a.wav", "channel": "", "recipe": "r"}) is frame, (
+    assert module._calibrated(frame, {"path": "a.wav", "channel": "", "recipe": "r"}, tmp_path / "a.wav") is frame, (
         "a list without the columns"
     )
     with pytest.raises(ValueError, match="channel 2; the recording has 1"):
-        module._calibrated(frame, {"factor": ";2", "unit": ";Pa", "reference": ";2e-5"})
+        module._calibrated(frame, {"factor": ";2", "unit": ";Pa", "reference": ";2e-5"}, tmp_path / "a.wav")
     with pytest.raises(ValueError, match="another number"):
-        module._calibrated(frame, {"factor": "1;2", "unit": "Pa", "reference": "2e-5;2e-5"})
+        module._calibrated(frame, {"factor": "1;2", "unit": "Pa", "reference": "2e-5;2e-5"}, tmp_path / "a.wav")
+
+
+def test_a_calibration_keeps_a_unit_with_a_semicolon_and_is_of_the_content_it_was_entered_for(tmp_path: Path) -> None:
+    module = _script()
+    path = tmp_path / "two.wav"
+    sf.write(path, np.full((100, 2), 0.25), 8000)
+    frame = wd.read(path)
+    content = file_content_id(path)
+    row = {"factor": "2;3", "unit": '"V;rms";Pa', "reference": "1;2e-5", "content_id": f"{content};"}
+    calibrated = module._calibrated(frame, row, path)
+    assert [(item.calibration.factor, item.calibration.unit) for item in calibrated.channels] == [
+        (2, "V;rms"),
+        (3, "Pa"),
+    ]
+    of_one = {"channel": "2", "factor": "3", "unit": "V;rms", "reference": "1", "content_id": content}
+    assert module._calibrated(frame, of_one, path).channels[1].calibration.unit == "V;rms"
+    # Recorded again under its name: the factor is of another sound.
+    sf.write(path, np.full((100, 2), 0.5), 8000)
+    for given in (row, of_one):
+        with pytest.raises(ValueError, match="changed since it was calibrated"):
+            module._calibrated(wd.read(path), given, path)
 
 
 def test_the_index_says_what_caused_a_failure_and_the_script_asks_for_the_extras_the_recipe_needs(

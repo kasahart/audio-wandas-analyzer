@@ -49,9 +49,9 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     // UTF-8 with a BOM and CRLF, as every CSV the Analyzer writes (src/shared/utils/csv.ts csvFile).
     expect(targetsCsv.startsWith('\uFEFF') && targetsCsv.endsWith('\r\n')).toBe(true);
     const targets = targetsCsv.slice(1).trimEnd().split('\r\n');
-    expect(targets[0]).toBe('path,channel,recipe,factor,unit,reference,sample_id');
+    expect(targets[0]).toBe('path,channel,recipe,factor,unit,reference,content_id,sample_id');
     expect(targets.length - 1).toBe(visible);
-    expect(targets.slice(1).every(line => /^L2_[^,]+\.wav,2,[^,]+\.ch2\.recipe\.json,,,,S\d+$/.test(line))).toBe(true);
+    expect(targets.slice(1).every(line => /^L2_[^,]+\.wav,2,[^,]+\.ch2\.recipe\.json,,,,,S\d+$/.test(line))).toBe(true);
     expect(JSON.parse(filtered.files[0].text!).nodes[0].operation).toBe('wandas.frame.get_channel');
     // All: every recording, whole (its channels together), with the Recipe as it is.
     // The table's exports are in its 書き出し menu.

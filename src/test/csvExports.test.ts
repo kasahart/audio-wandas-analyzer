@@ -60,7 +60,7 @@ test('a batch\'s targets.csv keeps a recording path and an id column with commas
     const all = datasetRows(files, '/d', matchCsv(picked, files, '/d').attributes, new Map());
     const { files: written } = batchBundle({ recipe, recipeName: 'Standard', rows: all, allRows: all, rootPath: '/d', idColumn: 'id, "sample"', now: new Date(2026, 0, 1), calibrations: () => [] });
     const records = assertCsvFormat(written.find(file => file.name === 'targets.csv')?.text ?? '', 'targets.csv');
-    assert.deepEqual(records, [['path', 'channel', 'recipe', 'factor', 'unit', 'reference', 'id, "sample"'], ['a, b.wav', '', 'Standard.recipe.json', '', '', '', 'S1']]);
+    assert.deepEqual(records, [['path', 'channel', 'recipe', 'factor', 'unit', 'reference', 'content_id', 'id, "sample"'], ['a, b.wav', '', 'Standard.recipe.json', '', '', '', '', 'S1']]);
 });
 
 test('every CSV the Analyzer writes quotes its fields through shared/utils/csv.ts: no writer doubles quotes of its own', () => {
