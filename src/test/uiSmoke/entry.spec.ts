@@ -120,6 +120,18 @@ test('the table shows each file\'s own information from its header (length, samp
     expect(lines.find(line => line.startsWith(`${base(second)},1,`))).toBe(`${base(second)},1,${Number(before[0])},${before[1]},${STR.entryCalibrated},,,`);
 });
 
+test('a recording whose file ends before the length its header says is marked in the table, with both lengths in the footer; the length shown is what is there (#1240)', async ({ page }) => {
+    const STR = getStrings('en');
+    const files: ScannedFile[] = ['whole.wav', 'copy_stopped_halfway.wav'].map(name => ({ filePath: `/w/${name}`, result: { ok: true, input: { channels: ['L'], durationS: 2, fs: 48000 } } }));
+    await openEntry(page, files, { headers: { '/w/copy_stopped_halfway.wav': { channels: 1, durationS: 1, sampleRate: 48000, declaredS: 2 } } });
+    const mark = rows(page).filter({ hasText: STR.cutBadge });
+    await expect(mark, 'Rule: only a file that ends early is marked. Fix: cutBadge.ts').toHaveCount(1);
+    await expect(mark).toContainText('copy_stopped_halfway');
+    await expect(mark).toContainText('1.00');
+    await mark.getByText(STR.cutBadge, { exact: true }).hover();
+    await expect(page.locator('#hint-footer')).toHaveText(STR.cutBadgeTitle.replace('{seconds}', '1.00').replace('{declared}', '2.00'));
+});
+
 test('a row\'s ✎ under a resting pointer: the footer says its new hint, the memo, once it is written; the button is the same one (#781)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');

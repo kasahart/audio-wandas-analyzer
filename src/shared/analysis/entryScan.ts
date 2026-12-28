@@ -43,7 +43,7 @@ export interface EntryProbeCancelMessage {
 
 /** Host → webview: one file's header: its channels, unknown (a format read only by its decoder), or why it could not be read; `calibrated`: the channels (from 0) with a calibration. */
 export type EntryProbePublication =
-    | { type: 'entry-probe-result'; requestId: string; filePath: string; channels?: number; durationS?: number; sampleRate?: number; calibrated?: number[]; unknown?: true; error?: string }
+    | { type: 'entry-probe-result'; requestId: string; filePath: string; channels?: number; durationS?: number; declaredS?: number; sampleRate?: number; calibrated?: number[]; unknown?: true; error?: string }
     | { type: 'entry-probe-done'; requestId: string };
 
 /** Webview → host: keep this condition table for the next session (null forgets it). */
@@ -147,8 +147,8 @@ export interface EntryScanPorts {
     recipe?(): Promise<RecipeDocument>;
     /** The bytes of a listed file, for reading the CSV/TSV files among them as metadata tables. */
     readFile?(filePath: string): Promise<Uint8Array>;
-    /** A file's first `length` bytes, for its header. */
-    readHead?: (filePath: string, length: number) => Promise<Uint8Array>;
+    /** A file's first `length` bytes, for its header, and how many it has in all (`size`). */
+    readHead?: (filePath: string, length: number) => Promise<{ bytes: Uint8Array; size: number }>;
     /** Stored values: the folder's session and CSV (large) may come from a file or IndexedDB, so a read may wait. */
     read(key: string): unknown;
     write(key: string, value: unknown): void | PromiseLike<void>;
@@ -210,11 +210,14 @@ export async function runEntryProbe(
     isCurrent: () => boolean,
 ): Promise<void> {
     const readFile = ports.readFile?.bind(ports);
-    const read = ports.readHead ?? (readFile ? (filePath: string) => readFile(filePath) : undefined);
+    const read = ports.readHead ?? (readFile ? async (filePath: string) => { const bytes = await readFile(filePath); return { bytes, size: bytes.length }; } : undefined);
     for (const filePath of message.filePaths) {
         if (!isCurrent()) return;
         let probe: ChannelProbe;
-        try { probe = read ? channelsFromHeader(await read(filePath, AUDIO_HEAD_BYTES), filePath) : { unknown: true }; } catch (error) { probe = { error: reason(error) }; }
+        try {
+            const head = await read?.(filePath, AUDIO_HEAD_BYTES);
+            probe = head ? channelsFromHeader(head.bytes, filePath, head.size) : { unknown: true };
+        } catch (error) { probe = { error: reason(error) }; }
         if (!isCurrent()) return;
         await publish({ type: 'entry-probe-result', requestId: message.requestId, filePath, ...probe, calibrated: ports.calibrated?.(filePath) ?? [] });
     }

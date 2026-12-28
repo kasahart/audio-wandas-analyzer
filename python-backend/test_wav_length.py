@@ -1,0 +1,61 @@
+"""A WAV that ends before the length its header says (issue #1240): the track says both lengths."""
+
+from __future__ import annotations
+
+import struct
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from browser_service import create_service
+from services.analysis_engine import AnalysisEngine
+from services.analysis_service import AnalysisService
+from services.wav_length import declared_seconds
+
+RULE = "Rule: a file that ends early is not told as whole. Fix: services/wav_length.py, AnalysisService.analyze"
+RATE = 8000
+
+
+def _wav(tmp_path: Path) -> bytes:
+    path = tmp_path / "whole.wav"
+    sf.write(path, 0.1 * np.sin(np.arange(2 * RATE)), RATE, subtype="PCM_16")
+    return path.read_bytes()
+
+
+def _said(size: int, whole: bytes) -> bytes:
+    at = whole.index(b"data") + 4
+    return whole[:at] + struct.pack("<I", size) + whole[at + 4 :]
+
+
+@pytest.mark.parametrize("version", ["VS Code", "browser"])
+def test_a_track_of_a_file_cut_to_half_says_both_lengths(tmp_path: Path, version: str) -> None:
+    whole = _wav(tmp_path)
+    start = whole.index(b"data") + 8
+    for name, content, expected in (
+        ("whole", whole, (2.0, None)),
+        ("half", whole[: start + 2 * RATE], (1.0, 2.0)),
+        ("piped", _said(0x7FFFFFFF, whole), (2.0, None)),
+    ):
+        if version == "browser":
+            service: AnalysisService = create_service()
+            service.engine.load(f"{name}.wav", content)  # type: ignore[attr-defined]
+            result = service.analyze(f"/sources/{name}.wav")
+        else:
+            path = tmp_path / f"{name}.wav"
+            path.write_bytes(content)
+            result = AnalysisService(AnalysisEngine()).analyze(path)
+        assert (result["durationSeconds"], result.get("declaredSeconds")) == expected, f"{name}: {RULE}"
+
+
+def test_the_length_said_is_none_where_the_header_says_none(tmp_path: Path) -> None:
+    whole = _wav(tmp_path)
+    assert declared_seconds(whole) == 2.0
+    assert declared_seconds(_said(0xFFFFFFFF, whole)) is None
+    assert declared_seconds(b"fLaC" + whole[4:]) is None
+    assert declared_seconds(whole[:20]) is None and declared_seconds(b"") is None
+    size = 6 * 2**30
+    ds64 = b"ds64" + struct.pack("<IQQQI", 28, 0, size, 0, 0)
+    long = b"RF64" + whole[4:12] + ds64 + _said(0xFFFFFFFF, whole)[12:]
+    assert declared_seconds(long) == size / (2 * RATE)

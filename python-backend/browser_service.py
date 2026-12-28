@@ -20,6 +20,7 @@ from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
 from services.calibration_profile import finite_source_channel_peaks
 from services.live_answers import LIVE_HELD_SECONDS, keep_live, let_go
+from services.wav_length import WAV_HEAD_BYTES, declared_seconds
 from transport.command_dispatch import dispatch, validate_request
 
 MIB = 1024 * 1024
@@ -147,6 +148,7 @@ class BrowserEngine(AnalysisEngine):
             source_peaks=source_peaks,
             input_id=(content_id := f"sha256:{hashlib.sha256(payload).hexdigest()}"),
             content_id=content_id,
+            declared_seconds=declared_seconds(payload[:WAV_HEAD_BYTES]),
         )
         if passing:
             self._passing.add(path)

@@ -502,7 +502,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             readHead: async (path, length) => {
                 const file = folder.get(path) ?? sources.get(path)?.file;
                 if (!file) throw new Error(strings.entrySourceGone);
-                return new Uint8Array(await file.slice(0, length).arrayBuffer());
+                return { bytes: new Uint8Array(await file.slice(0, length).arrayBuffer()), size: file.size };
             },
             // A folder's session and CSV in IndexedDB (they outgrow localStorage); the rest as before.
             read: async key => (folderKeys.isFolderKey(key) ? folderKeys.read(key) : readSaved(key)),

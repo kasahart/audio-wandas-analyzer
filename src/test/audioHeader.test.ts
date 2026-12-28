@@ -20,7 +20,7 @@ test('a WAV header says its channels, a chunk before fmt (odd-sized, padded) ski
     // The length: the data chunk's size over the byte rate (10 minutes of 48 kHz 16-bit stereo).
     const long = wav(2);
     new DataView(long.buffer).setUint32(long.length - 4, 600 * 48000 * 2 * 2, true);
-    assert.deepEqual(channelsFromHeader(long, 'long.wav'), { channels: 2, durationS: 600, sampleRate: 48000 });
+    assert.deepEqual(channelsFromHeader(long, 'long.wav', long.length + 600 * 48000 * 2 * 2), { channels: 2, durationS: 600, sampleRate: 48000 });
     assert.ok('error' in channelsFromHeader(wav(0), 'a.wav'));
     assert.ok('error' in channelsFromHeader(new Uint8Array(ascii('not a wav file')), 'b.wav'));
     assert.ok('error' in channelsFromHeader(new Uint8Array(), 'empty.wav'));
@@ -60,7 +60,7 @@ test('the probe reads only each header, says each file, then is done; a file it 
         readHead: async (filePath: string, length: number) => {
             reads.push([filePath, length]);
             if (filePath === '/gone.wav') throw new Error('gone');
-            return wav(2);
+            return { bytes: wav(2), size: wav(2).length };
         },
     } as unknown as EntryScanPorts;
     const published: EntryProbePublication[] = [];
@@ -73,4 +73,34 @@ test('the probe reads only each header, says each file, then is done; a file it 
     published.length = 0;
     await runEntryProbe(ports, { type: 'entry-probe', requestId: 'p2', filePaths: ['/a.wav'] }, message => { published.push(message); }, () => false);
     assert.deepEqual(published, []);
+});
+
+test('a WAV that ends before the length its header says has the length that is there, and says the other', () => {
+    const rule = 'Rule: a file that ends early is not told as whole (#1240). Fix: wavLength in src/shared/analysis/audioHeader.ts.';
+    const second = 48000 * 2 * 2;
+    /** A stereo header whose data chunk says `size` bytes, of a file with `left` bytes after it (its first ones `next`). */
+    const of = (size: number, left: number, next: number[] = [1, 0, 2, 0, 3, 0, 4, 0]) => {
+        const head = new Uint8Array([...wav(2), ...next.slice(0, left)]);
+        new DataView(head.buffer).setUint32(wav(2).length - 4, size, true);
+        return channelsFromHeader(head, 'a.wav', wav(2).length + left);
+    };
+    const whole = { channels: 2, sampleRate: 48000 };
+    assert.deepEqual(of(2 * second, 2 * second), { ...whole, durationS: 2 });
+    assert.deepEqual(of(2 * second, second), { ...whole, durationS: 1, declaredS: 2 }, rule);
+    assert.deepEqual(of(2 * second, second + 3), { ...whole, durationS: 1, declaredS: 2 }, 'whole frames alone');
+    assert.deepEqual(of(2 * second, 0), { ...whole, durationS: 0, declaredS: 2 }, rule);
+    for (const untold of [0x7fffffff, 0x7ffffffc, 0xffffffff]) assert.deepEqual(of(untold, 2 * second), { ...whole, durationS: 2 }, 'written to a pipe: the length was not known, and nothing is missing');
+    const unfinished = of(0, 2 * second);
+    assert.ok('error' in unfinished && /0 s, and about 2\.00 s/.test(unfinished.error), rule);
+    assert.deepEqual(of(0, 0), { ...whole, durationS: 0 });
+    assert.deepEqual(of(0, 12, [...ascii('LIST'), ...le32(4)]), { ...whole, durationS: 0 }, 'empty, and another chunk after it');
+});
+
+test('an RF64 file says its length in its ds64 chunk', () => {
+    const size = 6 * 2 ** 30, ds64 = [...ascii('ds64'), ...le32(28), ...le32(0), ...le32(0), ...le32(size % 2 ** 32), ...le32(Math.floor(size / 2 ** 32)), ...new Array<number>(12).fill(0)];
+    const head = wav(2, [ds64]);
+    head.set(ascii('RF64'));
+    new DataView(head.buffer).setUint32(head.length - 4, 0xffffffff, true);
+    assert.deepEqual(channelsFromHeader(head, 'long.wav', head.length + size), { channels: 2, sampleRate: 48000, durationS: size / 192000 });
+    assert.deepEqual(channelsFromHeader(head, 'long.wav', head.length + 192000), { channels: 2, sampleRate: 48000, durationS: 1, declaredS: size / 192000 });
 });

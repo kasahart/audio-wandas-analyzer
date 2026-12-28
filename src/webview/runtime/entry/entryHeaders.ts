@@ -19,7 +19,7 @@ export function readCost(paths: readonly string[], durationOf: (path: string) =>
     return { seconds, ms: paths.length * PER_FILE_MS + PER_AUDIO_SECOND_MS * seconds };
 }
 
-export interface HeaderInfo { durationS?: number; sampleRate?: number; calibrated?: readonly number[] }
+export interface HeaderInfo { durationS?: number; /** What the header says, where the file ends before it. */ declaredS?: number; sampleRate?: number; calibrated?: readonly number[] }
 
 export interface HeaderProbe {
     /** Channels read from the headers, the headers that could not be read (why), and the lengths the headers say. */
@@ -79,9 +79,9 @@ export function createHeaderProbe(versionOf: (path: string) => number = () => 0,
             if (header.type === 'entry-probe-done') { running = null; return 'done'; }
             running.done++;
             const under = { version: running.asked.get(header.filePath) };
-            const { durationS, sampleRate, calibrated } = header;
+            const { durationS, declaredS, sampleRate, calibrated } = header;
             if (durationS !== undefined || sampleRate !== undefined || calibrated !== undefined) {
-                infoAnswers.set(header.filePath, { ...(durationS !== undefined ? { durationS } : {}), ...(sampleRate !== undefined ? { sampleRate } : {}), ...(calibrated !== undefined ? { calibrated } : {}) }, under);
+                infoAnswers.set(header.filePath, { ...(durationS !== undefined ? { durationS } : {}), ...(declaredS !== undefined ? { declaredS } : {}), ...(sampleRate !== undefined ? { sampleRate } : {}), ...(calibrated !== undefined ? { calibrated } : {}) }, under);
             }
             if (header.channels) channelAnswers.set(header.filePath, header.channels, under);
             else if (header.error) channelAnswers.fail(header.filePath, header.error, under);

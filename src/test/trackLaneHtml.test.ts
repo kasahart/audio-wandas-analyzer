@@ -36,7 +36,7 @@ test('the split between a lane\'s waveform and spectrogram is a separator the ke
 });
 
 const rowStrings = {
-    ariaDragHandle: 'Drag', uiLocale: 'en', clipBadgePossible: 'CLIP?', clipBadgeOver: 'Over 1', clipBadgeTitle: 'Clipped', clipBadgePossibleTitle: 'Possibly', clipBadgeOverTitle: 'Over',
+    ariaDragHandle: 'Drag', uiLocale: 'en', clipBadgePossible: 'CLIP?', clipBadgeOver: 'Over 1', clipBadgeTitle: 'Clipped', clipBadgePossibleTitle: 'Possibly', clipBadgeOverTitle: 'Over', cutBadge: 'Cut off', cutBadgeTitle: '{seconds} of {declared}',
     trackPlayTitle: 'Play', ariaTrackPlay: 'Play track', trackStopTitle: 'Stop', ariaTrackStop: 'Stop track',
     ariaRemoveTrack: 'Remove',
     calibrationButtonLabel: 'Cal', calibrationButtonTitle: 'Calibrate', calibrationButtonAria: 'Calibrate track',

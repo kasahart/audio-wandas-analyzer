@@ -681,7 +681,7 @@ export class PanelController implements vscode.Disposable {
                     try {
                         const buffer = new Uint8Array(length);
                         const { bytesRead } = await handle.read(buffer, 0, length, 0);
-                        return buffer.subarray(0, bytesRead);
+                        return { bytes: buffer.subarray(0, bytesRead), size: (await handle.stat()).size };
                     } finally {
                         await handle.close();
                     }

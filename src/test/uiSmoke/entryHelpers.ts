@@ -64,14 +64,14 @@ export interface OpenEntryOptions {
      * What the files' headers say, by path: a channel count, an error, or its channels, length and rate. A file not
      * named here is answered with its fixture's own header (`result.input`). `null` leaves the probe running.
      */
-    headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] }> | null;
+    headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[]; declaredS?: number }> | null;
     /** The table opens beside the tracks; most table checks widen it first (the switch's Table), as a user looking at many rows does. */
     docked?: boolean;
     /** The page as a new panel opens it, with none of the settings the smoke pages start with (buildHtml.ts). */
     fresh?: boolean;
 }
 
-type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] };
+type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[]; declaredS?: number };
 
 /**
  * A fixture file's own header, as the host's probe reads it: its channels, length, rate and whether it is calibrated.

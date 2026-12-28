@@ -122,6 +122,8 @@ class AnalysisResult(TypedDict):
     fileName: str
     sampleRateHz: float
     durationSeconds: float
+    #: The length the file's header says, where the file ends before it (issue #1240).
+    declaredSeconds: NotRequired[float]
     channelCount: int
     sampleCount: int
     schemaVersion: int

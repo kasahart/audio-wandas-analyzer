@@ -258,6 +258,8 @@ DEFINITIONS: dict[str, Schema] = {
             "fileName": {"type": "string"},
             "sampleRateHz": _NUMBER,
             "durationSeconds": _NUMBER,
+            # The length the file's header says, where the file ends before it.
+            "declaredSeconds": _NUMBER,
             "channelCount": {"type": "integer"},
             "sampleCount": {"type": "integer"},
             "calibrationSignature": {"type": "string"},

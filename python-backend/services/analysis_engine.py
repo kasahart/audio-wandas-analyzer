@@ -22,6 +22,7 @@ from services.calibration_profile import (
     finite_source_channel_peaks,
     resolve_calibration_profile,
 )
+from services.wav_length import WAV_HEAD_BYTES, declared_seconds
 
 StftKey = tuple[str, int, int, str]
 SpectrumSliceKey = tuple[str, int, str, int, int, int | None]
@@ -168,6 +169,14 @@ def file_version(stat: os.stat_result) -> tuple[int, int, int, int]:
     return (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
 
 
+def _declared_seconds(path: Path) -> float | None:
+    try:
+        with path.open("rb") as stream:
+            return declared_seconds(stream.read(WAV_HEAD_BYTES))
+    except OSError:
+        return None
+
+
 def file_content_id(path: Path) -> str:
     """The identity of a file's content: the SHA-256 of its bytes. Unlike ``file_version`` it is the same after a
     chmod, a touch, a hard link, or a copy restored from a backup, and another only when the bytes are."""
@@ -217,6 +226,8 @@ class CachedAnalysis:
     #: What the file holds, whatever its name, times or permissions ("sha256:<hex>" of its bytes): what a calibration
     #: is entered for. Empty when it was not taken.
     content_id: str = ""
+    #: The length the file's own header says (a WAV's): longer than the frame where the file ends early.
+    declared_seconds: float | None = None
     spectrograms: dict[StftKey, wd.SpectrogramFrame] = field(default_factory=dict)
     spectrogram_nbytes: dict[StftKey, int] = field(default_factory=dict)
     spectrum_slices: OrderedDict[SpectrumSliceKey, tuple[np.ndarray, float]] = field(default_factory=OrderedDict)
@@ -321,6 +332,7 @@ class AnalysisEngine:
                 source_peaks=source_peaks,
                 input_id=json.dumps([str(path), *identity]),
                 content_id=content_id,
+                declared_seconds=_declared_seconds(path),
             )
             with self._lock:
                 self._files[path] = cached
