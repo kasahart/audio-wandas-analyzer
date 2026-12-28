@@ -2,11 +2,13 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
-## 0.4.1
+## Unreleased
 
 **New**
 
 - **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+
+## 0.4.1
 
 **Fixed**
 
