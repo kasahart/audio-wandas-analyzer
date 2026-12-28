@@ -11,7 +11,9 @@ cross-channel step such as `coherence` or `transfer_function`: the first input
 (the reference) becomes the base slot and each compared recording the second.
 Each side may also resample (as **Save analysis settings as recipe** writes it), as long as both
 sides are the same steps, and a pair picked after the step must be the response
-over the reference, which is what the base slot gives. Anything else says why
+over the reference, which is what the base slot gives. A recipe that **Save this
+recipe…** wrote may have any steps before the join, the same on both sides, as
+long as both take the same channel. Anything else says why
 it cannot open.
 
 To add a recipe, run the workflow in wandas and save its plan:

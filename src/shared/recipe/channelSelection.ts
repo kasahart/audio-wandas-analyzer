@@ -8,6 +8,7 @@ import { NEEDS_TWO_CHANNELS, PAIRED_ON_ADD, recipeNodes, TIME_SLICE } from './re
 
 export const GET_CHANNEL = 'wandas.frame.get_channel';
 export const CHANNEL_NODE = 'node-channel';
+const CONCAT = 'wandas.channel.concat_frame';
 
 interface Node { id: string; operation: string; version?: number; inputs: string[]; params?: unknown }
 
@@ -88,7 +89,7 @@ export function withBaseInput(recipe: RecipeDocument, stepId: string, base: { ch
         ...cloned,
         pick(`${stepId}-base-channel`, renamed(step.inputs[0])),
         pick(`${stepId}-channel`, step.inputs[0]),
-        { id: `${stepId}-concat`, operation: 'wandas.channel.concat_frame', version: 1, inputs: [`${stepId}-base-channel`, `${stepId}-channel`],
+        { id: `${stepId}-concat`, operation: CONCAT, version: 1, inputs: [`${stepId}-base-channel`, `${stepId}-channel`],
             params: { $type: 'map', entries: [['align', 'truncate'], ['label_prefix', 'compare'], ['suffix_on_dup', '_compare']] } },
     ];
     const pair: Node | null = PAIRED_ON_ADD.has(step.operation) ? { id: `${stepId}-pair`, operation: 'wandas.frame.select_pair', version: 1, inputs: [stepId], params: { $type: 'map', entries: [['input', 0], ['output', 1]] } } : null;
@@ -99,4 +100,39 @@ export function withBaseInput(recipe: RecipeDocument, stepId: string, base: { ch
     if (pair && copy.output === stepId) copy.output = pair.id;
     copy.inputs.push({ id: BASE_INPUT, name: 'base', kind: 'frame' });
     return copy;
+}
+
+/**
+ * The chain that withBaseInput wrote `recipe` from, and its step on the base slot; undefined for any other Recipe.
+ * One chain runs on every recording, so a file whose two sides take different channels is none either: the channels
+ * were the slots' rows, which a Recipe opened again does not bring back. A side with no channel step takes the first.
+ */
+export function withoutBaseInput(recipe: RecipeDocument): { recipe: RecipeDocument; stepId: string } | undefined {
+    const file = recipe as RecipeDocument & Doc;
+    const concat = file.nodes.find(node => node.operation === CONCAT);
+    const step = concat && file.nodes.find(node => node.inputs[0] === concat.id);
+    const pick = concat && file.nodes.find(node => node.id === concat.inputs[1]);
+    if (!step || !pick || !file.inputs.some(item => item.id === BASE_INPUT)) return undefined;
+    const pair = file.nodes.find(node => node.id === `${step.id}-pair`)?.id;
+    const own = (id: string): string => (id === pair ? step.id : id === concat.id ? pick.inputs[0] : id);
+    // Not in the chain: the base's side, from its pick back to its input, and the nodes that make the pair.
+    const dropped = new Set([concat.id, pick.id, ...(pair ? [pair] : [])]);
+    for (let at: string | undefined = concat.inputs[0]; at && !dropped.has(at);) {
+        dropped.add(at);
+        at = file.nodes.find(node => node.id === at)?.inputs[0];
+    }
+    const chain = {
+        ...file, inputs: file.inputs.filter(item => item.id !== BASE_INPUT), output: own(file.output),
+        nodes: file.nodes.filter(node => !dropped.has(node.id)).map(node => ({ ...node, inputs: node.inputs.map(own) })),
+    } as RecipeDocument & Doc;
+    // It is that chain when writing it again gives the same file.
+    const channel = channelOfRecipe(chain) ?? 1;
+    const same = (base: number | null): boolean => graph(withBaseInput(chain, step.id, { channel: base })) === graph(file);
+    return same(channel) || (channel === 1 && same(null)) ? { recipe: chain, stepId: step.id } : undefined;
+}
+
+/** A Recipe's nodes and output, to compare: their order in the file says nothing. */
+function graph(recipe: RecipeDocument): string {
+    const { nodes, output } = recipe as RecipeDocument & Doc;
+    return JSON.stringify([output, nodes.map(node => JSON.stringify([node.id, node.operation, node.inputs, node.params])).sort()]);
 }

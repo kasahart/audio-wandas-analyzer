@@ -74,6 +74,7 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/steps/stepLabels.ts:fieldNumber': 'a step chip\'s parameter, the user\'s own setting',
     'src/webview/runtime/steps/stepLabels.ts:stepLabel': 'a step chip\'s parameter, the user\'s own setting',
     'src/shared/recipe/channelSelection.ts:withBaseInput': 'a Recipe\'s region end, kept to the microsecond: a setting, not a value shown',
+    'src/shared/recipe/channelSelection.ts:same': 'an opened Recipe file against the one withBaseInput writes: a comparison of settings, nothing shown',
     'src/webview/shell/rangePopover.ts:openAxisPart': 'the axis range field\'s starting text (the painted ends, exactly: exactFieldText, R9), which the user edits',
     'src/webview/runtime/compare/compareReport.ts:reportRecipes': 'the report\'s Recipe with its base input (withBaseInput): a setting',
     'src/webview/runtime/tracks/trackRowEvents.ts:currentOffsetMs': 'a track\'s time offset in whole milliseconds for the offset field the user edits',

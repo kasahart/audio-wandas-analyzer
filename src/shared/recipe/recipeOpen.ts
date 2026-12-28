@@ -4,6 +4,7 @@
  * step) opens as that chain with the step referenced to the base slot, which is how the comparison pairs two
  * recordings. Anything else with more than one input, or that is not one chain, cannot open and says why.
  */
+import { withoutBaseInput } from './channelSelection';
 import { isRecipeDocument, type RecipeDocument } from './recipeSelection';
 import { withoutSettledStart } from './settledStart';
 import { bypassedSteps, decodeParam, isRecipeChain, recipeChain, recipeNodes, SLOT_REFERABLE, TIME_SLICE, withBypass, withSlotReference, type RecipeNode } from './recipeSteps';
@@ -22,7 +23,7 @@ export type OpenedRecipe = { recipe: RecipeDocument; range: RecipeRange | null }
 export function openedRecipe(value: unknown): OpenedRecipe {
     if (!isRecipeDocument(value) || !isRecipeChain(value)) return { reason: 'not-recipe' };
     if (cyclic(recipeNodes(value))) return { reason: 'not-chain' };
-    const paired = value.inputs.length === 2 ? pairedAsSlot(value) : value.inputs.length === 1 ? value : undefined;
+    const paired = value.inputs.length === 2 ? savedOnSlot(value) ?? pairedAsSlot(value) : value.inputs.length === 1 ? value : undefined;
     if (!paired) return { reason: value.inputs.length === 2 ? 'pair' : 'inputs' };
     const recipe = withRegion(withoutSettledStart(paired));
     const chain = recipeChain(recipe);
@@ -89,6 +90,13 @@ function withRegion(recipe: RecipeDocument): RecipeDocument {
     const slice: RecipeNode = { id, operation: TIME_SLICE, version: 2, inputs: [input], params: { $type: 'map', entries: [['end', null], ['start', 0.0]] } };
     const moved = nodes.map(node => node.inputs[0] === input ? { ...node, inputs: [id, ...node.inputs.slice(1)] } : node);
     return { ...recipe, nodes: [slice, ...moved], output: recipe.output === input ? id : recipe.output };
+}
+
+/** A Recipe the app saved, its steps before the pair on both sides (withBaseInput), as the chain it was saved from. */
+function savedOnSlot(recipe: RecipeDocument): RecipeDocument | undefined {
+    const saved = withoutBaseInput(recipe);
+    return saved && SLOT_REFERABLE.has(recipeNodes(saved.recipe).find(node => node.id === saved.stepId)?.operation ?? '')
+        ? withSlotReference(saved.recipe, saved.stepId, true) : undefined;
 }
 
 /**

@@ -567,6 +567,11 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     expect(paired.reference!.filePath).toBe(filePath);
     expect(channelOf(paired)).toBe(1);
     expect(channelOf({ ...paired, recipe: paired.reference!.recipe })).toBe(0);
+    // Its Recipe file takes ch 1 of the base and ch 2 of the other, which one chain of the bar cannot: said at the save.
+    await bar.locator('[data-action="step-preset-open"]').click();
+    await bar.locator('[data-action="step-save-recipe"]').click();
+    await expect(page.locator('body'), 'Rule: a saved Recipe that cannot open in the step bar again says so (#1150). Fix: saveRecipe in comparisonReport.ts')
+        .toContainText(STR.stepsSavedOneWay.replace('{said}', STR.stepsSaved.replace('{name}', `${STR.stepRecipeName}.recipe.json`)));
     // The legend's chip on the ch-2 line moves that row: "none" takes ch 2 out of Compare 1 and leaves ch 1 the base.
     const chip = legend.nth(0).locator('details.role-chip');
     await expect(chip).toHaveAttribute('data-file-path', `${filePath}#ch2`);

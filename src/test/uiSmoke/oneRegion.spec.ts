@@ -232,6 +232,36 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     await regionIs(page, 0.5, 1);
 });
 
+test('a chain with a coherence against the base slot, saved from the recipe menu, opens again (#1150)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    const chips = bar(page).locator('.step-chip');
+    await pressStepTool(chips.filter({ hasText: STR.stepAverage }), 'step-remove');
+    await bar(page).locator('[data-action="step-add"]').click();
+    await bar(page).locator('[data-step-menu-filter]').fill('coherence');
+    await bar(page).locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
+    const coherence = chips.filter({ hasText: 'coherence' }).first();
+    await coherence.locator('[data-action="step-settings"]').click();
+    await bar(page).locator('[data-action="step-reference"][data-mode="slot"]').click();
+    await page.keyboard.press('Escape');
+    const steps = await chips.allTextContents();
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-action="step-save-recipe"]').click();
+    const files = async () => (await posted(page)).filter(message => message.type === 'save-file') as unknown as Array<{ name: string; text: string }>;
+    await expect.poll(async () => (await files()).length).toBe(1);
+    const [file] = await files();
+    expect(file.text).toContain('concat_frame');
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-preset="octave"]').click();
+    await expect(coherence).toHaveCount(0);
+    await openFile(page, file.name, JSON.parse(file.text));
+    await expect(chips, 'Rule: a Recipe that Save this recipe… writes opens again as its chain (#1150). Fix: withoutBaseInput in channelSelection.ts')
+        .toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
+    await regionIs(page, 0.5, 1);
+});
+
 /** Opens a Recipe file from the step bar's recipe menu. */
 async function openFile(page: Page, name: string, recipe: unknown): Promise<void> {
     await bar(page).locator('[data-action="step-preset-open"]').click();

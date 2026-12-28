@@ -3,6 +3,7 @@
  * memos) is taken at the click, the figure's files as their exports come. The folder itself is compareReport.ts's.
  */
 import { eventsKey, excludedList } from '../../../shared/recipe/eventExclusion';
+import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import { activeSlotReferenced, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { ComparisonState } from '../../state/comparison';
@@ -13,7 +14,7 @@ import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type Rep
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string } & StepBarStrings;
+    strings: ReportStrings & { stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: {
@@ -62,7 +63,10 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             // wandas has no step that is off, so the file is without them (and without those that cannot run): it says which.
             const written = new Set(words.recipe ? recipeNodes(words.recipe).map(node => node.id) : []), bar = deps.entry.compareData().recipe;
             const without = bar ? recipeSteps(bar).filter(step => !written.has(step.id)).map(step => stepChipLabel(step, strings)) : [];
-            deps.saveRecipes(reportFolderName(words.recipeName, words.now), reportRecipes(words), without.length ? strings.stepsSavedWithout.replace('{steps}', () => without.join(', ')) : strings.stepsSaved);
+            const files = reportRecipes(words), said = without.length ? strings.stepsSavedWithout.replace('{steps}', () => without.join(', ')) : strings.stepsSaved;
+            // (The base and a compared recording on different channels: one chain of the bar cannot say that.)
+            const oneWay = files.map(file => openedRecipe(JSON.parse(file.text))).some(again => 'reason' in again && again.reason === 'pair');
+            deps.saveRecipes(reportFolderName(words.recipeName, words.now), files, oneWay ? strings.stepsSavedOneWay.replace('{said}', () => said) : said);
         },
     };
 }
