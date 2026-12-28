@@ -39,10 +39,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet; then echo "Every pin is the newest already."; exit 0; fi
+          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if git diff --quiet; then
+            echo "Every pin is the newest already."
+            if [ -n "$number" ]; then gh pr close "$number" --comment "Every pin on main is the newest already."; fi
+            exit 0
+          fi
           title="Move the Python pins to their newest versions"
           {
             echo "Made by the weekly job \`python-pins.yml\` with \`node scripts/update-python-pins.mjs --upgrade\`."
+            echo
+            echo "The job makes this branch anew from main each week: a commit added to it is lost. Fix a pin that does not work in \`pyproject.toml\` on main."
             echo
             echo "CI installs on Python 3.11 only. Lines for other Pythons are resolved by uv, not run."
             echo
@@ -56,7 +63,6 @@ jobs:
           git commit -am "$title"
           # The branch is this job's alone: each week it is made anew from main.
           git push --force origin "$BRANCH"
-          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
           elif ! gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$RUNNER_TEMP/body.md"; then
