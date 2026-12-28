@@ -87,6 +87,9 @@ export function renderComparisonStyles(): string {
             /* The edge of what is pressed or typed in: 3:1 or more on every ground (docs/design-spec.md, D08); --line only parts the page. */
             --edge: #8394a7;
             --focus: var(--vscode-focusBorder, #80caff);
+            /* What is pressed has no line of its own (docs/design-spec.md, D08): its words say it, on a quiet ground where it stands by a figure and on none in a bar. High contrast draws the line again. */
+            --ctl-line: transparent;
+            --foot-height: 28px;
             --text: #edf3fa;
             --muted: #b4c3d3;
             --accent: #08766c;
@@ -100,7 +103,13 @@ export function renderComparisonStyles(): string {
             --track-header-bg: #14171c;
         }
         /* The quiet ground under words pointed at, or on without the accent (of the body: it follows the theme's line). */
-        body { --rest: var(--line); }
+        body {
+            --rest: var(--line);
+            --ctl: color-mix(in srgb, var(--text) 9%, transparent);
+            --ctl-hover: color-mix(in srgb, var(--text) 16%, transparent);
+            /* On: a ground and a line under the words. */
+            --on-line: inset 0 -2px 0 var(--accent-text);
+        }
         body.vscode-dark, body[data-theme-kind="dark"] {
             --surface: #1e1e1e;
             --panel: #252526;
@@ -140,6 +149,8 @@ export function renderComparisonStyles(): string {
             --panel:           var(--vscode-sideBar-background, var(--vscode-editor-background));
             --line:            var(--vscode-contrastBorder);
             --edge:            var(--vscode-contrastBorder);
+            --ctl-line:        var(--vscode-contrastBorder);
+            --ctl:             transparent;
             --text:            var(--vscode-editor-foreground);
             --muted:           var(--vscode-descriptionForeground);
             --accent:          var(--vscode-focusBorder);
@@ -161,6 +172,8 @@ export function renderComparisonStyles(): string {
             body[data-theme-kind] {
                 --line:            ButtonBorder;
                 --edge:            ButtonBorder;
+                --ctl-line:        ButtonBorder;
+                --ctl:             ButtonFace;
                 --focus:           Highlight;
                 --text:            ButtonText;
                 --muted:           GrayText;
@@ -174,6 +187,10 @@ export function renderComparisonStyles(): string {
                 --rest:            Canvas;
             }
             /* (A shadow is not drawn here.) */
+            :is(.tb-btn, .track-btn, .bottom-controls button, .entry-screen button)[aria-pressed="true"], .tb-btn.is-active { outline: 2px solid Highlight; outline-offset: -3px; }
+            /* (Words on a ground of the page's own get a backing here that hides them.) */
+            body .bottom-controls .bc-play { background: ButtonFace; color: ButtonText; }
+            :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 1px; }
             :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
         }
         body.vscode-high-contrast .tb-btn,
@@ -204,7 +221,7 @@ export function renderComparisonStyles(): string {
         #toolbar .tb-more { flex: none; }
         #toolbar .tb-more > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
         /* It holds conditions of this arrangement that the row had no room for. */
-        #toolbar .tb-more > summary.is-holding { border-color: var(--text); }
+        #toolbar .tb-more > summary.is-holding { background: var(--ctl); }
         .tb-menu-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .tb-menu-over:not(:has(> [data-cond])) { display: none; }
         .tb-menu-popover .tb-menu-over .tb-btn, .tb-menu-popover .tb-menu-line .tb-btn { width: auto; }
@@ -216,11 +233,11 @@ export function renderComparisonStyles(): string {
         .tb-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
         /* A condition in the menu that is not as the page starts with it (box zoom on, linked axes off) stays in sight once the menu closes. */
         #tb-more-menu:has([data-cond-over] :is([aria-pressed="true"], .is-active):not([data-action="link-scales"])) > summary,
-        #tb-more-menu:has([data-cond-over] [data-action="link-scales"][aria-pressed="false"]) > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        #tb-more-menu:has([data-cond-over] [data-action="link-scales"][aria-pressed="false"]) > summary { background: var(--ctl-hover); box-shadow: var(--on-line); }
         summary.tb-btn, summary.track-btn { display: inline-flex; align-items: center; }
         .tb-btn {
             box-sizing: border-box; min-height: 28px; min-width: 28px; font-size: 12px; padding: 2px 8px; border-radius: 3px;
-            border: 1px solid var(--edge); background: var(--surface);
+            border: 1px solid var(--ctl-line); background: var(--ctl);
             color: var(--text); cursor: pointer; white-space: nowrap;
         }
         .tb-btn.is-warning {
@@ -228,7 +245,10 @@ export function renderComparisonStyles(): string {
             color: var(--vscode-statusBarItem-warningForeground, #111111);
             border-color: transparent;
         }
-        .tb-btn.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        .tb-btn:hover:not(:disabled) { background: var(--ctl-hover); }
+        /* In a bar, whose own ground holds them together, buttons have none. */
+        #selection-toolbar .tb-btn:not(:hover, .is-warning, .is-recording), #toolbar:not([data-stop="compare"]) .tb-btn:not(:hover, .is-active, [aria-pressed="true"]) { background: transparent; }
+        .tb-btn.is-active, .tb-btn[aria-pressed="true"] { background: var(--ctl-hover); color: var(--text); box-shadow: var(--on-line); }
         /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
         .tb-btn.is-recording { background: var(--recording); color: var(--recording-ink); border-color: transparent; }
         .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -236,7 +256,7 @@ export function renderComparisonStyles(): string {
         .tb-menu { position: relative; display: inline-flex; }
         .tb-menu > summary { list-style: none; }
         .tb-menu > summary::-webkit-details-marker { display: none; }
-        .tb-menu[open] > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        .tb-menu[open] > summary { background: var(--ctl-hover); }
         .tb-menu-popover {
             position: absolute; top: calc(100% + 4px); left: 0; z-index: 30;
             min-width: 190px; max-width: min(320px, 90vw); max-height: calc(100vh - 160px); overflow-y: auto; padding: 8px;
@@ -268,7 +288,7 @@ export function renderComparisonStyles(): string {
             position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface);
             color: var(--text); font-family: var(--font-ui); font-size: 13px; }
         /* Maximized, the same table covers the window; in the side panel it fills the panel. */
-        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height)) 0 calc(28px + var(--bottom-controls-height)) 0; z-index: 50; }
+        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height)) 0 calc(var(--foot-height) + var(--bottom-controls-height)) 0; z-index: 50; }
         .entry-screen[hidden] { display: none; }
         #entry-dock { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         /* The side plots need the whole window; in the side panel the table is the name, channel, group and value. */
@@ -281,11 +301,11 @@ export function renderComparisonStyles(): string {
         /* The table's own 書き出し while it covers the window; beside the tracks the toolbar's menu has the same. */
         /* The "…" menu at the row's end: the conditions that have no room in the row, then the older switches, the CSV and the exports. */
         .entry-more { position: relative; flex: none; }
-        .entry-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: ${LINE_PX}px; border: 1px solid var(--chip-line); border-radius: 6px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; }
+        .entry-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: ${LINE_PX}px; border: 1px solid var(--ctl-line); border-radius: 6px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; }
         .entry-more > summary::-webkit-details-marker { display: none; }
         .entry-more > summary:hover, .entry-more[open] > summary { background: var(--rest); }
         /* It holds conditions of this arrangement that the row had no room for. */
-        .entry-more > summary.is-holding { border-color: var(--text); }
+        .entry-more > summary.is-holding { background: var(--ctl); }
         .entry-more-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 29; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
         /* Beside the tracks it is no wider than the narrowest panel, so it stays in the window. */
         .entry-screen:not(.is-max) .entry-more-pop { max-width: 224px; }
@@ -323,7 +343,7 @@ export function renderComparisonStyles(): string {
         .entry-cond-name { color: var(--muted); font-size: 12px; }
         .entry-cond-count { color: var(--muted); font-variant-numeric: tabular-nums; }
         .entry-cond-count:empty { display: none; }
-        .entry-screen .entry-filters-brief { border-color: var(--text); border-radius: 12px; font-family: var(--font-mono); }
+        .entry-screen .entry-filters-brief { background: var(--ctl); border-radius: 12px; font-family: var(--font-mono); }
         ${(['trend', 'distribution', 'table', 'tiles'] as const).map(stop => `.entry-screen[data-row="${stop}"] .entry-cond[data-for]:not([data-for~="${stop}"])`).join(', ')} { display: none; }
         .entry-bar > .entry-primary { flex: none; height: ${LINE_PX}px; white-space: nowrap; }
         @media (max-width: 520px) { .entry-bar > .entry-primary > kbd { display: none; } }
@@ -331,7 +351,6 @@ export function renderComparisonStyles(): string {
         .entry-confirm { padding: 4px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
         .entry-spacer { flex: 1; }
         .entry-screen button, .entry-screen select, .track-stage-bar button { box-sizing: border-box; min-height: 28px; min-width: 28px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-        .entry-screen .entry-primary { border-color: var(--text); }
         .entry-screen kbd { font-family: var(--font-mono); font-size: 12px; opacity: 0.8; }
         .entry-filter[aria-pressed="true"] { border-color: var(--entry-flag); }
         .entry-body { flex: 1; display: flex; min-height: 0; position: relative; }
@@ -386,7 +405,7 @@ export function renderComparisonStyles(): string {
         .entry-thumb:not(.is-drawn) { border: 1px solid var(--line); opacity: 0.6; }
         .entry-thumb:not(.is-drawn) canvas { visibility: hidden; }
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
-        .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+        .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 10px 0; }
         /* The line over the tiles: what the colours mean and the readout. The table has no such line. */
         .entry-screen:not(.is-tiles) .entry-view-row { display: none; }
         /* Beside the tracks the readout has a line of its own under the key: no more room than its line. */
@@ -414,10 +433,10 @@ export function renderComparisonStyles(): string {
         .entry-screen .entry-view-switch button { border-radius: 0; }
         .entry-screen .entry-view-switch button:first-child { border-radius: 4px 0 0 4px; }
         .entry-screen .entry-view-switch button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
-        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); }
         .entry-screen.is-tiles .entry-table-wrap { display: none; }
         /* The tiles are as wide as their room and as high as that makes them: the scroll bar has its room always, or its coming would make the tiles lower and take it away again. */
-        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 8px 10px; scrollbar-gutter: stable; }
+        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 4px 10px 8px; scrollbar-gutter: stable; }
         .entry-tiles[hidden] { display: none; }
         .entry-tiles-inner { position: relative; }
         .entry-screen.is-max .entry-list-width { display: none; }
@@ -449,6 +468,12 @@ export function renderComparisonStyles(): string {
         .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
         .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
+        /* Its tools, its name and its value: one line where the tile has the room, two in a small one (tileLayout.ts). */
+        .entry-tile.is-one-line { display: flex; flex-wrap: wrap; }
+        .entry-tile.is-one-line > .entry-tile-figure { flex: 0 0 100%; }
+        .entry-tile.is-one-line > .entry-tile-caption { order: 1; flex: 1 1 0; min-width: 0; margin-left: 0 !important; height: 28px; line-height: 28px; }
+        .entry-tile.is-one-line > .entry-tile-tools { flex: none; padding-right: 8px; border-bottom: 2px solid transparent; }
+        .entry-tile.is-one-line.is-picked > .entry-tile-tools { border-bottom-color: var(--text); }
         .entry-tile-figure { position: relative; transform-origin: 0 0; }
         .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 12px; border: 1px dashed var(--line); box-sizing: border-box; }
         .entry-tile-note[hidden] { display: none; }
@@ -525,17 +550,17 @@ export function renderComparisonStyles(): string {
         /* A held slot's Δ spectrum takes the distribution's frame while it is held, so nothing else moves. */
         .entry-table { border-collapse: collapse; width: 100%; outline: 1px solid transparent; outline-offset: -1px; }
         .entry-table th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-        .entry-table td { padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .entry-table td { padding: 3px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); white-space: nowrap; }
         .entry-table .entry-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
         .entry-row { cursor: pointer; }
         /* Focus is not a role, so it is drawn without a role's colour. */
-        .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); outline: 1px solid color-mix(in srgb, var(--text) 55%, transparent); outline-offset: -1px; }
+        .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 2px 0 0 var(--text); }
         .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 12px; text-align: center; }
-        /* The role's colour is the badge's border; its number is in the page's own ink (a role's colour is too pale to read on a light ground). */
-        .entry-badge.entry-slot-0 { border-color: var(--entry-base); color: var(--text); }
-        .entry-badge.entry-slot-1 { border-color: var(--entry-compare); color: var(--text); }
-        .entry-badge.entry-slot-2 { border-color: var(--entry-slot-2); color: var(--text); }
-        .entry-badge.entry-slot-3 { border-color: var(--entry-slot-3); color: var(--text); }
+        /* The role's colour is the badge's ground, its number black on it, as on the role's chip beside a track. */
+        .entry-badge.entry-slot-0 { border-color: transparent; background: var(--entry-base); color: #000; font-weight: 700; }
+        .entry-badge.entry-slot-1 { border-color: transparent; background: var(--entry-compare); color: #000; font-weight: 700; }
+        .entry-badge.entry-slot-2 { border-color: transparent; background: var(--entry-slot-2); color: #000; font-weight: 700; }
+        .entry-badge.entry-slot-3 { border-color: transparent; background: var(--entry-slot-3); color: #000; font-weight: 700; }
         /* The dataset table: four fixed columns (nothing scrolls sideways); a row's tools right after its name. */
         .entry-table { table-layout: fixed; }
         /* The name takes the width the other columns leave (the filler at the right end then takes none). */
@@ -635,7 +660,7 @@ export function renderComparisonStyles(): string {
         .entry-screen:not(.is-max) .entry-rbtn { padding: 0 1px; }
         /* Its memo (until there is one) and taking it out are in the 0–3 menu there (slotMenuHtml). */
         .entry-screen:not(.is-max) .entry-rowtools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none !important; }
-        .entry-screen .entry-rbtn:hover { border-color: var(--edge); }
+        .entry-screen .entry-rbtn:hover { background: var(--ctl-hover); }
         /* A row's hidden tools take no room at any width, so its name has it: they left "fan-01.wav" to "fan-12.wav" all reading "f…". */
         .entry-screen .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { display: none; }
         /* The selected row looks like the others: its tools come under the mouse, yet stay in Tab's reach and show while one has the keyboard. */
@@ -669,11 +694,11 @@ export function renderComparisonStyles(): string {
         /* In the row the filters are the row's own items (each chip wraps as one); in the menu they are a block. */
         .entry-cond-items > .entry-chips { display: contents; }
         .entry-chips:empty { display: none; }
-        .entry-fchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--text); border-radius: 12px; padding: 0 2px 0 8px; font-family: var(--font-mono); }
+        .entry-fchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--ctl-line); background: var(--ctl); border-radius: 12px; padding: 0 2px 0 8px; font-family: var(--font-mono); }
         .entry-screen .entry-fchip button { border: 0; padding: 0 4px; max-width: 26em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .entry-screen .entry-fadd { border-style: dashed; color: var(--muted); }
-        .entry-screen .entry-ftracks { border-style: dashed; color: var(--muted); }
-        .entry-screen .entry-ftracks.is-on { border-style: solid; border-color: var(--text); color: var(--text); }
+        .entry-screen .entry-fadd { color: var(--muted); }
+        .entry-screen .entry-ftracks { color: var(--muted); }
+        .entry-screen .entry-ftracks.is-on { background: var(--ctl-hover); box-shadow: var(--on-line); color: var(--text); }
         .entry-table .entry-mark-all { min-height: 28px; font: inherit; color: inherit; background: none; border: 0; padding: 0; width: 100%; cursor: pointer; }
         .entry-table th.entry-mark.is-some, .entry-table th.entry-mark.is-all, .entry-table .entry-mark-all:hover { color: var(--text); }
         .entry-screen .entry-tracks-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -751,8 +776,8 @@ export function renderComparisonStyles(): string {
         .track-stage-gate { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); margin-left: 8px; }
         .track-stage-gate[hidden] { display: none; }
         .entry-batch-opt { display: flex; align-items: center; gap: 6px; }
-        .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
-        .compare-play:hover { border-color: var(--accent); color: var(--accent-text); }
+        .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--ctl-line); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
+        .compare-play:hover { background: var(--ctl-hover); }
         .compare-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; }
         .compare-zoom-box[hidden] { display: none; }
         .entry-side { position: relative; }
@@ -770,14 +795,14 @@ export function renderComparisonStyles(): string {
         .track-stage-headline { flex: 0 1 auto; margin-left: 2px; font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* The steps: one line of words, or their bar (stepsFold.ts). */
         .track-stage[data-steps="folded"] > .track-stage-bar { display: none; }
-        .stage-steps-fold { display: inline-flex; align-items: center; gap: 6px; max-width: min(44ch, 60%); border-style: dashed; }
+        .stage-steps-fold { display: inline-flex; align-items: center; gap: 6px; max-width: min(44ch, 60%); }
         @media (max-width: 1100px) { .stage-steps-fold { max-width: min(28ch, 60%); } }
         .stage-steps-fold > [data-stage-steps-said] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .stage-steps-mark::before { content: '▾'; }
         .stage-steps-fold[aria-expanded="true"] > .stage-steps-mark::before { content: '▴'; }
         .stage-view, .stage-view-choices { display: contents; }
         .stage-view-open { display: none; }
-        .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 var(--page-side) 8px; border: 1px solid var(--line); border-radius: 4px; position: relative; }
+        .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 var(--page-side) 4px; position: relative; }
         .stage-base-more { border: none; background: none; color: var(--muted); padding: 0 2px; cursor: pointer; }
         .track-stage-base-info { position: absolute; z-index: 5; left: 8px; top: 28px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel, var(--bg)); font-size: 12px; line-height: 1.7; }
         .track-stage-base-info[hidden] { display: none; }
@@ -795,13 +820,13 @@ export function renderComparisonStyles(): string {
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .track-stage-figure[hidden], .track-stage-figure-head[hidden] { display: none; }
         /* The two spectrograms laid over one another, above the comparison's lines: its row of words (what is drawn, and the readout, R7), then its Figure. */
-        .track-stage-stack { display: flex; flex-direction: column; flex: 1 1 auto; min-height: min-content; border-bottom: 1px solid var(--line); }
+        .track-stage-stack { display: flex; flex-direction: column; flex: 1 1 auto; min-height: min-content; }
         .track-stage-stack[hidden] { display: none; }
         /* Both keep a height to be read at: in a low window the comparison scrolls rather than squeeze the two. */
         .track-stage-panel:has(> .track-stage-stack:not([hidden])) { min-height: min-content; }
         /* The spectrogram is 1 to the lines' 1.2 (docs/design-spec.md, D03), from 108 and 128 px of plot (40 px more with their axes). */
         .track-stage-stack > .track-stage-stack-figure { flex: 1 0 148px; }
-        .track-stage-stack:not([hidden]) + .track-stage-figure { flex: 1.2 0 168px; }
+        .track-stage-panel:has(> .track-stage-stack:not([hidden])) > [data-stage-figure] { flex: 1.2 0 168px; }
         .track-stage-stack-row { display: flex; gap: 8px; flex: 0 0 auto; padding: 3px 8px 2px; }
         .track-stage-stack-note { flex: 1 1 auto; min-width: 0; min-height: 2.7em; color: var(--muted); font-size: 12px; line-height: 1.35; }
         .track-stage-stack-row > .tb-btn { flex: none; }
@@ -817,6 +842,25 @@ export function renderComparisonStyles(): string {
         /* The row is one line, and the two levels are under How to read; the PNG says all of it. */
         .track-stage-stack-row { align-items: center; }
         [data-stage-stack-levels] { white-space: pre-line; }
+        /* Each figure's name, at the head of its row of words. */
+        .stage-figure-title { flex: none; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+        .stage-figure-title:empty { display: none; }
+        .stage-lines-head { display: flex; align-items: center; gap: 4px 12px; flex: none; padding: 4px 8px 0; }
+        .stage-lines-head > .compare-legend { flex: 1 1 auto; min-width: 0; justify-content: flex-end; padding: 0; }
+        /* A page with less room: the names short (the steps' row has the settings), a phone's width says what the figures are by their axes. */
+        @media (width < 1360px) { .stage-figure-more { display: none; } }
+        @media (width < 840px) { .stage-lines-head { padding-top: 0; } .track-stage .track-stage-panel { margin-bottom: 0; } .track-stage .stage-figure-title { display: none; } .stage-lines-head > .compare-legend { justify-content: flex-start; } }
+        /* What is not in the picture stands in the picture's own row where it has the room. */
+        @container (width >= 900px) {
+            .track-stage-stack-row > .track-stage-stack-missing { padding: 0; }
+            .track-stage-stack-row > .track-stage-stack-note { flex: 0 1 auto; }
+            .track-stage-stack-row > .track-stage-stack-missing { margin-left: auto; }
+        }
+        @container (width < 900px) {
+            .track-stage-stack-row { flex-wrap: wrap; row-gap: 2px; }
+            .track-stage-stack-row > .track-stage-stack-note { flex: 1 1 0; min-width: 0; }
+            .track-stage-stack-row > .track-stage-stack-missing { order: 1; flex: 1 0 100%; padding: 0; }
+        }
         .track-stage-stack-how > .stack-menu { left: auto; right: 0; width: min(320px, 80cqw); }
         [data-brief="true"] [data-stage-stack-note] { display: none; }
         [data-brief="true"] .track-stage-stack-note { min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -839,6 +883,8 @@ export function renderComparisonStyles(): string {
             .track-stage .compare-legend { gap: 2px 8px; padding: 2px 4px; }
             .track-stage-stack-missing { flex-wrap: nowrap; padding: 2px 4px 0; }
             .track-stage-stack-row { padding: 2px 4px 0; }
+            /* The steps' button gives way first: the choices beside it are one line. */
+            .track-stage .track-stage-controls > .stage-steps-fold { max-width: 34%; }
         }
         /* Where the Figure draws nothing: the reason, in the plot's place. */
         .track-stage-message { flex: 1 1 0; min-height: 60px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; color: var(--muted); text-align: center; }
@@ -849,6 +895,8 @@ export function renderComparisonStyles(): string {
         /* Whose colour each half of the two-colour bar is, right above it; the readout has what is left of the row. */
         .stack-bar-names { display: flex; gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 60%; font-size: 12px; margin-left: 10px; }
         .stack-bar-names[hidden] { display: none; }
+        /* A phone's width: the caution whole, on a second line under what lies over what. */
+        @media (width < 560px) { .track-stage-stack [data-stage-stack-short] { white-space: normal; line-height: 15px; display: inline-block; } }
         .stack-bar-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
         .stack-bar-name > i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
         .stack-bar-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -863,28 +911,31 @@ export function renderComparisonStyles(): string {
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
         /* The comparison's first line. Its place is kept while its words are on their way: nothing below it moves. */
-        .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 6px var(--page-side) 2px; padding: 6px 12px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 4px; }
+        .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 0; padding: 10px var(--page-side) 2px; }
         .stage-conclusion[hidden]:not(.is-kept) { display: none; }
         .stage-conclusion.is-kept { visibility: hidden; }
         .stage-conclusion-words { flex: 1 1 36ch; min-width: min(36ch, 100%); }
         .stage-conclusion-words > p { margin: 0; overflow: hidden; }
         /* One line, in which only the recordings' names give way: the numbers are never cut. */
-        .stage-conclusion-say { display: flex; height: 1.6em; font-size: 16px; line-height: 1.5; white-space: pre; }
+        .stage-conclusion-say { display: flex; height: 30px; font-size: 20px; line-height: 27px; white-space: pre; }
+        /* A page less wide: the names whole before the size of the words. */
+        @media (width < 1360px) { .stage-conclusion-say { font-size: 17px; } }
+        @media (width < 1000px) { .stage-conclusion-say { font-size: 16px; } }
         .stage-conclusion-say > * { flex: none; }
-        .stage-conclusion-note { height: 3em; font-size: 12px; line-height: 1.5; color: var(--muted); }
+        .stage-conclusion-note { height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
         /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
         .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
-        /* Each recording's name in its role's colour, as in the table and the legend. */
+        /* Each recording's name over a line in its role's colour, as in the table and the legend. */
         .stage-conclusion-say > .stage-conclusion-name { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
-        .stage-conclusion-name[data-slot="0"] { color: var(--entry-base); }
-        .stage-conclusion-name[data-slot="1"] { color: var(--entry-compare); }
-        .stage-conclusion-name[data-slot="2"] { color: var(--entry-slot-2); }
-        .stage-conclusion-name[data-slot="3"] { color: var(--entry-slot-3); }
+        .stage-conclusion-name[data-slot="0"] { box-shadow: inset 0 -3px 0 var(--entry-base); }
+        .stage-conclusion-name[data-slot="1"] { box-shadow: inset 0 -3px 0 var(--entry-compare); }
+        .stage-conclusion-name[data-slot="2"] { box-shadow: inset 0 -3px 0 var(--entry-slot-2); }
+        .stage-conclusion-name[data-slot="3"] { box-shadow: inset 0 -3px 0 var(--entry-slot-3); }
         .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
         .stage-conclusion-acts > [hidden] { display: none; }
         /* On a narrow page the figures keep their room (design-spec.md D03): a line for each part. */
         @media (max-width: ${TRACK_NARROW.width}px) {
-            .stage-conclusion { gap: 0; margin: 0 var(--page-side); padding: 0 8px; }
+            .stage-conclusion { gap: 0; padding: 0 var(--page-side); }
             .stage-conclusion-say { height: 20px; font-size: 13px; line-height: 20px; }
             .stage-conclusion-note { height: 16px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
             .stage-conclusion-acts { flex-wrap: nowrap; }
@@ -910,12 +961,12 @@ export function renderComparisonStyles(): string {
            20 px tag without a border. Colour keeps to roles; focus is a white ring. Greys derive from the
            theme's text and surface, so the light and high-contrast themes follow. */
         .entry-screen, .track-stage-bar, .spec-pop {
-            --chip-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
-            --chip-line: var(--edge);
-            --chip-hover-bg: color-mix(in srgb, var(--text) 10%, var(--surface));
-            --chip-hover-line: var(--text);
+            --chip-bg: var(--ctl);
+            --chip-line: var(--ctl-line);
+            --chip-hover-bg: var(--ctl-hover);
+            --chip-hover-line: var(--ctl-line);
             --dim: color-mix(in srgb, var(--text) 32%, var(--surface));
-            --dim-line: color-mix(in srgb, var(--text) 10%, var(--surface));
+            --dim-line: var(--ctl-line);
             --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
         }
         /* The spectrogram / spectrum ⚙: the same chips, 12 px text, a row per setting (label left, control right). */
@@ -929,8 +980,8 @@ export function renderComparisonStyles(): string {
         .spec-pop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .spec-pop-pair { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
         .spec-pop-pair .spec-pop-field { width: 64px; }
-        .spec-pop-field { min-height: 28px; width: 120px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: 12px var(--font-mono); }
-        .spec-pop-field:hover:not(:disabled) { border-color: var(--chip-hover-line); }
+        .spec-pop-field { min-height: 28px; width: 120px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: 12px var(--font-mono); }
+        .spec-pop-field:hover:not(:disabled) { border-color: var(--text); }
         .spec-pop-field:focus-visible { outline: none; box-shadow: var(--ring); }
         .spec-pop-field:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
         .spec-pop-field::placeholder { color: var(--dim); }
@@ -941,6 +992,9 @@ export function renderComparisonStyles(): string {
         .entry-screen button, .entry-screen select, .track-stage-bar button {
             min-height: 28px; box-sizing: border-box; font-size: 12px; border-color: var(--chip-line); border-radius: 6px; padding: 0 10px;
         }
+        /* A choice says what it is by its value and ▾, on a quiet ground. */
+        .entry-screen select, .tb-menu-row select { background: var(--ctl); }
+        .entry-screen select option { background: var(--panel); color: var(--text); }
         /* A pressed toggle keeps its pressed look under the pointer: greyed on hover it read as off. */
         .entry-screen button:hover:not(:disabled):not([aria-pressed="true"]), .track-stage-bar button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--chip-hover-bg); border-color: var(--chip-hover-line); }
         .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -972,7 +1026,6 @@ export function renderComparisonStyles(): string {
         .entry-screen .step-chip > .step-gear, .entry-screen .step-chip > .step-reset, .track-stage-bar .step-chip > .step-gear, .track-stage-bar .step-chip > .step-reset { padding: 0 8px; border-left: 1px solid var(--chip-line); display: inline-flex; align-items: center; }
         .entry-screen .step-chip > .step-gear:hover, .track-stage-bar .step-chip > .step-gear:hover { background: var(--chip-hover-bg); }
         .step-icon { width: 12px; height: 12px; stroke: var(--muted); fill: none; stroke-width: 1.6; flex: none; }
-        .step-chip.is-current { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
         .step-chip.is-open { border-color: var(--text); }
         .step-chip.is-open .step-icon { stroke: var(--text); }
         .step-chip.is-invalid { border-color: var(--entry-flag); color: var(--entry-flag); }
@@ -1033,7 +1086,7 @@ export function renderComparisonStyles(): string {
         .step-label { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; margin-right: 6px; }
         .step-arrow { color: var(--muted); font-size: 12px; padding: 0 1px; user-select: none; }
         .step-input, .step-bar .step-chip { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; box-sizing: border-box; padding: 0 12px; border-radius: 16px; border: 1px solid var(--chip-line); background: var(--chip-bg); color: var(--text); font-size: 12px; white-space: nowrap; overflow: visible; transition: opacity 0.12s, background 0.12s, border-color 0.12s; }
-        .step-bar .step-chip:hover { border-color: var(--muted); }
+        .step-bar .step-chip:hover { background: var(--ctl-hover); }
         .entry-screen .step-bar .step-chip > button, .step-bar.track-stage-bar .step-chip > button { min-height: 0; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
         .entry-screen .step-bar .step-chip > button.step-body:hover, .step-bar.track-stage-bar .step-chip > button.step-body:hover { background: transparent; }
         .step-bar .step-chip > .step-body { gap: 6px; }
@@ -1044,7 +1097,7 @@ export function renderComparisonStyles(): string {
         .step-dot[data-kind="SpectralFrame"], .step-dot[data-kind="NOctFrame"] { background: var(--kind-spectrum); border-radius: 1px; transform: rotate(45deg) scale(0.85); }
         .step-dot[data-kind=""] { background: var(--step-err); }
         /* The stage on screen: a soft fill, a double border, and its ⚙ inside the chip. */
-        .step-bar .step-chip.is-current { background: color-mix(in srgb, var(--step-accent) 14%, var(--chip-bg)); border-color: var(--step-accent); box-shadow: inset 0 0 0 1px var(--step-accent); }
+        .step-bar .step-chip.is-current { background: color-mix(in srgb, var(--step-accent) 24%, transparent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--step-accent); }
         .step-bar .step-chip.is-after { opacity: 0.6; }
         /* A step that cannot run stays in place: dashed in the warning colour (not a role colour), muted, its dot a ⚠. */
         .step-bar .step-chip.is-invalid { border: 1px dashed var(--entry-flag); background: transparent; color: var(--text); }
@@ -1063,13 +1116,13 @@ export function renderComparisonStyles(): string {
         .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 32px; width: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
         .step-bar .step-history > button:disabled { color: var(--dim); opacity: 0.5; cursor: default; }
         .step-bar .step-history > button:not(:disabled):hover { border-color: var(--muted); }
-        .step-bar .step-chip.is-bypassed { border-style: dashed; background: transparent; }
+        .step-bar .step-chip.is-bypassed { border: 1px dashed var(--edge); background: transparent; }
         .step-bar .step-chip.is-bypassed > .step-body { color: var(--dim); text-decoration: line-through; }
         /* The input is a chip on the comparison: pressed, the files' waveforms. */
         .step-bar .step-chip.step-input > .step-body { cursor: pointer; }
         .step-menu-item.is-earlier .step-menu-hint { color: var(--text); }
         .step-drop { position: absolute; width: 3px; border-radius: 2px; background: var(--step-accent); pointer-events: none; }
-        .entry-screen .step-bar .step-add, .step-bar.track-stage-bar .step-add { height: 32px; min-height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px dashed var(--chip-line); background: transparent; color: var(--muted); }
+        .entry-screen .step-bar .step-add, .step-bar.track-stage-bar .step-add { height: 32px; min-height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--chip-line); background: transparent; color: var(--muted); }
         .step-bar .step-add:hover, .step-bar .step-add[aria-expanded="true"] { border-color: var(--step-accent); color: var(--step-accent); }
         .step-bar .step-end { display: inline-flex; align-items: center; gap: 4px; }
         .step-menu { width: 520px; max-width: calc(100vw - 24px); max-height: 440px; }
@@ -1089,11 +1142,11 @@ export function renderComparisonStyles(): string {
         .entry-filter.is-stale [data-entry-count] { color: var(--dim); }
         /* The switch at the top (arrangeSwitch.ts): the arrangements as named segments at the right end of the file buttons' row, where nothing beside it moves it. */
         .arrange-switch { position: relative; flex: none; margin-left: auto; user-select: none; -webkit-user-select: none; }
-        .arrange-stops { position: relative; display: flex; align-items: center; height: 32px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, var(--panel)); overflow-x: clip; touch-action: none; }
+        .arrange-stops { position: relative; display: flex; align-items: center; height: 32px; padding: 2px; box-sizing: border-box; border-radius: 8px; overflow-x: clip; touch-action: none; }
         /* The line between looking at the recordings and setting them against one another. */
-        .arrange-line { flex: none; width: 1px; height: 18px; margin: 0 7px; background: var(--edge); }
-        /* The plate under the chosen name: grey with an edge (white is no arrangement's colour, colours are the roles'). */
-        .arrange-plate { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px; background: color-mix(in srgb, var(--text) 30%, var(--panel)); pointer-events: none; }
+        .arrange-line { flex: none; width: 1px; height: 18px; margin: 0 7px; background: var(--line); }
+        /* The plate under the chosen name: a ground with a line under it (colours are the roles'). */
+        .arrange-plate { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl-hover); box-shadow: var(--on-line); pointer-events: none; }
         .arrange-stops > button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 96px; height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
         .arrange-stops > button:hover { color: var(--text); }
         .arrange-switch:not(.is-moving) .arrange-stops > button[aria-checked="true"], .arrange-stops > button.is-near { color: var(--text); }
@@ -1120,8 +1173,8 @@ export function renderComparisonStyles(): string {
         body.has-bottom-controls { --bottom-controls-height: ${BOTTOM_CONTROLS_HEIGHT_PX}px; }
         .bc-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; height: 28px; overflow: hidden; }
         .bc-items > * { flex: none; height: 28px; }
-        .bottom-controls button { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
-        .bottom-controls button:hover:not(:disabled) { border-color: var(--text); }
+        .bottom-controls button { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+        .bottom-controls button:hover:not(:disabled) { background: var(--ctl-hover); }
         .bottom-controls button:focus-visible, .bc-more > summary:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
         .bottom-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
         .bottom-controls button[aria-disabled="true"] { opacity: 0.5; }
@@ -1133,15 +1186,15 @@ export function renderComparisonStyles(): string {
         .bottom-controls .bc-modes > button { border-radius: 0; margin-left: -1px; color: var(--muted); }
         .bottom-controls .bc-modes > button:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
         .bottom-controls .bc-modes > button:last-child { border-radius: 0 6px 6px 0; }
-        .bottom-controls .bc-modes > button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--text); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--text); }
+        .bottom-controls .bc-modes > button[aria-pressed="true"] { position: relative; z-index: 1; color: var(--text); font-weight: 700; background: var(--ctl); box-shadow: var(--on-line); }
         .bottom-controls .bc-touch { color: var(--muted); }
         .bottom-controls .bc-touch::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1px solid currentColor; border-radius: 50%; vertical-align: -1px; }
-        .bottom-controls .bc-touch[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+        .bottom-controls .bc-touch[aria-pressed="true"] { color: var(--text); background: var(--ctl); box-shadow: var(--on-line); }
         .bottom-controls .bc-touch[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
         /* The roles keep their numbers whatever the width, and room for the end of each filled one's name where the window has it: the playing position goes into Details before the names do. */
         .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0), 100vw - 134px)); max-width: 760px; display: flex; gap: 4px; }
         /* A filled role takes the room before an empty one gives its word up; each chip shows its name while it has about 70 px for it (a container of its own). */
-        .bottom-controls .bc-role { flex: 1 1 160px; min-width: 28px; max-width: 240px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px 0 6px; border-left: 4px solid var(--entry-base); overflow: hidden; container-type: inline-size; }
+        .bottom-controls .bc-role { flex: 1 1 160px; min-width: 28px; max-width: 240px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px 0 6px; border-left: 4px solid var(--entry-base); background: var(--ctl); overflow: hidden; container-type: inline-size; }
         .bottom-controls .bc-role.slot-1 { border-left-color: var(--entry-compare); }
         .bottom-controls .bc-role.slot-2 { border-left-color: var(--entry-slot-2); }
         .bottom-controls .bc-role.slot-3 { border-left-color: var(--entry-slot-3); }
@@ -1151,7 +1204,7 @@ export function renderComparisonStyles(): string {
         .bc-role-head { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; white-space: nowrap; }
         .bc-role-head:empty { display: none; }
         .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .bottom-controls .bc-role.is-empty { flex: 0 100 88px; border-style: dashed; border-left-style: solid; color: var(--muted); }
+        .bottom-controls .bc-role.is-empty { flex: 0 1 88px; background: transparent; color: var(--muted); }
         .bottom-controls .bc-role[aria-pressed="true"] { background: var(--rest); font-weight: 700; }
         /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
         @container (max-width: 130px) { .bc-role-head { display: none; } }
@@ -1162,8 +1215,8 @@ export function renderComparisonStyles(): string {
         .bc-at.is-playing > .bc-at-name { font-weight: 700; }
         .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
         /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */
-        .bc-chip { display: inline-flex; border: 1px dashed var(--edge); border-radius: 6px; color: var(--muted); white-space: nowrap; }
-        .bc-chip.is-set { border-style: solid; border-color: var(--text); color: var(--text); }
+        .bc-chip { display: inline-flex; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; }
+        .bc-chip.is-set { background: var(--ctl); color: var(--text); }
         .bottom-controls .bc-chip > button { height: 28px; margin: -1px 0; border: 0; color: inherit; }
         .bottom-controls .bc-chip > .bc-chip-body { display: inline-flex; align-items: center; gap: 6px; }
         .bottom-controls .bc-chip > .bc-chip-body:hover { color: var(--text); }
@@ -1171,17 +1224,17 @@ export function renderComparisonStyles(): string {
         .bottom-controls .bc-chip > .bc-chip-on { width: 24px; padding: 0 0 0 7px; }
         .bc-chip-on::before { content: ''; display: block; box-sizing: border-box; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 700; line-height: 12px; text-align: center; }
         .bc-chip-on[aria-checked="true"]::before { content: '✓'; }
-        .bc-chip.is-off { border-style: dashed; border-color: var(--edge); color: var(--muted); }
+        .bc-chip.is-off { background: transparent; color: var(--muted); }
         .bc-chip.is-off .bc-chip-said { text-decoration: line-through; }
         .bc-chip-said { font-family: var(--font-mono); }
         .bc-chip.is-set .bc-chip-whole, .bc-chip:not(.is-set) .bc-chip-said { display: none !important; }
         .bottom-controls .bc-chip > .bc-chip-x { padding: 0; border-left: 1px solid var(--line); border-radius: 0 5px 5px 0; }
         .bottom-controls [hidden] { display: none; }
         .bc-more { position: relative; flex: none; }
-        .bc-more > summary { list-style: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+        .bc-more > summary { list-style: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 10px; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; cursor: pointer; }
         .bc-more > summary::-webkit-details-marker { display: none; }
-        .bc-more > summary:hover, .bc-more[open] > summary { color: var(--text); border-color: var(--text); }
-        .bc-more > summary.is-holding { color: var(--text); border-color: var(--text); }
+        .bc-more > summary:hover, .bc-more[open] > summary { color: var(--text); background: var(--ctl-hover); }
+        .bc-more > summary.is-holding { color: var(--text); }
         .bc-more > summary.is-limiting::after { content: ''; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
         .bc-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 36px - var(--bottom-controls-height)); overflow-y: auto; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
         .bc-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
@@ -1212,8 +1265,24 @@ export function renderComparisonStyles(): string {
         #task-status[data-state="busy"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid var(--muted); border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: awa-spin 0.8s linear infinite; }
         #task-status[data-state="failed"] { color: var(--entry-flag); }
         @keyframes awa-spin { to { transform: rotate(360deg); } }
-        #help-open-btn { flex: none; height: 28px; margin: 0 4px; padding: 0 8px; font: inherit; color: var(--text); background: transparent; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+        #help-open-btn { flex: none; height: 28px; margin: 0 4px; padding: 0 8px; font: inherit; color: var(--text); background: transparent; border: 1px solid var(--ctl-line); border-radius: 6px; cursor: pointer; white-space: nowrap; }
         #help-open-btn:hover { background: var(--rest); }
+        /*
+         * A page wide enough for all of both (docs/design-spec.md, D01): one bar at the bottom. The footer's buttons and a long task's state end the bar of
+         * controls, and what the pointer is on, and the host's own line, are said in the empty middle of the top row.
+         */
+        @media (width >= 1360px) {
+            body.has-bottom-controls { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; }
+            body.has-bottom-controls:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
+            body.has-bottom-controls .bottom-controls { padding-right: var(--foot-room); }
+            body.has-bottom-controls #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
+            body.has-bottom-controls #app-footer > #task-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
+            body.has-bottom-controls :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: hidden; pointer-events: none; }
+            body.has-bottom-controls:has(#selection-python-environment.is-warning) :is(#hint-footer, #app-footer [role="status"]) { right: 1032px; }
+            /* "All is ready" is seen on the page: said to a screen reader alone. */
+            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="true"] { clip-path: inset(50%); }
+            body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"] { display: none; }
+        }
         /* On the entry table and the comparison the footer is where symbols explain themselves, so it reads as text, not as a status line. */
         body:has(#entry-screen:not([hidden])) #hint-footer { color: var(--text); font-size: 12px; }
 
@@ -1246,10 +1315,11 @@ export function renderComparisonStyles(): string {
         .track-btns { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; align-items: center; }
         .track-btn {
             box-sizing: border-box; min-width: 28px; min-height: 28px; font-size: 12px; padding: 1px 6px; border-radius: 3px;
-            border: 1px solid var(--edge); background: var(--surface);
-            color: var(--muted); cursor: pointer;
+            border: 1px solid var(--ctl-line); background: var(--ctl);
+            color: var(--text); cursor: pointer;
         }
         .track-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .track-btn:hover:not(:disabled) { background: var(--ctl-hover); }
         .track-mark { padding: 0; border-color: transparent; background: transparent; color: var(--text); }
         .track-btn.is-playing { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .track-offset { display: none; align-items: center; gap: 2px; margin-top: 3px; }
@@ -1315,6 +1385,8 @@ export function renderComparisonStyles(): string {
         body.is-stage-view [data-action="spectrum-height-drag"] { display: none !important; }
         /* Before anything is open: the side panel says what will be there, and the lanes' controls wait for a track. */
         #directory-selection-layout.is-empty #entry-dock::before { content: attr(data-empty-hint); display: block; padding: 48px 20px; color: var(--muted); text-align: center; line-height: 1.6; }
+        /* No empty list and no empty time axis beside the invitation (D19). */
+        #directory-selection-layout.is-empty :is(#selection-sidebar, .tree-resizer, #ruler-row) { display: none; }
         #directory-selection-layout.is-empty #toolbar, #directory-selection-layout.is-empty #spectrum-section,
         #directory-selection-layout.is-empty [data-action="spectrum-height-drag"] { display: none !important; }
         /* Export ▾ offers what can be written now: the comparison in the steps view, the table's exports while it is open. */
@@ -1454,10 +1526,10 @@ export function renderComparisonStyles(): string {
         .role-chip { position: relative; display: inline-block; flex-shrink: 0; }
         .role-chip > summary { list-style: none; cursor: pointer; }
         .role-chip > summary::-webkit-details-marker { display: none; }
-        .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; white-space: nowrap; }
+        .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border: 1px solid var(--ctl-line); border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; white-space: nowrap; }
         .role-chip-face.is-none { background: var(--role-fallback, transparent); color: #000; }
         .role-chip.is-named .role-chip-face { height: 28px; padding: 0 6px; font: 600 12px/1 var(--font-ui); }
-        .role-chip.is-named .role-chip-face.is-none { background: transparent; border: 1px dashed var(--muted); color: var(--text); }
+        .role-chip.is-named .role-chip-face.is-none { border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--text); }
         .role-chip-face:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
         .role-chip-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; min-width: 120px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
         .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
@@ -1478,20 +1550,21 @@ export function renderComparisonStyles(): string {
         #empty-state .sample-sets { width: min(820px, 92%); margin: 6px auto 4px; }
         #empty-state #sample-sets-heading { margin: 0 0 8px; }
         #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
-        #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-        #empty-state .sample-set:hover, #empty-state .sample-set:focus-visible { border-color: var(--accent); }
-        #empty-state .sample-set.is-start { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+        #empty-state .sample-set:hover { background: var(--ctl-hover); }
+        #empty-state .sample-set.is-start { box-shadow: inset 3px 0 0 var(--accent); }
         #empty-state .sample-set-tag { font-size: 12px; color: var(--muted); }
         #empty-state .sample-set.is-start .sample-set-tag { color: var(--accent-text); }
         #empty-state .sample-set-title { font-size: 13px; font-weight: 600; }
         #empty-state .sample-set-text { font-size: 12px; color: var(--muted); line-height: 1.45; }
         /* Once something is listed, the empty view no longer offers them; nor has a page without a list of its own the button. */
+        #empty-state > p { font-size: 20px; color: var(--text); }
         #empty-state .empty-add { display: none; }
-        #directory-selection-layout.is-empty #empty-state .empty-add { display: block; padding: 0 16px; }
+        #directory-selection-layout.is-empty #empty-state .empty-add { display: block; padding: 0 20px; height: 36px; font-size: 13px; font-weight: 600; background: var(--accent); color: var(--accent-ink); }
         #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
         /* A sample set just opened says in one line what it shows (sampleSetText look), until its ✕ or another set or folder. */
-        #sample-note { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.45; }
+        #sample-note { background: var(--track-bg); flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; padding-inline: var(--page-side); color: var(--text); font-size: 12px; line-height: 1.45; }
         #sample-note[hidden] { display: none; }
         #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent-text); }
         #sample-note .sample-note-text { flex: 1; min-width: 0; }

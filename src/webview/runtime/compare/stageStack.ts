@@ -115,10 +115,10 @@ export function createStageStack(deps: StageStackDeps): StageStack {
     const section = document.createElement('div');
     section.className = 'track-stage-stack';
     section.hidden = true;
-    section.innerHTML = `<div class="track-stage-stack-missing" data-stage-stack-missing hidden></div>`
-        + `<div class="track-stage-stack-row"><div class="track-stage-stack-note" role="status"><span data-stage-stack-note></span><span data-stage-stack-short></span></div>`
+    section.innerHTML = `<div class="track-stage-stack-row"><span class="stage-figure-title">${escapeHtml(strings.stageStackTitle)}</span><div class="track-stage-stack-note" role="status"><span data-stage-stack-note></span><span data-stage-stack-short></span></div>`
         // (A narrow window's row is one line: the two levels of the fading are said here.)
         + `<details class="track-stage-stack-how" data-stage-stack-how hidden><summary class="tb-btn">${escapeHtml(strings.stageStackHow)}</summary><div class="stack-menu" data-stage-stack-levels></div></details>`
+        + `<div class="track-stage-stack-missing" data-stage-stack-missing hidden></div>`
         + `<button type="button" class="tb-btn" data-action="stage-stack-png"${hintAttr(strings.stageStackPngTitle)} hidden>${escapeHtml(strings.btnExportPng)}</button></div>`
         // The pointer's readout on the picture below (R7): in the row just above it, as the comparison's other Figure under its own.
         + `<div class="track-stage-lanes-row"><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span><span class="stack-bar-names" data-stage-stack-names hidden></span></div>`

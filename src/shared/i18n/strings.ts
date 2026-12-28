@@ -710,6 +710,8 @@ export interface UiStrings {
     /** The same in a narrow window's one line; the two levels are then said under stageStackHow. */
     stageStackRuleShort: string;
     stageStackHow: string;
+    /** The name over the spectrograms laid over one another. */
+    stageStackTitle: string;
     stageStackLevels: string;
     /** Above the picture: the recordings with a line that are not in it ({names}: two at most, then how many more). */
     stageStackMissing: string;
@@ -2042,6 +2044,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackRule: '{base} under, {compare} over · |Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · Faint is not silent: a brief difference can hide there',
         stageStackRuleShort: 'Over {compare} · under {base} | Faint is not silent',
         stageStackHow: 'How to read',
+        stageStackTitle: 'Spectrograms',
         stageStackLevels: '|Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · A brief difference can hide where it is faint',
         stageStackMissing: 'Not in the spectrogram: {names}',
         stageStackMore: '{names} and {n} more',
@@ -3301,6 +3304,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackRule: '下：{base}、上：{compare} · |Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります',
         stageStackRuleShort: '上 {compare}・下 {base}｜薄くても無音ではない',
         stageStackHow: '見方',
+        stageStackTitle: 'スペクトログラム',
         stageStackLevels: '|Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 薄い所には、一瞬だけの違いが隠れることがあります',
         stageStackMissing: 'スペクトログラムにない録音: {names}',
         stageStackMore: '{names} ほか {n} 本',

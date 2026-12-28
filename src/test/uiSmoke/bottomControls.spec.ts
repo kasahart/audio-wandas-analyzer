@@ -60,7 +60,7 @@ async function soundsWatched(page: Page): Promise<void> {
 const EVERY = ['play-chosen', 'play-moderepeat', 'play-modethrough', 'play-modefollow', 'touch-plays', 'role-chip0', 'role-chip1', 'role-chip2', 'role-chip3', 'entry-tiles-chain', 'play-stop-back',
     'play-region-through', 'play-region-open', 'play-region-set', 'play-region-clear', 'play-band-through', 'play-band-open', 'play-band-set', 'play-band-clear'];
 
-test('the bar is one line right above the footer, 40 px high, whole at 1400 px and at 900 px but for Touch plays, in Tracks and Compare; what has no room waits under Details and nothing is lost', async ({ page }) => {
+test('the bar is one line, 44 px high and the only one at the bottom of a wide page, 40 px right above the footer of a narrower one, whole at 1400 px and at 900 px but for Touch plays, in Tracks and Compare; what has no room waits under Details and nothing is lost', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row').first()).toBeVisible();
@@ -81,8 +81,8 @@ test('the bar is one line right above the footer, 40 px high, whole at 1400 px a
             const seen = await laid(page);
             expect(seen.row).toEqual(['play', 'at', 'modes', 'touch', 'roles', 'region', 'band'].filter(name => !seen.more.includes(name)));
             expect(seen.oneLine, `${RULE} One line at ${width} px (${arrangement}).`).toBe(true);
-            expect(seen.height, 'the bar is 40 px high').toBe(40);
-            expect(seen.above, 'the bar stands right above the footer').toBe(true);
+            expect(seen.height, 'the bar\'s height (D01)').toBe(width === 1400 ? 44 : 40);
+            expect(seen.above, 'the bar stands right above the footer, or holds the footer\'s buttons at its end (D01)').toBe(width !== 1400);
             expect(seen.actions.sort()).toEqual([...EVERY].sort());
         }
     }

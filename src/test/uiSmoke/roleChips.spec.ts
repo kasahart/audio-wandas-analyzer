@@ -133,9 +133,9 @@ test('opened with no role, the comparison starts with the first two tracks as ba
         return page.locator('[data-stage-headline]').textContent();
     }).toBe(STR.stageChooseRoles);
     await expect(page.locator('[data-action="stage-diff"]')).toBeDisabled();
-    // There the chip says what it is for: 「Role ▾」 without one, outlined, in no track's colour.
+    // There the chip says what it is for: 「Role ▾」 without one, on a button's faint ground, in no track's colour.
     await expect(legendChip(first).locator('summary')).toHaveText(`${STR.roleChoose} ▾`);
-    await expect(legendChip(first).locator('summary')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(legendChip(first).locator('summary')).toHaveCSS('background-color', / \/ 0\.09\)$/);
     await setRole(first, 1);
     await expect(legendChip(first).locator('summary')).toHaveText(`${STR.dsSlotCompare.replace('{n}', '1')} ▾`);
     await expect(slotText(page, 1)).toContainText(first.split('/').pop()!);

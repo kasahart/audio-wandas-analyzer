@@ -598,7 +598,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         snapshot();
         const last = files.at(-1);
         const lastTitle = last ? recordingTitles(Array.from(folder.keys())).get(`/sources/${last.sourceId}`) ?? last.file.name : '';
-        announce(lead + failures.announcement(strings, lastTitle, sources.size));
+        announce(lead + failures.announcement(strings, lastTitle, sources.size), !lead && failures.none);
     }
     /** Adds individually opened files to the list beside what is already listed and loads them as checked tracks. */
     function openFiles(files: File[], lead = ''): void {

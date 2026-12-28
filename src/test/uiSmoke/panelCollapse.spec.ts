@@ -95,14 +95,13 @@ test('a page opened narrower than 1200 px with files listed and none shown opens
     expect(Math.round((await page.locator('#selection-results-pane').boundingBox())!.width)).toBe(1000);
 });
 
-test('the empty file list of a narrow page still holds its collapse button', async ({ page }) => {
+test('an empty page shows no empty file list beside its invitation (D19)', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
     await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => document.getElementById('directory-selection-layout')!.classList.add('is-empty'));
-    const sidebar = (await page.locator('#selection-sidebar').boundingBox())!;
-    const toggle = (await page.locator('#selection-sidebar [data-action="toggle-selection-sidebar"]').boundingBox())!;
-    expect(toggle.y).toBeGreaterThanOrEqual(sidebar.y);
-    expect(toggle.y + toggle.height).toBeLessThanOrEqual(sidebar.y + sidebar.height);
+    await expect(page.locator('#selection-sidebar')).toBeHidden();
+    await page.evaluate(() => document.getElementById('directory-selection-layout')!.classList.remove('is-empty'));
+    await expect(page.locator('#selection-sidebar')).toBeVisible();
 });
 
 test('maximizing the spectrum gives its plot the tracks\' room and Esc restores the layout', async ({ page }) => {

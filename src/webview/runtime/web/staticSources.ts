@@ -125,6 +125,8 @@ export class LoadFailures {
         if (group) group.count++; else this.byMessage.set(message, { first: fileName, error, count: 1 });
     }
 
+    get none(): boolean { return !this.byMessage.size; }
+
     /** What the status line says once the batch ends: the failures, else the last file and the track count. */
     announcement(strings: UiStrings, lastFileName: string, trackCount: number): string {
         if (!this.byMessage.size) return `${lastFileName}: ${strings.browserReady.replace('{count}', String(trackCount))}`;
