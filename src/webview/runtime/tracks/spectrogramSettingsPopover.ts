@@ -6,7 +6,7 @@ import { hintAttr, hoverHintAttr } from '../common/hintFooter';
 import { keyRouterFor } from '../../shell/keyRouter';
 
 export type SpectrogramSettingsPopoverStrings = Pick<UiStrings,
-    'specSettingsAuto' | 'specSettingsStftLegend' | 'specSettingsNFft' | 'specSettingsOverlap' | 'specSettingsWindow'
+    'btnAnalysisSettings' | 'specSettingsAuto' | 'specSettingsStftLegend' | 'specSettingsNFft' | 'specSettingsOverlap' | 'specSettingsWindow'
     | 'specSettingsDisplayLegend' | 'specSettingsDbMin' | 'specSettingsDbMax' | 'specSettingsMaxFreqHz'
     | 'specSettingsReset' | 'stepApply' | 'specSettingsPlaceholderAuto' | 'specSettingsPlaceholderNyquist'
     | 'settingsApplyHint' | 'hintSpecAuto' | 'hintSpecNFft' | 'hintSpecOverlap' | 'hintSpecWindow' | 'hintSpecDisplay'
@@ -39,7 +39,7 @@ export function spectrogramSettingsPopoverHtml(strings: SpectrogramSettingsPopov
         '<label class="spec-pop-row"' + hoverHintAttr(hint) + '><span>' + escapeHtml(label) + '</span>' + control + '</label>';
     const number = (id: string, placeholder: string, label: string, extra = ''): string =>
         '<input type="number" class="spec-pop-field" id="' + id + '" step="1"' + extra + ' placeholder="' + escapeHtml(placeholder) + '" aria-label="' + escapeHtml(label) + '"' + hintAttr(strings.hintSpecDisplay) + '>';
-    return '<div id="spec-settings-popover" class="spec-pop" hidden>'
+    return '<div id="spec-settings-popover" class="spec-pop" role="dialog" aria-label="' + escapeHtml(strings.btnAnalysisSettings) + '" hidden>'
         + '<label class="spec-pop-check"' + hoverHintAttr(strings.hintSpecAuto) + '><input type="checkbox" id="spec-auto"' + hintAttr(strings.hintSpecAuto) + '> ' + escapeHtml(strings.specSettingsAuto) + '</label>'
         + '<fieldset id="spec-stft-fields" class="spec-pop-group">'
         + '<legend>' + escapeHtml(strings.specSettingsStftLegend) + '</legend>'
@@ -126,11 +126,14 @@ export function installSpectrogramSettingsPopover(
         const above = rect.top - 6 - height;
         const top = below + height <= viewportHeight ? below : above >= 0 ? above : Math.max(8, viewportHeight - height - 8);
         popover.style.top = top + 'px';
+        field('spec-auto').focus();
     }
+    /** The focus goes back to the button that opened it, unless it has gone elsewhere (a press outside). */
     function close(): void {
-        if (popover) {
-            popover.hidden = true;
-        }
+        if (!popover || popover.hidden) return;
+        const hadFocus = popover.contains(document.activeElement);
+        popover.hidden = true;
+        if (hadFocus) (anchor as HTMLElement | null)?.focus();
     }
 
     field('spec-auto').addEventListener('change', applyAutoState);
@@ -183,11 +186,11 @@ export function installSpectrogramSettingsPopover(
     const removeKeys = keyWindow ? keyRouterFor(keyWindow).add({
         layer: 'popover',
         keydown(ev) {
-            if (ev.key !== 'Escape' || !popover || popover.hidden) {
-                return false;
+            if (ev.key === 'Escape' && popover && !popover.hidden) {
+                close();
+                return true;
             }
-            close();
-            return true;
+            return false;
         },
     }) : () => undefined;
 

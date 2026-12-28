@@ -201,3 +201,21 @@ test('Space on a button of Tracks presses it and plays nothing; off it, Space pl
     await page.keyboard.press('Space');
     await expect.poll(async () => (await seen()).plays).toBe(1);
 });
+
+test('the analysis settings take the focus as they open and give it back to their button (#1234)', async ({ page }) => {
+    const rule = 'Rule: a dialog has the focus while it is open, and its button has it after. Fix: spectrogramSettingsPopover.ts open(), close()';
+    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await settled(page);
+    const gear = page.locator('[data-action="spectrogram-settings"]').first();
+    const dialog = page.getByRole('dialog', { name: getStrings('en').btnAnalysisSettings });
+    for (const close of ['Escape', 'gear', 'apply']) {
+        await gear.focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog.locator('#spec-auto'), rule).toBeFocused();
+        if (close === 'Escape') await page.keyboard.press('Escape');
+        else if (close === 'gear') await gear.click();
+        else { await dialog.locator('#spec-apply').focus(); await page.keyboard.press('Enter'); }
+        await expect(dialog).toBeHidden();
+        await expect(gear, `${rule} (${close})`).toBeFocused();
+    }
+});
