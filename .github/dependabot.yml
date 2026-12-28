@@ -24,7 +24,8 @@ updates:
   # python-backend/requirements.txt move only when a pin leaves them (increase-if-necessary);
   # raising them on every bump would drop Python 3.11, which we support.
   # Dependabot pins one version for every Python: if its PR fails to install on 3.11, regenerate
-  # constraints.txt with the uv command at its top instead (it keeps a 3.11 line per package).
+  # constraints.txt with the uv command at its top instead (it keeps a line per Python where
+  # they differ). CI installs on 3.11 only: a PR that moves a line for another Python can be green and still not install there.
   - package-ecosystem: pip
     directories: [/, /python-backend]
     versioning-strategy: increase-if-necessary
@@ -33,6 +34,10 @@ updates:
     groups:
       python:
         patterns: ['*']
+    ignore:
+      # Has a line per Python (1.1 needs 3.13), and Dependabot put 1.1.0 on the one for 3.12 (#1162). Moves when
+      # constraints.txt is regenerated.
+      - dependency-name: librosa
   - package-ecosystem: github-actions
     directory: /
     schedule:
