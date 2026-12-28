@@ -309,7 +309,12 @@ test('a waveform with no room to be kept says so in its own lane, and the spectr
 });
 
 test('answers that found no room beside the other rows are asked again once one of those is shown no more, and not before', () => {
-    const { rows, posted } = rowsOn();
+    const page = figurePage();
+    const posted: TrackRowsRequest[] = [], released: number[] = [], hosts: Record<string, HTMLElement> = {};
+    const { rows } = rowsOn({
+        document: page.document, answers: page.answers, host: (track, channel) => hosts[`${track.id}/${channel}`] ??= page.document.body.appendChild(page.document.createElement('div')),
+        post: request => { posted.push(request); released.push(page.posted.filter(message => message.type === 'figure-request' && message.command === 'figure-release').length); },
+    });
     const other: TrackRowsTrack = { ...TRACK, id: 't2', index: 1, filePath: '/b.wav' };
     const lacking = { channels: [{ channelIndex: 0, signal: 'sig0', image: 'img0' }, { channelIndex: 1, image: 'img1' }] };
     rows.show([TRACK, other]);
@@ -319,6 +324,7 @@ test('answers that found no room beside the other rows are asked again once one 
     assert.equal(posted.length, 2, 'the same rows: there is no more room than before');
     rows.show([other]);
     assert.deepEqual(posted.slice(2).map(request => request.filePath), ['/b.wav']);
+    assert.deepEqual(released, [0, 0, 2], 'Rule: a row gone lets go of its answers before another asks for their room. Fix: showRows() in src/webview/screens/trackRows.ts.');
 });
 
 test('linked, each lane names the other rows\' kept answers of its kind for its scale and lists them among its keys; unlinked, it names none', () => {

@@ -43,6 +43,8 @@ class DiskArrays:
         self.budget = budget
         self._left_free = left_free
         self._bytes = 0
+        #: Bytes of the arrays being written: the disk does not tell of them yet.
+        self._writing = 0
         # Reentrant: an array's end (``_ended``) may come while this thread is in here.
         self._lock = threading.RLock()
 
@@ -64,20 +66,32 @@ class DiskArrays:
         nbytes = int(array.nbytes)
         if nbytes == 0:
             return None
+        directory = _directory()
         with self._lock:
-            if self._bytes + nbytes > self.budget:
+            try:
+                free = shutil.disk_usage(directory).free
+            except OSError:
+                return None
+            # (Two rows written at once must not both count on the same free bytes.)
+            if self._bytes + nbytes > self.budget or free - self._writing - nbytes < self._left_free:
                 return None
             self._bytes += nbytes
+            self._writing += nbytes
+        mapped: mmap.mmap | None = None
         try:
-            directory = _directory()
-            if shutil.disk_usage(directory).free - nbytes < self._left_free:
-                raise OSError("too little of the disk is free")
             with tempfile.TemporaryFile(prefix="awa-answer-", dir=directory) as file:
                 file.write(memoryview(cast(Any, np.ascontiguousarray(array))).cast("B"))
                 file.flush()
                 mapped = mmap.mmap(file.fileno(), nbytes, access=mmap.ACCESS_READ)
         except OSError:
-            self._ended(nbytes)
+            pass
+        finally:
+            # (Also when the copy of an array has no memory: what is not kept takes no room.)
+            with self._lock:
+                self._writing -= nbytes
+                if mapped is None:
+                    self._bytes -= nbytes
+        if mapped is None:
             return None
         weakref.finalize(mapped, self._ended, nbytes)
         return np.frombuffer(mapped, dtype=array.dtype).reshape(array.shape)
