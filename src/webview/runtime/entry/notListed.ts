@@ -7,17 +7,21 @@ import type { CsvMatch, DatasetCsv } from '../../../shared/dataset/datasetTable'
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { HeaderProbe } from './entryHeaders';
 
+/** The CSV of values in the table. `fromBefore`: it came along from an earlier opening, maybe of another folder. */
+export interface AttachedCsv { csv: DatasetCsv | null; match: CsvMatch | null; fromBefore: boolean }
+
 export interface NotListed {
     unreadable: Array<{ filePath: string; reason: string }>;
     /**
      * The tables of values, without the one whose values are in the table. A picked CSV says its name but not its
-     * folder: where several tables have that name, which of them it is is not known, and all of them are named.
+     * folder: where several tables have that name, or it was picked for an earlier folder, which of them it is is
+     * not known, and all of them are named.
      */
     tables: string[];
     unmatched: CsvMatch['unmatched'];
 }
 
-export function notListed(listing: readonly string[], headers: Pick<HeaderProbe, 'errors' | 'isTable'>, attached: { csv: DatasetCsv | null; match: CsvMatch | null }): NotListed {
+export function notListed(listing: readonly string[], headers: Pick<HeaderProbe, 'errors' | 'isTable'>, attached: AttachedCsv): NotListed {
     const unreadable = listing.flatMap(filePath => { const reason = headers.errors.get(filePath); return reason === undefined ? [] : [{ filePath, reason }]; });
     // An unreadable recording is said once, as unreadable.
     const broken = new Set(unreadable.map(item => item.filePath));
@@ -25,7 +29,7 @@ export function notListed(listing: readonly string[], headers: Pick<HeaderProbe,
     const named = tables.filter(path => baseName(path) === attached.csv?.name);
     return {
         unreadable,
-        tables: named.length === 1 ? tables.filter(path => path !== named[0]) : tables,
+        tables: named.length === 1 && !attached.fromBefore ? tables.filter(path => path !== named[0]) : tables,
         unmatched: attached.csv && attached.match ? attached.match.unmatched.filter(item => !item.filePath || !broken.has(item.filePath)) : [],
     };
 }

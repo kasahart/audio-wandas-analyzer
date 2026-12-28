@@ -34,7 +34,7 @@ import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
-import { notListed, notListedCount, writeNotListedButton, type NotListed } from './notListed';
+import { notListed, notListedCount, writeNotListedButton, type AttachedCsv, type NotListed } from './notListed';
 import { createRowNotes } from './rowNotes';
 import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
 import type { ComparisonState, Slots } from '../../state/comparison';
@@ -43,7 +43,7 @@ import { setHint } from '../common/hintFooter';
 import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
     annotatedCsv, datasetRows, filteredRows, fileOfKey, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
-    type ColumnId, type CsvMatch, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
+    type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
     type ValueRange,
     rowTitle,
 } from '../../../shared/dataset/datasetTable';
@@ -549,7 +549,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     let rootPath = '';
 
     // ---- the dataset: the CSV the user picked, and what the user chose to see
-    const attached: { csv: DatasetCsv | null; match: CsvMatch | null } = { csv: null, match: null };
+    const attached: AttachedCsv = { csv: null, match: null, fromBefore: false };
     /** The CSV the open folder brought with it (the samples' scores): its session keeps that one, not the user's kept CSV. */
     let brought: { name: string; text: string } | undefined;
     const chosen: EntryChoices = defaultChoices();
@@ -1447,9 +1447,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
 
     // ---- the CSV: picked (or dropped) by the user, read by asd-insight's rules; nothing is looked for by itself.
-    function applyCsv(next: DatasetCsv | null, keep?: { name: string; text: string }): void {
+    function applyCsv(next: DatasetCsv | null, keep?: { name: string; text: string }, fromBefore = false): void {
         const had = attached.csv !== null;
-        attached.csv = next;
+        Object.assign(attached, { csv: next, fromBefore });
         attached.match = next ? matchCsv(next, filePaths, rootPath) : null;
         rowsDirty = true;
         chosen.filters = chosen.filters.filter(filter => !filter.column.startsWith('csv:') || !!next?.columns.includes(filter.column.slice(4)));
@@ -1850,7 +1850,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             screen.hidden = false;
             // A folder just opened keeps the table beside the tracks; the switch's Table widens it when asked.
             setMaximized(maximize);
-            applyCsv(attached.csv);
+            applyCsv(attached.csv, undefined, !csv);
             // The folder's session comes back; the headers say each file's channels, length and sample rate. Nothing is computed.
             askSession();
             probe(listing);
