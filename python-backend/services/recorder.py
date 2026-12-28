@@ -92,6 +92,11 @@ _STALE_RAW_SECONDS = 600
 _HELD_BYTE = 1 << 20
 
 
+# The raw files of this process's own takes, from when each note is held until it is removed. Their notes are not opened
+# again: the locks of POSIX are the process's, so a second handle would get one, and closing it lets go of them all.
+_OWN: set[Path] = set()
+
+
 def _hold(note: BinaryIO) -> bool:
     """Holds a take's note for this process, until it is closed or the process ends however it ends; False when
     another process holds it."""
@@ -131,16 +136,26 @@ class _Note:
     def write(cls, raw: Path, take_id: str, rate: int, channels: int) -> _Note:
         file = open(cls.path(raw), "x+b", opener=lambda name, flags: os.open(name, flags, 0o600))  # noqa: SIM115
         note = cls(file, raw, take_id, rate, channels, time.time())
-        said = {"takeId": take_id, "rate": rate, "channels": channels, "started": note.started}
-        file.write(json.dumps(said).encode())
-        file.flush()
-        _hold(file)
+        try:
+            # Held before it can be read: another process takes a note that nobody holds for one that was left. (Where
+            # the disk has no locks the other process gets none either, and takes nothing.)
+            _hold(file)
+            _OWN.add(raw)
+            said = {"takeId": take_id, "rate": rate, "channels": channels, "started": note.started}
+            file.seek(0)
+            file.write(json.dumps(said).encode())
+            file.flush()
+        except OSError:
+            note.remove()
+            raise
         return note
 
     @classmethod
     def of_ended_process(cls, raw: Path) -> _Note | None:
-        """The note of a raw file whose process is gone, now held by this one; None while its process runs, or when
-        there is no note to read."""
+        """The note of a raw file whose process is gone, now held by this one; None while its process runs (or it is
+        this one), or when there is no note to read."""
+        if raw in _OWN:
+            return None
         try:
             if not (_own_file(raw) and _own_file(cls.path(raw))):
                 return None
@@ -158,8 +173,11 @@ class _Note:
         return None
 
     def remove(self) -> None:
-        self.file.close()
-        self.path(self.raw).unlink(missing_ok=True)
+        try:
+            self.file.close()
+        finally:
+            self.path(self.raw).unlink(missing_ok=True)
+            _OWN.discard(self.raw)
 
 
 def _raw_files(folder: str | None = None) -> list[Path]:
@@ -275,6 +293,7 @@ class _LeftTake:
         self.note = note
         self.take_id, self.rate, self.channels = note.take_id, note.rate, note.channels
         self.raw = open(note.raw, "rb")  # noqa: SIM115
+        _OWN.add(note.raw)
         self.lock = threading.Lock()
         self.frames = _whole_frames(self.raw, self.channels)
         self.overflows = 0
@@ -308,7 +327,7 @@ class Recorder:
         """The takes whose process ended while they were made and that nobody saved: ``stop`` saves one by its id."""
         listed: list[dict[str, object]] = []
         with self._lock:
-            for raw in self._raw_files_of_others():
+            for raw in _raw_files():
                 if (note := _Note.of_ended_process(raw)) is None:
                     continue
                 note.file.close()
@@ -321,11 +340,6 @@ class Recorder:
                     }
                 )
         return listed
-
-    def _raw_files_of_others(self) -> list[Path]:
-        # Not this process's own take: a second handle on its note, closed, would let go of it (POSIX locks).
-        own = None if self._take is None else Path(self._take.raw.name)
-        return [raw for raw in _raw_files() if raw != own]
 
     def inputs(self) -> dict[str, object]:
         left = self.left()
@@ -522,7 +536,7 @@ class Recorder:
         return take
 
     def _left_take(self, take_id: str) -> _LeftTake | None:
-        for raw in self._raw_files_of_others():
+        for raw in _raw_files():
             if (note := _Note.of_ended_process(raw)) is None:
                 continue
             if note.take_id == take_id:
