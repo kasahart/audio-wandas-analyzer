@@ -134,6 +134,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/panelSession.ts#readUnder': notAnswer('per shown file, its version on disk taken before the analysis shown read it (analysedUnder), so the folder watcher tells only a write the panel has not read'),
     'src/extension/pythonBackendServer.ts#abandoned': notAnswer('requests given up on whose reply may still come (dropped, not reported)'),
     'src/extension/pythonBackendServer.ts#armOnStart': notAnswer('timeouts to arm once Python starts a request'),
+    'src/extension/pythonBackendServer.ts#requestFiles': notAnswer('the file of each pending request, named when the system kills Python'),
     'src/extension/pythonEnvironment.ts#found': notAnswer('Python interpreters found by one search'),
     'src/extension/pythonEnvironment.ts#seen': notAnswer('interpreter paths already looked at by one search'),
     'src/extension/targetDiscovery.ts#waiting': notAnswer('folders waiting to be read by one discovery'),

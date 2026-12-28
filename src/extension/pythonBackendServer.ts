@@ -16,6 +16,7 @@ import {
     type BackendDiagnostic,
 } from './backendIpc';
 import {
+    BackendKilledError,
     parseBackendNotification,
     parseBackendResult,
     PendingBackendRequests,
@@ -58,6 +59,8 @@ export class PythonBackendServer extends AnalysisClient {
     private readonly abandoned = new Set<string>();
     /** Arms a pending request's timeout once Python reports that a worker has begun it. */
     private readonly armOnStart = new Map<string, () => void>();
+    /** The file of each pending request, and whether Python has begun it: what a killed process was working on. */
+    private readonly requestFiles = new Map<string, { file: string; begun: boolean }>();
     private readyAt = 0;
     private crashes = 0;
     private restartNotBefore = 0;
@@ -222,6 +225,8 @@ export class PythonBackendServer extends AnalysisClient {
             this.writeLine({ cmd: command, requestId: id, ...payload });
         });
         const entry = this.pending.get(id);
+        const ofFile = 'filePath' in payload && typeof payload.filePath === 'string' ? { file: payload.filePath, begun: false } : undefined;
+        if (ofFile) this.requestFiles.set(id, ofFile);
         const ownsId = (): boolean => entry !== undefined && this.pending.get(id) === entry;
         const timeoutMs = this.requestTimeoutsMs[command];
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -245,8 +250,13 @@ export class PythonBackendServer extends AnalysisClient {
         } finally {
             clearTimeout(timer);
             if (arm && this.armOnStart.get(id) === arm) this.armOnStart.delete(id);
+            if (ofFile && this.requestFiles.get(id) === ofFile) this.requestFiles.delete(id);
             subscription?.dispose();
         }
+    }
+
+    private filesBegun(): string[] {
+        return [...new Set([...this.requestFiles.values()].filter(({ begun }) => begun).map(({ file }) => path.basename(file)))];
     }
 
     private ensureRunning(): Promise<void> {
@@ -418,8 +428,9 @@ export class PythonBackendServer extends AnalysisClient {
                 const suffix = signal ? `signal ${signal}` : `code ${code ?? 'unknown'}`;
                 const crashed = startupFinished && wasCurrent;
                 const tail = stderrTail.text();
+                const exitError = (message: string): Error => signal === 'SIGKILL' ? new BackendKilledError(message, this.filesBegun()) : new Error(message);
                 const error = startupFinished
-                    ? new Error(`PythonBackendServer exited unexpectedly (${suffix})${tail ? `:\n${tail}` : ''}`)
+                    ? exitError(`PythonBackendServer exited unexpectedly (${suffix})${tail ? `:\n${tail}` : ''}`)
                     : backendStartupError(`Python backend exited before ready (${suffix})`, startupStderr);
                 failStartup(error);
                 if (wasCurrent) {
@@ -469,6 +480,8 @@ export class PythonBackendServer extends AnalysisClient {
     }
 
     private onStarted(requestId: string): void {
+        const ofFile = this.requestFiles.get(requestId);
+        if (ofFile) ofFile.begun = true;
         const arm = this.armOnStart.get(requestId);
         this.armOnStart.delete(requestId);
         arm?.();

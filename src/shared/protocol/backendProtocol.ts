@@ -221,7 +221,7 @@ const ERROR_SUMMARY = {
     'analysis-failed': 'errorAnalysisFailed',
 } as const satisfies Record<BackendErrorKind, keyof UiStrings>;
 
-export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind]>;
+export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind] | 'errorBackendKilled' | 'errorBackendKilledOn'>;
 
 export interface BackendErrorEnvelope {
     requestId: string;
@@ -247,24 +247,37 @@ export class BackendRequestError extends Error {
     }
 }
 
-function backendRequestError(error: unknown): BackendRequestError | undefined {
+/** The Python process was killed from outside (SIGKILL): on Linux and macOS, nearly always the system out of memory. */
+export class BackendKilledError extends Error {
+    /** `files`: the names of the recordings it was working on. */
+    constructor(message: string, readonly files: readonly string[]) {
+        super(message);
+        this.name = 'BackendKilledError';
+    }
+}
+
+/** `error`, or the first error in its `cause` chain, that is a `kind`. */
+function causeOfKind<T extends Error>(error: unknown, kind: abstract new (...args: never[]) => T): T | undefined {
     for (let current = error, depth = 0; current instanceof Error && depth < 8; current = current.cause, depth++) {
-        if (current instanceof BackendRequestError) return current;
+        if (current instanceof kind) return current;
     }
     return undefined;
 }
 
 /** The backend error code of `error` or of any error in its `cause` chain. */
 export function backendErrorCode(error: unknown): BackendErrorCode | undefined {
-    return backendRequestError(error)?.code;
+    return causeOfKind(error, BackendRequestError)?.code;
 }
 
 /**
  * What the user reads about `error`: for a backend error, the summary of its kind in the UI's language, then the
- * backend's own text on the next line as the detail; any other error's message as it is.
+ * backend's own text on the next line as the detail; for a killed process, what probably happened and what helps (the
+ * signal is in the log); any other error's message as it is.
  */
 export function userErrorText(error: unknown, strings: ErrorSummaryStrings): string {
-    const backend = backendRequestError(error);
+    const killed = causeOfKind(error, BackendKilledError);
+    if (killed) return killed.files.length ? strings.errorBackendKilledOn.replace('{files}', () => killed.files.join(', ')) : strings.errorBackendKilled;
+    const backend = causeOfKind(error, BackendRequestError);
     if (backend) return backend.message ? `${strings[ERROR_SUMMARY[backend.kind]]}\n${backend.message}` : strings[ERROR_SUMMARY[backend.kind]];
     return error instanceof Error ? error.message : String(error);
 }

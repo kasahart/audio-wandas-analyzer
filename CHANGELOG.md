@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- When the computer runs out of memory and the system stops Python, the panel says so in the display language, with the recording it was working on and what helps, instead of "exited unexpectedly (signal SIGKILL)". Linux and macOS; the technical words stay in the log (#1221).
+
 ## 0.4.0
 
 **New**

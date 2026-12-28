@@ -21,6 +21,7 @@ import {
     type PendingRequest,
 } from '../extension/backendIpc';
 import {
+    BackendKilledError,
     BackendProtocolError,
     BackendRequestError,
     BACKEND_ERROR_CODES,
@@ -736,6 +737,23 @@ test('a backend crash after ready reports its stderr, logs it and holds off the 
         await assert.rejects(restarted, /disposed/);
         await server.warmup();
         assert.equal(children.length, 2, 'a disposed server starts over without the backoff');
+    } finally { server.dispose(); }
+});
+
+test('a process the system killed names the recordings it had begun, not the ones that waited (#1221)', async () => {
+    const crashes: Error[] = [];
+    const { server, children } = recipeRestartHarness(false, false, undefined, { events: { crashed: error => { crashes.push(error); } } });
+    try {
+        await server.warmup();
+        const begun = server.scan({ filePath: '/data/long.wav', recipe: {}, stage: 's1' });
+        const waiting = server.requestCursorAnswers('/data/waiting.wav', CURSOR, 'waiting');
+        await settle();
+        children[0].start(children[0].commands[0]);
+        await settle();
+        children[0].exit(null, 'SIGKILL');
+        const files = (error: unknown): boolean => error instanceof BackendKilledError && error.files.join() === 'long.wav';
+        await Promise.all([assert.rejects(begun, files), assert.rejects(waiting, files)]);
+        assert.match(crashes[0].message, /signal SIGKILL/, 'the log keeps the technical words');
     } finally { server.dispose(); }
 });
 
