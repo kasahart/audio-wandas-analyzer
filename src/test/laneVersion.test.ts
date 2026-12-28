@@ -47,14 +47,15 @@ test('an answer of another version than the track shows is not drawn; a track wi
 
 test('each lane answer handler of the track view passes the one version gate', () => {
     const text = readFileSync(path.join(repoRoot, 'src/webview/runtime/comparisonRuntime.ts'), 'utf8');
-    const gate = text.slice(text.indexOf('function trackIdAtProtocolBoundary'), text.indexOf('function trackRecordAtIndex'));
+    const lookup = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/trackLookup.ts'), 'utf8');
+    const gate = lookup.slice(lookup.indexOf('ofAnswer('), lookup.indexOf('fileWritten('));
     assert.match(gate, /isOfShownVersion\(record\.result, answer\)/);
     const at = text.indexOf(`msg.type !== 'track-answers-result'`);
     assert.ok(at > 0, 'track-answers-result');
-    assert.match(text.slice(at, text.indexOf('messaging.onMessage', at)), /trackIdAtProtocolBoundary\(msg\.trackIndex, msg\)/, 'track-answers-result goes through the version gate');
+    assert.match(text.slice(at, text.indexOf('messaging.onMessage', at)), /tracks\.ofAnswer\(msg\.trackIndex, msg\)/, 'track-answers-result goes through the version gate');
     // The cursor spectrum's answers are taken in by tracks/cursorAnswers.ts, which is handed the gate.
     const cursor = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/cursorAnswers.ts'), 'utf8');
-    assert.match(text, /trackOf: trackIdAtProtocolBoundary,/, 'cursor-answers-result is given the version gate');
+    assert.match(text, /trackOf: tracks\.ofAnswer,/, 'cursor-answers-result is given the version gate');
     assert.match(cursor.slice(cursor.indexOf(`msg.type !== 'cursor-answers-result'`)), /^[\s\S]*?deps\.trackOf\(msg\.trackIndex, msg\)[\s\S]*?cursorAnswers\.set\(/, 'cursor-answers-result goes through the version gate');
     // The requests of a track's data name the version of its file: the cursor spectrum's in tracks/cursorAnswers.ts, a row's in screens/trackRows.ts.
     const requests = [...cursor.matchAll(/type: 'request-spectrum-slice',[\s\S]*?\}\);/g)];
@@ -115,15 +116,15 @@ test('a lasting failure is not asked again after the pause, and nobody is told t
 });
 
 test('a track told its file changed asks nothing more until analysed again, and offers the one way on', () => {
-    const text = readFileSync(path.join(repoRoot, 'src/webview/runtime/comparisonRuntime.ts'), 'utf8');
-    const gate = text.slice(text.indexOf('function trackIdAtProtocolBoundary'), text.indexOf('function trackRecordAtIndex'));
+    const lookup = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/trackLookup.ts'), 'utf8');
+    const gate = lookup.slice(lookup.indexOf('ofAnswer('), lookup.indexOf('fileWritten('));
     assert.match(gate, /answer\.staleSource[\s\S]*record\.sourceChanged = true/);
     // Its rows are told (a row drawn of what is kept is never read, and no zoom window is asked: screens/trackRowsScreen.ts),
     // its cursor spectrum is not asked, and its peak is read by no region.
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/shownRows.ts'), 'utf8'), /changed: !!record\.sourceChanged/, 'the rows are told the file changed');
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/screens/trackRowsScreen.ts'), 'utf8'), /zoomWindow: \(track, whole, width\) => \(rowOf\(track\)\?\.changed \? null :/, 'no zoom window asked');
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/cursorAnswers.ts'), 'utf8'), /!record\.runtime\.hidden && !record\.result\.error && !record\.sourceChanged;/, 'no cursor spectrum asked');
-    assert.match(text, /result && !trackRecordAtIndex\(trackIndex\)\?\.sourceChanged \? \{ filePath/, 'no peak read');
+    assert.match(lookup.slice(lookup.indexOf('peakTrack(')), /^[^}]*if \(!record \|\| record\.sourceChanged\) return null;/, 'no peak read');
     const store = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/trackStore.ts'), 'utf8');
     assert.match(store.slice(store.indexOf('private clearAnalysisState')), /^[\s\S]*?record\.sourceChanged = false/, 'analysed again: the track asks again');
 });

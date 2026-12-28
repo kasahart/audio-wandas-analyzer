@@ -20,7 +20,6 @@ export interface ResultsPaneParts {
     peakMarks?: boolean;
 }
 
-/** 0 is the FFT spectrum; 1 and 3 are octave bands. */
 
 export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaToolbar' | 'spectrumSectionTitle' | 'spectrumNoData' | 'heightSpectrumLabel' | 'ariaResizeSpectrumHeight'
