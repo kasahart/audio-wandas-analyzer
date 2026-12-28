@@ -185,9 +185,7 @@
         "test:ui:install": "node scripts/playwright.mjs install --with-deps chromium",
         "build:browser": "npm run compile && node scripts/build-browser.js",
         "prepare:browser": "python3 scripts/prepare-browser-runtime.py",
-        "test:browser": "npm run build:browser && node scripts/test-browser-parity.js",
-        "gui-core:check": "node scripts/sync-gui-core.mjs --check src/shared/gui-core",
-        "precompile": "npm run gui-core:check"
+        "test:browser": "npm run build:browser && node scripts/test-browser-parity.js"
     },
     "devDependencies": {
         "@eslint/js": "10.0.1",

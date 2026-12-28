@@ -24,8 +24,3 @@
 *.wasm binary
 *.npy binary
 *.npz binary
-
-# The GUI core is a byte-for-byte copy of the wandas-gui repository, held to pinned hashes (scripts/sync-gui-core.mjs
-# checks them): git keeps these bytes exactly as committed (LF, as upstream) and never converts them.
-src/shared/gui-core/** -text
-scripts/sync-gui-core.mjs -text
