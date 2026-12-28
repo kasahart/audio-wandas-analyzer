@@ -81,7 +81,7 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
         window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
     });
     const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
-    /** Opens the trend, or closes it when open: what going to its stop on the switch and away from it does (comparisonRuntime.ts arrangeTo). */
+    /** Opens the trend, or closes it when open: what going to its stop on the switch and away from it does (arrange/arrangements.ts goTo). */
     const toggle = (): void => { trend.setOpen(!trend.isOpen()); };
     /** Answers every step asked and not answered yet, by its op; the microtasks that follow are run. */
     let answered = 0;

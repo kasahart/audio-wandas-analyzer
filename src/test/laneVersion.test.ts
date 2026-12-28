@@ -120,7 +120,7 @@ test('a track told its file changed asks nothing more until analysed again, and 
     assert.match(gate, /answer\.staleSource[\s\S]*record\.sourceChanged = true/);
     // Its rows are told (a row drawn of what is kept is never read, and no zoom window is asked: screens/trackRowsScreen.ts),
     // its cursor spectrum is not asked, and its peak is read by no region.
-    assert.match(text, /changed: !!record\.sourceChanged/, 'the rows are told the file changed');
+    assert.match(readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/shownRows.ts'), 'utf8'), /changed: !!record\.sourceChanged/, 'the rows are told the file changed');
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/screens/trackRowsScreen.ts'), 'utf8'), /zoomWindow: \(track, whole, width\) => \(rowOf\(track\)\?\.changed \? null :/, 'no zoom window asked');
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/cursorAnswers.ts'), 'utf8'), /!record\.runtime\.hidden && !record\.result\.error && !record\.sourceChanged;/, 'no cursor spectrum asked');
     assert.match(text, /result && !trackRecordAtIndex\(trackIndex\)\?\.sourceChanged \? \{ filePath/, 'no peak read');

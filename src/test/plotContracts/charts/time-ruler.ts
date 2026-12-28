@@ -22,7 +22,7 @@ export const timeRuler: ChartContract = {
         {
             id: 'time-ruler.axis', value: 'axis', what: '時間の軸の名前（定規の右端）',
             computedIn: ['src/webview/runtime/tracks/rowsWindow.ts:drawRuler', 'src/webview/runtime/tracks/timeRuler.ts:paintTimeRuler'],
-            from: 'words', trace: '「時間 [s]」。定規の右端に、どの軸の名前とも同じ合わせ方（fitAxisTitle）で描く。ダブルクリックで時間の範囲を入れる（openTimeRangePopup）。',
+            from: 'words', trace: '「時間 [s]」。定規の右端に、どの軸の名前とも同じ合わせ方（fitAxisTitle）で描く。ダブルクリックで時間の範囲を入れる（rowsWindow.ts の openTimeRange）。',
             tests: [
                 t('src/test/timeRuler.test.ts', 'the ruler names its axis at its right end, fitted as every axis name is, and leaves out a number the name would cover'),
             ],
