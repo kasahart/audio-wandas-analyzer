@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getStrings } from '../shared/i18n/strings';
+import { getStrings, leftOutText } from '../shared/i18n/strings';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, sessionFull, type FolderEntryHandle, type FoundFile,
@@ -16,7 +16,7 @@ test('the folder picker and a dropped folder both list only supported audio file
         : { kind: 'file', name, getFile: async () => file(name) };
     const root = handle('rec', [handle('b.wav'), handle('notes.txt'), handle('day1', [handle('a.flac')])]) as FolderEntryHandle & { kind: 'directory' };
     const picked: FoundFile[] = [];
-    await collectSourceFiles(root, root.name, picked);
+    await collectSourceFiles(root, root.name, picked, []);
     assert.deepEqual(picked.sort(byPath).map(found => found.path), ['rec/b.wav', 'rec/day1/a.flac']);
 
     // A dropped folder's reader hands out its children in batches until an empty one.
@@ -25,8 +25,42 @@ test('the folder picker and a dropped folder both list only supported audio file
         createReader: () => { const batches = [children.slice(0, 1), children.slice(1), []]; return { readEntries: (done: (entries: FileSystemEntry[]) => void) => done(batches.shift() ?? []) }; },
     } : { name, isDirectory: false, file: (done: (value: File) => void) => done(file(name)) }) as unknown as FileSystemEntry;
     const dropped: FoundFile[] = [];
-    await collectDroppedSourceFiles(entry('rec', [entry('b.wav'), entry('x.txt'), entry('day1', [entry('a.wav')])]) as FileSystemDirectoryEntry, 'rec', dropped);
+    await collectDroppedSourceFiles(entry('rec', [entry('b.wav'), entry('x.txt'), entry('day1', [entry('a.wav')])]) as FileSystemDirectoryEntry, 'rec', dropped, []);
     assert.deepEqual(dropped.map(found => found.path), ['rec/b.wav', 'rec/day1/a.wav']);
+});
+
+test('what cannot be read inside a folder is left out and named; the folder itself failing reaches the caller', async () => {
+    const refused = async (): Promise<never> => { throw new DOMException('no permission', 'NotReadableError'); };
+    // Its list fails after the first entry: that entry is left out with it, as the message says.
+    const locked = { kind: 'directory', name: 'locked', values: async function* () {
+        yield { kind: 'file', name: 'first.wav', getFile: async () => file('first.wav') };
+        await refused();
+    } } as FolderEntryHandle & { kind: 'directory' };
+    const root = { kind: 'directory', name: 'rec', values: async function* () {
+        yield locked;
+        yield { kind: 'file', name: 'gone.wav', getFile: refused };
+        yield { kind: 'file', name: 'b.wav', getFile: async () => file('b.wav') };
+    } } as FolderEntryHandle & { kind: 'directory' };
+    const picked: FoundFile[] = [], unread: string[] = [];
+    await collectSourceFiles(root, 'rec', picked, unread);
+    assert.deepEqual([picked.map(found => found.path), unread], [['rec/b.wav'], ['rec/locked', 'rec/gone.wav']]);
+    await assert.rejects(collectSourceFiles(locked, 'locked', [], []), /no permission/u);
+
+    const fails = (_done: unknown, failed: (error: Error) => void): void => failed(new Error('no permission'));
+    const lockedEntry = { name: 'locked', isDirectory: true, createReader: () => {
+        let reads = 0;
+        return { readEntries: (done: (entries: unknown[]) => void, failed: (error: Error) => void) => {
+            if (reads++) fails(done, failed);
+            else done([{ name: 'first.wav', isDirectory: false, file: (given: (value: File) => void) => given(file('first.wav')) }]);
+        } };
+    } } as unknown as FileSystemDirectoryEntry;
+    const batches = [[lockedEntry, { name: 'gone.wav', isDirectory: false, file: fails }, { name: 'b.wav', isDirectory: false, file: (done: (value: File) => void) => done(file('b.wav')) }], []];
+    const dropped: FoundFile[] = [], undropped: string[] = [];
+    await collectDroppedSourceFiles({ name: 'rec', isDirectory: true, createReader: () => ({ readEntries: (done: (entries: unknown[]) => void) => done(batches.shift() ?? []) }) } as unknown as FileSystemDirectoryEntry, 'rec', dropped, undropped);
+    assert.deepEqual([dropped.map(found => found.path), undropped], [['rec/b.wav'], ['rec/locked', 'rec/gone.wav']]);
+    await assert.rejects(collectDroppedSourceFiles(lockedEntry, 'locked', [], []), /no permission/u);
+
+    assert.equal(leftOutText(strings, 'rec', ['a', 'b', 'c', 'd', 'e']), 'Not listed from rec, because reading failed: a, b, c (+2)');
 });
 
 test('opened files get free top-level names, and an idle listed file picked again keeps its entry', () => {

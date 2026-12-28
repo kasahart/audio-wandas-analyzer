@@ -1015,6 +1015,8 @@ export interface UiStrings {
     summaryNoStorage: string;
     directoryListingProgress: string;
     directoryListingTruncated: string;
+    /** `names`: the first of them, and how many more (leftOutText). */
+    directoryListingLeftOut: string;
     openTargetFailed: string;
     progressSyncCalibration: string;
     progressRecomputeSpectrogram: string;
@@ -2314,6 +2316,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         summaryNoStorage: 'There is nowhere to keep the summary: VS Code gave this window no storage.',
         directoryListingProgress: 'Listing audio files in {path}',
         directoryListingTruncated: 'Listed the first {count} entries of {path} only. Open a subfolder to see the rest.',
+        directoryListingLeftOut: 'Not listed from {path}, because reading failed: {names}',
         openTargetFailed: 'Could not open {path}: {reason}',
         progressSyncCalibration: 'Synchronizing calibration ({files})',
         progressRecomputeSpectrogram: 'Recomputing spectrogram ({files})',
@@ -3570,6 +3573,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         summaryNoStorage: '要約を保存する場所がありません。VS Code がこのウィンドウに保存先を渡していません。',
         directoryListingProgress: '{path} の音声ファイルを一覧にしています',
         directoryListingTruncated: '{path} は最初の {count} 項目だけを一覧にしました。残りはサブフォルダを開いてください。',
+        directoryListingLeftOut: '{path} のうち、読み取れなかったため一覧にないもの: {names}',
         openTargetFailed: '{path} を開けませんでした: {reason}',
         progressSyncCalibration: '校正を同期中 ({files})',
         progressRecomputeSpectrogram: 'スペクトログラムを再計算中 ({files})',
@@ -3966,6 +3970,12 @@ export function fillTemplate(template: string, values: Record<string, string | n
 
 export function fileCountLabel(strings: UiStrings, count: number): string {
     return fillTemplate(count === 1 ? strings.fileCountOne : strings.fileCountMany, { count });
+}
+
+/** What of an opened folder could not be read and so is not listed: the first three by name, and how many more. */
+export function leftOutText(strings: UiStrings, folder: string, unreadable: readonly string[]): string {
+    const more = unreadable.length > 3 ? ` (+${unreadable.length - 3})` : '';
+    return fillTemplate(strings.directoryListingLeftOut, { path: folder, names: unreadable.slice(0, 3).join(', ') + more });
 }
 
 export function getStrings(language: string | undefined): UiStrings {
