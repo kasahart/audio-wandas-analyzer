@@ -208,7 +208,7 @@ export function createStageStack(deps: StageStackDeps): StageStack {
     const say = (state: string, text: string, brief = '', levels = ''): void => {
         section.dataset.stack = state;
         if (note.textContent !== text) note.textContent = text;
-        // Both are written; the window's width shows one (comparisonDocument.ts), the long one where there is no short one.
+        // Both are written; the window's width shows one (compareStyles.ts), the long one where there is no short one.
         if (short.textContent !== brief) short.textContent = brief;
         section.dataset.brief = String(!!brief);
         how.hidden = !levels;

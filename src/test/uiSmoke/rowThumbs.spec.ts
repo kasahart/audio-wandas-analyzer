@@ -83,7 +83,7 @@ test('the rows in view have their recording\'s small spectrogram; no row out of 
             expect(host.height, 'lower than a row').toBeLessThanOrEqual(ENTRY_ROW_HEIGHT - 2);
         }
         for (const height of await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.slice(0, 12).map(row => row.getBoundingClientRect().height))) {
-            expect(height, 'Rule: a row is ENTRY_ROW_HEIGHT tall whatever it holds (R10, #781). Fix: rowThumbs.ts THUMB, comparisonDocument.ts .entry-thumb').toBe(ENTRY_ROW_HEIGHT);
+            expect(height, 'Rule: a row is ENTRY_ROW_HEIGHT tall whatever it holds (R10, #781). Fix: rowThumbs.ts THUMB, entryPicturesStyles.ts .entry-thumb').toBe(ENTRY_ROW_HEIGHT);
         }
         // Rested, the rows in view are asked for: those only, and no more than the limit.
         const inView = first.hosts.map(host => host.file);

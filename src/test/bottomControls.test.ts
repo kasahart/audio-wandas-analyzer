@@ -53,7 +53,7 @@ test('the bar stands right above the footer as a toolbar, and is not shown while
     assert.equal(p.window.document.body.classList.contains('has-bottom-controls'), false);
     p.set({ shown: true });
     assert.equal(p.controls.element.hidden, false);
-    assert.equal(p.window.document.body.classList.contains('has-bottom-controls'), true, 'the page leaves the bar its room (comparisonDocument.ts --bottom-controls-height)');
+    assert.equal(p.window.document.body.classList.contains('has-bottom-controls'), true, 'the page leaves the bar its room (bottomStyles.ts --bottom-controls-height)');
 });
 
 test('the bar shows what the screens say: what plays, the loop, follow, touch plays, who has a role', () => {

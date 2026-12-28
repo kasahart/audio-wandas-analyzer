@@ -8,7 +8,7 @@ import { MORE_MENU, pressInMenu, showView } from './viewSwitch';
  * screen, as short labelled choices; what has no room waits in the "…" menu at the row's end and is used from there.
  */
 const RULE = 'Rule: the folder screen\'s conditions are one row of what applies to the arrangement on screen (one line from 1360 px, two at most below, three in a narrow side panel); what has no room is in its "…" menu, never out of reach.';
-const FIX = 'Fix: src/webview/runtime/entry/entryConditions.ts (layout, conditionsToMove), the row\'s markup in entryTableHtml.ts (data-for, data-keep) and its styles in comparisonDocument.ts (.entry-cond-items)';
+const FIX = 'Fix: src/webview/runtime/entry/entryConditions.ts (layout, conditionsToMove), the row\'s markup in entryTableHtml.ts (data-for, data-keep) and its styles in entryScreenStyles.ts (.entry-cond-items)';
 
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
@@ -195,7 +195,7 @@ test('in a narrow window the rows\' file names are told apart: the tools not sho
                 return inSight ? [] : [name.getAttribute('title')];
             }));
             // (The names are cut again a frame after the width changed.)
-            await expect.poll(hidden, `Rule: "fan-01.wav" and "fan-12.wav" are not both "fan-…" (${language}, ${width} px). Fix: comparisonDocument.ts (.entry-rbtn.is-hover, 760 px or less) and nameTail.ts`).toEqual([]);
+            await expect.poll(hidden, `Rule: "fan-01.wav" and "fan-12.wav" are not both "fan-…" (${language}, ${width} px). Fix: entryTableStyles.ts (.entry-rbtn.is-hover, 760 px or less) and nameTail.ts`).toEqual([]);
         }
     }
 });
@@ -216,7 +216,7 @@ test('over the whole window the table names every file at any width, the row und
     // The distribution stands beside the table from 961 px on, so the table's own box is narrowest just above it.
     for (const width of [800, 860, 881, 950, 961, 1000, 1080, 1150, 1200, 1250, 1301, 1360, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        const why = `Rule: a row always says which file it is (${width} px). Fix: comparisonDocument.ts, @container entry-table: narrow or hide another column`;
+        const why = `Rule: a row always says which file it is (${width} px). Fix: entryTableStyles.ts, @container entry-table: narrow or hide another column`;
         await page.mouse.move(2, 2);
         await expect.poll(cut, { message: why }).toEqual([]);
         await row.locator('.entry-nm').hover();
@@ -237,7 +237,7 @@ test('in a window as narrow as a side panel no condition is cut or under another
         }
         await goTo(page, 'table');
         const name = await page.locator('th[data-column="name"]').evaluate(head => head.getBoundingClientRect().width);
-        expect(name, `Rule: the table always says which file a row is (${width} px). Fix: comparisonDocument.ts, the columns of a window 760 px wide or less`).toBeGreaterThan(width >= 420 ? 90 : 40);
+        expect(name, `Rule: the table always says which file a row is (${width} px). Fix: entryTableStyles.ts, the columns of a window 760 px wide or less`).toBeGreaterThan(width >= 420 ? 90 : 40);
     }
 });
 

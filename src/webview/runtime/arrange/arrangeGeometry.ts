@@ -54,7 +54,7 @@ const STACK = { above: 10, below: 30, right: 80, words: 53, share: 1.2 / 2.2 } a
 const AXIS = 56;
 /** A track's row: its header, its waveform lane over its picture, and the row's whole height. */
 const TRACK = { header: 168, axis: 64, wave: 69, picture: 96, row: 166, right: 66 } as const;
-/** Up to this window width a track's header stands over its figures, this high (comparisonDocument.ts). */
+/** Up to this window width a track's header stands over its figures, this high (trackStyles.ts). */
 export const TRACK_NARROW = { width: 600, header: 69 } as const;
 /** The room beside a track's figures its header takes, in a window `width` wide: none where it stands over them. */
 export const trackHeaderBeside = (width: number): number => (width > 0 && width <= TRACK_NARROW.width ? 0 : TRACK.header);
@@ -226,7 +226,7 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
         }
         if (stop === 'compare') {
             const first = bar + 146, left = across.left + 11 + AXIS, width = across.right - across.left - 22 - AXIS, pair = rows.some(row => row.slot === 0) && rows.some(row => row.slot > 0);
-            // The two over one another take their share of the panel, over the lines (comparisonDocument.ts .track-stage-stack).
+            // The two over one another take their share of the panel, over the lines (compareStyles.ts .track-stage-stack).
             const share = Math.max(150, (foot - 9 - (first - STACK.above)) * STACK.share);
             const plot = overlaid() && pair ? { left, top: first + STACK.words, width: Math.max(40, width - STACK.right), height: Math.max(40, share - STACK.words - STACK.above - STACK.below - 1) }
                 : { left, top: first, width: Math.max(40, width - 14), height: Math.max(60, foot - first - 39) };

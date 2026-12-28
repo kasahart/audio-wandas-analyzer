@@ -206,7 +206,7 @@ test('with the panel beside the tracks folded, the switch still shows the folder
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await page.setViewportSize({ width: 1200, height: 800 });
     await openEntry(page, scanned!, { recipe: null });
-    const hint = 'Rule: the stop the switch shows is what the window shows, also with the panel beside the tracks folded. Fix: src/webview/panels/comparisonDocument.ts .sidebar-collapsed #selection-sidebar';
+    const hint = 'Rule: the stop the switch shows is what the window shows, also with the panel beside the tracks folded. Fix: src/webview/runtime/tracks/cursorSpectrumStyles.ts .sidebar-collapsed #selection-sidebar';
     await showView(page, 'tracks');
     await page.locator('#selection-sidebar [data-action="toggle-selection-sidebar"]').click();
     await expect(page.locator('#selection-sidebar')).toBeHidden();
@@ -334,13 +334,13 @@ for (const language of ['en', 'ja'] as const) {
                     };
                 });
                 expect(seen.height, where).toBe(32);
-                expect(seen.wide, `Rule: the switch does not widen the page (${where}). Fix: comparisonDocument.ts .arrange-stops`).toBe(true);
-                expect(Math.abs(seen.toEnd), `Rule: the switch ends where its row does, so nothing beside it moves it (${where}). Fix: comparisonDocument.ts .arrange-switch`).toBeLessThanOrEqual(1);
+                expect(seen.wide, `Rule: the switch does not widen the page (${where}). Fix: arrangeStyles.ts .arrange-stops`).toBe(true);
+                expect(Math.abs(seen.toEnd), `Rule: the switch ends where its row does, so nothing beside it moves it (${where}). Fix: arrangeStyles.ts .arrange-switch`).toBeLessThanOrEqual(1);
                 if (width >= 840) expect([seen.oneRow, seen.rowHeight], `Rule: in the row of the file buttons where there is room, 45 px high at most (${where})`).toEqual([true, expect.any(Number)]);
                 if (width >= 840) expect(seen.rowHeight, where).toBeLessThanOrEqual(45);
                 else expect(seen.overFiles, `Rule: with no room beside them, a row of its own over the file buttons (${where})`).toBe(true);
                 for (const item of seen.stops) {
-                    expect(item.cut, `Rule: no stop's name is cut (${item.name}; ${where}). Fix: comparisonDocument.ts .arrange-stops`).toBe(false);
+                    expect(item.cut, `Rule: no stop's name is cut (${item.name}; ${where}). Fix: arrangeStyles.ts .arrange-stops`).toBe(false);
                     expect(item.height, `Rule: every button is 28 px high or more (${item.name}; ${where})`).toBeGreaterThanOrEqual(28);
                     expect(item.left >= seen.left - 0.5 && item.right <= seen.right + 0.5, `the stop ${item.name} lies inside the switch (${where})`).toBe(true);
                 }
@@ -357,7 +357,7 @@ for (const language of ['en', 'ja'] as const) {
 
 test('over the maximized table the row at the top stays: the switch is where it was, the file buttons work, and the table starts under the row; in a narrow window the row is the switch alone', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const TOP = 'Rule: the switch stands in one place in every arrangement, and the maximized table starts under its row. Fix: comparisonDocument.ts .entry-screen.is-max (--top-row-height), arrangeSwitch.ts layout';
+    const TOP = 'Rule: the switch stands in one place in every arrangement, and the maximized table starts under its row. Fix: entryScreenStyles.ts .entry-screen.is-max (--top-row-height), arrangeSwitch.ts layout';
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEntry(page, scanned!, { recipe: null });
     for (const width of [1400, 900, 390]) {

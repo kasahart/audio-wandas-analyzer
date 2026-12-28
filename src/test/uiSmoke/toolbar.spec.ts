@@ -918,7 +918,7 @@ test('a track without decoded audio shows ▶ ■ as unavailable and says why', 
 });
 
 const ROW_RULE = 'Rule: the Tracks\' and Compare\'s toolbar is one row of the conditions that apply to the arrangement on screen, with the lanes\' readouts at its end: one line from 900 px of its own width, two at most below, three in a narrow panel; what has no room waits in its one "…" menu, never out of reach (docs/display-rules.md R13).';
-const ROW_FIX = 'Fix: src/webview/runtime/common/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and comparisonDocument.ts (#toolbar, .tb-conds)';
+const ROW_FIX = 'Fix: src/webview/runtime/common/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and toolbarStyles.ts (#toolbar, .tb-conds)';
 /** The row as a person sees it: the conditions in it and in the menu, the lines its controls and readouts stand on, and any of them cut by the row's edge or lying over another. */
 const rowSeen = (page: Page) => page.evaluate(() => {
     const bar = document.getElementById('toolbar')!;

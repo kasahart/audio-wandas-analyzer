@@ -43,7 +43,7 @@ test('a reference lane splits the spectrum section into the power spectrum and t
     await expect(page.locator('#pair-spectrum-summary')).toHaveText(/^H1 · \d+ avg · Δf \d+(\.\d)? Hz · \d+\.\d\d–\d+\.\d\d s$/u);
     await expect(page.locator('.pair-legend-item')).toHaveCount(laneCount - 1);
     // The figure starts with its own name, whole; the panel's heading, the power spectrum's, ends where that figure begins.
-    const named = 'Rule: the pair figure has its name, and the panel\'s heading is the spectrum\'s alone (docs/display-rules.md R4). Fix: resultsPaneHtml.ts #pair-spectrum-name, comparisonDocument.ts .spectrum-section-title';
+    const named = 'Rule: the pair figure has its name, and the panel\'s heading is the spectrum\'s alone (docs/display-rules.md R4). Fix: resultsPaneHtml.ts #pair-spectrum-name, cursorSpectrumStyles.ts .spectrum-section-title';
     const name = page.locator('#pair-spectrum-header > :first-child'), heading = page.locator('.spectrum-section-title');
     await expect(name, named).toHaveText('Transfer function and coherence');
     await expect(heading).toHaveText('Power spectrum at cursor (all tracks overlaid)');

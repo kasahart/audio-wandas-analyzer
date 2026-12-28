@@ -251,7 +251,7 @@ test('the files\' headers split rows by channel; the reading can be stopped', as
         const rows = wrap.querySelectorAll('tr.entry-row');
         return document.querySelector('.entry-probe')!.getBoundingClientRect().top - rows[rows.length - 1].getBoundingClientRect().bottom;
     });
-    expect(clear, 'Rule: nothing covers the last row for good (docs/display-rules.md R10). Fix: comparisonDocument.ts .entry-probe').toBeGreaterThanOrEqual(0);
+    expect(clear, 'Rule: nothing covers the last row for good (docs/display-rules.md R10). Fix: entryTableStyles.ts .entry-probe').toBeGreaterThanOrEqual(0);
     await page.locator('[data-action="entry-probe-cancel"]').click();
     expect((await posted(page)).filter(message => message.type === 'entry-probe-cancel').length).toBe(1);
     await expect(page.locator('[data-entry-probing]')).toHaveCount(0);
@@ -372,7 +372,7 @@ test('beside the tracks the table shows the score picked, a press on its name so
     await page.keyboard.press('Escape');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     const cells = page.locator('[data-entry-rows] .entry-col-value');
-    await expect(cells.first(), 'Rule: the value picked is in the side panel\'s table too. Fix: comparisonDocument.ts .entry-col-value').toBeVisible();
+    await expect(cells.first(), 'Rule: the value picked is in the side panel\'s table too. Fix: entryTableStyles.ts .entry-col-value').toBeVisible();
     const scores = async (): Promise<number[]> => (await cells.allTextContents()).map(Number);
     const name = page.locator('[data-entry-head] th.entry-col-value .entry-th-label');
     await name.click();
@@ -386,7 +386,7 @@ test('beside the tracks the table shows the score picked, a press on its name so
     const row = rows(page).nth(1);
     await row.hover();
     const shown = (await row.locator('.entry-nm').boundingBox())!;
-    expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: comparisonDocument.ts .entry-rowtools').toBeGreaterThan(50);
+    expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: entryTableStyles.ts .entry-rowtools').toBeGreaterThan(50);
     await expect(row.locator('[data-action="entry-row-exclude"]')).toBeHidden();
     const key = (await row.getAttribute('data-key'))!;
     await row.locator('[data-action="entry-row-slotmenu"]').click();
@@ -1122,7 +1122,7 @@ test('widened, the name takes the free width and keeps its end in sight; in a na
     // information), not a fixed 21em with empty space beside the value: it is the widest column by far.
     const others = await first.locator('td:not(.entry-name)').evaluateAll(cells => cells.reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0));
     const nameWidth = (await nameCell.boundingBox())!.width;
-    expect(nameWidth, 'Rule: the name has the free width. Fix: comparisonDocument.ts col.entry-col-name-w { width: auto } and col.entry-col-fill-w { width: 0 }').toBeGreaterThanOrEqual(tableWidth - others - 1);
+    expect(nameWidth, 'Rule: the name has the free width. Fix: entryTableStyles.ts col.entry-col-name-w { width: auto } and col.entry-col-fill-w { width: 0 }').toBeGreaterThanOrEqual(tableWidth - others - 1);
     expect(nameWidth).toBeGreaterThan(tableWidth * 0.4);
     // Without the rows' pictures it has most of the table.
     await page.locator('[data-action="entry-pictures"]').uncheck();
