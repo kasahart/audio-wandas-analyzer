@@ -53,20 +53,21 @@ test('a re-analysis is busy until it is said to end', () => {
 });
 
 test('every change of the STFT analyses again: Reset and Apply go through one reanalysis, the only request-reanalyze', () => {
-    const runtime = readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', 'runtime', 'comparisonRuntime.ts'), 'utf8');
-    const body = (name: string): string => {
-        const start = runtime.indexOf(`function ${name}(`);
-        assert.ok(start >= 0, name);
-        return runtime.slice(start, runtime.indexOf('\n    }\n', start));
-    };
-    assert.equal(runtime.split("type: 'request-reanalyze'").length - 1, 1, 'one place asks for a reanalysis');
-    const reanalyze = body('reanalyzeSpectrogram');
-    for (const step of ["type: 'request-reanalyze'", 'cursorAnswers.invalidate()', 'regionPeaks.clear()']) assert.ok(reanalyze.includes(step), step);
+    const source = (...at: string[]) => readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', 'runtime', ...at), 'utf8');
+    const runtime = source('comparisonRuntime.ts'), controls = source('tracks', 'spectrogramControls.ts');
+    assert.equal((runtime + controls).split("{ type: 'request-reanalyze'").length - 1, 1, 'one place asks for a reanalysis');
+    const start = controls.indexOf('function reanalyze(');
+    assert.ok(start >= 0, 'reanalyze');
+    const reanalyze = controls.slice(start, controls.indexOf('\n    }\n', start));
+    for (const step of ["type: 'request-reanalyze'", 'deps.forgetAnswers()']) assert.ok(reanalyze.includes(step), step);
+    // What is forgotten: the cursor's spectra and the reads of peaks.
+    assert.match(runtime, /forgetAnswers\(\) \{[^}]*cursorAnswers\.invalidate\(\);[^}]*regionPeaks\.clear\(\);/);
     // Each call that can change the STFT has its answer acted on: a changed STFT analyses again.
-    const calls = [...runtime.matchAll(/spectrogramSettings\.(reset|applyStft)\(/g)];
+    const calls = [...controls.matchAll(/store\.(reset|applyStft)\(/g)];
+    assert.doesNotMatch(runtime, /spectrogramSettings\.(reset|applyStft)\(/);
     assert.ok(calls.length >= 2);
     for (const call of calls) {
-        const after = runtime.slice(call.index, call.index + 160);
-        assert.match(after, /reanalyzeSpectrogram\(\)/u, `${call[0]} is followed by the reanalysis`);
+        const after = controls.slice(call.index, call.index + 160);
+        assert.match(after, /reanalyze\(\)/u, `${call[0]} is followed by the reanalysis`);
     }
 });
