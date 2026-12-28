@@ -6,7 +6,7 @@
 import wandas as wd
 import numpy as np
 
-# read_wav の値はフルスケールを 1 とした [-1, 1]。係数（フルスケールが何 Pa か）で音圧にする
+# 整数 PCM の WAV は、フルスケールを 1 とした [-1, 1] で読まれる。係数（フルスケールが何 Pa か）で音圧にする
 frame = wd.read_wav("noise.wav").with_calibration([wd.ChannelCalibration(factor=20.0, unit="Pa")])
 # または numpy から作成:
 # frame = wd.from_numpy(data_pa, sampling_rate=sr, ch_units=["Pa"])

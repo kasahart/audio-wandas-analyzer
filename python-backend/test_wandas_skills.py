@@ -1,5 +1,6 @@
 """The wandas skills (.agents/skills/wandas-*) teach calls that wandas has: their examples run, and the signatures
-they list name parameters the real functions take."""
+they list name parameters the real functions take. Not caught: a wrong value in an example's comment, and a misspelt
+keyword of a method that takes any (`plot`, `describe`)."""
 
 from __future__ import annotations
 
@@ -130,5 +131,7 @@ def test_what_the_skills_say_of_scale_and_references(tmp_path: Path) -> None:
     sf.write(tmp_path / "half.wav", np.array([0.0, 0.5, -0.5]), 8000, subtype="PCM_16")
     read = wd.read_wav(str(tmp_path / "half.wav"))
     assert np.abs(read.data).max() == pytest.approx(0.5, abs=1e-4), f"read_wav gives full scale as 1.\n{RULE}"
+    sf.write(tmp_path / "float.wav", np.array([0.0, 2.0, -2.0]), 8000, subtype="FLOAT")
+    assert np.abs(wd.read_wav(str(tmp_path / "float.wav")).data).max() == 2.0, f"A float WAV keeps its values.\n{RULE}"
     references = [wd.from_numpy(np.ones(8), 8000, ch_units=[unit]).channels[0].ref for unit in ("Pa", "m/s²", "V")]
     assert references == [2e-5, 1.0, 1.0], f"Only Pa has a reference of its own.\n{RULE}"
