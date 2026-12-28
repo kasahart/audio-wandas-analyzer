@@ -34,8 +34,19 @@ export type FrequencyScale = 'log' | 'linear';
 export function toggleFrequencyScale(document: Document, strings: Pick<UiStrings, 'btnFrequencyLinear' | 'btnFrequencyLog'>, now: FrequencyScale, set: (next: FrequencyScale) => void): void {
     const next = now === 'log' ? 'linear' : 'log';
     set(next);
+    showFrequencyScale(document, strings, next);
+}
+
+/** The tiles' button among the folder's conditions: it names the setting from the start, and a press is one on the toolbar's. */
+export function attachFrequencyScale(document: Document, strings: Pick<UiStrings, 'btnFrequencyLinear' | 'btnFrequencyLog'>, now: FrequencyScale, press: () => void): void {
+    showFrequencyScale(document, strings, now);
+    document.querySelector('[data-entry-conds] [data-action="frequency-scale"]')?.addEventListener('click', press);
+}
+
+/** The scale, written on every button for it. */
+function showFrequencyScale(document: Document, strings: Pick<UiStrings, 'btnFrequencyLinear' | 'btnFrequencyLog'>, scale: FrequencyScale): void {
     for (const button of buttons(document, 'frequency-scale')) {
-        button.setAttribute('data-frequency-scale', next);
-        button.textContent = next === 'linear' ? strings.btnFrequencyLinear : strings.btnFrequencyLog;
+        button.setAttribute('data-frequency-scale', scale);
+        button.textContent = scale === 'linear' ? strings.btnFrequencyLinear : strings.btnFrequencyLog;
     }
 }

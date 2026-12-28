@@ -18,7 +18,7 @@ import { createComparisonView } from './compare/comparisonView';
 import { createHostResults } from './tracks/hostResults';
 import { createTrackLooks } from './tracks/trackLooks';
 import { createFrameQueue } from './common/frameQueue';
-import { createZoomDrag, toggleFrequencyScale } from './common/pressedSettings';
+import { attachFrequencyScale, createZoomDrag, toggleFrequencyScale } from './common/pressedSettings';
 import { createAnalysisIds } from './common/analysisIds';
 import { createCursorPlace } from './tracks/cursorPlace';
 import { pairChannels, pairRange } from './tracks/pairChannels';
@@ -657,6 +657,13 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     };
     /** The folder was left over the window as the tiles. */
     let tilesLeft = false;
+    /** The toolbar's button and the tiles' own. */
+    const frequencyScalePressed = (): void => toggleFrequencyScale(document, STR, figures.frequencyScale(), next => {
+        figures.setFrequencyScale(next);
+        persistWebviewState({ frequencyScale: next });
+        // A tile's picture is kept for one scale: the tiles ask for the other's.
+        tilePanel?.refresh();
+    });
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
@@ -731,6 +738,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             saving.save({ name: fileName, csv }, STR.exportCsvDone);
         },
     });
+    attachFrequencyScale(document, STR, figures.frequencyScale(), frequencyScalePressed);
     entryTitle = path => entryScreen.fileTitle(path);
     /**
      * The trend view of the folder table (trendPanel.ts), where the host keeps a summary table (the VS Code version:
@@ -1172,12 +1180,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'toggle-spectrum-maximize': () => layout.setSpectrumMaximized(!layout.spectrumMaximized),
             'toggle-follow-cursor': toggleFollowCursor,
             'link-scales': linkedScales.toggle,
-            'frequency-scale': () => toggleFrequencyScale(document, STR, figures.frequencyScale(), next => {
-                figures.setFrequencyScale(next);
-                persistWebviewState({ frequencyScale: next });
-                // A tile's picture is kept for one scale: the tiles ask for the other's.
-                tilePanel?.refresh();
-            }),
+            'frequency-scale': frequencyScalePressed,
             'peak-marks': () => spectrumPanel.togglePeakMarks(),
             'harmonics-clear': () => spectrumPanel.clearHarmonics(),
             'listen-band-clear': () => listenBand.set(null),

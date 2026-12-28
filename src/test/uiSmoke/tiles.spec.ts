@@ -58,7 +58,7 @@ const ready = (): boolean => {
     return !!backend;
 };
 
-interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ range: { x: [number, number]; y: [number, number] }; image?: { colour: [number, number]; colourName: string } }> }
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ yLog: boolean; range: { x: [number, number]; y: [number, number] }; image?: { colour: [number, number]; colourName: string } }> }
 const tilesSeen = (page: Page): Promise<Array<{ key: string; seen: Seen | null; note: string }>> => page.locator('.entry-tile').evaluateAll(tiles => tiles.map(tile => {
     const canvas = tile.querySelector<HTMLCanvasElement & { __figureInspect?: () => unknown }>('canvas[data-figure]');
     return { key: (tile as HTMLElement).dataset.key ?? '', seen: (canvas?.__figureInspect?.() ?? null) as Seen | null, note: tile.querySelector('[data-tile-note]:not([hidden])')?.textContent ?? '' };
@@ -693,6 +693,41 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await tiles.stop();
         await stopFigures();
         rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('the tiles\' own frequency axis button draws every tile on a log axis: it is the page\'s one setting, the toolbar\'s button says it too (R18)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const files = NAMES.slice(2, 5).map(name => path.join(folder, name));
+    await openEntry(page, files.map(filePath => ({ filePath, result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } })), { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files, notListed: STR.fileNotInSession });
+    const button = page.locator('[data-entry-conds] [data-action="frequency-scale"]');
+    const toolbar = page.locator('#toolbar [data-action="frequency-scale"]');
+    try {
+        await expect(button, 'the table has no figure for it to change').toBeHidden();
+        await showView(page, 'tiles');
+        await expect(button).toHaveText(STR.btnFrequencyLinear);
+        const axes = async (): Promise<unknown[]> => (await tilesSeen(page)).map(tile => (tile.seen && !tile.seen.waiting && !tile.note ? [tile.seen.lanes[0].yLog, tile.seen.lanes[0].range.y] : null));
+        await expect.poll(axes, { timeout: 60_000 }).toEqual(files.map(() => [false, [0, RATE / 2]]));
+        const ranges = page.locator('[data-tiles-ranges] [data-axis="y"]');
+        const [beside, own] = [(await ranges.boundingBox())!, (await button.boundingBox())!];
+        expect(own.x - (beside.x + beside.width), 'beside the frequency range').toBeLessThan(40);
+        expect(Math.abs(own.y + own.height / 2 - beside.y - beside.height / 2)).toBeLessThan(2);
+
+        await button.click();
+        const rule = 'Rule: one setting for every figure\'s frequency axis (docs/display-rules.md R18). Fix: src/webview/runtime/common/pressedSettings.ts';
+        await expect(button, rule).toHaveText(STR.btnFrequencyLog);
+        await expect(toolbar, rule).toHaveAttribute('data-frequency-scale', 'log');
+        await expect.poll(axes, { timeout: 60_000, message: rule }).toEqual(files.map(() => [true, [20, RATE / 2]]));
+        await button.click();
+        await expect(toolbar, rule).toHaveText(STR.btnFrequencyLinear);
+        await expect.poll(axes, { timeout: 60_000, message: rule }).toEqual(files.map(() => [false, [0, RATE / 2]]));
+    } finally {
+        await tiles.stop();
+        await stopFigures();
     }
 });
 

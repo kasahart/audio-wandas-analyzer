@@ -872,7 +872,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 ## R18 周波数軸は 1 つの設定で、どの図も同じ目盛り
 
-周波数の軸を対数で描くかリニアで描くかは、画面に 1 つの設定です（ツールバーの「Hz 対数 / Hz リニア」。最初はリニアで、ビューの状態として保存します）。トラックの行のスペクトログラム、画面下のカーソル位置のスペクトル、伝達関数の図、比較台のスペクトルと熱図、録音中のスペクトログラムの帯のどれも、この設定で描きます。
+周波数の軸を対数で描くかリニアで描くかは、画面に 1 つの設定です（ツールバーと、図一覧の条件の行の周波数の範囲の隣にある「Hz 対数 / Hz リニア」。どちらを押しても同じ設定が変わり、両方のボタンの字が替わります。最初はリニアで、ビューの状態として保存します）。図一覧のタイル、トラックの行のスペクトログラム、画面下のカーソル位置のスペクトル、伝達関数の図、比較台のスペクトルと熱図、録音中のスペクトログラムの帯のどれも、この設定で描きます。
 
 - 並べた図で同じ周波数が同じ位置に来ないと、図をまたいで見比べられません。図ごとに決めていたころは、比較台が対数、トラックと画面下がリニアでした（issue #879）。
 - 設定は表示だけのものです。webview は設定を持って、どの図の要求（`figure-draw`・`figure-export`）の spec にも `frequencyScale` として入れるだけです（`src/webview/answers/figureRequests.ts`）。設定が変わると、どの Figure も同じ spec を描き直し、答えを頼み直しません。
@@ -893,5 +893,6 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_low_rate_recording_s_log_axis_spans_two_decades_under_its_nyquist_frequency
 - テスト: `src/test/figureRequests.test.ts` › the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frequency axis button draws the row's spectrogram on a log axis and back on a linear one, the same STFT levels (R18)
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › the tiles' own frequency axis button draws every tile on a log axis: it is the page's one setting, the toolbar's button says it too (R18)
 - テスト: `src/test/figureRequests.test.ts` › a place may have a frequency scale of its own: its Figures draw on it, the shared setting no longer moves them, and Shared gives it back (R18, #882)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the rows' frequency axis may have a scale of its own, chosen where its range is typed: the toolbar no longer moves it, and Shared follows it again (R18, #882)
