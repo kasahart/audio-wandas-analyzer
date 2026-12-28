@@ -2,6 +2,7 @@ import type { UiStrings } from '../../../shared/i18n/strings';
 import type { BrowserLimits } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { userErrorText } from '../../../shared/protocol/backendProtocol';
 import { isSupportedAudioFile } from '../../../shared/utils/audioTarget';
+import type { AsyncStore } from './idbStore';
 
 /** A file found under a picked or dropped folder, by its path from that folder's name. */
 export interface FoundFile { path: string; file: File }
@@ -133,13 +134,15 @@ export class LoadFailures {
 }
 
 /**
- * A picked folder is known by its name only (/sources/<name>): its stored index and session are also keyed by
- * how many files it has and the first few files' content hashes, so another folder of the same name has its own.
+ * A picked folder is known by its name only (/sources/<name>), so its stored session and CSV are found by its files: of
+ * the folders of that name stored before, the one most of whose files are here. A folder with some recordings added,
+ * rewritten or taken away finds its own again; another folder of the same name has its own.
  */
 export interface FolderKeys {
-    /** Keys that belong to one folder's index, session or CSV (kept in IndexedDB, as they outgrow localStorage). */
+    /** Keys that belong to one folder's session or CSV (kept in IndexedDB, as they outgrow localStorage). */
     isFolderKey(key: string): boolean;
-    tagged(key: string): Promise<string>;
+    read(key: string): Promise<unknown>;
+    write(key: string, value: unknown): Promise<void>;
     /**
      * A picked file as the browser knows it without reading it: its name, size and time. Reading every file's
      * content at open (to hash it) would read a folder of 10-minute recordings in full before showing a row.
@@ -148,6 +151,10 @@ export interface FolderKeys {
 }
 
 const FOLDER_KEY = /^awa\.(session|sessionCsv)\./;
+const FOLDERS_KEY = 'awa.folders.v1:';
+
+/** A folder stored before: the tag its keys end with, and every file it was seen with (one missing for a visit is still its own). */
+interface KnownFolder { tag: string; files: string[] }
 
 /** FNV-1a, 32 bits, as hex: a short tag, not a security hash. */
 function shortHash(text: string): string {
@@ -156,19 +163,61 @@ function shortHash(text: string): string {
     return hash.toString(16).padStart(8, '0');
 }
 
-export function createFolderKeys(folder: ReadonlyMap<string, File>): FolderKeys {
+const isKnownFolder = (value: unknown): value is KnownFolder => {
+    const known = value as Partial<KnownFolder> | null;
+    return typeof known?.tag === 'string' && Array.isArray(known.files);
+};
+
+/** The known folder that shares the most files with `files`, at least half of the smaller of the two; the later saved of equals. */
+function sameFolder(known: KnownFolder[], files: string[]): KnownFolder | undefined {
+    const here = new Set(files);
+    let best: KnownFolder | undefined, most = 0;
+    for (const folder of known) {
+        const shared = folder.files.filter(file => here.has(file)).length;
+        if (shared > 0 && shared >= most && shared * 2 >= Math.min(files.length, folder.files.length)) { best = folder; most = shared; }
+    }
+    return best;
+}
+
+export function createFolderKeys(folder: ReadonlyMap<string, File>, store: AsyncStore): FolderKeys {
     function identity(path: string): string | undefined {
         const file = folder.get(path);
         return file ? `${file.name}|${file.size}|${(file as File & { lastModified?: number }).lastModified ?? ''}` : undefined;
     }
+    /** Where the folder of `key` is stored, by its files as they are now, with what is known of the folders of its name. */
+    async function place(key: string): Promise<{ root: string; tag: string; files: string[]; known: KnownFolder[] }> {
+        const root = key.slice(key.indexOf(':') + 1);
+        const paths = [...folder.keys()].filter(path => !root || path.startsWith(`${root}/`)).sort();
+        const files = paths.map(path => shortHash(`${path.slice(root.length)}|${identity(path) ?? '-'}`));
+        const listed = await store.read(FOLDERS_KEY + root);
+        const known = Array.isArray(listed) ? listed.filter(isKnownFolder) : [];
+        const found = sameFolder(known, files);
+        if (found) return { root, tag: found.tag, files, known };
+        // (The count and the first files: the tag versions up to 0.4.0 stored a folder under, without a list of its files.)
+        let tag = `${paths.length}:${shortHash(paths.slice(0, 3).map(path => identity(path) ?? '-').join('/'))}`;
+        while (known.some(each => each.tag === tag)) tag += '+';
+        return { root, tag, files, known };
+    }
+    async function remember({ root, tag, files, known }: Awaited<ReturnType<typeof place>>): Promise<void> {
+        const before = known.find(each => each.tag === tag)?.files ?? [];
+        const seen = [...new Set([...before, ...files])];
+        if (seen.length === before.length && known.at(-1)?.tag === tag) return;
+        await store.write(FOLDERS_KEY + root, [...known.filter(each => each.tag !== tag), { tag, files: seen }]);
+    }
     return {
         isFolderKey: key => FOLDER_KEY.test(key),
         identity,
-        tagged(key) {
-            const root = key.slice(key.indexOf(':') + 1);
-            const paths = [...folder.keys()].filter(path => !root || path.startsWith(`${root}/`)).sort();
-            // Taken anew each time from the files as they are now: a tag kept by the listing alone would outlive a file's new version.
-            return Promise.resolve(`${key}#${paths.length}:${shortHash(paths.slice(0, 3).map(path => identity(path) ?? '-').join('/'))}`);
+        async read(key) {
+            const at = await place(key);
+            const value = await store.read(`${key}#${at.tag}`);
+            // Known from the first opening on: with nothing changed on the page nothing is saved, and the folder may have other files next time.
+            if (value !== undefined && value !== null) await remember(at);
+            return value;
+        },
+        async write(key, value) {
+            const at = await place(key);
+            await remember(at);
+            await store.write(`${key}#${at.tag}`, value);
         },
     };
 }

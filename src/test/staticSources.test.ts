@@ -112,18 +112,53 @@ test('a batch reports its failures grouped by reason, else the last file and the
     ].join(' | '));
 });
 
-test('folder keys are tagged by the folder listing, so another folder of the same name keeps its own', async () => {
-    const folder = new Map<string, File>([['/sources/rec/a.wav', file('a.wav')]]);
-    const keys = createFolderKeys(folder);
-    assert.equal(keys.isFolderKey('awa.session.x:/sources/rec'), true);
+/** Each visit opens the folder `rec` with these files, on what the visits before stored. */
+function folderVisits() {
+    const kept = new Map<string, unknown>();
+    const store = { read: async (key: string) => kept.get(key), write: async (key: string, value: unknown) => { kept.set(key, value); } };
+    const visit = (...files: File[]) => createFolderKeys(new Map(files.map(each => [`/sources/rec/${each.name}`, each])), store);
+    return { kept, visit };
+}
+const SESSION = 'awa.session.x:/sources/rec';
+
+test('a folder\'s session is kept by the browser\'s own key for it, never by reading a file', () => {
+    const keys = folderVisits().visit(file('a.wav'));
+    assert.equal(keys.isFolderKey(SESSION), true);
     assert.equal(keys.isFolderKey('awa.scanIndex.x:/sources/rec'), false, 'no scan index is kept: the entry scans nothing');
     assert.equal(keys.isFolderKey('audioWandasAnalyzer.viewState'), false);
     assert.equal(keys.identity('/sources/rec/a.wav'), 'a.wav|10|1');
     assert.equal(keys.identity('/sources/gone.wav'), undefined);
-    const tagged = await keys.tagged('awa.session.x:/sources/rec');
-    assert.match(tagged, /^awa\.session\.x:\/sources\/rec#1:[0-9a-f]{8}$/);
-    assert.equal(await keys.tagged('awa.session.x:/sources/rec'), tagged);
-    folder.set('/sources/rec/a.wav', file('a.wav', 11));
-    folder.set('/sources/rec/b.wav', file('b.wav'));
-    assert.notEqual(await keys.tagged('awa.session.x:/sources/rec'), tagged);
+});
+
+test('a folder finds its session again with a recording added, rewritten or taken away (#1231)', async () => {
+    const { visit } = folderVisits();
+    const [a, b, c] = [file('a.wav'), file('b.wav'), file('c.wav')];
+    await visit(b, c).write(SESSION, 'memos');
+    assert.equal(await visit(b, c).read(SESSION), 'memos');
+    assert.equal(await visit(a, b, c).read(SESSION), 'memos', 'one added, first in the list');
+    assert.equal(await visit(b).read(SESSION), 'memos', 'one missing');
+    assert.equal(await visit(file('b.wav', 11), c).read(SESSION), 'memos', 'one rewritten');
+    await visit(a, b, c).write(SESSION, 'more memos');
+    assert.equal(await visit(b, c).read(SESSION), 'more memos', 'one session goes on, not one for each listing');
+});
+
+test('another folder of the same name has a session of its own, also where a few files are in both (#1231)', async () => {
+    const { visit } = folderVisits();
+    const day = (n: number): File[] => ['a.wav', 'b.wav', 'c.wav'].map(name => file(name, 10, n));
+    const noise = file('noise.wav');
+    await visit(...day(1), noise).write(SESSION, 'day 1');
+    assert.equal(await visit(...day(2), noise).read(SESSION), undefined, 'the same names with other content, and one file in both');
+    await visit(...day(2), noise).write(SESSION, 'day 2');
+    assert.deepEqual([await visit(...day(1), noise).read(SESSION), await visit(...day(2), noise).read(SESSION)], ['day 1', 'day 2']);
+});
+
+test('a session stored by a version up to 0.4.0 is found, and from then on also with a recording added (#1231)', async () => {
+    const { kept, visit } = folderVisits();
+    const [a, b] = [file('a.wav'), file('b.wav')];
+    await visit(a, b).write(SESSION, 'memos');
+    // Those versions kept no list of a folder's files.
+    kept.delete('awa.folders.v1:/sources/rec');
+    assert.match([...kept.keys()].join(), /^awa\.session\.x:\/sources\/rec#2:[0-9a-f]{8}$/);
+    assert.equal(await visit(a, b).read(SESSION), 'memos');
+    assert.equal(await visit(a, b, file('c.wav')).read(SESSION), 'memos', 'nothing was saved in between');
 });
