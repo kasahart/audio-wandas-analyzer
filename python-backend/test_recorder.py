@@ -495,8 +495,9 @@ def _left_once_let_go(recorder: Recorder) -> Any:
     return []
 
 
-def test_a_take_is_saved_though_the_locks_of_its_ended_process_go_a_moment_later(
-    other_process: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("step", ["stop", "cancel"])
+def test_a_take_is_saved_or_dropped_though_the_locks_of_its_ended_process_go_a_moment_later(
+    step: str, other_process: Any, temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     process, opened = other_process
     process.kill()
@@ -509,8 +510,13 @@ def test_a_take_is_saved_though_the_locks_of_its_ended_process_go_a_moment_later
         return len(asked) > 3 and hold(note)
 
     monkeypatch.setattr(recorder_module, "_hold", held_a_moment_longer)
-    stopped = Recorder(lambda: module).stop(opened["takeId"], str(tmp_path / "rec.wav"), 10**9)
-    assert stopped["frames"] == RATE, "Fix: recorder.py _current_or_left waits for the lock (_LET_GO_SECONDS)"
+    recorder = Recorder(lambda: module)
+    fix = "Fix: recorder.py _left_take_let_go waits for the lock (_LET_GO_SECONDS)"
+    if step == "stop":
+        assert recorder.stop(opened["takeId"], str(tmp_path / "rec.wav"), 10**9)["frames"] == RATE, fix
+    else:
+        assert recorder.cancel(opened["takeId"]) == {"cancelled": True}, fix
+        assert not list(temporary.glob("awa-recording-*")), "a cancelled take does not come back at the next Record"
 
 
 def test_a_take_whose_process_ended_is_saved_by_the_next_one(

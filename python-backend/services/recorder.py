@@ -498,7 +498,7 @@ class Recorder:
         with self._lock:
             take = self._take
             if take is None or (take_id is not None and take.take_id != take_id):
-                left = None if take_id is None else self._left_take(take_id)
+                left = None if take_id is None else self._left_take_let_go(take_id)
                 if left is not None:
                     left.discard_raw()
                 return {"cancelled": left is not None}
@@ -516,15 +516,19 @@ class Recorder:
         """The take ``take_id``: this process's, or one its own process left, which is this one's from now on."""
         if self._take is not None and self._take.take_id == take_id:
             return self._take
-        take = None
-        until = time.monotonic() + _LET_GO_SECONDS
-        while self._take is None and (take := self._left_take(take_id)) is None:
-            if time.monotonic() > until or not _Note.exists(take_id):
-                break
-            time.sleep(0.05)
+        take = None if self._take is not None else self._left_take_let_go(take_id)
         if take is None:
             raise InputError("no recording is running")
         self._take = take
+        return take
+
+    def _left_take_let_go(self, take_id: str) -> _LeftTake | None:
+        """``_left_take``, waiting a moment for the locks of a process that has just died (``_LET_GO_SECONDS``)."""
+        until = time.monotonic() + _LET_GO_SECONDS
+        while (take := self._left_take(take_id)) is None:
+            if time.monotonic() > until or not _Note.exists(take_id):
+                return None
+            time.sleep(0.05)
         return take
 
     def _left_take(self, take_id: str) -> _LeftTake | None:

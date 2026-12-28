@@ -48,14 +48,15 @@ export interface RecordingHostDeps {
  * another panel's Record is refused until that take is kept or dropped (never taking the microphone from it).
  */
 export class RecordingClaim {
-    private holder: RecordingHost | undefined;
-    take(host: RecordingHost): boolean {
-        if (this.holder && this.holder !== host) return false;
-        this.holder = host;
+    private holder: object | undefined;
+    /** `owner`: a panel's host for its own take, or one saving of left takes, which no take of any panel may interrupt. */
+    take(owner: object): boolean {
+        if (this.holder && this.holder !== owner) return false;
+        this.holder = owner;
         return true;
     }
-    release(host: RecordingHost): void {
-        if (this.holder === host) this.holder = undefined;
+    release(owner: object): void {
+        if (this.holder === owner) this.holder = undefined;
     }
 }
 
@@ -71,6 +72,8 @@ export class RecordingHost {
     /** Set by `cancel` while `open` waits for the input: the take it opens is dropped as soon as it exists. */
     private dropOnOpen = false;
     private opening = false;
+    /** The takes left by an ended window being saved, while they are. */
+    private savingLeft: Promise<void> | undefined;
 
     constructor(private readonly deps: RecordingHostDeps, private readonly claim: RecordingClaim = new RecordingClaim()) {}
 
@@ -150,8 +153,10 @@ export class RecordingHost {
     }
 
     private async budget(): Promise<RecordingValues['budget']> {
+        // (Pressed again, after a cancel, while the takes left are still being saved: the new one begins after them.)
+        await this.savingLeft;
         const { inputs, missing, left } = await this.deps.backend.record('record-inputs', {});
-        if (left) await this.saveLeft(left);
+        if (left) await (this.savingLeft = this.saveLeft(left).finally(() => { this.savingLeft = undefined; }));
         const text = this.deps.strings();
         if (missing === 'sounddevice') {
             const refused = fillTemplate(text.recordingNeedsSounddevice, { command: this.deps.pythonLabel() });
@@ -183,8 +188,10 @@ export class RecordingHost {
 
     /** Takes whose Python process and window both ended before they were saved (VS Code crashed): saved before the next one begins. */
     private async saveLeft(left: NonNullable<RecordInputsResult['left']>): Promise<void> {
-        // While it is saved it is the backend's one take: another panel's Record would drop it (the save dialog can wait minutes).
-        if (!this.claim.take(this)) return;
+        // While it is saved it is the backend's one take: a Record, of this panel too, would drop it (the save dialog can
+        // wait minutes). The claim is this saving's own, so its end never releases a take's.
+        const saving = {};
+        if (!this.claim.take(saving)) return;
         const text = this.deps.strings();
         try {
             for (const take of left) {
@@ -197,7 +204,7 @@ export class RecordingHost {
                 }
             }
         } finally {
-            this.claim.release(this);
+            this.claim.release(saving);
         }
     }
 
