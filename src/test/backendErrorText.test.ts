@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import {
-    BACKEND_ERROR_KINDS, BackendRequestError, settleBackendRequest, userErrorText,
+    BACKEND_ERROR_KINDS, BackendKilledError, BackendRequestError, settleBackendRequest, userErrorText,
     type BackendErrorKind, type PendingBackendRequest,
 } from '../shared/protocol/backendProtocol';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
@@ -51,6 +51,15 @@ test('the summary comes from the backend error in the cause chain; other errors 
     assert.equal(userErrorText(wrapped, ja), `${ja.errorOutOfMemory}\nUnable to allocate 8.00 GiB`);
     assert.equal(userErrorText(new Error('Python backend exited'), ja), 'Python backend exited');
     assert.equal(userErrorText('plain', en), 'plain');
+});
+
+test('a killed Python process reads as memory running out, with the recordings it was working on (#1221)', () => {
+    const killed = (files: string[]) => new Error('analysis failed', { cause: new BackendKilledError('PythonBackendServer exited unexpectedly (signal SIGKILL)', files) });
+    for (const strings of [en, ja]) {
+        const text = userErrorText(killed(['3h $& stereo.wav', 'b.wav']), strings);
+        assert.ok(text.includes('3h $& stereo.wav, b.wav'), text);
+        for (const said of [text, userErrorText(killed([]), strings)]) assert.doesNotMatch(said, /SIGKILL|PythonBackendServer|\{files\}/, 'Fix: backendProtocol.ts userErrorText');
+    }
 });
 
 test('a failed spectrogram request reaches the lane as the localized summary with the backend text as detail', async () => {
