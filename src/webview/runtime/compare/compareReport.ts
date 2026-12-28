@@ -165,13 +165,13 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
 /** The page to open first (reportPage.ts), of the same rows and region as the CSV. */
 function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], strings: ReportStrings): string {
     return reportPageHtml({
-        result, files, runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
+        result, files, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
+        runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
         excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
         recordings: compared(input).map(({ slot, path }) => {
             const row = input.row(path);
             return {
-                slot, name: row.label || baseName(fileOfKey(path)), base: baseDefinitionText(row.base, strings), offsetS: offsetIn(input, path), memo: row.memo,
-                conditions: input.columns.map((column, index) => ({ column: column || strings.entryColCondition.replace('{n}', String(index + 1)), value: row.cells[index] ?? '' })),
+                slot, name: row.label || baseName(fileOfKey(path)), base: baseDefinitionText(row.base, strings), offsetS: offsetIn(input, path), memo: row.memo, cells: row.cells,
             };
         }),
     }, strings);

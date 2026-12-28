@@ -45,8 +45,10 @@ export function reportCalibrated(delta: boolean | undefined, { sides, slotted }:
 
 export interface ReportPageInput {
     result: ReportResult;
+    /** The conditions' headings: two may be of one name, so a recording's cells go by place. */
+    columns: readonly string[];
     /** The compared recordings by slot, each with its base in words. */
-    recordings: ReadonlyArray<{ slot: number; name: string; conditions: ReadonlyArray<{ column: string; value: string }>; base: string; offsetS: number; memo: string }>;
+    recordings: ReadonlyArray<{ slot: number; name: string; cells: readonly string[]; base: string; offsetS: number; memo: string }>;
     /** Whether any recording stands at a time offset. */
     offsets: boolean;
     /** The region's start and end (s), as the report's CSV writes them; null: the whole recordings. */
@@ -88,10 +90,9 @@ function minuteText(at: Date): string {
 export function reportPageHtml(input: ReportPageInput, strings: ReportPageStrings): string {
     const { result } = input, text = escapeHtml;
     const said = result.said || strings.reportPageNoResult;
-    const columns = [...new Set(input.recordings.flatMap(item => item.conditions.map(cell => cell.column)))];
     const row = (cells: readonly string[], tag = 'td'): string => `<tr>${cells.map(cell => `<${tag}>${text(cell)}</${tag}>`).join('')}</tr>`;
-    const recordings = row(['', strings.entryColFile, ...columns, strings.entryBase, ...(input.offsets ? [strings.reportOffset] : []), strings.reportMemo], 'th')
-        + input.recordings.map(item => row([strings.dsSlotCompare.replace('{n}', String(item.slot)), item.name, ...columns.map(column => item.conditions.find(cell => cell.column === column)?.value ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
+    const recordings = row(['', strings.entryColFile, ...input.columns, strings.entryBase, ...(input.offsets ? [strings.reportOffset] : []), strings.reportMemo], 'th')
+        + input.recordings.map(item => row([strings.dsSlotCompare.replace('{n}', String(item.slot)), item.name, ...input.columns.map((_, index) => item.cells[index] ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
     const calibration = result.calibrated === null ? '' : result.calibrated ? strings.reportPageCalibrated : strings.stageConclusionUncalibrated;
     const facts: Array<[string, string]> = [
         [strings.stepRegion, `${input.region ? `${input.region[0]}–${input.region[1]} s` : strings.stepAll} · ${fillTemplate(strings.reportPageEnds, { ends: SKIPPED_ENDS_S })}`],

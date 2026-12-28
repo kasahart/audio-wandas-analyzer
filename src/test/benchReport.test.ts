@@ -215,6 +215,10 @@ test('the first file to open is one page: Compare\'s own sentence, the figure in
     assert.doesNotMatch(page, /<script|https?:|\son\w+=/iu);
     const [none] = reportFiles(reportInput({ result: { said: '', of: '', steps: 'input', calibrated: null } }), strings).files;
     assert.match((none as { text: string }).text, /<h1>Compared recordings<\/h1>\n<h2>/u);
+    // Two conditions of one name (a CSV's column named as a folder's): both are there.
+    const twins = reportFiles(reportInput({ columns: ['Folder 1', 'Folder 1'], result }), strings).files[0] as { text: string };
+    assert.match(twins.text, /<th>Folder 1<\/th><th>Folder 1<\/th>/u);
+    assert.match(twins.text, /<td>run2<\/td><td>L1<\/td><td>night<\/td>/u);
     // The Δ's own words, or why there is none, are no title; and of two Recipes each says which it is.
     const early = reportFiles(reportInput({ region: { start: -1.5, end: 1 }, offsets: [{ path: '/d/run2.wav', seconds: 2 }], result: { said: '', of: 'No Δ: another unit', steps: 'input', calibrated: null } }), strings).files;
     const said = (early[0] as { text: string }).text;
