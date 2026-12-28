@@ -751,7 +751,7 @@ export async function run(): Promise<void> {
                     while (!finished && Date.now() < deadline) { await delay(100); }
                     assert.equal(finished, true, 'VS Code export did not finish');
                     assert.deepEqual(errors, []);
-                    const outputFile = path.join(outputFolder, 'short-stereo_loop.wav');
+                    const outputFile = path.join(outputFolder, 'short-stereo_loop_0.250-0.750s.wav');
                     execFileSync(pythonCommand, ['-c', [
                         'import sys, soundfile as sf, numpy as np',
                         'source, rate = sf.read(sys.argv[1], always_2d=True)',

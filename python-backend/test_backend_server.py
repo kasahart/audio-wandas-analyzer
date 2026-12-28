@@ -1177,6 +1177,7 @@ def test_export_wav_loop_preserves_stereo_orientation(tmp_path: Path) -> None:
     sf.write(wav, samples, sample_rate, subtype="PCM_16")
 
     result = handle_export_wav_loop({"filePath": str(wav), "startNorm": 0.25, "endNorm": 0.75})
+    assert (result["startSeconds"], result["durationSeconds"]) == (0.25, 0.5)
     exported, exported_rate = sf.read(io.BytesIO(base64.b64decode(result["wavBase64"])), always_2d=True)
 
     assert exported_rate == sample_rate

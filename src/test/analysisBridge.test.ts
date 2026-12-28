@@ -66,12 +66,12 @@ test('export has one offset-region plan and preserves continue-versus-abort sink
     const calls: unknown[] = [], names: string[] = [];
     await exportWavRegions(message, sources, {
         isCurrent: () => true,
-        exportWavLoop: async (...args) => { calls.push(args); return { wavBase64: '', sampleRate: 8000 }; },
+        exportWavLoop: async (...args) => { calls.push(args); return { wavBase64: '', sampleRate: 8000, startSeconds: 1, durationSeconds: 2 }; },
         write: async (_source, name) => { names.push(name); if (names.length === 1) throw new Error('write failed'); },
         failed: () => true,
     });
     assert.deepEqual(calls, [['a', 0, 1], ['b', 0.25, 0.5]]);
-    assert.deepEqual(names, ['same_loop.wav', 'same_loop_2.wav']);
+    assert.deepEqual(names, ['same_loop_1.000-3.000s.wav', 'same_loop_1.000-3.000s_2.wav']);
     let exports = 0;
     await assert.rejects(exportWavRegions(message, sources, {
         isCurrent: () => true,

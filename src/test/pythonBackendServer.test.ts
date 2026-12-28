@@ -301,7 +301,7 @@ test('feedStdoutChunk buffers partial lines and handles multiple responses', () 
     assert.equal(resolved.length, 0);
     feedStdoutChunk(
         buffer,
-        '"peak":0.5}\n{"requestId":"r2","wavBase64":"UklGRg==","sampleRate":16000}\n',
+        '"peak":0.5}\n{"requestId":"r2","wavBase64":"UklGRg==","sampleRate":16000,"startSeconds":0,"durationSeconds":1}\n',
         pending,
     );
 
@@ -390,7 +390,7 @@ test('feedStdoutChunk rejects a wrong-command result without leaking pending sta
 
     feedStdoutChunk(
         {},
-        '{"requestId":"r1","wavBase64":"UklGRg==","sampleRate":16000}\n',
+        '{"requestId":"r1","wavBase64":"UklGRg==","sampleRate":16000,"startSeconds":0,"durationSeconds":1}\n',
         pending,
         { onDiagnostic: (diagnostic) => { diagnostics.push(diagnostic); } },
     );

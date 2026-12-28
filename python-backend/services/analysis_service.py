@@ -13,7 +13,7 @@ import soundfile as sf
 import wandas as wd
 
 from frames.level_spread import LevelSpread, level_spread
-from services.analysis_engine import AnalysisEngine, CachedAnalysis
+from services.analysis_engine import AnalysisEngine, CachedAnalysis, sample_parts
 from services.analyzer import (
     SPECTROGRAM_TIME_BIN_LIMIT,
     AnalysisResult,
@@ -108,6 +108,9 @@ class RegionPeakResult(TypedDict):
 class WavLoopExportResult(TypedDict):
     wavBase64: str
     sampleRate: int
+    #: Where the samples written lie in the recording (s); the file's name says it.
+    startSeconds: float
+    durationSeconds: float
 
 
 class BandAudioResult(TypedDict):
@@ -760,15 +763,24 @@ class AnalysisService:
         ]
         extents_lacking = not all(extent_kept(key) for key in signal_extent_keys)
         if extents_lacking or (not extents and not all(kept(key) for key in signal_keys)):
-            data = channels_first(np.asarray(frame.data), channel_count, count)
-            for index, key in enumerate(signal_keys):
-                keep_track_signal_extent(signal_extent_keys[index], data[index], identities[index], units[index])
-                if extents or kept(key):
-                    continue
-                # A channel of several is copied out of the array they share, so the store can let one go alone.
-                samples = data[index] if channel_count == 1 else np.ascontiguousarray(data[index]).copy()
-                keep_track_signal(key, rate, samples, identities[index], units[index])
-            del data
+            lacking = [] if extents else [index for index, key in enumerate(signal_keys) if not kept(key)]
+            # An array for each channel, so the store can let one go without the others.
+            signals: dict[int, np.ndarray] = {}
+            bounds: list[list[float]] = [[] for _ in range(channel_count)]
+            for part_first, part in sample_parts(frame):
+                for index, samples in enumerate(part):
+                    if samples.size:
+                        bounds[index] += [float(np.fmin.reduce(samples)), float(np.fmax.reduce(samples))]
+                    if index in lacking:
+                        if index not in signals:
+                            signals[index] = np.empty(count, dtype=part.dtype)
+                        signals[index][part_first : part_first + samples.size] = samples
+            for index in range(channel_count):
+                extent = np.array(bounds[index])
+                keep_track_signal_extent(signal_extent_keys[index], extent, identities[index], units[index])
+            for index, signal in signals.items():
+                keep_track_signal(signal_keys[index], rate, signal, identities[index], units[index])
+            del signals
 
         image_keys: list[str] = []
         image_extent_keys: list[str] = []
@@ -1163,6 +1175,8 @@ class AnalysisService:
         return {
             "wavBase64": base64.b64encode(buffer.getvalue()).decode("ascii"),
             "sampleRate": sample_rate,
+            "startSeconds": start_sample / float(cached.frame.sampling_rate),
+            "durationSeconds": frame_count / float(cached.frame.sampling_rate),
         }
 
     def band_audio(

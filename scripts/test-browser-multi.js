@@ -110,13 +110,14 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         assert.equal(first.endNorm,1);assert.ok(Math.abs(first.startNorm-(selection.startNorm*2.5-.01))<1e-8);
         const checked = runPython(root, ['-c',[
             'import sys,json,zipfile,io,numpy as np,soundfile as sf',
-            'z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None and z.namelist()==["short-stereo_loop.wav","changing-stereo_loop.wav"]',
+            'z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None',
             'regions=json.loads(sys.argv[2]); paths=json.loads(sys.argv[3])',
             'counts=[]',
-            'for region,name in zip(regions,z.namelist(),strict=True):',
+            'for region,name,stem in zip(regions,z.namelist(),["short-stereo","changing-stereo"],strict=True):',
             ' source,rate=sf.read(paths[region["filePath"]],always_2d=True)',
             ' output,out_rate=sf.read(io.BytesIO(z.read(name)),always_2d=True)',
             ' a,b=(int(region[key]*len(source)) for key in ("startNorm","endNorm"))',
+            ' assert name==f"{stem}_loop_{a/rate:.3f}-{b/rate:.3f}s.wav", name',
             ' assert out_rate==rate==8000 and output.shape==(b-a,2)',
             ' assert sf.info(io.BytesIO(z.read(name))).subtype=="PCM_16"',
             ' assert np.array_equal(output,source[a:b]); counts.append(len(output))',
