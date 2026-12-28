@@ -138,14 +138,26 @@ test('a file write the panel has already read is not told as a change; a later w
     // The trend counts the folder as it is now: a recording put into it since it was opened joins the panel's list,
     // where it can be ticked; one that left the folder stays listed.
     const counted: string[][] = [];
+    /** Told as the backend is asked for a plan. */
+    let asked = (): void => undefined;
     const kept = mkdtempSync(path.join(tmpdir(), 'awa-relist-'));
-    const trend = new PanelController({ ...context, storageUri: uri(kept) } as never, { summary: async (_command: string, payload: { files: string[] }) => { counted.push(payload.files); return {}; } } as unknown as PanelBackend, {
+    const trend = new PanelController({ ...context, storageUri: uri(kept) } as never, { summary: async (_command: string, payload: { files: string[] }) => { counted.push(payload.files); asked(); return {}; } } as unknown as PanelBackend, {
         warmup() {},
         analyzeFiles: async () => [],
     }, {} as ExportFlows, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
     try {
         await trend.analyzeTarget(uri('/take') as vscode.Uri);
-        const plan = async (): Promise<void> => { receive!({ type: 'summary', requestId: `plan-${counted.length}`, op: 'plan' }); for (let wait = 0; wait < 200 && counted.length === 0; wait++) await settle(); await settle(); };
+        // (The plan reads the real disk first, which a busy machine makes slow: waited for by its call, not by turns.)
+        const plan = async (): Promise<void> => {
+            let late: NodeJS.Timeout | undefined;
+            const called = new Promise<void>((resolve, reject) => {
+                asked = resolve;
+                late = setTimeout(() => reject(new Error('the backend was not asked for the plan within 60 s')), 60_000);
+            });
+            receive!({ type: 'summary', requestId: `plan-${counted.length}`, op: 'plan' });
+            await called.finally(() => clearTimeout(late));
+            await settle();
+        };
         await plan();
         assert.deepEqual([counted, lists], [[['rec.wav']], []], 'nothing was put in: the panel is told no list');
         inFolder = ['new.wav'];
