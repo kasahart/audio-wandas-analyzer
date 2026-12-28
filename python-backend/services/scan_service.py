@@ -695,6 +695,9 @@ def scan_cached(
     settled = _settled_steps(recipe)
     if paired_upstream and stage not in plans["upstream"]:
         raise InputError("A step paired with the base recording before the time slice gives no time signal to slice")
+    # What the steps before the slice take: they run over the whole recording.
+    computed_channels = 1 if CHANNEL_NODE in plans["upstream"] else int(picked.n_channels)
+    steps_need = int(picked.n_samples) * computed_channels * STEP_BYTES_PER_SAMPLE
     if stage in plans["upstream"]:
         # A step before the slice runs over the whole file; nothing after it is needed.
         paired_here = paired_upstream and reference is not None and _on_path(recipe, stage, reference[1]["step"])
@@ -721,7 +724,11 @@ def scan_cached(
             if stage in settled:
                 _check_settled(upstream)
             length = _length_s(picked)
-            return _stage_result(described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard)
+            # (A signal too large to be kept is not computed: it needs no room.)
+            with _room_for_steps(0 if _signal_too_large(upstream) else steps_need):
+                return _stage_result(described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard)
+        except MemoryBudgetError:
+            raise
         except Exception as error:  # noqa: BLE001 - a step that fails on this file is named, whatever it raised.
             if paired_here and isinstance(error, InputError):
                 # The base's own failures (another rate, shorter than the pair needs) are not this recording's step.
@@ -736,12 +743,9 @@ def scan_cached(
         if stage == plans["region"].output and _signal_too_large(result):
             return _stage_result(described, result, None, data_key)
         # Computed once: every later step and branch reads it, and a lazy frame would rerun the steps before.
-        if any(node != CHANNEL_NODE for node in plans["upstream"]):
-            heard_channels = 1 if CHANNEL_NODE in plans["upstream"] else picked.n_channels
-            needed = picked.n_samples * heard_channels * STEP_BYTES_PER_SAMPLE
-        else:
-            needed = int(result.n_samples) * int(result.n_channels) * SLICE_BYTES_PER_SAMPLE
-        with _room_for_steps(int(needed)):
+        if all(node == CHANNEL_NODE for node in plans["upstream"]):
+            steps_need = int(result.n_samples) * int(result.n_channels) * SLICE_BYTES_PER_SAMPLE
+        with _room_for_steps(steps_need):
             region_frame = computed_once(result)
     except (RecipeExecutionError, ValueError) as error:
         named = _named_node(error)

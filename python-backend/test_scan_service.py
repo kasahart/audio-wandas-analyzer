@@ -1277,8 +1277,9 @@ def test_a_signal_too_large_to_be_kept_is_told_before_it_is_computed(
     assert result["stage"] == {name: value for name, value in kept.items() if name != "data"}
 
 
+@pytest.mark.parametrize("stage", ["node-0", "node-1", "node-2"])
 def test_the_steps_of_a_long_recording_are_refused_before_they_are_computed_where_the_memory_is_not_enough(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
 ) -> None:
     from services import scan_service
 
@@ -1291,10 +1292,10 @@ def test_the_steps_of_a_long_recording_are_refused_before_they_are_computed_wher
     needed = 2 * 2 * RATE * scan_service.STEP_BYTES_PER_SAMPLE
     monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
     monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed - 1)
-    refused = _scan(service, path)
+    refused = _scan(service, path, stage=stage)
     assert (refused["ok"], refused.get("misfit")) == (False, "no-memory"), rule
     assert "lasting" not in refused and "failedStep" not in refused, "asked again, it may have room. " + rule
     # Enough, and a system that does not say.
     for free in (needed, None):
         monkeypatch.setattr(scan_service, "free_memory_bytes", lambda free=free: free)
-        assert _scan(service, path)["ok"], rule
+        assert _scan(service, path, stage=stage)["ok"], rule
