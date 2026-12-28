@@ -19,7 +19,7 @@ import { roleSlot } from '../common/entrySlots';
 import type { ComparisonState } from '../../state/comparison';
 import { LARGE_BASE, LARGE_BASE_S } from '../common/unaskedLimit';
 import { offsetText, secondsSpanText } from '../../../shared/utils/numberText';
-import type { UiStrings } from '../../../shared/i18n/strings';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import type { CompareScanMessage } from '../../../shared/analysis/entryScan';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { StageView } from '../../../shared/protocol/backendProtocol';
@@ -27,13 +27,14 @@ import type { EntryRegion } from '../../../shared/analysis/entryScan';
 import type { ReportFigure } from './compareReport';
 import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../../shared/recipe/recipeSteps';
 import { settledStep, settles, SETTLING_S } from '../../../shared/recipe/settledStart';
-import { eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../../shared/recipe/eventExclusion';
+import { SKIPPED_ENDS_S, eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
+import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { createStageStack } from './stageStack';
 import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
@@ -326,8 +327,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
         + `</span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`
-        // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts); a press listens there.
-        + `<div class="track-stage-figure-head" data-stage-figure-head hidden><button type="button" class="stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"><span class="compare-value" data-stage-figure-headline></span></button></div>`
         // One place for the row's words, as wide as the controls leave it whatever is written there (the plots never
         // move for a word): the note, and at its end the pointer's readout on the plots below (R7), in this row above
         // them as the cursor spectrum's is in its header.
@@ -349,8 +348,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         + `<div class="track-stage-figure track-stage-lanes-figure" data-stage-lanes-figure hidden></div>`
         + `</div>`;
     root.prepend(stepBar.element);
+    root.insertAdjacentHTML('afterbegin', conclusionLineHtml(strings, fillTemplate(strings.compareReportHint, { ends: SKIPPED_ENDS_S })));
     const dom = stageDom(root, stepBar.element);
     const { query, panel } = dom;
+    // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts): the first line says it.
+    const conclusion = createConclusionLine(query<HTMLElement>('[data-stage-figure-head]'), strings);
+    /** The base's line, where it is one recording: what its ▶ in the first line plays. */
+    let basePath: string | null = null;
     // The comparison's Figure (screens/compareOverlay.ts): the overlay and its Δ lane, or a lane a recording; under a
     // trigger's events, a second Figure of the recordings as the trigger takes them (screens/triggerLanes.ts).
     /** The event's line the Figure's pointer reads now (a trigger's events on the new path), or none. */
@@ -468,7 +472,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         stack.paint(null);
         if (!overlayScreen.shown()) return;
         overlayScreen.hide();
-        query<HTMLElement>('[data-stage-figure-head]').hidden = true;
+        conclusion.of(null);
     };
     /**
      * The comparison written as a folder (the toolbar's 書き出し menu): a chain that cannot run has no values to report.
@@ -503,18 +507,18 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const band = overlayScreen.headline()?.band;
         return band ? { low: band[0], high: band[1] } : null;
     };
-    /** Whether the compared recording plays through the headline's band now: the headline's button is pressed then. */
-    const listeningToDelta = (): boolean => {
+    /** Whether a recording plays through the headline's band now: its button in the first line is pressed then. */
+    const listeningTo = (path: string | null | undefined): boolean => {
         const band = deltaBand(), through = deps.listenBand?.();
-        return !!band && !!through && band.low === through.low && band.high === through.high && !!shownCompare.path && deps.playing?.() === fileOfKey(shownCompare.path);
+        return !!band && !!through && band.low === through.low && band.high === through.high && !!path && deps.playing?.() === fileOfKey(path);
     };
-    const syncDeltaListen = (): void => { query<HTMLElement>('[data-action="stage-delta-listen"]').setAttribute('aria-pressed', String(listeningToDelta())); };
-    /** The headline pressed: listen to the compared recording through the band of the largest Δ; with no band, say why. */
-    function listenToDelta(): void {
+    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline()?.peak ?? null, listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null, !!deltaBand());
+    /** The headline pressed: listen to a recording of the two through the band of the largest Δ; with no band, say why. */
+    function listenToDelta(path: string | null): void {
         const band = deltaBand();
-        if (!band || !shownCompare.path || !deps.listenThrough) { deps.hint(strings.hintStageDeltaNoBand); return; }
+        if (!band || !path || !deps.listenThrough) { deps.hint(strings.hintStageDeltaNoBand); return; }
         // From the start: on from where a sound was last stopped, only its last instant might be left to hear.
-        deps.listenThrough(shownCompare.path, band, true);
+        deps.listenThrough(path, band, true);
         syncDeltaListen();
     }
     // 「表示」, where the page is narrow: a choice, a press outside or Esc closes it.
@@ -529,7 +533,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         openView(false);
         if (action === 'stage-layout') { state.overlaid = !state.overlaid; deps.rerender(); }
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
-        else if (action === 'stage-delta-listen') listenToDelta();
+        else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
+        else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
+        else if (action === 'stage-conclusion-report') report();
         else if (stack.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'))) return;
         else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path); }
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
@@ -1108,7 +1114,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (Of two sounds it is one sample's: said only beside their Δ, where it can be seen for what it is.)
         const said = at.signals ? withDiff : canDiff;
         root.dataset.figure = 'true';
-        query<HTMLElement>('[data-stage-figure-head]').hidden = !said;
+        // (The base's line only where it is one recording: a group has no one sound.)
+        basePath = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
         const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
@@ -1201,7 +1208,19 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 return items.filter(item => item.memo).length;
             },
         };
-        screen.show(recordings, paint);
+        // (While the picture before stays, so does what its sentence is of.)
+        if (screen.show(recordings, paint)) {
+            const region = comparison.region();
+            // (Played by its file, every channel of it: a base that is no track, or another channel of the compared file, has no sound of its own.)
+            const heard = !!basePath && !!comparePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath);
+            conclusion.of(said && comparePath ? {
+                compared: { name: named(comparePath, role(comparePath)).label, slot: role(comparePath) ?? 1 },
+                base: { name: basePath ? named(basePath, role(basePath)).label : strings.stageConclusionGroup, heard },
+                step: at.step ? stepChipLabel(at.step, strings, region) : '',
+                region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
+            } : null);
+        }
+        syncDeltaListen();
         // The spectrograms of the sound the spectrum shown is of, laid over one another: offered where the step shown
         // makes a spectrum of the sound itself, drawn of one base recording and the compared one, and asked for only
         // while the choice is on.

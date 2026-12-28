@@ -197,7 +197,7 @@ export function renderComparisonStyles(): string {
         .tb-conds { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: ${LINE_GAP_PX}px 12px; min-height: ${LINE_PX}px; }
         .tb-cond { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
         .tb-conds > .tb-cond:not(.plot-readout) { height: ${LINE_PX}px; }
-        #toolbar .tb-btn, .track-stage-controls > .tb-btn, .stage-view .tb-btn, .track-stage-gate > .tb-btn { box-sizing: border-box; height: ${LINE_PX}px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+        #toolbar .tb-btn, .track-stage-controls > .tb-btn, .stage-conclusion-acts > .tb-btn, .stage-view .tb-btn, .track-stage-gate > .tb-btn { box-sizing: border-box; height: ${LINE_PX}px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
         #toolbar .tb-cond > .tb-btn { padding: 0 8px; }
         /* Only what applies to the arrangement on screen. */
         #toolbar[data-stop="tracks"] [data-cond][data-for]:not([data-for~="tracks"]), #toolbar[data-stop="compare"] [data-cond][data-for]:not([data-for~="compare"]) { display: none; }
@@ -846,18 +846,35 @@ export function renderComparisonStyles(): string {
         .track-stage[data-figure-rows="true"] [data-stage-figure] { flex: 1 0 auto; }
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-        /* Its place is kept while its words are on their way, so the row does not wrap anew as they come. */
-        /* (Its room is not its words': the line does not break elsewhere as the readings change.) */
-        .track-stage-figure-head { flex: 1 1 36ch; min-width: min(36ch, 100%); max-width: 100%; display: flex; align-items: center; }
-        .track-stage-figure-head [data-stage-figure-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        /* The headline is a button: a press listens through the band it names. */
-        .stage-delta-listen { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; min-height: 28px; margin: 0; padding: 0 10px; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
-        .stage-delta-listen[hidden] { display: none; }
-        .stage-delta-listen:hover, .stage-delta-listen:focus-visible { border-color: var(--accent); }
-        .stage-delta-listen:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        /* The comparison's first line. Its place is kept while its words are on their way: nothing below it moves. */
+        .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 6px var(--page-side) 2px; padding: 6px 12px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 4px; }
+        .stage-conclusion[hidden] { display: none; }
+        .stage-conclusion-words { flex: 1 1 36ch; min-width: min(36ch, 100%); }
+        .stage-conclusion-words > p { margin: 0; overflow: hidden; }
+        /* One line, in which only the recordings' names give way: the numbers are never cut. */
+        .stage-conclusion-say { display: flex; height: 1.6em; font-size: 16px; line-height: 1.5; white-space: pre; }
+        .stage-conclusion-say > * { flex: none; }
+        .stage-conclusion-note { height: 3em; font-size: 12px; line-height: 1.5; color: var(--muted); }
+        /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
+        .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
+        /* Each recording's name in its role's colour, as in the table and the legend. */
+        .stage-conclusion-say > .stage-conclusion-name { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+        .stage-conclusion-name[data-slot="0"] { color: var(--entry-base); }
+        .stage-conclusion-name[data-slot="1"] { color: var(--entry-compare); }
+        .stage-conclusion-name[data-slot="2"] { color: var(--entry-slot-2); }
+        .stage-conclusion-name[data-slot="3"] { color: var(--entry-slot-3); }
+        .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
+        .stage-conclusion-acts > [hidden] { display: none; }
+        /* On a narrow page the figures keep their room (design-spec.md D03): a line for each part. */
+        @media (max-width: ${TRACK_NARROW.width}px) {
+            .stage-conclusion { gap: 0; margin: 0 var(--page-side); padding: 0 8px; }
+            .stage-conclusion-say { height: 20px; font-size: 13px; line-height: 20px; }
+            .stage-conclusion-note { height: 16px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+            .stage-conclusion-acts { flex-wrap: nowrap; }
+            .stage-conclusion-acts > :not(button) { display: none; }
+        }
+        .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
-        .stage-delta-listen[aria-disabled="true"] { border-color: transparent; background: none; padding: 0; cursor: default; }
-        .stage-delta-listen:has(> [data-stage-figure-headline]:empty) { visibility: hidden; }
 
         .track-stage-diff { display: flex; flex-direction: column; flex: 0 0 35%; min-height: 0; border-top: 1px solid var(--line); }
         .track-stage-diff > canvas { flex: 1 1 0; width: 100%; min-height: 0; }

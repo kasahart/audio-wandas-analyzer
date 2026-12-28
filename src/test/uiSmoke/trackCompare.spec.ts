@@ -1168,20 +1168,23 @@ test('the report names the base the figure is measured against: the slot-0 recor
     await openComparison(page, 'en', scanned, true);
     const root = page.locator('.track-stage');
     const reports = async () => (await posted(page)).filter(message => message.type === 'save-report-folder');
-    const baseOf = async (count: number): Promise<string> => {
+    const baseOf = async (count: number, write: () => Promise<void>): Promise<string> => {
         // (A report while the group's figure is on its way writes nothing and says so: the figure is waited for.)
         await expect.poll(async () => page.locator(FIGURE).evaluate(canvas => { const seen = (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; dataId: string | null } }).__figureInspect(); return !seen.waiting && !!seen.dataId; }), { timeout: 60000 }).toBe(true);
-        await page.locator('#export-menu > summary').click();
-        await page.locator('[data-action="stage-report"]').click();
+        await write();
         await expect.poll(async () => (await reports()).length, { timeout: 30000 }).toBe(count);
         const files = (await reports()).at(-1)!.files!;
         return (JSON.parse(files.find(file => file.name === 'definitions.json')!.text!) as { comparisons: Array<{ base: { kind: string } }> }).comparisons[0].base.kind;
     };
     await expect(root).toHaveAttribute('data-base', 'file');
-    expect(await baseOf(1)).toBe('file');
+    // The button beside the conclusion writes the same folder as the menu's.
+    expect(await baseOf(1, () => page.locator('[data-action="stage-conclusion-report"]').click())).toBe('file');
     await page.keyboard.press('b');
     await expect(root).toHaveAttribute('data-base', 'group');
-    expect(await baseOf(2)).toBe('group');
+    expect(await baseOf(2, async () => {
+        await page.locator('#export-menu > summary').click();
+        await page.locator('[data-action="stage-report"]').click();
+    })).toBe('group');
 });
 
 test('slots of two conditions, grouped: every row of the report names the one base the figure has (the active comparison\'s group), not each its own', async ({ page }) => {

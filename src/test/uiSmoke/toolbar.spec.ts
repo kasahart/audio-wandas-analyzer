@@ -1006,6 +1006,7 @@ test('in Compare the row lies in the comparison\'s own line of controls: only wh
     await expect(page.locator('.track-stage')).toBeVisible();
     await expect(page.locator('#toolbar'), `${ROW_RULE} ${ROW_FIX}`).toHaveAttribute('data-stop', 'compare');
     expect(await page.locator('#toolbar').evaluate(element => element.parentElement?.className), 'Rule: Compare has one line of conditions: its own controls and the row together. Fix: common/conditionBar.ts place').toBe('track-stage-controls');
+    expect(await page.locator('#toolbar').evaluate(element => element.nextElementSibling?.className), 'Rule: the row\'s words and the readout stand at its end (docs/display-rules.md R7). Fix: common/conditionBar.ts place').toBe('track-stage-words');
     const frequency = page.locator('#toolbar [data-action="frequency-scale"]');
     await expect(frequency).toBeVisible();
     for (const action of ['zoom-in', 'zoom-drag', 'link-scales', 'spectrogram-settings']) await expect(page.locator(`#toolbar [data-action="${action}"]`), `${action} does not apply to Compare: it is not offered there`).toBeHidden();

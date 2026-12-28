@@ -77,6 +77,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'harmonics-clear',
     'listen-band-clear',
     'stage-delta-listen',
+    'stage-delta-listen-base',
+    'stage-conclusion-report',
     'stage-stack',
     'stage-stack-png',
     'stage-stack-with',
@@ -305,7 +307,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         id: 'compare-report',
         label: 'Write the comparison as a report folder: an overlay PNG per slot (and its Δ when shown), report CSV and the Recipe with its region',
         entryPoints: ['selection-toolbar', 'results-toolbar', 'dialog'],
-        triggers: ['stage-png', 'stage-report'],
+        triggers: ['stage-png', 'stage-report', 'stage-conclusion-report'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
@@ -506,9 +508,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'listen-band',
-        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and in the bar at the bottom), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or the × of Band in that bar plays the whole sound again; in Compare a press on the largest Δ headline picks the band that Δ stands in and plays the compared recording through it (again stops)',
+        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and in the bar at the bottom), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or the × of Band in that bar plays the whole sound again; in Compare the first line\'s two buttons pick the band the largest Δ stands in and play the compared recording, or the base, through it (again stops)',
         entryPoints: ['canvas-gesture', 'results-toolbar', 'track-control'],
-        triggers: ['Drag', 'Alt+Drag', 'listen-band-clear', 'stage-delta-listen'],
+        triggers: ['Drag', 'Alt+Drag', 'listen-band-clear', 'stage-delta-listen', 'stage-delta-listen-base'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

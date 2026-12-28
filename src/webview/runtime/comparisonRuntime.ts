@@ -1134,7 +1134,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         sounds.syncButtons();
         // A focused row's canvas says the keys that move its time cursor.
         attachFocusHint(tracksWrapper, '.track-row-figure canvas', hintFooter, STR.cursorHelpKeys);
-        attachFocusHint(tracksWrapper, '.stage-delta-listen:not([aria-disabled="true"])', hintFooter, STR.hintStageDeltaListen);
+        attachFocusHint(tracksWrapper, '[data-action="stage-delta-listen"]:not([aria-disabled="true"])', hintFooter, STR.hintStageDeltaListen);
+        attachFocusHint(tracksWrapper, '[data-action="stage-delta-listen-base"]', hintFooter, STR.hintStageBaseListen);
         holdForPage(attachTrackKeys(keyRouterFor(window), {
             document, playback, act: handleToolbarAction, sounding: sounds.sounding, trackAtHand: () => bottomBar.trackAtHand(), trackOf: tracks.fromElement,
             spanSeconds: () => trackStore.globalSpan().spanSec, zoom: waveformView,

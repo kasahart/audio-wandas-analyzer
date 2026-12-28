@@ -661,6 +661,18 @@ export interface UiStrings {
     /** The headline's button: what a press does, and why there is none to press where the Δ is not over frequency. */
     hintStageDeltaListen: string;
     hintStageDeltaNoBand: string;
+    /** The comparison's first line, a sentence ({compared} and {base}: the recordings' names; {amount}, {at}: the largest Δ's), what it is of ({step}: the step shown; {region}: empty, or " · Region a–b"), and its buttons. */
+    ariaStageConclusion: string;
+    stageConclusionLouder: string;
+    stageConclusionQuieter: string;
+    stageConclusionHigher: string;
+    stageConclusionLower: string;
+    stageConclusionGroup: string;
+    stageConclusionOf: string;
+    stageConclusionUncalibrated: string;
+    stageConclusionListen: string;
+    stageConclusionHandOver: string;
+    hintStageBaseListen: string;
     stageStackShow: string;
     stageStackHide: string;
     hintStageStack: string;
@@ -1927,6 +1939,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageMaxDeltaBand: ' · ▶ {band}',
         hintStageDeltaListen: 'Click, or Enter: play the compared recording from its start through this band only (where the Δ stays at least half its largest, and 3 dB) / again: stop. Every ▶ then plays this band; the × of Band in the bar at the bottom plays the whole sound again',
         hintStageDeltaNoBand: 'No band to listen through here: this Δ is not over frequency',
+        ariaStageConclusion: 'What this comparison says',
+        stageConclusionLouder: '{compared} is {amount} louder than {base} at {at}',
+        stageConclusionQuieter: '{compared} is {amount} quieter than {base} at {at}',
+        stageConclusionHigher: '{compared} is {amount} higher than {base} at {at}',
+        stageConclusionLower: '{compared} is {amount} lower than {base} at {at}',
+        stageConclusionGroup: 'the median of the base group',
+        stageConclusionOf: 'Where the two differ most in: {step}{region}.',
+        stageConclusionUncalibrated: 'Not calibrated: no absolute levels.',
+        stageConclusionListen: 'Listen to this band',
+        stageConclusionHandOver: 'Export this result',
+        hintStageBaseListen: 'Click, or Enter: play the base recording from its start through the same band / again: stop',
         stageStackShow: 'Overlay spectrograms',
         stageStackHide: 'Hide the overlay',
         hintStageStack: 'Puts the compared recording\'s spectrogram over the base\'s and draws faint the heights where the Δ of their spectra (the Δ below) is small, so the heights that differ stand out. Drawing only: no value changes',
@@ -3128,6 +3151,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageMaxDeltaBand: '・▶ {band}',
         hintStageDeltaListen: 'クリックか Enter: 比較の録音を始めから、この帯だけで再生（Δ が最大の半分以上、かつ 3 dB 以上の範囲）/ もう一度: 停止。以後どの ▶ もこの帯で再生します。下のバーの「帯」の × で元の音に戻ります',
         hintStageDeltaNoBand: 'ここには聞く帯がありません：この Δ は周波数の上の差ではありません',
+        ariaStageConclusion: 'この比較で分かること',
+        stageConclusionLouder: '{compared} は {base} より、{at} で {amount} 高い',
+        stageConclusionQuieter: '{compared} は {base} より、{at} で {amount} 低い',
+        stageConclusionHigher: '{compared} は {base} より、{at} で {amount} 高い',
+        stageConclusionLower: '{compared} は {base} より、{at} で {amount} 低い',
+        stageConclusionGroup: '基準グループの中央値',
+        stageConclusionOf: '「{step}」どうしの差がいちばん大きい所{region}。',
+        stageConclusionUncalibrated: '未校正なので、絶対の大きさは言えません。',
+        stageConclusionListen: 'この帯を聴く',
+        stageConclusionHandOver: 'この結果を書き出す',
+        hintStageBaseListen: 'クリックか Enter: 基準の録音を始めから、同じ帯だけで再生 / もう一度: 停止',
         stageStackShow: 'スペクトログラムを重ねる',
         stageStackHide: '重ねたスペクトログラムを隠す',
         hintStageStack: '比較の録音のスペクトログラムを基準の上に重ね、スペクトルの Δ（下の Δ）が小さい周波数を薄く描いて、違う周波数を残します。描き方だけで、値は何も変わりません',

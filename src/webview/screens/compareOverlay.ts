@@ -18,7 +18,7 @@ import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
 import { createDeltaHeadline } from './deltaHeadline';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
-import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
 /** The recordings of one paint, by path, in the order the chart declares them. */
 export interface OverlayRecordings {
@@ -98,7 +98,7 @@ export interface CompareOverlayDeps {
     /** Where the largest Δ is written, whether or not the Δ is drawn (deltaHeadline.ts). */
     headlineHost: HTMLElement;
     /**
-     * The headline's button (the headline is written inside it): a press listens through the band its point stands
+     * The headline's button (in Compare's first line, conclusionLine.ts): a press listens through the band its point stands
      * in. What it says when pointed at: with a band, and where the Δ has none (not over frequency, no button to press).
      */
     headlineButton: { element: HTMLElement; listen: string; none: string };
@@ -141,7 +141,8 @@ export interface CompareOverlayDeps {
 
 export interface CompareOverlayScreen {
     /** Shows the overlay of these recordings, at the comparison's range. */
-    show(recordings: OverlayRecordings, paint: OverlayPaint): void;
+    /** False: some answers are not in, and the picture (and its headline) stays that of the conditions before. */
+    show(recordings: OverlayRecordings, paint: OverlayPaint): boolean;
     /** Hides it: the Figure is disposed and its holdings released. */
     hide(): void;
     shown(): boolean;
@@ -150,7 +151,7 @@ export interface CompareOverlayScreen {
     /** + / − / R with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
-    headline(): { text: string; band: [number, number] | null } | null;
+    headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;
     /** The CSV of what is shown: every answer of its lines, of the picture's data id (第 6 節). */
@@ -382,7 +383,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // said to be of the conditions before, rather than being drawn a recording at a time (design-spec D19).
             if (nextPaint.pending && figure && sameRecordings(recordings, next)) {
                 if (paint) paint.waiting = nextPaint.waiting;
-                if (figure.hold()) return;
+                if (figure.hold()) return false;
             }
             const linesBefore = JSON.stringify([...pathOfLine]);
             paint = nextPaint;
@@ -446,7 +447,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 const under = readLine ? eventOfLine.get(readLine) : undefined;
                 nextPaint.eventRead?.(under ? { path: under.path, id: under.id, out: under.out } : null, false);
                 written();
-                return;
+                return true;
             }
             const others = next.others.map((path, at) => { pathOfLine.set(OVERLAY_LINE.other(at + 1), path); return keyFor(path); });
             const base = next.base.map(keyFor);
@@ -479,6 +480,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
             } else headline.hide();
             written();
+            return true;
         },
         hide() {
             deps.host.hidden = true;

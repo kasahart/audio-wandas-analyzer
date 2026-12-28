@@ -33,7 +33,7 @@ export function createConditionBar(deps: ConditionBarDeps) {
             const bar = document.getElementById('toolbar');
             if (!bar || !home?.parent) return;
             const line = deps.compared()?.querySelector('.track-stage-controls') ?? null;
-            if (line) { if (bar.parentElement !== line) line.insertBefore(bar, line.querySelector('[data-stage-figure-head]')); }
+            if (line) { if (bar.parentElement !== line) line.insertBefore(bar, line.querySelector('.track-stage-words')); }
             else if (bar.parentElement !== home.parent) home.parent.insertBefore(bar, home.next);
             row?.layout();
         },

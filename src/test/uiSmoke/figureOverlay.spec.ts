@@ -219,6 +219,14 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     await compared.locator('[data-action="track-role-set"][data-slot="2"]').click();
     await expect(headline, `${said}, by the role it has now`).toHaveText(/^largest Δ \(Compare 2 − Base\) 1\.5/u, { timeout: 30_000 });
     expect(await stop(), 'the backend answered every request').toEqual([]);
+    // Another step asked for, its answers not in: the picture before stays, and the sentence with what it is of.
+    const sentence = page.locator('[data-stage-conclusion]'), of = page.locator('[data-stage-conclusion-of]');
+    await expect(of).toContainText('Average spectrum');
+    const whole = [await sentence.textContent(), await of.textContent()];
+    expect(whole[0]).toMatch(/ louder than /u);
+    await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
+    await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input');
+    expect([await sentence.textContent(), await of.textContent()], 'Rule: the sentence says what its own numbers are of, not what is still being computed (docs/display-rules.md R1). Fix: conclusion.of in paintFigure (compare/trackStageMode.ts), show in screens/compareOverlay.ts').toEqual(whole);
 });
 
 test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, the bottom bar says that band; a Δ over time has no button', async ({ page }) => {
@@ -229,7 +237,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
     await page.locator('[data-action="stage-diff"]').click();
     const button = page.locator('[data-action="stage-delta-listen"]');
-    await expect(button, fix).toHaveText(/ · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u, { timeout: 30_000 });
+    await expect(page.locator('[data-stage-figure-headline]'), fix).toHaveText(/ · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u, { timeout: 30_000 });
     await expect(button).toHaveAttribute('aria-disabled', 'false');
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     await expect(button).toHaveAttribute('data-hint', /compared recording from its start through this band/u);
@@ -274,6 +282,12 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect.poll(async () => (await asks()).length, { message: fix }).toBe(1);
     const [ask] = await asks();
     expect([ask.filePath, ask.lowHz, ask.highHz], fix).toEqual([files![1].filePath, band.low, band.high]);
+    // The line says the same difference as a sentence, and what it is of (R1).
+    const line = page.locator('[data-stage-conclusion]');
+    await expect(line, 'Fix: src/webview/runtime/compare/conclusionLine.ts').toHaveText(/^compare\.wav is \d+\.\d dB louder than base\.wav at 1\.5\d* kHz$/u);
+    const amount = /\+(\d+\.\d dB)/u.exec((await page.locator('[data-stage-figure-headline]').textContent())!)![1];
+    await expect(line, 'the number is the headline\'s own').toContainText(` ${amount} `);
+    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: no absolute levels\. Where the two differ most in: Average spectrum/u);
     // The bottom bar says the band ▶ now plays through, as on every arrangement (R1).
     const chip = page.locator('[data-bc-band-said]');
     await expect(chip, fix).toHaveText(/^1\.\d+–1\.\d+ kHz…?$/u);
@@ -288,9 +302,9 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(0);
     await expect(chip).toBeVisible();
     expect((await asks()).length, 'stopping asks for nothing').toBe(1);
-    // Without a mouse: Tab from the comparison's controls reaches it, the footer says what it does, Space plays the band, Enter stops it.
+    // Without a mouse: Shift+Tab from the comparison's controls reaches it, the footer says what it does, Space plays the band, Enter stops it.
     await page.locator('[data-action="stage-diff"]').focus();
-    await expect(async () => { await page.keyboard.press('Tab'); await expect(button).toBeFocused({ timeout: 50 }); }).toPass({ intervals: [0], timeout: 10_000 });
+    await expect(async () => { await page.keyboard.press('Shift+Tab'); await expect(button).toBeFocused({ timeout: 50 }); }).toPass({ intervals: [0], timeout: 10_000 });
     await expect(page.locator('#hint-footer'), 'Fix: attachFocusHint for the headline (comparisonRuntime.ts)').toHaveText(/compared recording from its start through this band/u);
     await page.keyboard.press('Space');
     await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
@@ -298,18 +312,39 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect(button, fix).toHaveAttribute('aria-pressed', 'false');
     await page.locator('[data-action="play-band-clear"]').click();
     await expect(chip).toBeHidden();
+    // The base through the same band, from its own button: to hear the two one after the other.
+    const base = page.locator('[data-action="stage-delta-listen-base"]');
+    await button.focus();
+    await page.keyboard.press('Tab');
+    await expect(base).toBeFocused();
+    await expect(page.locator('#hint-footer'), 'Rule: the footer says what the button in focus does. Fix: attachFocusHint for the base\'s button (comparisonRuntime.ts)').toHaveText(/base recording from its start through the same band/u);
+    await base.click();
+    await expect.poll(async () => (await asks()).length, { message: fix }).toBe(2);
+    const second = (await asks())[1];
+    expect([second.filePath, second.lowHz, second.highHz], fix).toEqual([files![0].filePath, band.low, band.high]);
+    const madeOfBase = await backend!.request({ cmd: 'band-audio', filePath: second.filePath, startNorm: second.startNorm, endNorm: second.endNorm, lowHz: second.lowHz, highHz: second.highHz });
+    await page.evaluate(message => window.postMessage(message, '*'), { ...madeOfBase, type: 'band-audio-result', requestId: second.requestId });
+    await expect(base, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await base.click();
+    await expect(base, fix).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('[data-action="play-band-clear"]').click();
+    await expect(chip).toBeHidden();
 
-    // A Δ over time (the input's samples): its headline names a time, no band, and is no button to press.
+    // A Δ over time (the input's samples): its headline names a time, no band, and is no button to press; no sentence is made of it.
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
     await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ .* s .*$/u, { timeout: 30_000 });
+    await expect(page.locator('[data-stage-figure-headline]')).toBeVisible();
     await expect(page.locator('[data-stage-figure-headline]')).not.toHaveText(/▶/u);
+    await expect(line).toHaveText('');
+    await expect(base).toBeHidden();
     await expect(button, fix).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAttribute('data-hint', /not over frequency/u);
     // (Pressed all the same, as a pointer can: Playwright itself waits for a button not marked disabled.)
     await button.click({ force: true });
     await expect(page.locator('#hint-footer'), 'the press says why nothing plays').toHaveText(/not over frequency/u);
     await expect(chip).toBeHidden();
-    expect((await asks()).length, 'no band: nothing is asked').toBe(1);
+    expect((await asks()).length, 'no band: nothing more is asked').toBe(2);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
