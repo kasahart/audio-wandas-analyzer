@@ -21,7 +21,7 @@ from __future__ import annotations
 import sys
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Set
 from dataclasses import dataclass
 from typing import Any, Generic, Protocol, TypeVar, runtime_checkable
 
@@ -65,12 +65,17 @@ def _is_on_disk(data: object) -> bool:
 
 class AnswerStore(Generic[Kept]):
     """The kept answers by key. Beyond the budget the least recently used leave memory first: to ``disk`` those that
-    can (``_Movable``) while it has room, the others for good. Shared by the workers; nothing is written to disk
-    under the lock, so an answer is read while another is on its way there."""
+    can (``_Movable``) while it has room, the others for good. What a Figure is drawn from now (``in_use``) is never
+    let go: a waveform's Figure reads its samples here at each read, and without them it has no picture. Shared by the
+    workers; nothing is written to disk under the store's lock, so an answer is read while another is on its way
+    there."""
 
     def __init__(self, budget: int, disk: DiskArrays | None = None) -> None:
         self._budget = budget
         self._disk = disk
+        #: The keys of the answers the Figures are drawn from now; told by who holds the Figures
+        #: (transport/figure_answers.py). Never called under the store's lock.
+        self.in_use: Callable[[], frozenset[str]] = frozenset
         self._items: OrderedDict[str, Kept] = OrderedDict()
         self._bytes = 0
         #: The keys on their way out of memory, and the bytes each will free.
@@ -93,7 +98,7 @@ class AnswerStore(Generic[Kept]):
                 return
             alone = data.nbytes > self._budget
         if alone:
-            moved = self._to_disk(data, None)
+            moved = self._to_disk(data, None, self.in_use())
             if moved is None:
                 return
             data = moved
@@ -105,17 +110,23 @@ class AnswerStore(Generic[Kept]):
         self._fit()
 
     def _fit(self) -> None:
-        """Brings what is kept in memory within the budget."""
+        """Brings what is kept in memory within the budget. An answer in use goes to disk or stays."""
+        in_use: frozenset[str] | None = None
+        stay = set[str]()
         while True:
             with self._lock:
                 if self._bytes - sum(self._leaving.values()) <= self._budget:
                     return
-                oldest = self._oldest_in_memory(frozenset())
+            if in_use is None:
+                in_use = self.in_use()
+            with self._lock:
+                oldest = self._oldest_in_memory(stay)
             if oldest is None:
                 return
-            self._leave(*oldest, drop=True)
+            if not self._leave(*oldest, in_use, drop=oldest[0] not in in_use):
+                stay.add(oldest[0])
 
-    def _oldest_in_memory(self, but: frozenset[str]) -> tuple[str, Kept] | None:
+    def _oldest_in_memory(self, but: Set[str]) -> tuple[str, Kept] | None:
         """The least recently used answer in memory whose key is not in ``but``, marked as leaving (the lock is
         held)."""
         for key, data in self._items.items():
@@ -124,12 +135,12 @@ class AnswerStore(Generic[Kept]):
                 return key, data
         return None
 
-    def _leave(self, key: str, data: Kept, *, drop: bool) -> int:
+    def _leave(self, key: str, data: Kept, in_use: frozenset[str], *, drop: bool) -> int:
         """Takes a marked answer out of memory: to disk, or for good where it cannot go there and ``drop`` says so;
         answers the bytes it freed."""
         moved = None
         try:
-            moved = self._to_disk(data, key)
+            moved = self._to_disk(data, key, in_use)
         finally:
             freed = 0
             with self._lock:
@@ -145,22 +156,22 @@ class AnswerStore(Generic[Kept]):
                     self._bytes -= freed
         return freed
 
-    def _to_disk(self, data: Kept, key: str | None) -> Kept | None:
+    def _to_disk(self, data: Kept, key: str | None, in_use: frozenset[str]) -> Kept | None:
         """``data`` with its values on disk; None where they cannot be there. Answers on disk used less recently than
-        ``key`` (None: than a new one) are let go to make room."""
+        ``key`` (None: than a new one) and not ``in_use`` are let go to make room."""
         if self._disk is None or not isinstance(data, _Movable) or data.nbytes > self._disk.budget:
             return None
         while (moved := data.to_disk(self._disk.hold)) is None:
-            if not self._drop_oldest_on_disk(key):
+            if not self._drop_oldest_on_disk(key, in_use):
                 return None
         return moved
 
-    def _drop_oldest_on_disk(self, until: str | None) -> bool:
+    def _drop_oldest_on_disk(self, until: str | None, in_use: frozenset[str]) -> bool:
         with self._lock:
             for key, data in self._items.items():
                 if key == until:
                     return False
-                if _is_on_disk(data):
+                if _is_on_disk(data) and key not in in_use:
                     del self._items[key]
                     self._bytes -= data.nbytes
                     return True
@@ -187,7 +198,7 @@ class AnswerStore(Generic[Kept]):
                 if oldest is None:
                     break
                 left.add(oldest[0])
-                freed += self._leave(*oldest, drop=drop)
+                freed += self._leave(*oldest, in_use, drop=drop)
         return freed
 
     def get(self, key: str) -> Kept | None:

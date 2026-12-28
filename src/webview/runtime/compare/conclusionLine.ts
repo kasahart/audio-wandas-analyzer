@@ -49,8 +49,8 @@ export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Co
 }
 
 export interface ConclusionLine {
-    /** What the line is of now; null: nothing is compared. */
-    of(next: Compared | null): void;
+    /** What the line is of now; null: nothing is compared. While a step is `held` the line keeps its room, so the step stays under the pointer (#1285). */
+    of(next: Compared | null, held?: boolean): void;
     /** The Figure's peak, or what is listened to, changed. */
     paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
     /** What the line says now, for the report's page: the sentence (empty with none), and what it is of, or the Δ as the Figure words it. */
@@ -67,7 +67,12 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
     const compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
     let now: Compared | null = null, written = '';
     return {
-        of(next) { now = next; line.hidden = !next; },
+        of(next, held = false) {
+            // (Only the room it had: with no line before the press, none is made.)
+            line.classList.toggle('is-kept', !next && held && (!line.hidden || line.classList.contains('is-kept')));
+            now = next;
+            line.hidden = !next;
+        },
         paint(peak, playing, band) {
             const html = now ? conclusionHtml(strings, peak, now) : '';
             if (html !== written) say.innerHTML = written = html;
