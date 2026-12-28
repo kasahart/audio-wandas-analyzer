@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './canvasAudit';
-import { buildExtensionHostPathUiSmokeHtml } from './buildHtml';
-import { CURSOR_FIGURE, drawnFigure, drawnRow, rowFigure } from './tracksFigures';
+import { buildExtensionHostPathManyTracksHtml, buildExtensionHostPathUiSmokeHtml } from './buildHtml';
+import { CURSOR_FIGURE, drawnFigure, drawnRow, pointOnLane, ROW_WAVE, rowFigure } from './tracksFigures';
 
 
 /** The layer over the first row's Figure: what follows the cursor (the cursor's line, the loop, the analysis window's band). */
@@ -136,4 +136,27 @@ test('the cursor spectrum\'s header names the time of the picture on show: it ch
     const log = await page.evaluate(() => (window as typeof window & { __cursorTimes: Array<{ time: string; waiting: string | undefined }> }).__cursorTimes);
     expect(log.map(entry => entry.time)).toEqual(['@ 0:00.00', '@ 0:00.50', '@ 0:01.20', '@ 0:00.80']);
     expect(log.filter(entry => entry.waiting === 'true')).toEqual([]);
+});
+
+test('no recording\'s sound is read until it is played, and the first press plays it from the cursor', async ({ page }) => {
+    // VS Code's page stops answering while about 100 or more elements read their files at once.
+    await page.setContent(buildExtensionHostPathManyTracksHtml(30), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.track-row')).toHaveCount(30);
+    await drawnRow(page, 0, 0, true);
+    const read = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLAudioElement>('#audio-host audio')].filter((audio) => audio.readyState > 0 || audio.networkState === 2).map((audio) => audio.id));
+    expect(await read(), 'Rule: a track\'s sound is read when it is played, never as its row is made. Fix: trackAudioHtml in resultsPaneHtml.ts').toEqual([]);
+
+    const at = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.5);
+    await page.mouse.click(at.x, at.y);
+    await page.evaluate(() => {
+        const audio = document.getElementById('track-audio-0') as HTMLAudioElement;
+        audio.muted = true;
+        audio.addEventListener('playing', () => { audio.dataset['from'] = String(audio.currentTime); }, { once: true });
+    });
+    await page.locator('[data-action="toggle-playback"][data-track-id="track-1"]').click();
+    const from = (): Promise<number> => page.evaluate(() => Number((document.getElementById('track-audio-0') as HTMLAudioElement).dataset['from'] ?? NaN));
+    // The recording is 2 s long, and the cursor in its middle.
+    await expect.poll(from).toBeGreaterThan(0.9);
+    expect(await from()).toBeLessThan(1.3);
+    expect(await read()).toEqual(['track-audio-0']);
 });
