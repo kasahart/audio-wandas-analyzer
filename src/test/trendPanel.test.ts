@@ -92,9 +92,17 @@ function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | n
         await new Promise(resolve => setImmediate(resolve));
         return now.map(message => message.op);
     };
+    /** Every step asked and not answered yet fails with `error`. */
+    const failAll = async (error: string): Promise<string[]> => {
+        const now = asked.slice(answered);
+        answered = asked.length;
+        for (const message of now) trend.receive({ type: 'summary-result', requestId: message.requestId, error });
+        await new Promise(resolve => setImmediate(resolve));
+        return now.map(message => message.op);
+    };
     const update = screen.querySelector<HTMLButtonElement>('[data-action="trend-update"]')!;
     const stop = screen.querySelector<HTMLButtonElement>('[data-action="trend-stop"]')!;
-    return { trend, screen, asked, timers, click, toggle, answer, update, stop, state: () => trend.inspect().state };
+    return { trend, screen, asked, timers, click, toggle, answer, failAll, update, stop, state: () => trend.inspect().state };
 }
 const NO_TREND = { lines: [], images: [], rows: 0, failed: 0, failures: [], untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] };
 const RUNNING = { buildId: 'b', total: 6, done: 2, failed: 0, running: true, stopped: false, failure: '' };
@@ -436,4 +444,48 @@ test('the band switch keeps a zoom the figure service can draw: a band lane\'s f
     assert.deepEqual(moved.lanes?.[0], view.lanes[0], 'a level lane is untouched');
     assert.deepEqual(moved.x, [1, 2], 'the time zoom stays');
     assert.ok(moved.lanes?.every(item => after.lanes.some(lane => lane.id === item.lane)));
+});
+
+test('a reading that fails says why, and the next one is read as ever (#1252)', async () => {
+    const p = panel();
+    p.toggle();
+    assert.equal(p.state(), STR.trendReading);
+    await p.failAll('the summary file is locked');
+    assert.equal(p.state(), 'the summary file is locked', `Rule: a failure is said where its work was said to go on (#1252). ${FIX}: reread() ends in fail`);
+    p.trend.refresh();
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6 } }), ['plan', 'trend']);
+    assert.equal(p.state(), 'Summary is up to date (6 recordings)');
+    p.trend.dispose();
+});
+
+test('an update that cannot start says why and gives its button back (#1252)', async () => {
+    const p = panel();
+    p.toggle();
+    await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
+    p.click('trend-update');
+    assert.equal(p.update.hidden, true);
+    assert.deepEqual(await p.failAll('Python stopped'), ['start']);
+    assert.equal(p.state(), 'Python stopped');
+    assert.deepEqual([p.update.hidden, p.stop.hidden, p.trend.inspect().updating], [false, true, false], `Rule: a failed update can be pressed again (#1252). ${FIX}: the start's failure sets updating back and shows the buttons`);
+    p.click('trend-update');
+    assert.deepEqual(await p.answer({ start: RUNNING }), ['start']);
+    p.trend.dispose();
+});
+
+test('another folder takes the last one\'s lines off at once, and an answer of the last folder still on its way is not drawn (#1252)', async () => {
+    const p = panel();
+    const legend = (): number => p.screen.querySelectorAll('[data-trend-legend] [data-channel]').length;
+    const two = { ...NO_TREND, rows: 4, lines: [line('A', false, 'a1'), line('A', false, 'a2', 1)] };
+    p.toggle();
+    await p.answer({ plan, trend: two });
+    assert.deepEqual([legend(), p.trend.inspect().figure !== null], [2, true]);
+    p.trend.refresh();
+    p.trend.refresh(true);
+    const hidden = p.trend.inspect().figure;
+    assert.deepEqual([legend(), hidden], [0, null], `Rule: a picture of another folder is never left on screen (#1252). ${FIX}: refresh(true) hides the Figure and its legend`);
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 4 }, trend: two }), ['plan', 'trend'], 'the last folder\'s answers, late');
+    assert.deepEqual([legend(), p.trend.inspect().figure], [0, null], `Rule: a late answer of an earlier reading is not drawn (#1252). ${FIX}: read() compares its number with reading`);
+    assert.deepEqual(await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND }), ['plan', 'trend']);
+    assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)');
+    p.trend.dispose();
 });

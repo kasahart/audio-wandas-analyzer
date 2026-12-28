@@ -25,8 +25,11 @@ function load() {
         exports, Buffer,
         require: (name: string) => name === 'vscode'
             ? { Uri: { joinPath: (folder: { fsPath: string }, name: string) => ({ fsPath: `${folder.fsPath}/${name}` }) } }
+            // (What tells and asks in VS Code: the tests' host stands in for it.)
+            : name === './notify' ? {}
+            // (Its other imports from here: shared/ lies beside both folders.)
             // eslint-disable-next-line @typescript-eslint/no-require-imports
-            : name === 'path' ? require('node:path') : name === './soundFiles' ? require('../extension/soundFiles') : name === '../shared/utils/exportArtifact' ? require('../shared/utils/exportArtifact') : require('../shared/i18n/strings'),
+            : require(name.replace(/^\.\//, '../extension/')),
     });
     return exports.ExportFlows!;
 }
@@ -84,4 +87,28 @@ test('desktop report saves exact UTF-8 shared content and cancel writes nothing'
     format = 'notebook'; await exportReport(flows, message);
     format = undefined; await exportReport(flows, message);
     assert.deepEqual(writes, [message.markdownContent, message.notebookContent]);
+});
+
+test('a WAV export some files of which failed says how many were written and why the others were not, and is not said to be complete (#1252)', async () => {
+    const Flows = load();
+    const notices: string[] = [], errors: string[] = [], writes: string[] = [];
+    const host = {
+        pickOutputFolder: async () => ({ fsPath: '/export' }),
+        moveFile: async (_from: string, uri: { fsPath: string }) => { if (uri.fsPath.includes('full')) throw new Error('disk full'); writes.push(uri.fsPath); },
+        exists: async () => false,
+        showInformation: (message: string) => { notices.push(message); },
+        showError: (message: string) => { errors.push(message); },
+        language: () => 'en',
+    } as unknown as ExportHost;
+    const flows = new Flows({ exportWavLoop: async (filePath: string, _start: number, _end: number, wavPath: string) => {
+        if (filePath === '/gone.wav') throw new Error('no such file');
+        return { wavPath, sampleRate: 8000, startSeconds: 0, durationSeconds: 1 };
+    } }, host);
+    await exportWav(flows, { type: 'export-wav-loop', filePaths: ['/gone.wav', '/full.wav', '/good.wav'], startNorm: 0, endNorm: 1 });
+    const why = 'Rule: an export that is not whole is never said to be complete (#1252). Fix: src/extension/exportFlows.ts: complete';
+    assert.deepEqual(writes, ['/export/good_loop_0.000-1.000s.wav'], 'the files after a failed one are written');
+    assert.deepEqual(notices, [], why);
+    assert.equal(errors.length, 1, why);
+    assert.match(errors[0], /1 succeeded, 2 failed/);
+    assert.match(errors[0], /gone\.wav: .*no such file.*full\.wav: .*disk full/);
 });
