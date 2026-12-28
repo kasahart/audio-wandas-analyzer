@@ -5,11 +5,11 @@
  * base. The entry only says which recordings a base is: it holds no answer of them. What is counted, drawn and left
  * out of a base is the figure service's (its picture's set), which a heading is written with.
  */
-import type { UiStrings } from '../../shared/i18n/strings';
-import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } from '../../shared/dataset/datasetTable';
-import { comparedKeys, roleKey } from './common/entrySlots';
-import { setCountText, setExclusionText, type FigureSet } from './common/figureModel';
-import type { BaseDefinition } from './common/reportRow';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } from '../../../shared/dataset/datasetTable';
+import { comparedKeys, roleKey } from '../common/entrySlots';
+import { setCountText, setExclusionText, type FigureSet } from '../common/figureModel';
+import type { BaseDefinition } from '../common/reportRow';
 
 /** A channel row of a recording of several channels is compared as that channel; otherwise the channels together. */
 export const channelOfRow = (row: DatasetRow | undefined): number | null => (row && (row.channels ?? 1) > 1 ? row.ch : null);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createSharedScale, SCALE_MOST } from '../webview/runtime/common/sharedScale';
 import { filledEnds, inOrder, longestOf, tileAcross, type TileRow } from '../webview/runtime/tiles/tilePanel';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/common/tileLayout';
-import { neighbourOf, tilesByGroup } from '../webview/runtime/entryRuntime';
+import { neighbourOf, tilesByGroup } from '../webview/runtime/entry/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tiles/tilePanel.ts';

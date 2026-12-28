@@ -3,7 +3,7 @@
  * arrangement on screen (Trend, Distribution, Table, Tiles), the rest in its "…" menu. Its controls are the
  * table's, the tiles' and the trend's own.
  */
-import { conditionsToMove, createConditionRow, type ConditionItem, type ConditionRow } from './common/conditionRow';
+import { conditionsToMove, createConditionRow, type ConditionItem, type ConditionRow } from '../common/conditionRow';
 
 export { conditionsToMove, type ConditionItem };
 

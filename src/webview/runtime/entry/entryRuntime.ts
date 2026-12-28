@@ -6,46 +6,46 @@
  * M (its memo), Enter (open the slotted rows), ↑/↓ (move), Esc (close what is open, then leave). Keys on a
  * button or a field are that element's own.
  */
-import type { EntryCalibrateAllMessage } from '../../shared/protocol/panelMessages';
-import { createLatestAnswers } from './common/answerStore';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { rangePopoverStrings, type UiStrings } from '../../shared/i18n/strings';
-import { uiNumber } from '../../shared/utils/format';
-import type { EntryOpenMessage, EntryProbeCancelMessage, EntryProbeMessage, EntryProbePublication, EntryPublication, EntrySaveSessionMessage } from '../../shared/analysis/entryScan';
-import { csvColumnTitle, type ExclusionReason, type FigureSet } from './common/figureModel';
-import { batchBundle, batchCount } from '../../shared/batch/batchBundle';
-import { compareGroupNames, groupLabels } from '../../shared/dataset/distribution';
-import type { FigureAnswers } from '../answers/figureRequests';
-import { BINS_LANE_ID, createDistributionFigure, distributionHeight, distributionLane, type RowsShown } from '../screens/distributionFigure';
+import type { EntryCalibrateAllMessage } from '../../../shared/protocol/panelMessages';
+import { createLatestAnswers } from '../common/answerStore';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { rangePopoverStrings, type UiStrings } from '../../../shared/i18n/strings';
+import { uiNumber } from '../../../shared/utils/format';
+import type { EntryOpenMessage, EntryProbeCancelMessage, EntryProbeMessage, EntryProbePublication, EntryPublication, EntrySaveSessionMessage } from '../../../shared/analysis/entryScan';
+import { csvColumnTitle, type ExclusionReason, type FigureSet } from '../common/figureModel';
+import { batchBundle, batchCount } from '../../../shared/batch/batchBundle';
+import { compareGroupNames, groupLabels } from '../../../shared/dataset/distribution';
+import type { FigureAnswers } from '../../answers/figureRequests';
+import { BINS_LANE_ID, createDistributionFigure, distributionHeight, distributionLane, type RowsShown } from '../../screens/distributionFigure';
 import { createFilterPopover } from './entryFilterPopover';
 import { createEntryConditions, folderStopOf, type FolderStop } from './entryConditions';
-import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from './common/rowThumbs';
+import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
 import { channelOfRow, createEntryBase } from './entryBase';
-import { HostRequests } from './common/hostRequests';
-import { LARGE_BASE } from './common/unaskedLimit';
-import { runnableRecipe, stepLimits } from './steps/stepBar';
-import type { ReportRow } from './common/reportRow';
-import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../shared/recipe/recipeSteps';
-import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { baseName, isMetadataCandidate } from '../../shared/analysis/entryMetadata';
-import { roleColorOf } from '../../shared/gui/roleColors';
-import { CSVColumnCountError, csvColumnCountMessage } from '../../shared/dataset/csvDiagnostics';
-import { keyRouterFor } from '../shell/keyRouter';
+import { HostRequests } from '../common/hostRequests';
+import { LARGE_BASE } from '../common/unaskedLimit';
+import { runnableRecipe, stepLimits } from '../steps/stepBar';
+import type { ReportRow } from '../common/reportRow';
+import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../../shared/recipe/recipeSteps';
+import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { baseName, isMetadataCandidate } from '../../../shared/analysis/entryMetadata';
+import { roleColorOf } from '../../../shared/gui/roleColors';
+import { CSVColumnCountError, csvColumnCountMessage } from '../../../shared/dataset/csvDiagnostics';
+import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
-import { comparedKeys, settledKey, emptySlots, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot, type Slots } from './common/entrySlots';
-import { setHint } from './common/hintFooter';
-import { ENTRY_KEYS, keyAction } from './common/shortcuts';
+import { comparedKeys, settledKey, emptySlots, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot, type Slots } from '../common/entrySlots';
+import { setHint } from '../common/hintFooter';
+import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
     annotatedCsv, datasetRows, filteredRows, fileOfKey, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
     type ColumnId, type CsvMatch, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
     type ValueRange,
     rowTitle,
-} from '../../shared/dataset/datasetTable';
-import { recordingTitles } from '../../shared/dataset/recordingTitles';
+} from '../../../shared/dataset/datasetTable';
+import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
-import { ENTRY_ROW_HEIGHT } from './common/listSizes';
+import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
 
 /** Scan results are redrawn at most this often (entryRedraw.ts' createThrottle). */

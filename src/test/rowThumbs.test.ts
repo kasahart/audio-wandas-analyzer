@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, type DatasetScreenView } from '../webview/runtime/entryTableHtml';
+import { datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, type DatasetScreenView } from '../webview/runtime/entry/entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../webview/runtime/common/listSizes';
-import { readStoredSession, SESSION_VERSION } from '../webview/runtime/entrySession';
+import { readStoredSession, SESSION_VERSION } from '../webview/runtime/entry/entrySession';
 import { rowsInView, THUMB, THUMB_COLUMN_PX, thumbsToAsk } from '../webview/runtime/common/rowThumbs';
 import { LARGE_BASE } from '../webview/runtime/common/unaskedLimit';
 

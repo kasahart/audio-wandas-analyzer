@@ -3,8 +3,8 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { datasetRows, type DatasetCsv, type DatasetFilter, type DatasetRow } from '../shared/dataset/datasetTable';
-import { createFilterPopover, type FilterPopoverDeps } from '../webview/runtime/entryFilterPopover';
-import { entryScreenHtml, type DatasetScreenView } from '../webview/runtime/entryTableHtml';
+import { createFilterPopover, type FilterPopoverDeps } from '../webview/runtime/entry/entryFilterPopover';
+import { entryScreenHtml, type DatasetScreenView } from '../webview/runtime/entry/entryTableHtml';
 
 const strings = getStrings('en');
 

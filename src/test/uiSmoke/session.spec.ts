@@ -74,7 +74,7 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     await expect.poll(async () => (await trackAskings(page)).slice(asked.length).flat(), {
         message: 'A folder opened again gave its slots back without asking for their tracks.\n'
             + 'Rule: a slot is a track; slots that come back at open show their files (see docs/architecture.md, 7.2 比較台).\n'
-            + 'Fix: showSlotted() in src/webview/runtime/entryRuntime.ts must run once the stored session is applied.',
+            + 'Fix: showSlotted() in src/webview/runtime/entry/entryRuntime.ts must run once the stored session is applied.',
     }).toContain(fileOfKey(first!));
     await expect(page.locator('[data-entry-source]')).toContainText('motor.csv');
     await expect.poll(async () => (await snapshot(page)).value).toBe('csv:temp_c');

@@ -5,7 +5,7 @@ import { CSVColumnCountError, csvColumnCountMessage } from '../shared/dataset/cs
 import { annotatedCsv, tableCsv, baseGroupMembers, columnValues, datasetRows, inValueRange, matchCsv, middleEllipsis, readDatasetCsv, valueOf, visibleRows, type ColumnId, type DatasetFilter, type DatasetRow } from '../shared/dataset/datasetTable';
 import { csvRecords } from '../shared/utils/csv';
 import { getStrings } from '../shared/i18n/strings';
-import { baseOptionsHtml, filterChipText, rowWindow } from '../webview/runtime/entryTableHtml';
+import { baseOptionsHtml, filterChipText, rowWindow } from '../webview/runtime/entry/entryTableHtml';
 
 const file = (name: string): { name: string } => ({ name });
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);

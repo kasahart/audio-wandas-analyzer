@@ -5,7 +5,7 @@ import test from 'node:test';
 import { E2E_LOCALE, LOCALE_LAUNCH_ARGS } from '../e2e/runnerHelpers';
 import { getStrings } from '../shared/i18n/strings';
 import { uiNumber } from '../shared/utils/format';
-import { batchPopHtml, checkListHtml } from '../webview/runtime/entryTableHtml';
+import { batchPopHtml, checkListHtml } from '../webview/runtime/entry/entryTableHtml';
 
 const ROOT = path.join(__dirname, '..', '..');
 

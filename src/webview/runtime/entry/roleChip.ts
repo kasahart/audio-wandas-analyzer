@@ -3,10 +3,10 @@
  * Its menu sets the same slots as the entry table's 0–3; with the chip focused, 0–3 set the role too (never by
  * where the pointer is). Taking the role off keeps the track.
  */
-import type { UiStrings } from '../../shared/i18n/strings';
-import { ROLE_COLORS } from '../../shared/gui/roleColors';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hintAttr } from './common/hintFooter';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { ROLE_COLORS } from '../../../shared/gui/roleColors';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { hintAttr } from '../common/hintFooter';
 
 export type RoleChipStrings = Pick<UiStrings, 'roleChipHint' | 'roleNone' | 'roleChoose' | 'entryBase' | 'dsSlotCompare'>;
 

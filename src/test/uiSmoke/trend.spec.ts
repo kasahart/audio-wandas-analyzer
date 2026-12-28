@@ -176,7 +176,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     for (let at = 0; at < 5; at++) {
         await rows.nth(at).click();
         const pressed = path.join(folder, (await rows.nth(at).locator('td').first().textContent()) ?? '');
-        await expect(page.locator('tr.entry-row.is-focused, tr.entry-row[aria-selected="true"]').first(), 'the recording of that very path is picked. Fix: pickNamed in src/webview/runtime/entryRuntime.ts').toHaveAttribute('data-file-path', pressed);
+        await expect(page.locator('tr.entry-row.is-focused, tr.entry-row[aria-selected="true"]').first(), 'the recording of that very path is picked. Fix: pickNamed in src/webview/runtime/entry/entryRuntime.ts').toHaveAttribute('data-file-path', pressed);
         await expect.poll(marked, { message: 'Fix: src/webview/screens/trendFigure.ts bring — a picked recording outside the zoom is brought into it' }).toEqual(expect.any(Number));
         if ((await seen(page)).lanes[2].range!.x[0] !== zoomed[0]) moved++;
     }
@@ -211,7 +211,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     const heard = path.join(folder, (await second.textContent()) ?? '');
     expect(await asked()).not.toContain(heard);
     await page.keyboard.press('Space');
-    await expect.poll(asked, { message: 'Rule: Space plays the recording picked in every arrangement. Fix: src/webview/runtime/entryRuntime.ts pickedInTrend' }).toContain(heard);
+    await expect.poll(asked, { message: 'Rule: Space plays the recording picked in every arrangement. Fix: src/webview/runtime/entry/entryRuntime.ts pickedInTrend' }).toContain(heard);
     await expect(second, 'Space is not a press of the row').toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Space');
     await second.press('Enter');
@@ -252,7 +252,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await out.nth(1).locator('[data-action="entry-row-exclude"]').click();
     await expect(out).toHaveCount(1);
     await pressInMenu(chip);
-    await expect(notes, 'Fix: src/webview/runtime/entryRuntime.ts narrowed() names the channels left of a file').toContainText(STR.trendNoteNarrowed.replace('{n}', '7'));
+    await expect(notes, 'Fix: src/webview/runtime/entry/entryRuntime.ts narrowed() names the channels left of a file').toContainText(STR.trendNoteNarrowed.replace('{n}', '7'));
     await expect.poll(pointsOf, { message: 'Fix: summaryHost.ts `channels` → python-backend/services/summary_rows.py listed_rows' }).toEqual([5, 4]);
     await showView(page, 'table');
     await expect(page.locator('.entry-body')).toBeVisible();
@@ -264,7 +264,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         await expect(out).toHaveCount(left - 1);
     }
     await pressInMenu(chip);
-    await expect(notes, 'Fix: src/webview/runtime/entryRuntime.ts narrowed() → trendPanel.ts → summaryHost.ts `only`').toContainText(STR.trendNoteNarrowed.replace('{n}', '6'));
+    await expect(notes, 'Fix: src/webview/runtime/entry/entryRuntime.ts narrowed() → trendPanel.ts → summaryHost.ts `only`').toContainText(STR.trendNoteNarrowed.replace('{n}', '6'));
     await expect.poll(async () => (await seen(page)).lanes[0]?.range?.x[0], { message: 'the excluded recording is not drawn: the axis starts half a day before the next one' }).toBe(Date.UTC(2026, 2, 2, 0) / 1000);
     await expect(state, 'an update is still of the whole folder').toHaveText(STR.trendCurrent.replace('{n}', '6'));
     // A recording put into the folder while the trend is open: Update summary reads it.

@@ -4,11 +4,11 @@ import { getStrings } from '../../shared/i18n/strings';
 import { MORE_MENU, pressInMenu, showView } from './viewSwitch';
 
 /**
- * The folder screen's row of conditions (runtime/entryConditions.ts): one row of what applies to the arrangement on
+ * The folder screen's row of conditions (runtime/entry/entryConditions.ts): one row of what applies to the arrangement on
  * screen, as short labelled choices; what has no room waits in the "…" menu at the row's end and is used from there.
  */
 const RULE = 'Rule: the folder screen\'s conditions are one row of what applies to the arrangement on screen (one line from 1360 px, two at most below, three in a narrow side panel); what has no room is in its "…" menu, never out of reach.';
-const FIX = 'Fix: src/webview/runtime/entryConditions.ts (layout, conditionsToMove), the row\'s markup in entryTableHtml.ts (data-for, data-keep) and its styles in comparisonDocument.ts (.entry-cond-items)';
+const FIX = 'Fix: src/webview/runtime/entry/entryConditions.ts (layout, conditionsToMove), the row\'s markup in entryTableHtml.ts (data-for, data-keep) and its styles in comparisonDocument.ts (.entry-cond-items)';
 
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
@@ -241,7 +241,7 @@ test('in a window as narrow as a side panel no condition is cut or under another
 
 test('the recordings come first: the distribution is beside a wide table alone until it is asked for, a narrow window shows 12 rows, and beside the tracks the list is the names also from the tiles (D02, D05)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const rule = 'Rule: the list of recordings comes first (docs/display-rules.md R10). Fix: src/webview/runtime/entryRuntime.ts distributionWith, comparisonRuntime.ts tilesLeft';
+    const rule = 'Rule: the list of recordings comes first (docs/display-rules.md R10). Fix: src/webview/runtime/entry/entryRuntime.ts distributionWith, comparisonRuntime.ts tilesLeft';
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEntry(page, scanned!, { language: 'en' });
     await withCsv(page);

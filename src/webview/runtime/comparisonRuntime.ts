@@ -69,7 +69,7 @@ import { referenceButtonHtml } from './compare/pairSpectrum';
 import { PAIR_SPLIT_MAX, PAIR_SPLIT_MIN, PairSpectrumPanel } from './compare/pairSpectrumPanel';
 import { toolbarHtml, toolbarLines } from './common/toolbarHtml';
 import { createConditionRow, type ConditionRow } from './common/conditionRow';
-import { LINE_GAP_PX, LINE_PX } from './entryConditions';
+import { LINE_GAP_PX, LINE_PX } from './entry/entryConditions';
 import { attachExclusiveMenus, attachHeightResizeListeners, attachToolbarActions } from './common/toolbarEvents';
 import { resultsPaneHtml, trackAudioHtml, type SpectrumBandsSetting } from './compare/resultsPaneHtml';
 import { selectionFolderButton, selectionLayoutHtml } from './common/selectionLayoutHtml';
@@ -93,7 +93,7 @@ import { createBottomControls, type BottomControls, type BottomControlsAction, t
 import { createArrangeTravel, type ArrangeTravel } from './arrange/arrangeTravel';
 import { timeInName, type SheetRow } from './arrange/arrangeLayout';
 import { DEFAULT_TILES, trackHeaderBeside } from './arrange/arrangeGeometry';
-import { createEntryScreen } from './entryRuntime';
+import { createEntryScreen } from './entry/entryRuntime';
 import { trackLevelInput } from './compare/comparePanes';
 import { reportFiles } from './compare/compareReport';
 import { activeSlotReferenced } from '../../shared/recipe/recipeSteps';
@@ -103,7 +103,7 @@ import { LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS, ownColor, useLightRoleColors }
 import { useLightLevelColors } from '../shell/levelColours';
 import { createTrackStageMode, type StageTrack, type TrackStageMode } from './compare/trackStageMode';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from './common/unaskedLimit';
-import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './roleChip';
+import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './entry/roleChip';
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
 import { ZOOM_IN_FACTOR } from './common/waveformInteraction';

@@ -93,7 +93,7 @@ const ALLOWED: Sites = {
     // cepstrum, a correlation, a gain), and the Δ's dB axis with its pair filled in (withDeltaPair, #848).
     'webview/figure/axisNames.ts': { 'axis-name': ['levelAxisName', 'lineAxisNames.y', 'metricName', 'valueAxisName.name', 'valueAxisName.named', 'valueAxisName.uncal', 'withDeltaPair.axisDelta'] },
     // The CSV match's "{matched} of {total}" files (the folder's count).
-    'webview/runtime/entryRuntime.ts': { 'file-count': ['createEntryScreen.paint', 'createEntryScreen.readCsvFile'] },
+    'webview/runtime/entry/entryRuntime.ts': { 'file-count': ['createEntryScreen.paint', 'createEntryScreen.readCsvFile'] },
     // The tiles' colour ranges typed by level: keyed by levelIdentityOf itself (the one definition), so a range typed
     // for one level holds for every tile of it and none of another (R1).
     'webview/runtime/tiles/tilePanel.ts': { 'identity': ['createTilePanel.levelOf'] },
@@ -253,12 +253,12 @@ test('the structural check fails on each injected bug: every violation of class 
         // V8: lines put on an axis by the text of their axis name.
         ['webview/runtime/compare/pairSpectrum.ts', 'const drawn = ok.filter(curve => curve.response.axisLabel === axisLabel);', 'identity'],
         // Pending counted in n; A10: a heading's count of every recording asked for; a count of ok answers by hand.
-        ['webview/runtime/entryBase.ts', 'const definition = { count: basePaths.length };', 'file-count'],
+        ['webview/runtime/entry/entryBase.ts', 'const definition = { count: basePaths.length };', 'file-count'],
         ['webview/runtime/compare/trackStageMode.ts', 'const title = eachBaseTitle(base, allBase.length, strings);', 'file-count'],
-        ['webview/runtime/entryBase.ts', 'const measured = paths.filter(path => results.get(path)?.ok).length;', 'file-count'],
+        ['webview/runtime/entry/entryBase.ts', 'const measured = paths.filter(path => results.get(path)?.ok).length;', 'file-count'],
         // V3: a level CSV column in bare dB.
-        ['webview/runtime/entryRuntime.ts', 'const band = `${bandLabel(model.band)} dB`;', 'bare-db'],
-        ['webview/runtime/entryRuntime.ts', 'const header = [strings.entryColLeq, strings.reportBaseLeq];', 'csv-column'],
+        ['webview/runtime/entry/entryRuntime.ts', 'const band = `${bandLabel(model.band)} dB`;', 'bare-db'],
+        ['webview/runtime/entry/entryRuntime.ts', 'const header = [strings.entryColLeq, strings.reportBaseLeq];', 'csv-column'],
         // V5: an axis named uncalibrated while any recording on it is.
         ['webview/runtime/entrySidePlots.ts', 'const calibrated = files.every(path => !!scanned.get(path)?.calibrated);', 'every-calibrated'],
         // V6: the page's calibration note from the table's rows.

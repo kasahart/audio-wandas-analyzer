@@ -8,7 +8,7 @@ import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
 import { ENTRY_ROW_HEIGHT } from '../../webview/runtime/common/listSizes';
 import { THUMB_NAME_LEAST_PX } from '../../webview/runtime/common/rowThumbs';
-import { SESSION_VERSION } from '../../webview/runtime/entrySession';
+import { SESSION_VERSION } from '../../webview/runtime/entry/entrySession';
 import { LARGE_BASE } from '../../webview/runtime/common/unaskedLimit';
 
 /**

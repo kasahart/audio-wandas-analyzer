@@ -28,10 +28,10 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/compare/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
     'src/webview/runtime/common/regionPeak.ts#waiting': notAnswer('region peaks on their way by request id: the callback each answer goes to (the answers are kept in the store beside it)'),
     'src/webview/runtime/tracks/spectrumRequestScheduler.ts#desired': notAnswer('the latest cursor-spectrum request wanted per track, not yet sent'),
-    'src/webview/runtime/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
-    'src/webview/runtime/entryRedraw.ts#afterwards': notAnswer('callbacks to run after this frame\'s redraws'),
+    'src/webview/runtime/entry/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
+    'src/webview/runtime/entry/entryRedraw.ts#afterwards': notAnswer('callbacks to run after this frame\'s redraws'),
     'src/webview/runtime/web/staticHost.ts#pendingTreePaths': notAnswer('folder paths whose listing is being read'),
-    'src/webview/runtime/entryHeaders.ts#again': notAnswer('paths whose header is to be read again (the file changed on disk); the earlier header shows until the new one is in'),
+    'src/webview/runtime/entry/entryHeaders.ts#again': notAnswer('paths whose header is to be read again (the file changed on disk); the earlier header shows until the new one is in'),
 
     // ── Listeners ──
     'src/webview/runtime/common/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
@@ -46,7 +46,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#testMessageDisposables': notAnswer('test bridge listeners per panel, to dispose'),
 
     // ── What is on screen: canvases, drawings, marks, zoom and gestures ──
-    'src/webview/runtime/entryRuntime.ts#written': notAnswer('the text last written into each element, to skip unchanged writes'),
+    'src/webview/runtime/entry/entryRuntime.ts#written': notAnswer('the text last written into each element, to skip unchanged writes'),
     'src/webview/runtime/common/bottomControls.ts#written': notAnswer('the region and band last written into the fields under Details, to set them unrounded'),
     'src/webview/runtime/common/layoutSettings.ts#canvasSizes': notAnswer('each canvas\'s last size'),
     'src/webview/runtime/arrange/arrangeTravel.ts#kept': notAnswer('copies of the pictures drawn on the page, one per recording, moved between the arrangements\' places: a drawing, no value read from it; let go when the pictures are no longer the recordings\' (another folder, version, calibration or theme)'),
@@ -72,10 +72,10 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/playback/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
 
     // ── The user's choices and the files open ──
-    'src/webview/runtime/entryRuntime.ts#excluded': notAnswer('rows the user took off'),
-    'src/webview/runtime/entryRuntime.ts#memo': notAnswer('the user\'s memo per row'),
-    'src/webview/runtime/entryRuntime.ts#byKey': notAnswer('the table\'s rows by key, made again when the rows are'),
-    'src/webview/runtime/entryRuntime.ts#filtered': notAnswer('rows the filter keeps, made again on each filter change'),
+    'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('rows the user took off'),
+    'src/webview/runtime/entry/entryRuntime.ts#memo': notAnswer('the user\'s memo per row'),
+    'src/webview/runtime/entry/entryRuntime.ts#byKey': notAnswer('the table\'s rows by key, made again when the rows are'),
+    'src/webview/runtime/entry/entryRuntime.ts#filtered': notAnswer('rows the filter keeps, made again on each filter change'),
     'src/webview/runtime/common/selectionSync.ts#hostSelection': notAnswer('the files the host has selected'),
     'src/webview/runtime/common/selectionSync.ts#awaiting': notAnswer('the files of the last request to analyse that the host has not answered for yet (paths only; the answers are the tracks)'),
     'src/webview/runtime/steps/stepHistory.ts#past': notAnswer('the step bar\'s undo history'),
@@ -104,7 +104,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tiles/tilePanel.ts#largeParts': notAnswer('the larger view\'s two parts (the picked tile, the base): each one\'s element and Figure (a drawing of a kept picture), dropped when the view closes'),
     'src/webview/runtime/tiles/tilePanel.ts#shown': notAnswer('the tiles on screen: each one\'s element and Figure (a drawing, taken off when it scrolls away)'),
     'src/webview/runtime/tiles/tilePanel.ts#thumbsLost': notAnswer('the keys of the table rows\' pictures the figure service let go once (asked again once), not answers'),
-    'src/webview/runtime/entryRuntime.ts#thumbHosts': notAnswer('the elements the table\'s rows in view have for their small pictures, by row: elements, no answer'),
+    'src/webview/runtime/entry/entryRuntime.ts#thumbHosts': notAnswer('the elements the table\'s rows in view have for their small pictures, by row: elements, no answer'),
     'src/webview/runtime/common/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
     'src/webview/runtime/common/rowThumbs.ts#shown': notAnswer('the table\'s rows in view: each one\'s element and Figure (a drawing of a picture the tile panel keeps, taken off when the row leaves the view)'),
     'src/webview/runtime/common/rowThumbs.ts#wanted': notAnswer('the rows in view a picture was asked for at the table\'s last rest: rows, no answer'),
@@ -172,7 +172,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 /** Host answers written into an object's field outside the store, each with why it is not an answer kept there. */
 export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.testSnapshot': notAnswer('the test bridge\'s last snapshot, read by the tests only'),
-    'src/webview/runtime/entryRuntime.ts#recipeState.standard': notAnswer('the host\'s entry Recipe document, the chain the scans run (not an answer of one)'),
+    'src/webview/runtime/entry/entryRuntime.ts#recipeState.standard': notAnswer('the host\'s entry Recipe document, the chain the scans run (not an answer of one)'),
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),
     'src/webview/runtime/tiles/tileMaking.ts#let todo': notAnswer('how many tiles the last count left to make: whether Make the rest is offered, set again by each count (a count of tiles, no answer of a file)'),
     'src/webview/runtime/comparisonRuntime.ts#let eventHeard': notAnswer('which trigger event was pressed to be heard, and its stretch: what plays, not an answer'),
@@ -201,10 +201,10 @@ export const FILELESS_KEYS: Record<string, Listed> = {
 /** createLatestAnswers outside the store, each with what keys its subjects and what makes a value no longer current. */
 export const LATEST_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/comparisonRuntime.ts#shownWindowBands': notAnswer('per track, the band last drawn while one action\'s spectra arrive; made again on each commit'),
-    'src/webview/runtime/entryRuntime.ts#calibrations': notAnswer('per file, how many calibration changes the host told of: the epoch in every scan\'s key (fileEpoch)'),
-    'src/webview/runtime/entryRuntime.ts#sources': notAnswer('per file, how many changes on disk the watcher told of: the epoch in every scan\'s key (fileEpoch)'),
-    'src/webview/runtime/entryHeaders.ts#channelAnswers': unmigrated('per file, its header\'s channels; read again when the file changes on disk (entry-source-changed: the earlier header shows until the new one is in) and failures held by createFailureHold'),
-    'src/webview/runtime/entryHeaders.ts#infoAnswers': unmigrated('per file, its header\'s length and sample rate and whether the host has a calibration for it (set again when the host says the calibration changed); read again with channelAnswers'),
+    'src/webview/runtime/entry/entryRuntime.ts#calibrations': notAnswer('per file, how many calibration changes the host told of: the epoch in every scan\'s key (fileEpoch)'),
+    'src/webview/runtime/entry/entryRuntime.ts#sources': notAnswer('per file, how many changes on disk the watcher told of: the epoch in every scan\'s key (fileEpoch)'),
+    'src/webview/runtime/entry/entryHeaders.ts#channelAnswers': unmigrated('per file, its header\'s channels; read again when the file changes on disk (entry-source-changed: the earlier header shows until the new one is in) and failures held by createFailureHold'),
+    'src/webview/runtime/entry/entryHeaders.ts#infoAnswers': unmigrated('per file, its header\'s length and sample rate and whether the host has a calibration for it (set again when the host says the calibration changed); read again with channelAnswers'),
     'src/webview/runtime/compare/stageSource.ts#known': inLayer('per file, the basis string last computed (scan condition, calibration, sourceVersion, fileEpoch): the version of the pictures\' keys'),
 };
 
