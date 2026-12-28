@@ -57,7 +57,9 @@ spectrogram.plot(
 )
 
 # 特定時刻のスペクトルを取り出す
-frame_at_t = spectrogram.get_frame_at(10)  # 10秒時点
+# 引数は時刻ではなく時間フレームの番号。10 秒にいちばん近いものを探す
+index = int(abs(spectrogram.times - 10).argmin())
+frame_at_t = spectrogram.get_frame_at(index)
 frame_at_t.plot(title="Spectrum at t=10s")
 ```
 
@@ -86,7 +88,7 @@ input_sig = wd.read_wav("input.wav")
 output_sig = wd.read_wav("output.wav")
 
 # 2チャンネルフレームに結合
-combined = input_sig.add_channel(output_sig)
+combined = input_sig.concat_frame(output_sig, suffix_on_dup="_out")
 
 # 伝達関数
 tf = combined.transfer_function(n_fft=2048)
