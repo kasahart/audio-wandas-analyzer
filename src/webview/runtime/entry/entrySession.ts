@@ -1,9 +1,11 @@
 /**
  * The folder's session, kept by the host (its workspace storage, IndexedDB on the Web): what the user chose on the
  * entry table, saved a moment after each change once the stored one has come back at open (so the defaults of a
- * fresh open never overwrite it), and read back with anything that no longer fits the folder's files left out.
+ * fresh open never overwrite it), and read back with anything that no longer fits the folder's files left out. What was
+ * typed or marked on a file not there this time (a drive not mounted, a file being replaced) is set aside, not dropped.
  */
-import { fileOfKey, INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId } from '../../../shared/dataset/datasetTable';
+import { INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId } from '../../../shared/dataset/datasetTable';
+import type { StoredNotes } from './rowNotes';
 import { isRecipeChain } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { DatasetScreenView } from './entryTableHtml';
@@ -24,8 +26,8 @@ export interface StoredSession {
     /** The distribution stands beside the tiles. */
     distBeside?: boolean;
     slots?: Slots;
-    memo: Array<[string, string]>;
-    excluded: string[];
+    /** Every memo and row left out, those of files not listed now among them (rowNotes.ts sets these aside). */
+    notes: StoredNotes;
     recipe?: RecipeDocument;
 }
 
@@ -49,16 +51,18 @@ function readFilter(stored: unknown): DatasetFilter | null {
 /** A session as it came back from the host, of the folder's `files`; null when there is none of this version. */
 export function readStoredSession(session: Record<string, unknown> | undefined, files: ReadonlySet<string>): StoredSession | null {
     if (!session || session['version'] !== SESSION_VERSION) return null;
-    const keyOk = (key: unknown): key is string => typeof key === 'string' && files.has(fileOfKey(key));
-    const stored: StoredSession = { baseGroup: typeof session['baseGroup'] === 'string' ? session['baseGroup'] : null, memo: [], excluded: [] };
+    const items = (value: unknown): unknown[] => (Array.isArray(value) ? value as unknown[] : []);
+    const notes: StoredNotes = {
+        memo: items(session['memo']).filter((item): item is [string, string] => Array.isArray(item) && typeof item[0] === 'string' && typeof item[1] === 'string').map(([key, note]) => [key, note]),
+        excluded: items(session['excluded']).filter((key): key is string => typeof key === 'string'),
+    };
+    const stored: StoredSession = { baseGroup: typeof session['baseGroup'] === 'string' ? session['baseGroup'] : null, notes };
     if (typeof session['value'] === 'string') stored.value = session['value'] as ValueId;
     if (typeof session['group'] === 'string') stored.group = session['group'] as GroupId;
     if (Array.isArray(session['filters'])) stored.filters = (session['filters'] as unknown[]).map(readFilter).filter((filter): filter is DatasetFilter => filter !== null);
     const sort = session['sort'] as DatasetScreenView['sort'] | undefined;
     if (sort && SORT_COLUMNS.includes(sort.column)) stored.sort = { column: sort.column, descending: !!sort.descending };
     if (Array.isArray(session['slots'])) stored.slots = restoredSlots(session['slots'], path => files.has(path));
-    if (Array.isArray(session['memo'])) for (const item of session['memo'] as unknown[]) if (Array.isArray(item) && keyOk(item[0]) && typeof item[1] === 'string') stored.memo.push([item[0], item[1]]);
-    if (Array.isArray(session['excluded'])) for (const key of session['excluded'] as unknown[]) if (keyOk(key)) stored.excluded.push(key);
     if (isRecipeChain(session['recipe'])) stored.recipe = session['recipe'];
     if (typeof session['pictures'] === 'boolean') stored.pictures = session['pictures'];
     if (typeof session['distBeside'] === 'boolean') stored.distBeside = session['distBeside'];

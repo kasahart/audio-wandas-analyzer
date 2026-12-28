@@ -50,9 +50,10 @@ export function createPanelCapture(deps: PanelCaptureDeps): PanelCapture {
         unavailable: () => undefined,
         budget: (): Promise<RecordingBudget> => ask('budget'),
         inputs: async (): Promise<RecordingInput[]> => (await ask('inputs')).inputs,
-        async open(inputId, progress): Promise<Capture> {
+        async open(inputId, progress, ended): Promise<Capture> {
             const opened = await ask('open', inputId ? { inputId } : {});
             let polling = true;
+            let interrupted = false;
             let timer: number | undefined;
             const poll = (): void => {
                 timer = window.setTimeout(() => {
@@ -60,7 +61,12 @@ export function createPanelCapture(deps: PanelCaptureDeps): PanelCapture {
                         if (!polling) return;
                         progress({ frames: status.frames, channels: status.channels, peakDbfs: status.peakDbfs ?? -Infinity, channelPeaksDbfs: (status.channelPeaksDbfs ?? []).map(peak => peak ?? -Infinity) });
                         poll();
-                    }, () => undefined);
+                    }, () => {
+                        // The Python process of the take is gone, or cannot write it any more: what reached the disk is kept.
+                        if (!polling) return;
+                        interrupted = true;
+                        ended?.();
+                    });
                 }, STATUS_MS);
             };
             const stopPolling = (): void => { polling = false; if (timer !== undefined) window.clearTimeout(timer); };
@@ -73,7 +79,7 @@ export function createPanelCapture(deps: PanelCaptureDeps): PanelCapture {
                     stopPolling();
                     const kept = await ask('keep', { name, maxFrames, limitReached });
                     if (kept.seconds > 0) {
-                        announce((limitReached ? strings.recordingLimitReachedFile : '')
+                        announce((interrupted ? strings.recordingInterrupted : '') + (limitReached ? strings.recordingLimitReachedFile : '')
                             + strings.recordingSaved.replace('{name}', name).replace('{time}', clockText(kept.seconds)).replace('{path}', kept.path ?? name)
                             + (kept.gaps ? strings.recordingGaps.replace('{count}', String(kept.gaps)) : ''));
                     }

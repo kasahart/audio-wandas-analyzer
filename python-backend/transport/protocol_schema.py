@@ -1511,6 +1511,12 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["type", "requestId"],
         "properties": {"type": {"type": "string", "const": "started"}, "requestId": {"type": "string"}},
     },
+    # Native backend → host when a cancelled request that was running has ended (it is sent no reply).
+    "BackendDroppedNotification": {
+        "type": "object",
+        "required": ["type", "requestId"],
+        "properties": {"type": {"type": "string", "const": "dropped"}, "requestId": {"type": "string"}},
+    },
     # Native host → backend: drop these queued requests and send no reply for the running ones. No reply of its own.
     "BackendCancelControl": {
         "type": "object",
@@ -1570,6 +1576,21 @@ DEFINITIONS: dict[str, Schema] = {
                 },
             },
             "defaultId": {"type": "string"},
+            # Takes whose backend ended while they were made and that nobody saved: ``record-stop`` saves one by its
+            # id, ``record-cancel`` drops it. ``startedMs``: when it began (ms from 1970).
+            "left": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["takeId", "rate", "channels", "startedMs"],
+                    "properties": {
+                        "takeId": {"type": "string"},
+                        "rate": {"type": "integer", "minimum": 1},
+                        "channels": {"type": "integer", "minimum": 1, "maximum": RECORDING_MAX_CHANNELS},
+                        "startedMs": {"type": "integer"},
+                    },
+                },
+            },
         },
     },
     # The summary table (services/summary_builds.py). ``indexPath`` is the table's file, ``root`` the folder and

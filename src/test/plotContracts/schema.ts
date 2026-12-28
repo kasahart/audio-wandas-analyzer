@@ -18,6 +18,9 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'ChannelSummary.clippingSampleCount': ['track-header.meta'],
     'AnalysisResult.sampleRateHz': ['track-header.meta'],
     // Recording (VS Code): the bar's clock, format and input-gain meter while a take runs, never an analysis value.
+    'RecordInputsResult.left.rate': 'a take left unsaved by a process that ended: its sample rate, for the length in the message that says it was saved',
+    'RecordInputsResult.left.channels': 'a take left unsaved: its channels, for how many frames a WAV file can hold',
+    'RecordInputsResult.left.startedMs': 'a take left unsaved: when it began, which its file is named by',
     'RecordStartResult.rate': 'the open input\'s sample rate, shown on the recording bar as the take\'s format',
     'RecordStartResult.channels': 'the open input\'s channels, shown on the recording bar as the take\'s format',
     'RecordStatusResult.frames': 'the frames recorded so far: the recording bar\'s clock, and when the take stops at its limit',

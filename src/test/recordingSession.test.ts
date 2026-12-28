@@ -17,15 +17,15 @@ const RATE = 48000;
  */
 async function recording(budget: () => Promise<RecordingBudget> = async () => ({ maxBytes: 80 * 1024 * 1024, maxSampleRateHz: 96000 })) {
     const dom = new JSDOM('<!doctype html><body><button data-action="record-audio">● Record</button></body>', { url: 'https://localhost/' });
-    const opened: Array<{ progress: (update: CaptureProgress) => void; frames: number; discarded: boolean; finish?: () => void }> = [];
+    const opened: Array<{ progress: (update: CaptureProgress) => void; frames: number; discarded: boolean; finish?: () => void; ended?: () => void }> = [];
     const kept: Array<{ name: string; maxFrames: number; limitReached: boolean; seconds: number }> = [];
     let rate = RATE;
     const port: RecordingPort = {
         unavailable: () => undefined,
         budget: () => budget(),
         inputs: async () => [{ id: 'mic', label: 'Mic' }, { id: 'other', label: 'Other' }],
-        async open(inputId, progress): Promise<Capture> {
-            const input = { progress, frames: 0, discarded: false, finish: undefined as (() => void) | undefined };
+        async open(inputId, progress, ended): Promise<Capture> {
+            const input = { progress, ended, frames: 0, discarded: false, finish: undefined as (() => void) | undefined };
             opened.push(input);
             return {
                 rate, inputId: inputId ?? 'mic', processed: false,
@@ -240,4 +240,19 @@ test('while a take is open the ● Record button is pressed, and pressed again i
     await r.finish();
     assert.equal(button.getAttribute('aria-pressed'), 'false');
     assert.ok(!button.classList.contains('is-recording'));
+});
+
+test('a take whose recorder is gone is stopped and kept, not left with its clock standing (#1225)', async () => {
+    const r = await recording();
+    await r.start();
+    r.second();
+    r.opened[0].ended?.();
+    await r.finish();
+    assert.deepEqual(r.kept.map(take => take.seconds), [1], 'Fix: recordingSession.ts openTake stops the take when its port says it ended');
+    assert.equal(r.session.active, false, 'the bar closes');
+    // Said again of a take already kept, it stops nothing.
+    await r.start();
+    r.opened[0].ended?.();
+    await r.settle();
+    assert.equal(r.session.active, true);
 });
