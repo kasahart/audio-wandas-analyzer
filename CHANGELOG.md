@@ -10,7 +10,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare's steps are folded to one line, "Steps: HPF 20 Hz → Average spectrum", and open at a press; which of the two you left is kept (#1118).
 - **The folder Compare exports has a page to open first**, `0-result.html`: the conclusion as Compare says it, the figure, the recordings with their base and memos, the region, the steps, the calibration, and which files repeat the calculation. It opens in any browser; the other files are as they were (#1131).
 - Compare: the recipe menu saves the steps on the bar as a `.recipe.json` (**Save this recipe…**), the same file as in the folder export (#1150).
-- Help (?) says **how to read a spectrogram**, in four lines near its top: which way time and frequency go, what the colour is, and what a level line, an upright stripe and a slanted line are (#1151).
+- Help (?) says **how to read a spectrogram**, in four lines near its top: which way time and frequency go, what the colour is, and what a horizontal line, a vertical stripe and a slanted line are (#1151).
 - Tiles: a button for the **log or linear frequency axis** beside the frequency range, so a fault in the lowest frequencies can be seen from there. It is the setting Tracks and Compare have; the axis stays linear at first (#1153).
 
 **Changed**

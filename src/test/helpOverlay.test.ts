@@ -7,7 +7,7 @@ import { installHelpOverlay } from '../webview/runtime/common/helpOverlay';
 const RULE = 'Rule: the help says near its top, in four lines at most, how to read a spectrogram. Fix: helpSpectrogram in src/shared/i18n/strings.ts and open() in src/webview/runtime/common/helpOverlay.ts.';
 
 for (const [language, said] of [
-    ['en', [/time runs across/i, /frequency goes up/i, /louder, the darker in a light theme and the brighter in a dark one/, /level line is a steady tone/, /upright stripe is a knock/, /slanted line is a sound that follows the speed/]],
+    ['en', [/time runs across/i, /frequency goes up/i, /louder, the darker in a light theme and the brighter in a dark one/, /horizontal line is a steady tone/, /vertical stripe is a knock/, /slanted line is a sound that follows the speed/]],
     ['ja', [/横は時間/, /縦は周波数/, /大きいほど、明るいテーマでは濃く、暗いテーマでは明るい/, /横に続く線は鳴り続ける音/, /縦の筋は打音/, /斜めの線は回転数や速度につれて変わる音/]],
 ] as const) {
     test(`the help says how to read a spectrogram before its tables of keys, in four lines at most (${language}, #1151)`, () => {
