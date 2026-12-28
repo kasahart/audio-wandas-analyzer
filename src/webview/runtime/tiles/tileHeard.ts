@@ -7,7 +7,7 @@ import type { ComparisonState } from '../../state/comparison';
 import type { BandClip, BandClipAsk, ListenBand } from '../playback/bandAudio';
 import type { ListenBandState } from '../playback/listenBand';
 import type { LoopRegion } from '../common/types';
-import type { TileEnds } from './tilePanel';
+import type { TileEnds } from './tileRanges';
 
 /**
  * The page's one frame (the region and the band ▶ plays through) as the tiles have it: every tile shows it at the same

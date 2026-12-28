@@ -88,6 +88,8 @@ _RAW_PREFIX = "awa-recording-"
 # A take's raw file is written every block (a fraction of a second); one left untouched this long belongs to no
 # running take. Without a note nothing says how to read it, so it is removed.
 _STALE_RAW_SECONDS = 600
+# Windows lets go of an ended process's locks a moment after it ended.
+_LET_GO_SECONDS = 2.0
 # Past any note's text: Windows refuses to read a byte another process holds.
 _HELD_BYTE = 1 << 20
 
@@ -188,6 +190,18 @@ class _Note:
             pass
         file.close()
         return None
+
+    @classmethod
+    def exists(cls, take_id: str) -> bool:
+        """Whether a raw file is there for ``take_id``, whoever holds its note."""
+        for raw in _raw_files():
+            try:
+                with cls.path(raw).open("rb") as file:
+                    if (said := cls._said(file)) is not None and said[0] == take_id:
+                        return True
+            except OSError:
+                continue
+        return False
 
     def leave(self) -> None:
         """Lets go of the take without removing it, as when its process ends."""
@@ -542,7 +556,7 @@ class Recorder:
         with self._lock:
             take = self._take
             if take is None or (take_id is not None and take.take_id != take_id):
-                left = None if take_id is None else self._left_take(take_id)
+                left = None if take_id is None else self._left_take_let_go(take_id)
                 if left is not None:
                     left.discard_raw()
                 return {"cancelled": left is not None}
@@ -560,10 +574,19 @@ class Recorder:
         """The take ``take_id``: this process's, or one its own process left, which is this one's from now on."""
         if self._take is not None and self._take.take_id == take_id:
             return self._take
-        take = None if self._take is not None else self._left_take(take_id)
+        take = None if self._take is not None else self._left_take_let_go(take_id)
         if take is None:
             raise InputError("no recording is running")
         self._take = take
+        return take
+
+    def _left_take_let_go(self, take_id: str) -> _LeftTake | None:
+        """``_left_take``, waiting a moment for the locks of a process that has just died (``_LET_GO_SECONDS``)."""
+        until = time.monotonic() + _LET_GO_SECONDS
+        while (take := self._left_take(take_id)) is None:
+            if time.monotonic() > until or not _Note.exists(take_id):
+                return None
+            time.sleep(0.05)
         return take
 
     def _left_take(self, take_id: str) -> _LeftTake | None:

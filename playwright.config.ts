@@ -1,18 +1,23 @@
 import { defineConfig } from '@playwright/test';
 
+// Only digits become a number. Playwright refuses any other text but a percentage; a NaN it would take, and run no test.
+const workersAsked = process.env['AWA_UI_WORKERS']?.trim();
+
 export default defineConfig({
     testDir: './src/test/uiSmoke',
     fullyParallel: false,
     // One worker per CPU core (Playwright's default is half): the smoke is CPU-bound, and on a 4-core machine 4 workers
     // take ~5 min where 2 took ~6.5. AWA_PERF=1 keeps the default, whose load its wall-clock budgets assume.
     // AWA_UI_WORKERS (a count or a percentage) overrides both; so does --workers.
-    workers: process.env['AWA_UI_WORKERS'] || (process.env['AWA_PERF'] === '1' ? undefined : '100%'),
+    workers: workersAsked ? (/^\d+$/.test(workersAsked) ? Number(workersAsked) : workersAsked) : (process.env['AWA_PERF'] === '1' ? undefined : '100%'),
     retries: process.env['CI'] ? 1 : 0,
     reporter: [
         ['list'],
         ['html', { open: 'never', outputFolder: 'playwright-report' }],
         // In CI a test that does not run fails the run unless scripts/test-skip-allowlist.json lists it.
         ['./scripts/playwright-skip-reporter.mjs'],
+        // Nor does one that passes only on the second try pass unseen: scripts/test-flaky-list.json lists the known ones.
+        ['./scripts/playwright-flaky-reporter.mjs'],
     ],
     use: {
         browserName: 'chromium',

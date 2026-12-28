@@ -210,7 +210,7 @@ test('a take left unsaved by a VS Code that is gone is saved and told of before 
     await assert.rejects(host({ claim: own }).recording.handle({ type: 'recording', requestId: 'o', op: 'open' }));
 });
 
-test('while a take that was left waits in its save dialog, another panel\'s Record is refused (#1225)', async () => {
+test('while a take that was left waits in its save dialog, another panel\'s Record is refused and its own waits (#1225)', async () => {
     const claim = new RecordingClaim();
     let answer = () => {};
     const first = host({ claim, left: [{ takeId: 'old', rate: 48000, channels: 1, startedMs: 0 }], saveAs: '/kept/old.wav', dialog: new Promise(resolve => { answer = resolve; }) });
@@ -221,9 +221,15 @@ test('while a take that was left waits in its save dialog, another panel\'s Reco
     const open = { type: 'recording', requestId: 'o', op: 'open' } as const;
     await assert.rejects(second.recording.handle(open), new RegExp(strings.recordingElsewhere.slice(0, 20)),
         `${FIX}: saveLeft holds the RecordingClaim, or the backend drops the take for the new one`);
+    // Nor its own panel's, cancelled and pressed again meanwhile: it waits for the save, and never takes the claim over.
+    await assert.rejects(first.recording.handle(open), new RegExp(strings.recordingElsewhere.slice(0, 20)), `${FIX}: the claim of saveLeft is its own`);
+    const again = first.recording.handle({ type: 'recording', requestId: 'b2', op: 'budget' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(first.asked.map(item => item.command), ['record-inputs', 'record-stop', 'save-dialog'], `${FIX}: budget waits for savingLeft`);
     answer();
     await budget;
-    assert.deepEqual(first.added, ['/kept/old.wav']);
+    await again;
+    assert.equal(first.added[0], '/kept/old.wav');
     await second.recording.handle(open);
     assert.equal(second.asked.at(-1)?.command, 'record-start');
 });

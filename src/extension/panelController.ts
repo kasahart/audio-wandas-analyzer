@@ -17,7 +17,7 @@ import {
 } from '../shared/utils/directorySelection';
 import { ComparisonPanel } from '../webview/panels/ComparisonPanel';
 import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
-import { fileCountLabel, fillTemplate, getStrings, type UiStrings } from '../shared/i18n/strings';
+import { fileCountLabel, fillTemplate, getStrings, leftOutText, type UiStrings } from '../shared/i18n/strings';
 import type { AnalysisHost, AnalysisOrchestrator } from './analysisOrchestrator';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
@@ -369,6 +369,7 @@ export class PanelController implements vscode.Disposable {
                     count: MAX_DIRECTORY_ENTRIES, path: targetUri.fsPath,
                 }));
             }
+            if (listing.unreadable.length) { this.host.showInformation(leftOutText(this.strings(), targetUri.fsPath, listing.unreadable)); }
             const filePaths = collectAudioFilePaths(tree);
             if (filePaths.length === 0) {
                 throw new Error(fillTemplate(this.strings().noSupportedAudioFiles, { path: targetUri.fsPath }));
