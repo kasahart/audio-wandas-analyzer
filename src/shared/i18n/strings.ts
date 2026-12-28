@@ -53,6 +53,12 @@ export interface UiStrings {
     recordingStoppedReplaced: string;
     recordingInterrupted: string;
     recordingLeft: string;
+    recordingCut: string;
+    recordingNoRoom: string;
+    recordingNotWritten: string;
+    recordingDropAsk: string;
+    recordingDropSave: string;
+    recordingDrop: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -174,7 +180,7 @@ export interface UiStrings {
     reanalyzingStft: string;
     /** A lane whose file changed on disk after it was analysed: nothing more is asked of it until it is analysed again. */
     sourceChangedLane: string;
-    /** A row whose answers are over what the backend keeps: it draws nothing and says so. */
+    /** A row's lane whose samples or levels found no room, in memory or on disk, beside the other rows': it draws nothing and says so. */
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
@@ -1469,7 +1475,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNeedsSounddevice: 'Recording needs the Python package sounddevice in {command}. Analysis does not need it.',
         recordingNeedsPortAudio: 'Recording needs the PortAudio library, which sounddevice uses. On Ubuntu: sudo apt install libportaudio2',
         recordingInstall: 'Install sounddevice',
-        recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
+        recordingNotSaved: 'The recording was dropped.',
         recordingSaveLabel: 'Save recording',
         recordingElsewhere: 'Another Audio Analyzer panel is recording. Stop or cancel that recording first.',
         recordingGaps: ' The input dropped {count} block(s) that were not taken in time, so the take has gaps there.',
@@ -1477,6 +1483,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStoppedReplaced: 'Something else was opened in the panel, so recording stopped. ',
         recordingInterrupted: 'Recording was cut off, because Python stopped. What had been recorded until then is kept. ',
         recordingLeft: 'An earlier recording had been cut off before it was saved. ',
+        recordingCut: 'Recording was cut off, because its temporary file could not be written ({reason}). What had been recorded until then is kept. ',
+        recordingNoRoom: 'Nothing was recorded, because the temporary file could not be written ({reason}).',
+        recordingNotWritten: 'The recording could not be saved as {path}: {reason}. It is still kept: choose another place.',
+        recordingDropAsk: 'The recording ({time}) is not saved yet. Drop it?',
+        recordingDropSave: 'Choose where to save…',
+        recordingDrop: 'Drop the recording',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -1567,7 +1579,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'These recompute when you press Apply; the display below changes as you type.',
         reanalyzingStft: 'Recomputing STFT…',
         sourceChangedLane: 'The file changed after it was analysed',
-        rowTooLarge: 'Too long to draw',
+        rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
@@ -2732,7 +2744,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNeedsSounddevice: '録音には {command} に Python パッケージ sounddevice が要ります。解析には要りません。',
         recordingNeedsPortAudio: '録音には sounddevice が使う PortAudio ライブラリが要ります。Ubuntu では sudo apt install libportaudio2 で入ります。',
         recordingInstall: 'sounddevice を入れる',
-        recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
+        recordingNotSaved: '録音を捨てました。',
         recordingSaveLabel: '録音を保存',
         recordingElsewhere: '別の Audio Analyzer のパネルで録音中です。先にそちらを止めるか取り消してください。',
         recordingGaps: '取り込みが間に合わず入力が {count} 回落ちたので、録音にはその分の抜けがあります。',
@@ -2740,6 +2752,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStoppedReplaced: 'パネルで別のものを開いたので録音を止めました。',
         recordingInterrupted: 'Python が止まったため、録音が途中で終わりました。そこまでの音は残っています。',
         recordingLeft: '前の録音が、保存される前に途中で終わっていました。',
+        recordingCut: '一時ファイルに書けなくなったため ({reason})、録音が途中で終わりました。そこまでの音は残っています。',
+        recordingNoRoom: '一時ファイルに書けなかったため ({reason})、何も録音できませんでした。',
+        recordingNotWritten: '録音を {path} に保存できませんでした: {reason}。録音はまだ残っています。別の保存先を選んでください。',
+        recordingDropAsk: '録音 ({time}) はまだ保存していません。捨てますか？',
+        recordingDropSave: '保存先を選ぶ…',
+        recordingDrop: '録音を捨てる',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
@@ -2830,7 +2848,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'ここは「適用」で再計算します。下の表示は入力するとすぐ変わります',
         reanalyzingStft: 'STFT を再計算中…',
         sourceChangedLane: 'ファイルが解析の後に変わりました',
-        rowTooLarge: '長すぎて描けません',
+        rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
