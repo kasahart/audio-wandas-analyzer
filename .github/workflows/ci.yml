@@ -99,10 +99,16 @@ jobs:
           name: runtime-sharing-audit
           path: test-results/runtime-sharing.json
 
-  test-ui:
-    name: test:ui (Playwright Chromium smoke)
+  # The UI tests run in two halves at the same time: in one job they were the last to finish in nearly every run.
+  test-ui-part:
+    name: test:ui part ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # Both halves run to the end, so one run names every failure.
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
@@ -144,7 +150,8 @@ jobs:
         run: npm run test:ui:install
 
       - name: Run UI smoke
-        run: npm run test:ui
+        # job-total is the number of parts above, so no test falls between them.
+        run: npm run test:ui -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
         env:
           # A test that needs the backend fails here instead of skipping.
           AWA_REQUIRE_BACKEND: '1'
@@ -152,8 +159,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report/
+
+  # The one check main requires for the UI tests, by this name. It always runs: a skipped required check counts as passed.
+  test-ui:
+    name: test:ui (Playwright Chromium smoke)
+    needs: test-ui-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.test-ui-part.result }}
+        run: |
+          echo "test:ui parts: $PARTS"
+          test "$PARTS" = success
 
   e2e:
     name: e2e (VS Code extension host)

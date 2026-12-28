@@ -30,7 +30,7 @@ export interface TrackSoundsDeps extends PlayerPage {
     /** The page's region (s) every recording is heard in; none while it is switched off, or an event is heard. */
     region(): { start: number; end: number } | null;
     /** A tile's sound, which is no track's: one sounds at a time. */
-    tile(): { playing(): string | null; stopSound(): void } | undefined;
+    tile(): { playing(): string | null; soundingAt(): number | null; stopSound(): void } | undefined;
     /** Said beside the control pressed; a failure is said by the host too. */
     say(text: string): void;
     failed(text: string): void;
@@ -60,6 +60,14 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         const mapping = timeMapping(index);
         return mapping ? globalNormFromTrackTime(mapping, seconds) : null;
     }
+    const writeTime = createPlaybackDisplay(document, strings.playbackTimePrefix || '▶');
+    /** Where the track is; a paused one keeps it, for when a tile that sounds meanwhile is quiet again. */
+    let trackTime: number | null = null;
+    /** The bar's position is of the recording its ■ stops: a tile's while one plays, else the track's. */
+    function showTime(this: void): void {
+        const tile = deps.tile();
+        writeTime(tile && tile.playing() !== null ? tile.soundingAt() : trackTime);
+    }
     const player: PlaybackController = new PlaybackController({
         loopRegion: () => deps.loopRegion(),
         cursorNorm: () => deps.cursorNorm(),
@@ -83,7 +91,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         timeMapping,
         globalNormAt: globalNorm,
         durationSeconds: index => deps.resultAt(index)?.durationSeconds || 0,
-        showTime: createPlaybackDisplay(document, strings.playbackTimePrefix || '▶'),
+        showTime(seconds) { trackTime = seconds; showTime(); },
         syncLoopBadge: () => deps.syncBar(),
         bandClip(index, startNorm, endNorm) {
             const result = deps.resultAt(index), band = deps.band().heard();
@@ -124,6 +132,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
     let shownFile: string | null = null;
     function syncFile(): void {
         const now = soundingFile();
+        showTime();
         if (now !== shownFile) {
             shownFile = now;
             deps.fileChanged();
@@ -158,6 +167,8 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         sounding: (): TrackId | null => player.playingTrackId() ?? player.waitingTrackId,
         /** The file playing changed, a tile's or a track's. */
         syncFile,
+        /** A tile's sound went on. */
+        showTime,
         /** A track taken off: what it plays stops, and its element goes once it has faded out. */
         release(trackId: TrackId, index: number): void {
             if (trackId === player.trackId || trackId === player.waitingTrackId) player.stop(trackId);
