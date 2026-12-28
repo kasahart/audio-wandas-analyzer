@@ -46,6 +46,11 @@ test('the loop as WAV: each recording\'s own part of it by its offset, one it do
     loop.now = { start: 0.5, end: 0.6 };
     exports.wavLoop();
     assert.deepEqual(posted.pop(), { type: 'show-info', message: strings.exportWavNoOverlap });
+    // Every track closed, the loop still there: said too, not a press that does nothing.
+    const closed = mount([]);
+    closed.loop.now = { start: 0.25, end: 0.75 };
+    closed.exports.wavLoop();
+    assert.deepEqual(closed.posted.pop(), { type: 'show-info', message: strings.exportWavNoOverlap });
 });
 
 test('the cursor spectrum\'s table waits for the answers at the cursor, and is named by its time and its data', async () => {

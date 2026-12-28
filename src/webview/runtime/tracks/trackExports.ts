@@ -150,7 +150,6 @@ export function createTrackExports(deps: TrackExportsDeps): TrackExports {
             const loop = deps.loop();
             if (!loop) { messaging.post({ type: 'show-info', message: strings.exportWavNoLoop }); return; }
             const tracks = records();
-            if (!tracks.length) return;
             const { start, end } = loopSeconds(loop);
             const fileRegions = wavLoopRegions(tracks.filter(record => !record.runtime.hidden)
                 .map(record => ({ filePath: record.result.filePath, offsetSeconds: record.runtime.offsetSeconds, durationSeconds: record.result.durationSeconds })), start, end);
