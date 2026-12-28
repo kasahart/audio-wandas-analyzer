@@ -1506,6 +1506,12 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["type", "requestId"],
         "properties": {"type": {"type": "string", "const": "started"}, "requestId": {"type": "string"}},
     },
+    # Native backend → host when a cancelled request that was running has ended (it is sent no reply).
+    "BackendDroppedNotification": {
+        "type": "object",
+        "required": ["type", "requestId"],
+        "properties": {"type": {"type": "string", "const": "dropped"}, "requestId": {"type": "string"}},
+    },
     # Native host → backend: drop these queued requests and send no reply for the running ones. No reply of its own.
     "BackendCancelControl": {
         "type": "object",
