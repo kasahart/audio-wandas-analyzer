@@ -533,7 +533,7 @@ def test_a_region_is_written_and_counted_in_the_form_that_keeps_its_source_s_val
     monkeypatch.setattr(browser, "service", service)
     service.engine.load("a.wav", encoded.getvalue())
     command = {"cmd": "export-wav-loop", "filePath": "/sources/a.wav", "startNorm": 0.0, "endNorm": 1.0}
-    payload = base64.b64decode(service.export_wav_loop(command)["wavBase64"])
+    payload = base64.b64decode(service.export_wav_loop("/sources/a.wav", start_norm=0.0, end_norm=1.0)["wavBase64"])
     assert sf.info(io.BytesIO(payload)).subtype == written, rule
     np.testing.assert_array_equal(sf.read(io.BytesIO(payload))[0], sf.read(io.BytesIO(encoded.getvalue()))[0], rule)
     # Room for exactly 16-bit samples: a float region is told to be too large before it is made.
