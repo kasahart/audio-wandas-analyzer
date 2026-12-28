@@ -14,6 +14,9 @@ const FILES: ScannedFile[] = ['line-A/fan-01', 'line-B/fan-01', 'line-A/fan-09',
 
 /** The folder with its first recordings in the roles 0 and 1, and three of them analysed as tracks. */
 async function openThree(page: Page): Promise<void> {
+    // The page is looked at at rest. The way between arrangements (runtime/arrange/arrangeTravel.ts) waits up to 15 s for
+    // the figure it arrives at, and these recordings have none: without it each arrangement is at rest at once.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openEntry(page, FILES);
     await page.keyboard.press('0');
     await page.keyboard.press('ArrowDown');

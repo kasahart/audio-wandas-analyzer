@@ -583,7 +583,7 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
 
         // Same for all (the default): every tile from 0 to the longest recording's end, whatever its own length.
         const acrossOf = async (): Promise<unknown[]> => (await drawn()).map(seen => seen?.lanes[0]?.range.x);
-        await expect.poll(acrossOf, { message: 'Rule: recordings of other lengths lie on one time scale, to the longest one\'s end. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 2], [0, 0.5]].map(() => [0, 2]));
+        await expect.poll(acrossOf, { message: 'Rule: recordings of other lengths lie on one time scale, to the longest one\'s end. Fix: tileRanges.ts tileAcross()' }).toEqual([[0, 1], [0, 2], [0, 0.5]].map(() => [0, 2]));
         await expect(ranges.locator('[data-axis="x"]')).toHaveText('Time 0–2 s');
 
         // Frequency first, from a row's own frequency axis (a double click left of the first tile's picture): for all
@@ -595,7 +595,7 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await page.locator('[id$="-range-max"]:visible').fill('');
         await page.locator('[id$="-range-apply"]:visible').click();
         const upOf = async (): Promise<unknown[]> => (await drawn()).map(seen => seen.lanes[0].range.y);
-        await expect.poll(upOf, { message: 'Rule: a frequency range set on one tile\'s axis holds for every tile, a blank end at the screen\'s own end. Fix: tileFigure.ts viewed → tilePanel.ts viewed() / filledEnds()' }).toEqual([[500, RATE / 2], [500, RATE / 2], [500, RATE / 2]]);
+        await expect.poll(upOf, { message: 'Rule: a frequency range set on one tile\'s axis holds for every tile, a blank end at the screen\'s own end. Fix: tileFigure.ts viewed → tilePanel.ts viewed(), tileRanges.ts filledEnds()' }).toEqual([[500, RATE / 2], [500, RATE / 2], [500, RATE / 2]]);
         await expect(ranges.locator('[data-axis="y"]')).toHaveText(`Frequency 500–${RATE / 2} Hz`);
 
         // Each its own, from the time range's field (opened from the keys: under its button): the choice stays open,
@@ -683,7 +683,7 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await page.locator(`.entry-tile[data-key^="${calibrated}"] [data-tile-caption]`).click();
         await page.keyboard.press('Delete');
         await expect.poll(async () => (await tilesSeen(page)).length).toBe(2);
-        await expect.poll(acrossOf, { message: 'Rule: a typed range out of order is not drawn. Fix: tilePanel.ts tileAcross()' }).toEqual([[0, 1], [0, 1]]);
+        await expect.poll(acrossOf, { message: 'Rule: a typed range out of order is not drawn. Fix: tileRanges.ts tileAcross()' }).toEqual([[0, 1], [0, 1]]);
         await ranges.locator('[data-axis="x"]').click();
         await expect(page.locator('#entry-tiles-range-max')).toHaveValue('1');
         await page.locator('#entry-tiles-range-max').fill('0.8');
@@ -869,7 +869,12 @@ test('a tile plays only the time shown; a filled role plays from its chip in the
         expect(await source(), 'no time typed: the whole recording').toBe(address(files[0].filePath));
         await expect(base).toHaveAttribute('aria-pressed', 'true');
         expect(await pickedNow(), 'Rule: playing a role leaves the picked tile where it was. Fix: tilePanel.ts startSound(slot)').toBe(picked);
+        // (This page's play() does nothing: the sound is put half a second on.)
+        const position = page.locator('#playback-display');
+        await sound.evaluate(element => { (element as HTMLAudioElement).currentTime = 0.5; });
+        await expect(position, 'Rule: the position in the bar is of the tile that sounds. Fix: tilePanel.ts followSound / trackSounds.ts showTime').toHaveText('▶ 0:00.50');
         await end();
+        await expect(position, 'nothing sounds: no position').toBeHidden();
         await expect(playingTiles, 'Rule: a role played by its chip is listened to alone. Fix: tilePanel.ts finished()').toHaveCount(0);
         expect(await pickedNow()).toBe(picked);
         await expect(base).toHaveAttribute('aria-pressed', 'false');

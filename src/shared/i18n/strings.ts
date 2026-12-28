@@ -51,6 +51,8 @@ export interface UiStrings {
     recordingGaps: string;
     recordingStoppedHidden: string;
     recordingStoppedReplaced: string;
+    recordingInterrupted: string;
+    recordingLeft: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -1467,6 +1469,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingGaps: ' The input dropped {count} block(s) that were not taken in time, so the take has gaps there.',
         recordingStoppedHidden: 'The panel was hidden, so recording stopped. ',
         recordingStoppedReplaced: 'Something else was opened in the panel, so recording stopped. ',
+        recordingInterrupted: 'Recording was cut off, because Python stopped. What had been recorded until then is kept. ',
+        recordingLeft: 'An earlier recording had been cut off before it was saved. ',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -2722,6 +2726,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingGaps: '取り込みが間に合わず入力が {count} 回落ちたので、録音にはその分の抜けがあります。',
         recordingStoppedHidden: 'パネルが隠れたので録音を止めました。',
         recordingStoppedReplaced: 'パネルで別のものを開いたので録音を止めました。',
+        recordingInterrupted: 'Python が止まったため、録音が途中で終わりました。そこまでの音は残っています。',
+        recordingLeft: '前の録音が、保存される前に途中で終わっていました。',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',

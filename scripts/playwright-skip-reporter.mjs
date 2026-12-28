@@ -19,6 +19,11 @@ export default class PlaywrightSkipReporter {
         this.skipped = [];
     }
 
+    onBegin(config, suite) {
+        // One part of a split run (--shard) holds only its own tests.
+        this.inThisPart = config.shard ? new Set(suite.allTests().map(testId)) : null;
+    }
+
     onTestEnd(test, result) {
         if (result.status === 'skipped') {
             const annotation = test.annotations.find(item => ['skip', 'fixme'].includes(item.type));
@@ -28,7 +33,9 @@ export default class PlaywrightSkipReporter {
 
     onEnd() {
         const ci = process.env.CI === 'true';
-        const problems = skipProblems(this.skipped, readAllowlist(this.allowlist), { ci, platform: process.platform, runners: ['playwright'] });
+        // An entry for a test of another part is that part's to check: here its test did not run at all.
+        const allowlist = readAllowlist(this.allowlist).filter(entry => !this.inThisPart || entry.runner !== 'playwright' || this.inThisPart.has(entry.test));
+        const problems = skipProblems(this.skipped, allowlist, { ci, platform: process.platform, runners: ['playwright'] });
         if (reportSkips(this.skipped, problems, { ci }) !== 0) {
             return { status: 'failed' };
         }

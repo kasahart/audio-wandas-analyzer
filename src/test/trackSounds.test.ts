@@ -16,20 +16,20 @@ function mount() {
     store.require(b).runtime.offsetSeconds = 10;
     const buttons = [a, b].map(id => `<button data-action="toggle-playback" data-track-id="${id}"></button><button data-action="stop-playback" data-track-id="${id}"></button>`).join('');
     const audios = '<audio id="track-audio-0" src="a.wav"></audio><audio id="track-audio-1" src="b.wav"></audio>';
-    const { window } = new JSDOM(`<!doctype html><body>${buttons}<div id="audio-host">${audios}</div></body>`);
+    const { window } = new JSDOM(`<!doctype html><body><span id="playback-display"></span>${buttons}<div id="audio-host">${audios}</div></body>`);
     const document = window.document, calls: string[] = [];
     const playing = new WeakSet<Element>();
     Object.defineProperty(window.HTMLMediaElement.prototype, 'paused', { get(this: Element) { return !playing.has(this); } });
     window.HTMLMediaElement.prototype.play = function () { playing.add(this); this.dispatchEvent(new window.Event('play')); return Promise.resolve(); };
     window.HTMLMediaElement.prototype.pause = function () { if (playing.delete(this)) this.dispatchEvent(new window.Event('pause')); };
-    const page = { region: null as { start: number; end: number } | null, tile: null as string | null };
+    const page = { region: null as { start: number; end: number } | null, tile: null as string | null, tileAt: null as number | null, frame: (): void => undefined };
     const sounds = createTrackSounds({
         document, strings: getStrings('en'), trackStore: store, bandAudio: { clip: () => Promise.reject(new Error('not asked')) },
         resultAt: index => results[index], loopRegion: () => null, cursorNorm: () => 0, moveCursor: () => undefined, centerOn: () => false,
         invalidateSpectrumRequests: () => undefined, scheduleRender: () => undefined, refreshSpectrum: () => undefined,
-        requestAnimationFrame: () => 1, cancelAnimationFrame: () => undefined,
+        requestAnimationFrame: callback => { page.frame = callback; return 1; }, cancelAnimationFrame: () => undefined,
         band: () => ({ heard: () => null, sounding: () => undefined }), region: () => page.region,
-        tile: () => ({ playing: () => page.tile, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
+        tile: () => ({ playing: () => page.tile, soundingAt: () => page.tileAt, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
         say: text => { calls.push(text); }, failed: text => { calls.push(text); }, syncBar: () => undefined, fileChanged: () => { calls.push('file'); },
     });
     sounds.attach();
@@ -51,6 +51,25 @@ test('the track that plays shows it on its own buttons and to the folder\'s tabl
     assert.deepEqual(calls, ['tile stops', 'file']);
     sounds.player.stop(a);
     assert.deepEqual([play(a).textContent, stop(a).disabled, sounds.sounding()], ['▶', true, null]);
+});
+
+test('the position written is of what sounds: a tile\'s while one plays, and a paused track\'s again after it', () => {
+    const { document, sounds, a, page } = mount();
+    const position = (): string => document.getElementById('playback-display')!.textContent ?? '';
+    sounds.player.toggle(a);
+    document.querySelector<HTMLAudioElement>('#track-audio-0')!.currentTime = 1.5;
+    page.frame();
+    assert.equal(position(), '▶ 0:01.50');
+    sounds.player.toggle(a);
+    page.tile = '/tile.wav';
+    sounds.syncFile();
+    assert.equal(position(), '', 'the tile\'s sound is on its way: no position, least of all the track\'s');
+    page.tileAt = 0.25;
+    sounds.showTime();
+    assert.equal(position(), '▶ 0:00.25');
+    page.tile = null;
+    sounds.syncFile();
+    assert.equal(position(), '▶ 0:01.50');
 });
 
 test('a recording none of which is in the region plays nothing, and the page says why', () => {

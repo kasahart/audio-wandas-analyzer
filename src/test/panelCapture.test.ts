@@ -56,3 +56,16 @@ test('an open take reports what arrived until it is kept, and the saved file is 
     assert.deepEqual(p.said, ['Recorded rec.wav (0:02) and saved it as /data/rec.wav.']);
     assert.deepEqual(p.posted.find(message => message.op === 'keep'), { type: 'recording', requestId: p.posted.find(message => message.op === 'keep')?.requestId, op: 'keep', name: 'rec.wav', maxFrames: 100, limitReached: false });
 });
+
+test('a take whose status fails has ended: that is said once to the session, and with the saved file to the person (#1225)', async () => {
+    const p = panel(message => (message.op === 'open' ? { type: 'recording-result', requestId: message.requestId, value: { rate: 48000, channels: 2, inputId: 'ALSA/Mic' } }
+        : message.op === 'keep' ? { type: 'recording-result', requestId: message.requestId, value: { seconds: 2, path: '/data/rec.wav' } }
+            : { type: 'recording-result', requestId: message.requestId, error: 'PythonBackendServer exited unexpectedly' }));
+    let ended = 0;
+    const capture = await p.port.open('ALSA/Mic', () => undefined, () => { ended++; });
+    await p.tick();
+    await p.tick();
+    assert.equal(ended, 1, 'Fix: panelCapture.ts poll tells the session when the status fails');
+    await capture.keep({ maxFrames: 100, name: 'rec.wav', limitReached: false });
+    assert.deepEqual(p.said, [`${strings.recordingInterrupted}Recorded rec.wav (0:02) and saved it as /data/rec.wav.`]);
+});
