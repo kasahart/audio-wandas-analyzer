@@ -433,6 +433,19 @@ export interface UiStrings {
     dsReasonAmbiguous: string;
     dsListSeparator: string;
     dsMoreCandidates: string;
+    /** Why a CSV of values could not be read (csvDiagnostics.ts CsvFault). */
+    csvFaultNotCsv: string;
+    csvFaultTooLarge: string;
+    csvFaultNotUtf8: string;
+    csvFaultEmpty: string;
+    csvFaultTooManyColumns: string;
+    csvFaultUnnamedColumn: string;
+    csvFaultRepeatedColumn: string;
+    csvFaultAfterQuote: string;
+    csvFaultQuoteInside: string;
+    csvFaultOpenQuote: string;
+    csvFaultNoRows: string;
+    csvFaultNoNumbers: string;
     csvColumnsMismatch: string;
     csvColumnsHintExtra: string;
     csvColumnsHintMissing: string;
@@ -1846,6 +1859,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonAmbiguous: 'Ambiguous',
         dsListSeparator: ', ',
         dsMoreCandidates: '{n} more',
+        csvFaultNotCsv: 'Pick a CSV or TSV file.',
+        csvFaultTooLarge: 'A CSV can be at most 20 MB, with 128 columns.',
+        csvFaultNotUtf8: 'Save it again as a UTF-8 CSV or TSV.',
+        csvFaultEmpty: 'The CSV is empty. It needs a header and rows of data.',
+        csvFaultTooManyColumns: 'A CSV can have at most 128 columns.',
+        csvFaultUnnamedColumn: 'A column has no name. Give every column a name in the header.',
+        csvFaultRepeatedColumn: 'Two columns have the same name. Give each its own.',
+        csvFaultAfterQuote: 'There is text after a closing quote. A quoted cell ends at its closing quote.',
+        csvFaultQuoteInside: 'There is a quote inside a cell that is not quoted. Put the whole cell in double quotes, and write each quote inside it as two.',
+        csvFaultOpenQuote: 'A quote is never closed. Check the double quotes in the CSV.',
+        csvFaultNoRows: 'There are no rows of data under the header.',
+        csvFaultNoNumbers: 'No column can be read as numbers. Write decimals with "." and no thousands separators.',
         csvColumnsMismatch: 'Data row {row} (line {lines} of the file) has {actual} columns, but the header (line {header}) has {expected}.',
         csvColumnsHintExtra: 'Look for a delimiter at the end of the row, or a {delimiter} inside a cell that is not in double quotes.',
         csvColumnsHintMissing: 'Keep a delimiter for every empty value, so the row has as many columns as the header.',
@@ -3140,6 +3165,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonAmbiguous: '曖昧',
         dsListSeparator: '、',
         dsMoreCandidates: 'ほか{n}件',
+        csvFaultNotCsv: 'CSVまたはTSV形式のファイルを選んでください。',
+        csvFaultTooLarge: 'CSVは20MB・128列までです。',
+        csvFaultNotUtf8: 'UTF-8のCSVまたはTSVとして保存し直してください。',
+        csvFaultEmpty: 'CSVが空です。ヘッダーとデータ行を用意してください。',
+        csvFaultTooManyColumns: 'CSVは128列までです。',
+        csvFaultUnnamedColumn: '空の列名があります。各列に名前を付けてください。',
+        csvFaultRepeatedColumn: '同じ列名が複数あります。列名を一意にしてください。',
+        csvFaultAfterQuote: '引用符の後に不正な文字があります。CSVの書式を確認してください。',
+        csvFaultQuoteInside: '引用符（"）を含むセルは、セル全体を "…" で囲み、中の引用符を "" と書いてください。',
+        csvFaultOpenQuote: '閉じられていない引用符があります。CSVの書式を確認してください。',
+        csvFaultNoRows: 'データ行がありません。',
+        csvFaultNoNumbers: '数値として読める列がありません。小数点は「.」で、桁区切りなしで入力してください。',
         csvColumnsMismatch: 'データ行 {row}（ファイル{lines}行目）の列数がヘッダーと一致しません。ヘッダー（{header}行目）は{expected}列、実際は{actual}列です。',
         csvColumnsHintExtra: '行末の余分な区切りや、引用符で囲まれていないセル内の{delimiter}がないか確認してください。',
         csvColumnsHintMissing: '値が空でも区切りを省略せず、ヘッダーと同じ列位置を保っているか確認してください。',

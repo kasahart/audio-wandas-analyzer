@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { pickLocale, getStrings, getAllStrings, fillTemplate, fileCountLabel } from '../shared/i18n/strings';
 
 test('pickLocale: VS Code 言語 "ja" は ja', () => {
@@ -74,6 +76,13 @@ test('fillTemplate fills named placeholders and leaves unknown ones', () => {
         fillTemplate(getStrings('ja').calFactorTitle, { channel: fillTemplate(getStrings('ja').calChannelLabel, { n: 2, label: 'R' }) }),
         '校正係数 — チャンネル 2: R',
     );
+});
+
+test('no error is thrown in Japanese outside strings.ts: an English page would show it as it is (#1242)', () => {
+    const root = path.resolve(__dirname, '..', '..', 'src');
+    const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(file => /\.ts$/u.test(file) && !file.split(path.sep).includes('test'));
+    const found = files.flatMap(file => [...readFileSync(path.join(root, file), 'utf8').matchAll(/new \w*Error\((['"`])(?:(?!\1).)*[ぁ-んァ-ヶ一-龠]/gu)].map(match => `${file}: ${match[0]}`));
+    assert.deepEqual(found, [], 'Rule: what the page says is in its language. Fix: throw a code and word it in src/shared/i18n/strings.ts (as csvDiagnostics.ts CsvFaultError)');
 });
 
 test('the folder-opened message names the button a row really has to show its file as a track: ☐, not ＋ (#843)', () => {
