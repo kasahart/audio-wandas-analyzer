@@ -254,6 +254,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         maximize: () => entryScreen.setMaximized(true),
     });
+    // (The page as wide as it is now, before the list is offered by it.)
+    layout.setPageWidth(window.innerWidth);
     sources.offer();
     layout.onChange(followLayoutChange);
     const audioFader = createAudioFader();
