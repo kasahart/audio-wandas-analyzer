@@ -724,3 +724,140 @@ test('the time shown while a band clip plays is the time in the recording', asyn
     runFrame();
     assert.ok(calls.includes('time 3.0'), calls.join(' | '));
 });
+
+const settle = async (): Promise<void> => { for (let turn = 0; turn < 4; turn++) await Promise.resolve(); };
+const GOES_ON = 'Rule: the region or the band switched while it plays, the sound goes on from the same place (docs/display-rules.md R1). Fix: src/webview/runtime/playback/playbackController.ts heardChanged';
+
+test('switched off and on while it plays, a band leaves the recording going from the same place, and its sound is asked for before what plays stops', async () => {
+    const asked: number[] = [], through = { on: true };
+    let answer: ((clip: PlaybackClip) => void) | null = null;
+    const { playback, audios, runFrame, cursor } = setup({ band: (_idx, start) => {
+        if (!through.on) return null as unknown as Promise<PlaybackClip>;
+        asked.push(start);
+        return new Promise(resolve => { answer = resolve; });
+    } });
+    const come = async (startSeconds: number): Promise<void> => { answer?.({ url: `blob:${startSeconds}`, startSeconds, durationSeconds: 10 - startSeconds }); await settle(); };
+    playback.toggle(A);
+    await come(2);
+    audios[0].currentTime = 1.5;
+    through.on = false;
+    playback.heardChanged();
+    assert.deepEqual([audios[0].src, audios[0].currentTime, audios[0].paused], ['recording.wav', 3.5, false], GOES_ON);
+    audios[0].currentTime = 4;
+    through.on = true;
+    playback.heardChanged();
+    assert.deepEqual([audios[0].src, audios[0].paused, playback.waitingTrackId], ['recording.wav', false, A], `${GOES_ON}: the old sound plays on while the new one is made`);
+    audios[0].currentTime = 4.5;
+    runFrame();
+    await come(4);
+    assert.deepEqual([audios[0].src, audios[0].currentTime.toFixed(3), playback.playingTrackId()], ['blob:4', '0.500', A], GOES_ON);
+    assert.deepEqual(asked, [0.2, 0.4]);
+    // The start is still where the person put it.
+    playback.stop(A);
+    assert.equal(cursor.norm, 0.2);
+});
+
+test('switched on while it plays outside it, a region is played from its start; inside it, nothing is heard to change', () => {
+    const options = { loop: null as LoopRegion | null };
+    const { playback, audios } = setup(options);
+    playback.toggle(A);
+    audios[0].currentTime = 6;
+    options.loop = { start: 0.5, end: 0.8 };
+    playback.heardChanged();
+    assert.equal(audios[0].currentTime, 6);
+    audios[0].currentTime = 9;
+    playback.heardChanged();
+    assert.deepEqual([audios[0].currentTime, playback.playingTrackId()], [5, A], GOES_ON);
+});
+
+test('a region switched off under a band: its clip goes round until the longer one is here, then plays on past the region', async () => {
+    const options = { loop: { start: 0.2, end: 0.4 } as LoopRegion | null, band: async (_idx: number, start: number, end: number): Promise<PlaybackClip> => ({ url: `blob:${start}-${end}`, startSeconds: start * 10, durationSeconds: (end - start) * 10 }) };
+    const { playback, audios, runFrame } = setup(options);
+    playback.toggle(A);
+    await settle();
+    audios[0].currentTime = 1;
+    options.loop = null;
+    playback.heardChanged();
+    runFrame();
+    assert.equal(playback.playingTrackId(), A, 'the clip of the old stretch is not stopped by the loop gone');
+    await settle();
+    assert.deepEqual([audios[0].src, audios[0].currentTime.toFixed(3), audios[0].paused], ['blob:0.2-1', '1.000', false], GOES_ON);
+});
+
+test('a region switched off under a band whose clip begins its round again before the longer one is here: it goes on from there', async () => {
+    let answer: (() => void) | null = null;
+    const options = { loop: { start: 0.2, end: 0.4 } as LoopRegion | null, band: (_idx: number, start: number, end: number): Promise<PlaybackClip> => new Promise(resolve => { answer = () => { resolve({ url: `blob:${start}-${end}`, startSeconds: start * 10, durationSeconds: (end - start) * 10 }); }; }) };
+    const { playback, audios, runFrame } = setup(options);
+    const come = async (): Promise<void> => { answer?.(); await settle(); };
+    playback.toggle(A);
+    await come();
+    audios[0].currentTime = 1.8;
+    options.loop = null;
+    playback.heardChanged();
+    audios[0].currentTime = 2.01;
+    runFrame();
+    assert.equal(audios[0].currentTime, 0);
+    audios[0].currentTime = 0.25;
+    await come();
+    assert.deepEqual([audios[0].src, audios[0].currentTime.toFixed(3), audios[0].paused], ['blob:0.2-1', '0.250', false], GOES_ON);
+});
+
+test('switched off and on within the fade between the two sounds, what plays sounds on until the band\'s is here', async () => {
+    const { playback, audios, fader } = setup({ band: async (_idx, start) => ({ url: 'blob:band', startSeconds: start * 10, durationSeconds: 8 }) });
+    playback.toggle(A);
+    await settle();
+    audios[0].currentTime = 1;
+    // A fade that takes its time; turned up again it is taken back.
+    let fading = false;
+    fader.pauseSmoothly = () => { fading = true; };
+    fader.isPausing = () => fading;
+    fader.fadeTo = (_el, value) => { if (value === 1) fading = false; };
+    playback.heardChanged();
+    await settle();
+    assert.equal(fading, true, 'the new sound is here: what plays fades out for it');
+    playback.heardChanged();
+    assert.deepEqual([fading, audios[0].paused, playback.playingTrackId()], [false, false, A], GOES_ON);
+});
+
+test('▶ pressed, or the sound failing, while a switched band is made: it pauses, or stops and says why', async () => {
+    const through = { on: false };
+    const { playback, audios, calls } = setup({ band: () => through.on ? Promise.reject(new Error('no backend')) : null as unknown as Promise<PlaybackClip> });
+    playback.toggle(A);
+    through.on = true;
+    playback.heardChanged();
+    playback.toggle(A);
+    await settle();
+    assert.deepEqual([audios[0].paused, playback.waitingTrackId, calls.some(call => call.startsWith('band failed'))], [true, null, false]);
+    through.on = false;
+    playback.toggle(A);
+    through.on = true;
+    playback.heardChanged();
+    await settle();
+    assert.deepEqual([playback.playingTrackId(), calls.includes('band failed track-a no backend')], [null, true]);
+    // Nothing plays: a switch starts nothing.
+    playback.heardChanged();
+    assert.equal(playback.waitingTrackId, null);
+});
+
+test('a band switched off just before a loop\'s end, which is the recording\'s: the loop goes on from its start', async () => {
+    const through = { on: true };
+    const { playback, audios, fader } = setup({ loop: { start: 0.5, end: 1 }, band: () => (through.on ? Promise.resolve({ url: 'blob:band', startSeconds: 5, durationSeconds: 5 }) : null as unknown as Promise<PlaybackClip>) });
+    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A);
+    playback.toggle(A);
+    await settle();
+    let faded: (() => void) | undefined, seconds: number | undefined;
+    fader.pauseSmoothly = (_el, after, given) => { faded = after; seconds = given; };
+    audios[0].currentTime = 4.95;
+    through.on = false;
+    playback.heardChanged();
+    assert.ok(seconds !== undefined && seconds <= 0.051, `the fade ends with the sound: ${seconds} s`);
+    // The element reaches its end before the fade is over.
+    audios[0].currentTime = 5;
+    audios[0].ended = true;
+    audios[0].paused = true;
+    audios[0].emit('pause');
+    audios[0].emit('ended');
+    audios[0].ended = false;
+    faded?.();
+    assert.deepEqual([audios[0].src, audios[0].currentTime, playback.playingTrackId()], ['recording.wav', 5, A], GOES_ON);
+});

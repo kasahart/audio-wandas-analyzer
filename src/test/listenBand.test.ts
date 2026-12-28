@@ -44,3 +44,27 @@ test('the sound being made is of the band: it is no longer once the band changes
     band.sounding({ state: 'failed', why: 'no backend' });
     assert.equal(band.making(), false);
 });
+
+test('switched off, the band stays placed and is not heard; another band is heard, and an undo puts the switch back too', () => {
+    const { band, said } = mount();
+    const placed = { low: 100, high: 200 };
+    band.listenThrough(false);
+    assert.equal(band.off(), false, 'none placed: nothing to switch off');
+    band.set(placed);
+    said.length = 0;
+    band.listenThrough(false);
+    assert.deepEqual([band.now(), band.heard(), band.off()], [placed, null, true]);
+    assert.deepEqual(said, [], 'the band is the same one: what plays is not stopped');
+    band.pick([100, 200]);
+    assert.equal(band.off(), true, 'dragged to where it is: as it was');
+    const back = band.pick([300, 400]);
+    assert.deepEqual(band.heard(), { low: 300, high: 400 });
+    back();
+    assert.deepEqual([band.now(), band.off()], [placed, true]);
+    band.set(placed);
+    assert.deepEqual(band.heard(), placed, 'set again as it was: heard');
+    band.listenThrough(false);
+    band.set(null);
+    band.set(placed);
+    assert.equal(band.off(), false);
+});

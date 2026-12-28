@@ -23,8 +23,10 @@ export interface BottomBarDeps {
     say(text: string): void;
     /** The arrangement on screen (arrangeSwitch.ts names them). */
     arrangement(): string;
-    playback: Pick<PlaybackController, 'trackId' | 'waitingTrackId' | 'follow' | 'isActive' | 'toggle' | 'stop'>;
-    band: Pick<ListenBandState, 'now' | 'set' | 'making'>;
+    playback: Pick<PlaybackController, 'trackId' | 'waitingTrackId' | 'follow' | 'isActive' | 'toggle' | 'stop' | 'heardChanged'>;
+    band: Pick<ListenBandState, 'now' | 'set' | 'making' | 'off' | 'listenThrough'>;
+    /** The region's switch (regionInView.ts). */
+    region: { off(): boolean; listenThrough(on: boolean): void };
     comparison: Pick<ComparisonState, 'slots' | 'region' | 'setRegion' | 'regionTakenAway'>;
     layout: Pick<LayoutSettings, 'touchPlays' | 'setTouchPlays'>;
     tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): BarTrack; activeIds(): readonly TrackId[]; globalSpan(): { startSec: number; spanSec: number } };
@@ -35,7 +37,7 @@ export interface BottomBarDeps {
     };
     /** The comparison, once it is made; the tiles, where the page has them. */
     compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string): boolean } | null;
-    tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number): void } | undefined;
+    tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number): void; heardChanged(): void } | undefined;
     /** The recording that sounds as a track, the track that does or waits to, and the event heard alone. */
     playingPath(): string | null;
     sounding(): TrackId | null;
@@ -44,8 +46,10 @@ export interface BottomBarDeps {
     chosen(): string | null;
     choose(filePath: string, line: string): void;
     showTrack(filePath: string): void;
+    /** The loop playback goes round: none while the region is switched off. */
     loop(): LoopRegion | null;
-    endLoop(): void;
+    /** The region or the band was switched on or off: the pictures show it. */
+    heardChanged(): void;
     toggleFollow(): void;
     /** The highest frequency any track has (Hz). */
     topFrequency(): number;
@@ -53,7 +57,7 @@ export interface BottomBarDeps {
 }
 
 export function createBottomBar(deps: BottomBarDeps) {
-    const { strings, playback, band, comparison, layout, tracks: trackStore, entry, tiles } = deps;
+    const { strings, playback, band, region, comparison, layout, tracks: trackStore, entry, tiles } = deps;
     function state(): BottomControlsState {
         const heard = band.now();
         const stop = deps.arrangement();
@@ -61,20 +65,21 @@ export function createBottomBar(deps: BottomBarDeps) {
         const playing = tilePlaying ?? deps.playingPath();
         const lines = comparison.slots();
         const names = entry.roleNames();
-        const region = comparison.region();
+        const placed = comparison.region();
         const event = deps.eventHeard();
         return {
             shown: entry.isListed() || trackStore.activeIds().length > 0,
             playing: playing !== null,
             waiting: playback.waitingTrackId !== null,
-            loop: stop === 'compare' ? !!deps.compare()?.hasRegion() : !!deps.loop(),
+            loop: stop === 'compare' ? !!deps.compare()?.hasRegion() && !region.off() : !!deps.loop(),
             follow: playback.follow,
             loopRefused: stop === 'tiles' ? strings.playModeTiles : stop === 'compare' ? strings.playModeCompare : null,
             touchPlays: layout.touchPlays,
             roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
             chain: stop === 'tiles' && tiles ? tiles.chains() : null,
-            region: region && { from: region.start, to: region.end },
+            region: placed && { from: placed.start, to: placed.end },
             band: heard && { from: heard.low, to: heard.high },
+            through: { region: !region.off(), band: !band.off() },
             event: event && playing === event.path ? { from: event.start, to: event.end } : null,
             bandSaid: heard && { text: bandText(heard), making: band.making() },
             at: atHandPath(playing),
@@ -116,6 +121,8 @@ export function createBottomBar(deps: BottomBarDeps) {
             const { startSec, spanSec } = trackStore.globalSpan(), last = trackStore.activeIds().length ? startSec + spanSec : Infinity;
             if (ends && ends.from >= last) { deps.say(strings.typedOutside.replace('{end}', () => secondsText(last))); return; }
             comparison.setRegion(ends && { start: ends.from, end: Math.min(ends.to, last) });
+            // (The region there was, set again, is listened through.)
+            if (region.off()) switchTo(true, ['region']);
         } else {
             const top = deps.topFrequency() || Infinity;
             if (ends && ends.from >= top) { deps.say(strings.typedOutside.replace('{end}', () => frequencyText(top))); return; }
@@ -123,17 +130,34 @@ export function createBottomBar(deps: BottomBarDeps) {
         }
         deps.redraw();
     }
+    /** The region and the band placed are listened through or not (each as asked), and stay placed. */
+    function switchTo(on: boolean, parts: readonly StretchKind[]) {
+        if (parts.includes('region')) region.listenThrough(on);
+        if (parts.includes('band')) band.listenThrough(on);
+        playback.heardChanged();
+        tiles?.heardChanged();
+        deps.heardChanged();
+    }
+    /** The key A: with any of the two listened through, neither is; else both are again. */
+    function flip() {
+        const placed = { region: !!comparison.region(), band: !!band.now() };
+        if (!placed.region && !placed.band) { deps.say(strings.listenSwitchNothing); return; }
+        switchTo(!((placed.region && !region.off()) || (placed.band && !band.off())), ['region', 'band']);
+    }
     function act(action: BottomControlsAction) {
         if (action.kind === 'play') playAtHand();
         else if (action.kind === 'touch') layout.setTouchPlays(!layout.touchPlays);
         else if (action.kind === 'chain') tiles?.setChain(action.on);
         else if (action.kind === 'stretch') stretchTyped(action.of, action.ends);
+        else if (action.kind === 'through') switchTo(action.on, [action.of]);
+        else if (action.kind === 'flip') flip();
         else if (action.kind === 'stop-back') { const held = playback.waitingTrackId ?? playback.trackId; if (held !== null) playback.stop(held); }
         else if (action.kind === 'mode') {
             const refused = state().loopRefused;
             if (action.mode === 'follow') deps.toggleFollow();
             else if (refused) deps.say(refused);
-            else if (action.mode === 'through') { if (deps.loop()) { deps.endLoop(); deps.redraw(); } }
+            else if (action.mode === 'through') { if (deps.loop()) switchTo(false, ['region']); }
+            else if (region.off()) switchTo(true, ['region']);
             else if (!deps.loop()) {
                 const before = comparison.regionTakenAway();
                 if (before) { comparison.setRegion(before); deps.redraw(); }

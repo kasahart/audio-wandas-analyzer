@@ -2,10 +2,11 @@ import type { UiStrings } from '../../../shared/i18n/strings';
 import { formatClockTime } from '../../../shared/utils/format';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
-import type { KeyRouter } from '../../shell/keyRouter';
+import { isTextEntryTarget, type KeyRouter } from '../../shell/keyRouter';
 import { conditionsToMove } from './conditionRow';
 import { hintAttr, setHint } from './hintFooter';
 import { sharedEnd, tailLength } from './nameTail';
+import { LISTEN_SWITCH_KEY } from './shortcuts';
 
 /**
  * The controls at hand, in one bar over the footer, the same in every arrangement: play and stop with the recording it
@@ -49,6 +50,8 @@ export interface BottomControlsState {
     /** The app's one region (seconds of the tracks' shared time) and the band every ▶ plays through (Hz); null: none. */
     region: Stretch | null;
     band: Stretch | null;
+    /** Whether each is listened through (one switched off stays placed; one not placed says true). */
+    through: Record<StretchKind, boolean>;
     /** The trigger's event sounding now, over its own stretch and not the region (seconds of the same time); null: none sounds. */
     event: Stretch | null;
     /** The band in words, as the figures write it ("2.17–6.33 kHz"), and whether a press waits for its sound. */
@@ -66,6 +69,10 @@ export type BottomControlsAction =
     | { kind: 'mode'; mode: PlayMode }
     | { kind: 'touch' }
     | { kind: 'role'; slot: number }
+    /** The region or the band placed is listened through, or not. */
+    | { kind: 'through'; of: StretchKind; on: boolean }
+    /** Both of them, off or on again (the key A). */
+    | { kind: 'flip' }
     | { kind: 'stop-back' }
     | { kind: 'chain'; on: boolean }
     /** The two ends typed (null: taken off, the whole recordings or the whole sound). */
@@ -74,7 +81,7 @@ export type BottomControlsAction =
 type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
     | 'hintPlayModeRepeat' | 'hintPlayModeThrough' | 'btnFollowCursorTitle' | 'btnTouchPlays' | 'hintTouchPlays' | 'roleBarLabel' | 'roleBarCompare' | 'entryBase' | 'dsSlotCompare'
     | 'hintRoleBarFilled' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
-    | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded'
+    | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded' | 'regionThrough' | 'bandThrough' | 'hintRegionThrough' | 'hintBandThrough'
     | 'playbackDisplayTitle' | 'chipRegion' | 'chipEvent' | 'chipBand' | 'chipRegionWhole' | 'chipBandWhole' | 'chipBandMaking' | 'hintChipRegion' | 'hintChipBand' | 'hintPlayBarAt'>;
 
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/gu, (whole, key: string) => values[key] ?? whole);
@@ -114,8 +121,9 @@ function stretchHtml(of: StretchKind, strings: BottomStrings): string {
 function chipHtml(of: StretchKind, strings: BottomStrings): string {
     const region = of === 'region';
     const open = region ? 'data-action="play-region-open"' : 'data-action="play-band-open"', clear = region ? 'data-action="play-region-clear"' : 'data-action="play-band-clear"';
+    const through = region ? 'data-action="play-region-through"' : 'data-action="play-band-through"';
     const clearName = region ? strings.typedRegionClear : strings.typedBandClear;
-    return `<span class="bc-chip" data-bc="${of}" data-keep="${region ? '50' : '45'}"><button type="button" class="bc-chip-body" ${open}${hintAttr(region ? strings.hintChipRegion : strings.hintChipBand)}><span class="bc-chip-name">${escapeHtml(region ? strings.chipRegion : strings.chipBand)}</span>`
+    return `<span class="bc-chip" data-bc="${of}" data-keep="${region ? '50' : '45'}"><button type="button" class="bc-chip-on" role="checkbox" aria-checked="true" ${through} aria-label="${escapeHtml(region ? strings.regionThrough : strings.bandThrough)}"${hintAttr(region ? strings.hintRegionThrough : strings.hintBandThrough)} hidden></button><button type="button" class="bc-chip-body" ${open}${hintAttr(region ? strings.hintChipRegion : strings.hintChipBand)}><span class="bc-chip-name">${escapeHtml(region ? strings.chipRegion : strings.chipBand)}</span>`
         + `<span class="bc-chip-whole">${escapeHtml(region ? strings.chipRegionWhole : strings.chipBandWhole)}</span><span class="bc-chip-said"${region ? ' id="loop-time-display" data-bc-region-said' : ' data-bc-band-said'}></span></button>`
         + `<button type="button" class="bc-chip-x" ${clear} aria-label="${escapeHtml(clearName)}"${hintAttr(region ? strings.hintTypedRegionClear : strings.hintTypedBandClear)}>×</button></span>`;
 }
@@ -248,7 +256,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     };
     /** Details says that a region or a band set is among what it holds: on a narrow screen the row has no room for its words, and they decide what is heard. */
     const tellLimits = (): void => {
-        const limits = !!over.querySelector('[data-bc].is-set');
+        const limits = !!over.querySelector('[data-bc].is-set:not(.is-off)');
         if (summary.classList.contains('is-limiting') === limits) return;
         summary.classList.toggle('is-limiting', limits);
         if (limits) summary.setAttribute('aria-label', strings.playBarDetailsLimits); else summary.removeAttribute('aria-label');
@@ -342,6 +350,13 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         const heard = state.event ?? state.region, chip = part('[data-bc="region"]');
         chip.classList.toggle('is-set', !!heard);
         part('[data-action="play-region-clear"]').hidden = !state.region || !!state.event;
+        for (const of of ['region', 'band'] as const) {
+            // (An event sounding is heard over its own stretch, which is not switched.)
+            const event = of === 'region' && !!state.event, box = part(`[data-action="play-${of}-through"]`);
+            box.hidden = !state[of] || event;
+            if (box.getAttribute('aria-checked') !== String(state.through[of])) box.setAttribute('aria-checked', String(state.through[of]));
+            part(`[data-bc="${of}"]`).classList.toggle('is-off', !!state[of] && !event && !state.through[of]);
+        }
         text(part('[data-bc="region"] .bc-chip-name'), state.event ? strings.chipEvent : strings.chipRegion);
         text(regionSaid, heard ? `${formatClockTime(heard.from)} – ${formatClockTime(heard.to)}` : '');
         text(bandSaid, !state.bandSaid ? '' : state.bandSaid.making ? fill(strings.chipBandMaking, { band: state.bandSaid.text }) : state.bandSaid.text);
@@ -373,6 +388,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         else if (action === 'play-band-set') setStretch('band');
         else if (action === 'play-region-open') openStretch('region');
         else if (action === 'play-band-open') openStretch('band');
+        else if (action === 'play-region-through' || action === 'play-band-through') deps.act({ kind: 'through', of: action === 'play-region-through' ? 'region' : 'band', on: target.getAttribute('aria-checked') !== 'true' });
         else if (action === 'play-region-clear') deps.act({ kind: 'stretch', of: 'region', ends: null });
         else if (action === 'play-band-clear') deps.act({ kind: 'stretch', of: 'band', ends: null });
         else return;
@@ -399,6 +415,8 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         keydown(event) {
             if (event.ctrlKey || event.metaKey || event.altKey) return false;
             if (event.key === 'Escape') { if (!closeMore()) return false; event.preventDefault(); return true; }
+            // In every arrangement, and in front of the table's and the tiles' keys, which hand on none.
+            if (event.key.toUpperCase() === LISTEN_SWITCH_KEY && !event.repeat && deps.state().shown && !isTextEntryTarget(event.target)) { deps.act({ kind: 'flip' }); sync(); event.preventDefault(); return true; }
             const typed = (event.target as Element | null)?.closest?.<HTMLElement>('#bottom-controls [data-stretch]')?.dataset.stretch;
             if (event.key === 'Enter' && (event.target as Element).matches('input') && (typed === 'region' || typed === 'band')) { setStretch(typed); sync(); event.preventDefault(); return true; }
             // Left to the control (its own press): the playback key of the screens behind is not it.

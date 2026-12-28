@@ -19,6 +19,8 @@ export interface ListenedFrameDeps {
     trackStore: Pick<TrackStore, 'get' | 'require'>;
     /** The loop as the view draws it, in its places on the tracks' time span. */
     loop(): LoopRegion | null;
+    /** The loop playback goes round: none while the region is switched off. */
+    heardLoop(): LoopRegion | null;
     /** The loop put somewhere else (null: taken away), the view no longer following the cursor. */
     setLoop(loop: LoopRegion | null): void;
     /** The track that sounds, or whose sound is being made. */
@@ -52,7 +54,7 @@ export function createListenedFrame(deps: ListenedFrameDeps) {
     function soundFrame(resume: TrackId | null): void {
         if (resume === null || deps.sounding() !== null || deps.tileSounds()) return;
         if (!deps.trackStore.get(resume)?.active || deps.trackStore.require(resume).runtime.hidden) return;
-        const loop = deps.loop();
+        const loop = deps.heardLoop();
         if (!loop || deps.playback.soundsFrom(resume, loop.start)) deps.playback.toggle(resume);
     }
     function adjusting(on: boolean, trackId: TrackId | null): void {

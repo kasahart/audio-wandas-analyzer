@@ -97,6 +97,8 @@ export class PlaybackController {
     private starts = 0;
     /** The track whose press waits for its band clip. */
     private waiting: TrackId | null = null;
+    /** What plays is fading out to go on at once as another sound of the same place (goOn): it still plays. */
+    private swapping = false;
 
     constructor(private readonly deps: PlaybackControllerDeps) {}
 
@@ -125,7 +127,7 @@ export class PlaybackController {
 
     /** Audible: neither paused nor fading out to a pause. */
     isRunning(): boolean {
-        return this.element !== null && !this.element.paused && !this.deps.fader.isPausing(this.element);
+        return this.element !== null && (this.swapping || (!this.element.paused && !this.deps.fader.isPausing(this.element)));
     }
 
     playingTrackId(): TrackId | null {
@@ -160,7 +162,10 @@ export class PlaybackController {
         if (!audio) {
             return;
         }
-        if (this.current === trackId && this.element === audio && !audio.paused && !fader.isPausing(audio)) {
+        if (this.current === trackId && this.element === audio && this.isRunning()) {
+            // (Also while it was about to go on as another sound: that one is not played.)
+            this.dropBandPress();
+            this.swapping = false;
             this.pauseSmoothly(audio, () => {
                 // Playback runs on through the fade-out, so resume from where it actually stopped.
                 const pausedCursor = this.element === audio && audio.paused ? this.normAt(idx, audio.currentTime) : null;
@@ -225,14 +230,7 @@ export class PlaybackController {
                     if (!moved || this.soundsFrom(trackId, moved.start)) this.toggle(trackId);
                     return;
                 }
-                const kept = this.clips.get(audio);
-                if (kept?.clip.url !== made.url) {
-                    this.clips.set(audio, { clip: made, recording: kept?.recording ?? audio.getAttribute('src') ?? '', loop: madeFor, region: madeRegion });
-                    audio.src = made.url;
-                } else {
-                    kept.loop = madeFor;
-                    kept.region = madeRegion;
-                }
+                this.playClip(audio, made, madeFor, madeRegion);
                 this.start(trackId, idx, audio, startNorm, placed);
             }, (error: unknown) => {
                 if (pressed !== this.bandPresses) return;
@@ -245,6 +243,99 @@ export class PlaybackController {
         }
         this.playRecording(audio);
         this.start(trackId, idx, audio, startNorm, placed);
+    }
+
+    /**
+     * The region or the band is listened through, or no longer (each stays placed): what plays goes on from where it
+     * is, as it sounds now. Through a band it plays on as it was until the backend has made the stretch. In a loop
+     * that does not hold the place, it goes on from the loop's start.
+     */
+    heardChanged(): void {
+        const { deps } = this;
+        const trackId = this.playingTrackId(), waited = this.waiting;
+        this.dropBandPress();
+        if (trackId === null) {
+            // A press still waiting for its sound asks for the one it is now.
+            if (waited !== null) this.toggle(waited);
+            return;
+        }
+        const idx = deps.indexOf(trackId), audio = this.element;
+        if (idx === null || !audio) return;
+        if (this.swapping) {
+            // Switched again within the fade-out of the switch before: what plays sounds on until its next sound is here.
+            if (deps.fader.isPausing(audio)) deps.fader.fadeTo(audio, 1, passFadeSeconds(this.mappingOf(idx), audio.currentTime, this.loopPlayed(audio), this.duration(idx)));
+            this.swapping = false;
+        }
+        if (deps.outsideRegion?.(idx)) { this.stop(trackId, { keepCursor: true }); return; }
+        const loop = deps.loopRegion(), madeFor = loopKey(loop), region = loop ? { ...loop } : null;
+        const place = this.placeNow(idx, audio);
+        const pressed = this.bandPresses;
+        // (A clip goes round its old loop until then, and may begin again meanwhile: the new one holds that loop whole.)
+        const round = this.clips.get(audio)?.region;
+        const clip = round && !loop && place.at >= round.start && place.at < round.end
+            ? this.bandClipFor(idx, round.start, true, round.end)
+            : this.bandClipFor(idx, loop ? loop.start : place.goesOn, !loop);
+        if (!clip) {
+            // The recording itself plays already, and is where it may be: nothing is heard to change.
+            if (!this.clips.has(audio) && place.goesOn === place.at) return;
+            this.goOn(trackId, idx, audio, () => this.playRecording(audio));
+            return;
+        }
+        this.waiting = trackId;
+        deps.bandState?.('making', trackId);
+        clip.then(made => {
+            if (pressed !== this.bandPresses) return;
+            this.waiting = null;
+            deps.bandState?.(null, trackId);
+            if (deps.indexOf(trackId) !== idx || deps.audioFor(idx) !== audio || this.element !== audio) return;
+            // The loop moved while the clip was made: it holds another stretch (still being moved: asked for at the release).
+            if (loopKey(deps.loopRegion()) !== madeFor && deps.holdsLoop?.() !== true) { this.heardChanged(); return; }
+            this.goOn(trackId, idx, audio, () => this.playClip(audio, made, madeFor, region));
+        }, (error: unknown) => {
+            if (pressed !== this.bandPresses) return;
+            this.waiting = null;
+            deps.bandState?.('failed', trackId, error instanceof Error ? error.message : String(error));
+            // Played on as it was, it would not be what the band's switch says.
+            if (this.current === trackId) this.stop(trackId, { keepCursor: true });
+        });
+    }
+
+    /** Where the element is, and where it goes on in the loop there is now (its start, from a place outside it). */
+    private placeNow(idx: number, audio: HTMLAudioElement): { at: number; goesOn: number } {
+        const at = this.normAt(idx, audio.currentTime) ?? this.deps.cursorNorm(), loop = this.deps.loopRegion();
+        return { at, goesOn: loop && !(at >= loop.start && at < loop.end) ? loop.start : at };
+    }
+
+    /** What plays fades out and goes on from the same place with the source `swap` gives the element. */
+    private goOn(trackId: TrackId, idx: number, audio: HTMLAudioElement, swap: () => void): void {
+        const pressed = this.bandPresses;
+        this.swapping = true;
+        this.pauseSmoothly(audio, () => {
+            // Stopped, paused or switched again meanwhile.
+            if (pressed !== this.bandPresses || this.element !== audio || this.current !== trackId) return;
+            const { goesOn } = this.placeNow(idx, audio), startedAt = this.startNorm;
+            swap();
+            this.start(trackId, idx, audio, goesOn, true);
+            // (No start of its own: a stop goes back to where the person started it.)
+            this.startNorm = startedAt;
+        });
+    }
+
+    /** The element plays a stretch made through the band, for the loop there was as it was asked. */
+    private playClip(audio: HTMLAudioElement, made: PlaybackClip, loop: string, region: LoopRegion | null): void {
+        const kept = this.clips.get(audio);
+        if (kept?.clip.url === made.url) {
+            kept.loop = loop;
+            kept.region = region;
+            return;
+        }
+        this.clips.set(audio, { clip: made, recording: kept?.recording ?? audio.getAttribute('src') ?? '', loop, region });
+        audio.src = made.url;
+    }
+
+    /** A clip playing keeps to the stretch it was made for: the loop is dragged, or its next sound is on its way. */
+    private holdsClip(): boolean {
+        return this.swapping || (this.waiting !== null && this.waiting === this.current) || this.deps.holdsLoop?.() === true;
     }
 
     /**
@@ -292,8 +383,8 @@ export class PlaybackController {
         return !mapping || (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds < mapping.durationSeconds - (placed ? 0 : endMargin(mapping.durationSeconds));
     }
 
-    /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press. */
-    private bandClipFor(idx: number, startNorm: number, placed: boolean): Promise<PlaybackClip> | null {
+    /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press (from `beyond`, where a stretch from the press to there is played first). */
+    private bandClipFor(idx: number, startNorm: number, placed: boolean, beyond = startNorm): Promise<PlaybackClip> | null {
         const { deps } = this;
         const mapping = deps.timeMapping(idx);
         const fileSeconds = deps.durationSeconds(idx);
@@ -303,7 +394,7 @@ export class PlaybackController {
         const from = Math.min(playbackStartTime(mapping, startNorm, fileSeconds, placed), fileSeconds - endMargin(fileSeconds));
         const loopEnd = loop ? trackTimeFromGlobalNorm(mapping, loop.end) : from;
         // A loop outside this recording (its end clamps to where the press starts): the press plays on from there.
-        const to = loopEnd > from ? loopEnd + BAND_LOOP_TAIL_SECONDS : from + BAND_CLIP_SECONDS;
+        const to = loopEnd > from ? loopEnd + BAND_LOOP_TAIL_SECONDS : Math.max(from, trackTimeFromGlobalNorm(mapping, beyond)) + BAND_CLIP_SECONDS;
         return deps.bandClip(idx, from / fileSeconds, Math.min(1, to / fileSeconds));
     }
 
@@ -333,12 +424,13 @@ export class PlaybackController {
     /** The loop the element goes round: while the loop is dragged, the one its band clip was made for. */
     private loopPlayed(audio: HTMLAudioElement): LoopRegion | null {
         const kept = this.clips.get(audio);
-        return kept && this.deps.holdsLoop?.() === true ? kept.region : this.deps.loopRegion();
+        return kept && this.holdsClip() ? kept.region : this.deps.loopRegion();
     }
 
     private start(trackId: TrackId, idx: number, audio: HTMLAudioElement, startNorm: number, placed: boolean): void {
         const { deps } = this;
         const fader = deps.fader;
+        this.swapping = false;
         this.current = trackId;
         this.element = audio;
         deps.invalidateSpectrumRequests();
@@ -402,6 +494,7 @@ export class PlaybackController {
     stop(trackId: TrackId | null, options: { keepCursor?: boolean } = {}): void {
         const { deps } = this;
         this.dropBandPress();
+        this.swapping = false;
         const trackIndex = trackId ? deps.indexOf(trackId) : null;
         const audio = trackIndex === null ? this.element : deps.audioFor(trackIndex);
         if (audio) {
@@ -432,6 +525,7 @@ export class PlaybackController {
 
     /** The element holding the playback plays no more; a press waiting for its sound goes on waiting. */
     private letGo(): void {
+        this.swapping = false;
         if (this.element) {
             this.pauseSmoothly(this.element);
         }
@@ -464,6 +558,8 @@ export class PlaybackController {
                 this.startLoop();
             },
             onPause: (id, ended) => {
+                // Its end reached as it fades out for the next sound: that one is still to come (goOn), from the loop's start in a loop.
+                if (ended && this.swapping) return;
                 this.deps.invalidateSpectrumRequests();
                 this.notify('playback');
                 if (ended) {
@@ -475,6 +571,7 @@ export class PlaybackController {
                 this.deps.refreshSpectrum('immediate');
             },
             onEnded: (id) => {
+                if (this.swapping) return;
                 // As a stop does, the cursor goes back to where playback started: at the end there is no sound left for its spectrum.
                 this.stop(id);
             },
@@ -508,7 +605,7 @@ export class PlaybackController {
             const playing = this.element && playbackTrackIndex !== null && !this.element.paused && !fader.isPausing(this.element);
             const kept = playing && this.element ? this.clips.get(this.element) : undefined;
             // While the loop is dragged a band clip plays on over the stretch it was made for.
-            const held = !!kept && deps.holdsLoop?.() === true;
+            const held = !!kept && this.holdsClip();
             if (kept && !held && this.current !== null && kept.loop !== loopKey(deps.loopRegion())) {
                 // The loop moved under a band clip, which holds only the old stretch: play the new one through the band.
                 const trackId = this.current, moved = deps.loopRegion();

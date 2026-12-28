@@ -909,6 +909,12 @@ export interface UiStrings {
     hintChipRegion: string;
     hintChipBand: string;
     hintPlayBarAt: string;
+    regionThrough: string;
+    bandThrough: string;
+    hintRegionThrough: string;
+    hintBandThrough: string;
+    listenSwitchNothing: string;
+    helpRowListenSwitch: string;
     typedRegionClear: string;
     typedBandClear: string;
     typedInvalid: string;
@@ -2178,8 +2184,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeRepeat: 'Repeat',
         playModeThrough: 'Play through',
         playModeFollow: 'Follow',
-        hintPlayModeRepeat: 'Repeat: playback goes round the frame\'s width (the loop). A drag on a track places the frame; pressed here, the loop last taken away comes back',
-        hintPlayModeThrough: 'Play through: from the cursor to the end, with no loop. Pressed while a loop is set, the loop is taken away (Repeat brings it back; the band stays)',
+        hintPlayModeRepeat: 'Repeat: playback goes round the frame\'s width (the loop). A drag on a track places the frame; pressed here, a loop switched off is on again, and one taken away comes back',
+        hintPlayModeThrough: 'Play through: from the cursor to the end, with no loop. Pressed while a loop is set, the loop is switched off and stays placed (Repeat switches it on again; the band stays as it is)',
         playModeNoLoop: 'No loop to repeat yet: drag on a track to place the frame (its width is the loop).',
         playModeTiles: 'A tile plays once, over the time shown: Repeat and Play through are for the tracks. "Play the next one after" is under Details.',
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
@@ -2208,6 +2214,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintChipRegion: 'The time every ▶ plays, and what is computed over it. Press to type its start and end',
         hintChipBand: 'The frequencies every ▶ plays. Press to type the low and the high end',
         hintPlayBarAt: 'The recording ▶ plays',
+        regionThrough: 'Listen through the region',
+        bandThrough: 'Listen through the band',
+        hintRegionThrough: 'On: every ▶ plays this time alone. Off: the whole recording is heard, and the region stays placed (what is computed over it stays too). What plays goes on from where it is. A switches the region and the band together',
+        hintBandThrough: 'On: every ▶ plays these frequencies alone. Off: the whole sound is heard, and the band stays placed. What plays goes on from where it is. A switches the region and the band together',
+        listenSwitchNothing: 'No region and no band to switch: drag on a spectrogram to place the frame.',
+        helpRowListenSwitch: 'hear it with and without the frame: the region and the band off, and on again as they were. What plays goes on from where it is',
         typedRegionClear: 'Clear the region',
         typedBandClear: 'Clear the band',
         typedInvalid: 'Type two numbers of {least} or more, the second larger',
@@ -3426,8 +3438,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeRepeat: 'くり返す',
         playModeThrough: '通して聴く',
         playModeFollow: '追いかける',
-        hintPlayModeRepeat: 'くり返す: 枠の横幅（ループ）をくり返し鳴らします。枠はトラックをドラッグして置きます。ここを押すと、最後に解除したループが戻ります',
-        hintPlayModeThrough: '通して聴く: カーソルから終わりまで、ループなしで鳴らします。ループがあるときに押すと、ループを解除します（「くり返す」で戻ります。帯は残ります）',
+        hintPlayModeRepeat: 'くり返す: 枠の横幅（ループ）をくり返し鳴らします。枠はトラックをドラッグして置きます。ここを押すと、切ったループが入り、解除したループなら戻ります',
+        hintPlayModeThrough: '通して聴く: カーソルから終わりまで、ループなしで鳴らします。ループがあるときに押すと、ループを切ります。枠は残り、「くり返す」で戻ります（帯はそのまま）',
         playModeNoLoop: 'くり返すループがまだありません。トラックをドラッグして枠を置いてください（横幅がループになります）。',
         playModeTiles: 'タイルは表示中の時間を 1 回鳴らします。「くり返す」「通して聴く」はトラックの鳴らし方です。「続けて再生する」は「詳しく」にあります。',
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
@@ -3456,6 +3468,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintChipRegion: 'どの ▶ もこの時間だけを鳴らし、計算もこの時間でします。押すと、始まりと終わりを数で入れられます',
         hintChipBand: 'どの ▶ もこの周波数だけを鳴らします。押すと、下と上の周波数を数で入れられます',
         hintPlayBarAt: '▶ で鳴る録音',
+        regionThrough: '区間を通して聴く',
+        bandThrough: '帯を通して聴く',
+        hintRegionThrough: '入: どの ▶ もこの時間だけを鳴らします。切: 録音全体を鳴らします。区間は残り、計算に使う区間も変わりません。鳴っている音は同じ位置から続きます。A キーで区間と帯をまとめて入／切',
+        hintBandThrough: '入: どの ▶ もこの周波数だけを鳴らします。切: すべての周波数を鳴らします。帯は残ります。鳴っている音は同じ位置から続きます。A キーで区間と帯をまとめて入／切',
+        listenSwitchNothing: '入／切する区間も帯もありません。スペクトログラムをドラッグして枠を置いてください。',
+        helpRowListenSwitch: '枠あり・なしを聞き比べる。区間と帯を切り、もう一度押すと同じ区間と帯に戻る。鳴っている音は同じ位置から続く',
         typedRegionClear: '区間を解除',
         typedBandClear: '帯を解除',
         typedInvalid: '{least} 以上の数を、小さい順に 2 つ入れてください',

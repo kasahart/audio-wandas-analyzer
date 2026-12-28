@@ -19,7 +19,7 @@ import { installRangePopover } from '../../shell/rangePopover';
 import type { FigureTypedAxis, FigureView } from '../../figure/index';
 import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
 import type { PictureGestures } from '../../screens/pictureFrame';
-import { type BandClip, type BandClipAsk, type ListenBand } from '../playback/bandAudio';
+import { createTileHeard, type TileFrame } from './tileHeard';
 import { answerKey, createAnswerStore, type AnswerKey } from '../common/answerStore';
 import { createEachFrame } from '../common/eachFrame';
 import { levelIdentityOf } from '../common/figureModel';
@@ -93,21 +93,6 @@ export function tileAcross(fit: TileFit, typed: TileEnds, longest: number | null
 /** Ends of a view as typed for all (null where both ends are automatic). */
 const endsOf = (ends: ReadonlyArray<number | null> | undefined): TileEnds => (ends && ends.some(end => end !== null) ? [ends[0] ?? null, ends[1] ?? null] : null);
 
-/**
- * The page's one frame (the region and the band ▶ plays through) as the tiles have it: every tile shows it at the same
- * time of its own recording as Tracks does (a recording moved in time there is moved here too), and plays it alone.
- */
-export interface TileFrame {
-    /** The region in a recording's own seconds; null: none is placed. */
-    region(filePath: string): { start: number; end: number } | null;
-    band(): ListenBand | null;
-    /** Places it as a drag on that recording's tile gives it; null: that part stays as it is. */
-    place(filePath: string, region: { start: number; end: number } | null, band: readonly [number, number] | null): void;
-    /** A recording's stretch through the band (bandAudio.ts). */
-    clip(ask: BandClipAsk): Promise<BandClip>;
-    paint: PictureGestures['paint'];
-}
-
 export interface TilePanelDeps {
     document: Document;
     ResizeObserver?: typeof ResizeObserver;
@@ -165,6 +150,8 @@ export interface TilePanel {
     tracksChanged(): void;
     /** The page's frame was placed, moved or taken away, here or on another screen: the tiles draw it, and what sounds through the old one stops. */
     frameChanged(): void;
+    /** The region or the band is listened through, or no longer: the tile that plays goes on from where it is. */
+    heardChanged(): void;
     /**
      * The table's small pictures (rowThumbs.ts): its rows in view, each with the element its picture goes in. They are
      * drawn from the pictures kept here; `rest` (the table has come to rest) asks for those not kept, the rows in
@@ -689,7 +676,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             gestures: {
                 // With a frame placed a click has a place: inside the frame it is heard from there, also while it plays.
                 touched(_recording, seconds) {
-                    const region = frame.region(row.filePath);
+                    const region = frame.heardRegion(row.filePath);
                     if (!region || deps.touchPlays?.() !== true) return () => undefined;
                     const at = seconds >= region.start && seconds < region.end ? seconds : null;
                     // Past this recording's own end the frame has no sound here: nothing sounds, as on a track's row (R1).
@@ -1157,6 +1144,12 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     };
     /** Where the tile that plays is (s of its recording); null: nothing sounds yet. */
     const soundingAt = (): number | null => (sound?.getAttribute('src') && awaiting === null ? soundStart + sound.currentTime : null);
+    /** The frame on every picture, painted again. */
+    const paintFrames = (): void => {
+        if (!open) return;
+        for (const tile of shown.values()) tile.figure?.marks();
+        for (const part of largeParts.values()) part.figure?.marks();
+    };
     /** Whether the tile is the one that plays, or while none does the one picked (a recording's, whichever channel's row plays). */
     const inHand = (row: TileRow): boolean => (playingFile !== null ? row.filePath === playingFile : row.key === picked);
     const paintMarks = (files: ReadonlyArray<string | null>): void => {
@@ -1254,37 +1247,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const own = row.seconds ?? kept.value(of(row))?.durationSeconds ?? soundLengths.get(row.filePath);
         return own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
     };
-    /** The band a tile is heard through. */
-    const bandOf = (): ListenBand | null => deps.frame?.band() ?? null;
-
-    /**
-     * The time a tile's sound plays: the page's frame where one is placed, else the range typed for all tiles where one is drawn (its blank end the screen's
-     * own), else the whole recording (null). 'none': the recording ends before that range begins.
-     */
-    const shownSpan = (row: TileRow): readonly [number, number | null] | 'none' | null => {
-        const seconds = lengthOf(row);
-        // The frame's stretch alone, where there is one: whatever time the tiles are shown over (as a track plays it).
-        const region = deps.frame?.region(row.filePath) ?? null;
-        if (region) {
-            if (region.end <= 0 || (seconds !== null && region.start >= seconds)) return 'none';
-            return [Math.max(0, region.start), seconds === null || region.end < seconds ? region.end : null];
-        }
-        // (Outside the tiles, a row's ▶ or its small picture: the tiles' time is not on screen.)
-        const ends = beside === row ? null : typedDrawn('x');
-        if (!ends) return null;
-        // A blank end is the screen's (0, the longest recording); with no tile to say it, the recording's own.
-        const whole = longest() ?? seconds;
-        const start = ends[0] ?? 0;
-        const end = ends[1] ?? whole;
-        // (Before anything else: a start at or past the recording's end leaves none of it to play.)
-        if (seconds !== null && start >= seconds) return 'none';
-        if (end !== null && end <= start) return null;
-        // An end at or past the recording's own end: it plays to its end (its own end is the sound's end).
-        return [start, end !== null && (seconds === null || end < seconds) ? end : null];
-    };
-    /** What a tile's sound is of, as set: neither a recording's length found out later nor another tile's picture changes it. */
-    const shownKey = (row: TileRow): string => JSON.stringify([deps.frame?.region(row.filePath) ?? (beside === row ? null : typedDrawn('x')), bandOf()]);
-    const nothingShown = (row: TileRow): string => (deps.frame?.region(row.filePath) ? strings.nothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
+    /** What a tile's sound is of. (Outside the tiles, a row's ▶ or its small picture: the tiles' time is not on screen.) */
+    const { bandOf, shownSpan, shownKey, nothingShown } = createTileHeard({ strings, frame: deps.frame, lengthOf, typed: row => (beside === row ? null : typedDrawn('x')), longest });
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown, or from the second `at` in it: its address known, at once; else once the host has said it. */
     const startSound = (key: string, byChain = false, slot = false, at: number | null = null): void => {
@@ -1346,7 +1310,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             return;
         }
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
-        const from = span && startAt !== null && startAt > span[0] ? startAt : null;
+        const from = startAt !== null && startAt > (span?.[0] ?? 0) && startAt < (span?.[1] ?? Infinity) ? startAt : null;
         spanStart = span ? from ?? span[0] : null;
         spanEnd = span ? span[1] : null;
         spanSaid = row ? shownKey(row) : null;
@@ -1374,7 +1338,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             }, failed);
             return;
         }
-        sounds(key, span ? `${source}#t=${spanText(from ?? span[0])}${span[1] !== null ? `,${spanText(span[1])}` : ''}` : source);
+        const begins = from ?? span?.[0] ?? null, ends = span?.[1] ?? null;
+        sounds(key, begins === null ? source : `${source}#t=${spanText(begins)}${ends !== null ? `,${spanText(ends)}` : ''}`);
     };
     /** The sound element plays that address as tile `key`; `starts`: the second of the recording the address begins at. */
     const sounds = (key: string, address: string, starts = 0): void => {
@@ -1433,7 +1398,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         pressedAt = null;
         if (deps.touchPlays?.() !== true) return;
         const file = rowOf(key)?.filePath;
-        if (file !== undefined && deps.frame?.region(file) && pressed && figure?.pictureUnder({ clientX: pressed.x, clientY: pressed.y })) { touchStarted = null; return; }
+        if (file !== undefined && deps.frame?.heardRegion(file) && pressed && figure?.pictureUnder({ clientX: pressed.x, clientY: pressed.y })) { touchStarted = null; return; }
         if (event.detail > 1) { if (touchStarted === key && playingKey === key) stopSound(); touchStarted = null; return; }
         if (!pressed || pressed.key !== key || Math.abs(event.clientX - pressed.x) > TOUCH_SLACK_PX || Math.abs(event.clientY - pressed.y) > TOUCH_SLACK_PX) return;
         if (playingKey === key) { stopSound(); touchStarted = null; return; }
@@ -1578,9 +1543,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         frameChanged() {
             const row = playingKey === null ? undefined : rowOf(playingKey);
             if (row && spanSaid !== null && shownKey(row) !== spanSaid) stopSound();
-            if (!open) return;
-            for (const tile of shown.values()) tile.figure?.marks();
-            for (const part of largeParts.values()) part.figure?.marks();
+            paintFrames();
+        },
+        heardChanged() {
+            const key = playingKey, row = key === null ? undefined : rowOf(key);
+            // (A sound on its way, or not read yet, is where it was asked from.)
+            if (key !== null && row && shownKey(row) !== spanSaid) startSound(key, chained, alone, sound?.readyState ? soundingAt() ?? startAt : startAt);
+            paintFrames();
         },
         rowsChanged() {
             if (open) { read(); mark(); }
