@@ -40,7 +40,7 @@ const refusedPaths = (path, message, before = '(?:^|[/])') => ({
  * The folders of src/webview/runtime/ that no other part of it imports: the browser version's host, and each screen's
  * from when it is made. Only the files that put the screens together (RUNTIME_ASSEMBLY) import them.
  */
-const RUNTIME_SCREENS = ['web', 'trend', 'tiles', 'arrange', 'compare'];
+const RUNTIME_SCREENS = ['web', 'trend', 'tiles', 'arrange', 'compare', 'tracks'];
 const RUNTIME_ASSEMBLY = ['src/webview/runtime/comparisonRuntime.ts', 'src/webview/runtime/comparisonEntry.ts'];
 /** Refuses the import of a screen's folder (but `own`), and of the files that put the screens together. */
 const noScreen = own => refusedPaths(

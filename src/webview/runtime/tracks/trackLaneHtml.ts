@@ -1,13 +1,13 @@
-import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
-import type { UiStrings } from '../../shared/i18n/strings';
-import { escapeHtml } from '../../shared/utils/webviewEscaping';
-import { hintAttr } from './common/hintFooter';
-import { frequencyText } from '../../shared/utils/numberText';
+import type { ChannelSummary } from '../../../shared/analysis/analysisTypes';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { hintAttr } from '../common/hintFooter';
+import { frequencyText } from '../../../shared/utils/numberText';
 import { calibrationBadgeHtml, calibrationButtonHtml, channelMetricSummaryHtml, clipBadgeHtml } from './calibrationDecorations';
 import type { ClipBadgeStrings } from './calibrationDecorations';
 import { trackRowFigureId } from './trackCanvasIds';
-import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
-import { graphemes } from '../../shared/utils/graphemes';
+import { FOLDER_JOIN } from '../../../shared/dataset/recordingTitles';
+import { graphemes } from '../../../shared/utils/graphemes';
 
 export interface ChannelLaneSpec {
     trackId: string;

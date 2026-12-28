@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WaveformView } from '../webview/runtime/waveformView';
+import { WaveformView } from '../webview/runtime/tracks/waveformView';
 
 function close(actual: number, expected: number) {
     assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);

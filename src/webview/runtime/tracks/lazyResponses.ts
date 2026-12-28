@@ -1,5 +1,5 @@
-import type { LazyResponseIdentity } from './common/hostMessaging';
-import type { LazyRequestState, PythonEnvironmentState, TrackId } from './common/types';
+import type { LazyResponseIdentity } from '../common/hostMessaging';
+import type { LazyRequestState, PythonEnvironmentState, TrackId } from '../common/types';
 
 export const DEFAULT_PYTHON_ENVIRONMENT_STATE: PythonEnvironmentState = {
     pythonCommand: 'python3',

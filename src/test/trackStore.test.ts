@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TrackStore } from '../webview/runtime/trackStore';
+import { TrackStore } from '../webview/runtime/tracks/trackStore';
 import type { ComparisonTrackState, TrackRuntimeState } from '../webview/runtime/common/types';
 
 function result(filePath: string, peakAbsolute = 0.5): ComparisonTrackState {

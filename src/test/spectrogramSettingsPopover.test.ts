@@ -3,7 +3,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import type { SpectrogramDisplaySettings, SpectrogramSettings } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
-import { installSpectrogramSettingsPopover, stftWindowFromValue } from '../webview/runtime/spectrogramSettingsPopover';
+import { installSpectrogramSettingsPopover, stftWindowFromValue } from '../webview/runtime/tracks/spectrogramSettingsPopover';
 
 function setup(initial: SpectrogramSettings) {
     const dom = new JSDOM('<body><button data-action="spectrogram-settings" id="gear"></button><button data-action="spectrum-settings" id="spectrum-gear"></button><div id="outside"></div></body>');

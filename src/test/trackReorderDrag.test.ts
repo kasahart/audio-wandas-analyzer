@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { installTrackReorderDrag } from '../webview/runtime/trackReorderDrag';
+import { installTrackReorderDrag } from '../webview/runtime/tracks/trackReorderDrag';
 import type { TrackId } from '../webview/runtime/common/types';
 
 function setup() {

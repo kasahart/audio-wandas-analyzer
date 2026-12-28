@@ -13,7 +13,7 @@ import { getStrings } from '../shared/i18n/strings';
 const getStringsEn = () => getStrings('en');
 import type { PairSourceRef, SpectrumSliceRequest, TrackDetailRequest } from '../shared/utils/audioTarget';
 import { isRequestPairSpectrumMessage, isRequestTrackDetailMessage } from '../shared/utils/audioTarget';
-import { isOfShownVersion } from '../webview/runtime/lazyResponses';
+import { isOfShownVersion } from '../webview/runtime/tracks/lazyResponses';
 import { answerKey, createAnswerStore, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
@@ -123,6 +123,6 @@ test('a track told its file changed asks nothing more until analysed again, and 
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/screens/trackRowsScreen.ts'), 'utf8'), /zoomWindow: \(track, whole, width\) => \(rowOf\(track\)\?\.changed \? null :/, 'no zoom window asked');
     assert.match(text, /!record\.runtime\.hidden && !record\.result\.error && !record\.sourceChanged;/, 'no cursor spectrum asked');
     assert.match(text, /result && !trackRecordAtIndex\(trackIndex\)\?\.sourceChanged \? \{ filePath/, 'no peak read');
-    const store = readFileSync(path.join(repoRoot, 'src/webview/runtime/trackStore.ts'), 'utf8');
+    const store = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/trackStore.ts'), 'utf8');
     assert.match(store.slice(store.indexOf('private clearAnalysisState')), /^[\s\S]*?record\.sourceChanged = false/, 'analysed again: the track asks again');
 });

@@ -16,5 +16,5 @@ export const SURFACES: Readonly<Record<string, { charts: readonly string[] } | s
     'src/webview/runtime/compare/pairSpectrum.ts:<module>': 'the reference button\'s icon: no data drawn',
     'src/webview/runtime/compare/resultsPaneHtml.ts:resultsPaneHtml': { charts: ['time-ruler', 'pair-view'] },
     'src/webview/runtime/steps/stepChips.ts:<module>': 'the step chips\' icons (slider, open, invalid, bypass): no data drawn',
-    'src/webview/runtime/trackLaneHtml.ts:channelLaneHtml': 'the box a row\'s Figure is put in and the layer of cursor and loop lines over it (.track-row-layer): the picture is the Figure\'s, no data drawn here',
+    'src/webview/runtime/tracks/trackLaneHtml.ts:channelLaneHtml': 'the box a row\'s Figure is put in and the layer of cursor and loop lines over it (.track-row-layer): the picture is the Figure\'s, no data drawn here',
 };

@@ -54,7 +54,7 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
         ['src/webview/screens/probe.ts', "import { createFigure } from '../figure';", true],
         ['src/webview/screens/probe.ts', "import { createFigure } from '../figure/figure';", false],
         ['src/webview/screens/probe.ts', "import { createFigureAnswers } from '../answers/figureRequests';", true],
-        ['src/webview/screens/probe.ts', "import { stageSpec } from '../runtime/trackStageMode';", false],
+        ['src/webview/screens/probe.ts', "import { stageSpec } from '../runtime/compare/trackStageMode';", false],
         ['src/webview/state/probe.ts', "import { withMinus } from '../../shared/utils/numberText';", false],
         ['src/webview/shell/probe.ts', "import { createFigure } from '../figure';", false],
         ['src/webview/shell/probe.ts', "import { niceTicks } from './ticks';", true],

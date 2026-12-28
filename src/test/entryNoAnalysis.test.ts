@@ -72,7 +72,7 @@ test('the check finds a scan asked, a module of the comparison imported and a fu
     assert.deepEqual(found('probe.ts', "export const say = () => ({ type: 'entry-conditions' });").asks, [], 'a host\'s reply is not an ask');
     const cases: Array<[string, string]> = [
         ["import { stageDom } from './trackStagePainter';", 'imports ./trackStagePainter'],
-        ["import { legendHtml } from '../runtime/comparePanes';", 'imports ../runtime/comparePanes'],
+        ["import { legendHtml } from '../runtime/compare/comparePanes';", 'imports ../runtime/compare/comparePanes'],
         ["import { createStageSource as source } from './somewhere';", 'names createStageSource'],
     ];
     for (const [code, said] of cases) assert.ok(found('probe.ts', code).problems.some(problem => problem.includes(said)), `${code}: ${said}`);

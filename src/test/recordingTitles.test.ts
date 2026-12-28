@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { recordingTitles } from '../shared/dataset/recordingTitles';
 import { datasetRows, rowTitle, visibleRows } from '../shared/dataset/datasetTable';
 import { nameHtml } from '../webview/runtime/entryTableHtml';
-import { trackNameHtml } from '../webview/runtime/trackLaneHtml';
+import { trackNameHtml } from '../webview/runtime/tracks/trackLaneHtml';
 import { roleNameParts } from '../webview/runtime/common/bottomControls';
 
 const titles = (...paths: string[]): Array<string | undefined> => { const of = recordingTitles(paths); return paths.map(path => of.get(path)); };

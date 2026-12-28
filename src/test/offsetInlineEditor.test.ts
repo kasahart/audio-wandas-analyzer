@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { mock } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachOffsetEditing, isOffsetEditorOpen, openOffsetEditor } from '../webview/runtime/offsetInlineEditor';
+import { attachOffsetEditing, isOffsetEditorOpen, openOffsetEditor } from '../webview/runtime/tracks/offsetInlineEditor';
 
 const LABELS = { placeholder: 'ms', ariaLabel: 'Offset (ms)' };
 
@@ -144,6 +144,6 @@ test('attachOffsetEditing ignores clicks outside the offset label', () => {
 });
 
 test('the offset editor waits on no timer of its own: a click opens it, the browser tells a double click (R13)', () => {
-    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'offsetInlineEditor.ts'), 'utf8');
+    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'tracks', 'offsetInlineEditor.ts'), 'utf8');
     assert.doesNotMatch(source, /\bset(?:Timeout|Interval)\s*\(|requestAnimationFrame\s*\(/, 'no timer decides a click from a double click');
 });

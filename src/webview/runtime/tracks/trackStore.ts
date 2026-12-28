@@ -1,4 +1,4 @@
-import { createAnswerSlot, type AnswerSlot } from './common/answerStore';
+import { createAnswerSlot, type AnswerSlot } from '../common/answerStore';
 import type {
     ComparisonTrackState,
     LazyRequestState,
@@ -6,9 +6,9 @@ import type {
     TimelineSpan,
     TrackId,
     TrackRuntimeState,
-} from './common/types';
-import { HostRequests } from './common/hostRequests';
-import { OWN_COLORS } from '../../shared/gui/roleColors';
+} from '../common/types';
+import { HostRequests } from '../common/hostRequests';
+import { OWN_COLORS } from '../../../shared/gui/roleColors';
 
 export interface TrackRecord {
     readonly id: TrackId;

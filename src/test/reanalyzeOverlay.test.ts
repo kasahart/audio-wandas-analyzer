@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { installReanalyzeOverlay, reanalyzeOverlayHtml } from '../webview/runtime/reanalyzeOverlay';
+import { installReanalyzeOverlay, reanalyzeOverlayHtml } from '../webview/runtime/tracks/reanalyzeOverlay';
 
 function setup() {
     const dom = new JSDOM('<body></body>');

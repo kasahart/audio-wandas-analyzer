@@ -39,4 +39,4 @@
 | 入口の表（ファイル、ch、長さ、fs、校正、群、CSV の列）。解析の値の列は無い | `entryRuntime.ts`、`entryTableHtml.ts` | `entry-table` |
 | ペアの図の見出し（H1、平均回数、時間の範囲）。図そのものは図の経路 | `pairSpectrumPanel.ts` の `writeHeader` | `pair-view` |
 | Tracks の行の見出しとツールバーの数（ピーク、カーソルの時刻、解析窓） | `calibrationDecorations.ts`、`comparisonRuntime.ts` | `track-header` |
-| Tracks の行の上の時間の目盛り。行の Figure と同じ目盛りの決まりで、別のキャンバスに描く | `runtime/timeRuler.ts` | `time-ruler` |
+| Tracks の行の上の時間の目盛り。行の Figure と同じ目盛りの決まりで、別のキャンバスに描く | `runtime/tracks/timeRuler.ts` | `time-ruler` |

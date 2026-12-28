@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SPECTRUM_REQUEST_INTERVAL_MS, SpectrumRequestScheduler, type ScheduledSliceRequest } from '../webview/runtime/spectrumRequestScheduler';
+import { SPECTRUM_REQUEST_INTERVAL_MS, SpectrumRequestScheduler, type ScheduledSliceRequest } from '../webview/runtime/tracks/spectrumRequestScheduler';
 
 interface Request extends ScheduledSliceRequest {
     track: string;

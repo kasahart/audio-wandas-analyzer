@@ -6,7 +6,7 @@ import {
     type BackendErrorKind, type PendingBackendRequest,
 } from '../shared/protocol/backendProtocol';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
-import { spectrogramFailureText } from '../webview/runtime/spectrogramRaster';
+import { spectrogramFailureText } from '../webview/runtime/tracks/spectrogramRaster';
 import { LoadFailures } from '../webview/runtime/web/staticSources';
 
 const SCIPY = 'recipe error: Recipe operation failed\nCause: Parameter n must be >= ceil(m_num/2) = 32!';
