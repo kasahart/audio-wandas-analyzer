@@ -105,6 +105,10 @@ SMALL_STFT_BYTES = 512 * 1024 * 1024
 #: Samples, over all channels, taken at a time from a long recording: 64 MiB in float64.
 PART_SAMPLES = 1 << 23
 
+#: Samples, over all channels, an overview's STFT is computed of at a time: small parts keep it in the processor's
+#: cache (its cells take 64 bytes a sample).
+OVERVIEW_PART_SAMPLES = 1 << 20
+
 
 def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
     """The samples of a kept (``cache()``) recording, ``PART_SAMPLES`` at a time: where each part begins and its
@@ -116,52 +120,66 @@ def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
         yield first, np.asarray(frame[:, first : first + length].data).reshape(channels, -1)
 
 
+def column_span(n_fft: int, hop_length: int, rate: float) -> float | None:
+    """The time (s) each column of an STFT holds the largest values of, where its hop is longer than its window (an
+    overview of a long recording, ``compute_spectrogram``); None where a column is one window's values."""
+    return hop_length / rate if hop_length > n_fft else None
+
+
 def compute_spectrogram(frame: wd.ChannelFrame, n_fft: int, hop_length: int, window: str) -> wd.SpectrogramFrame:
-    # Auto display sampling can leave gaps between windows on long desktop files; Wandas then computes only the
-    # kept frames, at their physical centres, rather than a dense STFT whose frames would be discarded.
+    """The STFT of a recording. With a hop longer than the window (the automatic settings on a long recording) every
+    sound is computed all the same, and each column holds the largest value of its time (``_overview``)."""
     # Of float64 samples, so the STFT is complex128: its cells are read as numbers (the lane's readout, R1).
     # (A float64 frame's cast is the same Dask array; a float32 one's is cast block by block as the STFT reads it.)
-    samples = frame.astype(FLOAT64)
     # wandas annotates its transform mixin's self as TransformFrameProtocol, which ChannelFrame does not satisfy.
-    whole = samples.stft(  # pyright: ignore[reportAttributeAccessIssue]
+    whole = frame.astype(FLOAT64).stft(  # pyright: ignore[reportAttributeAccessIssue]
         n_fft=n_fft, hop_length=hop_length, window=window, allow_sparse=hop_length > n_fft
     )
-    part_frames = max(1, PART_SAMPLES // (hop_length * int(frame.n_channels)))
-    if hop_length <= n_fft or whole.n_frames <= part_frames:
-        return whole
-    return _sparse_stft_in_parts(frame, whole, part_frames)
+    return whole if hop_length <= n_fft else _overview(frame, whole)
 
 
-def _sparse_stft_in_parts(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame, part_frames: int) -> wd.SpectrogramFrame:
-    """``whole`` (an STFT with gaps between its windows, not computed yet) computed ``part_frames`` frames at a time.
+def _overview(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame) -> wd.SpectrogramFrame:
+    """``whole`` (an STFT with gaps between its windows, not computed), each cell the largest value of its frequency in
+    the hop around its column's centre: a sound between the windows is in the overview too (issue #1299).
 
-    wandas casts and pads all the samples it is given, so a long recording taken at once needs several times its own
-    size for about 720 short windows (issue #1219). A part starts one hop before its first frame's centre and ends one
-    hop after its last one's. The hop is longer than the window, so every window lies whole in its part and holds the
-    samples it holds in the recording: the values are the same bit for bit. The frame centred on the part's own start
-    is left out; at the two ends of the recording a part ends where the recording does, with the same padding.
+    wandas computes the STFT of windows half a window apart, a part of the recording at a time: at once a long
+    recording's needs many times its own size (issue #1219). A part's samples start one hop before its first window's
+    centre, so every window kept lies whole in its part and holds the samples it holds in the recording: the values
+    are the same bit for bit, however the recording is cut. The window centred on the part's own start is left out;
+    at the two ends of the recording a part ends where the recording does, with the same padding.
     """
-    hop, count = whole.hop_length, whole.n_frames
-    values = np.empty((int(frame.n_channels), whole.n_freq_bins, count), dtype=SPECTROGRAM_CACHE_DTYPE)
-    for first in range(0, count, part_frames):
-        after = min(count, first + part_frames)
+    channels, count, samples = int(frame.n_channels), whole.n_frames, int(frame.n_samples)
+    hop = max(1, whole.n_fft // 2)
+    settings = {"n_fft": whole.n_fft, "hop_length": hop, "window": whole.window}
+    total = int(frame.stft(**settings).n_frames)  # pyright: ignore[reportAttributeAccessIssue]
+    #: Each window's column: the one whose centre is nearest its own (between two, the later).
+    columns = np.minimum((np.arange(total) * hop + whole.hop_length // 2) // whole.hop_length, count - 1)
+    values = np.full((channels, whole.n_freq_bins, count), complex(np.nan, np.nan), dtype=SPECTROGRAM_CACHE_DTYPE)
+    largest = np.full(values.shape, -1.0)
+    part_frames = max(1, OVERVIEW_PART_SAMPLES // (hop * channels))
+    for first in range(0, total, part_frames):
+        after = min(total, first + part_frames)
         start = max(0, first - 1) * hop
-        end = int(frame.n_samples) if after == count else after * hop
-        part = (
-            frame[:, start:end]
-            .astype(FLOAT64)
-            .stft(  # pyright: ignore[reportAttributeAccessIssue]
-                n_fft=whole.n_fft, hop_length=hop, window=whole.window, allow_sparse=True
-            )
-        )
+        end = samples if after == total else after * hop
+        part = frame[:, start:end].astype(FLOAT64).stft(**settings)  # pyright: ignore[reportAttributeAccessIssue]
         lead = 1 if first else 0
-        cells = np.asarray(part.data).reshape(values.shape[0], values.shape[1], -1)
-        values[..., first:after] = cells[..., lead : lead + after - first]
+        cells = np.asarray(part.data).reshape(channels, whole.n_freq_bins, -1)[..., lead : lead + after - first]
+        power = cells.real**2 + cells.imag**2
+        # A window with no value (a gap in the recording) is no largest one; a column of such alone has no value.
+        np.copyto(power, -1.0, where=np.isnan(power))
+        within = columns[first:after]
+        for column in range(int(within[0]), int(within[-1]) + 1):
+            begin, stop = np.searchsorted(within, (column, column + 1))
+            at = power[..., begin:stop].argmax(axis=-1)[..., np.newaxis]
+            most = np.take_along_axis(power[..., begin:stop], at, axis=-1)[..., 0]
+            more = most > largest[..., column]
+            largest[..., column][more] = most[more]
+            values[..., column][more] = np.take_along_axis(cells[..., begin:stop], at, axis=-1)[..., 0][more]
     return wd.SpectrogramFrame(
         data=da.from_array(values),
         sampling_rate=whole.sampling_rate,
         n_fft=whole.n_fft,
-        hop_length=hop,
+        hop_length=whole.hop_length,
         win_length=whole.win_length,
         window=whole.window,
         label=whole.label,
