@@ -13,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import { ANSWER_DECLARATIONS, answerProgram, findAnswerWrites, findFileKeysWithoutVersion, findFilelessKeys, findHeldCollections, findLatestAnswers, findScheduling, isAnswerSource, type HeldCollection } from './answerBoundary';
-import { FILELESS_KEYS, LATEST_ANSWERS, NOT_ANSWER_WRITES, NOT_ANSWERS, SCHEDULING_OWNERS, SCHEDULING_OWNERS_CEILING, UNMIGRATED_CEILING, type Listed } from './answerBoundaryAllowlist';
+import { FILELESS_KEYS, LATEST_ANSWERS, NOT_ANSWER_WRITES, NOT_ANSWERS, SCHEDULING_OWNERS, SCHEDULING_OWNERS_CEILING, type Listed } from './answerBoundaryAllowlist';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 const STORE = new Set(['src/webview/runtime/common/answerStore.ts', 'src/webview/runtime/common/answerTypes.ts', 'src/shared/answers/latestAnswers.ts']);
@@ -192,15 +192,12 @@ const listed = (found: readonly string[], list: Record<string, Listed>, what: st
     for (const [entry, reason] of Object.entries(list)) assert.ok(reason.why.trim().length >= 12, `${entry} says why`);
 };
 
-test('every listed place says which kind it is, and the places still keeping answers outside the store are UNMIGRATED_CEILING, which only goes down', () => {
+test('every listed place says which kind it is: no answer, or of the store; no place keeps answers outside the store', () => {
     const lists = { NOT_ANSWERS, NOT_ANSWER_WRITES, FILELESS_KEYS, LATEST_ANSWERS };
     const all = Object.entries(lists).flatMap(([name, list]) => Object.entries(list).map(([entry, reason]) => ({ at: `${name}: ${entry}`, reason })));
-    for (const { at, reason } of all) assert.ok(['not-answer', 'in-layer', 'unmigrated'].includes(reason.kind), `${at} says its kind`);
+    for (const { at, reason } of all) assert.ok(['not-answer', 'in-layer'].includes(reason.kind), `${at} says its kind`);
     // A key of no file goes through the store (its key and states are the store's): never "no answer", never outside it.
     for (const [entry, reason] of Object.entries(FILELESS_KEYS)) assert.equal(reason.kind, 'in-layer', `${entry} is an answerKey: the store's`);
-    const outside = all.filter(({ reason }) => reason.kind === 'unmigrated').map(({ at }) => at);
-    assert.ok(outside.length <= UNMIGRATED_CEILING, `${outside.length} places keep answers outside the store, more than the ${UNMIGRATED_CEILING} allowed: a new one is moved onto the store, not listed\n${outside.join('\n')}`);
-    assert.equal(UNMIGRATED_CEILING, outside.length, `places outside the store are down to ${outside.length}: lower UNMIGRATED_CEILING to it`);
 });
 
 test('an answer of no one file says where its versions are, each such key listed with how', () => {

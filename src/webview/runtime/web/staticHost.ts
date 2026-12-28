@@ -1,6 +1,7 @@
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { createIdbStore } from './idbStore';
 import { SessionRequests, OpenSources } from '../../../shared/analysis/analysisSession';
+import { createLatestAnswers } from '../../../shared/answers/latestAnswers';
 import { runAnalysisBatch } from '../../../shared/analysis/analysisCoordinator';
 import { AnalysisClient, type AnalysisCancellationSignal } from '../../../shared/analysis/analysisClient';
 import { userErrorText, type ScanResult, type BackendCommand, type BackendPayload, type BackendResult } from '../../../shared/protocol/backendProtocol';
@@ -20,7 +21,7 @@ import type { HostInboundMessage } from '../common/hostMessaging';
 import type { ComparisonWindow } from './browserAdapter';
 import type { ComparisonTrackState, WebviewHostApi } from '../common/types';
 import { sanitizePersistedState } from '../common/stateStore';
-import type { AnalysisResult, AnalysisResultWithError } from '../../../shared/analysis/analysisTypes';
+import type { AnalysisResult } from '../../../shared/analysis/analysisTypes';
 import type { ScanReference } from '../../../shared/analysis/entryScan';
 import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
@@ -52,7 +53,6 @@ interface Source {
     url: string;
     inputBytes: number;
     file: File;
-    result: AnalysisResultWithError;
 }
 
 /** Browser globals the static host reaches; tests pass fakes instead of running the bundle in a vm. */
@@ -110,7 +110,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     appState.spectrogramSettings = loadSpectrogramSettings(settingsContext);
     const sourceGeneration = new SessionRequests();
     const reanalysisGeneration = new SessionRequests();
-    const sources = new OpenSources<Source>(source => URL.revokeObjectURL(source.url));
+    /** Each open source's analysis, let go with the source. */
+    const analyses = createLatestAnswers<ComparisonTrackState>();
+    const analysesOpen = (): ComparisonTrackState[] => sources.snapshot(source => analyses.get(source.path)).filter(result => result !== undefined);
+    const keepAnalysis = (path: string, result: ComparisonTrackState): void => {
+        analyses.set(path, result, { version: { fileVersion: result.sourceVersion ?? '', calibration: String(result.analysisRevision ?? 0) } });
+    };
+    const sources = new OpenSources<Source>(source => { URL.revokeObjectURL(source.url); analyses.delete(source.path); });
     const inboundListeners = new Set<(message: unknown) => void>();
     let loading = false;
     const audioWorker = createWorkerConnection({
@@ -139,7 +145,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** Advanced by Clear, so a folder walk that started before it does not list its files afterwards. */
     let listGeneration = 0;
     const snapshot = (): void => {
-        const results = sources.snapshot(source => source.result);
+        const results = analysesOpen();
         emit({ type: 'analysis-update', results, selectedFilePaths: Array.from(folder.keys()).filter(path => sources.get(path) || pendingTreePaths.has(path)) });
     };
     /**
@@ -241,7 +247,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const track = sources.get(message.file);
             const loaded = track ? undefined : await loadPassing(message.file, listed);
             try {
-                const calibrationProfile = track && !('error' in track.result) ? track.result.calibrationProfile : undefined;
+                const analysis = analyses.get(message.file);
+                const calibrationProfile = analysis && !('error' in analysis) ? analysis.calibrationProfile : undefined;
                 return await analysisClient.requestTileAnswers(loaded ?? message.file, {
                     scale: message.scale,
                     ...(message.channel !== undefined ? { channel: message.channel } : {}),
@@ -306,7 +313,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             });
         }
     }({ current: filePath => {
-        const result = sources.get(filePath)?.result;
+        const result = analyses.get(filePath);
         return result && !('error' in result)
             ? { calibrationProfile: result.calibrationProfile, analysisRevision: result.analysisRevision } : {};
     } });
@@ -378,9 +385,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 isCurrent: () => scope.isCurrent(),
                 isSelected: source => sources.owns(source.path, source),
                 analyze: source => analysisClient.analyze(source.path, stftOptions ? { stftOptions } : {}),
-                commit: (source, result) => { source.result = resultWithSource(result, source.sourceId, source.name, source.url); },
+                commit: (source, result) => { keepAnalysis(source.path, resultWithSource(result, source.sourceId, source.name, source.url)); },
             });
-            return sources.snapshot(source => source.result);
+            return analysesOpen();
         },
         async wavExport(message, scope) {
             const selected = message.filePaths.map(path => sources.get(path)).filter((source): source is Source => !!source);
@@ -573,8 +580,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             commit: ({ file }, loaded) => {
                 pendingTreePaths.delete(loaded.path);
                 const url = URL.createObjectURL(file);
-                sources.set(loaded.path, { path: loaded.path, sourceId: loaded.sourceId, name: file.name, url, inputBytes: file.size, file,
-                    result: resultWithSource(loaded.result, loaded.sourceId, file.name, url) });
+                sources.set(loaded.path, { path: loaded.path, sourceId: loaded.sourceId, name: file.name, url, inputBytes: file.size, file });
+                keepAnalysis(loaded.path, resultWithSource(loaded.result, loaded.sourceId, file.name, url));
                 snapshot();
             },
             failed: ({ file, sourceId }, error) => {

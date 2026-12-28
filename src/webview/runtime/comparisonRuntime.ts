@@ -247,7 +247,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     layout.onChange(pageLayout.follow);
     const trackStore = new TrackStore(state.results, () => ({ offsetSeconds: 0, hidden: false }));
-    const tracks = createTrackLookup(trackStore, () => { scheduleRender(); testBridge.publishAfterFrame(); }, () => state.results);
+    const tracks = createTrackLookup(trackStore, () => { scheduleRender(); testBridge.publishAfterFrame(); });
     /** The folder's table says a file's name and role, once it is made (the first tracks are drawn before it, and named again after: rowsBox.syncNames). */
     let entryTitle: (path: string) => string = () => '', trackRole: (filePath: string) => RoleChipRole | undefined = () => undefined;
     const looks = createTrackLooks({ recordAt: tracks.recordAt, entryTitle: path => entryTitle(path), role: path => stageMode?.role(path) });
@@ -258,7 +258,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
-        resultAt: index => state.results[index],
+        resultAt: tracks.resultAt,
         loopRegion: () => viewState.loop,
         cursorNorm: () => viewState.cursor,
         loopPlace: () => pictureTouch.loopPlace(),
@@ -358,7 +358,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     const rowsWindow = createRowsWindow({
         document, window, strings: STR, view: waveformView, trackStore, levelOf, axisWidth: AXIS_W,
-        resultAt: index => state.results[index],
+        resultAt: tracks.resultAt,
         peakFor: linkedScales.peakFor,
         display: () => spectrogramSettings.display,
         setDisplay: display => spectrogram.setDisplay(display),
@@ -886,7 +886,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         sampleRate: compared.rate,
         fastestRate: compared.fastest,
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
-        basis: stageBasis(() => undefined, path => state.results.find(result => result.filePath === path && !result.error), path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
+        basis: stageBasis(() => undefined, tracks.analysisOf, path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
         peak: compared.peak,
         stepFailed: (step, reason) => entryScreen.stepFailed(step, reason),
         channels: compared.channels,
@@ -929,7 +929,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         testBridge.publish();
         messaging.post({
             type: 'comparison-panel-ready',
-            calibrationRevisions: state.results.map(function(result) {
+            calibrationRevisions: trackStore.activeResults().map(function(result) {
                 return {
                     filePath: result.filePath,
                     analysisRevision: result.analysisRevision || 0,
@@ -1329,7 +1329,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         forgetChoices() { chosenRecording.forget(); comparison.forgetRegion(); listenBand.set(null); },
         // A host drops a request whose source was cleared, so waiting for its answer would block every later cursor spectrum.
         forgetAnswers() { cursorAnswers.invalidate(); cursorAnswers.abandon(); },
-        keep(results) { analysis.next(); regionPeaks.clear(); state.results = results; },
+        renewed() { analysis.next(); regionPeaks.clear(); },
         rebuild(reordered) {
             sounds.letGoneStop();
             rebuildResultsPane();

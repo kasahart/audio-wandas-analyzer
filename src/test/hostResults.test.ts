@@ -25,7 +25,7 @@ function mount() {
         selection: { noteAnswer: () => undefined, adoptHostSelection: paths => paths.filter(path => path === '/new.wav'), showListing: (label, paths, folder) => { calls.push(`list ${label} ${paths.length} ${folder}`); } },
         sources: { shown: say('seen'), countListed: say('count'), listed: say('listed'), offer: say('offer') },
         busy: (on, text) => { calls.push(`busy ${on} ${text ?? ''}`.trim()); }, forgetChoices: say('forget choices'), forgetAnswers: say('forget answers'),
-        keep: given => { calls.push(`keep ${given.length}`); }, rebuild: reordered => { calls.push(`rebuild ${reordered}`); }, announce: text => { calls.push(text); }, redraw: say('redraw'), updated: say('updated'),
+        renewed: say('renewed'), rebuild: reordered => { calls.push(`rebuild ${reordered}`); }, announce: text => { calls.push(text); }, redraw: say('redraw'), updated: say('updated'),
     });
     return { results, calls, take: () => calls.splice(0) };
 }
@@ -34,7 +34,7 @@ test('new results: the answers of the old are given up before the tracks change,
     const { results, take } = mount();
     const said = { type: 'analysis-update', results: [recording('/a.wav'), recording('/new.wav')], selectedFilePaths: ['/a.wav', '/new.wav'] } as unknown as HostInboundMessage;
     results.received(said, true);
-    const rest = ['busy false', 'forget answers', 'store', 'keep 2', 'rebuild true', STR.announceAnalysisDone.replace('{count}', '2'), 'updated'];
+    const rest = ['busy false', 'forget answers', 'store', 'renewed', 'rebuild true', STR.announceAnalysisDone.replace('{count}', '2'), 'updated'];
     assert.deepEqual(take(), ['allow /new.wav', 'seen', 'count', ...rest]);
     results.received(said, false);
     assert.deepEqual(take(), rest, 'a page that lists no files has no choice to follow');
@@ -60,7 +60,7 @@ test('another folder, or the list cleared, forgets what was chosen; files listed
 
 test('a track is named with its folder where the table says so, and coloured by its role before its own', () => {
     const store = new TrackStore([recording('/a.wav', 2), recording('/b.wav')], () => ({ offsetSeconds: 0, hidden: false }));
-    const tracks = createTrackLookup(store, () => undefined, () => []);
+    const tracks = createTrackLookup(store, () => undefined);
     const looks = createTrackLooks({ recordAt: tracks.recordAt, entryTitle: path => (path === '/b.wav' ? `fan${FOLDER_JOIN}b.wav` : 'another'), role: path => (path === '/a.wav' ? 1 : undefined) });
     const [a, b] = [recording('/a.wav', 2), recording('/b.wav')];
     assert.deepEqual([looks.title(a), looks.title(b)], ['a.wav', `fan${FOLDER_JOIN}b.wav`]);

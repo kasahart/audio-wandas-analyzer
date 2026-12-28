@@ -11,7 +11,8 @@ import type {
 
 export interface RuntimeState {
     mode: ComparisonState['mode'];
-    results: ComparisonTrackState[];
+    /** What the page was opened with; the analyses shown from then on are the tracks' (TrackStore). */
+    readonly results: readonly ComparisonTrackState[];
     spectrogramSettings: SpectrogramSettings;
     viewSettings?: ViewSettings;
     rootPath: string;
