@@ -1,4 +1,5 @@
 import type { SpectrogramDisplaySettings, SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
+import type { SettingsRange } from '../../screens/tracksFigure';
 
 function defaultSpectrogramSettings(): SpectrogramSettings {
     return { auto: true, stft: { nFft: 1024, overlapPercent: 75, window: 'hann' }, display: { dbMin: null, dbMax: null, maxFrequencyHz: null } };
@@ -27,6 +28,15 @@ export class SpectrogramSettingsStore {
     /** What the host's spectrum data depends on (not the display range): a cached spectrum is current while it matches. */
     get dataSignature(): string {
         return JSON.stringify({ auto: this.current.auto, stft: this.current.stft });
+    }
+
+    /** The range the display settings give the spectra too: a typed dB range (the first level's), a top frequency. */
+    spectraRange(): SettingsRange {
+        const { maxFrequencyHz: top, dbMin, dbMax } = this.display;
+        return {
+            ...(top != null && Number.isFinite(top) && top > 0 ? { across: [null, top] as const } : {}),
+            ...(dbMin != null || dbMax != null ? { up: [dbMin ?? null, dbMax ?? null] as const } : {}),
+        };
     }
 
     /** The display range as set; the ⚙ popover has no lower frequency, so leaving it out keeps the one set on the axis. */
