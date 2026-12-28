@@ -208,6 +208,8 @@ interface Held {
     failed: { of: string; reason: string } | null;
     /** How often the answers the store let go were asked again with no showing from outside in between (LET_GO_SHOWS). */
     again: number;
+    /** The recordings shown when some answer found no room to be kept beside theirs; null: all that were asked are kept. */
+    crowd: readonly string[] | null;
 }
 
 /**
@@ -305,9 +307,11 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         let state = held.get(track.id);
         if (!state || state.of !== of) {
             // Another analysis, other settings, another version of the file: the answers before are of nothing now.
-            state = { of, scaleOf: scaleOfNow(track), levels: deps.heights().spec > 0, whole: null, zoom: null, asking: [], failed: null, again: 0 };
+            state = { of, scaleOf: scaleOfNow(track), levels: deps.heights().spec > 0, whole: null, zoom: null, asking: [], failed: null, again: 0, crowd: null };
             held.set(track.id, state);
         }
+        // No room beside the others then, and one of them is shown no more: there may be room now, so it is asked again.
+        if (state.crowd?.some(id => id !== track.id && !shown.some(item => item.id === id))) { state.whole = null; state.crowd = null; }
         const wholeOnWay = state.asking.some(asking => asking.of === of && !asking.window);
         const paused = deps.failures.holds(track.id, of);
         if (!state.whole && !wholeOnWay && !paused) ask(track, state, null);
@@ -507,6 +511,8 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
                     if (asking.window) state.zoom = { ...reply, startNorm: asking.window.startNorm, endNorm: asking.window.endNorm };
                     else {
                         state.whole = reply; state.failed = null;
+                        const refused = reply.channels.some(channel => channel.signal === undefined || (state.levels && !reply.noLevels && channel.image === undefined));
+                        state.crowd = refused ? shown.map(track => track.id) : null;
                         const scale = scales.get(trackId);
                         if (scale && scale.of === state.scaleOf) takeScale(scale, reply, state.levels);
                     }

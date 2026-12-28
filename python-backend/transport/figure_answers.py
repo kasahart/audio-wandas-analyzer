@@ -148,7 +148,7 @@ def track_signal_answer_of(key: str, data: SignalData) -> SignalAnswer | None:
         axis=f"signal|{data.unit}|{data.rate:.9g}|{round(data.start * data.rate)}",
         quantity="value",
         unit=data.unit,
-        nbytes=data.nbytes,
+        nbytes=data.size,
         channels=1,
     )
 
@@ -174,7 +174,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         quantity=data.quantity,
         x_limits=data.x_limits,
         y_limits=data.y_limits,
-        nbytes=data.nbytes,
+        nbytes=data.size,
         channels=1,
         y_kind="frequency",
         y_scale=data.y_scale,
