@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './canvasAudit';
 import { buildUiSmokeHtml } from './buildHtml';
-import { CURSOR_FIGURE, drawnFigure, laneOf, seenFigure } from './tracksFigures';
+import { CURSOR_FIGURE, ROW_WAVE, drawnFigure, drawnRow, laneOf, pointOnLane, rowFigure, seenFigure } from './tracksFigures';
 
 /** The page's stand-in leaves the cursor spectrum's askings to this test, which answers them with lines of known peaks. */
 const TEST_ANSWERS_READS = '<script>window.__uiSmokeTestAnswersReads = true;</script><script';
@@ -161,4 +161,71 @@ test('the ▼ peaks button is on the cursor spectrum\'s own bar; drawn harmonic 
     await expect(note).toBeHidden();
     await expect(page.locator('#spectrum-zoom-toolbar [data-action="peak-marks"]'), 'keyboard focus moves to ▼ Peaks, not the page').toBeFocused();
     expect((await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:')).length, 'the peak marks stay').toBe(2);
+});
+
+test('harmonic lines stay as the cursor goes to another time, and the header then says which time they are from; a click on a peak there takes them anew (#1155)', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setContent(buildUiSmokeHtml().replace('<script', TEST_ANSWERS_READS), { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => { await answerSlices(page); return (await page.locator(CURSOR_FIGURE).count()) > 0; }).toBe(true);
+    await drawnFigure(page);
+    const words = page.locator('#spectrum-harmonics .spectrum-harmonics-text');
+    const time = page.locator('#spectrum-cursor-time');
+    const clickPeak = async (index: number): Promise<void> => {
+        const mark = (await guidesOf(page)).filter(guide => guide.id?.startsWith('peak:'))[index];
+        const box = (await page.locator(CURSOR_FIGURE).boundingBox())!;
+        await page.mouse.click(box.x + mark.px + 4, box.y + mark.upPx! + 6);
+        await answerSlices(page);
+    };
+    const first = (await time.textContent())!.match(/\d+:\d\d\.\d\d/)![0];
+    await clickPeak(0);
+    await expect(words).toHaveText('Harmonic lines: multiples of 500 Hz');
+    await expect(words, 'nothing to say while they are of the spectrum shown').not.toHaveAttribute('data-hint');
+
+    // The cursor to another time: the lines stay, and the words say where they are from, once the picture of that time
+    // is drawn: each change of the words is kept with the time the header then named.
+    await page.evaluate(() => {
+        const el = document.querySelector('#spectrum-harmonics .spectrum-harmonics-text')!;
+        const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')!;
+        const log: Array<{ words: string; time: string }> = [];
+        (window as typeof window & { __harmonicWords: typeof log }).__harmonicWords = log;
+        Object.defineProperty(el, 'textContent', {
+            configurable: true,
+            get() { return own.get!.call(this) as string; },
+            set(value: string) {
+                if (value !== own.get!.call(this)) log.push({ words: value, time: document.getElementById('spectrum-cursor-time')?.textContent ?? '' });
+                own.set!.call(this, value);
+            },
+        });
+    });
+    await drawnRow(page);
+    const at = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.7);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(async () => { await answerSlices(page); return time.textContent(); }).not.toContain(first);
+    const rule = 'Rule: harmonic lines kept while the cursor goes to another time name the time they were taken from. Fix: writeHarmonicsHeader (runtime/tracks/cursorSpectrumPanel.ts).';
+    await expect(words, rule).toHaveText(`Harmonic lines: multiples of 500 Hz (from the spectrum at ${first})`);
+    await expect(words).toHaveAttribute('data-hint', /Click a ▼/);
+    expect(harmonics(await guidesOf(page))[0], 'the lines themselves stay').toEqual(['harmonic:1', 500]);
+
+    // As the hint says, a click on the ▼ at the same place (a steady tone's) takes them from the spectrum shown now.
+    await drawnFigure(page);
+    await clickPeak(0);
+    await expect(words, 'Rule: a click on a ▼ takes lines of another time anew, also at their own first line. Fix: pointClicked (runtime/tracks/cursorSpectrumPanel.ts).').toHaveText('Harmonic lines: multiples of 500 Hz');
+    await expect(words).not.toHaveAttribute('data-hint');
+    expect(harmonics(await guidesOf(page)).length).toBe(8);
+    // Of the spectrum shown, the same click takes them away as ever.
+    await clickPeak(0);
+    await expect(page.locator('#spectrum-harmonics')).toBeHidden();
+
+    // Taken here, then on at one more time: a click on another peak takes them anew too.
+    await clickPeak(0);
+    const third = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.3);
+    await page.mouse.click(third.x, third.y);
+    await expect.poll(async () => { await answerSlices(page); return words.textContent(); }).toContain('(from the spectrum at');
+    await drawnFigure(page);
+    await clickPeak(1);
+    await expect(words, 'lines taken from the spectrum shown name no time').toHaveText('Harmonic lines: multiples of 1 kHz');
+    await expect(words).not.toHaveAttribute('data-hint');
+    const log = await page.evaluate(() => (window as typeof window & { __harmonicWords: Array<{ words: string; time: string }> }).__harmonicWords);
+    expect(log.length).toBeGreaterThanOrEqual(4);
+    expect(log.filter(entry => entry.time.startsWith(`@ ${/spectrum at ([\d:.]+)/u.exec(entry.words)?.[1]}`)), 'Rule: the words change with the picture, as the header\'s time does. Fix: pictureArrived (runtime/tracks/cursorSpectrumPanel.ts).').toEqual([]);
 });

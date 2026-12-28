@@ -929,6 +929,9 @@ export interface UiStrings {
     hintPeakMarks: string;
     /** What the cursor spectrum's harmonic lines are, while they are drawn: multiples of where the user clicked ({frequency}: the peak beside the click, or the bin read). */
     harmonicsShown: string;
+    /** The same while the spectrum on show is of another time than the one they were taken from ({time}). */
+    harmonicsShownFrom: string;
+    hintHarmonicsFrom: string;
     btnHarmonicsClear: string;
     hintHarmonicsClear: string;
     listenBandFailed: string;
@@ -2221,6 +2224,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnPeakMarks: '▼ Peaks',
         hintPeakMarks: 'Show or hide the cursor spectrum\'s peak marks (off: a click draws no harmonic lines)',
         harmonicsShown: 'Harmonic lines: multiples of {frequency}',
+        harmonicsShownFrom: 'Harmonic lines: multiples of {frequency} (from the spectrum at {time})',
+        hintHarmonicsFrom: 'These lines were taken from {frequency} on the spectrum at {time} and stay there as the cursor moves. Click a ▼ to take them from a peak of the spectrum shown now',
         btnHarmonicsClear: '✕ Remove',
         hintHarmonicsClear: 'Remove the harmonic lines (or click their first line)',
         listenBandFailed: 'Could not make the sound of {band}: {why}',
@@ -3465,6 +3470,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnPeakMarks: '▼ ピーク',
         hintPeakMarks: 'カーソルスペクトルのピークの印を表示・非表示（非表示ではクリックしても高調波の線を出さない）',
         harmonicsShown: '高調波の線：{frequency} の整数倍',
+        harmonicsShownFrom: '高調波の線：{frequency} の整数倍（{time} のスペクトルから）',
+        hintHarmonicsFrom: '{time} のスペクトルの {frequency} から引いた線です。カーソルを動かしても、線は動きません。▼ をクリックすると、いまのスペクトルのピークから引き直します',
         btnHarmonicsClear: '✕ 消す',
         hintHarmonicsClear: '高調波の線を消す（1 本目の線をクリックしても消える）',
         listenBandFailed: '{band} の音を作れません: {why}',

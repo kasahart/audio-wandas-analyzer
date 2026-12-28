@@ -6,7 +6,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { channelsForResult, formatClockTime } from '../../../shared/utils/format';
 import { frequencyText, secondsText, withMinus } from '../../../shared/utils/numberText';
-import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../../charts/cursorSpectrum';
+import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine, type HarmonicsClick } from '../../charts/cursorSpectrum';
 import { markShown, type FigureInspection, type FigurePick } from '../../figure/index';
 import type { SettingsRange, TracksFigureDeps, TracksFigurePaint, TracksFigureScreen } from '../../screens/tracksFigure';
 import type { TrackId } from '../common/types';
@@ -50,8 +50,8 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     const { document, strings, trackStore, answers } = deps;
     /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
     let made: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
-    /** The cursor spectrum's harmonic lines: the line clicked and the frequency they start from; none until a click. */
-    let harmonics: CursorHarmonics | null = null;
+    /** The cursor spectrum's harmonic lines: the line clicked, the frequency they start from and the time (s) of the spectrum it was read on; none until a click. */
+    let harmonics: (CursorHarmonics & { readonly seconds: number }) | null = null;
     /** Whether the cursor spectrum marks its peaks (the ▼ button on the spectrum's own bar; kept). Off: no harmonic lines either. */
     let peakMarks = deps.peakMarks;
     /** The cursor the picture is of, which its header names. */
@@ -69,6 +69,14 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         name(line) { const of = lineRecord(line); return of ? deps.nameOf(of.record, of.channel) : line; },
         colour(line) { const of = lineRecord(line); return of ? deps.colourOf(of.record) : '#7f7f7f'; },
     };
+
+    /** A place of the time cursor (its part of the tracks' whole span), in seconds. */
+    const secondsAt = (norm: number): number => { const span = trackStore.globalSpan(); return span.startSec + norm * span.spanSec; };
+    /** The time of the picture on show: while the last one is kept, its own. */
+    const shownSeconds = (): number => secondsAt(deps.hidden() ? answers.cursor() : shownCursor.at(answers.cursor()));
+
+    /** Whether the harmonic lines were taken from the spectrum of this time, as the header writes the two: times written alike are never called another time. */
+    const takenAt = (of: { readonly seconds: number }, seconds: number): boolean => formatClockTime(of.seconds) === formatClockTime(seconds);
 
     /** The Figure, in the element the page has for it now; null where there is none. */
     function screen(): TracksFigureScreen | null {
@@ -102,7 +110,8 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     }
     /**
      * A click on a point of the figure: its harmonic lines start from the line's peak mark beside it (or from the
-     * point), and a click on their first line takes them away (charts/cursorSpectrum.ts). A double click resets the
+     * point), and a click on their first line takes them away (charts/cursorSpectrum.ts), or takes them anew from a peak
+     * there when they are of another time than the spectrum shown. A double click resets the
      * zoom, so its first press is taken back.
      */
     function pointClicked(pick: FigurePick): (() => void) | void {
@@ -111,14 +120,22 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (!lane?.range) return;
         const before = harmonics;
         const marks = lane.guides.flatMap(guide => (guide.line !== undefined && guide.upPx !== undefined && markShown(guide.upPx, lane.frame) ? [{ line: guide.line, at: guide.at }] : []));
-        harmonics = harmonicsAfterClick(before, {
+        const click: HarmonicsClick = {
             line: pick.line, x: pick.point.x, near: pick.near, lane: lane.lines.map(line => line.id), range: lane.range.x, log: lane.xLog,
             // The marks shown: one zoomed out of the lane's frame is not drawn, so a click is not beside it.
             peaks: marks.filter(mark => mark.line === pick.line).map(mark => mark.at),
             marks,
-        });
+        };
+        let after = harmonicsAfterClick(before, click);
+        if (before && !after && !takenAt(before, shownSeconds())) {
+            // On their first line, but they are of another time: a peak of the spectrum shown is beside the click
+            // (a steady tone has it at the same place), so they are taken from it anew, as the header's hint says.
+            const anew = harmonicsAfterClick(null, click);
+            if (anew && marks.some(mark => mark.line === anew.line && mark.at === anew.at)) after = anew;
+        }
         // A click that changes nothing (the plot's empty part) asks for no picture, and a double click has nothing to take back.
-        if (harmonics === before) return;
+        if (after === before) return;
+        harmonics = after && { ...after, seconds: shownSeconds() };
         draw();
         return () => { harmonics = before; draw(); };
     }
@@ -139,15 +156,21 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     /**
      * While harmonic lines are drawn, the spectrum's header says what they are (multiples of where the user clicked:
      * the peak beside the click, or the bin read) and offers their ✕: nothing on the plot says so, and in vibration work "1X" reads as the
-     * running speed (#990). Hidden when none is drawn: no click yet, marks off, or their line not on show.
+     * running speed (#990). Hidden when none is drawn: no click yet, marks off, or their line not on show. The lines
+     * stay as the cursor goes on; with the picture of another time (`cursor`) the words say which one they were taken from.
      */
-    function writeHarmonicsHeader(lines: readonly CursorSpectrumLine[]): void {
+    function writeHarmonicsHeader(lines: readonly CursorSpectrumLine[], cursor: number): void {
         const holder = document.getElementById('spectrum-harmonics');
         if (!holder) return;
         const shown = peakMarks && harmonics !== null && lines.some(line => line.id === harmonics?.line);
         holder.hidden = !shown;
         const text = holder.querySelector<HTMLElement>('.spectrum-harmonics-text');
-        if (shown && text && harmonics) text.textContent = strings.harmonicsShown.replace('{frequency}', () => frequencyText(harmonics?.at ?? 0));
+        if (!shown || !text || !harmonics) return;
+        const frequency = frequencyText(harmonics.at), time = formatClockTime(harmonics.seconds);
+        const elsewhere = !takenAt(harmonics, secondsAt(cursor));
+        const fill = (words: string): string => words.replace('{frequency}', () => frequency).replace('{time}', () => time);
+        text.textContent = fill(elsewhere ? strings.harmonicsShownFrom : strings.harmonicsShown);
+        if (elsewhere) text.setAttribute('data-hint', fill(strings.hintHarmonicsFrom)); else text.removeAttribute('data-hint');
     }
     /** The cursor spectrum's peak marks on or off: off, its harmonic lines go too and a click starts none; the setting is kept. */
     function togglePeakMarks(): void {
@@ -239,18 +262,17 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             shownCursor.keep();
             return;
         }
-        // With the picture asked for: the header says what its harmonic lines are (a kept picture keeps its own).
-        writeHarmonicsHeader(lines);
         figure.show(cursorSpectrum(lines, harmonics, peakMarks, deps.listenBand()), paint, deps.settingsRange());
         if (figure.inspect()?.mapped) {
-            // The picture of these lines is on its way and the one before stays on show: the header's time and the
-            // legend stay that picture's until this one arrives (pictureArrived).
+            // The picture of these lines is on its way and the one before stays on show: the header's time, its words
+            // on the harmonic lines and the legend stay that picture's until this one arrives (pictureArrived).
             shownCursor.keep();
             toShow = { norm: cursor, lines };
             return;
         }
         toShow = null;
         shownCursor.drawn(cursor);
+        writeHarmonicsHeader(lines, cursor);
         writeLegend(lines);
     }
     function pictureArrived() {
@@ -262,14 +284,13 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (next.norm !== answers.cursor()) shownCursor.keep();
         writeLegend(next.lines);
         writeCursorTime();
+        writeHarmonicsHeader(next.lines, next.norm);
     }
     function writeCursorTime() {
         const el = document.getElementById('spectrum-cursor-time');
         if (el) {
-            const gs = trackStore.globalSpan();
             // While the last picture is kept, its time: the lines, readouts and window caption are of that picture.
-            const shownNorm = deps.hidden() ? answers.cursor() : shownCursor.at(answers.cursor());
-            el.textContent = '@ ' + formatClockTime(gs.startSec + shownNorm * gs.spanSec) + analysisWindowCaption();
+            el.textContent = '@ ' + formatClockTime(shownSeconds()) + analysisWindowCaption();
         }
     }
     function analysisWindowCaption() {
@@ -320,7 +341,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             const nearest = marks.reduce<typeof marks[number] | undefined>((best, mark) => (!best || Math.abs(mark.at - nearHz) < Math.abs(best.at - nearHz) ? mark : best), undefined);
             // Only a peak beside the frequency the recording was made with: another peak would draw the wrong story.
             if (!nearest || Math.abs(nearest.at - nearHz) > 0.1 * nearHz) return 'none';
-            harmonics = { line: lineId, at: nearest.at };
+            harmonics = { line: lineId, at: nearest.at, seconds: secondsAt(cursor) };
             draw();
             return 'drawn';
         },
