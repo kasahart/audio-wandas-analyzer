@@ -18,12 +18,11 @@ from __future__ import annotations
 import json
 import logging
 import math
-import multiprocessing
 import sqlite3
 import time
-from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TypedDict, TypeVar
 
@@ -32,6 +31,7 @@ import wandas as wd
 
 from services.analysis_engine import file_content_id, file_version, read_source
 from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
+from services.worker_processes import Lost, run_each
 
 LOG = logging.getLogger(__name__)
 Answer = TypeVar("Answer")
@@ -289,18 +289,38 @@ def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = No
 Made = list[tuple[Summary | None, str]]
 
 
-def _summarize_task(root: str, target: Target, definition: Definition) -> tuple[Target, Made]:
+#: Why a recording has no row when its process was ended from outside, which on Linux is what too little memory does.
+LOST_REASON = (
+    "The computer probably ran out of memory while reading this recording, so the system stopped it"
+    " (a damaged file can do the same). If the recording is long, cut it into shorter files."
+)
+
+
+def _each(
+    task: Callable[[Target], Made], targets: Sequence[Target], jobs: int | None, should_stop: Callable[[], bool]
+) -> Iterator[tuple[Target, Made]]:
+    if jobs is None:
+        for target in targets:
+            if should_stop():
+                return
+            yield target, task(target)
+        return
+    for target, made in run_each(task, targets, jobs, should_stop):
+        yield target, [(None, LOST_REASON)] if isinstance(made, Lost) else made
+
+
+def _summarize_task(root: str, target: Target, definition: Definition) -> Made:
     file = Path(root) / target.path
     try:
         made = summarize_recording(file, definition)
         # Read again after the answers: a file moved or deleted meanwhile is this row's failure, not the build's.
         stat = file.stat()
     except Exception as error:  # noqa: BLE001 - a recording that cannot be summarised is a row, not a failed build
-        return target, [(None, _reason(error))]
+        return [(None, _reason(error))]
     if file_version(stat) != target.version:
         # Answers of a file that is not the version planned: the next plan sees it as changed and asks again.
-        return target, [(None, "the file changed while it was read")]
-    return target, made
+        return [(None, "the file changed while it was read")]
+    return made
 
 
 class Row(TypedDict):
@@ -430,45 +450,24 @@ class SummaryIndex:
         self,
         root: str | Path,
         targets: Sequence[Target],
-        jobs: int = 1,
+        jobs: int | None = None,
         should_stop: Callable[[], bool] = lambda: False,
         on_row: Callable[[int, int], None] = lambda done, total: None,
         on_result: Callable[[Target, bool], None] = lambda target, ok: None,
     ) -> int:
-        """Computes ``targets`` (``jobs`` processes at a time) and writes each recording's rows when it is done.
+        """Computes ``targets`` and writes each recording's rows when it is done; returns how many were written.
 
-        Returns how many recordings were written. ``should_stop`` is asked between rows: the rows written stay.
+        In ``jobs`` processes of their own, so that a recording too long for the computer's memory ends its process,
+        not this one, and is a failed row; without ``jobs`` in this process. ``should_stop`` is asked between rows:
+        the rows written stay.
         """
         written = 0
-        root_text = str(root)
-        if jobs <= 1:
-            for target in targets:
-                if should_stop():
-                    break
-                done_target, made = _summarize_task(root_text, target, self._definition)
-                self._write(done_target, made)
-                written += 1
-                on_result(done_target, any(summary is not None for summary, _reason_why in made))
-                on_row(written, len(targets))
-            return written
-        # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
-        with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
-            pending: set[Future[tuple[Target, Made]]] = set()
-            queue = list(targets)
-            while queue or pending:
-                while queue and len(pending) < jobs * 2 and not should_stop():
-                    pending.add(pool.submit(_summarize_task, root_text, queue.pop(0), self._definition))
-                if not pending:
-                    break
-                done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                for future in done:
-                    done_target, made = future.result()
-                    self._write(done_target, made)
-                    written += 1
-                    on_result(done_target, any(summary is not None for summary, _reason_why in made))
-                    on_row(written, len(targets))
-                if should_stop():
-                    queue.clear()
+        task = partial(_summarize_task, str(root), definition=self._definition)
+        for target, made in _each(task, targets, jobs, should_stop):
+            self._write(target, made)
+            written += 1
+            on_result(target, any(summary is not None for summary, _reason_why in made))
+            on_row(written, len(targets))
         return written
 
     def _write(self, target: Target, made: Made) -> None:
