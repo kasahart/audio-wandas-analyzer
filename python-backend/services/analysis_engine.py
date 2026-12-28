@@ -105,9 +105,9 @@ SMALL_STFT_BYTES = 512 * 1024 * 1024
 #: Samples, over all channels, taken at a time from a long recording: 64 MiB in float64.
 PART_SAMPLES = 1 << 23
 
-#: Samples, over all channels, an overview's STFT is computed of at a time: small parts keep it in the processor's
-#: cache (its cells take 64 bytes a sample).
-OVERVIEW_PART_SAMPLES = 1 << 20
+#: Samples, over all channels, an overview's STFT is computed of at a time: its cells take 16 bytes a sample, and
+#: smaller parts take longer for the same recording.
+OVERVIEW_PART_SAMPLES = 1 << 22
 
 
 def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
@@ -143,13 +143,15 @@ def _overview(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame) -> wd.Spectrog
     the hop around its column's centre: a sound between the windows is in the overview too (issue #1299).
 
     wandas computes the STFT of windows half a window apart, a part of the recording at a time: at once a long
-    recording's needs many times its own size (issue #1219). A part's samples start one hop before its first window's
+    recording's needs many times its own size (issue #1219). A part's samples start two hops before its first window's
     centre, so every window kept lies whole in its part and holds the samples it holds in the recording: the values
-    are the same bit for bit, however the recording is cut. The window centred on the part's own start is left out;
-    at the two ends of the recording a part ends where the recording does, with the same padding.
+    are the same bit for bit, however the recording is cut. (One hop is enough for that; the second keeps a last part
+    of one window from being shorter than SciPy takes.) The windows before the part's first are left out; at the two
+    ends of the recording a part ends where the recording does, with the same padding.
     """
     channels, count, samples = int(frame.n_channels), whole.n_frames, int(frame.n_samples)
-    hop = max(1, whole.n_fft // 2)
+    # (Rounded up: two hops hold a whole window of an odd length too.)
+    hop = (whole.n_fft + 1) // 2
     settings = {"n_fft": whole.n_fft, "hop_length": hop, "window": whole.window}
     total = int(frame.stft(**settings).n_frames)  # pyright: ignore[reportAttributeAccessIssue]
     #: Each window's column: the one whose centre is nearest its own (between two, the later).
@@ -159,10 +161,10 @@ def _overview(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame) -> wd.Spectrog
     part_frames = max(1, OVERVIEW_PART_SAMPLES // (hop * channels))
     for first in range(0, total, part_frames):
         after = min(total, first + part_frames)
-        start = max(0, first - 1) * hop
+        lead = min(first, 2)
+        start = (first - lead) * hop
         end = samples if after == total else after * hop
         part = frame[:, start:end].astype(FLOAT64).stft(**settings)  # pyright: ignore[reportAttributeAccessIssue]
-        lead = 1 if first else 0
         cells = np.asarray(part.data).reshape(channels, whole.n_freq_bins, -1)[..., lead : lead + after - first]
         power = cells.real**2 + cells.imag**2
         # A window with no value (a gap in the recording) is no largest one; a column of such alone has no value.

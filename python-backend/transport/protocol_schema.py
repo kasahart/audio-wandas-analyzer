@@ -1291,6 +1291,9 @@ DEFINITIONS: dict[str, Schema] = {
             "row": {"type": "integer", "minimum": 0},
             "y": _NUMBER,
             "yStep": _NUMBER,
+            # The value is the largest of a stretch this long (s) around ``x``, not that of one window at ``x`` (an
+            # overview of a long recording).
+            "xSpan": _NUMBER,
             "key": {"type": "string"},
         },
     },

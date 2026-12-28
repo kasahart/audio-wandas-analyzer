@@ -104,6 +104,18 @@ test('a read on an image lane carries the pointer\'s time and frequency; the rea
     assert.deepEqual(seen.mark?.cross, { top: FRAME.top, bottom: FRAME.top + FRAME.height, left: FRAME.left, right: FRAME.left + FRAME.width }, 'a cross through the cell read, across the lane (R7)');
 });
 
+test('a cell that is the largest of a stretch of a long recording says so in the readout (#1299)', () => {
+    const page = figurePage();
+    const { figure } = shown(page);
+    page.mouse(figure.canvas, 'mousemove', FRAME.left + 300, yPx(1000), { buttons: 0 });
+    const [read] = page.reads();
+    const said = cell(read.message.payload as FigureReadPayload, 250, 32, 1, 1000, -12.5);
+    assert.ok(said.status === 'point');
+    read.answer({ ...said, point: { ...said.point, xSpan: 5.0069 } });
+    assert.equal(figure.inspect().readout, 'sound / 1.000 s / 1 kHz / −12.5 dB SPL (highest in 5.0 s)',
+        'Rule: a column\'s largest value is never read as the value at one time (docs/display-rules.md R2). Fix: the readout in src/webview/figure/figure.ts');
+});
+
 test('the arrow keys step a column (← →) or a row (↑ ↓) from the cell read, by its name', () => {
     const page = figurePage();
     const { figure } = shown(page);

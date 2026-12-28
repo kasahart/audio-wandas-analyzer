@@ -20,6 +20,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 import soundfile as sf
+import wandas as wd
 
 from services import analysis_engine
 from services.analysis_engine import AnalysisEngine, compute_spectrogram
@@ -403,3 +404,33 @@ def test_a_large_stft_waits_for_another_process_of_the_app(tmp_path: Path) -> No
     finally:
         other.kill()
         other.communicate()
+
+
+def test_an_overviews_cells_say_the_stretch_they_are_the_largest_of_and_the_cursor_spectrum_is_of_its_own_window(
+    service: AnalysisService, tmp_path: Path
+) -> None:
+    rate = 8000
+    samples = np.random.default_rng(2).normal(0, 0.01, rate * 400).astype(np.float32)
+    path = tmp_path / "long.wav"
+    sf.write(path, samples, rate, subtype="FLOAT")
+    n_fft, hop, window = resolve_stft_params(samples.size, None)
+    assert hop > n_fft
+
+    def image(reply: object) -> ImageData:
+        kept = STORE.get(cast(Any, reply)["channels"][0]["image"])
+        assert isinstance(kept, ImageData)
+        return kept
+
+    assert image(service.track_answers(path)).column_span == hop / rate
+    # Zoomed until its windows touch, a column is one window's again.
+    assert image(service.track_answers(path, time_window=(0.4, 0.41))).column_span is None
+    # The overview is kept now: the spectrum at the cursor is still of the window there, not of its column.
+    found = service.slice_rows(path, cursor_norm=0.5)
+    alone = wd.read(path)[:, found.start_sample : found.end_sample].astype(np.float64).fft(n_fft=n_fft, window=window)
+    (
+        np.testing.assert_array_equal(found.rows, np.asarray(alone.dB).reshape(1, -1)),
+        (
+            "Rule: a column that is the largest of a stretch is no spectrum at a time (issue #1299)."
+            " Fix: slice_rows (services/analysis_service.py)"
+        ),
+    )

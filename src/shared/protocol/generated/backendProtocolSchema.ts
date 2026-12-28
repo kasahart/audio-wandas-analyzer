@@ -2779,6 +2779,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "yStep": {
                     "type": "number"
                 },
+                "xSpan": {
+                    "type": "number"
+                },
                 "key": {
                     "type": "string"
                 }
@@ -5307,6 +5310,7 @@ export interface FigurePoint {
     row?: number;
     y?: number;
     yStep?: number;
+    xSpan?: number;
     key?: string;
 }
 

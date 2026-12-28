@@ -130,6 +130,9 @@ class ImageData:
     #: no 0 Hz bin (a DC offset), so its level axis is not set by a bin it never shows (#1060).
     log_extent: tuple[float, float] | None = None
     log_extent_known: bool = False
+    #: How long (s) a stretch each column holds the largest levels of, where it is not one window's levels: an overview
+    #: of a long recording (analysis_engine.compute_spectrogram). A cell read says so.
+    column_span: float | None = None
     #: The cells are on disk, not in memory (as ``SignalData.on_disk``; the axes stay in memory).
     on_disk: bool = False
 
@@ -528,11 +531,12 @@ def keep_track_image(
     extent: tuple[float, float] | None,
     start: float = 0.0,
     spread: LevelSpread | None = None,
+    column_span: float | None = None,
 ) -> bool:
     """Keeps a channel's STFT levels (``levels_db``: rows of frequency × columns of frames). Across, the lane is the
     recording's own length (the first and last cells reach half a frame past it); up, as a spectrum's axis is.
-    ``extent``, ``spread``: of the whole recording's levels (``ImageData``). ``start``: where the samples
-    the levels are of begin, s into the recording (``centres`` are already of the recording's time)."""
+    ``extent``, ``spread``: of the whole recording's levels, ``column_span``: of a column (``ImageData``). ``start``:
+    where the samples the levels are of begin, s into the recording (``centres`` are already in its time)."""
     nyquist = float(freqs[-1]) if freqs.size else 0.0
     return _keep(
         key,
@@ -546,5 +550,6 @@ def keep_track_image(
             y_limits=_limits(scale, nyquist),
             extent=extent,
             spread=spread,
+            column_span=column_span,
         ),
     )

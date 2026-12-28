@@ -15,7 +15,7 @@ import soundfile as sf
 import wandas as wd
 from scipy.signal import ShortTimeFFT, get_window
 
-from conftest import cursor_lines, pair_lines
+from conftest import cursor_lines, largest_of_columns, pair_lines
 from frames.analysis_spec import MIN_LEVEL_DB
 from services.analysis_engine import AnalysisEngine, compute_spectrogram
 from services.analysis_service import AnalysisService
@@ -209,8 +209,12 @@ def test_sparse_stft_time_axes_and_amplitudes_match_scipy(n_fft: int, window: st
     )
     frame = frame.with_calibration({0: wd.ChannelCalibration(factor=2.0, unit="Pa", ref=2e-5)})
     transform = ShortTimeFFT(get_window(window, n_fft), hop=hop, fs=rate, mfft=n_fft, scale_to="magnitude")
-    expected = transform.stft(np.asarray(frame.data))
-    expected[:, 1:-1, :] *= 2
+    count = transform.stft(np.asarray(frame.data)).shape[-1]
+    # Every sound: windows half a window apart, and the largest of those around each column.
+    close = ShortTimeFFT(get_window(window, n_fft), hop=n_fft // 2, fs=rate, mfft=n_fft, scale_to="magnitude")
+    dense = close.stft(np.asarray(frame.data))
+    dense[:, 1:-1, :] *= 2
+    expected = largest_of_columns(dense, n_fft // 2, hop, count)
     local_times = np.arange(expected.shape[-1]) * hop / rate
     source_times = frame.source_time_offset[:, None] + local_times[None, :]
     centers = frame.source_time_offset[:, None] + transform.t(frame.n_samples)[None, :]
@@ -221,7 +225,8 @@ def test_sparse_stft_time_axes_and_amplitudes_match_scipy(n_fft: int, window: st
         np.testing.assert_allclose(result.times, local_times)
         np.testing.assert_allclose(result.source_times, source_times)
         np.testing.assert_allclose(result.frame_center_times, centers)
-        np.testing.assert_allclose(np.asarray(result.data), expected, rtol=1e-6, atol=1e-7)
+        # (Magnitudes: windows of a steady tone are as large as one another but for their last digits.)
+        np.testing.assert_allclose(np.abs(np.asarray(result.data)), np.abs(expected), rtol=1e-6, atol=1e-7)
         assert result.channels[0].unit == "Pa"
         assert result.channels[0].calibration.factor == 1.0
     assert frame.channels[0].calibration.factor == 2.0
