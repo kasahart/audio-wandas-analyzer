@@ -98,7 +98,7 @@ test('Space is the press of the button that has the focus, never playback; the l
     assert.deepEqual(keydownIntent(key('+', 'Equal'), { ...idle, pressableFocused: true }), { kind: 'shortcut', action: 'zoom-in' });
     const { document } = new JSDOM('<button id="b"><span id="in"></span></button><details><summary id="s"></summary></details><a id="a" href="#"></a><div role="menuitemradio" id="m"></div><div id="sep" role="separator" tabindex="0"></div><canvas id="c"></canvas>').window;
     const pressable = ['b', 's', 'a', 'm', 'sep', 'c'].filter(id => keydownContextFor(document.getElementById(id), null).pressableFocused);
-    assert.deepEqual(pressable, ['b', 's', 'a', 'm'], rule);
+    assert.deepEqual(pressable, ['b', 's', 'm'], rule);
 });
 
 test('keydownIntent moves the time cursor with arrows only while a track canvas has focus (R7)', () => {

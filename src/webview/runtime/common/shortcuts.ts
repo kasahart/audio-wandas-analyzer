@@ -138,7 +138,7 @@ export interface KeydownEventLike {
 export interface KeydownContext {
     helpOpen: boolean;
     textEntryFocused: boolean;
-    /** A button, a link or a menu's item has the focus: Space is its own press (docs/design-spec.md D17). */
+    /** A button or a menu's item has the focus: Space is its own press (docs/design-spec.md D17). */
     pressableFocused: boolean;
     trackCanvasFocused: boolean;
 }
@@ -150,7 +150,8 @@ export interface FocusedElementLike {
     closest?(selector: string): unknown;
 }
 
-const PRESSABLE = 'button, summary, a, [role="button"], [role^="menuitem"], [role="option"], [role="checkbox"], [role="switch"], [role="tab"]';
+/** What Space presses while it has the focus (not a link, which only Enter opens). */
+export const PRESSABLE = 'button, summary, [role="button"], [role^="menuitem"], [role="option"], [role="checkbox"], [role="switch"], [role="tab"]';
 
 export function keydownContextFor(active: FocusedElementLike | null, helpOverlay: { hidden: boolean } | null): KeydownContext {
     return {
