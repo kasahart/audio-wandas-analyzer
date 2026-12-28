@@ -16,14 +16,17 @@ export type ShowDirectoryPicker = (options: { mode: 'read' }) => Promise<FolderE
 
 /**
  * Reads one entry of a folder; one that cannot be read (no permission, a link to nothing) is added to `unreadable` by its
- * path and the rest of the folder is still read. Only a failure of the opened folder itself reaches the caller.
+ * path and the rest of the folder is still read. A folder's own entries are listed before any is read, so one whose list
+ * fails midway is left out whole. Only a failure of the opened folder itself reaches the caller.
  */
 async function readOr(unreadable: string[], path: string, read: () => Promise<void>): Promise<void> {
     try { await read(); } catch { unreadable.push(path); }
 }
 
 export async function collectSourceFiles(directory: FolderEntryHandle & { kind: 'directory' }, prefix: string, found: FoundFile[], unreadable: string[]): Promise<void> {
-    for await (const entry of directory.values()) {
+    const entries: FolderEntryHandle[] = [];
+    for await (const entry of directory.values()) entries.push(entry);
+    for (const entry of entries) {
         const path = `${prefix}/${entry.name}`;
         if (entry.kind === 'directory') await readOr(unreadable, path, () => collectSourceFiles(entry, path, found, unreadable));
         else if (isSupportedAudioFile(entry.name)) await readOr(unreadable, path, async () => { found.push({ path, file: await entry.getFile() }); });
@@ -35,13 +38,13 @@ const readEntryBatch = (reader: FileSystemDirectoryReader): Promise<FileSystemEn
 /** A dropped folder arrives as an entry whose reader returns its children in batches until an empty one. */
 export async function collectDroppedSourceFiles(directory: FileSystemDirectoryEntry, prefix: string, found: FoundFile[], unreadable: string[]): Promise<void> {
     const reader = directory.createReader();
-    for (let batch = await readEntryBatch(reader); batch.length; batch = await readEntryBatch(reader)) {
-        for (const entry of batch) {
-            const path = `${prefix}/${entry.name}`;
-            if (entry.isDirectory) await readOr(unreadable, path, () => collectDroppedSourceFiles(entry as FileSystemDirectoryEntry, path, found, unreadable));
-            else if (isSupportedAudioFile(entry.name)) {
-                await readOr(unreadable, path, async () => { found.push({ path, file: await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)) }); });
-            }
+    const entries: FileSystemEntry[] = [];
+    for (let batch = await readEntryBatch(reader); batch.length; batch = await readEntryBatch(reader)) entries.push(...batch);
+    for (const entry of entries) {
+        const path = `${prefix}/${entry.name}`;
+        if (entry.isDirectory) await readOr(unreadable, path, () => collectDroppedSourceFiles(entry as FileSystemDirectoryEntry, path, found, unreadable));
+        else if (isSupportedAudioFile(entry.name)) {
+            await readOr(unreadable, path, async () => { found.push({ path, file: await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)) }); });
         }
     }
 }

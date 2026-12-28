@@ -695,7 +695,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. `csv`: its attribute CSV; `unreadable`: what of it could not be read. */
     function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }, unreadable: string[] = []): void {
-        const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable)}` : text);
+        const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable.map(path => path.slice(rootName.length + 1)))}` : text);
         if (!files.length) { announceOpened(strings.selectionNoSupported); return; }
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
         if (!listOpenedFolder(folder, rootName, files)) {

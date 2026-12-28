@@ -31,7 +31,11 @@ test('the folder picker and a dropped folder both list only supported audio file
 
 test('what cannot be read inside a folder is left out and named; the folder itself failing reaches the caller', async () => {
     const refused = async (): Promise<never> => { throw new DOMException('no permission', 'NotReadableError'); };
-    const locked = { kind: 'directory', name: 'locked', values: () => ({ [Symbol.asyncIterator]: () => ({ next: refused }) }) } as FolderEntryHandle & { kind: 'directory' };
+    // Its list fails after the first entry: that entry is left out with it, as the message says.
+    const locked = { kind: 'directory', name: 'locked', values: async function* () {
+        yield { kind: 'file', name: 'first.wav', getFile: async () => file('first.wav') };
+        await refused();
+    } } as FolderEntryHandle & { kind: 'directory' };
     const root = { kind: 'directory', name: 'rec', values: async function* () {
         yield locked;
         yield { kind: 'file', name: 'gone.wav', getFile: refused };
@@ -43,7 +47,13 @@ test('what cannot be read inside a folder is left out and named; the folder itse
     await assert.rejects(collectSourceFiles(locked, 'locked', [], []), /no permission/u);
 
     const fails = (_done: unknown, failed: (error: Error) => void): void => failed(new Error('no permission'));
-    const lockedEntry = { name: 'locked', isDirectory: true, createReader: () => ({ readEntries: fails }) } as unknown as FileSystemDirectoryEntry;
+    const lockedEntry = { name: 'locked', isDirectory: true, createReader: () => {
+        let reads = 0;
+        return { readEntries: (done: (entries: unknown[]) => void, failed: (error: Error) => void) => {
+            if (reads++) fails(done, failed);
+            else done([{ name: 'first.wav', isDirectory: false, file: (given: (value: File) => void) => given(file('first.wav')) }]);
+        } };
+    } } as unknown as FileSystemDirectoryEntry;
     const batches = [[lockedEntry, { name: 'gone.wav', isDirectory: false, file: fails }, { name: 'b.wav', isDirectory: false, file: (done: (value: File) => void) => done(file('b.wav')) }], []];
     const dropped: FoundFile[] = [], undropped: string[] = [];
     await collectDroppedSourceFiles({ name: 'rec', isDirectory: true, createReader: () => ({ readEntries: (done: (entries: unknown[]) => void) => done(batches.shift() ?? []) }) } as unknown as FileSystemDirectoryEntry, 'rec', dropped, undropped);
