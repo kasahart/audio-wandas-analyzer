@@ -106,7 +106,7 @@ export interface TrackStageDeps {
      * comparison has nothing of it to show (the host still reading it, the browser build's Python starting).
      */
     tracksRead?(): { read: number; total: number };
-    /** What is compared: the recordings in their slots, the one compared now, and whether the base is the group's. */
+    /** What is compared: the recordings in their slots, the one compared now, whether the base is the group's, and the region. */
     comparison: ComparisonState;
     /** The base of a compared file and its name. */
     basePaths(comparePath: string, group?: boolean): string[];
@@ -139,9 +139,6 @@ export interface TrackStageDeps {
     openRecipe?(): void;
     /** Whether the track view is the screen in front (the entry table not over it). */
     inFront(): boolean;
-    /** The app's one region (seconds of the tracks' time axis; null: the whole recordings), which the region chip shows and sets. */
-    region(): EntryRegion | null;
-    setRegion(region: EntryRegion | null): void;
     /** Its part the recordings compared are computed over: as far as the line compared now has it. */
     regionReached(region: EntryRegion, compared: string | null): EntryRegion;
     /** Esc: back to where the comparison was opened from (the tracks, or the entry table). */
@@ -285,8 +282,6 @@ const TAP_MS = 250;
 const IMAGE_FRAMES = new Set(['SpectrogramFrame', 'CepstrogramFrame', 'RoughnessFrame']);
 
 
-/** The same region, exactly: both are the seconds the app holds, and a smaller difference can be another sample. */
-const sameRegion = (one: EntryRegion | null, other: EntryRegion | null): boolean => (one && other ? one.start === other.start && one.end === other.end : one === other);
 
 export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const { strings, document } = deps;
@@ -298,7 +293,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** The part of the files compared: the region's, as far as they have it. */
     // (Of the slots alone: asked for every picture. A line that is hidden or not read gives way in regionReached.)
     const comparedSlot = (): string | null => { const slots = comparison.slots(); return comparedPathOf(slots, slots.filter((line): line is string => !!line), state.held, comparison.compared()); };
-    const liveRegion = (): EntryRegion | null => (state.regionSet ? deps.regionReached(state.regionSet, comparedSlot()) : null);
+    const liveRegion = (): EntryRegion | null => { const region = comparison.region(); return region && deps.regionReached(region, comparedSlot()); };
     const basis = (filePath: string): string => deps.basis?.(filePath) ?? '';
     const offsetOf = (line: string): number => deps.offsets?.().get(fileOfKey(line)) ?? 0;
     // The comparison's lines are row keys (#1027): its pictures are asked of their files, each line's channel being in
@@ -314,7 +309,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Holding a step shows the picture on screen without it (the step before it, when it is the one on screen).
         canHold: step => !!holdSpec(step),
         onStepHold: step => { state.heldStep = step; deps.rerender(); },
-        onRegionSet: next => { state.regionSet = next; wholeZoom(); deps.setRegion(next); },
+        onRegionSet: next => { wholeZoom(); comparison.setRegion(next); deps.rerender(); },
         onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
         ...(deps.openRecipe ? { openRecipe: () => deps.openRecipe?.() } : {}),
@@ -749,9 +744,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const recipe = deps.recipe();
         const id = chosen();
         const shownStage = state.stage && recipe && recipeSteps(recipe.recipe).find(step => step.id === state.stage)?.bypassed ? state.stage : id;
-        stepBar.set({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: state.regionSet, regionReached: liveRegion(), failed: recipe?.failed, ...earliest() });
-        // The region changed on another screen: the bar takes it once it has the chain, as one edit ↶ takes back.
-        if (recipe && !sameRegion(deps.region(), state.regionSet) && stepBar.importRegion(deps.region())) return;
+        // A region changed on another screen the bar takes as one edit, which asks for the next drawing.
+        if (stepBar.follow({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: comparison.region(), regionReached: liveRegion(), failed: recipe?.failed, ...earliest() })) return;
         source.drawing();
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
@@ -1031,7 +1025,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const eventKeys = triggersHere.flatMap(step => files.map(path => eventsOf(step.id, path, step.id === viewTrigger ? undefined : partner)));
         eventsOut = new Set(eventKeys);
         sayEventsBack(eventKeys.filter(key => leftOutElsewhere(recipe.recipe, key)));
-        const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, state.regionSet));
+        const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, comparison.region()));
         headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';

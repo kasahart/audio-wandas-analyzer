@@ -168,3 +168,15 @@ test('with a step\'s form open, a press on another step shows that step and puts
     assert.equal(bar.element.querySelector('[data-step-form]'), null, 'Fix: src/webview/runtime/steps/stepBar.ts, the click on [data-step-hold]');
     assert.equal(bar.element.querySelector('.step-chip.is-current')?.getAttribute('data-step-id'), last);
 });
+
+test('a region changed on another screen comes to the bar as one edit ↶ takes back, once there is a chain', () => {
+    const why = 'Rule: 区間は一つ (docs/display-rules.md): ↶ in Compare takes back a region set in Tracks too. Fix: follow in src/webview/runtime/steps/stepBar.ts';
+    const { bar, regions } = mountBar();
+    const region = { start: 1, end: 2 };
+    assert.equal(bar.follow({ recipe: null, regionRange: region }), false, 'no chain yet: nothing to edit');
+    assert.equal(bar.follow({ recipe: entry, sampleRate: 16000, channels: 1, regionRange: region }), true, why);
+    assert.deepEqual(regions, [region], why);
+    assert.equal(bar.follow({ recipe: entry, sampleRate: 16000, channels: 1, regionRange: region }), false, 'the same region again is no edit');
+    bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
+    assert.deepEqual(regions, [region, null], why);
+});

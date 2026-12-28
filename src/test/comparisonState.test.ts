@@ -26,3 +26,18 @@ test('a list handed to it and changed afterwards changes nothing in it', () => {
     list[1] = null;
     assert.deepEqual(state.slots(), ['/a.wav', '/b.wav', null, null], RULE);
 });
+
+test('a region taken away can be brought back, until the recordings it was of are gone; each change is told', () => {
+    const state = createComparisonState();
+    let told = 0;
+    state.onRegionSet(() => { told += 1; });
+    state.setRegion({ start: 0.5, end: 1 });
+    state.setRegion({ start: 1, end: 1.5 });
+    state.setRegion(null);
+    assert.deepEqual([state.region(), state.regionTakenAway()], [null, { start: 1, end: 1.5 }], RULE);
+    state.setRegion(null);
+    assert.deepEqual(state.regionTakenAway(), { start: 1, end: 1.5 }, 'taken away twice: the one there was');
+    state.setRegion({ start: 1, end: 1.5 });
+    state.forgetRegion();
+    assert.deepEqual([state.region(), state.regionTakenAway(), told], [null, null, 6], RULE);
+});

@@ -38,10 +38,13 @@ export { STEP_TAP_MS } from './stepGestures';
 export interface StepBar {
     element: HTMLElement;
     set(state: StepBarState): void;
+    /**
+     * `set` for the bar that sets the region: one set, changed or taken away on another screen since the bar last had it
+     * is taken as an edit ↶ takes back. True then: onRegionSet was called for it, and the bar is to be set anew.
+     */
+    follow(state: StepBarState): boolean;
     /** Closes an open settings form or menu; true when there was one, so Esc stops there. */
     close(): boolean;
-    /** The region set or taken away (null) on another screen, as an edit ↶ takes back; false when there is nothing to change. */
-    importRegion(range: RegionRange | null): boolean;
     /**
      * An edit made on the comparison (an event left out), as ↶ takes back; `said` in the footer. Returns how to take it
      * back as if never made (no ↷ for it), while it is still the last edit: a double click's second press (R13).
@@ -346,6 +349,9 @@ export function createStepBar(deps: {
         footer(strings.stepRegionAdded);
         element.querySelector<HTMLElement>('[data-step-region-param]')?.focus();
     }
+    /** The same region, exactly: both are the seconds the app holds, and a smaller difference can be another sample. */
+    const sameRegion = (one: RegionRange | null, other: RegionRange | null): boolean => (one && other ? one.start === other.start && one.end === other.end : one === other);
+    /** The region set or taken away (null) on another screen, as an edit ↶ takes back; false when there is nothing to change. */
     function importRegion(range: RegionRange | null): boolean {
         if (!state.recipe || !deps.onRegionSet) return false;
         if (!range) { if (!state.regionRange) return false; clearRegion(); return true; }
@@ -602,16 +608,23 @@ export function createStepBar(deps: {
             footer(strings.stepMoved.replace('{op}', stepNamed(step.name, strings)));
         },
     });
+    function set(next: StepBarState): void {
+        state = next;
+        // Re-rendering would wipe what the user is typing into an open form or the menu's filter.
+        if (!open && !menu && !presetOpen && !listed) render();
+    }
     return {
         element,
         dispose() { removeKeys(); document.removeEventListener('pointerdown', pressedOutside, true); observer?.disconnect(); },
-        set(next: StepBarState): void {
-            state = next;
-            // Re-rendering would wipe what the user is typing into an open form or the menu's filter.
-            if (!open && !menu && !presetOpen && !listed) render();
+        set,
+        follow(next: StepBarState): boolean {
+            const before = state.regionRange ?? null, region = next.regionRange ?? null;
+            if (sameRegion(before, region)) { set(next); return false; }
+            // (Until the chain is there the bar keeps the region it had: the edit is made once there is one to edit.)
+            set({ ...next, regionRange: before });
+            return importRegion(region);
         },
         close,
-        importRegion,
         opened: () => !!(open || menu || presetOpen || listed),
         conditions() {
             if (!state.recipe) return '';

@@ -282,7 +282,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         holdsLoop: () => frameDrag !== null || frameKeys !== null,
         outsideRegion(idx) {
-            const result = state.results[idx], region = eventHeard ? null : timesHeld.region;
+            const result = state.results[idx], region = eventHeard ? null : comparison.region();
             if (!result || !region) return false;
             // (The pressed track's own offset: one file may be two tracks. A length not known refuses nothing.)
             const start = trackRuntimeAt(idx).offsetSeconds, seconds = result.durationSeconds;
@@ -603,7 +603,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     const rowFileWindow = (track: TrackRowsTrack): SpectrogramWindow => ({ startNorm: track.window[0] / track.durationSeconds, endNorm: track.window[1] / track.durationSeconds });
     /** What the frame spans, as its corners say it: `region` in the seconds of the axis under it, and the band. */
-    function frameWords(region: { start: number; end: number } | null = timesHeld.region): { time: string; band: string } | null {
+    function frameWords(region: { start: number; end: number } | null = comparison.region()): { time: string; band: string } | null {
         return region && listenBand ? { time: secondsSpanText(region.start, region.end), band: bandText(listenBand) } : null;
     }
     /**
@@ -652,7 +652,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * the sound this press started stopped (a sound it stopped is not started again: one press never sounds twice).
      */
     function rowTouched(norm: number, trackId: TrackId): () => void {
-        const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = timesHeld.region, clickedBefore = clickedLoop;
+        const cursorBefore = viewState.cursor, loopBefore = viewState.loop, regionBefore = comparison.region(), clickedBefore = clickedLoop;
         // (On its very end the loop stays too; no sound of it is left after that place, so it plays from its start.)
         const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
         const sounding = soundingTrackId(), sounds = playback.soundsFrom(trackId, norm, true);
@@ -666,7 +666,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         return () => {
             if (started && (playback.trackId === trackId || playback.waitingTrackId === trackId)) playback.stop(trackId, { keepCursor: true });
             clickedLoop = clickedBefore;
-            moveCursor(cursorBefore); setRegion(regionBefore); scheduleSpectrumRefresh('immediate');
+            moveCursor(cursorBefore); comparison.setRegion(regionBefore); scheduleSpectrumRefresh('immediate');
         };
     }
     /** What the mouse does on a spectrogram outside the rows, for the hint line. */
@@ -682,7 +682,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      * the app's one region and the band ▶ plays through, set at the release; what played through the frame plays on.
      */
     const pictureGestures: PictureGestures = {
-        region: () => timesHeld.region,
+        region: () => comparison.region(),
         band: () => listenBand,
         cursor: () => secondsAt(viewState.cursor),
         framed(region, band) {
@@ -929,10 +929,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         resetZoom,
         seek: (norm, row) => rowTouched(norm, row.id as TrackId),
         loop: (start, end) => {
-            const before = timesHeld.region;
+            const before = comparison.region();
             disableFollowCursor();
             setLoopRegion({ start, end });
-            return () => setRegion(before);
+            return () => comparison.setRegion(before);
         },
         band: hz => spectrumBanded(hz),
         listen: () => listenBand,
@@ -1149,17 +1149,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let spectrogramFrequencyView: { lowHz: number; highHz: number } | null = null;
     /** What is compared, for every screen, playback and the report (state/comparison.ts). */
     const comparison = createComparisonState();
-    /** The region last taken away (a press outside the frame, Region ×, Play through, Compare's ×), in seconds: Repeat brings it back. */
-    let regionTakenAway: LoopRegion | null = null;
     /** The trigger's event being listened to: the view's loop is, for now, its stretch and not the region. */
     let eventHeard: { path: string; start: number; end: number } | null = null;
     /**
-     * The app has one region, in seconds of the tracks' shared time axis (docs/display-rules.md, 区間は一つ): the frame's
-     * width in Tracks, the region chip in Compare, what plays, what is computed and what is written out. It is held here
-     * and nowhere else; the view's loop (viewState.loop) is its part of the tracks' time span, as fractions, to draw and
-     * play by. The cursor's seconds are held too, for a track's offset to leave it at its time (keepTimes).
+     * The tracks' time span the view's fractions are of, and the cursor's seconds, for a track's offset to leave the
+     * cursor and the region at their times (keepTimes). The region's seconds are the comparison's (state/comparison.ts);
+     * the view's loop (viewState.loop) is its part of the span, to draw and play by (showRegion).
      */
-    const timesHeld: { span: TimelineSpan | null; region: LoopRegion | null; cursor: number } = { span: null, region: null, cursor: 0 };
+    const timesHeld: { span: TimelineSpan | null; cursor: number } = { span: null, cursor: 0 };
     function secondsAt(norm: number): number {
         timesHeld.span ??= trackStore.globalSpan();
         return timesHeld.span.startSec + norm * timesHeld.span.spanSec;
@@ -1171,21 +1168,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const { startSec, spanSec } = trackStore.globalSpan();
         return (seconds - startSec) / spanSec;
     }
-    /** Sets the region, or takes it away (null: the whole recordings), whichever screen it is done on. */
-    function setRegion(seconds: LoopRegion | null): void {
-        if (!seconds && timesHeld.region) regionTakenAway = timesHeld.region;
-        timesHeld.region = seconds;
-        showRegion();
-    }
     /** The region set by its places on the tracks' time span, as a drag on a track gives them. */
     function setLoopRegion(region: LoopRegion | null): void {
-        setRegion(region && { start: secondsAt(region.start), end: secondsAt(region.end) });
+        comparison.setRegion(region && { start: secondsAt(region.start), end: secondsAt(region.end) });
     }
+    comparison.onRegionSet(showRegion);
     /** The view's loop: the region as far as the tracks' time span has it; one it does not reach is out of sight until it does. */
     function showRegion(): void {
         // (The span the loop's places are of, for keepTimes to know when it changes.)
         if (!timesHeld.span) timesHeld.cursor = secondsAt(viewState.cursor);
-        const { startSec, spanSec } = trackStore.globalSpan(), region = timesHeld.region;
+        const { startSec, spanSec } = trackStore.globalSpan(), region = comparison.region();
         const [start, end] = region ? [region.start, region.end].map(at => Math.max(0, Math.min(1, (at - startSec) / spanSec))) : [0, 0];
         eventHeard = null;
         viewState.setLoop(end > start ? { start, end } : null);
@@ -2016,11 +2008,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             soundStarts: () => { const trackId = soundingTrackId(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
             touchPlays: () => layout.touchPlays,
             frame: {
-                region(filePath) { const at = tileOffset(filePath), region = timesHeld.region; return region && { start: region.start - at, end: region.end - at }; },
+                region(filePath) { const at = tileOffset(filePath), region = comparison.region(); return region && { start: region.start - at, end: region.end - at }; },
                 band: () => listenBand,
                 place(filePath, region, band) {
                     const at = tileOffset(filePath);
-                    if (region) setRegion({ start: region.start + at, end: region.end + at });
+                    if (region) comparison.setRegion({ start: region.start + at, end: region.end + at });
                     if (band) spectrumBanded(band);
                     scheduleRender();
                 },
@@ -2114,6 +2106,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const playing = tilePlaying ?? playingPath();
         const lines = comparison.slots();
         const names = entryScreen.roleNames();
+        const region = comparison.region();
         return {
             shown: entryScreen.isListed() || trackStore.activeIds().length > 0,
             playing: playing !== null,
@@ -2124,7 +2117,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             touchPlays: layout.touchPlays,
             roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
             chain: stop === 'tiles' && tilePanel ? tilePanel.chains() : null,
-            region: timesHeld.region && { from: timesHeld.region.start, to: timesHeld.region.end },
+            region: region && { from: region.start, to: region.end },
             band: listenBand && { from: listenBand.low, to: listenBand.high },
             event: eventHeard && playing === eventHeard.path ? { from: eventHeard.start, to: eventHeard.end } : null,
             bandSaid: listenBand && { text: bandText(listenBand), making: listenBandState?.state === 'making' },
@@ -2168,7 +2161,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (of === 'region') {
             const { startSec, spanSec } = trackStore.globalSpan(), last = trackStore.activeIds().length ? startSec + spanSec : Infinity;
             if (ends && ends.from >= last) { sayHere(STR.typedOutside.replace('{end}', () => secondsText(last))); return; }
-            setRegion(ends && { start: ends.from, end: Math.min(ends.to, last) });
+            comparison.setRegion(ends && { start: ends.from, end: Math.min(ends.to, last) });
         } else {
             const top = Math.max(0, ...state.results.map(result => (result.sampleRateHz || 0) / 2)) || Infinity;
             if (ends && ends.from >= top) { sayHere(STR.typedOutside.replace('{end}', () => frequencyText(top))); return; }
@@ -2188,7 +2181,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             else if (refused) sayHere(refused);
             else if (action.mode === 'through') { if (viewState.loop) { setLoopRegion(null); scheduleRender(); } }
             else if (!viewState.loop) {
-                if (regionTakenAway) { setRegion(regionTakenAway); scheduleRender(); }
+                const before = comparison.regionTakenAway();
+                if (before) { comparison.setRegion(before); scheduleRender(); }
                 if (!viewState.loop) sayHere(STR.playModeNoLoop);
             }
         } else roleAtHand(action.slot);
@@ -2400,8 +2394,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const record = path ? trackRecordForPath(path) : null;
             if (record) requestAnimationFrame(function () { document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' }); });
         },
-        region: () => timesHeld.region,
-        setRegion: region => { setRegion(region); scheduleRender(); },
         regionReached,
         play(line, event, fromStart = false) {
             // A line plays its file (every channel of it).
@@ -2634,9 +2626,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // Another folder, or the list cleared: what was chosen, the region and the band were of the recordings before.
         if (newFolder || !filePaths.length) {
             Object.assign(chosenRecording, { file: null, entryPick: null });
-            timesHeld.region = null;
-            regionTakenAway = null;
-            showRegion();
+            comparison.forgetRegion();
             setListenBand(null);
         }
         selection.showListing(label, filePaths, newFolder);
@@ -4062,7 +4052,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const said = (region ? STR.recipeOpenedRegion.replace('{range}', secondsSpanText(start, end)) : STR.recipeOpened).replace('{name}', file.name);
             // One edit of the step bar: ↶ brings back the chain and the region that were there.
             if (stageMode) stageMode.openRecipe(opened.recipe, said, region, file.name.replace(/(\.recipe)?\.json$/iu, ''));
-            else { entryScreen.setRecipe(opened.recipe); if (region) setRegion(region); }
+            else { entryScreen.setRecipe(opened.recipe); if (region) comparison.setRegion(region); }
             taskStatus(said, 'done');
         })(); });
         input.click();
