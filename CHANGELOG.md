@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- Opening a folder works when one of its subfolders cannot be read (`lost+found`, a restricted folder on a share): the rest is listed, and a message names what was left out. Nothing was listed before. The browser version does the same (#1229).
+
 ## 0.4.0
 
 **New**
