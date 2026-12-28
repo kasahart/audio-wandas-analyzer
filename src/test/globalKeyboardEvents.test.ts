@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { attachGlobalKeyboardListeners } from '../webview/runtime/common/globalKeyboardEvents';
+import { attachGlobalKeyboardListeners, keepAltDragFromMenuBar } from '../webview/runtime/common/globalKeyboardEvents';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 
 function setup(options: { helpHidden?: boolean } = {}) {
@@ -90,4 +90,22 @@ test('two bundles on one window share its router: the help closes before a popov
     escape();
     assert.deepEqual(calls, ['help:Escape', 'about:Escape']);
     assert.equal(keyRouterFor(window), second.keyRouterFor(window));
+});
+
+test('a press and a release of the pointer with Alt held each send a key that does nothing, so VS Code does not take Alt for its menu bar (#1206)', () => {
+    const { window } = new JSDOM('<!doctype html><body><canvas></canvas></body>');
+    const keys: string[] = [];
+    window.addEventListener('keydown', event => keys.push(`${event.key}:${event.altKey}:${(event.target as Element).tagName}`));
+    const dispose = keepAltDragFromMenuBar(window as unknown as Parameters<typeof keepAltDragFromMenuBar>[0]);
+    const canvas = window.document.querySelector('canvas') as unknown as HTMLCanvasElement;
+    const pointer = (type: string, altKey: boolean) => canvas.dispatchEvent(new window.MouseEvent(type, { bubbles: true, altKey }));
+    pointer('pointerdown', false);
+    pointer('pointerup', false);
+    assert.deepEqual(keys, [], 'a plain press sends nothing');
+    pointer('pointerdown', true);
+    pointer('pointerup', true);
+    assert.deepEqual(keys, ['Unidentified:true:BODY', 'Unidentified:true:BODY']);
+    dispose();
+    pointer('pointerdown', true);
+    assert.equal(keys.length, 2, 'taken off again');
 });
