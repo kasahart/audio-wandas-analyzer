@@ -1381,7 +1381,7 @@ export function createFigure(options: FigureOptions): Figure {
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
             // As every plot's readout row writes it: the line's name (of the recording the point was read of), then where and what (R7).
-            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, 1)))].filter(Boolean).join(' / ');
+            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
         }
         if (selected) return '';
         if (said === 'no-value') return words.plotNoValue;
