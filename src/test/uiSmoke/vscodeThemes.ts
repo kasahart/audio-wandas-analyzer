@@ -86,14 +86,16 @@ export const wordsOn = (page: Page, selector: string): Promise<Words[]> => page.
     const taken = new Set<Node>();
     for (const element of document.querySelectorAll(selector)) {
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-        while (walker.nextNode()) {
-            const node = walker.currentNode, holder = node.parentElement!;
-            if (taken.has(node) || !node.textContent?.trim() || !holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || holder.closest(':disabled, [aria-disabled="true"]')) continue;
+        // (A field's words are its value, in no text node.)
+        const nodes: Array<{ node: Node; holder: Element; text: string }> = element instanceof HTMLInputElement ? [{ node: element, holder: element, text: element.value.trim() }] : [];
+        while (walker.nextNode()) nodes.push({ node: walker.currentNode, holder: walker.currentNode.parentElement!, text: walker.currentNode.textContent?.trim() ?? '' });
+        for (const { node, holder, text } of nodes) {
+            if (taken.has(node) || !text || !holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || holder.closest(':disabled, [aria-disabled="true"]')) continue;
             taken.add(node);
             const { ink, ground } = painted(holder);
             if (roles.includes(hex(read(getComputedStyle(holder).color))) || roles.includes(hex(ground)) || holder.closest('.role-chip-face, .role-chip-mark')) continue;
             const [low, high] = [light(ink), light(ground)].sort((a, b) => a - b);
-            found.push({ text: node.textContent.trim(), of: (element.getAttribute('data-action') ?? element.className) || element.tagName, ink: hex(ink), ground: hex(ground), ratio: Math.round((high + 0.05) / (low + 0.05) * 100) / 100 });
+            found.push({ text, of: (element.getAttribute('data-action') ?? element.className) || element.tagName, ink: hex(ink), ground: hex(ground), ratio: Math.round((high + 0.05) / (low + 0.05) * 100) / 100 });
         }
     }
     return found;

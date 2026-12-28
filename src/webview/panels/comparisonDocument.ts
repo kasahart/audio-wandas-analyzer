@@ -1257,7 +1257,7 @@ export function renderComparisonStyles(): string {
             border-radius: 2px; padding: 1px 3px; width: 56px; text-align: right;
             cursor: text;
         }
-        .track-offset-input { width: 5em; font-size: inherit; font-family: var(--font-mono); text-align: right; background: var(--vscode-input-background, #1e1e1e); color: var(--vscode-input-foreground, #d4d4d4); border: 1px solid var(--vscode-input-border, #3c3c3c); border-radius: 2px; }
+        .track-offset-input { width: 5em; font-size: inherit; font-family: var(--font-mono); text-align: right; background: var(--vscode-input-background, var(--surface)); color: var(--vscode-input-foreground, var(--text)); border: 1px solid var(--vscode-input-border, var(--edge)); border-radius: 2px; }
         .track-canvas-stack { flex: 1; position: relative; min-width: 0; }
         /* A trigger's tracks: a mark per event over the lane (▶ plays it, × leaves it out), the lane's count in its corner. */
         .stage-event-marks { position: absolute; top: 0; pointer-events: none; }

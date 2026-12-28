@@ -146,7 +146,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
         input.step = 'any';
         input.placeholder = 'auto';
         input.setAttribute('aria-label', text);
-        input.style.cssText = 'width:90px;background:var(--vscode-input-background,#3c3c3c);color:inherit;border:1px solid var(--vscode-input-border,#555);border-radius:2px;padding:2px 4px;font-size:12px;';
+        input.style.cssText = 'width:90px;background:var(--vscode-input-background,var(--surface));color:var(--vscode-input-foreground,var(--text));border:1px solid var(--vscode-input-border,var(--edge));border-radius:2px;padding:2px 4px;font-size:12px;';
         label.append(caption, input);
         return [label, input];
     }
@@ -254,8 +254,15 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             if (pop.style.display === 'none') return false;
             if (event.key === 'Escape') { close(); return true; }
             // A key on one of the popover's buttons (Space, Enter) is the button's own: it goes to no table, plot
-            // or playback behind. Its fields keep theirs (Enter applies, from their own listener).
+            // or playback behind. Its fields keep theirs, but Enter applies. (Here, not in a listener of the field: a
+            // screen behind that leaves a field its keys stops them on their way to it. The Enter that confirms a
+            // Japanese conversion is the conversion's: keyCode 229 where isComposing is already off.)
             const target = event.target as Element | null;
+            if (event.key === 'Enter' && (target === minInput || target === maxInput) && !event.isComposing && event.keyCode !== 229) {
+                event.preventDefault();
+                applyButton.click();
+                return true;
+            }
             return !!target && pop.contains(target) && !target.closest('input, textarea, select');
         },
     }) : () => undefined;
