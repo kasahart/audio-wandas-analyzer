@@ -565,6 +565,12 @@ def test_a_note_that_cannot_be_read_stops_nothing(temporary: Path) -> None:
         (temporary / f"awa-recording-{name}.json").write_text(text)
     module, _ = _sounddevice()
     assert "left" not in Recorder(lambda: module).inputs()
+    (temporary / "awa-recording-d.json").write_text("{}")
+    assert recorder_module.remove_stale_raw_files() == 0, "a file just written may be a take that is starting"
+    for path in temporary.iterdir():
+        os.utime(path, (0, 0))
+    assert recorder_module.remove_stale_raw_files() == 3
+    assert list(temporary.iterdir()) == [], "Fix: recorder.py: nothing could ever save or drop these"
 
 
 def test_a_take_being_saved_is_not_one_that_was_left(

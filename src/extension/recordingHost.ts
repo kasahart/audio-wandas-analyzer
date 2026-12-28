@@ -187,7 +187,8 @@ export class RecordingHost {
     /** Takes whose Python process and window both ended before they were saved (VS Code crashed): saved before the next one begins. */
     private async saveLeft(left: NonNullable<RecordInputsResult['left']>): Promise<void> {
         // While it is saved it is the backend's one take: another panel's Record would drop it (the save dialog can wait minutes).
-        if (!this.claim.take(this)) return;
+        // Nor while this panel's own take is open or opening: it holds the claim, and must keep it.
+        if (this.take || this.opening || !this.claim.take(this)) return;
         const text = this.deps.strings();
         try {
             for (const take of left) {

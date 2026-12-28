@@ -150,6 +150,25 @@ class _Note:
             raise
         return note
 
+    @staticmethod
+    def _said(file: BinaryIO) -> tuple[str, int, int, float] | None:
+        """A note's take id, rate, channels and start; None when it does not say how to read the raw file."""
+        try:
+            said = json.loads(file.read())
+            take_id, rate, channels = str(said["takeId"]), int(said["rate"]), int(said["channels"])
+            started = float(said["started"])
+        except (ValueError, KeyError, TypeError):
+            return None
+        return (take_id, rate, channels, started) if rate > 0 and 0 < channels <= MAX_CHANNELS else None
+
+    @classmethod
+    def readable(cls, raw: Path) -> bool:
+        try:
+            with cls.path(raw).open("rb") as file:
+                return cls._said(file) is not None
+        except FileNotFoundError:
+            return False
+
     @classmethod
     def of_ended_process(cls, raw: Path) -> _Note | None:
         """The note of a raw file whose process is gone, now held by this one; None while its process runs (or it is
@@ -163,11 +182,9 @@ class _Note:
         except OSError:
             return None
         try:
-            said = json.loads(file.read())
-            note = cls(file, raw, str(said["takeId"]), int(said["rate"]), int(said["channels"]), float(said["started"]))
-            if note.rate > 0 and 0 < note.channels <= MAX_CHANNELS and _hold(file):
-                return note
-        except (OSError, ValueError, KeyError, TypeError):
+            if (said := cls._said(file)) is not None and _hold(file):
+                return cls(file, raw, *said)
+        except OSError:
             pass
         file.close()
         return None
@@ -190,14 +207,23 @@ def _raw_files(folder: str | None = None) -> list[Path]:
 
 
 def remove_stale_raw_files(folder: str | None = None, now: float | None = None) -> int:
-    """Removes the raw files nothing can be saved of (no note beside them); how many were removed."""
+    """Removes the raw files nothing can be saved of (no note beside them that says how to read them), and the notes
+    left without a raw file; how many raw files were removed."""
     removed = 0
     moment = time.time() if now is None else now
     for raw in _raw_files(folder):
         try:
-            if not _Note.path(raw).exists() and moment - raw.stat().st_mtime > _STALE_RAW_SECONDS:
-                raw.unlink()
-                removed += 1
+            if raw in _OWN or moment - raw.stat().st_mtime <= _STALE_RAW_SECONDS or _Note.readable(raw):
+                continue
+            raw.unlink()
+            _Note.path(raw).unlink(missing_ok=True)
+            removed += 1
+        except OSError:
+            continue
+    for note in Path(folder or tempfile.gettempdir()).glob(f"{_RAW_PREFIX}*.json"):
+        try:
+            if not note.with_suffix(".f32").exists() and moment - note.stat().st_mtime > _STALE_RAW_SECONDS:
+                note.unlink()
         except OSError:
             continue
     return removed

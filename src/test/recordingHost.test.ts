@@ -201,6 +201,13 @@ test('a take left unsaved by a VS Code that is gone is saved and told of before 
     const other = host({ claim, left });
     await other.recording.handle(budget);
     assert.deepEqual(other.asked.map(item => item.command), ['record-inputs']);
+    // Nor is one saved while this panel's own take is open: its claim stays held.
+    const own = new RecordingClaim();
+    const recording = host({ claim: own, left });
+    await recording.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await recording.recording.handle(budget);
+    assert.deepEqual(recording.asked.map(item => item.command), ['record-start', 'record-inputs']);
+    await assert.rejects(host({ claim: own }).recording.handle({ type: 'recording', requestId: 'o', op: 'open' }));
 });
 
 test('while a take that was left waits in its save dialog, another panel\'s Record is refused (#1225)', async () => {
