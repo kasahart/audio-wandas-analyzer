@@ -36,7 +36,7 @@ export interface ComparisonReportDeps {
 export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackStageDeps, 'report' | 'saveRecipe'> {
     const { strings } = deps;
     type Asked = Parameters<NonNullable<TrackStageDeps['saveRecipe']>>;
-    const taken = (region: Asked[0], shown: Asked[1]): Omit<ReportInput, 'figure' | 'result'> => {
+    const taken = (region: Asked[0], shown: Asked[1], runs?: Asked[2]): Omit<ReportInput, 'figure' | 'result'> => {
         const data = deps.entry.compareData();
         // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
         // row read here, none when the figure's exports come (the slots or the chain may be others by then).
@@ -45,7 +45,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
         // (Words of the table, a few: the recording's name, memo, channel and base.)
         const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
         return {
-            slots, region, recipe: deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
+            slots, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),
             slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
             offsets: deps.offsets(slots, shown.groupBase),
@@ -60,8 +60,8 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
                 deps.save(folder, files, strings.reportSaved + '{name}');
             };
         },
-        saveRecipe(region, shown) {
-            const words = taken(region, shown);
+        saveRecipe(region, shown, runs) {
+            const words = taken(region, shown, runs);
             // wandas has no step that is off, so the file is without them (and without those that cannot run): it says which.
             const written = new Set(words.recipe ? recipeNodes(words.recipe).map(node => node.id) : []), bar = deps.entry.compareData().recipe;
             const without = bar ? recipeSteps(bar).filter(step => !written.has(step.id)).map(step => stepChipLabel(step, strings)) : [];

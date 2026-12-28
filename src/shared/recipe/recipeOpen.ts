@@ -128,7 +128,7 @@ function pairedAsSlot(recipe: RecipeDocument): RecipeDocument | undefined {
     if (!left || !right) return undefined;
     // The comparison pairs one channel of each recording, so each side must pick exactly one.
     if (!left.some(picksOneChannel)) return undefined;
-    const signature = (steps: RecipeNode[]) => JSON.stringify(steps.map(node => [node.operation, node.params]));
+    const signature = (steps: RecipeNode[]) => JSON.stringify(steps.map(node => [node.operation, node.version, node.params]));
     if (signature(left) !== signature(right)) return undefined;
     const step = nodes.find(node => node.inputs.length === 1 && node.inputs[0] === concat.id);
     if (!step || !SLOT_REFERABLE.has(step.operation) || nodes.filter(node => node.inputs.includes(concat.id)).length !== 1) return undefined;

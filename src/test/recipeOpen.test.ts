@@ -72,6 +72,7 @@ test('a chain with a step on the base slot, saved from the step bar, opens as th
         // A side changed by hand is another analysis.
         const file = withBaseInput(chain, 'node-2');
         assert.deepEqual(openedRecipe({ ...file, nodes: recipeNodes(file).map(node => (node.id === 'node-0-base' ? { ...node, params: { $type: 'map', entries: [['cutoff', 99]] } } : node)) }), { reason: 'pair' });
+        assert.deepEqual(openedRecipe({ ...file, nodes: recipeNodes(file).map(node => (node.id === 'node-0-base' ? { ...node, version: 99 } : node)) }), { reason: 'pair' }, 'another version of an operation is another calculation');
     }
 });
 

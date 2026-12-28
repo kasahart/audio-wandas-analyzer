@@ -232,6 +232,29 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     await regionIs(page, 0.5, 1);
 });
 
+test('a chain with a step that cannot run is saved without it, and the step is named (#1150)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    // A low-pass above half the recordings' rate (16 kHz), as a chain made for faster recordings has it.
+    const recipe = recipeFile() as unknown as { nodes: Array<{ id: string; operation: string; version: number; inputs: string[]; params: unknown }> };
+    const at = recipe.nodes.findIndex(node => node.operation === 'wandas.frame.time_slice'), slice = recipe.nodes[at];
+    recipe.nodes.forEach(node => { node.inputs = node.inputs.map(id => (id === slice.id ? 'node-low' : id)); });
+    recipe.nodes.splice(at + 1, 0, { id: 'node-low', operation: 'wandas.audio.lowpass_filter', version: 1, inputs: [slice.id], params: { $type: 'map', entries: [['cutoff', 20000]] } });
+    await openFile(page, 'fast.recipe.json', recipe);
+    await expect(bar(page).locator('.step-chip', { hasText: 'LPF 20' })).toBeVisible();
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-action="step-save-recipe"]').click();
+    const files = async () => (await posted(page)).filter(message => message.type === 'save-file') as unknown as Array<{ name: string; text: string }>;
+    await expect.poll(async () => (await files()).length, 'Rule: a step that cannot run is left out of a saved Recipe, and does not stop the save (#1150). Fix: saveRecipe in trackStageMode.ts').toBe(1);
+    const [file] = await files();
+    expect(file.text).not.toContain('lowpass_filter');
+    // (The steps after it do not run either: the file is the part of the chain that does.)
+    expect(file.text).toContain('highpass_filter');
+    await expect(page.locator('body')).toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', `LPF 20000 Hz, ${STR.stepAverage}`));
+});
+
 test('a chain with a coherence against the base slot, saved from the recipe menu, opens again (#1150)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await twoTracks(page);

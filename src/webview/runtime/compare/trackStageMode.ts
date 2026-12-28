@@ -30,7 +30,7 @@ import { settledStep, settles, SETTLING_S } from '../../../shared/recipe/settled
 import { SKIPPED_ENDS_S, eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../../screens/pictureFrame';
-import { createStepBar, invalidReason, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
+import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
@@ -176,7 +176,7 @@ export interface TrackStageDeps {
      */
     report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null; eventsOut: ReadonlySet<string>; result: ReportResult }): (figure: ReportFigure | null) => void;
     /** The steps on the bar alone, as the folder's own Recipe files (its recipe menu's last item). */
-    saveRecipe?(region: EntryRegion | null, shown: Omit<Parameters<TrackStageDeps['report']>[1], 'result'>): void;
+    saveRecipe?(region: EntryRegion | null, shown: Omit<Parameters<TrackStageDeps['report']>[1], 'result'>, recipe: RecipeDocument | null): void;
     sampleRate(): number | undefined;
     /** The highest rate of the recordings (`sampleRate`: the lowest). */
     fastestRate?(): number | undefined;
@@ -321,7 +321,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
         ...(deps.openRecipe ? { openRecipe: () => deps.openRecipe?.() } : {}),
-        ...(deps.saveRecipe ? { saveRecipe: () => { const asked = reportable(); if (asked) deps.saveRecipe?.(...asked); } } : {}),
+        ...(deps.saveRecipe ? { saveRecipe: () => { const recipe = deps.recipe()?.recipe; deps.saveRecipe?.(...written(), recipe ? runnableRecipe(recipe, limits()) : null); } } : {}),
     });
     stepBar.element.classList.add('track-stage-bar');
     const root = document.createElement('div');
@@ -495,13 +495,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     };
     /**
      * What is written of the comparison, now (the slots, the base, the chain and its step shown): never of a later one.
-     * Null, with the reason said, for a chain that cannot run.
      * (The figure's lines share one base, the active comparison's: every row of the report is written against it.
      * The input shown is no step of the Recipe: said as none.)
      */
-    function reportable(): Parameters<NonNullable<TrackStageDeps['saveRecipe']>> | null {
-        const recipe = deps.recipe()?.recipe;
-        if (recipe && brokenStep(recipe, limits())) { deps.hint(strings.stepOctaveBroken); return null; }
+    function written(): [EntryRegion | null, Omit<Parameters<TrackStageDeps['report']>[1], 'result'>] {
         const stage = chosen();
         return [liveRegion(), { groupBase: comparison.groupBase(), stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut }];
     }
@@ -513,9 +510,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
      */
     function report(): void {
         const screen = overlayScreen;
-        const asked = reportable();
-        if (!asked) return;
-        const [region, shown] = asked;
+        const recipe = deps.recipe()?.recipe;
+        if (recipe && brokenStep(recipe, limits())) { deps.hint(strings.stepOctaveBroken); return; }
+        const [region, shown] = written();
         const write = deps.report(region, { ...shown, result: { ...conclusion.words(), steps: stepBar.chain(), calibrated: reportCalibrated(overlayScreen.headline()?.peak?.calibrated, reportLevels) } });
         if (!screen.shown()) { write(null); return; }
         deps.busy?.(strings.exportPngBusy);

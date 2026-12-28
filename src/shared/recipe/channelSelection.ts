@@ -134,5 +134,5 @@ export function withoutBaseInput(recipe: RecipeDocument): { recipe: RecipeDocume
 /** A Recipe's nodes and output, to compare: their order in the file says nothing. */
 function graph(recipe: RecipeDocument): string {
     const { nodes, output } = recipe as RecipeDocument & Doc;
-    return JSON.stringify([output, nodes.map(node => JSON.stringify([node.id, node.operation, node.inputs, node.params])).sort()]);
+    return JSON.stringify([output, nodes.map(node => JSON.stringify([node.id, node.operation, node.version, node.inputs, node.params])).sort()]);
 }
