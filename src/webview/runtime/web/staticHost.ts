@@ -1,6 +1,6 @@
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { createIdbStore } from './idbStore';
-import { SessionRequests, SourceResults } from '../../../shared/analysis/analysisSession';
+import { SessionRequests, OpenSources } from '../../../shared/analysis/analysisSession';
 import { runAnalysisBatch } from '../../../shared/analysis/analysisCoordinator';
 import { AnalysisClient, type AnalysisCancellationSignal } from '../../../shared/analysis/analysisClient';
 import { userErrorText, type ScanResult, type BackendCommand, type BackendPayload, type BackendResult } from '../../../shared/protocol/backendProtocol';
@@ -110,7 +110,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     appState.spectrogramSettings = loadSpectrogramSettings(settingsContext);
     const sourceGeneration = new SessionRequests();
     const reanalysisGeneration = new SessionRequests();
-    const sources = new SourceResults<Source>(new Map(), source => URL.revokeObjectURL(source.url));
+    const sources = new OpenSources<Source>(source => URL.revokeObjectURL(source.url));
     const inboundListeners = new Set<(message: unknown) => void>();
     let loading = false;
     const audioWorker = createWorkerConnection({

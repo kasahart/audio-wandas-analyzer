@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { AnalysisResultWithError, DirectoryTreeNode } from '../shared/analysis/analysisTypes';
+import type { DirectoryTreeNode } from '../shared/analysis/analysisTypes';
 import {
     collectAudioFilePaths,
-    collectSelectedResults,
     diffSelectedAudioFilePaths,
     sanitizeSelectedAudioFilePaths,
 } from '../shared/utils/directorySelection';
@@ -76,37 +75,6 @@ test('diffSelectedAudioFilePaths returns only newly added and removed file paths
             addedFilePaths: ['/tmp/set-a/nested/snare.flac'],
             removedFilePaths: ['/tmp/set-a/kick.wav'],
         },
-    );
-});
-
-test('collectSelectedResults keeps selected file order and skips uncached entries', () => {
-    const cachedResults = new Map<string, AnalysisResultWithError>([
-        ['/tmp/ambient.ogg', {
-            filePath: '/tmp/ambient.ogg',
-            fileName: 'ambient.ogg',
-            sampleRateHz: 44100,
-            durationSeconds: 1,
-            channelCount: 1,
-            sampleCount: 44100,
-            channels: [],
-        }],
-        ['/tmp/set-a/kick.wav', {
-            filePath: '/tmp/set-a/kick.wav',
-            fileName: 'kick.wav',
-            sampleRateHz: 48000,
-            durationSeconds: 2,
-            channelCount: 2,
-            sampleCount: 96000,
-            channels: [],
-        }],
-    ]);
-
-    assert.deepEqual(
-        collectSelectedResults(
-            ['/tmp/set-a/kick.wav', '/tmp/set-a/nested/snare.flac', '/tmp/ambient.ogg'],
-            cachedResults,
-        ).map((result) => result.filePath),
-        ['/tmp/set-a/kick.wav', '/tmp/ambient.ogg'],
     );
 });
 

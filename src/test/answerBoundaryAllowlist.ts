@@ -12,7 +12,7 @@ const inLayer = (why: string): Listed => ({ kind: 'in-layer', why });
 const unmigrated = (why: string): Listed => ({ kind: 'unmigrated', why });
 
 /** How many listed places still keep answers outside the store (kind unmigrated): it only goes down. */
-export const UNMIGRATED_CEILING = 9;
+export const UNMIGRATED_CEILING = 5;
 
 /** How many answer sources may keep timers of their own (SCHEDULING_OWNERS): it only goes down. */
 export const SCHEDULING_OWNERS_CEILING = 2;
@@ -135,10 +135,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/panelController.ts#openings': notAnswer('per session, how its page was opened, to open it again once Python has its packages; replaced by the next opening, dropped with the session'),
     'src/extension/panelController.ts#calibrationRefreshQueues': notAnswer('per session, the calibration refresh on its way and the next one'),
     'src/extension/panelController.ts#watchers': notAnswer('per session, the folder watchers that say a file changed on disk'),
-    'src/extension/panelController.ts#cachedResultsByFilePath': unmigrated('host side: the backend\'s analyses of the files selected (the track cache, handles the backend keeps): each one kept under its calibration revision and analysedUnder (the STFT asked and the file\'s size, ns mtime, ns ctime and inode); one of another is analysed again (hasCachedResult), and a watcher\'s change forgets it (forgetCached)'),
     'src/extension/panelSession.ts#activeResultPaths': notAnswer('the files whose results are on screen, in order'),
     'src/extension/panelSession.ts#readUnder': notAnswer('per shown file, its version on disk taken before the analysis shown read it (analysedUnder), so the folder watcher tells only a write the panel has not read'),
-    'src/extension/panelSession.ts#cachedUnder': unmigrated('what each cached analysis was made under (analysedUnder), the version half of the track cache\'s key'),
     'src/extension/pythonBackendServer.ts#abandoned': notAnswer('requests given up on whose reply may still come (dropped, not reported)'),
     'src/extension/pythonBackendServer.ts#armOnStart': notAnswer('timeouts to arm once Python starts a request'),
     'src/extension/pythonEnvironment.ts#found': notAnswer('Python interpreters found by one search'),
@@ -146,7 +144,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/targetDiscovery.ts#waiting': notAnswer('folders waiting to be read by one discovery'),
     'src/extension/targetDiscovery.ts#reads': notAnswer('one discovery\'s folder listings on their way'),
     'src/shared/analysis/analysisClient.ts#listeners': notAnswer('backend progress listeners'),
-    'src/shared/analysis/analysisSession.ts#records': unmigrated('the track cache\'s storage (SourceResults: release on drop), keyed by panelSession as cachedResultsByFilePath says'),
+    'src/shared/analysis/analysisSession.ts#records': unmigrated('the recordings the browser version has open, each with its analysis (staticHost\'s source.result)'),
     'src/shared/dataset/asdData.ts#audioIndexes': notAnswer('a dataset\'s audio file index, keyed by the dataset object itself'),
     'src/shared/dataset/csvDiagnostics.ts#positions': notAnswer('row positions of one CSV check'),
     'src/shared/dataset/datasetTable.ts#nameOrder': notAnswer('names\' natural sort order (text only, no answer)'),
@@ -185,8 +183,6 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/extension/calibrationStore.ts#next[key]': notAnswer('the calibration profiles being written (the user\'s settings, not an answer)'),
     'src/extension/calibrationStore.ts#latest.channels[channelIndex]': notAnswer('a channel\'s calibration as the user set it (settings)'),
     'src/extension/calibrationStore.ts#this.readContent.set': notAnswer('the content id a calibration write confirmed (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
-    'src/extension/panelSession.ts#this.cachedResults.set': unmigrated('the host track cache (cachedResultsByFilePath in NOT_ANSWERS): written only with what it was made under (cachedUnder), read only through hasCachedResult'),
-    'src/extension/panelSession.ts#this.cachedUnder.set': unmigrated('the version half of the track cache\'s key, written with each result'),
     'src/webview/runtime/web/staticHost.ts#source.result': unmigrated('the browser host\'s analysis of a file it opened (the host side, as the extension\'s panel results)'),
 };
 
@@ -203,6 +199,7 @@ export const LATEST_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entry/entryRuntime.ts#sources': notAnswer('per file, how many changes on disk the watcher told of: the epoch in every scan\'s key (fileEpoch)'),
     'src/webview/runtime/entry/entryHeaders.ts#channelAnswers': inLayer('per file, its header\'s channels, kept under the file version asked (how many writes the watcher told of): one of another version, or a failure past its pause, is wanted again (LatestAnswers.wanted), and the earlier one shows until the new is in'),
     'src/webview/runtime/entry/entryHeaders.ts#infoAnswers': inLayer('per file, its header\'s length and sample rate, kept under the same version as its channels; which channels are calibrated is set again when the host says the calibration changed'),
+    'src/extension/panelSession.ts#cached': inLayer('per file of the folder, its analysis, kept under what it was made under (the STFT asked and the file\'s size, ns mtime, ns ctime and inode) and its calibration revision; one of another is analysed again (hasCachedResult), and a watcher\'s change forgets it (forgetCached)'),
     'src/webview/runtime/compare/stageSource.ts#known': inLayer('per file, the basis string last computed (scan condition, calibration, sourceVersion, fileEpoch): the version of the pictures\' keys'),
 };
 

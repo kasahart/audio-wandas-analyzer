@@ -1,5 +1,5 @@
 /**
- * The answer store's boundary (docs/plot-layers.md, layer 1): answers are kept in answerStore.ts alone. The webview and the
+ * The answer store's boundary (docs/plot-layers.md, layer 1): answers are kept in answerStore.ts (and the part of it the host shares, shared/answers/latestAnswers.ts) alone. The webview and the
  * host's side (src/extension, src/shared) are both read: a host's cache of answers (a stored scan, a track's analysis)
  * is an answer kept too. Outside the store no code keeps a Map, WeakMap, Set or array that outlives a call (a closure's, a class's or a module's) unless it is listed
  * in NOT_ANSWERS with what it holds instead (a request's callbacks, a canvas's drawing, a gesture's state); and no
@@ -16,7 +16,7 @@ import { ANSWER_DECLARATIONS, answerProgram, findAnswerWrites, findFileKeysWitho
 import { FILELESS_KEYS, LATEST_ANSWERS, NOT_ANSWER_WRITES, NOT_ANSWERS, SCHEDULING_OWNERS, SCHEDULING_OWNERS_CEILING, UNMIGRATED_CEILING, type Listed } from './answerBoundaryAllowlist';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const STORE = new Set(['src/webview/runtime/common/answerStore.ts', 'src/webview/runtime/common/answerTypes.ts']);
+const STORE = new Set(['src/webview/runtime/common/answerStore.ts', 'src/webview/runtime/common/answerTypes.ts', 'src/shared/answers/latestAnswers.ts']);
 
 function webviewSources(): string[] {
     const found: string[] = [];
