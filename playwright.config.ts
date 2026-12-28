@@ -16,6 +16,8 @@ export default defineConfig({
         ['html', { open: 'never', outputFolder: 'playwright-report' }],
         // In CI a test that does not run fails the run unless scripts/test-skip-allowlist.json lists it.
         ['./scripts/playwright-skip-reporter.mjs'],
+        // Nor does one that passes only on the second try pass unseen: scripts/test-flaky-list.json lists the known ones.
+        ['./scripts/playwright-flaky-reporter.mjs'],
     ],
     use: {
         browserName: 'chromium',

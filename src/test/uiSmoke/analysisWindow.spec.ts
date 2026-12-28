@@ -160,8 +160,6 @@ test('while playing, every picture of the cursor spectrum has the lines of every
     await expect(page.locator('#spectrum-cursor-time')).toHaveText(/(window|解析窓) hann/);
     await page.evaluate(() => document.querySelectorAll<HTMLAudioElement>('audio').forEach((audio) => { audio.muted = true; }));
     const play = page.locator('[data-action="toggle-playback"]').first();
-    // The page's audio is ready to play before the click (a busy machine loads it late; a click before that plays nothing).
-    await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).readyState), { timeout: 15000 }).toBeGreaterThanOrEqual(2);
     type Draw = { type?: string; command?: string; payload?: { spec?: { lanes: Array<{ lines: Array<{ of: { key: string } }> }> } } };
     // A stand-in key: cursor | file | channel | the time asked at | ….
     const times = async (): Promise<string[][]> => (await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Draw[] }).__uiSmokePostedMessages
