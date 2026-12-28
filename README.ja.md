@@ -59,9 +59,9 @@
 
 1. [Python 3.11+](https://www.python.org/downloads/) とこの拡張機能を入れます。
 2. エクスプローラで音声ファイルかフォルダを右クリックし、**Audio Analyzer で解析** を選びます。
-3. Python パッケージが足りないときは **.venv を作成してインストール** を選ぶと、ワークスペースに仮想環境を作ってインストールします。
+3. Python パッケージが足りないときは **環境を作る（約 570 MB）** を選びます。拡張機能の保存場所に Python の環境を 1 回だけ作り、どのフォルダでも使います。拡張機能を消しても残るので、要らなくなったら設定 `audioWandasAnalyzer.pythonCommand` にあるフォルダを消してください。
 
-このボタンが出ないとき（信頼していないワークスペースや、`.venv` がすでにあるとき）や自分の環境を使うときは、次のパッケージを入れてから **Audio Analyzer: Python 環境を選択** で選びます。
+ほかの環境は **Audio Analyzer: Python 環境を選択** で選べます。開いているフォルダに `.venv` を作ることも、自分の環境を使うこともできます。自分の環境には、先に次のパッケージを入れてください。
 
 ```bash
 pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary

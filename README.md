@@ -59,9 +59,9 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0â
 
 1. Install [Python 3.11+](https://www.python.org/downloads/) and this extension.
 2. Right-click an audio file or folder in the Explorer and choose **Analyze with Audio Analyzer**.
-3. If the Python packages are missing, choose **Create .venv and Install**. The extension creates a virtual environment in your workspace and installs them.
+3. If the Python packages are missing, choose **Create Environment (about 570 MB)**. The extension makes one Python environment in its own storage, once, and uses it for every folder. Uninstalling the extension leaves it there: delete the folder that the setting `audioWandasAnalyzer.pythonCommand` names.
 
-If that button does not appear (an untrusted workspace, or a `.venv` already there), or to use an environment of your own, install the packages into it and run **Audio Analyzer: Select Python Environment**:
+**Audio Analyzer: Select Python Environment** has the other ways: a `.venv` in the folder you have open, or an environment of your own. Install the packages into your own first:
 
 ```bash
 pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
