@@ -53,7 +53,7 @@ test('a track\'s row moves up and down by its menu, one press a place, with the 
     const row = page.locator(`.track-row[data-track-id="${before[0]}"]`);
     await row.locator('.track-more > summary').click();
     await row.locator('[data-action="track-down"]').click();
-    expect(await names(), 'Fix: comparisonRuntime.ts stepTrack()').toEqual([before[1], before[0], ...before.slice(2)]);
+    expect(await names(), 'Fix: tracks/trackActions.ts step()').toEqual([before[1], before[0], ...before.slice(2)]);
     await row.locator('[data-action="track-up"]').click();
     expect(await names()).toEqual(before);
     await expect(row.locator('.track-more')).toHaveAttribute('open', '');

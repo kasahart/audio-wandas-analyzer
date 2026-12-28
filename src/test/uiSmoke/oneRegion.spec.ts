@@ -126,7 +126,7 @@ test('the region compared ends with the recording being compared, not with a sho
     await frame(page, 0.5, 1.5);
     await showView(page, 'compare');
     const stage = page.locator('.track-stage');
-    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules.md, 区間は一つ). Fix: regionReached in src/webview/runtime/comparisonRuntime.ts';
+    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
     // (The one just given a role is the one compared.)
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
     await page.keyboard.press('1');
@@ -144,7 +144,7 @@ test('▶ on a recording the region has nothing of plays nothing and says so; on
         head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(size, 40);
         return `data:audio/wav;base64,${Buffer.concat([head, Buffer.alloc(size, 128)]).toString('base64')}`;
     };
-    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/comparisonRuntime.ts';
+    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/tracks/trackSounds.ts';
     const paths = await twoTracks(page, [1, 2], [silence(1), silence(2)]);
     await frame(page, 1.2, 1.8);
     // Audio that says whether it plays, without a sound device.
@@ -218,7 +218,7 @@ test('a Recipe opened with a range makes it the region on every screen, ↶ take
     await regionIs(page, 0.5, 1);
     slice.params.entries = [['end', 6], ['start', 5]];
     await openFile(page, 'late.recipe.json', recipe);
-    await expect(page.locator('body'), 'Rule: a Recipe whose range begins past the recordings\' end does not open and says where they end. Fix: openRecipe in src/webview/runtime/comparisonRuntime.ts').toContainText(STR.typedOutside.split('{end}')[0].trim());
+    await expect(page.locator('body'), 'Rule: a Recipe whose range begins past the recordings\' end does not open and says where they end. Fix: src/webview/runtime/compare/recipeFiles.ts').toContainText(STR.typedOutside.split('{end}')[0].trim());
     await regionIs(page, 0.5, 1);
 });
 

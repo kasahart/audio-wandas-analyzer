@@ -167,7 +167,7 @@ test('a theme switched while open paints the spectrogram, its colour bar and the
     await drawnRow(page);
     await settled(page);
     const cursorPx = frame.left + (await cursorAt(page)) / SECONDS * frame.width;
-    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の色はテーマごとに 1 つ). Fix: src/webview/shell/levelColours.ts, src/webview/figure/figure.ts (onLevelColors), src/webview/runtime/comparisonRuntime.ts (the theme observer).';
+    const fix = 'Rule: docs/display-rules.md R5 (レベルの絵の色はテーマごとに 1 つ). Fix: src/webview/shell/levelColours.ts, src/webview/figure/figure.ts (onLevelColors), src/webview/runtime/common/themeWatch.ts.';
     const look = () => page.locator(ROW).evaluate((canvas, { frame, cursorPx }) => {
         const own = canvas as HTMLCanvasElement, ctx = own.getContext('2d')!, ratio = own.width / own.clientWidth;
         const pixel = (x: number, y: number): number[] => [...ctx.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data.slice(0, 3)];
@@ -340,7 +340,7 @@ test('the toolbar\'s Box zoom armed, the next plain drag on a row zooms into its
     test.skip(!ready(), 'no Python backend here');
     const stop = await openRows(page);
     await drawnRow(page);
-    const rule = 'Rule: on a track a plain drag places the frame; a box zoom is Alt+drag, or the toolbar\'s Box zoom and then a drag, once (docs/display-rules.md R13). Fix: setZoomDragging (comparisonRuntime.ts), FigureOptions.picksRange (figure.ts).';
+    const rule = 'Rule: on a track a plain drag places the frame; a box zoom is Alt+drag, or the toolbar\'s Box zoom and then a drag, once (docs/display-rules.md R13). Fix: createZoomDrag (common/pressedSettings.ts), FigureOptions.picksRange (figure.ts).';
     const button = page.locator('[data-action="zoom-drag"]');
     const at = (across: number, up: number) => pointOnLane(page, ROW, 'spectrogram', across, up);
     const shown = async () => (await seenFigure(page, ROW)).lanes[1].range?.x.map(end => Math.round(end * 100) / 100);
@@ -465,7 +465,7 @@ test('the frame on a row is grabbed: a drag inside moves its loop and band toget
     const before = await outlined();
     await drag(await at(0.75, edgeUp), await at(0.8, edgeUp), async () => {
         await expect.poll(() => loopText(page)).toMatch(/0:01\.00 – 0:01\.60/);
-        await expect.poll(outlined, { message: 'Rule: the frame stays in sight while an end of it is dragged (docs/display-rules.md R17). Fix: paintRowLayer (comparisonRuntime.ts)' }).toBeGreaterThan(before);
+        await expect.poll(outlined, { message: 'Rule: the frame stays in sight while an end of it is dragged (docs/display-rules.md R17). Fix: createRowLayer (tracks/rowLayer.ts)' }).toBeGreaterThan(before);
     });
     await drag(await at(0.8, edgeUp), await at(0.75, edgeUp));
     await expect.poll(() => loopText(page)).toMatch(/0:01\.00 – 0:01\.50/);
@@ -706,7 +706,7 @@ test('a recording of a lower rate and a shorter length under another: its frame 
 test('a sound being made is taken back by ▶, Space, the bar\'s Play, ■ and Esc, and by the track\'s ×, after which Play plays another (R1)', async ({ page }) => {
     test.skip(!ready(), 'no Python backend here');
     const stop = await openTwoRows(page);
-    const rule = 'Rule: a sound being made (…) is stopped by what stops one playing (docs/display-rules.md R1). Fix: toggle (playbackController.ts), playAtHand, updatePlaybackButtons, removeTrack (comparisonRuntime.ts).';
+    const rule = 'Rule: a sound being made (…) is stopped by what stops one playing (docs/display-rules.md R1). Fix: toggle (playbackController.ts), playAtHand (playback/bottomBar.ts), syncButtons (tracks/trackSounds.ts).';
     await dragOn(page, await pointOnLane(page, ROW, 'spectrogram', 0.1, 0.1), await pointOnLane(page, ROW, 'spectrogram', 0.3, 0.35));
     const button = page.locator('.track-row [data-action="toggle-playback"]').nth(1), bar = page.locator('#bottom-controls [data-action="play-chosen"]');
     const ways: Array<[string, () => Promise<void>]> = [
@@ -769,7 +769,7 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
         asks += 1;
     }
     // Space stops what sounds, whichever row has the focus (R1): it never starts the other row instead.
-    const stopRule = 'Rule: Space stops what sounds, whichever row has the focus (docs/display-rules.md R1). Fix: togglePlayback of attachGlobalKeyboardListeners (comparisonRuntime.ts).';
+    const stopRule = 'Rule: Space stops what sounds, whichever row has the focus (docs/display-rules.md R1). Fix: togglePlayback (tracks/pageKeys.ts).';
     await page.locator(LOW_ROW).focus();
     await page.keyboard.press('Space');
     await expect(page.locator('.track-row [data-action="toggle-playback"]'), stopRule).toHaveText(['▶', '▶']);
@@ -784,13 +784,13 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
         await answerBandAsks(page);
         await expect(second).toHaveText('⏸');
     });
-    await expect(second, 'Rule: what is played during a drag of the frame is kept at its release (docs/display-rules.md R17). Fix: soundFrame, listenBand (comparisonRuntime.ts).').toHaveText('…');
+    await expect(second, 'Rule: what is played during a drag of the frame is kept at its release (docs/display-rules.md R17). Fix: soundFrame (tracks/listenedFrame.ts), playback/listenBand.ts.').toHaveText('…');
     await expect(first).toHaveText('▶');
     await answerBandAsks(page);
     await expect(second).toHaveText('⏸');
     await second.click();
     // The last control of the frame pressed, or Delete on its handle: the row's figure has the focus, not the page.
-    const focusRule = 'Rule: the focus goes to the row\'s figure when the frame goes (docs/display-rules.md R17). Fix: placeFrameControls (comparisonRuntime.ts).';
+    const focusRule = 'Rule: the focus goes to the row\'s figure when the frame goes (docs/display-rules.md R17). Fix: place (tracks/frameControlsBox.ts).';
     await page.locator('.frame-controls [data-action="listen-band-clear"]').click();
     await page.locator('.frame-controls [data-action="loop-clear"]').press('Enter');
     await expect(page.locator('.frame-controls')).toBeHidden();

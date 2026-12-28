@@ -1351,5 +1351,5 @@ test('a guide line\'s label is beside its line, left of it at the frame\'s end, 
 test('a peak mark zoomed out of its lane\'s frame is not shown', () => {
     const frame = { top: 20, height: 100 };
     assert.deepEqual([19, 20, 120, 121].map(upPx => markShown(upPx, frame)), [false, true, true, false],
-        'Rule: a mark is drawn, and a click taken as beside it, only in the frame. Fix: markShown (figure.ts paints by it; comparisonRuntime.ts spectrumPointClicked filters by it)');
+        'Rule: a mark is drawn, and a click taken as beside it, only in the frame. Fix: markShown (figure.ts paints by it; the click in cursorSpectrumPanel.ts filters by it)');
 });

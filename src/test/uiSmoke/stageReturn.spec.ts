@@ -130,7 +130,7 @@ test('opened from the tracks, Compare goes back to the tracks on Esc, playback g
 test('Compare opened from the table goes back to the table on Esc, the first time too, when no recording had a role', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await comparedTrack(page, false);
-    const rule = 'Rule: Esc goes back to where Compare was opened (docs/display-rules.md, 並べ方の行き来). Fix: stageEntrance in arrangeTo (comparisonRuntime.ts).';
+    const rule = 'Rule: Esc goes back to where Compare was opened (docs/display-rules.md, 並べ方の行き来). Fix: openedFrom in goTo (arrange/arrangements.ts) and compare/comparisonView.ts.';
     await showView(page, 'table');
     await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();

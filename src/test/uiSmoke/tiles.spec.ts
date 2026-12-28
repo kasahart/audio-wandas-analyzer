@@ -446,7 +446,7 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
 
         // Space plays the picked tile: its caption says so, the table's ▶ under it turns to ■, and no track is made.
         await page.keyboard.press('Space');
-        await expect(playingTiles, 'Rule: Space in the tile view plays the picked tile. Fix: comparisonRuntime.ts play() → tilePanel.play()').toHaveCount(1);
+        await expect(playingTiles, 'Rule: Space in the tile view plays the picked tile. Fix: tracks/pressedPlay.ts listed() → tilePanel.play()').toHaveCount(1);
         await expect(playingTiles).toHaveAttribute('data-key', order[0]);
         await expect(playingTiles.locator('.entry-tile-playing')).toHaveText(STR.tilesPlaying);
         await expect(page.locator('.entry-tile.is-picked [data-action="entry-row-play"]')).toHaveText('■');
@@ -527,7 +527,7 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'compare');
         expect(await source(), 'the tile left plays on').not.toBe('');
         await page.locator('body').press('Space');
-        expect(await source(), 'Rule: Space stops what sounds, wherever it was started. Fix: trackStageMode.ts (Space), comparisonRuntime.ts stopWhatSounds()').toBe('');
+        expect(await source(), 'Rule: Space stops what sounds, wherever it was started. Fix: trackStageMode.ts (Space), playback/bottomBar.ts stopWhatSounds()').toBe('');
         await expect(page.locator('.track-btn.is-playing')).toHaveCount(0);
 
         // A tile left sounding stops when its recording goes from the list of names, as it does among the tiles.
@@ -777,7 +777,7 @@ test('a tile plays only the time shown; a filled role plays from its chip in the
         await tileOf(1).locator('[data-tile-caption]').click();
         const picked = await pickedNow();
         await base.click();
-        await expect(playingTiles, 'Rule: in Tiles a filled role\'s chip plays that role\'s recording (docs/display-rules.md R1). Fix: comparisonRuntime.ts roleAtHand / tilePanel.ts playSlot').toHaveCount(1);
+        await expect(playingTiles, 'Rule: in Tiles a filled role\'s chip plays that role\'s recording (docs/display-rules.md R1). Fix: playback/bottomBar.ts roleAtHand / tilePanel.ts playSlot').toHaveCount(1);
         await expect(playingTiles).toHaveAttribute('data-key', new RegExp(`^${files[0].filePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
         expect(await source(), 'no time typed: the whole recording').toBe(address(files[0].filePath));
         await expect(base).toHaveAttribute('aria-pressed', 'true');
@@ -1153,7 +1153,7 @@ test('the frame on a tile says its time on the tile\'s own axis, also of a recor
         await page.locator('.entry-tile [data-tile-caption]').click();
         await expect(page.locator('#loop-time-display'), 'the bar says the tracks\' time').toHaveText(/^0:00\.[67]\d – 0:02\.[23]\d$/);
         const spans = (): Promise<string | undefined> => page.evaluate(() => (window as unknown as { __marksSaid: string[] }).__marksSaid.filter(text => / s$/u.test(text)).at(-1));
-        await expect.poll(spans, { message: 'Rule: the words on a picture are of the axis under it (docs/display-rules.md R17). Fix: tilePanel.ts mouse() paint, comparisonRuntime.ts frameWords()' }).toMatch(/^0\.[12]\d*–1\.[78]\d* s$/);
+        await expect.poll(spans, { message: 'Rule: the words on a picture are of the axis under it (docs/display-rules.md R17). Fix: tilePanel.ts mouse() paint, tracks/pictureTouch.ts frameWords()' }).toMatch(/^0\.[12]\d*–1\.[78]\d* s$/);
     } finally {
         await tiles.stop();
         await stopFigures();

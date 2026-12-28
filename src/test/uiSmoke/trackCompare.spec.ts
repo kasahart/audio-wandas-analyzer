@@ -354,7 +354,7 @@ test('報告に hands the host one folder at once: the compared files in words, 
     // The dialog that asks where is still open: nothing is said to be saved yet.
     await page.evaluate(() => { (window as unknown as { __uiSmokeSaveDialog?: string }).__uiSmokeSaveDialog = 'open'; });
     await page.locator('[data-action="stage-report"]').click();
-    const rule = 'Rule: a report is said to be saved once it is. Fix: sayOnceSaved (comparisonRuntime.ts), HostMessenger.saveReportFolder (hostMessaging.ts)';
+    const rule = 'Rule: a report is said to be saved once it is. Fix: sayOnceSaved (fileSaving.ts), HostMessenger.saveReportFolder (hostMessaging.ts)';
     const status = page.locator('#task-status');
     await expect.poll(async () => (await posted(page)).some(message => message.type === 'save-report-folder')).toBe(true);
     await expect(status, rule).toHaveText(STR.exportPngBusy);
@@ -1087,7 +1087,7 @@ test('a filter is held to half the lowest rate of the recordings compared, which
     await bar.locator('.step-chip', { hasText: 'HPF' }).locator('[data-action="step-settings"]').click();
     const cutoff = bar.locator('[data-step-param="cutoff"]');
     await cutoff.fill('5000');
-    const rule = 'Rule: a step\'s limit holds for every recording compared (docs/display-rules.md R1). Fix: comparedRate in src/webview/runtime/comparisonRuntime.ts';
+    const rule = 'Rule: a step\'s limit holds for every recording compared (docs/display-rules.md R1). Fix: rate in src/webview/runtime/compare/comparedTracks.ts';
     await expect(bar.locator('.step-field.is-invalid'), rule).toHaveCount(1);
     await expect(bar.locator('[data-action="step-apply"]'), rule).toBeDisabled();
     await bar.locator('.step-field.is-invalid').hover();
@@ -1102,7 +1102,7 @@ test('a step that runs at 48 kHz only is not offered while one of the recordings
     const bar = page.locator('.track-stage-bar');
     await bar.locator('[data-after="node-2"]').first().click();
     const synthesis = bar.locator('[data-op="wandas.spectral.noct_synthesis"]');
-    const rule = 'Rule: a step that cannot run on every recording is not offered (docs/display-rules.md R8). Fix: comparedFastest in src/webview/runtime/comparisonRuntime.ts';
+    const rule = 'Rule: a step that cannot run on every recording is not offered (docs/display-rules.md R8). Fix: fastest in src/webview/runtime/compare/comparedTracks.ts';
     await expect(synthesis, rule).toHaveClass(/is-off/);
     await expect(synthesis.locator('.step-menu-hint'), rule).toContainText('these are 96 kHz');
 });
@@ -1411,7 +1411,7 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     });
     const sounding = (): Promise<string[]> => page.locator('#audio-host audio').evaluateAll(all => all.flatMap(audio => ((audio as HTMLAudioElement).paused ? [] : [(audio as HTMLElement).dataset.from ?? ''])));
     const plays = page.locator('.stage-event-mark').filter({ has: page.locator('[data-action="stage-event-play"]') }).locator('[data-action="stage-event-play"]');
-    const PLAYS = 'Rule: an event\'s ▶ plays that event. Fix: play of createTrackStageMode in src/webview/runtime/comparisonRuntime.ts';
+    const PLAYS = 'Rule: an event\'s ▶ plays that event. Fix: line in src/webview/runtime/tracks/pressedPlay.ts';
     const events = await plays.evaluateAll(all => { const path = (all[0] as HTMLElement).dataset.path; return all.flatMap((button, at) => ((button as HTMLElement).dataset.path === path ? [at] : [])); });
     expect(events.length).toBeGreaterThan(1);
     await plays.nth(events[0]).click();

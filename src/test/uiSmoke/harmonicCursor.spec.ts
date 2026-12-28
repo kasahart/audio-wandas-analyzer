@@ -77,7 +77,7 @@ test('a click on the cursor spectrum draws harmonic lines from the peak beside i
     await clickAt(acrossOf(3000), upOf(-10));
     await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     await drawnFigure(page);
-    expect(harmonics(await guidesOf(page)), 'Rule: only a click on a line starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts) and spectrumPointClicked (runtime/comparisonRuntime.ts).').toEqual([]);
+    expect(harmonics(await guidesOf(page)), 'Rule: only a click on a line starts harmonic lines; one in the plot\'s empty part starts none. Fix: harmonicsAfterClick (charts/cursorSpectrum.ts) and the click in runtime/tracks/cursorSpectrumPanel.ts.').toEqual([]);
 
     // The steep side of the 1 kHz peak, 20 dB under its top: on the drawn line, further from its points than a read
     // reaches. Beside the mark across, so the lines start from the mark.
@@ -113,7 +113,7 @@ test('the ▼ peaks button turns the peak marks and their harmonic lines off, an
     await button.click();
     await answerSlices(page);
     await expect(button).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(async () => (await guidesOf(page)).length, 'Rule: with the peak marks off no mark and no harmonic line is drawn. Fix: togglePeakMarks (runtime/comparisonRuntime.ts) and cursorSpectrum\'s peaks (charts/cursorSpectrum.ts).').toBe(0);
+    await expect.poll(async () => (await guidesOf(page)).length, 'Rule: with the peak marks off no mark and no harmonic line is drawn. Fix: togglePeakMarks (runtime/tracks/cursorSpectrumPanel.ts) and cursorSpectrum\'s peaks (charts/cursorSpectrum.ts).').toBe(0);
     await clickMark();
     await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     await drawnFigure(page);

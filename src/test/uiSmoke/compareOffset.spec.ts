@@ -213,7 +213,7 @@ test('the frame and the cursor stay at the times they were set at when a track\'
     test.skip(!ready(), `no Python backend with wandas for the two recordings: ${fixtureError}`);
     await open(page);
     await showView(page, 'tracks');
-    const rule = 'Rule: a region is seconds of the tracks\' time axis (docs/display-rules.md, 時間オフセット). Fix: keepTimes in src/webview/runtime/comparisonRuntime.ts';
+    const rule = 'Rule: a region is seconds of the tracks\' time axis (docs/display-rules.md, 時間オフセット). Fix: keepTimes in src/webview/runtime/tracks/regionInView.ts';
     await act(page, [{ action: 'set-loop-region', payload: { start: 1 / 3, end: 2 / 3 } }]);
     const loop = page.locator('#loop-time-display'), before = await loop.textContent();
     expect(before).toMatch(/0:01\.00.*0:02\.00/u);

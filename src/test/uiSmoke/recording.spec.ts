@@ -161,7 +161,7 @@ test('VS Code panel: ● Record opens the same bar, and Stop asks the extension 
             }
         }, 20);
     });
-    const VS_FIX = 'Fix: see src/webview/runtime/recording/panelCapture.ts (the VS Code port) and comparisonRuntime.ts (panelRecording)';
+    const VS_FIX = 'Fix: see src/webview/runtime/recording/panelCapture.ts (the VS Code port) and pageRecording.ts beside it';
     await expect(page.locator('[data-action="record-audio"]'), `VS Code saves the take into the folder; its hint must not say it is downloaded (#886). ${VS_FIX}`)
         .toHaveAttribute('data-hint', en.hintRecordSaved);
     await page.locator('[data-action="record-audio"]').click();
