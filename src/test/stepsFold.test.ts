@@ -13,10 +13,13 @@ function made(open = false) {
 
 test('folded, the line says the steps; open, it folds them; a press goes between the two and is kept (#1118)', () => {
     const { root, button, kept, fold } = made();
+    assert.equal(button.hasAttribute('title'), false, 'no tooltip before there are steps to say (docs/design-spec.md, the footer says the hints)');
     fold.paint('HPF 20 Hz → Average spectrum', false);
     assert.deepEqual([root.dataset.steps, button.textContent, button.getAttribute('aria-expanded')], ['folded', 'Steps: HPF 20 Hz → Average spectrum', 'false']);
+    assert.equal(button.title, 'Steps: HPF 20 Hz → Average spectrum', 'whole where the page cuts it');
     fold.toggle();
     assert.deepEqual([root.dataset.steps, button.textContent, button.getAttribute('aria-expanded'), kept.now], ['open', 'Fold the steps', 'true', true]);
+    assert.equal(button.hasAttribute('title'), false);
     fold.toggle();
     assert.deepEqual([root.dataset.steps, kept.now], ['folded', false]);
 });

@@ -789,7 +789,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const slotStep = steps.find((step, index) => step.reference === 'slot' && !step.bypassed && step.invalid === undefined && index <= shownIndex);
         const referencePath = slotStep && !comparison.groupBase() ? comparison.slots()[0] ?? null : null;
         const needBase = !!slotStep && !referencePath;
-        foldSteps(needBase || steps.some(step => step.invalid !== undefined && !step.bypassed));
+        foldSteps(!!cannot || needBase || steps.some(step => step.invalid !== undefined && !step.bypassed));
         if (cannot || needBase) {
             leaveFigure();
             deps.showLanes(false);

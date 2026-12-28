@@ -25,8 +25,10 @@ export function createStepsFold(root: HTMLElement, bar: HTMLElement, button: HTM
         const open = kept.open() || needed;
         // (Opened by it, the bar says the steps. There only while needed, the line has nothing to fold: a press keeps the bar.)
         const words = kept.open() ? strings.stageStepsOpened : fillTemplate(strings.stageSteps, { steps: chain });
-        // (Whole where the page cuts it.)
-        if (said.textContent !== words) said.textContent = button.title = words;
+        if (said.textContent !== words) said.textContent = words;
+        // (Whole where the page cuts it: the steps' words only, the others are short.)
+        const whole = kept.open() ? '' : chain && words;
+        if (button.title !== whole) { if (whole) button.title = whole; else button.removeAttribute('title'); }
         // (The keyboard is not left on a control that goes away.)
         if (!open && (held || bar.contains(root.ownerDocument.activeElement))) button.focus({ preventScroll: true });
         root.dataset.steps = open ? 'open' : 'folded';
