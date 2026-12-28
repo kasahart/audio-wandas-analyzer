@@ -567,6 +567,11 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     expect(paired.reference!.filePath).toBe(filePath);
     expect(channelOf(paired)).toBe(1);
     expect(channelOf({ ...paired, recipe: paired.reference!.recipe })).toBe(0);
+    // Its Recipe file takes ch 1 of the base and ch 2 of the other, which one chain of the bar cannot: said at the save.
+    await bar.locator('[data-action="step-preset-open"]').click();
+    await bar.locator('[data-action="step-save-recipe"]').click();
+    await expect(page.locator('body'), 'Rule: a saved Recipe that cannot open in the step bar again says so (#1150). Fix: saveRecipe in comparisonReport.ts')
+        .toContainText(STR.stepsSavedOneWay.replace('{said}', STR.stepsSaved.replace('{name}', `${STR.stepRecipeName}.recipe.json`)));
     // The legend's chip on the ch-2 line moves that row: "none" takes ch 2 out of Compare 1 and leaves ch 1 the base.
     const chip = legend.nth(0).locator('details.role-chip');
     await expect(chip).toHaveAttribute('data-file-path', `${filePath}#ch2`);
@@ -1334,6 +1339,11 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     const trigger = await chip.getAttribute('data-step-id');
     await expect(bar).toHaveAttribute('data-stage', trigger!);
     await expect.poll(async () => (await stageScans(page)).at(-1)?.recipe?.nodes.map(node => node.operation.split('.').pop())).toEqual(['get_channel', 'highpass_filter', 'time_slice', 'trigger']);
+    // Its Recipe file is for the step bar: wandas runs a Recipe only to a Frame, and the save says so.
+    await bar.locator('[data-action="step-preset-open"]').click();
+    await bar.locator('[data-action="step-save-recipe"]').click();
+    await expect(page.locator('body'), 'Rule: a saved Recipe that wandas cannot run says so (#1150). Fix: saveRecipe in comparisonReport.ts')
+        .toContainText(getStrings('en').stepsSavedEvents.replace('{said}', getStrings('en').stepsSaved.replace('{name}', `${getStrings('en').stepRecipeName}.recipe.json`)));
     const event = (id: number, peak: number): Record<string, unknown> => ({ id, time: 0.3 + id * 0.5, xs: [-0.01, 0, 0.05, 0.19], values: [0, peak, -peak / 2, 0] });
     await answer(page, { frame: 'ChannelFrameSegments', kind: 'line', x: 'time', xScale: 'linear', quantity: 'value', unit: 'FS', xs: [-0.01, 0, 0.05, 0.19], events: [event(0, 0.5), event(1, 0.4), event(2, 0.45)] });
     // Each recording's events are its lines: no difference between them, the headline counts them.

@@ -5,11 +5,11 @@ import path from 'node:path';
 import test from 'node:test';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { openedRecipe } from '../shared/recipe/recipeOpen';
-import { recipeNodes, recipeSteps } from '../shared/recipe/recipeSteps';
+import { recipeNodes, recipeSteps, withDefaults } from '../shared/recipe/recipeSteps';
 
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
-import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
 import { reportCalibrated } from '../webview/runtime/compare/reportPage';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
 
@@ -236,4 +236,18 @@ test('the page says calibrated only when every recording in its table is, those 
     assert.equal(reportCalibrated(undefined, { sides: [yes, no], slotted: [] }), false);
     assert.equal(reportCalibrated(undefined, { sides: [yes, undefined], slotted: [] }), null);
     assert.equal(reportCalibrated(undefined, { sides: [], slotted: [] }), null, 'nothing compared');
+});
+
+test('the chain saved alone is the folder\'s own Recipe files, and opened again gives the same steps and region', () => {
+    const one = reportInput({ slots: [null, '/d/run2.wav', null, null] });
+    const saved = reportRecipes(one);
+    assert.deepEqual(saved.map(file => file.name), ['entry-scan.recipe.json']);
+    for (const input of [one, reportInput()]) {
+        assert.deepEqual(reportRecipes(input), reportFiles(input, strings).files.filter(file => file.name.endsWith('.recipe.json')), 'Rule: one chain is written one way (#1150). Fix: reportFiles in compareReport.ts');
+    }
+    const opened = openedRecipe(JSON.parse(saved[0].text));
+    assert.ok('recipe' in opened);
+    assert.deepEqual(opened.range, { start: 0.5, end: 1.5 });
+    const steps = (recipe: RecipeDocument): unknown => recipeSteps(withDefaults(recipe)).map(step => [step.operation, step.params]);
+    assert.deepEqual(steps(opened.recipe), steps(entry));
 });

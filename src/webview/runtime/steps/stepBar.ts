@@ -11,7 +11,8 @@
  * set: 区間 in ＋'s menu sets it, its … changes it or gives the whole file back. A step that cannot run
  * (a value out of range, a Frame it cannot take, a failure on a file) is marked and left out of the scans.
  */
-import type { UiStrings } from '../../../shared/i18n/strings';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { addableOperations, CROSS_CHANNEL, PAIRED_ON_ADD, recipeKey, SLOT_REFERABLE, SELECT_PAIR, movedStep, recipeNodes, recipeSteps, withStep, withoutSteps, withBypass, withSlotReference, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../../shared/recipe/recipeSteps';
 import { catalogOperation, INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
@@ -88,8 +89,10 @@ export function createStepBar(deps: {
     onInputSelect?(): void;
     /** Comparison only: the bar's name is the recipe button, whose menu replaces the chain with a preset. */
     presets?: boolean;
-    /** Comparison only: the recipe menu's last item, a wandas .recipe.json of the user's own put in the bar (#1050). */
+    /** Comparison only: in the recipe menu after the presets, a wandas .recipe.json of the user's own put in the bar (#1050). */
     openRecipe?(): void;
+    /** Comparison only: the recipe menu's last item, the chain on the bar saved as a .recipe.json (#1150). */
+    saveRecipe?(): void;
     /** The bar is drawn anew, with a form or a menu open or none: before that is put in its place. `held`: the keyboard was in the bar. */
     onOpened?(held: boolean): void;
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
@@ -203,7 +206,7 @@ export function createStepBar(deps: {
     function render(): void {
         const steps = state.recipe ? recipeSteps(state.recipe, limits()) : [];
         const form = open ? steps.find(step => step.id === open) : undefined;
-        const html = chipsHtml() + (form ? formHtml(form) : '') + (listed && state.recipe ? stepListHtml(chipsContext(state.recipe)) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks(), !!deps.openRecipe) : '');
+        const html = chipsHtml() + (form ? formHtml(form) : '') + (listed && state.recipe ? stepListHtml(chipsContext(state.recipe)) : '') + menuHtml() + (presetOpen ? presetMenuHtml(state.recipe, strings, lacks(), { open: !!deps.openRecipe, save: !!deps.saveRecipe }) : '');
         // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
         // it then would replace a step between its press and its release, and the click would be lost (#960).
         if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
@@ -535,6 +538,7 @@ export function createStepBar(deps: {
         else if (action === 'step-preset-open') togglePresets();
         else if (action === 'step-preset') choosePreset(named('data-preset'));
         else if (action === 'step-open-recipe') { presetOpen = false; render(); deps.openRecipe?.(); }
+        else if (action === 'step-save-recipe') { close(); deps.saveRecipe?.(); }
         else if (action === 'step-redo') redo();
         else if (target.hasAttribute('data-step-region')) deps.onRegion?.();
     });
@@ -546,7 +550,7 @@ export function createStepBar(deps: {
         if (formKey === 'close' || menuKey === 'close' || (listed && stepListKey(event) === 'close') || (presetOpen && event.key === 'Escape')) { event.stopPropagation(); close(); }
         // In the recipe menu ↑ ↓ Home End move between the presets (Enter and Space choose, as on any button).
         else if (presetOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-            const items = Array.from(element.querySelectorAll<HTMLElement>('[data-step-preset-menu] [data-preset], [data-step-preset-menu] [data-action="step-open-recipe"]'));
+            const items = Array.from(element.querySelectorAll<HTMLElement>('[data-step-preset-menu] [data-preset], [data-step-preset-menu] [role="menuitem"]'));
             const at = items.indexOf(document.activeElement as HTMLElement);
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
                 : (at + (event.key === 'ArrowDown' ? 1 : items.length - 1 + (at < 0 ? 1 : 0))) % items.length;
@@ -685,7 +689,7 @@ function presetLacks(preset: RecipePreset, lacks: ReadonlySet<string>): string[]
 }
 
 /** The recipe button's menu: one line per preset, its name and the picture it gives; the chain's own is checked, one this runtime cannot run greyed with why. */
-export function presetMenuHtml(recipe: RecipeDocument | null, strings: StepBarStrings, lacks: ReadonlySet<string> = new Set(), withOpen = false): string {
+export function presetMenuHtml(recipe: RecipeDocument | null, strings: StepBarStrings, lacks: ReadonlySet<string> = new Set(), files: { open?: boolean; save?: boolean } = {}): string {
     const current = presetOf(recipe)?.id;
     const items = RECIPE_PRESETS.map(preset => {
         const keys = PRESET_TEXT[preset.id];
@@ -694,7 +698,10 @@ export function presetMenuHtml(recipe: RecipeDocument | null, strings: StepBarSt
         return `<button type="button" class="step-menu-item step-preset-item${missing.length ? ' is-off' : ''}" role="menuitemradio" aria-checked="${preset.id === current}"${missing.length ? ' aria-disabled="true"' : ''} data-action="step-preset" data-preset="${escapeHtml(preset.id)}" ${hintAttr(graph)}>`
             + `<span class="step-preset-name">${escapeHtml(presetName(preset.id, strings))}</span><span class="step-preset-graph">${escapeHtml(graph)}</span></button>`;
     }).join('');
-    // A recipe file of one's own opens from the same menu as the presets, beside the chain it replaces (#1050).
-    const open = withOpen ? `<div class="step-menu-sep" role="separator"></div><button type="button" class="step-menu-item step-preset-item" role="menuitem" data-action="step-open-recipe" ${hintAttr(strings.hintOpenRecipe)}><span class="step-preset-name">${escapeHtml(strings.btnOpenRecipe)}</span><span class="step-preset-graph">.recipe.json</span></button>` : '';
-    return `<div class="step-menu step-preset-menu" data-step-preset-menu role="menu" aria-label="${escapeHtml(strings.stepPresetMenu)}">${items}${open}</div>`;
+    // A recipe file of one's own opens from the same menu as the presets, beside the chain it replaces (#1050); the chain
+    // is saved from there too (#1150), and its hint says what the file alone computes otherwise (R1).
+    const file = (action: string, name: string, hint: string): string => `<button type="button" class="step-menu-item step-preset-item" role="menuitem" ${action} ${hintAttr(hint)}><span class="step-preset-name">${escapeHtml(name)}</span><span class="step-preset-graph">.recipe.json</span></button>`;
+    const own = (files.open ? file('data-action="step-open-recipe"', strings.btnOpenRecipe, strings.hintOpenRecipe) : '')
+        + (files.save ? file('data-action="step-save-recipe"', strings.btnSaveSteps, fillTemplate(strings.hintSaveSteps, { ends: SKIPPED_ENDS_S })) : '');
+    return `<div class="step-menu step-preset-menu" data-step-preset-menu role="menu" aria-label="${escapeHtml(strings.stepPresetMenu)}">${items}${own ? `<div class="step-menu-sep" role="separator"></div>${own}` : ''}</div>`;
 }

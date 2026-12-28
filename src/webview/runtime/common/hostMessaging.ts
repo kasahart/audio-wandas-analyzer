@@ -14,7 +14,7 @@ import { triggerAnchorDownload } from './exportDownloads';
 import type { RuntimeWindow, WebviewHostApi } from './types';
 
 /** A file an export made: an image as a data URL, or a CSV's text. */
-export type ExportedFile = { name: string; dataUrl: string } | { name: string; csv: string };
+export type ExportedFile = { name: string; dataUrl: string } | { name: string; csv: string } | { name: string; json: string };
 
 export type HostOutboundMessage = PanelMessage
     | { type: 'comparison-panel-test-snapshot'; actionId?: string; documentId?: string; renderedUi: Record<string, unknown> };
@@ -290,10 +290,11 @@ export class HostMessenger {
     saveFile(document: Document, file: ExportedFile): Promise<string | null> {
         if (this.host.downloadFile) {
             if ('dataUrl' in file) triggerAnchorDownload(document, file.dataUrl, file.name);
+            else if ('json' in file) this.host.downloadFile(file.json, file.name, 'application/json');
             else this.host.downloadFile(file.csv, file.name, 'text/csv;charset=utf-8');
             return Promise.resolve(file.name);
         }
-        const content = 'dataUrl' in file ? { base64: file.dataUrl.slice(file.dataUrl.indexOf(',') + 1) } : { text: file.csv };
+        const content = 'dataUrl' in file ? { base64: file.dataUrl.slice(file.dataUrl.indexOf(',') + 1) } : { text: 'json' in file ? file.json : file.csv };
         // (Named after a file of the person's, such as run:01.csv: the host takes no name that a disk may refuse.)
         const name = file.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/gu, '_');
         return this.askSaved(requestId => ({ type: 'save-file', requestId, name, ...content }));

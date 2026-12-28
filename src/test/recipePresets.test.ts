@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { presetOf, presetRecipe, RECIPE_PRESETS } from '../shared/recipe/recipePresets';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
@@ -108,11 +109,12 @@ test('every preset runs in the Web version: none of its steps needs a package th
         for (const node of recipeNodes(item.recipe)) assert.deepEqual(catalogOperation(node.operation)?.needs ?? [], [], `${item.id}: ${node.operation}`);
     }
     assert.doesNotMatch(presetMenuHtml(entry, getStrings('en'), new Set(['librosa', 'mosqito'])), /is-off/);
-    // The menu's last item opens a recipe file of one's own when the bar offers it (#1050), after the presets.
-    const withOpen = presetMenuHtml(entry, getStrings('en'), new Set(), true);
+    // After the presets the menu opens a recipe file of one's own, and saves the bar's chain, where the bar offers them (#1050, #1150).
+    const withOpen = presetMenuHtml(entry, getStrings('en'), new Set(), { open: true, save: true });
     assert.match(withOpen, /data-action="step-open-recipe"[^>]*><span class="step-preset-name">Open recipe…<\/span>/);
     assert.ok(withOpen.lastIndexOf('data-action="step-preset"') < withOpen.indexOf('data-action="step-open-recipe"'));
-    assert.doesNotMatch(presetMenuHtml(entry, getStrings('en')), /step-open-recipe/);
+    assert.ok(withOpen.indexOf('data-action="step-open-recipe"') < withOpen.indexOf('data-action="step-save-recipe"'));
+    assert.doesNotMatch(presetMenuHtml(entry, getStrings('en')), /step-open-recipe|step-save-recipe|step-menu-sep/);
 });
 
 test('↶ after a preset shows the step that was on screen before it, and ↷ the preset\'s last step again', () => {
@@ -179,4 +181,16 @@ test('a region changed on another screen comes to the bar as one edit ↶ takes 
     assert.equal(bar.follow({ recipe: entry, sampleRate: 16000, channels: 1, regionRange: region }), false, 'the same region again is no edit');
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
     assert.deepEqual(regions, [region, null], why);
+});
+
+test('the recipe menu saves the chain on the bar, and says what the file alone computes otherwise (R1)', () => {
+    for (const language of ['en', 'ja'] as const) {
+        const words = getStrings(language);
+        const item = new JSDOM(presetMenuHtml(entry, words, new Set(), { save: true })).window.document.querySelector('[data-action="step-save-recipe"]');
+        const hint = item?.getAttribute('data-hint') ?? '';
+        assert.ok(hint.includes(`${SKIPPED_ENDS_S}`) && hint.includes('.recipe.json'), `Rule: where a Recipe is written out it says that it also uses the ends Compare leaves out (see docs/display-rules.md R1). Fix: hintSaveSteps in strings.ts (${language})`);
+        // The Tracks item is another Recipe: it says so (a chain made in Compare is not in it).
+        assert.match(words.hintSaveRecipe, language === 'ja' ? /重ねる/u : /Compare/, 'Rule: two Recipes that differ are told apart where they are saved (#1150). Fix: hintSaveRecipe in strings.ts');
+        assert.notEqual(words.btnSaveRecipe, words.btnSaveSteps);
+    }
 });

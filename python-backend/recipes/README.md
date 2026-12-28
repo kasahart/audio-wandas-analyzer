@@ -9,9 +9,11 @@ A recipe with one Frame input opens as it is. A recipe with two inputs opens
 when it joins the same channel of each (`get_channel`, then `concat_frame`) for a
 cross-channel step such as `coherence` or `transfer_function`: the first input
 (the reference) becomes the base slot and each compared recording the second.
-Each side may also resample (as **Save as recipe** writes it), as long as both
+Each side may also resample (as **Save analysis settings as recipe** writes it), as long as both
 sides are the same steps, and a pair picked after the step must be the response
-over the reference, which is what the base slot gives. Anything else says why
+over the reference, which is what the base slot gives. A recipe that **Save this
+recipe…** wrote may have any steps before the join, the same on both sides, as
+long as both take the same channel. Anything else says why
 it cannot open.
 
 To add a recipe, run the workflow in wandas and save its plan:
@@ -23,7 +25,7 @@ result = signal.band_pass_filter(low_cutoff=100, high_cutoff=4000).welch(n_fft=4
 RecipePlan.from_frame(result, input_names=("signal",)).save("python-backend/recipes/my-analysis")
 ```
 
-The analyzer's **Workflow → Save as recipe** writes the same kind of file from
+The analyzer's **Export → Save analysis settings as recipe** writes the same kind of file from
 the bottom panel's current analysis (`recipe_builder.py`).
 
 Only Frame outputs can be saved, so scalar metrics such as `loudness_zwst()`
