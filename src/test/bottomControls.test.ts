@@ -9,7 +9,7 @@ const STR = getStrings('en');
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
 const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts';
 
-const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, event: null, bandSaid: null, at: null, earliest: 0, held: false };
+const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, through: { region: true, band: true }, event: null, bandSaid: null, at: null, earliest: 0, held: false };
 
 function page(start: Partial<BottomControlsState> = {}) {
     const dom = new JSDOM('<!doctype html><body><div id="app"></div><footer id="app-footer"></footer></body>');
@@ -246,4 +246,28 @@ test('what was typed under Details and not set is gone when it is opened again: 
 
 test('Details says that sounds play at the level they were recorded at (D22)', () => {
     assert.equal(page().$('[data-bc-pop] .bc-loudness').textContent, STR.soundAsRecorded);
+});
+
+test('the region and the band placed each have a check: off, the chip keeps its numbers and says it is not listened through', () => {
+    const p = page();
+    const check = (of: string): HTMLElement => p.$(`[data-action="play-${of}-through"]`);
+    assert.deepEqual([check('region').hidden, check('band').hidden], [true, true], 'none placed: nothing to switch');
+    p.set({ region: { from: 1, to: 2 }, band: { from: 1000, to: 2000 } });
+    assert.deepEqual([check('region').hidden, check('region').getAttribute('aria-checked')], [false, 'true']);
+    const said = p.$('[data-bc="region"] .bc-chip-said').textContent;
+    check('region').click();
+    p.set({ through: { region: false, band: true } });
+    assert.equal(check('region').getAttribute('aria-checked'), 'false', `${RULE} ${FIX} sync`);
+    assert.equal(p.$('[data-bc="region"] .bc-chip-said').textContent, said);
+    assert.deepEqual(['region', 'band'].map(of => p.$(`[data-bc="${of}"]`).classList.contains('is-off')), [true, false]);
+    check('region').click();
+    assert.deepEqual(p.at.acts, [{ kind: 'through', of: 'region', on: false }, { kind: 'through', of: 'region', on: true }]);
+    // A switches both, wherever the keys are but where something is typed.
+    p.at.acts.length = 0;
+    assert.equal(p.key('a'), true);
+    p.key('A', p.$('[data-stretch="region"] input'));
+    assert.deepEqual([p.at.acts, p.at.behind], [[{ kind: 'flip' }], ['A']], `${RULE} ${FIX} keydown`);
+    // An event sounding is heard over its own stretch: there is nothing to switch.
+    p.set({ event: { from: 1, to: 2 } });
+    assert.deepEqual([check('region').hidden, p.$('[data-bc="region"]').classList.contains('is-off')], [true, false]);
 });

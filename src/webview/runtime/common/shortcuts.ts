@@ -21,10 +21,14 @@ export { zoomKeyAction } from '../../shell/zoomKeys';
 import { ZOOM_KEYS } from '../../shell/zoomKeys';
 const ZOOM_BINDINGS = Object.fromEntries(Object.entries(ZOOM_KEYS).map(([key, action]) => [key, `zoom-${action}` as const])) as Readonly<Record<string, 'zoom-in' | 'zoom-out' | 'zoom-reset'>>;
 
+/** Switches the region and the band listened through off and on, in every arrangement (bottomControls.ts). */
+export const LISTEN_SWITCH_KEY = 'A';
+
 export const GENERAL_KEYS: readonly KeyRow[] = [
     { shortcut: '? / F1', labelKey: 'helpRowQuestion' },
     { shortcut: 'Esc', labelKey: 'helpRowEsc' },
     { shortcut: '[ / ]', labelKey: 'helpRowArrange' },
+    { shortcut: LISTEN_SWITCH_KEY, labelKey: 'helpRowListenSwitch' },
     { shortcut: '← / → (over a plot)', labelKey: 'helpRowPlotStep' },
     { shortcut: '+ / − / R (over a plot)', labelKey: 'helpRowPlotZoom' },
 ];

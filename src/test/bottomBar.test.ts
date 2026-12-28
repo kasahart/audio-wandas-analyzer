@@ -3,7 +3,8 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { createComparisonState } from '../webview/state/comparison';
-import { createBottomBar, type BottomBarDeps } from '../webview/runtime/playback/bottomBar';
+import { createBottomBar } from '../webview/runtime/playback/bottomBar';
+import { createListenBand } from '../webview/runtime/playback/listenBand';
 import type { LoopRegion, TrackId } from '../webview/runtime/common/types';
 
 const strings = getStrings('en');
@@ -15,24 +16,25 @@ function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]
     const tracks = ['a', 'b'].map(name => ({ id: name as unknown as TrackId, result: { filePath: `/${name}.wav` }, runtime: { hidden: options.hidden?.includes(name) === true } }));
     const comparison = createComparisonState();
     const layout = { touchPlays: options.touchPlays === true, setTouchPlays(next: boolean) { layout.touchPlays = next; } };
-    let band: ReturnType<BottomBarDeps['band']['now']> = null;
+    const band = createListenBand({ audio: { clear: () => undefined }, changing: () => undefined, changed: () => undefined });
+    let through = true;
     const bar = createBottomBar({
         document: new JSDOM('<!doctype html><body></body>').window.document, strings, layout, comparison,
         say: text => { calls.push(`said ${text}`); },
         arrangement: () => options.stop ?? 'tracks',
-        playback: { trackId: null, waitingTrackId: null, follow: false, isActive: () => false, toggle: id => { calls.push(`toggle ${String(id)}`); }, stop: () => undefined },
-        band: { now: () => band, set: next => { band = next; }, making: () => false },
+        playback: { trackId: null, waitingTrackId: null, follow: false, isActive: () => false, toggle: id => { calls.push(`toggle ${String(id)}`); }, stop: () => undefined, heardChanged: () => { calls.push('playback goes on'); } },
+        band, region: { off: () => !through, listenThrough: on => { through = on; calls.push(`region ${on ? 'on' : 'off'}`); } },
         tracks: { displayOrder: tracks.map(track => track.id), require: id => tracks.find(track => track.id === id)!, activeIds: () => tracks.map(track => track.id), globalSpan: () => ({ startSec: 0, spanSec: 10 }) },
         recordOf: filePath => tracks.find(track => track.result.filePath === filePath),
         entry: { isListed: () => true, roleNames: () => ['Base'], fileTitle: filePath => filePath.slice(1), playTarget: () => '/b.wav', playPicked: () => false, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
         compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav#ch1', play: line => { calls.push(`compare plays ${line ?? 'its own'}`); return true; } }),
-        tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: slot => { calls.push(`tile of role ${slot}`); } },
+        tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: slot => { calls.push(`tile of role ${slot}`); }, heardChanged: () => { calls.push('tile goes on'); } },
         playingPath: () => null, sounding: () => page.sounding, eventHeard: () => null,
         chosen: () => page.chosen, choose: filePath => { calls.push(`chose ${filePath}`); }, showTrack: filePath => { calls.push(`shown ${filePath}`); },
-        loop: () => page.loop, endLoop: () => { page.loop = null; calls.push('loop ended'); }, toggleFollow: () => { calls.push('follow'); },
+        loop: () => page.loop, heardChanged: () => undefined, toggleFollow: () => { calls.push('follow'); },
         topFrequency: () => 8000, redraw: () => undefined,
     });
-    return { bar, calls, page, comparison, band: () => band };
+    return { bar, calls, page, comparison, band: () => band.now(), heard: () => [through, band.heard()] };
 }
 
 test('▶ stops what sounds; else it plays what the arrangement on screen has at hand, and the bar names its file, also for one channel', () => {
@@ -96,5 +98,32 @@ test('the loop is not chosen where nothing loops: among the tiles and in Compare
     bar.act({ kind: 'mode', mode: 'repeat' });
     page.loop = { start: 0.1, end: 0.2 };
     bar.act({ kind: 'mode', mode: 'through' });
-    assert.deepEqual(calls, [`said ${strings.playModeNoLoop}`, 'loop ended']);
+    page.loop = null;
+    bar.act({ kind: 'mode', mode: 'repeat' });
+    assert.deepEqual(calls, [`said ${strings.playModeNoLoop}`, 'region off', 'playback goes on', 'tile goes on', 'region on', 'playback goes on', 'tile goes on']);
+});
+
+test('the region and the band are switched off and on again as they were, each alone or both by A', () => {
+    const rule = 'Rule: a region or band switched off stays placed, and comes back the same (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bottomBar.ts switchTo / flip';
+    const { bar, calls, comparison, band, heard } = mount();
+    bar.act({ kind: 'flip' });
+    assert.deepEqual(calls, [`said ${strings.listenSwitchNothing}`], 'nothing placed: A says so');
+    const region = { start: 2, end: 4 }, placed = { low: 1000, high: 2000 };
+    bar.act({ kind: 'stretch', of: 'region', ends: { from: 2, to: 4 } });
+    bar.act({ kind: 'stretch', of: 'band', ends: { from: 1000, to: 2000 } });
+    const both = [true, placed];
+    assert.deepEqual(heard(), both);
+    bar.act({ kind: 'through', of: 'band', on: false });
+    assert.deepEqual(heard(), [true, null], rule);
+    assert.deepEqual(bar.state().through, { region: true, band: false });
+    bar.act({ kind: 'flip' });
+    assert.deepEqual(heard(), [false, null], `${rule}: one of the two on, A switches both off`);
+    assert.deepEqual([comparison.region(), band()], [region, placed], rule);
+    bar.act({ kind: 'flip' });
+    assert.deepEqual(heard(), both, rule);
+    // Typed again just as it was, one switched off is listened through.
+    bar.act({ kind: 'flip' });
+    bar.act({ kind: 'stretch', of: 'region', ends: { from: 2, to: 4 } });
+    bar.act({ kind: 'stretch', of: 'band', ends: { from: 1000, to: 2000 } });
+    assert.deepEqual(heard(), both);
 });

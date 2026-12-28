@@ -12,9 +12,11 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare: the recipe menu saves the steps on the bar as a `.recipe.json` (**Save this recipe…**), the same file as in the folder export (#1150).
 - Help (?) says **how to read a spectrogram**, in four lines near its top: which way time and frequency go, what the colour is, and what a horizontal line, a vertical stripe and a slanted line are (#1151).
 - Tiles: a button for the **log or linear frequency axis** beside the frequency range, so a fault in the lowest frequencies can be seen from there. It is the setting Tracks and Compare have; the axis stays linear at first (#1153).
+- **Hear a recording with and without the frame**: the region and the band in the bottom bar each have a check. Switched off, that limit is not heard and stays placed, so it comes back exactly as it was; `A` switches both. It works in Tracks, Tiles and Compare, and what plays goes on from the same place. What is computed and exported stays as it was (#1214).
 
 **Changed**
 
+- **Play through** switches the frame's loop off and leaves it in sight; it was taken away. Repeat switches it on again (#1214).
 - Tracks: **Link axes is on from the start**, so one colour means one level (and one height one amplitude) in every row, per unit. The button still turns it off, and off stays off (#1130).
 - Compare: the two-colour bar of the overlaid spectrograms says which colour is which recording (#1130).
 - Tracks: ⚙ (analysis settings) and ◎ (transfer function reference) have a word beside the symbol (#1130).

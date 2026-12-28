@@ -9,7 +9,7 @@ import { secondsSpanText } from '../../../shared/utils/numberText';
 import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import type { ComparisonState } from '../../state/comparison';
-import { drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintListened, paintLoopRegion, paintOverPlots } from '../common/canvasOverlays';
+import { drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, paintOverPlots } from '../common/canvasOverlays';
 import type { LayoutSettings } from '../common/layoutSettings';
 import type { LoopRegion, TrackId } from '../common/types';
 import { bandText } from '../playback/bandAudio';
@@ -24,8 +24,8 @@ export interface PictureTouchDeps {
     layout: Pick<LayoutSettings, 'touchPlays'>;
     view: Pick<LaneViewState, 'cursor' | 'loop'>;
     comparison: Pick<ComparisonState, 'region' | 'setRegion'>;
-    region: Pick<RegionInView, 'secondsAt' | 'normAt' | 'setLoop'>;
-    band: Pick<ListenBandState, 'now'>;
+    region: Pick<RegionInView, 'secondsAt' | 'normAt' | 'setLoop' | 'off' | 'show'>;
+    band: Pick<ListenBandState, 'now' | 'off'>;
     playback: Pick<PlaybackController, 'soundsFrom' | 'stop' | 'playFrom' | 'trackId' | 'waitingTrackId'>;
     /** The track that sounds, or whose sound is being made. */
     sounding(): TrackId | null;
@@ -37,6 +37,9 @@ export interface PictureTouchDeps {
     redraw(): void;
 }
 
+/** The frame's sides on a lane as drawn (CSS px); null: it has none there. */
+interface PlacedBox { left: number | null; right: number | null; top: number | null; bottom: number | null }
+
 export function createPictureTouch(deps: PictureTouchDeps) {
     const { strings, view, comparison, region, band, playback } = deps;
     /** What the frame spans, as its corners say it: `stretch` in the seconds of the axis under it, and the band. */
@@ -47,13 +50,20 @@ export function createPictureTouch(deps: PictureTouchDeps) {
     /**
      * The frame on a spectrogram's lane, the same on every arrangement (R17): what is heard as one box, all outside it
      * dimmed. A side it has not (a band with no loop is of the whole time), or one out of view, is past the plot's own edge.
+     * A part switched off limits nothing that is heard: the frame as placed is then a dashed outline over what is.
+     * `loopAlone` paints the loop where no band is heard.
      */
-    function paintFrame(ctx: CanvasRenderingContext2D, width: number, height: number, box: { left: number | null; right: number | null; top: number; bottom: number }, frame: { left: number; top: number; width: number }, words: { time: string; band: string } | null): void {
+    function paintFrame(ctx: CanvasRenderingContext2D, width: number, height: number, box: PlacedBox, frame: { left: number; top: number; width: number; height: number }, words: { time: string; band: string } | null, loopAlone: () => void): void {
         const ratio = deps.window.devicePixelRatio || 1;
-        paintListened(ctx, width, height, {
-            left: (box.left === null ? -frame.width : box.left - frame.left) * ratio, right: (box.right === null ? 2 * frame.width : box.right - frame.left) * ratio,
-            top: (box.top - frame.top) * ratio, bottom: (box.bottom - frame.top) * ratio,
-        }, ratio, box.left === null ? null : words);
+        const edges = ({ left, right, top, bottom }: PlacedBox) => ({
+            left: (left === null ? -frame.width : left - frame.left) * ratio, right: (right === null ? 2 * frame.width : right - frame.left) * ratio,
+            top: (top === null ? -frame.height : top - frame.top) * ratio, bottom: (bottom === null ? 2 * frame.height : bottom - frame.top) * ratio,
+        });
+        const timeOff = box.left !== null && region.off(), bandOff = box.top !== null && band.off();
+        const heard = { ...box, ...(timeOff ? { left: null, right: null } : {}), ...(bandOff ? { top: null, bottom: null } : {}) };
+        if (heard.top !== null && heard.bottom !== null) paintListened(ctx, width, height, edges(heard), ratio, heard.left === null ? null : words);
+        else if (heard.left !== null) loopAlone();
+        if (timeOff || bandOff) paintFrameOutline(ctx, edges(box), ratio, true);
     }
     /** The loop a click was made in last, and so put the cursor in: while the loop is that one, it plays from the cursor. */
     let clicked: { start: number; end: number } | null = null;
@@ -66,7 +76,8 @@ export function createPictureTouch(deps: PictureTouchDeps) {
      * A press on a row's picture or waveform (a click: never a drag, a key or a focus). The cursor goes there, and
      * with "touch plays" on that recording plays on from there, whatever played before; where it has nothing to play
      * (past its end), nothing sounds. With it off the cursor is put there silently. Inside the loop (the frame) the
-     * loop stays, and is played from there and round (▶ and Space too: loopPlace); outside it the loop goes. Returns
+     * loop stays, and is played from there and round (▶ and Space too: loopPlace); outside it the loop goes (one
+     * switched off is not heard: it stays wherever the press is). Returns
      * how to take it back, for the second press of a double click (R13): the cursor and the loop as they were, and
      * the sound this press started stopped (a sound it stopped is not started again: one press never sounds twice).
      */
@@ -79,7 +90,7 @@ export function createPictureTouch(deps: PictureTouchDeps) {
         // What plays would take the cursor along with it: it stops where the place pressed has no sound of its own.
         if (deps.layout.touchPlays && !sounds && sounding !== null) playback.stop(sounding, { keepCursor: true });
         deps.moveCursor(norm);
-        if (inside) clicked = { ...loopBefore }; else region.setLoop(null);
+        if (inside) clicked = { ...loopBefore }; else if (region.off()) region.show(); else region.setLoop(null);
         deps.askAtCursor();
         if (deps.layout.touchPlays && sounds) { playback.playFrom(trackId); started = true; }
         return () => {
@@ -131,8 +142,9 @@ export function createPictureTouch(deps: PictureTouchDeps) {
                 if (box) {
                     const left = box.left === null ? -frame.width : box.left - frame.left, right = box.right === null ? 2 * frame.width : box.right - frame.left;
                     // (Compare draws the region alone, edge to edge: what is outside it is dimmed only where it is on screen.)
-                    if (box.top !== null && box.bottom !== null) paintFrame(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, frame, frameWords(said));
-                    else if (box.left !== null && box.right !== null && (left > 1 || right < frame.width - 1)) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
+                    paintFrame(ctx, width, height, box, frame, frameWords(said), () => {
+                        if (left > 1 || right < frame.width - 1) paintLoopRegion(ctx, width, height, left / frame.width, right / frame.width, 0, 1, levelLoopOutside());
+                    });
                 }
                 if (cursor !== null) drawDashedTimeLine(ctx, (cursor - frame.left) / frame.width, { start: 0, end: 1 }, width, height, levelCursorLineStyle());
             });

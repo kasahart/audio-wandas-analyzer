@@ -26,8 +26,8 @@ export interface TrackSoundsDeps extends PlayerPage {
     resultAt(index: number): ComparisonTrackState | undefined;
     /** Through the band picked on the cursor spectrum: the stretch made by wandas in the backend (bandAudio.ts). */
     bandAudio: Pick<BandAudio, 'clip'>;
-    band(): Pick<ListenBandState, 'now' | 'sounding'>;
-    /** The page's region (s) every recording is compared in; none while an event is heard. */
+    band(): Pick<ListenBandState, 'heard' | 'sounding'>;
+    /** The page's region (s) every recording is heard in; none while it is switched off, or an event is heard. */
     region(): { start: number; end: number } | null;
     /** A tile's sound, which is no track's: one sounds at a time. */
     tile(): { playing(): string | null; stopSound(): void } | undefined;
@@ -86,7 +86,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         showTime: createPlaybackDisplay(document, strings.playbackTimePrefix || '▶'),
         syncLoopBadge: () => deps.syncBar(),
         bandClip(index, startNorm, endNorm) {
-            const result = deps.resultAt(index), band = deps.band().now();
+            const result = deps.resultAt(index), band = deps.band().heard();
             return band && result ? deps.bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band }) : null;
         },
         outsideRegion(index) {
@@ -104,7 +104,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
             deps.syncBar();
             syncButtons();
             deps.scheduleRender();
-            const band = deps.band().now();
+            const band = deps.band().heard();
             if (now === 'failed' && band) deps.failed(strings.listenBandFailed.replace('{band}', () => bandText(band)).replace('{why}', () => why ?? ''));
         },
     });

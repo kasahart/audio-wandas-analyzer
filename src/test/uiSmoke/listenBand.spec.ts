@@ -58,13 +58,30 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
         'Rule: through a band, ▶ plays the stretch made by the backend. Fix: PlaybackController.toggle (playbackController.ts).').toMatch(/^blob:/);
     await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).currentTime)).toBeGreaterThan(0.2);
 
+    // Its check: switched off while it plays, the recording itself goes on from the same place and the band stays placed.
+    const sound = (): Promise<{ src: string | null; at: number; paused: boolean }> => page.evaluate(() => { const audio = document.getElementById('track-audio-0') as HTMLAudioElement; return { src: audio.getAttribute('src'), at: audio.currentTime, paused: audio.paused }; });
+    const goesOn = 'Rule: the band switched while it plays, the sound goes on from the same place (docs/display-rules.md R1). Fix: heardChanged (playbackController.ts).';
+    const words = await page.locator(BAND).textContent(), check = page.locator('[data-action="play-band-through"]');
+    await check.click();
+    await expect.poll(async () => (await sound()).src, goesOn).toBe(recording);
+    await expect.poll(async () => { const now = await sound(); return !now.paused && now.at > 0.2; }, goesOn).toBe(true);
+    await expect(check).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator(BAND)).toHaveText(words!);
+    // On again: the band's sound is asked for while the recording plays on, and takes its place.
+    await page.keyboard.press('a');
+    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'request-band-audio').length).toBe(2);
+    expect((await sound()).paused, goesOn).toBe(false);
+    expect(await answerBandAsks(page)).toBe(1);
+    await expect.poll(async () => (await sound()).src, goesOn).toMatch(/^blob:/);
+    await expect.poll(async () => (await sound()).paused, goesOn).toBe(false);
+
     // Its ×: playback stops, the band goes, and the next ▶ plays the recording itself.
     await page.locator('[data-action="play-band-clear"]').click();
     await expect(page.locator(BAND)).toBeHidden();
     await expect.poll(async () => laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).length).toBe(0);
     await page.locator('[data-action="toggle-playback"]').first().click();
     await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).getAttribute('src'))).toBe(recording);
-    expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'no band: nothing is asked of the backend').toBe(1);
+    expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'no band: nothing is asked of the backend').toBe(2);
 });
 
 test('a plain drag on the cursor spectrum is its box zoom and picks no band: only a track\'s row places what is listened to with a plain drag (R13)', async ({ page }) => {

@@ -107,6 +107,7 @@ import { createPageRecording } from './recording/pageRecording';
 import { createAheadPictures, type AheadPictures } from './compare/aheadPictures';
 import type { ThumbRow } from './common/rowThumbs';
 import { tileMessages } from './tiles/tileMessages';
+import { createTileFrame } from './tiles/tileHeard';
 import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel, type TrendPanel } from './trend/trendPanel';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
@@ -259,7 +260,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
         resultAt: tracks.resultAt,
-        loopRegion: () => viewState.loop,
+        loopRegion: () => regionInView.heardLoop(),
         cursorNorm: () => viewState.cursor,
         loopPlace: () => pictureTouch.loopPlace(),
         moveCursor: cursorPlace.move,
@@ -271,7 +272,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         requestAnimationFrame, cancelAnimationFrame,
         holdsLoop: () => listenedFrame.moving(),
         band: () => listenBand,
-        region: () => regionInView.event() ? null : comparison.region(),
+        region: () => regionInView.heard(),
         tile: () => tilePanel,
         say: text => sayHere(text),
         failed(text) { announce(text); messaging.post({ type: 'show-info', message: text }); },
@@ -402,6 +403,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         band: hz => listenBand.pick(hz),
         listen: () => listenBand.now(),
+        heard: () => listenBand.heard(),
         picksRange: () => !zoomDrag.on(),
         dragZoomed: zoomDrag.end,
         loopNow: () => viewState.loop,
@@ -444,6 +446,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const listenedFrame = createListenedFrame({
         window, band: listenBand, playback, trackStore: { get: id => trackStore.get(id), require: id => trackStore.require(id) },
         loop: () => viewState.loop,
+        heardLoop: () => regionInView.heardLoop(),
         setLoop(loop) { if (loop) disableFollowCursor(); regionInView.setLoop(loop); },
         sounding: sounds.sounding,
         tileSounds: () => !!tilePanel?.playing(),
@@ -466,6 +469,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         shown: () => waveformView.timeRange(),
         frameDragged: () => listenedFrame.dragged(),
         banded: () => !!listenBand.now(),
+        regionOff: () => regionInView.off(),
         picture: { paintFrame: (...given) => pictureTouch.paintFrame(...given), frameWords: () => pictureTouch.frameWords() },
         windowBands: { windowBand: (index, channel) => cursorAnswers.windowBand(index, channel), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
         noSpectrum: () => layout.spectrumCollapsed || playback.isRunning(),
@@ -532,7 +536,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         figure: given => tracksFigure(given, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
         playing: () => playback.isRunning(),
         hidden: compareView.shown,
-        listenBand: () => listenBand.now(),
+        listenBand: () => listenBand.heard(),
         banded: x => listenBand.pick(x),
         fitHeight: pageLayout.fitSpectrum,
         nameOf: (record, channel) => looks.channel(record.result, channel),
@@ -760,18 +764,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             say: text => { announce(text); messaging.post({ type: 'show-info', message: text }); },
             soundStarts: () => { const trackId = sounds.sounding(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
             touchPlays: () => layout.touchPlays,
-            frame: {
-                region(filePath) { const at = tracks.offsetOf(filePath), region = comparison.region(); return region && { start: region.start - at, end: region.end - at }; },
-                band: () => listenBand.now(),
-                place(filePath, region, band) {
-                    const at = tracks.offsetOf(filePath);
-                    if (region) comparison.setRegion({ start: region.start + at, end: region.end + at });
-                    if (band) listenBand.pick(band);
-                    scheduleRender();
-                },
-                clip: ask => bandAudio.clip(ask),
-                paint: (layer, size, lanes, said) => pictureTouch.gestures.paint(layer, size, lanes, said),
-            },
+            frame: createTileFrame({ offsetOf: filePath => tracks.offsetOf(filePath), comparison, band: listenBand, regionOff: () => regionInView.off(),
+                clip: ask => bandAudio.clip(ask), paint: (...given) => pictureTouch.gestures.paint(...given), redraw: scheduleRender }),
             hint: on => { if (on) hintFooter.show(pictureTouch.tileHint()); else hintFooter.clearIfShowing(pictureTouch.tileHint()); },
             playingChanged: sounds.syncFile,
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
@@ -794,13 +788,17 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
-        document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
+        document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
         entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, eventHeard: regionInView.event,
         chosen: chosenRecording.file,
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
         showTrack: filePath => trackActions.setShown([filePath], true),
-        loop: () => viewState.loop,
-        endLoop: () => regionInView.setLoop(null),
+        loop: () => regionInView.heardLoop(),
+        heardChanged() {
+            bottom.controls?.sync();
+            spectrumPanel.draw();
+            scheduleRender();
+        },
         toggleFollow: toggleFollowCursor,
         topFrequency: tracks.topFrequency, redraw: scheduleRender,
     });
@@ -912,7 +910,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         stopSound: bottomBar.stopWhatSounds,
         gestures: pictureTouch.gestures, pictureHint: pictureTouch.pictureHint,
         listenThrough: pressedPlay.lineThrough,
-        listenBand: () => listenBand.now(),
+        listenBand: () => listenBand.heard(),
         ...createComparisonReport({
             strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
             runRecipe: () => comparedRecipes()?.runRecipe,
