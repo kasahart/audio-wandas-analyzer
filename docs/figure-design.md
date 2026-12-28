@@ -420,7 +420,7 @@ wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベ�
 
 再生位置とホバーのように頻繁に変わるものは、毎フレーム画面全体を描き直さないように、専用の描き方を持ちます。
 
-画面のコードの多くは、まだ `src/webview/runtime/` の 2 つの大きいファイル（`comparisonRuntime.ts`、`entryRuntime.ts`）にあります。これを画面ごとのモジュール（`screens/`）と状態（`state/`）に分けることは、この設計の続きの作業です。分ける基準は責務です。
+画面のコードの多くは、まだ `src/webview/runtime/` の 2 つの大きいファイル（`comparisonRuntime.ts`、`entryRuntime.ts`）にあります。これを画面ごとのモジュール（`screens/`）と状態（`state/`）に分けることは、この設計の続きの作業です。分ける基準は責務です。その間、この 2 つと `tiles/tilePanel.ts` の長さには上限があり、下げるだけです（`src/test/fileLengths.test.ts`）。
 
 ## 8. フォルダ構成と依存の決まり
 

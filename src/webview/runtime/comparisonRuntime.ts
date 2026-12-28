@@ -1,6 +1,10 @@
 import { channelLabel, channelsForResult, formatClockTime } from '../../shared/utils/format';
 import { spectrogramFailureText } from './tracks/spectrogramRaster';
 import { slotFiles } from './common/entrySlots';
+import { createFileSaving } from './common/fileSaving';
+import { createTrackExports } from './tracks/trackExports';
+import { createPairExports } from './compare/pairExports';
+import { createRecipeFiles } from './compare/recipeFiles';
 import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
 import { createRegionPeaks, type PeakOf, type PeakTrack } from './common/regionPeak';
@@ -18,17 +22,15 @@ import { dispatchTestMouseEvent, fillSpectrogramDisplayForm, fillSpectrogramSett
 import { nextRequestId } from './common/hostRequests';
 import { DEFAULT_PYTHON_ENVIRONMENT_STATE, isOfShownVersion, isResponseToLazyRequest, pythonEnvironmentStateFromMessage } from './tracks/lazyResponses';
 import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../charts/cursorSpectrum';
-import { FigureExportDropped, markShown, type FigurePick } from '../figure/index';
+import { markShown, type FigurePick } from '../figure/index';
 import type { PictureGestures } from '../screens/pictureFrame';
 import { createTrackRowsScreen, type ScreenRow } from '../screens/trackRowsScreen';
 import type { TrackRowsReply, TrackRowsTrack } from '../screens/trackRows';
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../charts/trackRow';
 import { createTracksFigureScreen, type SettingsRange, type TracksFigureDeps, type TracksFigurePaint, type TracksFigureScreen } from '../screens/tracksFigure';
-import { csvFile } from '../../shared/utils/csv';
 import { spectrogramWindowServes, spectrogramZoomWindow, type SpectrogramWindow, type SpectrogramZoomSource } from '../spectrum/spectrogramZoom';
-import { wavLoopRegions } from './common/runtimeExports';
 import { audioById, buttonById, buttonMatching, canvasById, eventTarget, requiredElementById } from './common/domAdapter';
-import { HostMessenger, type ExportedFile } from './common/hostMessaging';
+import { HostMessenger } from './common/hostMessaging';
 import {
     createTrackTimeMapping,
     globalNormFromTrackTime as mapGlobalNormFromTrackTime,
@@ -40,12 +42,10 @@ import { SpectrumRequestScheduler } from './tracks/spectrumRequestScheduler';
 import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
 import { positionPopover } from './common/settingsPopover';
-import { composeTrackCanvases, rowSays, rowSaysPlaced, visibleExportCanvases } from './common/exportDownloads';
 import { eventsKey, excludedList } from '../../shared/recipe/eventExclusion';
 import { clampHeight, createHeightResize, type HeightKind } from './common/heightResize';
 import { LayoutSettings, SPECTRUM_HEIGHT_MAX, SPECTRUM_HEIGHT_MIN, TRACK_HEIGHT_MAX, TRACK_HEIGHT_MIN, WAVE_SHARE_MAX, WAVE_SHARE_MIN, type LayoutChange } from './common/layoutSettings';
 import { installRangePopover, linearAxis, openAxisPart } from '../shell/rangePopover';
-import { buildMarkdownReport, buildNotebook, type ReportLoopRegion, type ReportTrack } from '../../shared/report/analysisReport';
 import { rangePopoverStrings } from '../../shared/i18n/strings';
 import { installHelpOverlay } from './common/helpOverlay';
 import { arrowCursorStep, isTextEntryTag, type GlobalShortcutAction } from './common/shortcuts';
@@ -54,7 +54,7 @@ import { buildTrackSnapshot } from './common/comparisonSnapshot';
 import { syncCanvasSize } from './common/canvasSizing';
 import { trackRowFigureId } from './tracks/trackCanvasIds';
 import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
-import { channelLaneHtml, trackNameHtml, trackNameText, trackRowHtml } from './tracks/trackLaneHtml';
+import { channelLaneHtml, trackNameHtml, trackRowHtml } from './tracks/trackLaneHtml';
 import { attachPlotInteraction, FULL_PLOT_WINDOW, type PlotHit, type PlotWindow } from './common/plotInteraction';
 import { plotUnderPointer } from './common/trackPointerEvents';
 import { attachHoverHints, createHintFooter, createTaskStatus, setHint, attachFocusHint } from './common/hintFooter';
@@ -100,8 +100,7 @@ import { createEntryScreen } from './entry/entryRuntime';
 import { trackLevelInput } from './compare/comparePanes';
 import { reportFiles } from './compare/compareReport';
 import { activeSlotReferenced } from '../../shared/recipe/recipeSteps';
-import { openedRecipe } from '../../shared/recipe/recipeOpen';
-import { isRecipeDocument, type RecipeDocument } from '../../shared/recipe/recipeSelection';
+import { type RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
 import { useLightLevelColors } from '../shell/levelColours';
 import { createTrackStageMode, type StageTrack, type TrackStageMode } from './compare/trackStageMode';
@@ -144,7 +143,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     testBridge.provide({ build: buildTestSnapshot, fallback: fallbackTestSnapshot });
     const requestAnimationFrame = window.requestAnimationFrame.bind(window);
     const cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-    const setTimeout = (handler: () => void, timeout?: number) => window.setTimeout(handler, timeout);
     const clearTimeout = (timeoutId: number) => window.clearTimeout(timeoutId);
     const performance = window.performance;
     const ResizeObserver = window.ResizeObserver;
@@ -1533,6 +1531,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     const hintFooter = createHintFooter(document);
     const taskStatus = createTaskStatus(document, window, announce);
+    const saving = createFileSaving(document, messaging, taskStatus);
     attachHoverHints(document, hintFooter);
     const updatePlaybackDisplay = createPlaybackDisplay(document, STR.playbackTimePrefix || '▶');
     // The full data the steps view reads (R7): each read's answer, on its own requests.
@@ -1973,9 +1972,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             announce(text);
             hintFooter.show(text);
         },
-        saveFolder: (folder, files, said) => sayOnceSaved(messaging.saveReportFolder(folder, files), said),
+        saveFolder: (folder, files, said) => saving.sayOnceSaved(messaging.saveReportFolder(folder, files), said),
         download(csv, fileName) {
-            saveExport({ name: fileName, csv }, STR.exportCsvDone);
+            saving.save({ name: fileName, csv }, STR.exportCsvDone);
         },
     });
     entryTitle = path => entryScreen.fileTitle(path);
@@ -2317,7 +2316,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setRole: (path, slot) => entryScreen.setTrackRole(path, slot),
         baseChoices: () => entryScreen.baseChoices(),
         chooseBase: value => entryScreen.chooseBase(value),
-        openRecipe: () => openRecipe(),
+        openRecipe: () => recipeFiles.open(),
         batch: () => entryScreen.openBatch(),
         showLanes(visible) {
             const stacked = document.getElementById('stacked-wrap');
@@ -2386,7 +2385,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         notify: text => taskStatus(text, 'done'),
         busy: text => taskStatus(text, 'busy'),
         failed: text => taskStatus(text, 'failed'),
-        saveFile: saveExport,
+        saveFile: saving.save,
         inFront: () => !entryScreen.isOpen(),
         // Esc goes back to where the comparison was opened: the entry table, or the tracks (playback, zoom and
         // selection as they were, the compared recording's lane in sight).
@@ -2445,7 +2444,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // The figure on show as the figure service wrote it. No number is made here.
             return figure => {
                 const { folder, files } = reportFiles({ ...words, figure }, STR);
-                sayOnceSaved(messaging.saveReportFolder(folder, files), saved => STR.reportSaved + saved);
+                saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => STR.reportSaved + saved);
             };
         },
     });
@@ -3753,11 +3752,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
             'sample-note-close': () => showSampleNote(null),
             'zoom-to-selection': zoomToSelection,
-            'save-recipe': saveRecipe,
-            'export-png': exportPng,
-            'export-csv': exportCsv,
-            'export-wav': exportWavLoop,
-            'export-report': exportReport,
+            'save-recipe': () => recipeFiles.save(),
+            'export-png': () => exports.png(),
+            'export-csv': () => exports.csv(),
+            'export-wav': () => exports.wavLoop(),
+            'export-report': () => exports.report(),
             'export-pair-png': () => exportPair('png'),
             'export-pair-csv': () => exportPair('csv'),
             'stage-png': () => stageMode?.exportFigure('png'),
@@ -3858,161 +3857,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         spectrumRequests.openRequestIds().forEach(function (id) { ids.add(id); });
         return ids;
     }
-    /** Whether any of the requests an export waits for is still open (one asked again after an error is not waited for). */
-    function anyStillOpen(waitFor: Set<string>): boolean {
-        for (const id of openDetailRequestIds()) {
-            if (waitFor.has(id)) return true;
-        }
-        return false;
-    }
-    /** Saves what an export made and says `done` of the name it was saved under. */
-    function saveExport(file: ExportedFile, done: string): void {
-        sayOnceSaved(messaging.saveFile(document, file), saved => done.replace('{name}', () => saved));
-    }
-    /** What was saved is said once it is, by the name it was saved under; no place chosen: nothing is said. */
-    function sayOnceSaved(saving: Promise<string | null>, done: (saved: string) => string): void {
-        saving.then(
-            saved => { if (saved === null) taskStatus('', 'none'); else taskStatus(done(saved), 'done'); },
-            (error: unknown) => taskStatus(error instanceof Error ? error.message : String(error), 'failed'),
-        );
-    }
-    function exportPng() {
-        // The image holds every shown row, also those scrolled out of view: drawing them asks for the answers and cursor
-        // spectra they lack, and the image is composed once those have arrived (or after a while, as far as they got).
-        renderEveryLane();
-        const failed = STR.announceExportPngFailed || 'PNG export failed: no visible canvases';
-        if (visibleExportCanvases(document.getElementById('tracks-wrapper')).length === 0) {
-            messaging.post({ type: 'show-info', message: failed });
-            taskStatus(failed, 'failed');
-            return;
-        }
-        announce(STR.announceExportPngStarted || 'PNG export started');
-        taskStatus(STR.exportPngBusy, 'busy');
-        composePngWhenDetailed(openDetailRequestIds(), Date.now() + 30000, failed);
-    }
-    function composePngWhenDetailed(waitFor: Set<string>, deadline: number, failed: string) {
-        // (The rows' Figures out of view are drawn for the image: their answers and pictures are waited for too.)
-        if ((anyStillOpen(waitFor) || rowsScreen.busy()) && Date.now() < deadline) {
-            setTimeout(function () { composePngWhenDetailed(waitFor, deadline, failed); }, 100);
-            return;
-        }
-        renderEveryLane();
-        // Drawn again for the image (a row out of view lets its Figure go while the others are waited for): a Figure
-        // made just now is waited for too, never copied while its picture is on its way.
-        if (rowsScreen.busy() && Date.now() < deadline) {
-            setTimeout(function () { composePngWhenDetailed(waitFor, deadline, failed); }, 100);
-            return;
-        }
-        const wrapper = document.getElementById('tracks-wrapper');
-        const pieces = visibleExportCanvases(wrapper);
-        // Still waiting at the deadline (the image is of the rows as far as they got), or a recording that could not
-        // be analysed at all (it has no row: its error is said in its place on the page): the image is not whole.
-        const late = rowsScreen.busy() || !!wrapper?.querySelector('[id^="track-error-overlay-"]');
-        setTimeout(function () {
-            // Each row's recording and channel, as its headers say them (they are beside the canvas, not in it); and
-            // the words of a row that could not be drawn (failed, still waiting at the deadline, too short), as on the page.
-            const composed = composeTrackCanvases(document, pieces, function (piece) {
-                if (!piece.closest('.track-row-figure')) return '';
-                const file = trackNameText(piece.closest('.track-row')?.querySelector('.track-name'));
-                const channel = piece.closest('.track-channel-lane')?.querySelector('.track-channel-lane-label')?.textContent?.trim() ?? '';
-                return [file, channel].filter(Boolean).join(' · ');
-            }, rowSaysPlaced);
-            // (A canvas larger than the browser can hold gives no PNG: "data:,".)
-            const url = composed ? composed.toDataURL('image/png') : '';
-            if (!url.startsWith('data:image/png')) {
-                messaging.post({ type: 'show-info', message: failed });
-                taskStatus(failed, 'failed');
-                return;
-            }
-            // Said as it is once it is saved: with rows that are not drawn, the notice says the image is not whole.
-            const whole = !late && !pieces.some(piece => rowSays(piece) !== '');
-            saveExport({ name: 'waveform-export.png', dataUrl: url }, whole ? STR.exportPngDone : STR.exportPngPartial);
-        }, 0);
-    }
-    function exportCsv() {
-        const failed = (): void => {
-            messaging.post({ type: 'show-info', message: STR.announceExportCsvFailed || 'CSV export failed: no spectrum data at cursor' });
-            taskStatus(STR.announceExportCsvFailed, 'failed');
-        };
-        if (state.results.length === 0 || !cursorFigureScreen()) {
-            failed();
-            return;
-        }
-        announce(STR.announceExportCsvStarted || 'CSV export started');
-        taskStatus(STR.exportCsvBusy, 'busy');
-        writeCsvWhenAnswered(Date.now() + 30000, failed, null);
-    }
-    /**
-     * Writes the cursor spectrum's CSV once every shown track's answers at the cursor are in and drawn. Like the PNG,
-     * lanes out of view (and every lane under a folded panel) are asked first; a cursor moved while waiting asks every
-     * track again there, so the file holds one cursor. `shownAt`: the cursor the Figure was last shown at for this file.
-     */
-    function writeCsvWhenAnswered(deadline: number, failed: () => void, shownAt: number | null) {
-        const again = (at: number | null): void => { window.setTimeout(() => writeCsvWhenAnswered(deadline, failed, at), 50); };
-        if (shownAt === null || viewState.cursor !== shownAt) {
-            spectrumCursorNorm = viewState.cursor;
-            requestEveryCursorSpectrum(spectrumCursorNorm);
-            const waiting = trackStore.activeIds().some(function (trackId) {
-                const record = trackStore.require(trackId);
-                const i = record.protocolIndex;
-                return !record.runtime.hidden && !cursorAnswersAt(i, spectrumCursorNorm) && isSpectrumSliceRequestPendingForCursor(i, spectrumCursorNorm);
-            });
-            if (waiting && Date.now() < deadline) {
-                again(null);
-                return;
-            }
-            renderOverlaySpectrum();
-            shownAt = viewState.cursor;
-        }
-        const screen = cursorFigureScreen();
-        const seen = screen?.inspect();
-        if (seen && (seen.waiting || seen.pictureId === null) && Date.now() < deadline) {
-            again(shownAt);
-            return;
-        }
-        if (!screen?.shown()) {
-            failed();
-            return;
-        }
-        // Every answer of the lines shown, written by the figure service from the answers the picture is of (第 6 節).
-        void screen.exportCsv().then(function (table) {
-            if (table.status !== 'rows') {
-                failed();
-                return;
-            }
-            const csv = csvFile(table.header, table.rows);
-            // Named by the id of the answers it holds (as the comparison's CSV is): another cursor, recording or
-            // setting is another id, so two files of two moments are told apart.
-            // With the cursor's time as the page shows it ("0:01.234" as 0-01.234), for a reader of the file's name.
-            const span = trackStore.globalSpan();
-            const at = formatClockTime(span.startSec + (shownAt ?? viewState.cursor) * span.spanSec).replace(/[^0-9.]+/g, '-');
-            const name = `spectrum-export_${at}_${table.dataId}.csv`;
-            saveExport({ name, csv }, STR.exportCsvDone);
-        }, failed);
-    }
-    /** The pair figure's PNG: its three lanes at the size the comparison's figure is written at, higher for the third. */
-    const PAIR_PNG_SIZE = { width: 1200, height: 900 };
-    /** The pair figure's PNG or CSV (gain, phase, coherence), of the picture on screen, its data id in the file's name. */
-    function exportPair(kind: 'png' | 'csv'): void {
-        const refused = (status: string): void => {
-            taskStatus(status === 'changed' ? STR.stageExportChanged : status === 'none' ? STR.pairExportNone : STR.pairExportFailed, 'failed');
-            if (status === 'changed') scheduleRender();
-        };
-        // (An export a newer one took the place of says nothing: the newer one's word follows.)
-        const dropped = (error: unknown): void => { if (!(error instanceof FigureExportDropped)) refused('failed'); else if (error.reason === 'disposed') refused('none'); };
-        taskStatus(kind === 'png' ? STR.exportPngBusy : STR.exportCsvBusy, 'busy');
-        if (kind === 'png') {
-            void pairPanel.exportPng(PAIR_PNG_SIZE).then(result => {
-                if (result.status !== 'png') { refused(result.status); return; }
-                saveExport({ name: `transfer-function_${result.dataId}.png`, dataUrl: result.dataUrl }, STR.exportPngDone);
-            }, dropped);
-            return;
-        }
-        void pairPanel.exportCsv().then(result => {
-            if (result.status !== 'rows') { refused(result.status); return; }
-            saveExport({ name: `transfer-function_${result.dataId}.csv`, csv: csvFile(result.header, result.rows) }, STR.exportCsvDone);
-        }, dropped);
-    }
     /** Asks for the cursor spectrum of every shown track, whether or not its lane is on screen. */
     function requestEveryCursorSpectrum(cursorNorm = viewState.cursor) {
         drawEveryLane = true;
@@ -4023,123 +3867,37 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
         } finally { drawEveryLane = false; }
     }
-    /**
-     * A .recipe.json read here, in the page, into the step bar: the comparison runs its chain on the recordings
-     * compared and opens on its last step (recipeOpen.ts says which Recipes can be one chain on each recording).
-     */
-    function openRecipe() {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.json,application/json';
-        input.addEventListener('change', () => { void (async () => {
-            const file = input.files?.[0];
-            if (!file) return;
-            let parsed: unknown;
-            try { parsed = JSON.parse(await file.text()); } catch { parsed = undefined; }
-            const opened = openedRecipe(parsed);
-            if ('reason' in opened) {
-                const count = isRecipeDocument(parsed) ? parsed.inputs.length : 0;
-                const text = opened.reason === 'inputs' ? STR.recipeOpenInputs.replace('{count}', String(count))
-                    : opened.reason === 'pair' ? STR.recipeOpenPair
-                    : opened.reason === 'regions' ? STR.recipeOpenRegions
-                    : opened.reason === 'not-chain' ? STR.recipeOpenNotChain : STR.recipeOpenNotRecipe;
-                taskStatus(text.replace('{name}', file.name), 'failed');
-                return;
-            }
-            // A range where no recording has any sound is no region: the chain and the region stay as they are.
-            const { startSec, spanSec } = trackStore.globalSpan(), last = trackStore.activeIds().length ? startSec + spanSec : Infinity;
-            if (opened.range && ((opened.range.start ?? startSec) >= last || (opened.range.end ?? last) <= startSec) && last < Infinity) { taskStatus(STR.typedOutside.replace('{end}', () => secondsText(last)), 'failed'); return; }
-            if (contentType !== 'stage') handleToolbarAction('content-stage');
-            // The file's range becomes the app's one region; a file with none leaves the region as it is.
-            const span = trackStore.globalSpan(), start = opened.range?.start ?? span.startSec, end = opened.range?.end ?? span.startSec + span.spanSec;
-            const region = opened.range && end > start ? { start, end } : undefined;
-            const said = (region ? STR.recipeOpenedRegion.replace('{range}', secondsSpanText(start, end)) : STR.recipeOpened).replace('{name}', file.name);
-            // One edit of the step bar: ↶ brings back the chain and the region that were there.
-            if (stageMode) stageMode.openRecipe(opened.recipe, said, region, file.name.replace(/(\.recipe)?\.json$/iu, ''));
-            else { steps.edit(opened.recipe); if (region) comparison.setRegion(region); }
-            taskStatus(said, 'done');
-        })(); });
-        input.click();
-    }
-    function saveRecipe() {
-        // The bottom panel's analysis: the transfer functions while a reference is set, else the spectrum.
-        const pair = pairPanel.sources();
-        if (pair && pair.responses.length > 0) {
-            messaging.post({
-                type: 'save-recipe',
-                filePath: pair.reference.filePath,
-                referenceChannel: pair.reference.channelIndex,
-                responses: pair.responses.map(source => ({ filePath: source.filePath, channelIndex: source.channelIndex })),
+    const exports = createTrackExports({
+        document, window, strings: STR, messaging, saving, announce, taskStatus, trackStore, titleOf,
+        cursor: () => viewState.cursor,
+        loop: () => viewState.loop,
+        drawEveryRow: renderEveryLane,
+        rowsBusy: () => rowsScreen.busy(),
+        openRequestIds: openDetailRequestIds,
+        cursorFigure: cursorFigureScreen,
+        askCursorSpectra() {
+            spectrumCursorNorm = viewState.cursor;
+            requestEveryCursorSpectrum(spectrumCursorNorm);
+            return trackStore.activeIds().some(trackId => {
+                const record = trackStore.require(trackId), i = record.protocolIndex;
+                return !record.runtime.hidden && !cursorAnswersAt(i, spectrumCursorNorm) && isSpectrumSliceRequestPendingForCursor(i, spectrumCursorNorm);
             });
-            return;
-        }
-        // The lowest sample rate shown bounds the octave bands, so the saved Recipe runs on every shown track.
-        const record = trackStore.activeIds().map(trackId => trackStore.require(trackId))
-            .filter(item => !item.runtime.hidden && !item.result.error)
-            .sort((a, b) => a.result.sampleRateHz - b.result.sampleRateHz)[0];
-        if (!record) {
-            messaging.post({ type: 'show-info', message: STR.recipeSaveNoData });
-            return;
-        }
-        messaging.post({ type: 'save-recipe', filePath: record.result.filePath, ...(spectrumBandsPerOctave ? { bandsPerOctave: spectrumBandsPerOctave } : {}) });
-    }
-    function exportWavLoop() {
-        if (!viewState.loop) {
-            messaging.post({ type: 'show-info', message: STR.exportWavNoLoop });
-            return;
-        }
-        if (typeof state === 'undefined' || !state.results || state.results.length === 0) {
-            return;
-        }
-        const span = trackStore.globalSpan();
-        const startSec = span.startSec + viewState.loop.start * span.spanSec;
-        const endSec = span.startSec + viewState.loop.end * span.spanSec;
-        const visibleTracks = trackStore.activeIds()
-            .map(trackId => trackStore.require(trackId))
-            .filter(record => !record.runtime.hidden)
-            .map(record => ({ filePath: record.result.filePath, offsetSeconds: record.runtime.offsetSeconds, durationSeconds: record.result.durationSeconds }));
-        const fileRegions = wavLoopRegions(visibleTracks, startSec, endSec);
-        if (!fileRegions.length) {
-            messaging.post({ type: 'show-info', message: STR.exportWavNoOverlap }); return;
-        }
-        messaging.post({
-            type: 'export-wav-loop',
-            filePaths: fileRegions.map(region => region.filePath),
-            fileRegions,
-            startNorm: viewState.loop.start,
-            endNorm: viewState.loop.end,
-        });
-    }
-    // --- Report export (builders live in shared/report/analysisReport) ---
-    function _activeReportRecords() {
-        return trackStore.activeIds().map(function (trackId) {
-            return trackStore.require(trackId);
-        });
-    }
-    function _reportTracks(): ReportTrack[] {
-        return _activeReportRecords().map(record => ({ result: { ...record.result, fileName: titleOf(record.result) }, offsetSeconds: record.runtime.offsetSeconds }));
-    }
-    function _reportLoopRegion(): ReportLoopRegion | undefined {
-        if (!viewState.loop) return undefined;
-        const gs = trackStore.globalSpan();
-        return { globalStartSec: gs.startSec + viewState.loop.start * gs.spanSec, globalEndSec: gs.startSec + viewState.loop.end * gs.spanSec };
-    }
-    function exportReport() {
-        const reportRecords = _activeReportRecords();
-        if (reportRecords.length === 0) {
-            messaging.post({ type: 'show-info', message: STR.exportReportNoData });
-            return;
-        }
-        const mdContent = buildMarkdownReport(_reportTracks(), _reportLoopRegion(), new Date());
-        const nbContent = buildNotebook(_reportTracks());
-        const defaultName = (reportRecords[0].result.fileName || 'analysis').replace(/.[^.]+$/, '');
-        messaging.post({
-            type: 'export-report-options',
-            defaultName: defaultName,
-            markdownContent: mdContent,
-            notebookContent: nbContent,
-        });
-    }
+        },
+        drawCursorSpectrum: renderOverlaySpectrum,
+    });
+    const exportPair = createPairExports({ strings: STR, panel: pairPanel, saving, taskStatus, redraw: scheduleRender });
+    const recipeFiles = createRecipeFiles({
+        document, strings: STR, messaging, taskStatus,
+        shownRecordings: () => trackStore.activeIds().map(trackId => trackStore.require(trackId)).filter(item => !item.runtime.hidden && !item.result.error).map(item => item.result),
+        timeline: () => ({ ...trackStore.globalSpan(), empty: !trackStore.activeIds().length }),
+        pair: () => pairPanel.sources(),
+        bandsPerOctave: () => spectrumBandsPerOctave,
+        showComparison() { if (contentType !== 'stage') handleToolbarAction('content-stage'); },
+        use(recipe, said, region, name) {
+            if (stageMode) stageMode.openRecipe(recipe, said, region, name);
+            else { steps.edit(recipe); if (region) comparison.setRegion(region); }
+        },
+    });
     function zoomIn() {
         disableFollowCursor();
         waveformView.zoomBy(ZOOM_IN_FACTOR);
