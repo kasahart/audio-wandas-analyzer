@@ -68,8 +68,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/playback/audioFade.ts#pendingPauses': notAnswer('pauses waiting for a fade to end'),
 
     // ── The user's choices and the files open ──
-    'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('rows the user took off'),
-    'src/webview/runtime/entry/entryRuntime.ts#memo': notAnswer('the user\'s memo per row'),
+    'src/webview/runtime/entry/rowNotes.ts#excluded': notAnswer('rows the user took off'),
+    'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('no row: the list of the rows taken off leaves none of them out'),
+    'src/webview/runtime/entry/rowNotes.ts#memo': notAnswer('the user\'s memo per row'),
     'src/webview/runtime/entry/entryRuntime.ts#byKey': notAnswer('the table\'s rows by key, made again when the rows are'),
     'src/webview/runtime/entry/entryRuntime.ts#filtered': notAnswer('rows the filter keeps, made again on each filter change'),
     'src/webview/runtime/common/selectionSync.ts#hostSelection': notAnswer('the files the host has selected'),
