@@ -459,11 +459,10 @@ time.sleep(60)
 """
 
 
-@pytest.fixture
-def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A temporary folder of the test's own: takes other tests left are not in it."""
-    folder = tmp_path / "temporary"
-    folder.mkdir()
+@pytest.fixture(autouse=True)
+def temporary(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A temporary folder of the test's own: takes other tests, or a running Analyzer, left are not in it."""
+    folder = tmp_path_factory.mktemp("temporary")
     monkeypatch.setattr(tempfile, "tempdir", str(folder))
     return folder
 
@@ -539,3 +538,32 @@ def test_a_note_that_cannot_be_read_stops_nothing(temporary: Path) -> None:
         (temporary / f"awa-recording-{name}.json").write_text(text)
     module, _ = _sounddevice()
     assert "left" not in Recorder(lambda: module).inputs()
+
+
+def test_a_take_being_saved_is_not_one_that_was_left(
+    temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another panel's Record asks for what was left while this take's file is written (#1225)."""
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+    write = recorder_module.write_float_wav
+    seen: list[object] = []
+    ask = "from services.recorder import Recorder; print(Recorder().left())"
+
+    def asked_while_writing(*arguments: Any) -> None:
+        seen.append(recorder.left())
+        environment = {**os.environ, "TMPDIR": str(temporary), "TEMP": str(temporary), "TMP": str(temporary)}
+        other = [sys.executable, "-c", ask]
+        folder = Path(__file__).parent
+        seen.append(json.loads(subprocess.check_output(other, env=environment, cwd=folder, text=True)))
+        write(*arguments)
+
+    monkeypatch.setattr(recorder_module, "write_float_wav", asked_while_writing)
+    assert recorder.stop(take_id, str(tmp_path / "rec.wav"), 10**9)["frames"] == RATE // 2
+    assert seen == [[], []], (
+        "Rule: a take is its process's until it is saved or dropped. Fix: recorder.py _OWN keeps its note from being"
+        " opened again, which would let go of its lock"
+    )
+    assert list(temporary.iterdir()) == []
