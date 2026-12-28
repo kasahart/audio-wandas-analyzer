@@ -15,7 +15,8 @@ test('a CSV of evenly spaced times and numbers is a recording: a channel a colum
     assert.deepEqual(probe('t,a,b\n10,1,\n11,,NaN\n12,2,3\n'), { channels: 2, sampleRate: 1, durationS: 3 }, 'a sample missing here and there, times that do not start at 0');
     assert.deepEqual(probe('time,"mic, left","5"" pipe"\n0,1,2\n0.5,3,4\n'), { channels: 2, sampleRate: 2, durationS: 1 }, `a comma or a quote within a quoted name is no further channel. ${FIX}`);
     assert.deepEqual(probe('time,"mic\nleft"\r\n0,1\r\n0.5,2\r\n'), { channels: 1, sampleRate: 2, durationS: 1 }, `a line break within a quoted name begins no row. ${FIX}`);
-    for (const none of ['', 'NA', 'N/A', 'null', 'NaN', '#N/A', 'inf', '"NA"']) assert.deepEqual(probe(`time,x\n0,1\n0.5,${none}\n1,3\n`), { channels: 1, sampleRate: 2, durationS: 1.5 }, `${none}: wandas reads it as no value. ${FIX}`);
+    for (const none of ['', 'NA', 'N/A', 'null', 'NaN', '#N/A', 'inf', 'NAN', '-INF', '+Infinity', '"NA"']) assert.deepEqual(probe(`time,x\n0,1\n0.5,${none}\n1,3\n`), { channels: 1, sampleRate: 2, durationS: 1.5 }, `${none}: wandas reads it as no value. ${FIX}`);
+    for (const word of ['na', 'off']) assert.deepEqual(probe(`time,x\n0,1\n0.5,${word}\n1,3\n`), { table: true }, `${word}: wandas refuses it. ${FIX}`);
 });
 
 test('times rounded as they were written are still even, and name no rate', () => {

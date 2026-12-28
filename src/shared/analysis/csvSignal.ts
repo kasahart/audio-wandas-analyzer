@@ -24,9 +24,11 @@ function rowsOf(text: string): string[][] {
     return rows;
 }
 const isNumber = (cell: string): boolean => cell !== '' && Number.isFinite(Number(cell));
-/** A sample not there, or no finite number: the words wandas reads as NaN or as infinity, in the letters it takes them in. */
-const NO_VALUE = /^(?:-?nan|-?NaN|NA|N\/A|n\/a|NULL|null|None|<NA>|#NA|#N\/A(?: N\/A)?|-?1\.#(?:IND|QNAN)|[+-]?inf(?:inity)?|[+-]?Inf(?:inity)?)?$/;
-const isBlank = (cell: string): boolean => NO_VALUE.test(cell);
+/** A sample not there: the words wandas reads as NaN, in the letters it takes them in. */
+const NO_VALUE = /^(?:NA|N\/A|n\/a|NULL|null|None|<NA>|#NA|#N\/A(?: N\/A)?|-?1\.#(?:IND|QNAN))?$/;
+/** No finite number: its number reader takes these in any letters (printf's %E writes NAN and INF). */
+const NOT_FINITE = /^[+-]?(?:nan|inf(?:inity)?)$/i;
+const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 const decimalsOf = (cell: string): number => (/^[^.eE]*\.(\d*)$/.exec(cell)?.[1].length ?? 0);
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */
