@@ -6,7 +6,7 @@ import os
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypeVar
@@ -16,12 +16,14 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
-from services.backend_errors import AnalysisSettingsError, StaleSourceError, UnreadableFileError
+from services.answer_store import STORE
+from services.backend_errors import AnalysisSettingsError, MemoryBudgetError, StaleSourceError, UnreadableFileError
 from services.calibration_profile import (
     ResolvedCalibrationProfile,
     finite_source_channel_peaks,
     resolve_calibration_profile,
 )
+from services.free_memory import free_memory_bytes
 
 StftKey = tuple[str, int, int, str]
 SpectrumSliceKey = tuple[str, int, str, int, int, int | None]
@@ -88,6 +90,16 @@ def read_source(path: Path) -> wd.ChannelFrame:
         return load_wdf(path)
     return wd.read(path, dtype=source_dtype(path))
 
+
+#: The most memory a dense STFT and its levels take at once, for each of its cells: 48 bytes measured (60 min mono at
+#: 48 kHz with 50 % overlap: 173 million cells, 8.5 GB), and some room.
+STFT_BYTES_PER_CELL = 52
+
+#: Of these, what one channel's levels take in the answer store for each cell (float64).
+LEVEL_BYTES = 8
+
+#: An STFT that takes less than this is computed without asking how much memory is free, beside any other.
+SMALL_STFT_BYTES = 512 * 1024 * 1024
 
 #: Samples, over all channels, taken at a time from a long recording: 64 MiB in float64.
 PART_SAMPLES = 1 << 23
@@ -266,6 +278,8 @@ class AnalysisEngine:
         self._lock = threading.RLock()
         # One build lock per file path or STFT key while requests for it are in flight; the last one out removes it.
         self._loading: dict[Hashable, _LoadSlot] = {}
+        #: Held while a large STFT is computed (``room_for_stft``).
+        self._large_stft = threading.Lock()
 
     @contextmanager
     def _single_flight(self, key: Hashable) -> Iterator[None]:
@@ -365,11 +379,12 @@ class AnalysisEngine:
         with self._single_flight((cached.path, key)):
             spectrogram = cached.spectrograms.get(key)
             if spectrogram is None:
-                spectrogram = (
-                    compute_spectrogram(analysis_frame, n_fft, hop_length, window)
-                    .astype(SPECTROGRAM_CACHE_DTYPE)
-                    .cache()
-                )
+                with self.room_for_stft(analysis_frame.n_samples, analysis_frame.n_channels, n_fft, hop_length):
+                    spectrogram = (
+                        compute_spectrogram(analysis_frame, n_fft, hop_length, window)
+                        .astype(SPECTROGRAM_CACHE_DTYPE)
+                        .cache()
+                    )
                 with self._lock:
                     cached.spectrograms[key] = spectrogram
                     cached.spectrogram_nbytes[key] = int(np.prod(spectrogram.shape)) * SPECTROGRAM_CACHE_DTYPE.itemsize
@@ -453,9 +468,41 @@ class AnalysisEngine:
         with self._lock:
             self._files.clear()
 
-    def check_stft_budget(self, length: int, channels: int, n_fft: int, hop_length: int) -> None:
-        """Raises MemoryBudgetError where an STFT of ``length`` samples would not fit (the browser's Worker: its
-        engine says; a desktop process has no such estimate)."""
+    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int) -> bool:
+        """Whether an STFT of ``length`` samples can be computed and its levels kept, told before anything is computed
+        (issue #1220): the system ends a process that takes more memory than there is. (The browser's Worker has a
+        budget of its own.)"""
+        cells = (length // hop_length + 2) * (n_fft // 2 + 1)
+        needed = cells * channels * STFT_BYTES_PER_CELL
+        if needed <= SMALL_STFT_BYTES:
+            return True
+        free = free_memory_bytes()
+        return (free is None or needed <= free) and STORE.has_room(cells * LEVEL_BYTES)
+
+    @contextmanager
+    def room_for_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
+        """Around computing an STFT: raises MemoryBudgetError, with the overlap that would do, where it does not fit
+        (``stft_fits``). Large ones are computed one after another, since each is held to the memory free now."""
+        cells = (length // hop_length + 2) * (n_fft // 2 + 1) * channels
+        large = cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES
+        with self._large_stft if large else nullcontext():
+            if not self.stft_fits(length, channels, n_fft, hop_length):
+                fitting = next(
+                    (
+                        percent
+                        for percent in range(99, -1, -1)
+                        if (hop := max(1, round(n_fft * (1 - percent / 100)))) > hop_length
+                        and self.stft_fits(length, channels, n_fft, hop)
+                    ),
+                    None,
+                )
+                advice = (
+                    "use the default analysis settings"
+                    if fitting is None
+                    else f"an overlap of {fitting} % or less fits"
+                )
+                raise MemoryBudgetError(f"The STFT is over the memory budget; {advice}", fitting)
+            yield
 
     @property
     def cache_bytes(self) -> int:

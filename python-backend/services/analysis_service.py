@@ -787,6 +787,7 @@ class AnalysisService:
         # A recording shorter than half the STFT's window has no STFT (the settings were set by hand for longer
         # ones): its samples are kept and drawn all the same, and the reply says why it names no levels.
         no_levels: str | None = None
+        fitting_overlap: int | None = None
         if spectrogram:
             try:
                 if windowed and time_window is not None:
@@ -927,6 +928,10 @@ class AnalysisService:
             except AnalysisSettingsError:
                 no_levels = "too-short"
                 image_keys, image_extent_keys = [], []
+            except MemoryBudgetError as error:
+                # Said before computing: the samples are drawn, and the row names a setting that fits.
+                no_levels, fitting_overlap = "no-memory", error.fitting_overlap
+                image_keys, image_extent_keys = [], []
 
         channels: list[TrackChannelAnswer] = []
         for index in range(channel_count):
@@ -960,6 +965,8 @@ class AnalysisService:
         }
         if no_levels is not None:
             answers["noLevels"] = no_levels
+        if fitting_overlap is not None:
+            answers["fittingOverlapPercent"] = fitting_overlap
         return answers
 
     def tile_answers(
@@ -1106,11 +1113,11 @@ class AnalysisService:
         extent_key = tile_image_extent_key(cached.input_id, resolved.signature, channel, of)
         if not tile_kept(key, extent_key):
             # Of one channel, as a Tracks row's STFT is checked first (the browser's Worker has a budget).
-            self.engine.check_stft_budget(count, 1, n_fft, hop)
-            stft = compute_spectrogram(frame.get_channel(channel), n_fft, hop, window)
+            with self.engine.room_for_stft(count, 1, n_fft, hop):
+                stft = compute_spectrogram(frame.get_channel(channel), n_fft, hop, window)
+                levels = np.asarray(stft.dB)
             found = spectrogram_frame_centers(stft)
             centres = found if found is not None else np.arange(stft.n_frames) * stft.hop_length / rate
-            levels = np.asarray(stft.dB)
             levels = levels[0] if levels.ndim == 3 else levels
             freqs = np.asarray(stft.freqs, dtype=np.float64)
             keep_tile_image(key, extent_key, centres, freqs, levels, identity, scale, count / rate)

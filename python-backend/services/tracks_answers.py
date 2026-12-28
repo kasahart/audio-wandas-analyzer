@@ -406,8 +406,11 @@ class TrackAnswersResult(TypedDict):
     sourceVersion: str
     stftSignature: str
     #: Why no channel names levels though they were asked for: "too-short" (the recording is shorter than half the
-    #: STFT's window). A channel without a key and without this word was refused by the store (too large to keep).
+    #: STFT's window) or "no-memory" (its STFT with the settings given does not fit in the memory and was not computed).
+    #: A channel without a key and without this word was refused by the store (too large to keep).
     noLevels: NotRequired[str]
+    #: With "no-memory": the largest overlap [%] that fits; absent where none does (the automatic settings do).
+    fittingOverlapPercent: NotRequired[int]
 
 
 def track_signal_key(input_id: str, signature: str, channel: int) -> str:

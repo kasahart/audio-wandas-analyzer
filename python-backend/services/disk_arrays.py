@@ -50,6 +50,15 @@ class DiskArrays:
         with self._lock:
             return self._bytes
 
+    def has_room(self, nbytes: int) -> bool:
+        """Whether an array of ``nbytes`` fits once the others held here are let go."""
+        if nbytes > self.budget:
+            return False
+        try:
+            return shutil.disk_usage(_directory()).free + self.nbytes() - nbytes >= self._left_free
+        except OSError:
+            return False
+
     def hold(self, array: np.ndarray) -> np.ndarray | None:
         """``array`` as one kept on disk (read-only, the same dtype, shape and numbers); None where it has no room."""
         nbytes = int(array.nbytes)

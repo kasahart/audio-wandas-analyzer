@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -259,3 +259,48 @@ def test_a_recording_shorter_than_the_stft_window_keeps_its_samples_and_says_why
     assert service.track_answers(short, stft_options=options, extents=True)["noLevels"] == "too-short"
     fits = service.track_answers(short, stft_options={"nFft": 256, "overlapPercent": 50, "window": "hann"})
     assert "noLevels" not in fits and "image" in fits["channels"][0]
+
+
+def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_computed_and_a_fitting_overlap_is_named(
+    service: AnalysisService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rule = (
+        "Rule: with settings given by hand the memory of an STFT is estimated before it is computed (issue #1220)."
+        " Fix: room_for_stft, stft_fits (services/analysis_engine.py)"
+    )
+    count = int(service.engine.get_file(SOUND).frame.n_samples)
+    channels = int(service.engine.get_file(SOUND).frame.n_channels)
+    per_cell = analysis_engine.STFT_BYTES_PER_CELL
+
+    def needs(overlap: int) -> int:
+        return (count // round(256 * (1 - overlap / 100)) + 2) * 129 * channels * per_cell
+
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(60))
+    computed: list[int] = []
+    compute = analysis_engine.compute_spectrogram
+
+    def counted(frame: object, n_fft: int, hop: int, window: str) -> object:
+        computed.append(hop)
+        return compute(frame, n_fft, hop, window)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(analysis_engine, "compute_spectrogram", counted)
+
+    def answers(overlap: int) -> dict[str, object]:
+        options = {"nFft": 256, "overlapPercent": overlap, "window": "hann"}
+        return dict(service.track_answers(SOUND, stft_options=options))
+
+    refused = answers(75)
+    assert (refused.get("noLevels"), refused.get("fittingOverlapPercent"), computed) == ("no-memory", 60, []), rule
+    channel = cast(list[dict[str, object]], refused["channels"])[0]
+    assert "signal" in channel and "image" not in channel, "the waveform is drawn all the same. " + rule
+    fits = answers(50)
+    assert "noLevels" not in fits and "image" in cast(list[dict[str, object]], fits["channels"])[0]
+    # Not even without an overlap: no overlap is named (the default analysis fits).
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
+    none = answers(67)
+    assert none["noLevels"] == "no-memory" and "fittingOverlapPercent" not in none, rule
+    # The memory would do, and nothing could keep the levels.
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: None)
+    monkeypatch.setattr(type(STORE), "has_room", lambda _store, _nbytes: False)
+    assert answers(67)["noLevels"] == "no-memory", rule

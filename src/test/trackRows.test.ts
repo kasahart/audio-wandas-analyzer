@@ -346,3 +346,16 @@ test('a Figure\'s ends across are the screen\'s shared time: the recording\'s pl
     const past = sharedTimeOf(row, [12, 16]);
     assert.ok(Math.abs(past.start - 0.8) < 1e-12 && past.end === 1);
 });
+
+test('settings whose STFT does not fit in the memory: the waveform is drawn, the spectrogram lane says which overlap fits, and it is asked again when a track goes', () => {
+    const { rows, posted, said, drawn } = rowsOn();
+    const other = { ...TRACK, id: 'other', index: 1 };
+    rows.show([TRACK, other]);
+    const refused: TrackRowsReply = { ...reply('img'), noLevels: 'no-memory', fittingOverlapPercent: 60, channels: [0, 1].map(channelIndex => ({ channelIndex, signal: `sig${channelIndex}` })) };
+    rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...refused });
+    assert.deepEqual(drawn().slice(0, 2), [['sig0'], ['sig1']]);
+    assert.ok(said.some(([channel, why, reason, lane]) => channel === 0 && why === 'no-memory' && reason === '60' && lane === 'spectrogram'), JSON.stringify(said));
+    const before = posted.length;
+    rows.show([TRACK]);
+    assert.equal(posted.length, before + 1, 'there may be room now');
+});

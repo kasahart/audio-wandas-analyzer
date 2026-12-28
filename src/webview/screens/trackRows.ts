@@ -57,8 +57,10 @@ export interface TrackRowsReply {
     windowSize: number;
     hopSize: number;
     windowed: boolean;
-    /** Why no channel names levels though they were asked for: the recording is shorter than half the STFT's window. */
-    noLevels?: 'too-short';
+    /** Why no channel names levels though they were asked for: the recording is shorter than half the STFT's window, or that STFT does not fit in the memory. */
+    noLevels?: 'too-short' | 'no-memory';
+    /** With `no-memory`: the largest overlap [%] that fits; absent where none does (the automatic settings do). */
+    fittingOverlapPercent?: number;
     /** The time window the levels are of (fractions of the file); absent: the whole file. */
     startNorm?: number;
     endNorm?: number;
@@ -66,9 +68,13 @@ export interface TrackRowsReply {
 
 /**
  * Why a row, or one lane of it, draws nothing: its answers are on their way; the asking failed; the answer is over
- * what the backend keeps; the recording is shorter than the STFT's window.
+ * what the backend keeps; the recording is shorter than the STFT's window; its STFT does not fit in the memory (the
+ * reason is the largest overlap [%] that does, if any).
  */
-export type TrackRowSaid = 'pending' | 'failed' | 'too-large' | 'too-short';
+export type TrackRowSaid = 'pending' | 'failed' | 'too-large' | 'too-short' | 'no-memory';
+
+/** The overlap that fits, as the reason of `no-memory`. */
+const fitting = (reply: { fittingOverlapPercent?: number } | null): string | undefined => reply?.fittingOverlapPercent?.toString();
 
 /** What the screen posts to the host: a `request-track-detail` with `answers`. */
 export interface TrackRowsRequest {
@@ -447,7 +453,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
                     // Nothing kept to draw from: the Figure before stays while the answers are on their way (a
                     // setting changed), and the row says so; a refused answer (over the store's budget) has no key.
                     const failed = state.failed && state.failed.of === state.of ? state.failed : null;
-                    deps.says(track, channel, failed ? 'failed' : state.whole ? (state.whole.noLevels === 'too-short' && heights.wave <= 0 ? 'too-short' : 'too-large') : 'pending', failed?.reason);
+                    deps.says(track, channel, failed ? 'failed' : state.whole ? (heights.wave <= 0 && state.whole.noLevels || 'too-large') : 'pending', failed?.reason ?? fitting(state.whole));
                     if (failed || state.whole) drop(key);
                     else if (figures.has(key)) {
                         live.add(key);
@@ -463,7 +469,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
                 }
                 live.add(key);
                 // One lane alone has nothing to draw from: the other is drawn, and this one says why in its place.
-                if (heights.spec > 0 && state.levels && answers?.image === undefined) deps.says(track, channel, state.whole?.noLevels === 'too-short' ? 'too-short' : 'too-large', undefined, TRACK_SPECTROGRAM_LANE);
+                if (heights.spec > 0 && state.levels && answers?.image === undefined) deps.says(track, channel, state.whole?.noLevels ?? 'too-large', fitting(state.whole), TRACK_SPECTROGRAM_LANE);
                 else if (heights.wave > 0 && answers?.signal === undefined) deps.says(track, channel, 'too-large', undefined, TRACK_WAVE_LANE);
                 else deps.says(track, channel, null);
                 figureFor(track, channel, host).show(spec, viewOf(track, channel, spec.lanes.map(lane => lane.id)));
@@ -511,7 +517,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
                     if (asking.window) state.zoom = { ...reply, startNorm: asking.window.startNorm, endNorm: asking.window.endNorm };
                     else {
                         state.whole = reply; state.failed = null;
-                        const refused = reply.channels.some(channel => channel.signal === undefined || (state.levels && !reply.noLevels && channel.image === undefined));
+                        const refused = reply.channels.some(channel => channel.signal === undefined || (state.levels && reply.noLevels !== 'too-short' && channel.image === undefined));
                         state.crowd = refused ? shown.map(track => track.id) : null;
                         const scale = scales.get(trackId);
                         if (scale && scale.of === state.scaleOf) takeScale(scale, reply, state.levels);
