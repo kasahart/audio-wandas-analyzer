@@ -288,7 +288,7 @@ def test_a_regions_peak_takes_the_samples_on_both_ends_of_the_region(tmp_path: P
     fix = "Rule: a sample on an end of the region is inside it. Fix: AnalysisService.region_peak in analysis_service.py"
     # The region from sample 250 to sample 500.
     assert region_peak(audio, 0.25, 0.5) == pytest.approx(0.75), fix
-    # One a sample inside either end does not reach it.
+    # One sample inside either end (samples 251 to 499), the spike is not reached.
     assert region_peak(audio, 0.251, 0.499) == pytest.approx(0.125), fix
 
 
