@@ -205,3 +205,10 @@ test('.vscodeignore excludes development-only assets from the published VSIX', (
         assert.match(vscodeIgnore, new RegExp(`(^|\\n)${entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\n|$)`));
     }
 });
+
+test('the job that publishes runs actions pinned to commits, with their version beside them', () => {
+    const release = readText('.github/workflows/release.yml').split('\n  release:\n')[1];
+    const used = [...release.matchAll(/uses: (.+)/gu)].map(match => match[1]);
+    assert.ok(used.length > 0);
+    for (const action of used) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/u, 'Rule: this job holds the Marketplace token, and a tag such as v7 can be moved to other code. Fix: in .github/workflows/release.yml write the commit, then "# v<version>".');
+});
