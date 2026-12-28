@@ -18,7 +18,7 @@ test('headers are asked for once per file not read yet; answers of another reque
     const second = { channelIndex: 1, source: 'manual' as const, factor: 10, unit: 'Pa', referenceValue: 2e-5 };
     probe.calibrated('/a', [second]);
     assert.deepEqual(probe.info.get('/a'), { durationS: 3, calibrated: [second] });
-    assert.deepEqual(probe.calibrations(['/a', '/b', '/a']), [{ path: '/a', channels: [second] }, { path: '/b', channels: [] }]);
+    assert.deepEqual(probe.calibrations(['/a', '/b', '/a']), [{ path: '/a', channels: [second] }, { path: '/b', channels: null }]);
     assert.equal(probe.errors.get('/b'), 'not audio');
     assert.equal(probe.take({ type: 'entry-probe-done', requestId: 'probe-1' }), 'done');
     assert.equal(probe.progress(), null);

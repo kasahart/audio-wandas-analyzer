@@ -32,8 +32,8 @@ export interface ReportRow {
     channel: number | null;
     /** What it is compared against, and that base's recordings. */
     base: BaseDefinition;
-    /** The calibrations that apply to its file and to its base's files (no channels: the file is uncalibrated). */
-    calibrations: ReadonlyArray<{ path: string; channels: readonly AppliedCalibration[] }>;
+    /** The calibrations that apply to its file and to its base's files (no channels: nothing is entered for it; null: not known yet). */
+    calibrations: ReadonlyArray<{ path: string; channels: readonly AppliedCalibration[] | null }>;
     /** Its cells of the condition columns, in their order. */
     cells: readonly string[];
 }

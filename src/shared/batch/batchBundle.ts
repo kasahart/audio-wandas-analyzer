@@ -12,7 +12,7 @@ import { recipeNodes } from '../recipe/recipeSteps';
 import { SETTLING_S, settles, withSettledStart } from '../recipe/settledStart';
 import { recordingKey, type DatasetRow } from '../dataset/datasetTable';
 import { RUN_RECIPE_PY } from './runRecipeScript';
-import { csvFile } from '../utils/csv';
+import { csvFile, csvList } from '../utils/csv';
 
 export interface BatchFile { name: string; text: string }
 
@@ -68,23 +68,27 @@ export function batchTargets(input: Pick<BatchInput, 'rows' | 'allRows' | 'rootP
     return targets;
 }
 
-const TARGET_COLUMNS = ['path', 'channel', 'recipe', 'factor', 'unit', 'reference'];
+const TARGET_COLUMNS = ['path', 'channel', 'recipe', 'factor', 'unit', 'reference', 'content_id'];
 /** The CSV's id column as targets.csv names it: one called path, channel or the like would hide the column run_recipe.py reads. */
 const idHeader = (column: string): string => (TARGET_COLUMNS.includes(column.trim().toLowerCase()) ? `id_${column}` : column);
 const recipeFile = (name: string, channel: number | null): string => `${name}${channel ? `.ch${channel}` : ''}.recipe.json`;
 
 /**
- * A target's calibration as targets.csv holds it: factor, unit and reference (0 dB), one each, or for a recording of
- * several channels one a channel joined with ';'. Blank: uncalibrated, or the file holds its own (a .wdf), which the
+ * A target's calibration as targets.csv holds it: factor, unit, reference (0 dB) and the content of the file it was
+ * entered for, one each, or for a recording of several channels one a channel joined with ';' (quoted as in a CSV
+ * where a unit has one in it). Blank: uncalibrated, or the file holds its own (a .wdf), which the
  * script gets by loading it. `without`: the target's channels (from 1) with no calibration, null for all of them.
  */
 function calibrationCells(target: BatchTarget, channels: number, calibrations: readonly AppliedCalibration[]): { cells: string[]; without: number[] | null } {
     const wanted = target.channel ? [target.channel - 1] : Array.from({ length: Math.max(channels, 1, ...calibrations.map(item => item.channelIndex + 1)) }, (_, index) => index);
     const found = wanted.map(index => calibrations.find(item => item.channelIndex === index));
     const entered = found.map(item => (item && item.source !== 'embedded' ? item : undefined));
-    const column = (cell: (item: AppliedCalibration) => string): string => (entered.some(Boolean) ? entered.map(item => (item ? cell(item) : '')).join(';') : '');
+    const column = (cell: (item: AppliedCalibration) => string): string => {
+        const values = entered.map(item => (item ? cell(item) : ''));
+        return !entered.some(Boolean) ? '' : values.length > 1 ? csvList(values) : values[0];
+    };
     const without = wanted.filter((_, at) => !found[at]).map(index => index + 1);
-    return { cells: [column(item => String(item.factor)), column(item => item.unit), column(item => String(item.referenceValue))], without: found.some(Boolean) ? without : null };
+    return { cells: [column(item => String(item.factor)), column(item => item.unit), column(item => String(item.referenceValue)), column(item => item.sourceContentId ?? '')], without: found.some(Boolean) ? without : null };
 }
 
 export function batchFolderName(recipeName: string, now: Date): string {
@@ -155,7 +159,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
 
 中身
 - ${recipes}: wandas の Recipe。チャンネルごとのものは get_channel から始まります。
-- targets.csv: 実行する ${count} 件。録音の相対パス、チャンネル（空欄は全チャンネル）、使う Recipe、校正（係数 factor、単位 unit、0 dB の基準値 reference。チャンネルごとの値は ; で区切り）${input.idColumn ? `、${idHeader(input.idColumn)}` : ''}。
+- targets.csv: 実行する ${count} 件。録音の相対パス、チャンネル（空欄は全チャンネル）、使う Recipe、校正（係数 factor、単位 unit、0 dB の基準値 reference、校正したときのファイルの中身 content_id。チャンネルごとの値は ; で区切り）${input.idColumn ? `、${idHeader(input.idColumn)}` : ''}。
 - run_recipe.py: wandas の公開 API だけで、targets.csv の録音を校正し、Recipe を順に掛けます。
 - アプリの中では何も実行していません。
 
@@ -164,7 +168,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
   python run_recipe.py --root "${root}" --out outputs --jobs 4
 
 校正
-- 校正した録音は、アプリと同じ係数、単位、基準値を with_calibration で与えてから計算します。.wdf が自分で持つ校正は、読み込むとそのまま効きます。${uncalibrated.without.length ? `\n- 次の ${uncalibrated.without.length} 件は、校正していません。値は録音の数値のまま（フルスケール基準）で、音圧などの物理量ではありません。${named(uncalibrated.without, ja)}` : ''}${uncalibrated.unread.length ? `\n- 次の ${uncalibrated.unread.length} 件は、書き出したときに校正をまだ読めていませんでした。校正していないものとして計算します。${named(uncalibrated.unread, ja)}` : ''}
+- 校正した録音は、アプリと同じ係数、単位、基準値を with_calibration で与えてから計算します。.wdf が自分で持つ校正は、読み込むとそのまま効きます。校正したときと中身の違うファイルは、計算せずにエラーにします。${uncalibrated.without.length ? `\n- 次の ${uncalibrated.without.length} 件は、校正していません。値は録音の数値のまま（フルスケール基準）で、音圧などの物理量ではありません。${named(uncalibrated.without, ja)}` : ''}${uncalibrated.unread.length ? `\n- 次の ${uncalibrated.unread.length} 件は、書き出したときに校正をまだ読めていませんでした。校正していないものとして計算します。${named(uncalibrated.unread, ja)}` : ''}
 
 結果
 - outputs/ に録音ごとの出力（WDF。wandas.load で読み戻せます）。
@@ -177,7 +181,7 @@ Running the Recipe over many recordings (exported by WaveGaze Audio Analyzer)
 
 Contents
 - ${recipes}: the wandas Recipe; a channel's starts with get_channel.
-- targets.csv: the ${count} targets: each recording's path relative to the folder, its channel (blank: all channels), the Recipe to use, its calibration (factor, unit, and reference for 0 dB; one a channel, joined with ;)${input.idColumn ? `, and ${idHeader(input.idColumn)}` : ''}.
+- targets.csv: the ${count} targets: each recording's path relative to the folder, its channel (blank: all channels), the Recipe to use, its calibration (factor, unit, reference for 0 dB, and content_id, the content of the file it was entered for; one a channel, joined with ;)${input.idColumn ? `, and ${idHeader(input.idColumn)}` : ''}.
 - run_recipe.py: calibrates every recording in targets.csv and applies the Recipe to it, with the wandas public API only.
 - Nothing was run in the app.
 
@@ -186,7 +190,7 @@ Run (wandas ${wandas.from} or later, before ${wandas.before}, with [${extras}]: 
   python run_recipe.py --root "${known || '<the recordings folder>'}" --out outputs --jobs 4
 
 Calibration
-- A calibrated recording is given the app's factor, unit and reference with with_calibration before the Recipe runs. A calibration a .wdf holds itself comes with the file.${uncalibrated.without.length ? `\n- Uncalibrated (${uncalibrated.without.length}): the values are of the numbers in the file (relative to full scale), not of a physical quantity such as sound pressure.${named(uncalibrated.without, en)}` : ''}${uncalibrated.unread.length ? `\n- Calibration not read yet when this was exported (${uncalibrated.unread.length}): computed as uncalibrated.${named(uncalibrated.unread, en)}` : ''}
+- A calibrated recording is given the app's factor, unit and reference with with_calibration before the Recipe runs. A calibration a .wdf holds itself comes with the file. A file with other content than it was calibrated with is an error, not computed.${uncalibrated.without.length ? `\n- Uncalibrated (${uncalibrated.without.length}): the values are of the numbers in the file (relative to full scale), not of a physical quantity such as sound pressure.${named(uncalibrated.without, en)}` : ''}${uncalibrated.unread.length ? `\n- Calibration not read yet when this was exported (${uncalibrated.unread.length}): computed as uncalibrated.${named(uncalibrated.unread, en)}` : ''}
 
 Results
 - outputs/: one output per recording (WDF; read it back with wandas.load).

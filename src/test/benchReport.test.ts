@@ -188,7 +188,7 @@ test('定義.json gives the calibration of every file compared and of its base, 
     const said = reportDefinitions(reportInput({ row: path => rows[path] }));
     assert.deepEqual(said.calibrations, [
         { file: 'run2.wav', path: '/d/run2.wav', channels: [{ channel: 2, factor: 10, unit: 'Pa', reference: 2e-5 }] },
-        { file: 'run1.wdf', path: '/d/run1.wdf', channels: [{ channel: 2, inFile: true, unit: 'Pa', reference: 2e-5 }] },
+        { file: 'run1.wdf', path: '/d/run1.wdf', inFile: true, channels: [] },
         { file: 'run3.wav', path: '/d/run3.wav', channels: [] },
     ], 'Rule: whoever runs the Recipe again gets the calibration the numbers are of (#1290). Fix: calibrationsIn() in compareReport.ts.');
     for (const note of Object.values(said.recipes as Record<string, string>)) assert.match(note, /it holds no calibration.*with_calibration/u);

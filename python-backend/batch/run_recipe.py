@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import importlib.util
 import json
 import re
@@ -84,9 +85,15 @@ def _read(path: Path):  # noqa: ANN202 - a wandas Frame; wandas is imported only
     return wandas.load(path) if path.suffix.lower() == ".wdf" else wandas.read(path)
 
 
-def _calibrated(frame, row: dict[str, str]):  # noqa: ANN001, ANN202 - wandas Frames, as _read's.
+def _per_channel(cell: str) -> list[str]:
+    """A cell's values, one a channel: joined with ``;``, and quoted as in a CSV where one has a ``;`` in it."""
+    return next(csv.reader([cell], delimiter=";"), [""])
+
+
+def _calibrated(frame, row: dict[str, str], path: Path):  # noqa: ANN001, ANN202 - wandas Frames, as _read's.
     """The recording with the calibration targets.csv gives it: one factor, unit and reference, or one per channel
-    joined with ``;`` (a blank one: that channel is as the file gives it).
+    joined with ``;`` (a blank one: that channel is as the file gives it). A calibration is of the recording it was
+    entered for (``content_id``): a file with other content is refused, as its factor is of another sound.
 
     A factor is of the values the file gives, so the factor a .wdf already holds for its stored samples is multiplied
     by it, as the Analyzer does (``with_calibration`` replaces the factor).
@@ -97,9 +104,18 @@ def _calibrated(frame, row: dict[str, str]):  # noqa: ANN001, ANN202 - wandas Fr
 
     cells = [row.get(column) or "" for column in ("factor", "unit", "reference")]
     channel = row.get("channel") or ""
-    columns = [[cell] if channel or ";" not in cells[0] else cell.split(";") for cell in cells]
+    columns = [[cell] if channel or ";" not in cells[0] else _per_channel(cell) for cell in cells]
     if len({len(column) for column in columns}) != 1:
         raise ValueError(f"targets.csv has another number of factors, units and references: {cells}")
+    contents = {row.get("content_id") or ""} if len(columns[0]) == 1 else set(_per_channel(row.get("content_id") or ""))
+    if contents - {""}:
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            while part := source.read(1 << 20):
+                digest.update(part)
+        content = f"sha256:{digest.hexdigest()}"
+        if contents - {"", content}:
+            raise ValueError("The file has changed since it was calibrated: calibrate it again and export again")
     entered = {}
     for index, (factor, unit, reference) in enumerate(zip(*columns, strict=True), start=int(channel or 1) - 1):
         if not factor.strip():
@@ -133,7 +149,8 @@ def run_one(root: str, out: str, row: dict[str, str]) -> dict[str, str]:
     output = Path(out) / _output_name(relative, channel)
     try:
         plan = RecipePlan.load(HERE / row["recipe"])
-        frame = _calibrated(_read(Path(root) / relative), row)
+        recording = Path(root) / relative
+        frame = _calibrated(_read(recording), row, recording)
         result = plan.apply({plan.inputs[0].name: frame})
         output.parent.mkdir(parents=True, exist_ok=True)
         result.save(output, overwrite=True)

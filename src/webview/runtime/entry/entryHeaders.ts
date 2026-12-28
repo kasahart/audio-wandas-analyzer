@@ -45,8 +45,8 @@ export interface HeaderProbe {
     clear(): void;
     /** The host says the file's calibration is another now: its channels' (its header is as it was). */
     calibrated(path: string, calibrated: readonly AppliedCalibration[]): void;
-    /** The calibrations of these files, each file once (none: the file is uncalibrated, or its header is not in yet). */
-    calibrations(paths: readonly string[]): Array<{ path: string; channels: readonly AppliedCalibration[] }>;
+    /** The calibrations of these files, each file once (none: nothing is entered for it; null: its header is not in yet). */
+    calibrations(paths: readonly string[]): Array<{ path: string; channels: readonly AppliedCalibration[] | null }>;
 }
 
 /**
@@ -95,6 +95,6 @@ export function createHeaderProbe(versionOf: (path: string) => number = () => 0,
             running = null;
         },
         calibrated(path, calibrated) { infoAnswers.set(path, { ...infoAnswers.view.get(path), calibrated }, infoAnswers.under(path)); },
-        calibrations: paths => [...new Set(paths)].map(path => ({ path, channels: infoAnswers.view.get(path)?.calibrated ?? [] })),
+        calibrations: paths => [...new Set(paths)].map(path => ({ path, channels: infoAnswers.view.get(path)?.calibrated ?? null })),
     };
 }
