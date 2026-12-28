@@ -440,6 +440,26 @@ test('the steps are one line of words until it is pressed: the bar then opens an
     await fold.click();
     await expect(bar).toBeHidden();
     await expect(fold).toHaveText(/^Steps: input$/iu);
+    // Esc in a step's settings, the line folded meanwhile: the keyboard is on the line, not lost.
+    await fold.click();
+    await bar.locator('.step-chip:not([data-step-input]) [data-action="step-settings"]').last().click();
+    await fold.focus();
+    await page.keyboard.press('Enter');
+    await expect(bar, 'a form is open: the bar stays').toBeVisible();
+    await bar.locator('[data-step-form] input, [data-step-form] button').first().focus();
+    await page.keyboard.press('Escape');
+    await expect(bar).toBeHidden();
+    await expect(fold, 'Rule: the place of the keyboard is always seen. Fix: render in steps/stepBar.ts (held), compare/stepsFold.ts').toBeFocused();
+    // A change of the steps is taken back while they are folded; a step that cannot run brings the bar.
+    await fold.click();
+    await bar.locator('.step-chip:not([data-step-input]) [data-step-hold]').first().focus();
+    await page.keyboard.press('m');
+    await expect(bar.locator('.step-chip.is-bypassed')).toHaveCount(1);
+    await fold.click();
+    await expect(bar).toBeHidden();
+    await fold.blur();
+    await page.keyboard.press('Control+z');
+    await expect(bar.locator('.step-chip.is-bypassed'), 'Rule: Ctrl+Z takes a change of the steps back, folded or not. Fix: inFront in steps/stepBar.ts').toHaveCount(0);
     // From the keyboard: Enter opens it, and the focus stays on the line.
     await fold.focus();
     await page.keyboard.press('Enter');

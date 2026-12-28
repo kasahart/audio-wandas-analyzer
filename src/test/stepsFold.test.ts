@@ -30,4 +30,9 @@ test('the bar comes while something of it is needed, without that being kept; th
     fold.paint('a', false);
     assert.equal(root.dataset.steps, 'folded');
     assert.equal(document.activeElement, button);
+    // A form closed by Esc: the bar drew itself anew, so the control the keyboard was on is no longer there.
+    fold.paint('a', true);
+    button.blur();
+    fold.paint('a', false, true);
+    assert.equal(document.activeElement, button);
 });

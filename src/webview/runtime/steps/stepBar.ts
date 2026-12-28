@@ -90,8 +90,8 @@ export function createStepBar(deps: {
     presets?: boolean;
     /** Comparison only: the recipe menu's last item, a wandas .recipe.json of the user's own put in the bar (#1050). */
     openRecipe?(): void;
-    /** A form or a menu of the bar opened, or the last one closed: before it is put in its place. */
-    onOpened?(open: boolean): void;
+    /** The bar is drawn anew, with a form or a menu open or none: before that is put in its place. `held`: the keyboard was in the bar. */
+    onOpened?(held: boolean): void;
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
     notify?(text: string): void;
 }): StepBar {
@@ -207,10 +207,10 @@ export function createStepBar(deps: {
         // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
         // it then would replace a step between its press and its release, and the click would be lost (#960).
         if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
-        const focused = keyboardFocus();
+        const focused = keyboardFocus(), held = element.contains(document.activeElement);
         element.innerHTML = html;
         drawn = { html, first: element.firstChild };
-        deps.onOpened?.(opened());
+        deps.onOpened?.(held);
         if (focused) element.querySelector<HTMLElement>(focused)?.focus({ preventScroll: true });
         fit();
         if (form) place(`[data-step-id="${CSS.escape(form.id)}"]`, '[data-step-form]');
@@ -570,7 +570,8 @@ export function createStepBar(deps: {
         else if ((event.key === 'm' || event.key === 'M') && body && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); event.stopPropagation(); bypass(body.getAttribute('data-step-hold') ?? ''); }
     });
     // Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo the bar's edits: with the focus in the bar, or nowhere in
-    // particular while this bar is the one in front (the comparison's over the table's).
+    // particular while this bar is the one in front (the comparison's over the table's; folded away, it still is).
+    const inFront = (bar: HTMLElement): boolean => (bar.closest('.track-stage') ?? bar).getClientRects().length > 0;
     const removeKeys = keyRouterFor(view).add({
         layer: 'step-bar',
         keydown(event) {
@@ -580,9 +581,9 @@ export function createStepBar(deps: {
             const active = document.activeElement as HTMLElement | null;
             const inBar = !!active && element.contains(active);
             if (!inBar) {
-                if (!element.isConnected || !element.getClientRects().length || (active && active !== document.body && active.closest('input, select, textarea, [contenteditable]'))) return false;
+                if (!element.isConnected || !inFront(element) || (active && active !== document.body && active.closest('input, select, textarea, [contenteditable]'))) return false;
                 const front = document.querySelector<HTMLElement>('[data-step-bar="compare"]');
-                if (deps.mode === 'entry' && front && front.getClientRects().length) return false;
+                if (deps.mode === 'entry' && front && inFront(front)) return false;
             } else if (active?.closest('input, select, textarea')) return false;
             event.preventDefault();
             if (key === 'y' || event.shiftKey) redo(); else undo();

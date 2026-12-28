@@ -307,7 +307,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         document, strings, mode: 'compare',
         onChange: recipe => deps.recipeChanged(recipe),
         notify: text => deps.notify?.(text),
-        onOpened: () => foldSteps(),
+        onOpened: held => foldSteps(undefined, held),
         onStepSelect: step => { state.stage = step.id; wholeZoom(); deps.rerender(); },
         // A step added or moved is shown at once: its result is what the user wants to see next.
         onStepShown: id => { state.stage = id; wholeZoom(); deps.rerender(); },
@@ -358,12 +358,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const { query, panel } = dom;
     let stepsOpen = true;
     const fold = createStepsFold(root, stepBar.element, query<HTMLElement>('[data-action="stage-steps"]'), strings, deps.stepsKept ?? { open: () => stepsOpen, set: next => { stepsOpen = next; } });
-    /** No picture is drawn of the step on screen: the steps say why, and are where it is put right. */
+    /** No picture is drawn of the step on screen, or a step cannot run: the steps say why, and are where it is put right. */
     let stepsNeeded = false;
-    function foldSteps(needed = stepsNeeded): void {
+    function foldSteps(needed = stepsNeeded, held = false): void {
         stepsNeeded = needed;
-        // (The bar draws itself once as it is made, before there is a line to fold it to.)
-        if (root.isConnected || state.on) fold.paint(stepBar.chain(), needed || stepBar.opened());
+        fold.paint(stepBar.chain(), needed || stepBar.opened(), held);
     }
     // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts): the first line says it.
     const conclusion = createConclusionLine(query<HTMLElement>('[data-stage-figure-head]'), strings);
@@ -790,7 +789,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const slotStep = steps.find((step, index) => step.reference === 'slot' && !step.bypassed && step.invalid === undefined && index <= shownIndex);
         const referencePath = slotStep && !comparison.groupBase() ? comparison.slots()[0] ?? null : null;
         const needBase = !!slotStep && !referencePath;
-        foldSteps(!!cannot || needBase);
+        foldSteps(needBase || steps.some(step => step.invalid !== undefined && !step.bypassed));
         if (cannot || needBase) {
             leaveFigure();
             deps.showLanes(false);

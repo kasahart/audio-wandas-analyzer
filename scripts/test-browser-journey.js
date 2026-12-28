@@ -178,6 +178,9 @@ module.exports = async function auditJourney({ browser, origin, root }) {
             });
 
         const bar = page.locator('.track-stage-bar');
+        // A new page has Compare's steps folded to one line (runtime/compare/stepsFold.ts).
+        await page.locator('[data-action="stage-steps"][aria-expanded="false"]').click();
+        await bar.waitFor();
         // Each step's chip names its wandas operation in its hint, in every language (its label is the page's own words).
         const chips = () => bar.locator('.step-chip:not([data-step-input]) .step-body').evaluateAll(bodies => bodies.map(body => body.getAttribute('data-hint') ?? ''));
         let before, spectrum;
