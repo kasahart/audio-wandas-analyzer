@@ -188,7 +188,7 @@ test('two channels of one file in two compared slots are two rows of the report,
     const input = reportInput({ slots: [null, '/d/stereo.wav#ch1', '/d/stereo.wav#ch2', null], columns: [], selection: undefined, row: key => rows[key] });
     const comparisons = (reportDefinitions(input) as { comparisons: Array<{ slot: number; file: string; channel: number | null }> }).comparisons;
     assert.deepEqual(comparisons.map(item => [item.slot, item.file, item.channel]), [[1, 'stereo.wav ch1', 1], [2, 'stereo.wav ch2', 2]],
-        'Rule: the report has a row per slotted row, as the comparison has a line per row (#1027). Fix: build the report from entryScreen.slotKeys().');
+        'Rule: the report has a row per slotted row, as the comparison has a line per row (#1027). Fix: build the report from comparison.slots() (state/comparison.ts).');
     const lines = reportCsv(input, strings).split('\r\n').filter(Boolean);
     assert.equal(lines.length, 3);
     assert.match(lines[1], /^stereo\.wav ch1,/);
