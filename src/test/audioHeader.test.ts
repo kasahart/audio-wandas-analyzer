@@ -89,7 +89,8 @@ test('a WAV that ends before the length its header says has the length that is t
     assert.deepEqual(of(2 * second, second), { ...whole, durationS: 1, declaredS: 2 }, rule);
     assert.deepEqual(of(2 * second, second + 3), { ...whole, durationS: 1, declaredS: 2 }, 'whole frames alone');
     assert.deepEqual(of(2 * second, 0), { ...whole, durationS: 0, declaredS: 2 }, rule);
-    for (const untold of [0x7fffffff, 0x7ffffffc, 0xffffffff]) assert.deepEqual(of(untold, 2 * second), { ...whole, durationS: 2 }, 'written to a pipe: the length was not known, and nothing is missing');
+    for (const untold of [0x7fffffff, 0x7ffffffc, 0x7ffff000, 0xffffffff, 0xfffffffc]) assert.deepEqual(of(untold, 2 * second), { ...whole, durationS: 2 }, 'written to a pipe: the length was not known, and nothing is missing');
+    assert.deepEqual(of(3 * 2 ** 30, second), { ...whole, durationS: 1, declaredS: 3 * 2 ** 30 / second }, `a real length over 2 GiB. ${rule}`);
     const unfinished = of(0, 2 * second);
     assert.ok('error' in unfinished && /0 s, and about 2\.00 s/.test(unfinished.error), rule);
     assert.deepEqual(of(0, 0), { ...whole, durationS: 0 });
@@ -97,10 +98,12 @@ test('a WAV that ends before the length its header says has the length that is t
 });
 
 test('an RF64 file says its length in its ds64 chunk', () => {
-    const size = 6 * 2 ** 30, ds64 = [...ascii('ds64'), ...le32(28), ...le32(0), ...le32(0), ...le32(size % 2 ** 32), ...le32(Math.floor(size / 2 ** 32)), ...new Array<number>(12).fill(0)];
-    const head = wav(2, [ds64]);
-    head.set(ascii('RF64'));
-    new DataView(head.buffer).setUint32(head.length - 4, 0xffffffff, true);
-    assert.deepEqual(channelsFromHeader(head, 'long.wav', head.length + size), { channels: 2, sampleRate: 48000, durationS: size / 192000 });
-    assert.deepEqual(channelsFromHeader(head, 'long.wav', head.length + 192000), { channels: 2, sampleRate: 48000, durationS: 1, declaredS: size / 192000 });
+    for (const size of [6 * 2 ** 30, 3 * 2 ** 30]) {
+        const ds64 = [...ascii('ds64'), ...le32(28), ...le32(0), ...le32(0), ...le32(size % 2 ** 32), ...le32(Math.floor(size / 2 ** 32)), ...new Array<number>(12).fill(0)];
+        const head = wav(2, [ds64]);
+        head.set(ascii('RF64'));
+        new DataView(head.buffer).setUint32(head.length - 4, 0xffffffff, true);
+        assert.deepEqual(channelsFromHeader(head, 'long.wav', head.length + size), { channels: 2, sampleRate: 48000, durationS: size / 192000 });
+        assert.deepEqual(channelsFromHeader(head, 'long.wav', head.length + 192000), { channels: 2, sampleRate: 48000, durationS: 1, declaredS: size / 192000 });
+    }
 });

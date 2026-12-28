@@ -11,26 +11,26 @@ import struct
 #: How many bytes are looked at: the header chunks before the samples (as AUDIO_HEAD_BYTES of audioHeader.ts).
 WAV_HEAD_BYTES = 64 * 1024
 
-#: A data chunk of this size or more was not told its length: a program that writes to a pipe puts 0x7FFFFFFF (rounded
-#: down to whole frames) or 0xFFFFFFFF there.
-UNTOLD_SIZE = 0x7FFFF000
+#: What a program that writes to a pipe puts for a length it does not know (sox: the first), rounded down to whole
+#: frames. The sizes around them are real ones: 2 GiB is 3 hours at 48 kHz in stereo.
+UNTOLD_SIZES = (0x7FFFF000, 0x7FFFFFFF, 0xFFFFFFFF)
 
 
 def declared_seconds(head: bytes) -> float | None:
     """The length the header says, in seconds; None where these are no WAV's first bytes or the header does not say."""
     if head[:4] not in (b"RIFF", b"RF64") or head[8:12] != b"WAVE":
         return None
-    at, byte_rate, long_size = 12, 0, None
+    at, byte_rate, frame, long_size = 12, 0, 1, None
     while at + 8 <= len(head):
         name, size = head[at : at + 4], struct.unpack_from("<I", head, at + 4)[0]
         if name == b"ds64" and at + 24 <= len(head):
             long_size = struct.unpack_from("<Q", head, at + 16)[0]
-        if name == b"fmt " and at + 20 <= len(head):
-            byte_rate = struct.unpack_from("<I", head, at + 16)[0]
+        if name == b"fmt " and at + 22 <= len(head):
+            byte_rate, frame = struct.unpack_from("<IH", head, at + 16)
         if name == b"data":
             if size == 0xFFFFFFFF and long_size is not None:
                 size = long_size
-            elif size >= UNTOLD_SIZE and head[:4] == b"RIFF":
+            elif any(size in (most, most - most % max(1, frame)) for most in UNTOLD_SIZES):
                 return None
             return size / byte_rate if byte_rate else None
         at += 8 + size + size % 2

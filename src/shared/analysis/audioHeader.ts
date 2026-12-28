@@ -23,19 +23,20 @@ const u32 = (bytes: Uint8Array, at: number): number => (bytes[at] | (bytes[at + 
 const valid = (channels: number): ChannelProbe => (channels >= 1 && channels <= 1024 ? { channels } : { error: `${channels} channels in the header` });
 
 /**
- * A data chunk of this size or more was not told its length: a program that writes to a pipe puts 0x7FFFFFFF (rounded
- * down to whole frames) or 0xFFFFFFFF there. (services/wav_length.py reads the same for a track.)
+ * Whether a data chunk's size stands for "not known": a program that writes to a pipe puts 0xFFFFFFFF there, or
+ * 0x7FFFFFFF or 0x7FFFF000 (sox), rounded down to whole frames. The sizes around them are real ones (2 GiB is 3 hours
+ * at 48 kHz in stereo). (services/wav_length.py says the same for a track.)
  */
-const UNTOLD_SIZE = 0x7ffff000;
+const untold = (size: number, frame: number): boolean => [0x7ffff000, 0x7fffffff, 0xffffffff].some(most => size === most || size === most - most % Math.max(1, frame));
 
 /**
  * A WAV's length from its data chunk: `size` bytes as the header says, of a file that has `left` bytes from there on.
  * A size of 0 before something that is no other chunk is a recording whose writer ended before it wrote the size:
  * nothing of it is read, so it is told as a file that cannot be used, not as an empty one.
  */
-function wavLength(format: Exclude<ChannelProbe, { unknown: true } | { error: string }>, { size, left, byteRate, frame, next }: { size: number; left: number; byteRate: number; frame: number; next: Uint8Array }): ChannelProbe {
+function wavLength(format: Exclude<ChannelProbe, { unknown: true } | { error: string }>, { size, known, left, byteRate, frame, next }: { size: number; known: boolean; left: number; byteRate: number; frame: number; next: Uint8Array }): ChannelProbe {
     const there = (left - left % Math.max(1, frame)) / byteRate;
-    if (size >= UNTOLD_SIZE && size <= 0xffffffff) return { ...format, durationS: there };
+    if (!known) return { ...format, durationS: there };
     if (size === 0 && left >= Math.max(8, frame) && !(/^[\x20-\x7e]{4}$/.test(text(next, 0, 4)) && u32(next, 4) <= left - 8)) {
         return { error: `not finished: the header says 0 s, and about ${there.toFixed(2)} s of samples follow` };
     }
@@ -57,7 +58,8 @@ function wav(bytes: Uint8Array, fileSize: number): ChannelProbe {
         if (id === 'ds64' && at + 24 <= bytes.length) longSize = u32(bytes, at + 16) + u32(bytes, at + 20) * 2 ** 32;
         if (id === 'data') {
             if (!format || !('channels' in format) || byteRate <= 0) break;
-            return wavLength(format, { size: size === 0xffffffff && longSize !== null ? longSize : size, left: Math.max(0, fileSize - at - 8), byteRate, frame, next: bytes.subarray(at + 8) });
+            const told = size === 0xffffffff && longSize !== null ? longSize : null;
+            return wavLength(format, { size: told ?? size, known: told !== null || !untold(size, frame), left: Math.max(0, fileSize - at - 8), byteRate, frame, next: bytes.subarray(at + 8) });
         }
         // Chunks are word-aligned.
         at += 8 + size + (size % 2);

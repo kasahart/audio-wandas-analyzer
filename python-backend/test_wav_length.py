@@ -52,10 +52,12 @@ def test_a_track_of_a_file_cut_to_half_says_both_lengths(tmp_path: Path, version
 def test_the_length_said_is_none_where_the_header_says_none(tmp_path: Path) -> None:
     whole = _wav(tmp_path)
     assert declared_seconds(whole) == 2.0
-    assert declared_seconds(_said(0xFFFFFFFF, whole)) is None
+    for untold in (0xFFFFFFFF, 0xFFFFFFFE, 0x7FFFFFFF, 0x7FFFFFFE, 0x7FFFF000):
+        assert declared_seconds(_said(untold, whole)) is None, hex(untold)
+    assert declared_seconds(_said(3 * 2**30, whole)) == 3 * 2**30 / (2 * RATE), f"a real length over 2 GiB. {RULE}"
     assert declared_seconds(b"fLaC" + whole[4:]) is None
     assert declared_seconds(whole[:20]) is None and declared_seconds(b"") is None
-    size = 6 * 2**30
-    ds64 = b"ds64" + struct.pack("<IQQQI", 28, 0, size, 0, 0)
-    long = b"RF64" + whole[4:12] + ds64 + _said(0xFFFFFFFF, whole)[12:]
-    assert declared_seconds(long) == size / (2 * RATE)
+    for size in (6 * 2**30, 3 * 2**30):
+        ds64 = b"ds64" + struct.pack("<IQQQI", 28, 0, size, 0, 0)
+        long = b"RF64" + whole[4:12] + ds64 + _said(0xFFFFFFFF, whole)[12:]
+        assert declared_seconds(long) == size / (2 * RATE)
