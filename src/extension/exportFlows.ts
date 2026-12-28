@@ -6,6 +6,7 @@ import type { ExportReportOptionsMessage, ExportWavLoopMessage } from '../shared
 import type { ReportFormat } from '../shared/utils/exportArtifact';
 import { userErrorText, type ExportWavLoopResult } from '../shared/protocol/backendProtocol';
 import type { ReportArtifactFile, WavExportPlan } from '../shared/session/comparisonSessionController';
+import { showError, showInformation } from './notify';
 
 export interface WavExportBackend {
     exportWavLoop(filePath: string, startNorm: number, endNorm: number): Promise<ExportWavLoopResult>;
@@ -83,8 +84,8 @@ const defaultHost: ExportHost = {
             throw error;
         }
     },
-    showInformation: (message) => { void vscode.window.showInformationMessage(message); },
-    showError: (message) => { void vscode.window.showErrorMessage(message); },
+    showInformation: (message) => { void showInformation(message); },
+    showError: (message) => { void showError(message); },
     language: () => vscode.env.language,
 };
 

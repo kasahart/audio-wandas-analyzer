@@ -1,6 +1,5 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { fillTemplate, getStrings, type UiStrings } from '../shared/i18n/strings';
@@ -17,6 +16,7 @@ import {
     type PythonInvocation,
     type PythonProbeFailure,
 } from './pythonInterpreter';
+import { showError, showInformation, showWarning, withProgress } from './notify';
 
 export { resolvePythonCommand };
 
@@ -281,6 +281,7 @@ function runLogged(
     log: vscode.OutputChannel,
     python: PythonInvocation,
     args: string[],
+    cwd: string,
     timeoutMs: number,
     progress: vscode.Progress<{ message?: string }>,
     token: vscode.CancellationToken,
@@ -288,7 +289,7 @@ function runLogged(
     const command = python.command;
     log.appendLine(`$ ${invocationText(python)} ${args.join(' ')}`);
     return new Promise((resolve, reject) => {
-        const child = spawn(command, [...python.args, ...args], { cwd: os.tmpdir(), stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(command, [...python.args, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
         let output = '';
         let cancelled = false;
         let timedOut = false;
@@ -361,8 +362,11 @@ export class PythonEnvironment implements vscode.Disposable {
      */
     readonly onDidReselectPythonCommand = this.reselectedEmitter.event;
 
-    /** `platform` decides the fallback commands (pythonInterpreter.ts fallbackPythonCommands); tests inject it. */
-    constructor(private readonly platform: NodeJS.Platform = process.platform) {}
+    /**
+     * Every setup command is started in `extensionPath`, as the backend is. `platform` decides the fallback
+     * commands (pythonInterpreter.ts fallbackPythonCommands); tests inject it.
+     */
+    constructor(private readonly extensionPath: string, private readonly platform: NodeJS.Platform = process.platform) {}
 
     /**
      * The interpreters to try, in order, before relative-path resolution (pythonInterpreter.ts
@@ -557,7 +561,7 @@ export class PythonEnvironment implements vscode.Disposable {
         }
         // Restricted Mode would ignore a workspace value of this restricted setting.
         await config.update('pythonCommand', chosen, vscode.ConfigurationTarget.Global);
-        void vscode.window.showInformationMessage(fillTemplate(strings().pySavedToUserSettings, { command: chosen }));
+        void showInformation(fillTemplate(strings().pySavedToUserSettings, { command: chosen }));
     }
 
     /** Shows a problem with buttons for the ways out of it and runs the chosen one. */
@@ -577,8 +581,8 @@ export class PythonEnvironment implements vscode.Disposable {
         const offered = actions.filter(action => action !== 'create-venv' || canCreateWorkspaceVenv());
         const buttons = offered.map(action => labels[action]);
         const answer = severity === 'warning'
-            ? await vscode.window.showWarningMessage(message, ...buttons)
-            : await vscode.window.showErrorMessage(message, ...buttons);
+            ? await showWarning(message, ...buttons)
+            : await showError(message, ...buttons);
         const chosen = offered.find(action => labels[action] === answer);
         if (chosen === 'select') {
             await vscode.commands.executeCommand(SELECT_ENVIRONMENT_COMMAND);
@@ -698,7 +702,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 resolved.command,
                 [...resolved.args, '-c', DEPENDENCY_CHECK_SCRIPT],
                 {
-                    cwd: os.tmpdir(),
+                    cwd: this.extensionPath,
                     stdio: ['ignore', 'pipe', 'pipe'],
                 },
             );
@@ -768,7 +772,7 @@ export class PythonEnvironment implements vscode.Disposable {
         const message = externallyManaged
             ? fillTemplate(text.pyExternallyManaged, { command: pythonCommand })
             : fillTemplate(text.pyMissingPackages, { command: pythonCommand, packages: missingPackages.join(', ') });
-        const answer = await vscode.window.showWarningMessage(message, ...choices);
+        const answer = await showWarning(message, ...choices);
 
         if (!isLatestRequest() || answer === undefined) {
             return false;
@@ -788,7 +792,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 return false;
             }
             this.setStatusBarNormal(statusBarItem, pythonCommand);
-            void vscode.window.showInformationMessage(text.pyInstallSucceeded);
+            void showInformation(text.pyInstallSucceeded);
             return true;
         } catch (error) {
             if (isLatestRequest()) {
@@ -801,7 +805,7 @@ export class PythonEnvironment implements vscode.Disposable {
     private reportSetupFailure(error: unknown, pythonCommand: string, statusBarItem: vscode.StatusBarItem): void {
         const text = strings();
         if (error instanceof SetupError && error.cancelled) {
-            void vscode.window.showInformationMessage(error.message);
+            void showInformation(error.message);
             return;
         }
         if (error instanceof PipNotAvailableError) {
@@ -836,7 +840,7 @@ export class PythonEnvironment implements vscode.Disposable {
         } catch (error) {
             const message = error instanceof SetupError ? error.message : strings().pyInstallFailed;
             if (!(error instanceof SetupError)) this.pythonSetupLog().appendLine(error instanceof Error ? error.message : String(error));
-            void vscode.window.showErrorMessage(message);
+            void showError(message);
             return false;
         }
     }
@@ -845,14 +849,14 @@ export class PythonEnvironment implements vscode.Disposable {
         const resolved = resolveConfiguredInvocation(python);
         const pythonCommand = invocationText(python);
         this.pythonSetupLog().show(true);
-        const run = await vscode.window.withProgress(
+        const run = await withProgress(
             {
                 location: vscode.ProgressLocation.Notification,
                 title: fillTemplate(strings().pyInstallProgress, { command: pythonCommand }),
                 cancellable: true,
             },
             (progress, token) => runLogged(
-                this.pythonSetupLog(), resolved, ['-m', 'pip', 'install', ...packages], INSTALL_TIMEOUT_MS, progress, token,
+                this.pythonSetupLog(), resolved, ['-m', 'pip', 'install', ...packages], this.extensionPath, INSTALL_TIMEOUT_MS, progress, token,
             ),
         );
         const interrupted = interruptedError(run, INSTALL_TIMEOUT_MS);
@@ -875,7 +879,7 @@ export class PythonEnvironment implements vscode.Disposable {
         const createdHere = !fs.existsSync(venvPath);
         try {
             this.pythonSetupLog().show(true);
-            const run = await vscode.window.withProgress(
+            const run = await withProgress(
                 {
                     location: vscode.ProgressLocation.Notification,
                     title: fillTemplate(text.pyCreateVenvProgress, { path: venvPath }),
@@ -885,6 +889,7 @@ export class PythonEnvironment implements vscode.Disposable {
                     this.pythonSetupLog(),
                     resolveConfiguredInvocation(base),
                     ['-m', 'venv', venvPath],
+                    this.extensionPath,
                     CREATE_VENV_TIMEOUT_MS,
                     progress,
                     token,
@@ -899,7 +904,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 ));
             }
             await this.installPackages(pythonInvocation(venvPath), requiredPackageRequirements());
-            void vscode.window.showInformationMessage(text.pyInstallSucceeded);
+            void showInformation(text.pyInstallSucceeded);
             await this.storePythonCommand('.venv');
         } catch (error) {
             if (createdHere) {

@@ -21,6 +21,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
+- The Python setup runs its commands in the extension's own folder, as the analysis already did (#1296).
+- Notifications and input boxes show the names of files and channels exactly as they are (#1297).
 
 ## 0.4.0
 

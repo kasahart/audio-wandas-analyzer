@@ -32,9 +32,9 @@ const NO_CANVAS_OR_POINTER = [
 /** A folder's refused imports; outside figure/ the Figure's drawn points are refused too (flat config replaces a rule's options). */
 const restricted = (patterns, inFigure = false) => ({ '@typescript-eslint/no-restricted-imports': ['error', { patterns: inFigure ? patterns : [...patterns, DRAWN_POINTS, FIGURE_DRAWN] }] });
 /** Paths a folder may not load in any way: `import … from`, `import()` or `require()` (no-restricted-imports sees the first alone). */
-const refusedPaths = (path, message, before = '(?:^|[/])') => ({
+const refusedPaths = (path, message, before = '(?:^|[/])', alsoRefused = []) => ({
     ...restricted([{ regex: before + path, message }]),
-    'no-restricted-syntax': ['error', ...["CallExpression[callee.name='require'][arguments.0.value", 'ImportExpression[source.value'].map(load => ({ selector: `${load}=/${before}${path}/]`, message }))],
+    'no-restricted-syntax': ['error', ...["CallExpression[callee.name='require'][arguments.0.value", 'ImportExpression[source.value'].map(load => ({ selector: `${load}=/${before}${path}/]`, message })), ...alsoRefused],
 });
 /**
  * The folders of src/webview/runtime/ that no other part of it imports: the browser version's host, and each screen's.
@@ -54,6 +54,12 @@ const RUNTIME_RULES = [
     ...RUNTIME_SCREENS.map(name => ({ files: [`src/webview/runtime/${name}/**/*.ts`], rules: noScreen(name) })),
 ];
 
+/** Notifications, input boxes and progress: src/extension/notify.ts alone opens them. */
+const NOTIFY_ONLY = {
+    selector: "MemberExpression[object.property.name='window'][property.name=/^(?:show(?:Information|Warning|Error)Message|showInputBox|withProgress)$/]",
+    message: 'Rule: notifications, input boxes and progress show their text as plain text (AGENTS.md section 5, TypeScript). Fix: call showInformation, showWarning, showError, confirmModal, withProgress or askInput of src/extension/notify.ts.',
+};
+
 const LAYER_RULES = [
     {
         // Everything outside the Figure: its drawn points are not reachable.
@@ -63,7 +69,10 @@ const LAYER_RULES = [
     },
     ...RUNTIME_RULES,
     { files: ['src/shared/**/*.ts'], rules: refusedPaths('\\.\\.[/](?:webview|extension)[/]', 'docs/figure-design.md 第 8 節: src/shared/ is what the extension and the webview share, so it imports neither. Fix: move what it needs into src/shared/.') },
-    { files: ['src/extension/**/*.ts'], rules: refusedPaths('\\.\\.[/]webview[/](?!panels[/])', 'docs/figure-design.md 第 8 節: the extension host imports src/webview/panels/ alone, never the code that runs in the page. Fix: move what both need into src/shared/.') },
+    ...[{ files: ['src/extension/**/*.ts'], ignores: ['src/extension/notify.ts'] }, { files: ['src/extension/notify.ts'] }].map(part => ({
+        ...part,
+        rules: refusedPaths('\\.\\.[/]webview[/](?!panels[/])', 'docs/figure-design.md 第 8 節: the extension host imports src/webview/panels/ alone, never the code that runs in the page. Fix: move what both need into src/shared/.', undefined, part.ignores ? [NOTIFY_ONLY] : []),
+    })),
     {
         files: ['src/webview/figure/**/*.ts'],
         rules: restricted([only(['\\./', '\\.\\./answers/', '\\.\\./shell/', '\\.\\./\\.\\./shared/utils/(?:ticks|graphemes|numberText)$'], `${LAYER_MESSAGE} answers/, shell/ and src/shared's tick values, characters as seen and number texts (never runtime/, the screens' own code).`)], true),

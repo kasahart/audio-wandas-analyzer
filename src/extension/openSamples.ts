@@ -6,6 +6,7 @@ import { sampleOpeningMessage, type SampleOpeningMessage } from '../shared/sampl
 import { sampleSetText } from '../shared/samples/sampleSetText';
 import { writeSampleFolder } from './sampleFolder';
 import { defaultTargetOpenHost, reportOpenFailure } from './targetOpenHost';
+import { showInformation, withProgress } from './notify';
 
 async function pickSampleSet(strings: UiStrings): Promise<SampleSet | undefined> {
     const choice = await vscode.window.showQuickPick(SAMPLE_SETS.map(set => {
@@ -36,7 +37,7 @@ export async function openSamples(
     const files = set.files();
     let folder: string;
     try {
-        ({ folder } = await vscode.window.withProgress(
+        ({ folder } = await withProgress(
             { location: vscode.ProgressLocation.Notification, title: strings.samplesWriting },
             () => writeSampleFolder(picked[0].fsPath, files.map(file => ({ ...file, path: `${set.id}/${file.path}` }))),
         ));
@@ -55,7 +56,7 @@ export async function openSamples(
     });
     const next = sampleSetText(set.id, strings).text;
     // The notice also offers the guide to what to record, so the samples' features can be tried on one's own data.
-    void vscode.window.showInformationMessage(fillTemplate(strings.samplesWritten, { path: opened, next }), strings.ownDataGuide).then(answer => {
+    void showInformation(fillTemplate(strings.samplesWritten, { path: opened, next }), strings.ownDataGuide).then(answer => {
         if (answer === strings.ownDataGuide) void vscode.env.openExternal(vscode.Uri.parse(strings.ownDataGuideUrl));
     });
 }
