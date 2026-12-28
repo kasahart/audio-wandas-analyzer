@@ -54,7 +54,7 @@ Step 4: 調査ラウンドループ
 
 Step 5: 確かめ直し（1回。Synthesis の前）
   ├─ 結論に載せる主張を書き出す（多くて 5 つ）
-  ├─ 主張ごとに設定を 1 つだけ変えて計算し直し、results/check.json に書く
+  ├─ 主張ごとに設定を 1 つだけ変えて計算し直し、全部をまとめて results/check.json に書く
   └─ 残らなかった主張は、言える範囲まで弱めるか、「未解決の問い」に移す
 
 Step 6: Synthesis Agent 実行（1回のみ）
@@ -127,7 +127,7 @@ CONDITIONS: {条件の定義（例: file_a = before treatment, file_b = after tr
 
 タスク:
 1. 問いに答えるための最小限の解析コードを書き（wandas のみ。plt.show() は不要）、実行する
-2. 発見で使う数値をすべて、コードから results/round_{N}.json に書く（名前ごとに value と unit）
+2. 発見で使う数値をすべて、コードから results/round_{N}.json に書く（名前ごとに value と unit。名前は英数字と _。回数は int、帯域は下限と上限を別の名前にする）
 3. 発見を簡潔に記述する。数値には、そのファイルでの名前を {名前} の形で添える
 
 OUTPUT FORMAT（このフォーマットで出力）:
@@ -175,16 +175,17 @@ Path("results").mkdir(exist_ok=True)
 Path("results/round_1.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
 ```
 
-確かめ直しでは、結論を変えうる設定を 1 つだけ選んで変える。ほかの設定は元のままにする。
+確かめ直しでは、結論を変えうる設定を 1 つだけ選んで変える。ほかの設定は元のままにする。そのため、元のラウンドのコードをもとに書く。全部の主張を 1 つのコードで計算し、`results/check.json` に一度に書く（分けて書くと、前の主張の値が消える）。
 
 | 主張の種類 | 変える設定の例 |
 |------------|----------------|
 | ある周波数で差やピークがある | `n_fft`（半分と 2 倍） |
-| 条件間でレベルが違う | 使う区間（前半と後半）、または時間重み |
+| 条件間でレベルが違う | 使う区間（前半と後半） |
 | ある時刻に何かが起きる | `hop_length` / `n_fft` |
-| 帯域の大小 | 帯域の幅（1/1 と 1/3 オクターブ） |
+| ある帯域で条件間に差がある、ない | 帯域の幅（1/1 と 1/3 オクターブ） |
 | しきい値を超える | しきい値、または使う区間 |
 
+比べるのは条件間の差や向きで、レベルそのものではない。帯域の幅を変えると、差がなくてもレベルは変わる（広帯域の雑音は 1/1 オクターブのほうが約 5 dB 大きい）。
 同じ条件の録音が複数あるときは、条件間の差が、同じ条件どうしの差より大きいかも見る。
 
 | 印 | 意味 |
@@ -262,7 +263,7 @@ CHECKS: {主張 / 変えた設定 / 元の値 / 変えた後の値 / 残った�
 
 [固定] 確かめ直し
   ├─ [Code]     設定を 1 つ変えた計算（results/check.json に書く）
-  └─ [Markdown] 主張 / 変えた設定 / 元の値 / 変えた後の値 / 印 の表
+  └─ [Markdown] 主張 / 変えた設定 / 元の値 / 変えた後の値 / 残ったとみなす幅 / 印 の表
 
 [固定] Section Final: 統合考察
   ├─ [Markdown] 仮説検証（Synthesis Agent の出力）
@@ -274,6 +275,7 @@ CHECKS: {主張 / 変えた設定 / 元の値 / 変えた後の値 / 残った�
 
 ```python
 import json
+import re
 from uuid import uuid4
 
 def md_cell(source: str) -> dict:
@@ -298,16 +300,22 @@ def code_cell(source: str) -> dict:
 results = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in Path("results").glob("*.json")}
 
 def number(name: str, digits: int = 1) -> str:
-    file, key = name.split(".")
+    file, key = name.split(".", 1)
     entry = results[file][key]
-    return f"{entry['value']:.{digits}f} {entry['unit']}"
+    value = entry["value"]
+    text = str(value) if isinstance(value, int) else f"{value:.{digits}f}"
+    return f"{text} {entry['unit']}".rstrip()
+
+def fill(text: str) -> str:
+    """Synthesis Agent などが書いた {round_1.lmax_a} を値に替える。名前がなければ KeyError で止まる。"""
+    return re.sub(r"\{(\w+\.\w+)\}", lambda match: number(match.group(1)), text)
 
 # Notebook 組み立て
 cells = []
 cells.append(md_cell("## Section 0: 調査設計\n\n**目的**: ...\n\n**仮説**: ..."))
 cells.append(code_cell("import wandas as wd\nimport numpy as np\n\nsignal = wd.read_wav('audio.wav')\nsignal.info()"))
 # ... ラウンドセルを追加（解析コードのセルは、実行したコードをそのまま入れる） ...
-cells.append(md_cell(f"### Findings\n\n**観察**: 最大値は {number('round_1.lmax_a')}。"))
+cells.append(md_cell(fill("### Findings\n\n**観察**: 最大値は {round_1.lmax_a}。")))
 
 notebook = {
     "nbformat": 4,
@@ -330,13 +338,15 @@ with open("analysis_report.ipynb", "w", encoding="utf-8") as f:
 wandas が入っている Python で、Notebook を置いたフォルダから実行する（`nbconvert` と `ipykernel` が要る）。
 
 ```bash
-rm -rf results_in_text && cp -r results results_in_text
+mv results results_in_text
 python -m nbconvert --to notebook --execute --inplace analysis_report.ipynb
-diff -r results results_in_text
+diff -r results results_in_text && rm -r results_in_text
 ```
 
-- エラーで止まったら、直して最初から実行し直す。
-- `diff` に違いが出たら、文章の数値が古い。組み立てスクリプトから実行し直す。
+`results/` を退けてから実行するので、Notebook だけで全部の数値を作り直せるかも分かる。
+
+- エラーで止まったら、`rm -rf results && mv results_in_text results` で戻し、コードを直して組み立てからやり直す。
+- `diff` に違いが出たら、文章の数値が古いか、数値を書き出すセルが Notebook にない。後者はセルを足し、`results_in_text` を消して組み立てからやり直す。
 
 ---
 

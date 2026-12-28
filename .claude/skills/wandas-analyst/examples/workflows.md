@@ -135,11 +135,13 @@ import numpy as np
 before = wd.read_wav("before.wav")
 after = wd.read_wav("after.wav")
 
-spl_b = before.sound_level("A", "Fast", dB=True)
-spl_a = after.sound_level("A", "Fast", dB=True)
 
-# Leq は dB 値の平均ではなく、エネルギーの平均
-leq_b, leq_a = (10 * np.log10(np.mean(10 ** (spl.data / 10))) for spl in (spl_b, spl_a))
+def leq(signal):
+    # Leq は A 特性をかけた信号の実効値から。Fast の出力の平均は、短い区間では低く出る
+    return 20 * np.log10(signal.a_weighting().rms[0] / signal.channels[0].ref)
+
+
+leq_b, leq_a = leq(before), leq(after)
 reduction = leq_b - leq_a
 print(f"Before Leq: {leq_b:.1f} dB(A)")
 print(f"After  Leq: {leq_a:.1f} dB(A)")
@@ -177,16 +179,11 @@ print(f"After  loudness: {loudness_a_st} sone")
 ### 確かめ直し
 
 **主張**: 施工後は Leq が下がった。**変える設定**: 使う区間（全体 → 前半と後半）。
-**残ったとみなす幅**: 前半も後半も、低減量が全体の値から 1 dB 以内。
+**残ったとみなす幅**: 前半も後半も下がっていて、低減量が全体の値から 1 dB 以内。
 
 ```python
 import json
 from pathlib import Path
-
-
-def leq(signal):
-    return 10 * np.log10(np.mean(10 ** (signal.sound_level("A", "Fast", dB=True).data / 10)))
-
 
 half = min(before.duration, after.duration) / 2
 parts = {"whole": (0, 2 * half), "first_half": (0, half), "second_half": (half, 2 * half)}
@@ -198,4 +195,4 @@ Path("results").mkdir(exist_ok=True)
 Path("results/check.json").write_text(json.dumps(check, ensure_ascii=False, indent=2), encoding="utf-8")
 ```
 
-3 つの値が幅に収まれば「確かめた」。下がったことは同じでも量が 1 dB を超えて変われば「一部だけ」とし、変わった幅を書く。
+3 つの値が幅に収まれば「確かめた」。下がったことは同じでも量が 1 dB を超えて変われば「一部だけ」とし、変わった幅を書く。どちらかで下がっていなければ、残らなかった主張として「未解決の問い」に移す。
