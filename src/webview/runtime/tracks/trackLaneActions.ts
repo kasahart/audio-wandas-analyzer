@@ -1,3 +1,4 @@
+import { keyRouterFor } from '../../shell/keyRouter';
 import { eventTarget } from '../common/domAdapter';
 import type { TrackId } from '../common/types';
 
@@ -43,7 +44,8 @@ function laneContext(event: Event, resolver: TrackLaneResolver): (TrackLaneConte
     return { action, trackId, trackIndex: resolver.trackIndexForId(trackId), target, event };
 }
 
-export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLaneResolver, handlers: TrackLaneHandlers): void {
+/** Returns what takes its key context off the page again. */
+export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLaneResolver, handlers: TrackLaneHandlers): () => void {
     wrapper.addEventListener('click', function (e) {
         const ctx = laneContext(e, resolver);
         if (ctx && Object.hasOwn(handlers, ctx.action)) {
@@ -60,4 +62,18 @@ export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLane
             if (!target || !menu.contains(target)) menu.open = false;
         });
     }, true);
+    // One Esc closes it alone, before a sound, a zoom or a view behind it.
+    const keyWindow = wrapper.ownerDocument.defaultView;
+    return keyWindow ? keyRouterFor(keyWindow).add({
+        layer: 'popover',
+        keydown(event) {
+            const menu = wrapper.querySelector<HTMLDetailsElement>('details.track-more[open]');
+            // (A menu left open on a screen no longer shown, which the page's CSS hides, takes no key.)
+            if (event.key !== 'Escape' || !menu || !menu.getClientRects().length) return false;
+            event.preventDefault();
+            menu.open = false;
+            menu.querySelector('summary')?.focus();
+            return true;
+        },
+    }) : () => undefined;
 }

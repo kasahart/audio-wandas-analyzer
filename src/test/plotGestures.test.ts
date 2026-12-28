@@ -88,6 +88,7 @@ const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; off
     'runtime/common/globalKeyboardEvents.ts': { layers: ['lanes'], why: 'the lanes\' cursor, playback and shortcut keys' },
     'runtime/common/helpOverlay.ts': { layers: ['help'], why: '? / F1 opens or closes the help; while open it keeps Tab and scrolls itself' },
     'runtime/common/separatorKeys.ts': { layers: ['widget'], why: 'a focused resize edge moved with the arrow keys' },
+    'runtime/tracks/trackLaneActions.ts': { layers: ['popover'], why: 'Esc closes a track\'s … menu' },
     'runtime/tracks/spectrogramSettingsPopover.ts': { layers: ['popover'], why: 'Esc closes a lane\'s spectrogram settings' },
     'runtime/web/staticDialogs.ts': { layers: ['popover'], why: 'Esc closes a dialog of the browser build' },
     'runtime/web/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },

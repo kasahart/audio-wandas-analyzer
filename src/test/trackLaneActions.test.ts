@@ -67,4 +67,18 @@ test('a used offset item and a press elsewhere close the track\'s time offset me
     menu.open = true;
     doc.getElementById('outside')!.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
     assert.equal(menu.open, false);
+    // Esc closes it alone and gives the focus back; with the menu closed, or on a screen not shown, it goes on.
+    const rule = 'Rule: one Esc closes one thing, the front one (docs/design-spec.md). Fix: the popover layer in trackLaneActions.ts';
+    const esc = () => { const event = new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); doc.body.dispatchEvent(event); return event.defaultPrevented; };
+    // (jsdom lays nothing out: whether the menu has a box is said here.)
+    let boxes = 1;
+    menu.getClientRects = () => ({ length: boxes }) as DOMRectList;
+    menu.open = true;
+    assert.equal(esc(), true, rule);
+    assert.equal(menu.open, false, rule);
+    assert.equal(doc.activeElement, menu.querySelector('summary'), rule);
+    assert.equal(esc(), false, rule);
+    menu.open = true;
+    boxes = 0;
+    assert.equal(esc(), false, rule);
 });

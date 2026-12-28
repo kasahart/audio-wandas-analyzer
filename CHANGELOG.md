@@ -23,6 +23,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Tracks: Esc closes a track's … menu, as it does the other menus, and leaves the region and the zoom (#1200).
 - Box zoom and Alt+drag drawn nearly level across a waveform (8 px high or lower) zoom the time only; the amplitude was zoomed to those few pixels too, and the waveform became a solid bar (#1152).
 - Enter in a field of an axis's range box applies it, as Apply does. In the browser version the box's fields have the page's colours; their numbers were dark on dark in the light theme (#1157).
 - Going from one arrangement to another, a recording's picture starts from and goes to its own place: also after the tiles were sorted anew, after another column of values was chosen for the distribution, and with a recording listed as its second channel, which no longer travels as its first channel's spectrogram. A press on the row of arrangements let go elsewhere no longer lets a later drag change the arrangement (#1120).
