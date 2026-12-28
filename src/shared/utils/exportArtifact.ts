@@ -7,16 +7,32 @@ export type ReportFormat = 'markdown' | 'notebook';
 /** Where a region lies in its recording (s). */
 type Stretch = Pick<ExportWavLoopResult, 'startSeconds' | 'durationSeconds'>;
 
+/** The longest file name Linux and macOS take, in bytes of UTF-8 (Windows: 255 characters, which is never fewer). */
+const MAX_NAME_BYTES = 255;
+
+/** `stem` + `ending`, the stem cut at a whole character where the two together are longer than a file name may be. */
+function fittedName(stem: string, ending: string): string {
+    const bytes = (text: string): number => new TextEncoder().encode(text).length;
+    let room = MAX_NAME_BYTES - bytes(ending), kept = '';
+    for (const character of stem) {
+        room -= bytes(character);
+        if (room < 0) break;
+        kept += character;
+    }
+    return kept + ending;
+}
+
 /**
  * The file a region is written to: the recording's name and the region's times, and a number where that name is taken
  * already: by another file of this export (`used`; names differing only in case are one file on Windows and macOS) or,
- * where the host can tell, by one in the folder (`exists`).
+ * where the host can tell, by one in the folder (`exists`). A long recording's name is cut to leave room for them.
  */
 export async function wavLoopName(fileName: string, { startSeconds, durationSeconds }: Stretch, used: Set<string>, exists?: (name: string) => Promise<boolean>): Promise<string> {
     const leaf = (fileName.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f]/g, '_');
-    const stem = `${leaf.replace(/\.[^.]+$/, '') || 'audio'}_loop_${startSeconds.toFixed(3)}-${(startSeconds + durationSeconds).toFixed(3)}s`;
-    let name = `${stem}.wav`;
-    for (let suffix = 2; used.has(name.toLowerCase()) || await exists?.(name); suffix++) name = `${stem}_${suffix}.wav`;
+    const stem = leaf.replace(/\.[^.]+$/, '') || 'audio';
+    const region = `_loop_${startSeconds.toFixed(3)}-${(startSeconds + durationSeconds).toFixed(3)}s`;
+    let name = fittedName(stem, `${region}.wav`);
+    for (let suffix = 2; used.has(name.toLowerCase()) || await exists?.(name); suffix++) name = fittedName(stem, `${region}_${suffix}.wav`);
     used.add(name.toLowerCase());
     return name;
 }

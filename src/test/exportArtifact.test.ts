@@ -18,6 +18,20 @@ test('both hosts share flat Unicode output names with the region, collision suff
     assert.equal(JSON.parse(reportArtifact(message, 'notebook').content).nbformat, 4);
 });
 
+test('a recording with a long name still gets a file name the disk takes: the name is cut at a whole character, never the region or the number', async () => {
+    const used = new Set<string>(), region = { startSeconds: 3600.5, durationSeconds: 0.7 };
+    for (const [character, room] of [['測', 3], ['🔊', 4], ['a', 1]] as const) {
+        const long = `/a/${character.repeat(Math.floor(251 / room))}.wav`;
+        const first = await wavLoopName(long, region, used), second = await wavLoopName(long, region, used);
+        assert.match(first, new RegExp(`^(?:${character})+_loop_3600\\.500-3601\\.200s\\.wav$`, 'u'));
+        assert.match(second, new RegExp(`^(?:${character})+_loop_3600\\.500-3601\\.200s_2\\.wav$`, 'u'));
+        for (const name of [first, second]) {
+            const bytes = Buffer.byteLength(name);
+            assert.ok(bytes <= 255 && bytes > 255 - 2 * room - 2, `${bytes} bytes`);
+        }
+    }
+});
+
 test('corrupt persisted settings fall back without accepting expensive invalid STFT allocations', () => {
     assert.equal(savedSpectrogramSettings({ auto: false, stft: { nFft: 1e9 }, display: {} }).auto, true);
     const settings = savedSpectrogramSettings(undefined);
