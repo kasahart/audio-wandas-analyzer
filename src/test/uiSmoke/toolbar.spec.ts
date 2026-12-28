@@ -28,6 +28,24 @@ async function folderListed(page: Page) {
         + 'a wait from outside the page belongs in installSettleTracker (canvasAudit.ts), and an answer of the stand-in Worker the page does not take is asked again for ever').toBe(true);
 }
 
+/**
+ * The recordings asked for are read. Until then the browser host answers another set or file with "Preparing…" and opens
+ * nothing (staticHost.ts `loading`), so a press made earlier is lost. Its file button is off for just as long. Call this
+ * once a track or the line of the set pressed last is on the page: right after the press the reading has not begun.
+ */
+async function recordingsRead(page: Page) {
+    await expect(page.locator('[data-action="browser-open-wav"]'), 'the recordings pressed last are still being read, or their reading never ended. '
+        + 'Rule: the file button is off exactly while the browser host reads (staticHost.ts `loading`). Fix: loadBatch() sets both back when a batch ends').toBeEnabled();
+}
+
+/** Another sample set, from the Add menu, once the last one is read. */
+async function openNextSet(page: Page, id: string) {
+    await recordingsRead(page);
+    const menu = page.locator('#add-menu');
+    await menu.locator('summary').click();
+    await menu.locator(`[data-sample-set="${id}"]`).click();
+}
+
 /** A file's row in the side panel's entry table. */
 const WAV_BYTES = Array.from(tinyWav());
 const entryRow = (page: Page, filePath: string) => page.locator(`#entry-dock tr[data-file-path="${filePath}"]`);
@@ -133,12 +151,11 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(sets.first()).toBeHidden();
     await expect(guide).toBeHidden();
     // Another set, then back: the inspection set's scores come back with it.
-    const menu = page.locator('#add-menu');
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="shaker"]').click();
+    await openNextSet(page, 'shaker');
     await expect(page.locator('[data-entry-source]')).not.toContainText('scores.csv');
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="inspect"]').click();
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect(page.locator('.track-row').first()).toContainText('input');
+    await openNextSet(page, 'inspect');
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
@@ -152,8 +169,7 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     // The set list has left the empty view, but another set is one menu away, without reloading the page.
     const menu = page.locator('#add-menu');
     await expect(menu).toBeVisible();
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="shaker"]').click();
+    await openNextSet(page, 'shaker');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row').first()).toContainText('input');
     await expect(menu).not.toHaveAttribute('open', '');
@@ -166,8 +182,7 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     await page.keyboard.press('Escape');
     await expect(menu).not.toHaveAttribute('open', '');
     // Back to the first set: the same folder again, not a second copy of it beside the first.
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="start"]').click();
+    await openNextSet(page, 'start');
     await expect(page.locator('.track-row').first()).toContainText('fan-normal');
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(4);
     await expect(page.locator('#entry-dock tr[data-file-path*="(2)"]')).toHaveCount(0);
@@ -186,9 +201,7 @@ test('static page: a sample set opens on what it shows: the cursor spectrum open
     await expect.poll(cursorAt, { message: `run-up: the cursor goes where the gear's orders are clear (4.6 s, or the stand-in's end). ${fix}` }).toBeGreaterThan(0);
 
     // Shaker: the input becomes the reference, so the transfer function and coherence are beside the spectrum.
-    const menu = page.locator('#add-menu');
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="shaker"]').click();
+    await openNextSet(page, 'shaker');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('#spectrum-section'), `shaker: input.wav is the reference (◎). ${fix}`).toHaveClass(/has-pair/);
     await expect(page.locator('.track-row').first().locator('[data-action="set-pair-reference"][aria-pressed="true"]')).toHaveCount(1);
@@ -204,9 +217,7 @@ test('static page: a sample set opened from the comparison\'s view goes back to 
     await expect(page.locator('.track-row')).toHaveCount(2);
     await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
-    const menu = page.locator('#add-menu');
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="run-up"]').click();
+    await openNextSet(page, 'run-up');
     await expect(page.locator('#spectrum-section'), 'the comparison\'s view hides the cursor spectrum: the opening leaves it for the tracks. Fix: comparisonRuntime.ts createSampleOpening showFiles').toBeVisible();
     await expect(page.locator('#spectrum-section-header [data-action="toggle-spectrum-panel"]')).toHaveAttribute('aria-expanded', 'true');
 });
@@ -222,16 +233,14 @@ test('static page: a sample set just opened says in one line what it shows; its 
     await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleStartLook);
     await expect(note.locator('.sample-note-label')).toHaveText(strings.sampleNoteLabel);
     // Another set: its own line in place of the first's.
-    const menu = page.locator('#add-menu');
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="shaker"]').click();
+    await openNextSet(page, 'shaker');
     await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleShakerLook);
     await note.locator('[data-action="sample-note-close"]').click();
     await expect(note, `✕ takes it off. ${fix}`).toBeHidden();
     // A folder of one's own is not a sample set: no line, and the one before does not come back.
-    await menu.locator('summary').click();
-    await menu.locator('[data-sample-set="start"]').click();
+    await openNextSet(page, 'start');
     await expect(note.locator('.sample-note-text')).toHaveText(strings.sampleStartLook);
+    await recordingsRead(page);
     await page.locator('[data-action="browser-open-wav"]').setInputFiles({ name: 'mine.wav', mimeType: 'audio/wav', buffer: tinyWav() });
     await expect(note, `another folder or file takes it off. ${fix}`).toBeHidden();
 });
