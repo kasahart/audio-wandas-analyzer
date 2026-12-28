@@ -1,6 +1,6 @@
 # wandas-analyst: Workflows
 
-3つの典型的な解析シナリオ。各シナリオは「目的→Diagnostician→調査ラウンド→Synthesis→Notebook」の流れで進む。
+3つの典型的な解析シナリオ。各シナリオは「目的→Diagnostician→調査ラウンド→確かめ直し→Synthesis→Notebook の組み立てと実行」の流れで進む。例は読みやすさのため `print` で示す。報告に載せる数値は、同じコードから `results/*.json` に書く（シナリオ 3 の確かめ直しを参照）。
 
 ---
 
@@ -173,3 +173,29 @@ loudness_a_st = after.loudness_zwst(field_type="free")
 print(f"Before loudness: {loudness_b_st} sone")
 print(f"After  loudness: {loudness_a_st} sone")
 ```
+
+### 確かめ直し
+
+**主張**: 施工後は Leq が下がった。**変える設定**: 使う区間（全体 → 前半と後半）。
+**残ったとみなす幅**: 前半も後半も、低減量が全体の値から 1 dB 以内。
+
+```python
+import json
+from pathlib import Path
+
+
+def leq(signal):
+    return 10 * np.log10(np.mean(10 ** (signal.sound_level("A", "Fast", dB=True).data / 10)))
+
+
+half = min(before.duration, after.duration) / 2
+parts = {"whole": (0, 2 * half), "first_half": (0, half), "second_half": (half, 2 * half)}
+check = {
+    f"reduction_{name}": {"value": float(leq(before.trim(*span)) - leq(after.trim(*span))), "unit": "dB"}
+    for name, span in parts.items()
+}
+Path("results").mkdir(exist_ok=True)
+Path("results/check.json").write_text(json.dumps(check, ensure_ascii=False, indent=2), encoding="utf-8")
+```
+
+3 つの値が幅に収まれば「確かめた」。下がったことは同じでも量が 1 dB を超えて変われば「一部だけ」とし、変わった幅を書く。
