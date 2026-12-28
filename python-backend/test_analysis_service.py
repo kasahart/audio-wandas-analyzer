@@ -497,6 +497,31 @@ def test_a_pair_of_two_rates_keeps_its_delay_wherever_the_range_starts(tmp_path:
     )
 
 
+def test_a_pair_of_two_rates_is_compared_at_the_times_the_two_were_recorded(tmp_path: Path) -> None:
+    from scipy.signal import resample_poly
+
+    slow = np.random.default_rng(8).standard_normal(8000 * 4) * 0.1
+    reference, response = tmp_path / "reference.wav", tmp_path / "response.wav"
+    _write_pair_wav(reference, [resample_poly(slow, 6, 1)], 48000)
+    # The response recording starts 0.5 s later; its offset puts both on the same timeline.
+    _write_pair_wav(response, [slow[4000:]], 8000)
+    pair = pair_lines(
+        AnalysisService(AnalysisEngine()),
+        _pair_source(reference, 0),
+        [_pair_source(response, 0, offset=0.5)],
+        stft_options={"n_fft": 4096, "overlap_percent": 50.0, "window": "hann"},
+    )["responses"][0]
+
+    assert pair["resampled"] is True
+    assert pair["startSeconds"] == pytest.approx(0.5)
+    coherence = np.median(np.asarray(pair["coherence"], dtype=float)[: 3500 * 4096 // 48000])
+    assert coherence > 0.99, (
+        f"median coherence {coherence:.3f} below 3.5 kHz of one sound recorded at 48 and 8 kHz, 0.5 s apart. "
+        "Rule: a pair is cut at the same time of both recordings. "
+        "Fix: _compute_pair in python-backend/services/analysis_service.py (y.offset where it resamples)"
+    )
+
+
 def test_pair_spectrum_reuses_cached_pairs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from services import analysis_service
 
