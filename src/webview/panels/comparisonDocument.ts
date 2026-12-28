@@ -189,7 +189,8 @@ export function renderComparisonStyles(): string {
             /* (A shadow is not drawn here.) */
             :is(.tb-btn, .track-btn, .bottom-controls button, .entry-screen button)[aria-pressed="true"], .tb-btn.is-active { outline: 2px solid Highlight; outline-offset: -3px; }
             /* (Words on a ground of the page's own get a backing here that hides them.) */
-            body .bottom-controls .bc-play { background: ButtonFace; color: ButtonText; }
+            :is(.bottom-controls .bc-play, .entry-screen .entry-primary, #empty-state .empty-add, .track-btn.is-playing) { background: ButtonFace !important; color: ButtonText !important; }
+            :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
             :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 1px; }
             :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
         }
@@ -898,7 +899,7 @@ export function renderComparisonStyles(): string {
         /* A phone's width: the caution whole, on a second line under what lies over what. */
         @media (width < 560px) { .track-stage-stack [data-stage-stack-short] { white-space: normal; line-height: 15px; display: inline-block; } }
         .stack-bar-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-        .stack-bar-name > i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+        .stack-bar-name > i { flex: none; width: 10px; height: 10px; border-radius: 2px; forced-color-adjust: none; }
         .stack-bar-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .track-stage-lanes-row > .plot-readout { justify-content: flex-end; }
         /* The events' plot and each lane keep a height to be read at; a few fill the window, many grow the view, which scrolls. */
@@ -1165,7 +1166,8 @@ export function renderComparisonStyles(): string {
             .arrange-line { margin: 0 3px; }
         }
         @media (width < 360px) { .arrange-stops > button { padding: 0; } .arrange-line { margin: 0 1px; } }
-        @media (forced-colors: active) { .arrange-stops { border: 1px solid CanvasText; padding: 1px; } .arrange-plate { border: 2px solid Highlight; } }
+        body:is(.vscode-high-contrast, .vscode-high-contrast-light) .arrange-stops > button { border: 1px solid var(--ctl-line); }
+        @media (forced-colors: active) { .arrange-stops > button { border: 1px solid ButtonBorder; } .arrange-plate { border: 2px solid Highlight; } }
         /* The bottom row: hints on the left, the version small at the right end. */
         /* The controls at hand (bottomControls.ts): one line over the footer, the same in every arrangement. */
         .bottom-controls { position: relative; z-index: 61; flex: none; display: flex; align-items: center; gap: 8px; height: var(--bottom-controls-height); padding: 0 10px; background: var(--panel); border-top: 1px solid var(--line); font-family: var(--font-ui); font-size: 12px; color: var(--text); }
@@ -1175,7 +1177,7 @@ export function renderComparisonStyles(): string {
         .bc-items > * { flex: none; height: 28px; }
         .bottom-controls button { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
         .bottom-controls button:hover:not(:disabled) { background: var(--ctl-hover); }
-        .bottom-controls button:focus-visible, .bc-more > summary:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+        .bottom-controls button:focus-visible, .bc-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
         .bottom-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
         .bottom-controls button[aria-disabled="true"] { opacity: 0.5; }
         .bottom-controls .bc-play { display: inline-flex; align-items: center; gap: 6px; min-width: 84px; justify-content: center; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
@@ -1431,7 +1433,7 @@ export function renderComparisonStyles(): string {
         .frame-controls[hidden] { display: none; }
         .frame-controls button { min-width: 28px; min-height: 28px; font-size: 12px; line-height: 14px; padding: 1px 6px; border: none; border-radius: 3px; background: transparent; color: var(--text); cursor: pointer; }
         .frame-controls button:hover { background: var(--surface); }
-        .frame-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+        .frame-controls button:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
         .frame-controls .frame-handle { cursor: move; padding: 1px 4px; }
         body.zoom-dragging [id^="track-row-figure-"] canvas[data-figure] { cursor: zoom-in; }
         #zoom-drag-tip { display: none; position: absolute; top: calc(100% + 4px); right: 8px; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
@@ -1530,7 +1532,7 @@ export function renderComparisonStyles(): string {
         .role-chip-face.is-none { background: var(--role-fallback, transparent); color: #000; }
         .role-chip.is-named .role-chip-face { height: 28px; padding: 0 6px; font: 600 12px/1 var(--font-ui); }
         .role-chip.is-named .role-chip-face.is-none { border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--text); }
-        .role-chip-face:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .role-chip-face:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
         .role-chip-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; min-width: 120px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
         .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
         .role-chip-item:hover, .role-chip-item:focus-visible, .role-chip-item.is-current { background: var(--rest); }
@@ -1634,6 +1636,7 @@ export function renderComparisonStyles(): string {
         }
         /* The collapse button sits in the panel's own top-right corner, like the spectrum's in its header. */
         #selection-sidebar > .panel-toggle { position: absolute; top: 8px; right: 8px; z-index: 1; }
+        #selection-sidebar > .panel-toggle:not(:hover) { background: transparent; }
 
         #selection-results-pane {
             display: flex;
