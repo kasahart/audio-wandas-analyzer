@@ -30,8 +30,8 @@ export interface ComparisonReportDeps {
 
 export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackStageDeps, 'report' | 'saveRecipe'> {
     const { strings } = deps;
-    type Asked = Parameters<TrackStageDeps['report']>;
-    const taken = (region: Asked[0], shown: Asked[1]): Omit<ReportInput, 'figure'> => {
+    type Asked = Parameters<NonNullable<TrackStageDeps['saveRecipe']>>;
+    const taken = (region: Asked[0], shown: Asked[1]): Omit<ReportInput, 'figure' | 'result'> => {
         const data = deps.entry.compareData();
         // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
         // row read here, none when the figure's exports come (the slots or the chain may be others by then).
@@ -51,7 +51,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             const words = taken(region, shown);
             // The figure on show as the figure service wrote it. No number is made here.
             return figure => {
-                const { folder, files } = reportFiles({ ...words, figure }, strings);
+                const { folder, files } = reportFiles({ ...words, result: shown.result, figure }, strings);
                 deps.save(folder, files);
             };
         },

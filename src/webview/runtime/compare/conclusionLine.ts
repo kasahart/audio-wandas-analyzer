@@ -53,6 +53,8 @@ export interface ConclusionLine {
     of(next: Compared | null): void;
     /** The Figure's peak, or what is listened to, changed. */
     paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
+    /** What the line says now, for the report's page: the sentence (empty with none), and what it is of, or the Δ as the Figure words it. */
+    words(): { said: string; of: string };
 }
 
 export function createConclusionLine(line: HTMLElement, strings: Strings): ConclusionLine {
@@ -61,7 +63,7 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
         if (!found) throw new Error(`the conclusion's line has no ${selector}`);
         return found;
     };
-    const say = query('[data-stage-conclusion]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]');
+    const say = query('[data-stage-conclusion]'), delta = query('[data-stage-figure-headline]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]');
     const compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
     let now: Compared | null = null, written = '';
     return {
@@ -78,5 +80,6 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             listen.hidden = !band;
             base.hidden = !band || !now?.base.heard;
         },
+        words: () => ({ said: line.hidden ? '' : say.textContent ?? '', of: line.hidden ? '' : note.textContent || delta.textContent || '' }),
     };
 }

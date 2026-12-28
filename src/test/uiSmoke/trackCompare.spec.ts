@@ -365,13 +365,13 @@ test('報告に hands the host one folder at once: the compared files in words, 
     await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Standard_\\d{8}-\\d{6}-2$`));
     const report = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
     expect(report.folder).toMatch(/^Standard_\d{8}-\d{6}$/);
-    expect(report.files!.map(file => file.name)).toEqual(['report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv']);
-    const csv = report.files![0].text!;
+    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv']);
+    const csv = report.files![1].text!;
     expect(csv).not.toContain('Δ');
     expect(csv).not.toMatch(/\bLeq\b/u);
     // The figure's files are of the picture on screen: its data id, a PNG, and every answer of its lines.
     expect(shown).not.toBeNull();
-    const definitions = JSON.parse(report.files![2].text!) as { figure: unknown; recipes: Record<string, string>; shownStep?: string | null; comparisons: Array<{ base: unknown }> };
+    const definitions = JSON.parse(report.files![3].text!) as { figure: unknown; recipes: Record<string, string>; shownStep?: string | null; comparisons: Array<{ base: unknown }> };
     expect(definitions.figure).toEqual({ dataId: shown, files: ['figure.png', 'figure.csv'] });
     // Which step of the chain the figure shows, and the Recipe file the folder holds.
     expect(definitions.shownStep).toBe(await page.locator('.track-stage-bar').getAttribute('data-stage'));
@@ -379,8 +379,8 @@ test('報告に hands the host one folder at once: the compared files in words, 
     expect(definitions.comparisons).toHaveLength(2);
     expect(new Set(definitions.comparisons.map(item => JSON.stringify(item.base))).size).toBe(1);
     expect(Object.keys(definitions.recipes)).toEqual(['Standard.recipe.json']);
-    expect(report.files![3].base64!.startsWith('iVBORw0KGgo')).toBe(true);
-    expect(report.files![4].text!.split('\r\n').length).toBeGreaterThan(2);
+    expect(report.files![4].base64!.startsWith('iVBORw0KGgo')).toBe(true);
+    expect(report.files![5].text!.split('\r\n').length).toBeGreaterThan(2);
     // Nothing was measured for it.
     expect((await posted(page)).filter(message => message.type === 'compare-scan').length).toBe(scansBefore);
     // Back on the table no row of a fixed difference is added.
@@ -1167,6 +1167,18 @@ test('with a one-channel recording, coherence is measured against the base slot:
     const written = JSON.parse(folder.files!.find(file => file.name === `${STR.stepRecipeName}.recipe.json`)!.text!) as { inputs: Array<{ name: string }>; nodes: Array<{ operation: string }> };
     expect(written.inputs.map(input => input.name)).toEqual(['signal', 'base']);
     expect(written.nodes.map(node => node.operation.split('.').pop()).slice(-3)).toEqual(['concat_frame', 'coherence', 'select_pair']);
+    // Against a group no figure of this step can be drawn: the folder's page says nothing of the calibration of the one before (#1131).
+    const calibration = `<dt>${STR.reportPageCalibration}</dt>`;
+    expect(folder.files![0].text).toContain(calibration);
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('b');
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'false');
+    await page.locator('#export-menu > summary').click();
+    await page.locator('[data-action="stage-report"]').click();
+    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'save-report-folder').length).toBe(2);
+    const words = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files![0];
+    expect(words.name).toBe('0-result.html');
+    expect(words.text, 'Rule: the page says of its own recordings only. Fix: reportLevels in src/webview/runtime/compare/trackStageMode.ts').not.toContain(calibration);
 });
 
 test('the report names the base the figure is measured against: the slot-0 recording, and after B the group', async ({ page }) => {

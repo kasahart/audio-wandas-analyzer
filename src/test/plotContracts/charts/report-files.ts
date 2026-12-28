@@ -32,6 +32,14 @@ export const reportFiles: ChartContract = {
                 tt('python-backend/test_figures_service.py', 'test_export_has_the_draws_data_id_and_every_point_unthinned_and_refuses_another_id'),
             ],
         },
+        {
+            id: 'report-files.page', value: 'export', what: '0-結果.html（結論の文、図、録音と基準、区間、手順、校正、メモ、ほかのファイルの役目）',
+            computedIn: ['src/webview/runtime/compare/reportPage.ts:reportPageHtml'],
+            from: 'input', trace: '結論の文は「重ねる」のいちばん上の行の字をそのまま、図は図.png と同じバイト、録音と区間は報告.csv と同じ言葉。このモジュールは数を作らない。',
+            tests: [
+                t('src/test/benchReport.test.ts', 'the first file to open is one page: Compare\'s own sentence, the figure in it, what it is of, and which files repeat the calculation; with no words of Compare the folder is as it was (#1131)'),
+            ],
+        },
     ],
     knownGaps: {},
 };
