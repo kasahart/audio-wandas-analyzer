@@ -579,6 +579,10 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 **比較台のスペクトルの重ね図。** 自動の端は図のサービスが決めます（`python-backend/figures/ranges.py`）。範囲の入力欄やズームで指定した端は、Webview がこれまでの規則（`fieldWindow`、`src/webview/figure/fieldWindow.ts`）で作り、図のサービスはそれを丸め直さずにそのまま使います。123.456789 Hz と打てば、確定範囲は 123.457 Hz です。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a range typed in the axis's popover is the confirmed range today's rule makes, taken by the figure service as given (R9)
 
+**範囲の入力欄を開いている間に、新しい絵が届いたとき。** まだ何も打っていなければ、欄の数を新しい絵の両端に書き直します。打ったあとなら、打った数を残します。どちらでも、入力の場所（フォーカス）は動かしません。動かすと、最小値のつもりで打った数が最大値の欄に入ります（`src/webview/shell/rangePopover.ts` の `open`）。
+- テスト: `src/test/figureComponent.test.ts` › a new picture while a range field is open leaves the focus where the user put it, its text selected for the next key (R9)
+- テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a new picture drawn while a range field is open leaves the field the user is in: what is typed next goes to that field (R9)
+
 **範囲の入力欄に、軸の外の範囲を打ったとき。** データのあるところで終わる軸（時間、熱図の周波数、レベルでない色）は、打った端を軸の端で止めます。打った範囲がまるごと軸の片側の外にあると、両端が同じ端に止まって長さのない軸になるので、適用せずに「この範囲は軸の外です」と欄に出します。広げられる軸（波形の振幅、線の図の値の軸、レベルの色）は、外の範囲も打ったとおりに描きます（`src/webview/shell/rangePopover.ts` の `openAxisPart`）。
 - テスト: `src/test/rangeFieldOutside.test.ts` › a range typed wholly past one end of an axis that ends where its data does is refused with a message, not drawn as an axis of no length (R9)
 - テスト: `src/test/rangeFieldOutside.test.ts` › an axis that may be widened takes a range typed wholly past its drawn ends as typed (R9)

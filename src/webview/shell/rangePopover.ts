@@ -57,6 +57,7 @@ export interface RangePopoverRequest {
 }
 
 export interface RangePopover {
+    /** Opened while it is open, it is filled again: the focus stays where the user has it. */
     open(request: RangePopoverRequest): void;
     close(): void;
     /** Takes off its key context (keyRouter's clean-up promise), its press-outside listener and its element. */
@@ -267,11 +268,16 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     return {
         dispose(): void { removeKeys(); doc.removeEventListener('mousedown', pressOutside); pop.remove(); },
         open(request: RangePopoverRequest): void {
+            const refilled = pop.style.display !== 'none';
             active = request;
             badge.textContent = request.axisLabel;
             badge.style.background = request.badgeColor || '#0e639c';
-            minInput.value = request.min;
-            maxInput.value = request.max;
+            for (const [input, text] of [[minInput, request.min], [maxInput, request.max]] as const) {
+                if (input.value === text) continue;
+                input.value = text;
+                // Writing a value drops the user's selection: selected again, the next key replaces the new number.
+                if (refilled && doc.activeElement === input) input.select();
+            }
             inputs.style.flexDirection = request.horizontal ? 'row' : 'column';
             minLabel.style.order = request.horizontal ? '0' : '1';
             maxLabel.style.order = request.horizontal ? '1' : '0';
@@ -318,7 +324,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
                 view ? view.innerWidth : 0, view ? view.innerHeight : 0);
             pop.style.left = position.left + 'px';
             pop.style.top = position.top + 'px';
-            (request.horizontal ? minInput : maxInput).focus();
+            if (!refilled) (request.horizontal ? minInput : maxInput).focus();
         },
         close,
     };
