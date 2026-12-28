@@ -6,7 +6,7 @@ import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
 import { createRegionPeaks } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
-import { createBandAudio, wavUrl } from './playback/bandAudio';
+import { createBandAudio, soundsIn, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
 import { createConditionBar } from './common/conditionBar';
 import { createSpectrogramControls } from './tracks/spectrogramControls';
@@ -256,7 +256,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, store: trackStore, view: () => viewState,
         left: () => cursorAnswers.invalidate(true), moved: () => regionInView.cursorMoved(), askAtCursor: () => cursorAnswers.schedule('immediate'),
     });
-    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
+    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url), soundsIn(document));
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
         resultAt: tracks.resultAt,

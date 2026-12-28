@@ -289,6 +289,17 @@ export function isRequestBandAudioMessage(message: unknown): message is BandAudi
         && ['startNorm', 'endNorm', 'lowHz', 'highHz'].every(finite);
 }
 
+/** The page is done with the sound that answered this request; a host that made a file of it removes the file. */
+export interface BandAudioRelease {
+    type: 'release-band-audio';
+    requestId: string;
+}
+
+export function isReleaseBandAudioMessage(message: unknown): message is BandAudioRelease {
+    const m = message as Record<string, unknown> | null | undefined;
+    return !!m && m['type'] === 'release-band-audio' && typeof m['requestId'] === 'string';
+}
+
 export function isRequestRegionPeakMessage(message: unknown): message is RegionPeakRequest {
     if (!message || typeof message !== 'object') return false;
     const m = message as Record<string, unknown>;

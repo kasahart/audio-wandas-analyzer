@@ -439,9 +439,9 @@
       "command": "export-wav-loop",
       "response": {
         "requestId": "export-wav-loop",
-        "sampleRate": 16000
+        "wavPath": "/tmp/loop.wav"
       },
-      "violation": "wavBase64"
+      "violation": "sampleRate"
     },
     {
       "command": "release-track-detail",
