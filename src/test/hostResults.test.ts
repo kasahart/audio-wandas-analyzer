@@ -7,7 +7,7 @@ import { FOLDER_JOIN } from '../shared/dataset/recordingTitles';
 import { channelLabel } from '../shared/utils/format';
 import { createFrameQueue } from '../webview/runtime/common/frameQueue';
 import type { HostInboundMessage } from '../webview/runtime/common/hostMessaging';
-import { createZoomDrag, toggleFrequencyScale } from '../webview/runtime/common/pressedSettings';
+import { attachFrequencyScale, createZoomDrag, toggleFrequencyScale } from '../webview/runtime/common/pressedSettings';
 import type { ComparisonTrackState } from '../webview/runtime/common/types';
 import { createHostResults } from '../webview/runtime/tracks/hostResults';
 import { createTrackLookup } from '../webview/runtime/tracks/trackLookup';
@@ -94,4 +94,14 @@ test('Zoom is armed until it is ended, and the frequency scale\'s button says th
     let scale: 'log' | 'linear' = 'linear';
     toggleFrequencyScale(document, STR, scale, next => { scale = next; });
     assert.deepEqual([scale, document.querySelector('[data-frequency-scale]')?.textContent], ['log', STR.btnFrequencyLog]);
+});
+
+test('the tiles\' button for the frequency scale says the kept setting from the start, and a press on it is the toolbar\'s', () => {
+    const { document } = new JSDOM('<!doctype html><body><div data-entry-conds><button data-action="frequency-scale"></button></div></body>').window;
+    let presses = 0;
+    attachFrequencyScale(document, STR, 'log', () => { presses++; });
+    const button = document.querySelector<HTMLElement>('[data-frequency-scale="log"]');
+    assert.equal(button?.textContent, STR.btnFrequencyLog);
+    button?.click();
+    assert.equal(presses, 1);
 });

@@ -10,6 +10,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare's steps are folded to one line, "Steps: HPF 20 Hz → Average spectrum", and open at a press; which of the two you left is kept (#1118).
 - **The folder Compare exports has a page to open first**, `0-result.html`: the conclusion as Compare says it, the figure, the recordings with their base and memos, the region, the steps, the calibration, and which files repeat the calculation. It opens in any browser; the other files are as they were (#1131).
 - Compare: the recipe menu saves the steps on the bar as a `.recipe.json` (**Save this recipe…**), the same file as in the folder export (#1150).
+- Tiles: a button for the **log or linear frequency axis** beside the frequency range, so a fault in the lowest frequencies can be seen from there. It is the setting Tracks and Compare have; the axis stays linear at first (#1153).
 
 **Changed**
 
@@ -21,6 +22,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Enter in a field of an axis's range box applies it, as Apply does. In the browser version the box's fields have the page's colours; their numbers were dark on dark in the light theme (#1157).
 - Going from one arrangement to another, a recording's picture starts from and goes to its own place: also after the tiles were sorted anew, after another column of values was chosen for the distribution, and with a recording listed as its second channel, which no longer travels as its first channel's spectrogram. A press on the row of arrangements let go elsewhere no longer lets a later drag change the arrangement (#1120).
 - Compare: a **sharpness leaves out its first 0.3 s**, where the calculation is still settling and gives values many times the sound's. The lines, the readings, the largest Δ and the exported values are without it, so **they differ from 0.3.0's**; the figure shades that stretch and says why. Recordings and regions too short to leave a value say so. An exported recipe has the same cut as a trim step (#1129).
 - Compare finishes with 49 or more recordings that each have a time offset of their own; it kept computing and never drew them all (#1119).
@@ -34,6 +36,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - A folder that holds one mono recording is handed over with a Recipe that uses the second channel; the whole folder was refused. The mono recording is reported as failed and the others run (#1144).
 - Two channels of one file in two roles keep them on the way back from Compare; both became the file's first channel (#1139).
 - Compare: with a menu over the overlaid spectrogram open (How to read, Choose one to overlay), Esc closes the menu; it left Compare (#1158).
+- A range typed for an axis goes into the field you are in. When a new picture was drawn between the press in the minimum's field and the first key, the number went into the maximum's field and the minimum stayed automatic (#1184).
 
 ## 0.3.0
 

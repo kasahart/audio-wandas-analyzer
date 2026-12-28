@@ -32,6 +32,7 @@ const SHARED: Record<string, string> = {
  * `*:event` is an event named in a loop over names (`for (const type of [...]) view.addEventListener(type, ...)`).
  */
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
+    'runtime/common/pressedSettings.ts': { sites: ['document.querySelector(\'[data-entry-conds][data-action="frequency-scale"]\')?:click'], why: 'a press on the tiles\' button for the frequency axis\'s scale (a button, no plot)' },
     'shell/rangePopover.ts': { sites: ['element:click', 'element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), its choice buttons (the tiles\' time fit, #962), Apply, Auto and close buttons' },
     'runtime/comparisonRuntime.ts': { sites: ['document.getElementById(\'spectrum-section-header\')?:click'], why: 'the folded spectrum header' },
     'runtime/tracks/trackRowsBox.ts': { sites: ['btn:click'], why: 'the Python setup button over a row that could not be analysed' },
@@ -78,7 +79,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
  * window, with the pointer on no plot (the plot layer comes first and takes the keys over one).
  */
 const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; offPlots?: string }> = {
-    'shell/rangePopover.ts': { layers: ['popover'], why: 'Esc closes the axis range popover' },
+    'shell/rangePopover.ts': { layers: ['popover'], why: 'Esc closes the axis range popover, Enter in a field applies it' },
     'runtime/tracks/pageKeys.ts': { layers: ['entry', 'lanes', 'step-bar', 'widget'], why: 'Esc closes the recordings\' list open over the figures, and leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here; the arrow keys and Delete on the focused handle beside the frame (a button, no plot) move the frame or take it away; Esc takes back a sound being made before it closes the table or the comparison' },
     'runtime/common/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
     'runtime/arrange/arrangeTravel.ts': { layers: ['help'], why: 'sees every key first and takes none: a key ends a motion between two arrangements, and Enter or Esc may start one' },

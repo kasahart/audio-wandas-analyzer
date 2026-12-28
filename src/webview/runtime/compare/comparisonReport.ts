@@ -14,7 +14,7 @@ import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type Rep
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string } & StepBarStrings;
+    strings: ReportStrings & { reportSaved: string; stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: {
@@ -26,9 +26,11 @@ export interface ComparisonReportDeps {
     /** The Recipe the comparison runs. */
     runRecipe(): RecipeDocument | undefined;
     offsets(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }>;
-    save(folder: string, files: ReportFile[]): void;
-    /** The chain's Recipe files alone: one is a file, several a folder of them. `done` is said once saved, its {name} the name. */
-    saveRecipes(folder: string, files: ReadonlyArray<{ name: string; text: string }>, done: string): void;
+    /** Writes a folder, or one file. `done` is said once saved, its {name} the name. */
+    save(folder: string, files: ReportFile[], done: string): void;
+    saveFile(name: string, json: string, done: string): void;
+    /** Says that there is nothing to save. */
+    nothing(): void;
 }
 
 export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackStageDeps, 'report' | 'saveRecipe'> {
@@ -55,7 +57,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             // The figure on show as the figure service wrote it. No number is made here.
             return figure => {
                 const { folder, files } = reportFiles({ ...words, result: shown.result, figure }, strings);
-                deps.save(folder, files);
+                deps.save(folder, files, strings.reportSaved + '{name}');
             };
         },
         saveRecipe(region, shown) {
@@ -66,7 +68,11 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             const files = reportRecipes(words), said = without.length ? strings.stepsSavedWithout.replace('{steps}', () => without.join(', ')) : strings.stepsSaved;
             // (The base and a compared recording on different channels: one chain of the bar cannot say that.)
             const oneWay = files.map(file => openedRecipe(JSON.parse(file.text))).some(again => 'reason' in again && again.reason === 'pair');
-            deps.saveRecipes(reportFolderName(words.recipeName, words.now), files, oneWay ? strings.stepsSavedOneWay.replace('{said}', () => said) : said);
+            const done = oneWay ? strings.stepsSavedOneWay.replace('{said}', () => said) : said;
+            // One is a file, several (slots of different channels, a region from before 0 s) a folder of them.
+            if (files.length === 1) deps.saveFile(files[0].name, files[0].text, done);
+            else if (files.length) deps.save(reportFolderName(words.recipeName, words.now), files, done);
+            else deps.nothing();
         },
     };
 }

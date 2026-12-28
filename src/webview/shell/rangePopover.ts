@@ -44,6 +44,8 @@ export interface RangePopoverRequest {
     /** Receives validated bounds (null = auto); return a message to keep the popover open with that error. */
     apply(min: number | null, max: number | null): string | void;
     auto(): void;
+    /** The axis open now, filled again by a new picture and not by the user: the focus stays where the user has it. */
+    refill?: boolean;
     /** On a frequency axis: its place's scale choice, and what a new one does (the popover closes after it). */
     scale?: { choice: ScaleChoice; choose(next: ScaleChoice): void };
     /**
@@ -94,6 +96,7 @@ export function openAxisPart(popover: RangePopover, axis: {
     past?: boolean;
     set: (part: { start: number; end: number }) => void;
     scale?: RangePopoverRequest['scale'];
+    refill?: boolean;
 }): void {
     const { mapping, current, set, shown } = axis;
     popover.open({
@@ -112,6 +115,7 @@ export function openAxisPart(popover: RangePopover, axis: {
         },
         auto() { set({ start: 0, end: 1 }); },
         ...(axis.scale ? { scale: axis.scale } : {}),
+        ...(axis.refill ? { refill: true } : {}),
     });
 }
 
@@ -146,7 +150,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
         input.step = 'any';
         input.placeholder = 'auto';
         input.setAttribute('aria-label', text);
-        input.style.cssText = 'width:90px;background:var(--vscode-input-background,#3c3c3c);color:inherit;border:1px solid var(--vscode-input-border,#555);border-radius:2px;padding:2px 4px;font-size:12px;';
+        input.style.cssText = 'width:90px;background:var(--vscode-input-background,var(--surface));color:var(--vscode-input-foreground,var(--text));border:1px solid var(--vscode-input-border,var(--edge));border-radius:2px;padding:2px 4px;font-size:12px;';
         label.append(caption, input);
         return [label, input];
     }
@@ -254,8 +258,15 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             if (pop.style.display === 'none') return false;
             if (event.key === 'Escape') { close(); return true; }
             // A key on one of the popover's buttons (Space, Enter) is the button's own: it goes to no table, plot
-            // or playback behind. Its fields keep theirs (Enter applies, from their own listener).
+            // or playback behind. Its fields keep theirs, but Enter applies. (Here, not in a listener of the field: a
+            // screen behind that leaves a field its keys stops them on their way to it. The Enter that confirms a
+            // Japanese conversion is the conversion's: keyCode 229 where isComposing is already off.)
             const target = event.target as Element | null;
+            if (event.key === 'Enter' && (target === minInput || target === maxInput) && !event.isComposing && event.keyCode !== 229) {
+                event.preventDefault();
+                applyButton.click();
+                return true;
+            }
             return !!target && pop.contains(target) && !target.closest('input, textarea, select');
         },
     }) : () => undefined;
@@ -270,8 +281,12 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
             active = request;
             badge.textContent = request.axisLabel;
             badge.style.background = request.badgeColor || '#0e639c';
-            minInput.value = request.min;
-            maxInput.value = request.max;
+            for (const [input, text] of [[minInput, request.min], [maxInput, request.max]] as const) {
+                if (input.value === text) continue;
+                input.value = text;
+                // Writing a value drops the user's selection: selected again, the next key replaces the new number.
+                if (request.refill && doc.activeElement === input) input.select();
+            }
             inputs.style.flexDirection = request.horizontal ? 'row' : 'column';
             minLabel.style.order = request.horizontal ? '0' : '1';
             maxLabel.style.order = request.horizontal ? '1' : '0';
@@ -318,7 +333,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
                 view ? view.innerWidth : 0, view ? view.innerHeight : 0);
             pop.style.left = position.left + 'px';
             pop.style.top = position.top + 'px';
-            (request.horizontal ? minInput : maxInput).focus();
+            if (!request.refill) (request.horizontal ? minInput : maxInput).focus();
         },
         close,
     };

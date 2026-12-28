@@ -671,6 +671,33 @@ test('a level range typed wider than the automatic one is taken as typed: the va
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
+test('a new picture drawn while a range field is open leaves the field the user is in: what is typed next goes to that field (R9)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    test.setTimeout(120_000);
+    const stop = await openComparison(page);
+    const now = await seen(page);
+    const { frame } = now.lanes[0];
+    const auto = now.lanes[0].range!.y;
+    const wide = [Math.floor(auto[0]) - 40, Math.ceil(auto[1])];
+    const box = (await page.locator(FIGURE).boundingBox())!;
+    await page.mouse.dblclick(box.x + frame.left - 12, box.y + frame.top + frame.height / 2);
+    const popover = page.locator('[id$="range-popover"]:visible');
+    const min = popover.locator('input[id$="-min"]'), max = popover.locator('input[id$="-max"]');
+    const shownMax = await max.inputValue();
+    await min.click({ clickCount: 3 });
+    // The page made narrower: a new picture is drawn between the press in the field and the first key.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: size.width - 60, height: size.height });
+    await expect.poll(async () => { const after = await seen(page); return !after.waiting && after.lanes[0].frame.width < frame.width; }, { timeout: 30_000 }).toBe(true);
+    await expect(min).toBeFocused();
+    await page.keyboard.type(String(wide[0]));
+    await expect(min).toHaveValue(String(wide[0]));
+    await expect(max).toHaveValue(shownMax);
+    await popover.locator('button[id$="-apply"]').click();
+    await expect.poll(async () => { const after = await seen(page); return after.waiting ? null : after.lanes[0].range!.y[0]; }, { timeout: 30_000 }).toBe(wide[0]);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
 test('a double click on the overlay resets its zoom only: its first press acts on nothing, and the zoom is undone (R13)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(120_000);

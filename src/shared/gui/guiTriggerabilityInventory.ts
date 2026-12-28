@@ -483,7 +483,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     {
         id: 'frequency-scale',
         label: 'Draw every figure\'s frequency axis log or linear (one setting for all figures)',
-        entryPoints: ['results-toolbar'],
+        entryPoints: ['results-toolbar', 'selection-toolbar'],
         triggers: ['frequency-scale'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },

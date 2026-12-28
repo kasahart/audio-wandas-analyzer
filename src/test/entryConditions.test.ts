@@ -64,7 +64,7 @@ test('every condition says which arrangements it applies to, and each arrangemen
         assert.deepEqual(of('trend'), ['trend-state', 'trend-bands'], `the trend's row is the summary's state with its Update, and the band picture's switch (${language})`);
         assert.deepEqual(of('distribution'), ['count', 'value', 'group', 'base', 'pictures', 'unmatched', 'excluded', 'filters-brief', 'filters']);
         assert.deepEqual(of('table'), ['value', 'sort', 'group', 'base', 'dist-beside', 'pictures', 'unmatched', 'excluded', 'filters-brief', 'filters']);
-        assert.deepEqual(of('tiles'), ['count', 'value', 'sort', 'group', 'base', 'tile-size', 'tile-ranges', 'tile-groups', 'dist-beside', 'unmatched', 'excluded', 'filters-brief', 'filters']);
+        assert.deepEqual(of('tiles'), ['count', 'value', 'sort', 'group', 'base', 'tile-size', 'tile-ranges', 'frequency', 'tile-groups', 'dist-beside', 'unmatched', 'excluded', 'filters-brief', 'filters']);
     }
 });
 
@@ -72,7 +72,7 @@ test('nothing the bar held is gone: every control is in the row or in its "…" 
     const { screen } = screenOf();
     const bar = screen.querySelector<HTMLElement>('[data-entry-conds]')!;
     const actions = [...bar.querySelectorAll('[data-action]')].map(element => element.getAttribute('data-action') ?? '');
-    const once = ['entry-value', 'entry-sort', 'entry-group', 'entry-base', 'entry-tiles-groups', 'entry-dist-beside', 'entry-pictures', 'entry-view-unmatched', 'entry-view-excluded', 'entry-filters-brief',
+    const once = ['entry-value', 'entry-sort', 'entry-group', 'entry-base', 'frequency-scale', 'entry-tiles-groups', 'entry-dist-beside', 'entry-pictures', 'entry-view-unmatched', 'entry-view-excluded', 'entry-filters-brief',
         'trend-update', 'trend-stop', 'trend-bands-level', 'trend-bands-spread', 'entry-open',
         'entry-calibrate-all'];
     for (const action of once) assert.equal(actions.filter(found => found === action).length, 1, `${RULE} ${action} is there once. ${FIX}`);

@@ -580,6 +580,10 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 **比較台のスペクトルの重ね図。** 自動の端は図のサービスが決めます（`python-backend/figures/ranges.py`）。範囲の入力欄やズームで指定した端は、Webview がこれまでの規則（`fieldWindow`、`src/webview/figure/fieldWindow.ts`）で作り、図のサービスはそれを丸め直さずにそのまま使います。123.456789 Hz と打てば、確定範囲は 123.457 Hz です。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a range typed in the axis's popover is the confirmed range today's rule makes, taken by the figure service as given (R9)
 
+**範囲の入力欄を開いている間に、新しい絵が届いたとき。** まだ何も打っていなければ、欄の数を新しい絵の両端に書き直します。打ったあとなら、打った数を残します。どちらでも、入力の場所（フォーカス）は動かしません。動かすと、最小値のつもりで打った数が最大値の欄に入ります。利用者が自分で開いたときは、別の軸の欄が開いたままでも、いちばん上（左右の軸では左）の欄へ移します（`src/webview/shell/rangePopover.ts` の `refill`）。
+- テスト: `src/test/figureComponent.test.ts` › a new picture while a range field is open leaves the focus where the user put it, its text selected for the next key (R9)
+- テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a new picture drawn while a range field is open leaves the field the user is in: what is typed next goes to that field (R9)
+
 **範囲の入力欄に、軸の外の範囲を打ったとき。** データのあるところで終わる軸（時間、熱図の周波数、レベルでない色）は、打った端を軸の端で止めます。打った範囲がまるごと軸の片側の外にあると、両端が同じ端に止まって長さのない軸になるので、適用せずに「この範囲は軸の外です」と欄に出します。広げられる軸（波形の振幅、線の図の値の軸、レベルの色）は、外の範囲も打ったとおりに描きます（`src/webview/shell/rangePopover.ts` の `openAxisPart`）。
 - テスト: `src/test/rangeFieldOutside.test.ts` › a range typed wholly past one end of an axis that ends where its data does is refused with a message, not drawn as an axis of no length (R9)
 - テスト: `src/test/rangeFieldOutside.test.ts` › an axis that may be widened takes a range typed wholly past its drawn ends as typed (R9)
@@ -622,11 +626,13 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 範囲の入力欄はどれも、軸を描いた端をそのまま書きます。書く関数は 1 つ（`src/shared/utils/numberText.ts` の `exactFieldText`：読み戻すとその数になる一番短い書き方）です。入力欄は数を入れる所なので、長いことを理由に丸めません。波形の振幅、スペクトログラムの周波数（箱で拡大したときも）と色、行の時間、カーソルスペクトルの周波数・dB、ペアの図、比較台、入口の図と分布図の、横の軸も縦の軸も同じです（開くのは `shell/rangePopover.ts` の `openAxisPart`、入れた数を窓にするのは `figure/fieldWindow.ts`）。
 - 書く数が長くなるのは、範囲そのものが計算のかけら（拡大の窓の割合×幅、振幅の割合×ピーク、自動の範囲）のときです。そのときは文字ではなく範囲を、作る場所で入力欄の桁にします（`src/webview/figure/fieldWindow.ts` の `fieldWindow`、`figureModel.ts` の `laneAmplitudeRange`）。自動の振幅の範囲は、入力欄が書く桁まで外へ広げます（ピーク 0.73 なら ±0.830。0.8295454… から描いて「0.8295」と書くことはしません）。拡大した窓の端は、入力欄が書く桁（窓の幅の 1/1000、最低 0.001）に丸めてから描きます。どの図も Figure（`src/webview/figure/`）が描き、範囲の欄には絵（図のサービスの返事）の端をそのまま書きます。そのため、拡大した窓に手で入れた数も、その桁までで描いて書きます。窓の幅の 1/1000 より細かい桁は丸めます。それでも、書いた数と描いた数は同じです。
 - 入力欄をそのまま適用すると、範囲は変わりません。端ごとに、入れた数が欄に書いた数と同じなら（`value === shown`、文字でなく数で比べる）、その端の設定（自動、拡大の窓、ナイキストに合わせた上の端）をそのまま残します。
+- 欄の上の Enter は「適用」と同じです。日本語の変換を確かめる Enter では適用しません（`src/webview/shell/rangePopover.ts`）。欄の地と字の色は VS Code の入力欄の色で、それがないブラウザ版ではページの色です。
 - 範囲の入力欄に数を書くコードは、`exactFieldText` 以外で書かず、そこへ届く数を `figureModel` の外で丸めません（`toFixed`・`toPrecision`・`toExponential`・`Math.round` など）。`src/test/rangeFieldBoundary.test.ts` が型と記号で確かめます。描いた端は Figure の検査用の読み出し（`__figureInspect` の `range`）にあり、テストは欄の数をそれと比べます。
 - 熱図の色の範囲は図のサービスが決め、Figure は絵の 1 つの範囲（`range.colour`）から熱図とカラーバーの両方を塗ります。カラーバーだけが別の範囲になる道はありません。入れた範囲がそのまま塗られることは下のテストが確かめます。
 - テスト: `src/test/uiSmoke/colourRangeRounding.spec.ts` › a typed colour range is painted and offered again exactly as typed: −87.25 to −20.125 dB, neither end rounded off (R9)
 - テスト: `src/test/rangeFieldBoundary.test.ts` › every range box writes the ends it is painted with by exactFieldText, and nothing on their way there rounds them outside figureModel (R9)
 - テスト: `src/test/rangeFieldBoundary.test.ts` › the range field scan finds a rounded end: in the field, in a helper, through a local, a destructured const, a spread, another plotText writer, and in openAxisPart's shown ends (R9)
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › Enter in a field of the range box applies it, but not the Enter that confirms a Japanese conversion; its numbers are read on their ground in the browser version and in every VS Code theme
 - テスト: `src/test/uiSmoke/waveformAmplitudeRange.spec.ts` › double-clicking the waveform amplitude axis sets the vertical range from a popover
 
 ## R10 レイアウトが変わったら描き直す
@@ -867,7 +873,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 ## R18 周波数軸は 1 つの設定で、どの図も同じ目盛り
 
-周波数の軸を対数で描くかリニアで描くかは、画面に 1 つの設定です（ツールバーの「Hz 対数 / Hz リニア」。最初はリニアで、ビューの状態として保存します）。トラックの行のスペクトログラム、画面下のカーソル位置のスペクトル、伝達関数の図、比較台のスペクトルと熱図、録音中のスペクトログラムの帯のどれも、この設定で描きます。
+周波数の軸を対数で描くかリニアで描くかは、画面に 1 つの設定です（ツールバーと、図一覧の条件の行の周波数の範囲の隣にある「Hz 対数 / Hz リニア」。どちらを押しても同じ設定が変わり、両方のボタンの字が替わります。最初はリニアで、ビューの状態として保存します）。図一覧のタイル、トラックの行のスペクトログラム、画面下のカーソル位置のスペクトル、伝達関数の図、比較台のスペクトルと熱図、録音中のスペクトログラムの帯のどれも、この設定で描きます。
 
 - 並べた図で同じ周波数が同じ位置に来ないと、図をまたいで見比べられません。図ごとに決めていたころは、比較台が対数、トラックと画面下がリニアでした（issue #879）。
 - 設定は表示だけのものです。webview は設定を持って、どの図の要求（`figure-draw`・`figure-export`）の spec にも `frequencyScale` として入れるだけです（`src/webview/answers/figureRequests.ts`）。設定が変わると、どの Figure も同じ spec を描き直し、答えを頼み直しません。
@@ -888,5 +894,6 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `python-backend/test_figures_frequency_scale.py` › test_a_low_rate_recording_s_log_axis_spans_two_decades_under_its_nyquist_frequency
 - テスト: `src/test/figureRequests.test.ts` › the frequency axis is one setting of the page: every draw and export carries it, and a change tells every Figure (R18)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the frequency axis button draws the row's spectrogram on a log axis and back on a linear one, the same STFT levels (R18)
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › the tiles' own frequency axis button draws every tile on a log axis: it is the page's one setting, the toolbar's button says it too (R18)
 - テスト: `src/test/figureRequests.test.ts` › a place may have a frequency scale of its own: its Figures draw on it, the shared setting no longer moves them, and Shared gives it back (R18, #882)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › the rows' frequency axis may have a scale of its own, chosen where its range is typed: the toolbar no longer moves it, and Shared follows it again (R18, #882)
