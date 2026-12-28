@@ -107,3 +107,33 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     const name = (key: string): string => key.replace(/#ch\d$/, '').split('/').pop()!;
     expect(lines.find(line => line.includes(`,${name(first!)},`))).toMatch(/,ch2: ベアリングかも,/);
 });
+
+test('the memo and the exclusion of a file missing for one visit are saved with a change made then, and are back with the file (#1231)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    test.setTimeout(90_000);
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    const keyAt = async (index: number): Promise<string> => (await rows.nth(index).getAttribute('data-key'))!;
+    await openEntry(page, scanned!, { language: 'en' });
+    await settled(page);
+    // (Rows 0 and 1 are the channels of one file.)
+    const here = await keyAt(0), missing = await keyAt(2);
+    expect(fileOfKey(missing)).not.toBe(fileOfKey(here));
+    /** A visit of its own: a page set over another in the same window would still hear that one's messages. */
+    const visit = async (files: ScannedFile[], session: Record<string, unknown>): Promise<void> => {
+        await page.goto('about:blank');
+        await openEntry(page, files, { language: 'en', session });
+        await settled(page);
+    };
+    const session = { version: 1, value: 'none', memo: [[missing, 'bearing?']], excluded: [missing] };
+    await visit(scanned!.filter(item => item.filePath !== fileOfKey(missing)), session);
+    await expect(page.locator('[data-action="entry-view-excluded"]'), 'a file not here is not counted as left out').toBeHidden();
+    expect(await keyAt(0)).toBe(here);
+    await rows.first().hover();
+    await rows.first().locator('[data-action="entry-row-memo"]').click();
+    await page.locator('[data-entry-memo-text]').fill('louder');
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await saves(page)).at(-1)?.session, { timeout: 5000, message: 'Rule: a note on a file not listed now is set aside, never dropped. Fix: entryRuntime.ts sessionOf()' })
+        .toMatchObject({ memo: [[here, 'louder'], [missing, 'bearing?']], excluded: [missing] });
+    await visit(scanned!, (await saves(page)).at(-1)!.session);
+    expect(await snapshot(page)).toMatchObject({ memo: { [here]: 'louder', [missing]: 'bearing?' }, excluded: [missing] });
+});
