@@ -912,6 +912,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             saveRecipes: (folder, files, done) => {
                 if (files.length === 1) saving.save({ name: files[0].name, json: files[0].text }, done);
                 else if (files.length) saving.sayOnceSaved(messaging.saveReportFolder(folder, [...files]), saved => done.replace('{name}', () => saved));
+                else taskStatus(STR.recipeSaveNoData, 'failed');
             },
         }),
     });

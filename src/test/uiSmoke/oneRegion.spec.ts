@@ -4,6 +4,7 @@ import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { showView } from './viewSwitch';
+import { pressStepTool } from './stepTools';
 
 /**
  * The app has one region (docs/display-rules.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
@@ -219,6 +220,15 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     await openFile(page, file.name, JSON.parse(file.text));
     // (The compared rows are channel 1 of recordings of two: the file, as the folder's, names that channel first.)
     await expect(chips).toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
+    // A step that is off is not in the file (wandas has none), and the page says which.
+    await pressStepTool(chips.filter({ hasText: STR.stepHighpass }), 'step-bypass');
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await save.click();
+    await expect.poll(async () => (await files()).length).toBe(2);
+    const [, second] = await files();
+    expect(second.text).not.toContain('highpass_filter');
+    await expect(page.locator('body'), 'Rule: a step left out of a saved Recipe is said (#1150). Fix: saveRecipe in comparisonReport.ts')
+        .toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', 'HPF 20 Hz'));
     await regionIs(page, 0.5, 1);
 });
 

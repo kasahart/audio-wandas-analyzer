@@ -1232,6 +1232,8 @@ export interface UiStrings {
     hintSaveSteps: string;
     /** {name}: the file, or the folder of several. */
     stepsSaved: string;
+    /** The same when steps on the bar are not in the file ({steps}: their chips' names). */
+    stepsSavedWithout: string;
     hintSpecZoomOut: string;
     hintSpecZoomIn: string;
     hintSpecZoomReset: string;
@@ -2483,8 +2485,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintZoomReset: 'Show the whole time range of the tracks (key: R, or double-click a lane)',
         hintOpenRecipe: 'Put a wandas .recipe.json in the step bar and run it on the compared recordings',
         hintSaveRecipe: 'Save the bottom panel analysis over whole files, with its current settings, as a recipe. The steps made in Compare are not in it: save those from the recipe menu there',
-        hintSaveSteps: 'Save the steps on the bar, with the region, as a wandas .recipe.json. Run by itself it also uses the first and last {ends} s of each recording, which Compare does not, so its numbers differ a little',
+        hintSaveSteps: 'Save the steps on the bar, with the region, as a wandas .recipe.json. Steps that are off or cannot run, and events left out, are not in it. Run by itself it also uses the first and last {ends} s of each recording, which Compare does not, so its numbers differ a little',
         stepsSaved: 'Recipe saved: {name}',
+        stepsSavedWithout: 'Recipe saved: {name}. Not in it, as they are off or cannot run: {steps}',
         hintSpecZoomOut: 'Zoom the spectrum out',
         hintSpecZoomIn: 'Zoom the spectrum in (or drag a box on the spectrum)',
         hintSpecZoomReset: 'Show the whole spectrum (or double-click the plot)',
@@ -3723,8 +3726,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintZoomReset: 'トラックの時間を全体に戻す（キー: R、またはレーンをダブルクリック）',
         hintOpenRecipe: '手元の wandas .recipe.json を手順バーに読み込み、比較中の録音に適用する',
         hintSaveRecipe: '下のパネルの解析を、今の設定でファイル全体を計算するレシピとして保存。「重ねる」で作った手順は入らないので、そちらのレシピのメニューから保存する',
-        hintSaveSteps: 'バーの手順を、区間も含めて wandas の .recipe.json に保存する。単独で実行すると、比較では使わない録音の始めと終わりの {ends} 秒も計算に入り、値が少し変わります',
+        hintSaveSteps: 'バーの手順を、区間も含めて wandas の .recipe.json に保存する。切ってある手順、実行できない手順、除いたイベントの指定は入らない。単独で実行すると、比較では使わない録音の始めと終わりの {ends} 秒も計算に入り、値が少し変わります',
         stepsSaved: 'レシピを保存しました: {name}',
+        stepsSavedWithout: 'レシピを保存しました: {name}。切ってあるか実行できないため、入っていない手順: {steps}',
         hintSpecZoomOut: 'スペクトルをズームアウト',
         hintSpecZoomIn: 'スペクトルをズームイン（スペクトル上のドラッグでも可）',
         hintSpecZoomReset: 'スペクトル全体を表示（グラフのダブルクリックでも可）',

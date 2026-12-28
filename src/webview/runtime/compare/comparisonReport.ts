@@ -3,15 +3,17 @@
  * memos) is taken at the click, the figure's files as their exports come. The folder itself is compareReport.ts's.
  */
 import { eventsKey, excludedList } from '../../../shared/recipe/eventExclusion';
-import { activeSlotReferenced } from '../../../shared/recipe/recipeSteps';
+import { activeSlotReferenced, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { ComparisonState } from '../../state/comparison';
 import type { ReportRow } from '../common/reportRow';
+import type { StepBarStrings } from '../steps/stepBarModel';
+import { stepChipLabel } from '../steps/stepLabels';
 import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { stepRecipeName: string; stepsSaved: string };
+    strings: ReportStrings & { stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: {
@@ -57,7 +59,10 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
         },
         saveRecipe(region, shown) {
             const words = taken(region, shown);
-            deps.saveRecipes(reportFolderName(words.recipeName, words.now), reportRecipes(words), strings.stepsSaved);
+            // wandas has no step that is off, so the file is without them (and without those that cannot run): it says which.
+            const written = new Set(words.recipe ? recipeNodes(words.recipe).map(node => node.id) : []), bar = deps.entry.compareData().recipe;
+            const without = bar ? recipeSteps(bar).filter(step => !written.has(step.id)).map(step => stepChipLabel(step, strings)) : [];
+            deps.saveRecipes(reportFolderName(words.recipeName, words.now), reportRecipes(words), without.length ? strings.stepsSavedWithout.replace('{steps}', () => without.join(', ')) : strings.stepsSaved);
         },
     };
 }
