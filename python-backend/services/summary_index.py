@@ -287,8 +287,8 @@ Made = list[tuple[Summary | None, str]]
 
 #: Why a recording has no row when its process was ended from outside, which on Linux is what too little memory does.
 LOST_REASON = (
-    "The computer probably ran out of memory while reading this recording, so the system stopped it."
-    " Cut the recording into shorter files."
+    "The computer probably ran out of memory while reading this recording, so the system stopped it"
+    " (a damaged file can do the same). If the recording is long, cut it into shorter files."
 )
 
 
