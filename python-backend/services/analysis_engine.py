@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypeVar
 
+import dask.array as da
 import numpy as np
 import soundfile as sf
 import wandas as wd
@@ -88,6 +89,20 @@ def read_source(path: Path) -> wd.ChannelFrame:
     return wd.read(path, dtype=source_dtype(path))
 
 
+#: Samples, over all channels, taken at a time from a long recording: 64 MiB in float64.
+PART_SAMPLES = 1 << 23
+
+
+def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
+    """The samples of a kept (``cache()``) recording, ``PART_SAMPLES`` at a time: where each part begins and its
+    channels × samples. ``frame.data`` is a copy of the whole recording, which a long one has no room for (issue #1219).
+    Not for a frame that is still to be read: each part would read its file again."""
+    channels, count = int(frame.n_channels), int(frame.n_samples)
+    length = max(1, PART_SAMPLES // max(1, channels))
+    for first in range(0, max(1, count), length):
+        yield first, np.asarray(frame[:, first : first + length].data).reshape(channels, -1)
+
+
 def compute_spectrogram(frame: wd.ChannelFrame, n_fft: int, hop_length: int, window: str) -> wd.SpectrogramFrame:
     # Auto display sampling can leave gaps between windows on long desktop files; Wandas then computes only the
     # kept frames, at their physical centres, rather than a dense STFT whose frames would be discarded.
@@ -95,8 +110,54 @@ def compute_spectrogram(frame: wd.ChannelFrame, n_fft: int, hop_length: int, win
     # (A float64 frame's cast is the same Dask array; a float32 one's is cast block by block as the STFT reads it.)
     samples = frame.astype(FLOAT64)
     # wandas annotates its transform mixin's self as TransformFrameProtocol, which ChannelFrame does not satisfy.
-    return samples.stft(  # pyright: ignore[reportAttributeAccessIssue]
+    whole = samples.stft(  # pyright: ignore[reportAttributeAccessIssue]
         n_fft=n_fft, hop_length=hop_length, window=window, allow_sparse=hop_length > n_fft
+    )
+    part_frames = max(1, PART_SAMPLES // (hop_length * int(frame.n_channels)))
+    if hop_length <= n_fft or whole.n_frames <= part_frames:
+        return whole
+    return _sparse_stft_in_parts(frame, whole, part_frames)
+
+
+def _sparse_stft_in_parts(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame, part_frames: int) -> wd.SpectrogramFrame:
+    """``whole`` (an STFT with gaps between its windows, not computed yet) computed ``part_frames`` frames at a time.
+
+    wandas casts and pads all the samples it is given, so a long recording taken at once needs several times its own
+    size for about 720 short windows (issue #1219). A part starts one hop before its first frame's centre and ends one
+    hop after its last one's. The hop is longer than the window, so every window lies whole in its part and holds the
+    samples it holds in the recording: the values are the same bit for bit. The frame centred on the part's own start
+    is left out; at the two ends of the recording a part ends where the recording does, with the same padding.
+    """
+    hop, count = whole.hop_length, whole.n_frames
+    values = np.empty((int(frame.n_channels), whole.n_freq_bins, count), dtype=SPECTROGRAM_CACHE_DTYPE)
+    for first in range(0, count, part_frames):
+        after = min(count, first + part_frames)
+        start = max(0, first - 1) * hop
+        end = int(frame.n_samples) if after == count else after * hop
+        part = (
+            frame[:, start:end]
+            .astype(FLOAT64)
+            .stft(  # pyright: ignore[reportAttributeAccessIssue]
+                n_fft=whole.n_fft, hop_length=hop, window=whole.window, allow_sparse=True
+            )
+        )
+        lead = 1 if first else 0
+        cells = np.asarray(part.data).reshape(values.shape[0], values.shape[1], -1)
+        values[..., first:after] = cells[..., lead : lead + after - first]
+    return wd.SpectrogramFrame(
+        data=da.from_array(values),
+        sampling_rate=whole.sampling_rate,
+        n_fft=whole.n_fft,
+        hop_length=hop,
+        win_length=whole.win_length,
+        window=whole.window,
+        label=whole.label,
+        metadata=whole.metadata,
+        channel_metadata=list(whole.channels),
+        source_time_offset=whole.source_time_offset,
+        frame_time_origin=whole.frame_time_origin,
+        allow_sparse=True,
+        signal_length=whole.signal_length,
     )
 
 
