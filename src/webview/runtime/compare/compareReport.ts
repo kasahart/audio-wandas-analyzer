@@ -101,10 +101,10 @@ export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null,
  * Recipe whose slice is later by this much (s), to start at 0, which wandas runs. The first keeps the region as compared:
  * opened again in the app, it gives that region back (wandas takes no other key in a Recipe to say the difference in).
  */
-const laterBy = (input: ReportInput): number => (input.offsets?.length && input.region && input.region.start < 0 ? -input.region.start : 0);
+const laterBy = (input: Pick<ReportInput, 'offsets' | 'region'>): number => (input.offsets?.length && input.region && input.region.start < 0 ? -input.region.start : 0);
 const FROM_0 = '.from0';
 
-const compared = (input: ReportInput): Array<{ slot: number; path: string }> => [1, 2, 3].flatMap(slot => { const path = input.slots[slot]; return path ? [{ slot, path }] : []; });
+const compared = (input: Pick<ReportInput, 'slots'>): Array<{ slot: number; path: string }> => [1, 2, 3].flatMap(slot => { const path = input.slots[slot]; return path ? [{ slot, path }] : []; });
 
 /**
  * 報告.csv: one row per slot 1–3. Text only (no analysis value): the recording, its conditions, the region compared,
@@ -177,9 +177,9 @@ function reportPage(input: ReportInput, result: ReportResult, files: readonly st
     }, strings);
 }
 
-/** Every file of the report folder, in the order they are listed. */
-export function reportFiles(input: ReportInput, strings: ReportStrings): { folder: string; files: ReportFile[] } {
-    const files: ReportFile[] = [{ name: `${strings.reportCsv}.csv`, text: reportCsv(input, strings) }];
+/** The chain compared as Recipe files: one, or one a channel where the slots compare different channels; each again for wandas where the region starts before 0. */
+export function reportRecipes(input: Pick<ReportInput, 'recipe' | 'recipeName' | 'slots' | 'row' | 'region' | 'offsets' | 'slotReference'>): Array<{ name: string; text: string }> {
+    const files: Array<{ name: string; text: string }> = [];
     if (input.recipe) {
         // A compared channel row is that channel in wandas too: a channel step at the Recipe's head; slots of
         // different channels get one Recipe each (".ch2"), the channels together none.
@@ -198,13 +198,20 @@ export function reportFiles(input: ReportInput, strings: ReportStrings): { folde
             }
         }
     }
+    return files;
+}
+
+/** Every file of the report folder, in the order they are listed. */
+export function reportFiles(input: ReportInput, strings: ReportStrings): { folder: string; files: ReportFile[] } {
+    const recipes = reportRecipes(input);
+    const files: ReportFile[] = [{ name: `${strings.reportCsv}.csv`, text: reportCsv(input, strings) }, ...recipes];
     const figureFiles: ReportFile[] = input.figure
         ? [
             { name: `${strings.reportFigure}.png`, base64: input.figure.png },
             ...(input.figure.table ? [{ name: `${strings.reportFigure}.csv`, text: csvFile(input.figure.table.header, input.figure.table.rows) }] : []),
         ]
         : [];
-    files.push({ name: `${strings.reportDefinitions}.json`, text: JSON.stringify(reportDefinitions(input, figureFiles.map(file => file.name), files.filter(file => file.name.endsWith('.recipe.json')).map(file => file.name)), null, 2) + '\n' });
+    files.push({ name: `${strings.reportDefinitions}.json`, text: JSON.stringify(reportDefinitions(input, figureFiles.map(file => file.name), recipes.map(file => file.name)), null, 2) + '\n' });
     files.push(...figureFiles);
     if (input.result) files.unshift({ name: `${strings.reportPage}.html`, text: reportPage(input, input.result, files.map(file => file.name), strings) });
     return { folder: reportFolderName(input.recipeName, input.now), files };

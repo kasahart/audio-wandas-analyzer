@@ -930,16 +930,16 @@ test('the recipe button starts the chain from a preset: its last step is asked f
     const menu = bar.locator('[data-step-preset-menu]');
     await expect(menu).toBeVisible();
     await expect(menu.locator('[data-preset] .step-preset-name')).toHaveText([STR.presetSpectrumName, STR.presetOctaveName, STR.presetSpectrogramName, STR.presetLevelName, STR.presetLoudnessName, STR.presetRoughnessName]);
-    // The recipe file opener ends the same menu (#1050).
+    // The recipe files are at the end of the same menu: one's own opened (#1050), the bar's saved (#1150).
     await expect(menu.locator('[data-action="step-open-recipe"] .step-preset-name')).toHaveText(STR.btnOpenRecipe);
-    // ↑ ↓ Home End reach the recipe file opener too, the menu's last item (#1050).
+    // ↑ ↓ Home End reach the file items too, the last of which saves the steps (#1150).
     await menu.locator('[data-preset]').first().focus();
     await page.keyboard.press('End');
-    await expect(menu.locator('[data-action="step-open-recipe"]')).toBeFocused();
+    await expect(menu.locator('[data-action="step-save-recipe"]')).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.locator('[data-preset]').first()).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(menu.locator('[data-action="step-open-recipe"]')).toBeFocused();
+    await expect(menu.locator('[data-action="step-save-recipe"]')).toBeFocused();
     // The menu sits inside the window.
     const box = (await menu.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

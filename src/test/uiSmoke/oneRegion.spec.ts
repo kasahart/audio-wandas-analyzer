@@ -4,6 +4,7 @@ import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { showView } from './viewSwitch';
+import { pressStepTool } from './stepTools';
 
 /**
  * The app has one region (docs/display-rules.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
@@ -190,6 +191,97 @@ test('the region keeps its seconds when a track is moved in time', async ({ page
     await twoTracks(page);
     await frame(page, 0.5, 1);
     await act(page, [{ action: 'set-track-offset', trackIndex: 1, payload: { offsetSeconds: 1 } }]);
+    await regionIs(page, 0.5, 1);
+});
+
+test('Compare\'s recipe menu saves the steps on the bar, and the file opened again gives the same steps and region (#1150)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    const chips = bar(page).locator('.step-chip');
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-preset="octave"]').click();
+    const steps = await chips.allTextContents();
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await page.keyboard.press('End');
+    const save = bar(page).locator('[data-action="step-save-recipe"]');
+    await expect(save, 'the menu\'s last item, reached with the keys').toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(bar(page).locator('[data-step-preset-menu]')).toHaveCount(0);
+    const files = async () => (await posted(page)).filter(message => message.type === 'save-file') as unknown as Array<{ name: string; text: string }>;
+    await expect.poll(async () => (await files()).length).toBe(1);
+    const [file] = await files();
+    expect(file.name).toBe(`${STR.stepRecipeName}.recipe.json`);
+    // Another chain, then the file: the saved steps are back, on the same region.
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-preset="spectrogram"]').click();
+    await expect(chips).not.toHaveText(steps);
+    await openFile(page, file.name, JSON.parse(file.text));
+    // (The compared rows are channel 1 of recordings of two: the file, as the folder's, names that channel first.)
+    await expect(chips).toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
+    // A step that is off is not in the file (wandas has none), and the page says which.
+    await pressStepTool(chips.filter({ hasText: STR.stepHighpass }), 'step-bypass');
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await save.click();
+    await expect.poll(async () => (await files()).length).toBe(2);
+    const [, second] = await files();
+    expect(second.text).not.toContain('highpass_filter');
+    await expect(page.locator('body'), 'Rule: a step left out of a saved Recipe is said (#1150). Fix: saveRecipe in comparisonReport.ts')
+        .toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', 'HPF 20 Hz'));
+    await regionIs(page, 0.5, 1);
+});
+
+test('a chain with a step that cannot run is saved without it, and the step is named (#1150)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    // A low-pass above half the recordings' rate (16 kHz), as a chain made for faster recordings has it.
+    const recipe = recipeFile() as unknown as { nodes: Array<{ id: string; operation: string; version: number; inputs: string[]; params: unknown }> };
+    const at = recipe.nodes.findIndex(node => node.operation === 'wandas.frame.time_slice'), slice = recipe.nodes[at];
+    recipe.nodes.forEach(node => { node.inputs = node.inputs.map(id => (id === slice.id ? 'node-low' : id)); });
+    recipe.nodes.splice(at + 1, 0, { id: 'node-low', operation: 'wandas.audio.lowpass_filter', version: 1, inputs: [slice.id], params: { $type: 'map', entries: [['cutoff', 20000]] } });
+    await openFile(page, 'fast.recipe.json', recipe);
+    await expect(bar(page).locator('.step-chip', { hasText: 'LPF 20' })).toBeVisible();
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-action="step-save-recipe"]').click();
+    const files = async () => (await posted(page)).filter(message => message.type === 'save-file') as unknown as Array<{ name: string; text: string }>;
+    await expect.poll(async () => (await files()).length, 'Rule: a step that cannot run is left out of a saved Recipe, and does not stop the save (#1150). Fix: saveRecipe in trackStageMode.ts').toBe(1);
+    const [file] = await files();
+    expect(file.text).not.toContain('lowpass_filter');
+    // (The steps after it do not run either: the file is the part of the chain that does.)
+    expect(file.text).toContain('highpass_filter');
+    await expect(page.locator('body')).toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', `LPF 20000 Hz, ${STR.stepAverage}`));
+});
+
+test('a chain with a coherence against the base slot, saved from the recipe menu, opens again (#1150)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await frame(page, 0.5, 1);
+    await regionIs(page, 0.5, 1);
+    const chips = bar(page).locator('.step-chip');
+    await pressStepTool(chips.filter({ hasText: STR.stepAverage }), 'step-remove');
+    await bar(page).locator('[data-action="step-add"]').click();
+    await bar(page).locator('[data-step-menu-filter]').fill('coherence');
+    await bar(page).locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
+    const coherence = chips.filter({ hasText: 'coherence' }).first();
+    await coherence.locator('[data-action="step-settings"]').click();
+    await bar(page).locator('[data-action="step-reference"][data-mode="slot"]').click();
+    await page.keyboard.press('Escape');
+    const steps = await chips.allTextContents();
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-action="step-save-recipe"]').click();
+    const files = async () => (await posted(page)).filter(message => message.type === 'save-file') as unknown as Array<{ name: string; text: string }>;
+    await expect.poll(async () => (await files()).length).toBe(1);
+    const [file] = await files();
+    expect(file.text).toContain('concat_frame');
+    await bar(page).locator('[data-action="step-preset-open"]').click();
+    await bar(page).locator('[data-preset="octave"]').click();
+    await expect(coherence).toHaveCount(0);
+    await openFile(page, file.name, JSON.parse(file.text));
+    await expect(chips, 'Rule: a Recipe that Save this recipe… writes opens again as its chain (#1150). Fix: withoutBaseInput in channelSelection.ts')
+        .toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
     await regionIs(page, 0.5, 1);
 });
 

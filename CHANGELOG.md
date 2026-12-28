@@ -9,6 +9,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **Compare opens with its conclusion as a sentence**: "fan-09 is 25.8 dB louder than fan-01 at 3.5 kHz", with the step and the region it is of, and that no absolute level can be said when the recordings are not calibrated. Beside it are a button for each recording to hear that band, and one to export the result. The numbers are the ones the largest Δ gave before (#1118).
 - Compare's steps are folded to one line, "Steps: HPF 20 Hz → Average spectrum", and open at a press; which of the two you left is kept (#1118).
 - **The folder Compare exports has a page to open first**, `0-result.html`: the conclusion as Compare says it, the figure, the recordings with their base and memos, the region, the steps, the calibration, and which files repeat the calculation. It opens in any browser; the other files are as they were (#1131).
+- Compare: the recipe menu saves the steps on the bar as a `.recipe.json` (**Save this recipe…**), the same file as in the folder export (#1150).
 - Tiles: a button for the **log or linear frequency axis** beside the frequency range, so a fault in the lowest frequencies can be seen from there. It is the setting Tracks and Compare have; the axis stays linear at first (#1153).
 
 **Changed**
@@ -18,6 +19,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tracks: ⚙ (analysis settings) and ◎ (transfer function reference) have a word beside the symbol (#1130).
 - Steps: `a_weighting` is called A-weighting (A特性 in Japanese) in the ＋ menu and on its chip, and is found by that word (#1156).
 - Tracks: when the cursor has gone on to another time, the cursor spectrum's header says which spectrum the harmonic lines were taken from, "Harmonic lines: multiples of 500 Hz (from the spectrum at 0:04.60)"; its hint says that a click on a ▼ takes them anew (#1155).
+- Tracks: Export › Save as recipe is now **Save analysis settings as recipe**, and says that Compare's steps are not in it (#1150).
 - Tracks: the transfer function's figure starts with its name, Transfer function and coherence; the heading "Power spectrum at cursor" stood over it too, and is now over the spectrum's half alone (#1154).
 
 **Fixed**

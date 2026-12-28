@@ -3,15 +3,18 @@
  * memos) is taken at the click, the figure's files as their exports come. The folder itself is compareReport.ts's.
  */
 import { eventsKey, excludedList } from '../../../shared/recipe/eventExclusion';
-import { activeSlotReferenced } from '../../../shared/recipe/recipeSteps';
+import { openedRecipe } from '../../../shared/recipe/recipeOpen';
+import { activeSlotReferenced, endsInEvents, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { ComparisonState } from '../../state/comparison';
 import type { ReportRow } from '../common/reportRow';
-import { reportFiles, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
+import type { StepBarStrings } from '../steps/stepBarModel';
+import { stepChipLabel } from '../steps/stepLabels';
+import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { stepRecipeName: string };
+    strings: ReportStrings & { reportSaved: string; stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: {
@@ -23,12 +26,17 @@ export interface ComparisonReportDeps {
     /** The Recipe the comparison runs. */
     runRecipe(): RecipeDocument | undefined;
     offsets(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }>;
-    save(folder: string, files: ReportFile[]): void;
+    /** Writes a folder, or one file. `done` is said once saved, its {name} the name. */
+    save(folder: string, files: ReportFile[], done: string): void;
+    saveFile(name: string, json: string, done: string): void;
+    /** Says that there is nothing to save. */
+    nothing(): void;
 }
 
-export function createComparisonReport(deps: ComparisonReportDeps): TrackStageDeps['report'] {
+export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackStageDeps, 'report' | 'saveRecipe'> {
     const { strings } = deps;
-    return (region, shown) => {
+    type Asked = Parameters<NonNullable<TrackStageDeps['saveRecipe']>>;
+    const taken = (region: Asked[0], shown: Asked[1], runs?: Asked[2]): Omit<ReportInput, 'figure' | 'result'> => {
         const data = deps.entry.compareData();
         // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
         // row read here, none when the figure's exports come (the slots or the chain may be others by then).
@@ -36,16 +44,36 @@ export function createComparisonReport(deps: ComparisonReportDeps): TrackStageDe
         const slots = [...deps.comparison.slots()];
         // (Words of the table, a few: the recording's name, memo, channel and base.)
         const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
-        const words = {
-            slots, region, recipe: deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
+        return {
+            slots, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),
             slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
-            offsets: deps.offsets(slots, shown.groupBase), result: shown.result,
+            offsets: deps.offsets(slots, shown.groupBase),
         };
-        // The figure on show as the figure service wrote it. No number is made here.
-        return figure => {
-            const { folder, files } = reportFiles({ ...words, figure }, strings);
-            deps.save(folder, files);
-        };
+    };
+    return {
+        report(region, shown) {
+            const words = taken(region, shown);
+            // The figure on show as the figure service wrote it. No number is made here.
+            return figure => {
+                const { folder, files } = reportFiles({ ...words, result: shown.result, figure }, strings);
+                deps.save(folder, files, strings.reportSaved + '{name}');
+            };
+        },
+        saveRecipe(region, shown, runs) {
+            const words = taken(region, shown, runs);
+            // wandas has no step that is off, so the file is without them (and without those that cannot run): it says which.
+            const written = new Set(words.recipe ? recipeNodes(words.recipe).map(node => node.id) : []), bar = deps.entry.compareData().recipe;
+            const without = bar ? recipeSteps(bar).filter(step => !written.has(step.id)).map(step => stepChipLabel(step, strings)) : [];
+            const files = reportRecipes(words), said = without.length ? strings.stepsSavedWithout.replace('{steps}', () => without.join(', ')) : strings.stepsSaved;
+            // (The base and a compared recording on different channels: one chain of the bar cannot say that.)
+            const oneWay = files.map(file => openedRecipe(JSON.parse(file.text))).some(again => 'reason' in again && again.reason === 'pair');
+            const but = words.recipe && endsInEvents(words.recipe) ? strings.stepsSavedEvents : oneWay ? strings.stepsSavedOneWay : '{said}';
+            const done = but.replace('{said}', () => said);
+            // One is a file, several (slots of different channels, a region from before 0 s) a folder of them.
+            if (files.length === 1) deps.saveFile(files[0].name, files[0].text, done);
+            else if (files.length) deps.save(reportFolderName(words.recipeName, words.now), files, done);
+            else deps.nothing();
+        },
     };
 }
