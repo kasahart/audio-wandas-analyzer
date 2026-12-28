@@ -1363,6 +1363,11 @@ export function renderComparisonStyles(): string {
         body.is-pair-resizing #pair-divider { background: color-mix(in srgb, var(--accent) 45%, transparent); }
         body.is-pair-resizing { cursor: col-resize; user-select: none; }
         #spectrum-section.has-pair #spectrum-overlay-wrap { flex: 0 0 50%; }
+        /* The heading is the power spectrum's: with the pair view beside it, it stands over the spectrum's half alone. */
+        #spectrum-section.has-pair:not(.is-collapsed) .spectrum-section-title { flex: 0 1 var(--spectrum-half, 50%); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--line); }
+        /* The pair figure's own name comes first and is cut last. */
+        .spectrum-pane-header > #pair-spectrum-name { flex: 0 1 auto; font-family: var(--font-ui); color: var(--text); }
+        .spectrum-pane-header > :is(#pair-spectrum-summary, #pair-spectrum-legend) { flex-shrink: 100000; }
         #pair-spectrum-summary.is-warning { color: var(--vscode-editorWarning-foreground, #c98a00); }
         #pair-spectrum-legend { display: flex; gap: 8px; overflow: hidden; font-family: var(--font-ui); }
         .pair-legend-item { display: inline-flex; align-items: center; gap: 3px; }

@@ -17,6 +17,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare: the two-colour bar of the overlaid spectrograms says which colour is which recording (#1130).
 - Tracks: ⚙ (analysis settings) and ◎ (transfer function reference) have a word beside the symbol (#1130).
 - Steps: `a_weighting` is called A-weighting (A特性 in Japanese) in the ＋ menu and on its chip, and is found by that word (#1156).
+- Tracks: the transfer function's figure starts with its name, Transfer function and coherence; the heading "Power spectrum at cursor" stood over it too, and is now over the spectrum's half alone (#1154).
 
 **Fixed**
 

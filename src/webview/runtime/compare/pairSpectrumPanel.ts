@@ -125,9 +125,12 @@ export class PairSpectrumPanel {
 
     private applySplit(): void {
         const wrap = this.doc.getElementById('spectrum-overlay-wrap');
+        const half = this.referenceState ? (this.splitFraction * 100).toFixed(1) + '%' : '';
         if (wrap) {
-            wrap.style.flexBasis = this.referenceState ? (this.splitFraction * 100).toFixed(1) + '%' : '';
+            wrap.style.flexBasis = half;
         }
+        // (The panel's heading keeps to the spectrum's half.)
+        this.doc.getElementById('spectrum-section')?.style.setProperty('--spectrum-half', half);
     }
 
     /**

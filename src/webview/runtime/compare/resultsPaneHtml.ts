@@ -26,7 +26,7 @@ export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaSpecZoomOut' | 'ariaSpecZoomIn' | 'ariaSpecZoomReset' | 'btnSpecZoomReset'
     | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'btnAnalysisSettings' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
     | 'hintSpectrumFft' | 'hintSpectrumOctave1' | 'hintSpectrumOctave3' | 'btnPeakMarks' | 'hintPeakMarks' | 'btnHarmonicsClear' | 'hintHarmonicsClear'
-    | 'pairSectionTitle' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'sampleNoteLabel' | 'sampleNoteClose' | 'emptyAdd'> & SampleSetStrings & PanelCollapseStrings;
+    | 'pairSectionTitle' | 'pairFigureName' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'sampleNoteLabel' | 'sampleNoteClose' | 'emptyAdd'> & SampleSetStrings & PanelCollapseStrings;
 
 function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPaneStrings): string {
     const state = (bands: SpectrumBandsSetting) => (bands === selected ? ' is-active" aria-pressed="true"' : '" aria-pressed="false"');
@@ -65,7 +65,7 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '</div>'
         + '<div id="spectrum-section"' + (parts.spectrumCollapsed ? ' class="is-collapsed"' : '') + '>'
         + '  <div class="height-resizer spectrum-height-resizer" data-action="spectrum-height-drag"' + hintAttr(strings.hintSpectrumHeightResizer) + ' role="separator" tabindex="0" aria-orientation="horizontal" aria-label="' + escapeHtml(strings.ariaResizeSpectrumHeight) + '"></div>'
-        + '  <div id="spectrum-section-header"><span>' + escapeHtml(strings.spectrumSectionTitle) + '</span>' + spectrumMaximizeHtml(false, strings) + panelToggleHtml('spectrum', Boolean(parts.spectrumCollapsed), strings) + '</div>'
+        + '  <div id="spectrum-section-header"><span class="spectrum-section-title">' + escapeHtml(strings.spectrumSectionTitle) + '</span>' + spectrumMaximizeHtml(false, strings) + panelToggleHtml('spectrum', Boolean(parts.spectrumCollapsed), strings) + '</div>'
         + '  <div id="spectrum-zoom-toolbar" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 4px;font-size:12px;">'
         + '    <span class="tb-label">' + escapeHtml(strings.heightSpectrumLabel) + '</span>'
         + '    <button class="tb-btn" data-action="spec-zoom-out"' + hintAttr(strings.hintSpecZoomOut) + ' aria-label="' + escapeHtml(strings.ariaSpecZoomOut) + '">－</button>'
@@ -81,7 +81,7 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '    <div id="spectrum-overlay-wrap"><div id="spectrum-overlay-header" class="spectrum-pane-header"><span id="spectrum-harmonics" class="spectrum-harmonics" hidden><span class="spectrum-harmonics-text"></span><button class="tb-btn" data-action="harmonics-clear"' + hintAttr(strings.hintHarmonicsClear) + '>' + escapeHtml(strings.btnHarmonicsClear) + '</button></span><span id="spectrum-cursor-time"></span><span id="spectrum-axis-legend" hidden></span><span id="spectrum-freq-readout" class="plot-readout spectrum-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div><div id="spectrum-overlay-plot" class="tracks-figure"></div><div id="spectrum-overlay-empty" class="tracks-figure-empty" hidden>' + escapeHtml(strings.spectrumNoData) + '</div></div>'
         + '    <div id="pair-divider" class="pair-divider" data-action="pair-divider-drag"' + hintAttr(strings.hintPairDivider) + ' role="separator" tabindex="0" aria-orientation="vertical" aria-label="' + escapeHtml(strings.hintPairDivider) + '"></div>'
         + '    <div id="pair-spectrum-wrap" aria-label="' + escapeHtml(strings.pairSectionTitle) + '">'
-        + '      <div id="pair-spectrum-header" class="spectrum-pane-header"><span id="pair-spectrum-summary"></span><span id="pair-spectrum-legend"></span><span id="pair-spectrum-readout" class="plot-readout spectrum-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>'
+        + '      <div id="pair-spectrum-header" class="spectrum-pane-header"><span id="pair-spectrum-name">' + escapeHtml(strings.pairFigureName) + '</span><span id="pair-spectrum-summary"></span><span id="pair-spectrum-legend"></span><span id="pair-spectrum-readout" class="plot-readout spectrum-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>'
         + '      <div id="pair-spectrum-plot"><div id="pair-spectrum-figure" class="tracks-figure"></div><div id="pair-spectrum-message" style="display:none"></div></div>'
         + '    </div>'
         + '  </div>'

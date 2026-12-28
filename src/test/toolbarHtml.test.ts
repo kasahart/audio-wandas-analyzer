@@ -112,6 +112,14 @@ test('a button\'s or menu\'s spoken name contains the words it shows, in both la
     }
 });
 
+test('the pair figure\'s header starts with its name, in both languages; the panel\'s heading is the power spectrum\'s (R4)', () => {
+    for (const [locale, name, heading] of [['en', 'Transfer function and coherence', 'Power spectrum at cursor (all tracks overlaid)'], ['ja', '伝達関数とコヒーレンス', 'カーソル時刻のパワースペクトル（全トラック重ね合わせ）']] as const) {
+        const { document } = new JSDOM(resultsPaneHtml({ toolbarHtml: '', tracksHtml: '', audioHtml: '', emptyMessage: '', axisWidth: 64, spectrumBandsPerOctave: 0 }, getStrings(locale))).window;
+        assert.equal(document.querySelector('#pair-spectrum-header')?.firstElementChild?.textContent, name);
+        assert.equal(document.querySelector('.spectrum-section-title')?.textContent, heading);
+    }
+});
+
 test('the toolbar\'s Box zoom arms a drag on the tracks; the playback parts are not in the toolbar: they are at hand in the bar at the bottom', () => {
     for (const language of ['en', 'ja']) {
         const words = getStrings(language);
