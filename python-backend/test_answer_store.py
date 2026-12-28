@@ -4,6 +4,7 @@ kept on disk."""
 
 from __future__ import annotations
 
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
@@ -207,3 +208,11 @@ def test_a_row_a_figure_shows_is_not_let_go_when_memory_and_disk_are_full() -> N
 
 def test_the_store_asks_the_figure_service_what_is_on_the_screen() -> None:
     assert STORE.in_use == figure_answers.FIGURES.answers_in_use
+    with figure_answers.FIGURES._lock:  # noqa: SLF001 (held while a draw makes room on disk)
+        reader = threading.Thread(target=STORE.in_use, daemon=True)
+        reader.start()
+        reader.join(5)
+        assert not reader.is_alive(), (
+            "Rule: an answer is kept without waiting for another row's way to disk. "
+            "Fix: FigureService.answers_in_use (figures/service.py) takes no lock"
+        )

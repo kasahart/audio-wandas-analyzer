@@ -66,8 +66,9 @@ def _is_on_disk(data: object) -> bool:
 class AnswerStore(Generic[Kept]):
     """The kept answers by key. Beyond the budget the least recently used leave memory first: to ``disk`` those that
     can (``_Movable``) while it has room, the others for good. What a Figure is drawn from now (``in_use``) is never
-    let go: letting go of it frees nothing, since the Figure holds its arrays. Shared by the workers; nothing is
-    written to disk under the store's lock, so an answer is read while another is on its way there."""
+    let go: a waveform's Figure reads its samples here at each read, and without them it has no picture. Shared by the
+    workers; nothing is written to disk under the store's lock, so an answer is read while another is on its way
+    there."""
 
     def __init__(self, budget: int, disk: DiskArrays | None = None) -> None:
         self._budget = budget

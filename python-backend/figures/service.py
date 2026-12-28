@@ -482,6 +482,8 @@ class FigureService:
         self._budget = budget if isinstance(budget, Budget) else Budget(budget)
         self._lock = threading.Lock()
         self._holdings: OrderedDict[str, _Holding] = OrderedDict()
+        #: The keys of the answers the holdings are of, made anew with each change of them (_holdings_changed).
+        self._in_use: frozenset[str] = frozenset()
         self._latest: dict[str, int] = {}
         self._released: OrderedDict[str, None] = OrderedDict()
         #: Figures whose holding was let go over the budget, remembered so a read of them says so (log_no_picture).
@@ -1169,25 +1171,27 @@ class FigureService:
             while True:
                 # The Figure's own holding is not counted: this draw's takes its place.
                 held = sum(item.nbytes for key, item in self._holdings.items() if key != figure_id)
-                in_use = named | self._answers_held()
+                in_use = named | self._in_use
                 verdict = self._budget.reserve(nbytes, held, in_use)
                 other = next((key for key in self._holdings if key != figure_id), None)
                 if verdict == "ok" or other is None or nbytes > self._budget.limit:
                     return verdict
                 self._let_go(other)
 
-    def _answers_held(self) -> frozenset[str]:
-        """The keys of the answers the Figures' holdings are of (the lock is held)."""
-        return frozenset[str]().union(*(item.answers for item in self._holdings.values()))
+    def _holdings_changed(self) -> None:
+        """After every change of the holdings, under the lock."""
+        self._in_use = frozenset[str]().union(*(item.answers for item in self._holdings.values()))
 
     def answers_in_use(self) -> frozenset[str]:
-        """The keys of the answers the Figures are drawn from now: what the answers' store never lets go of."""
-        with self._lock:
-            return self._answers_held()
+        """The keys of the answers the Figures are drawn from now: what the answers' store never lets go of. Without
+        the lock: a draw that makes room holds it while a gigabyte is written to disk, and an answer computed
+        meanwhile need not wait for that."""
+        return self._in_use
 
     def _let_go(self, figure_id: str) -> None:
         """Drop a Figure's holding over the budget (the lock is held): its next read is answered ``no-picture``."""
         self._holdings.pop(figure_id)
+        self._holdings_changed()
         self._evicted[figure_id] = None
         while len(self._evicted) > RELEASED_MEMORY:
             self._evicted.popitem(last=False)
@@ -1209,6 +1213,7 @@ class FigureService:
             self._holdings.pop(figure_id, None)
             self._evicted.pop(figure_id, None)
             self._holdings[figure_id] = holding
+            self._holdings_changed()
             total = sum(item.nbytes for item in self._holdings.values())
             room = self._budget.limit - self._budget.kept()
             for other in list(self._holdings):
@@ -1643,6 +1648,7 @@ class FigureService:
         figure_id = str(request["figureId"])
         with self._lock:
             self._holdings.pop(figure_id, None)
+            self._holdings_changed()
             self._latest.pop(figure_id, None)
             self._released[figure_id] = None
             while len(self._released) > RELEASED_MEMORY:
