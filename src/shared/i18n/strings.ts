@@ -180,7 +180,7 @@ export interface UiStrings {
     reanalyzingStft: string;
     /** A lane whose file changed on disk after it was analysed: nothing more is asked of it until it is analysed again. */
     sourceChangedLane: string;
-    /** A row whose answers are over what the backend keeps: it draws nothing and says so. */
+    /** A row's lane whose samples or levels found no room, in memory or on disk, beside the other rows': it draws nothing and says so. */
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
@@ -1575,7 +1575,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'These recompute when you press Apply; the display below changes as you type.',
         reanalyzingStft: 'Recomputing STFT…',
         sourceChangedLane: 'The file changed after it was analysed',
-        rowTooLarge: 'Too long to draw',
+        rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
@@ -2840,7 +2840,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'ここは「適用」で再計算します。下の表示は入力するとすぐ変わります',
         reanalyzingStft: 'STFT を再計算中…',
         sourceChangedLane: 'ファイルが解析の後に変わりました',
-        rowTooLarge: '長すぎて描けません',
+        rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
