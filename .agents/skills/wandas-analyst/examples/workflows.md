@@ -137,7 +137,7 @@ after = wd.read_wav("after.wav")
 
 
 def leq(signal):
-    # Leq は A 特性をかけた信号の実効値から。Fast の出力の平均は、短い区間では低く出る
+    # 1 チャンネル目の Leq。A 特性をかけた信号の実効値から求める。Fast の出力の平均は、短い区間では低く出る
     return 20 * np.log10(signal.a_weighting().rms[0] / signal.channels[0].ref)
 
 
@@ -185,12 +185,16 @@ print(f"After  loudness: {loudness_a_st} sone")
 import json
 from pathlib import Path
 
-half = min(before.duration, after.duration) / 2
-parts = {"whole": (0, 2 * half), "first_half": (0, half), "second_half": (half, 2 * half)}
-check = {
-    f"reduction_{name}": {"value": float(leq(before.trim(*span)) - leq(after.trim(*span))), "unit": "dB"}
-    for name, span in parts.items()
-}
+
+
+def halves(signal):
+    middle = signal.duration / 2
+    return signal.trim(0, middle), signal.trim(middle, signal.duration)
+
+
+check = {"reduction_whole": {"value": float(reduction), "unit": "dB"}}
+for name, b, a in zip(("first_half", "second_half"), halves(before), halves(after)):
+    check[f"reduction_{name}"] = {"value": float(leq(b) - leq(a)), "unit": "dB"}
 Path("results").mkdir(exist_ok=True)
 Path("results/check.json").write_text(json.dumps(check, ensure_ascii=False, indent=2), encoding="utf-8")
 ```

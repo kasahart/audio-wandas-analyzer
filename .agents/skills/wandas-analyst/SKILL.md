@@ -217,7 +217,7 @@ RESULTS: {results/*.json の中身をそのまま}
 CHECKS: {主張 / 変えた設定 / 元の値 / 変えた後の値 / 残ったとみなす幅 / 印}
 
 タスク（必ずこの構造で出力）。最初に、発見の文章と RESULTS の数値が合っているかを見て、食い違いがあれば「食い違い」に書く。
-文章の数値は打ち込まず、RESULTS での名前を {round_1.lmax_a} の形で書く:
+文章の数値は打ち込まず、RESULTS での名前を {round_1.lmax_a} の形で書く（小数の桁を決めるときは {round_1.lmax_a:2}）:
 ---
 ## 仮説検証
 {各仮説について: 支持/否定/未決 + 根拠}
@@ -300,16 +300,22 @@ def code_cell(source: str) -> dict:
 # 文章に入れる数値は、解析コードが書いたファイルから取る
 results = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in Path("results").glob("*.json")}
 
-def number(name: str, digits: int = 1) -> str:
+def number(name: str, digits: int | None = None) -> str:
+    """小数の桁を決めなければ、1 以上は小数 1 桁、1 未満は有効数字 3 桁（0.04 を 0.0 にしない）。"""
     file, key = name.split(".", 1)
     entry = results[file][key]
     value = entry["value"]
-    text = str(value) if isinstance(value, int) else f"{value:.{digits}f}"
+    if isinstance(value, int):
+        text = str(value)
+    elif digits is None:
+        text = f"{value:.1f}" if abs(value) >= 1 else f"{value:.3g}"
+    else:
+        text = f"{value:.{digits}f}"
     return f"{text} {entry['unit']}".rstrip()
 
 def fill(text: str) -> str:
-    """Synthesis Agent などが書いた {round_1.lmax_a} を値に替える。名前がなければ KeyError で止まる。"""
-    return re.sub(r"\{(\w+\.\w+)\}", lambda match: number(match.group(1)), text)
+    """文章の {round_1.lmax_a} を値に替える。{round_1.lmax_a:2} は小数 2 桁。名前がなければ KeyError で止まる。"""
+    return re.sub(r"\{(\w+\.\w+)(?::(\d+))?\}", lambda m: number(m[1], int(m[2]) if m[2] else None), text)
 
 # Notebook 組み立て
 cells = []
