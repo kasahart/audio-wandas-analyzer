@@ -489,9 +489,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         root.dataset.figure = 'false';
         root.dataset.figureRows = 'false';
         stack.paint(null);
-        if (!overlayScreen.shown()) return;
-        overlayScreen.hide();
-        conclusion.of(null);
+        conclusion.of(null, !!state.heldStep);
+        if (overlayScreen.shown()) overlayScreen.hide();
     };
     /**
      * What is written of the comparison, now (the slots, the base, the chain and its step shown): never of a later one.
@@ -1252,7 +1251,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 base: { name: basePath ? named(basePath, role(basePath)).label : strings.stageConclusionGroup, heard },
                 step: at.step ? stepChipLabel(at.step, strings, region) : '',
                 region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
-            } : null);
+            } : null, !!state.heldStep);
         }
         syncDeltaListen();
         // The spectrograms of the sound the spectrum shown is of, laid over one another: offered where the step shown

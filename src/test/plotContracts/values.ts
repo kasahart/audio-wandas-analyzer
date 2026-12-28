@@ -61,6 +61,7 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/tracks/cursorSpectrumPanel.ts:writeHarmonicsHeader': 'the cursor spectrum header\'s note on its harmonic lines: the frequency the user put them at (the peak mark clicked or the bin read, the same place harmonicGuideLabel names on the first line), as a label names a place; no value of a line',
     'src/webview/runtime/tracks/cursorSpectrumPanel.ts:takenAt': 'whether two times are written alike (compared as text): it says which spectrum the harmonic lines are of, and the text is not shown from here',
     'src/webview/runtime/tracks/cursorPlace.ts:move': 'the lanes\' data-cursor-at attribute (where the time cursor is on the lanes\' axis, s) for the test that a lane\'s click moves it to the time read, not shown',
+    'src/shared/utils/exportArtifact.ts:wavLoopName': 'the region\'s times in the name of the exported WAV, a file\'s name and not a chart\'s value',
     'src/webview/runtime/comparisonRuntime.ts:startComparisonRuntime': 'the page\'s layout markup (buildLayout): toolbar states and counts of the files listed, not a chart\'s value',
     'src/webview/runtime/entry/roleChip.ts:attachRoleChips': 'the role chip\'s menu of slots (compare 1–3), not a value',
     'src/webview/runtime/entry/entryRuntime.ts:syncColumns': 'the table\'s column count for the layout (data-cols), not shown',

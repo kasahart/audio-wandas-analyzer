@@ -10,10 +10,13 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tracks: about 100 or more tracks no longer freeze the panel. Every row read its sound file as it was made; a recording's sound is now read when it is played (#1217).
 - **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
 - Opening a folder works when one of its subfolders cannot be read (`lost+found`, a restricted folder on a share): the rest is listed, and a message names what was left out. Nothing was listed before. The browser version does the same (#1229).
-- A WAV that ends early (a copy that stopped halfway, a recorder that lost power) is marked *Cut off* on its row and its track, with both lengths. The table showed the length the header says, 2.00 s for a file of which 1.00 s is there. A file whose header was never finished is listed under *Unmatched* with the reason, not as 0.00 s; one written to a pipe shows its real length instead of 22369.6 s (#1240).
+- Compare: a step pressed for a moment before it is dragged moves. The sentence above the steps went away while the step was held, the bar jumped up from under the pointer, and the drag never began (#1285).
 - When the computer runs out of memory and the system stops Python, the panel says so in the display language, with the recording it was working on and what helps, instead of "exited unexpectedly (signal SIGKILL)". Linux and macOS; the technical words stay in the log (#1221).
 - Tiles: the position in the bar at the bottom goes along with the tile that plays. It stood where Tracks or Compare last played (#1226).
+- VS Code: exporting a second region of a recording as WAV into the same folder no longer replaces the first. The name now says the region (`fan_loop_0.500-1.200s.wav`), and where a file of that name is there already the new one gets a number (#1232).
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
+- README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
+- A WAV that ends early (a copy that stopped halfway, a recorder that lost power) is marked *Cut off* on its row and its track, with both lengths. The table showed the length the header says, 2.00 s for a file of which 1.00 s is there. A file whose header was never finished is listed under *Unmatched* with the reason, not as 0.00 s; one written to a pipe shows its real length instead of 22369.6 s (#1240).
 
 ## 0.4.0
 
