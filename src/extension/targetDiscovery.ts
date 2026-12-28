@@ -28,6 +28,8 @@ export interface DirectoryListing {
     tree: DirectoryTreeNode[];
     /** True when the listing stopped at `maxEntries`. */
     truncated: boolean;
+    /** Subfolders that could not be read (no permission), by their path from the folder; the listing is without them. */
+    unreadable: string[];
 }
 
 // Hidden folders (.git, .venv) and node_modules hold no recordings worth listing and can hold a great many files.
@@ -65,7 +67,8 @@ function limiter(concurrency: number): <T>(task: () => Thenable<T>) => Promise<T
 
 /**
  * The supported audio files under `rootUri`, folders first. Symbolic links to folders are not followed (a link
- * back up would never end), and the listing stops at `maxEntries`. Cancelling throws `vscode.CancellationError`.
+ * back up would never end), and the listing stops at `maxEntries`. A subfolder that cannot be read is left out and
+ * named; only a failure of `rootUri` itself rejects. Cancelling throws `vscode.CancellationError`.
  */
 export async function buildDirectoryTree(
     rootUri: vscode.Uri,
@@ -76,6 +79,8 @@ export async function buildDirectoryTree(
     const read = limiter(options.concurrency ?? DIRECTORY_READ_CONCURRENCY);
     let seen = 0;
     let truncated = false;
+    const unreadable: string[] = [];
+    const relativeTo = (uri: vscode.Uri): string => path.relative(rootUri.fsPath, uri.fsPath).split(path.sep).join('/');
 
     const reads = new Map<string, Promise<[string, vscode.FileType][]>>();
 
@@ -106,7 +111,14 @@ export async function buildDirectoryTree(
         // Past the cap a folder adds nothing, so its read (perhaps failed or stalled) is not awaited.
         if (truncated) { return []; }
         const pending = reads.get(currentUri.fsPath) ?? startRead(currentUri);
-        const entries = await pending;
+        let entries: [string, vscode.FileType][];
+        try {
+            entries = await pending;
+        } catch (error) {
+            if (currentUri === rootUri) { throw error; }
+            unreadable.push(relativeTo(currentUri));
+            entries = [];
+        }
         reads.delete(currentUri.fsPath);
         if (options.isCancelled?.()) { throw new vscode.CancellationError(); }
         const room = Math.max(0, maxEntries - seen);
@@ -117,7 +129,7 @@ export async function buildDirectoryTree(
         const nodes: DirectoryTreeNode[] = [];
         for (const [name, type] of sortEntries(entries).slice(0, room)) {
             const entryUri = vscode.Uri.joinPath(currentUri, name);
-            const relativePath = path.relative(rootUri.fsPath, entryUri.fsPath).split(path.sep).join('/');
+            const relativePath = relativeTo(entryUri);
             if (listsFolder(name, type)) {
                 const children = await list(entryUri);
                 if (children.length > 0) { nodes.push({ type: 'directory', name, relativePath, children }); }
@@ -129,7 +141,7 @@ export async function buildDirectoryTree(
     }
 
     const tree = await list(rootUri);
-    return { tree, truncated };
+    return { tree, truncated, unreadable };
 }
 
 export async function pickAudioTarget(
