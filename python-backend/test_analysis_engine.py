@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import threading
 import time
+import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
+import wandas as wd
 
 from services import analysis_engine
-from services.analysis_engine import AnalysisEngine
+from services.analysis_engine import AnalysisEngine, compute_spectrogram
 from services.backend_errors import InputError
 from services.calibration_survey import survey_calibration_source
 
@@ -278,3 +280,61 @@ def test_a_file_that_keeps_changing_while_it_is_read_is_an_input_error(
     _replace_while_hashing(monkeypatch, path, changes)
     with pytest.raises(InputError, match="kept changing while it was read"):
         AnalysisEngine().get_file(path)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("factors", [(1.0, 1.0), (1.0, 0.37), (2.5, 0.37)])
+@pytest.mark.parametrize(
+    ("n_fft", "hop", "count"),
+    [
+        (256, 1000, 40_000),  # the last window centred on the recording's end
+        (256, 1000, 40_127),  # the last window cut by the end
+        (256, 1000, 40_500),  # the end in the gap between two windows
+        (256, 1000, 40_873),  # the end one sample into the next window, which weighs nothing
+        (255, 257, 9_999),
+        (256, 257, 10_001),
+    ],
+)
+def test_a_long_recordings_stft_with_gaps_is_the_same_in_parts_bit_for_bit(
+    monkeypatch: pytest.MonkeyPatch, dtype: type, factors: tuple[float, float], n_fft: int, hop: int, count: int
+) -> None:
+    samples = np.random.default_rng(7).standard_normal((2, count)).astype(dtype)
+    frame = wd.from_numpy(samples, sampling_rate=8000).with_calibration(
+        {index: wd.ChannelCalibration(factor=factor, unit="Pa", ref=2e-5) for index, factor in enumerate(factors)}
+    )
+    whole = compute_spectrogram(frame, n_fft, hop, "hann")
+    values = np.asarray(whole.data)
+    for part_samples in (1, 5 * 2 * hop, 7 * 2 * hop):
+        monkeypatch.setattr(analysis_engine, "PART_SAMPLES", part_samples)
+        parts = compute_spectrogram(frame, n_fft, hop, "hann")
+        found = np.asarray(parts.data)
+        assert found.dtype == values.dtype == np.complex128
+        assert found.tobytes() == values.tobytes(), (
+            "Rule: a long recording's overview has the values of the STFT taken at once, bit for bit."
+            " Fix: _sparse_stft_in_parts (services/analysis_engine.py)"
+        )
+        np.testing.assert_array_equal(np.asarray(parts.dB), np.asarray(whole.dB))
+        np.testing.assert_array_equal(parts.frame_center_times, whole.frame_center_times)
+        assert (parts.hop_length, parts.signal_length) == (whole.hop_length, whole.signal_length)
+        assert [channel.level_reference for channel in parts.channels] == [
+            channel.level_reference for channel in whole.channels
+        ]
+        assert parts.labels == whole.labels
+
+
+def test_the_overview_of_a_long_recording_does_not_hold_it_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(analysis_engine, "PART_SAMPLES", 1 << 18)
+    frame = wd.from_numpy(np.zeros((2, 6_000_000), dtype=np.float32), sampling_rate=48_000).cache()
+    compute_spectrogram(frame[:, :600_000], 256, 8_500, "hann")  # what wandas and SciPy keep from a first use
+    tracemalloc.start()
+    try:
+        compute_spectrogram(frame, 256, 8_500, "hann")
+        for _first, _samples in analysis_engine.sample_parts(frame):
+            pass
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 24_000_000, (
+        f"{peak / 1e6:.0f} MB for a 48 MB recording. Rule: the overview's memory follows the windows it reads, not the"
+        " recording's length (issue #1219). Fix: _sparse_stft_in_parts, sample_parts (services/analysis_engine.py)"
+    )
