@@ -1,4 +1,4 @@
-import type { AnalysisResultWithError, DirectoryTreeNode } from '../analysis/analysisTypes';
+import type { DirectoryTreeNode } from '../analysis/analysisTypes';
 
 export class OrderedSelection {
     readonly paths: string[] = [];
@@ -65,14 +65,4 @@ export function diffSelectedAudioFilePaths(
         addedFilePaths: nextSelectedFilePaths.filter((filePath) => !previous.has(filePath)),
         removedFilePaths: previousSelectedFilePaths.filter((filePath) => !next.has(filePath)),
     };
-}
-
-export function collectSelectedResults(
-    selectedFilePaths: string[],
-    cachedResultsByFilePath: Map<string, AnalysisResultWithError>,
-): AnalysisResultWithError[] {
-    return selectedFilePaths.flatMap((filePath) => {
-        const result = cachedResultsByFilePath.get(filePath);
-        return result ? [result] : [];
-    });
 }

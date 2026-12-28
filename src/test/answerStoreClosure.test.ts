@@ -43,7 +43,7 @@ test('a failure\'s pause is kept by the store, and its owner is told once it is 
     } finally {
         mock.timers.reset();
     }
-    const timers = webviewSources().filter(({ file }) => file !== 'src/webview/runtime/common/answerStore.ts')
+    const timers = webviewSources().filter(({ file }) => file !== 'src/webview/runtime/common/answerStore.ts' && file !== 'src/shared/answers/latestAnswers.ts')
         .flatMap(({ file, text }) => (/setTimeout\([^)]*FAILED_RETRY_MS|schedule\(FAILED_RETRY_MS/.test(text) ? [file] : []));
     assert.deepEqual(timers, [], 'a retry after FAILED_RETRY_MS is scheduled by the store (its retried option)');
 });

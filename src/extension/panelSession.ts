@@ -1,4 +1,5 @@
-import { SessionRequests, SourceResults } from '../shared/analysis/analysisSession';
+import { SessionRequests } from '../shared/analysis/analysisSession';
+import { createLatestAnswers, type AnswerVersion } from '../shared/answers/latestAnswers';
 import type { AnalysisResultWithError, DirectoryTreeNode } from '../shared/analysis/analysisTypes';
 
 export interface DisposableLike {
@@ -23,22 +24,21 @@ export interface DirectorySelectionState {
     /** Those not shown because their analysis was cancelled (Python started anew), not because the person unticked them. */
     cancelledFilePaths?: string[];
     selectedFilePaths: string[];
-    cachedResultsByFilePath: Map<string, AnalysisResultWithError>;
-    /** What each cached analysis was made under (the STFT asked and the file's version on disk), beside it. */
-    cachedUnderByFilePath?: Map<string, string>;
 }
+
+const madeUnder = (under: string, analysisRevision: number): AnswerVersion => ({ fileVersion: under, calibration: String(analysisRevision) });
 
 export class PanelSession<P extends PanelPort = PanelPort> {
     readonly panel: P;
     directorySelection: DirectorySelectionState | null = null;
     activeResultPaths: string[] = [];
     private readonly generation = new SessionRequests();
-    private cachedResults = new SourceResults<AnalysisResultWithError>();
     /**
-     * What each cached analysis was made under (analysedUnder: the STFT asked and the file's version on disk): a
-     * file selected again is shown from the cache only under the same, never an analysis of another STFT or version.
+     * The folder's analyses, each kept under what it was made under (analysedUnder: the STFT asked and the file's
+     * version on disk) and its calibration revision: a file selected again is shown from here only under the same,
+     * never an analysis of another STFT, version or calibration.
      */
-    private cachedUnder = new Map<string, string>();
+    private readonly cached = createLatestAnswers<AnalysisResultWithError>();
 
     get latestRequestId(): string | undefined { return this.generation.latestRequestId; }
     private messageDisposable: DisposableLike | null = null;
@@ -56,8 +56,7 @@ export class PanelSession<P extends PanelPort = PanelPort> {
     setDirectorySelection(selection: DirectorySelectionState): void {
         this.invalidateState();
         this.directorySelection = selection;
-        this.cachedResults = new SourceResults(selection.cachedResultsByFilePath);
-        this.cachedUnder = selection.cachedUnderByFilePath ??= new Map<string, string>();
+        this.cached.clear();
         this.activeResultPaths = [];
     }
 
@@ -69,16 +68,21 @@ export class PanelSession<P extends PanelPort = PanelPort> {
     cacheResults(results: AnalysisResultWithError[], under: (filePath: string) => string): void {
         if (!this.directorySelection) { return; }
         for (const result of results) {
-            this.cachedResults.set(result.filePath, result);
-            this.cachedUnder.set(result.filePath, under(result.filePath));
+            this.cached.set(result.filePath, result, { version: madeUnder(under(result.filePath), result.analysisRevision ?? 0) });
         }
     }
 
     /** Whether a file's cached analysis is of this calibration revision and made under `under`; one that is not is let go. */
     hasCachedResult(filePath: string, expectedAnalysisRevision: number, under: string): boolean {
         if (this.directorySelection === null) return false;
-        if (this.cachedUnder.get(filePath) !== under) { this.forgetCached(filePath); return false; }
-        return this.cachedResults.hasRevision(filePath, expectedAnalysisRevision, result => result.analysisRevision ?? 0);
+        if (!this.cached.wanted(filePath, madeUnder(under, expectedAnalysisRevision))) return true;
+        this.cached.delete(filePath);
+        return false;
+    }
+
+    /** The kept analyses of these files, in their order; a file with none is left out. */
+    cachedResults(filePaths: readonly string[]): AnalysisResultWithError[] {
+        return filePaths.flatMap((filePath) => this.cached.get(filePath) ?? []);
     }
 
     /**
@@ -104,16 +108,14 @@ export class PanelSession<P extends PanelPort = PanelPort> {
 
     /** A file written on disk: its cached analysis is of the old version. */
     forgetCached(filePath: string): void {
-        this.cachedResults.delete(filePath);
-        this.cachedUnder.delete(filePath);
+        this.cached.delete(filePath);
         this.readUnder.delete(filePath);
     }
 
     clearDirectorySelection(): void {
         this.invalidateState();
         this.directorySelection = null;
-        this.cachedResults = new SourceResults();
-        this.cachedUnder = new Map();
+        this.cached.clear();
     }
 
     getActiveFilePaths(): string[] {
@@ -168,7 +170,7 @@ export class PanelSession<P extends PanelPort = PanelPort> {
         this.pythonEnvironmentSubscription?.dispose();
         this.pythonEnvironmentSubscription = null;
         this.directorySelection = null;
-        this.cachedResults = new SourceResults();
+        this.cached.clear();
         this.activeResultPaths = [];
     }
 

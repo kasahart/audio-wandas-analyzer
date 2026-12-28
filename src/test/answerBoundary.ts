@@ -294,7 +294,7 @@ export function findAnswerWrites(file: string, source: ts.SourceFile, checker: t
         // The store's own (createAnswerStore, createLatestAnswers): that is where answers go.
         const type = checker.getTypeAtLocation(receiver);
         const symbol = type.aliasSymbol ?? type.getSymbol();
-        if (symbol?.declarations?.some(item => /answer(Store|Types)\.ts$/.test(item.getSourceFile().fileName))) return false;
+        if (symbol?.declarations?.some(item => /(answer(Store|Types)|shared\/answers\/latestAnswers)\.ts$/.test(item.getSourceFile().fileName))) return false;
         // A field of an object (a class's own `this.x` too): kept with the object.
         if (ts.isPropertyAccessExpression(receiver) || ts.isElementAccessExpression(receiver)) return true;
         if (!ts.isIdentifier(receiver)) return false;

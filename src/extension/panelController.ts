@@ -12,7 +12,6 @@ import {
 import { type AnalyzeSelectedFilesMessage, type SelectionTargetKind } from '../shared/utils/audioTarget';
 import {
     collectAudioFilePaths,
-    collectSelectedResults,
     diffSelectedAudioFilePaths,
     sanitizeSelectedAudioFilePaths,
 } from '../shared/utils/directorySelection';
@@ -410,7 +409,6 @@ export class PanelController implements vscode.Disposable {
                 tree,
                 allFilePaths: filePaths,
                 selectedFilePaths: [],
-                cachedResultsByFilePath: new Map(),
             });
             session.setActiveResults([]);
             this.syncWatchers(session);
@@ -836,7 +834,7 @@ export class PanelController implements vscode.Disposable {
                 const dropped = new Set(uncached);
                 selection.selectedFilePaths = selection.selectedFilePaths.filter((filePath) => !dropped.has(filePath));
                 selection.cancelledFilePaths = [...selection.cancelledFilePaths ?? [], ...dropped];
-                await this.updateDirectorySession(session, collectSelectedResults(selection.selectedFilePaths, selection.cachedResultsByFilePath));
+                await this.updateDirectorySession(session, session.cachedResults(selection.selectedFilePaths));
                 return;
             }
             if (session.isDisposed || session.directorySelection !== selection) { return; }
@@ -850,7 +848,7 @@ export class PanelController implements vscode.Disposable {
         this.analysis.warmup();
         await this.updateDirectorySession(
             session,
-            collectSelectedResults(selection.selectedFilePaths, selection.cachedResultsByFilePath),
+            session.cachedResults(selection.selectedFilePaths),
         );
         await this.refreshStalePanelResults(session);
     }

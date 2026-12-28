@@ -21,13 +21,10 @@ export class SessionRequests extends RequestGeneration {
     }
 }
 
-// Borrowed native caches retain entries when detached. Owned Web sources release
-// resources only on drop/clear; selecting a source never changes ownership.
-export class SourceResults<S> {
-    constructor(
-        private records = new Map<string, S>(),
-        private readonly release?: (source: S) => void,
-    ) {}
+/** The recordings the browser version has open: each one's resources are released when it is dropped, never by selecting it. */
+export class OpenSources<S> {
+    private readonly records = new Map<string, S>();
+    constructor(private readonly release: (source: S) => void) {}
 
     get size(): number { return this.records.size; }
     get(path: string): S | undefined { return this.records.get(path); }
@@ -37,24 +34,17 @@ export class SourceResults<S> {
     set(path: string, source: S): void {
         const previous = this.records.get(path);
         this.records.set(path, source);
-        if (previous !== undefined && previous !== source) this.release?.(previous);
+        if (previous !== undefined && previous !== source) this.release(previous);
     }
     delete(path: string): void {
         const source = this.records.get(path);
         if (source === undefined) return;
         this.records.delete(path);
-        this.release?.(source);
+        this.release(source);
     }
     clear(): void {
         const records = [...this.records.values()];
         this.records.clear();
-        records.forEach(source => this.release?.(source));
-    }
-    hasRevision(path: string, expected: number, revision: (source: S) => number): boolean {
-        const source = this.records.get(path);
-        if (source === undefined) return false;
-        if (revision(source) === expected) return true;
-        this.delete(path);
-        return false;
+        records.forEach(source => this.release(source));
     }
 }

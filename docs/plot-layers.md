@@ -19,7 +19,7 @@ a figure (headers, the entry table, the report) is [plot-contracts.md](plot-cont
 
 | Part | File | Decides | Does not |
 | --- | --- | --- | --- |
-| 1. Answer store | `src/webview/runtime/common/answerStore.ts`, `answerTypes.ts` | What the host answered, under which key, and whether it is still right: pending, ready, empty, failed, missing. How long a failure stands and when it is asked again. | Decide what a figure draws of an answer. |
+| 1. Answer store | `src/webview/runtime/common/answerStore.ts`, `answerTypes.ts`; `src/shared/answers/latestAnswers.ts`, the part the extension host uses too | What the host answered, under which key, and whether it is still right: pending, ready, empty, failed, missing. How long a failure stands and when it is asked again. | Decide what a figure draws of an answer. |
 | 2. Figure model | `src/webview/runtime/common/figureModel.ts` | The words the screens write outside a figure: a heading's count and why a recording was left out (as the figure service counted them), a median's calibration, a CSV column's title, a typed range's ends. | Keep anything between calls, or hold an answer. Decide which recordings a figure counts, its axes or its ranges: those are the figure service's. |
 | 3. Figure | `src/webview/figure/`, `python-backend/figures/` | What a picture holds (the service) and how it is drawn, read and zoomed (the Figure). | Hold a value: the Figure draws points and writes the one point the service read. |
 | 4. Drawn points | `python-backend/figures/thinning.py`, `FigureDrawn` in the generated protocol types | Which numbers are points thinned to be drawn: they are made in one file and drawn in one folder. | Reach a readout, a range, a count or a file. |
@@ -31,7 +31,7 @@ file's version and calibration, the full recipe, the region and the analysis con
 answers share a key only when every part is the same.
 
 Some screens show the latest answer of each file while a newer one is on its way (the table's lengths and channels).
-They keep it with `createLatestAnswers`, under the version it was asked under. `wanted(file, version)` then says
+They keep it with `createLatestAnswers` (as the extension host keeps a folder's analyses, `panelSession.ts`), under the version it was asked under. `wanted(file, version)` then says
 whether to ask again: there is no answer of that version, or its failure is past its pause. An answer that comes after
 its file changed keeps the version it was asked under, so it is never taken for the new file's.
 Tests: `src/test/entryHeaders.test.ts` › a header asked for before the file was written again is not taken for the new file's: it is read once more
