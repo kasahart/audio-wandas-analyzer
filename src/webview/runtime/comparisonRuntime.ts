@@ -471,7 +471,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         banded: () => !!listenBand.now(),
         regionOff: () => regionInView.off(),
         picture: { paintFrame: (...given) => pictureTouch.paintFrame(...given), frameWords: () => pictureTouch.frameWords() },
-        windowBands: { windowBand: (index, channel) => cursorAnswers.windowBand(index, channel), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
+        windowBands: { windowBand: index => cursorAnswers.windowBand(index), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
         noSpectrum: () => layout.spectrumCollapsed || playback.isRunning(),
         light: isLightTheme,
     });

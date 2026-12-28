@@ -255,23 +255,26 @@ export function createCursorAnswers(deps: CursorAnswersDeps) {
             window: slice.window,
         };
     }
-    /** The window band a lane shows: the last one while answers are held back (holding), so that all move together. */
-    function windowBand(trackIndex: number, channelIndex: number): AnalysisWindowBand | null {
+    /**
+     * The window band every lane of a track shows: the last one while answers are held back (holding), so that all move
+     * together. One per track, not per channel: the cursor spectrum's caption reads it too, and what it read first is
+     * what each channel's lane then shows.
+     */
+    function windowBand(trackIndex: number): AnalysisWindowBand | null {
         const holds = holding();
         const trackId = trackStore.idAtProtocolIndex(trackIndex), record = trackId ? trackStore.get(trackId) : undefined;
         if (!record) return null;
-        const key = record.id + ':' + channelIndex;
         // A hidden track keeps no band to show again when it comes back.
         if (record.runtime.hidden) {
-            shownBands.delete(key);
+            shownBands.delete(record.id);
             return null;
         }
         // While playing no band is drawn: the header's caption reads the live one and nothing is kept for after.
         if (deps.playing()) return windowNow(record);
         // A track with nothing shown yet (after playback, or just shown again) waits for the others too.
-        if (holds) return shownBands.get(key) ?? null;
+        if (holds) return shownBands.get(record.id) ?? null;
         const band = windowNow(record);
-        shownBands.set(key, band);
+        shownBands.set(record.id, band);
         return band;
     }
 

@@ -22,7 +22,7 @@ import { stepLabel, stepNamed } from './stepLabels';
 import { secondsSpanText } from '../../../shared/utils/numberText';
 import { createStepHistory } from './stepHistory';
 import { stepChipsHtml, stepListHtml, stepListKey, type StepChipsContext } from './stepChips';
-import { attachStepDrag, attachStepHold } from './stepGestures';
+import { attachStepDrag, attachStepGrip, attachStepHold } from './stepGestures';
 import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from './stepForm';
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext, type StepMenuState } from './stepMenu';
 import { presetOf, presetRecipe, RECIPE_PRESETS, type RecipePreset } from '../../../shared/recipe/recipePresets';
@@ -203,6 +203,8 @@ export function createStepBar(deps: {
     const menuHtml = (): string => (menu && state.recipe ? stepMenuHtml(menu, menuContext(state.recipe)) : '');
     /** What the bar last drew, and its first node, so that a repaint with the same chain keeps the same elements. */
     let drawn: { html: string; first: ChildNode | null } | null = null;
+    /** Drawing waits for the release of the chip pressed or dragged. */
+    let drawLate = false;
     function render(): void {
         const steps = state.recipe ? recipeSteps(state.recipe, limits()) : [];
         const form = open ? steps.find(step => step.id === open) : undefined;
@@ -210,6 +212,9 @@ export function createStepBar(deps: {
         // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
         // it then would replace a step between its press and its release, and the click would be lost (#960).
         if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
+        // Nor under a press or a drag: it is drawn at the release.
+        if (gripped()) { drawLate = true; return; }
+        drawLate = false;
         const focused = keyboardFocus(), held = element.contains(document.activeElement);
         element.innerHTML = html;
         drawn = { html, first: element.firstChild };
@@ -611,6 +616,7 @@ export function createStepBar(deps: {
     // The row is fitted again as its width changes (jsdom has no layout, nor this).
     const observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(fit) : null;
     observer?.observe(element);
+    const gripped = attachStepGrip(element, view, () => { if (drawLate) render(); });
     const hold = attachStepHold(element, view, {
         stepAt: id => (state.recipe ? all(state.recipe).find(item => item.id === id) : undefined),
         canHold: step => deps.canHold?.(step) ?? false,

@@ -45,10 +45,10 @@ export function createRowLayer(deps: RowLayerDeps): TrackRowsScreenDeps['layer']
     };
     const paintCursor = (ctx: CanvasRenderingContext2D, width: number, height: number, style = levelCursorLineStyle()): void => drawDashedTimeLine(ctx, deps.cursor(), deps.shown(), width, height, style);
     /** The span behind the spectrum currently shown for this track, on the tracks' time; none when that spectrum is not a backend slice. */
-    const paintAnalysisWindow = (ctx: CanvasRenderingContext2D, width: number, height: number, row: ScreenRow, channel: number): void => {
+    const paintAnalysisWindow = (ctx: CanvasRenderingContext2D, width: number, height: number, row: ScreenRow): void => {
         // (The bands from before playback are not shown again when it stops.)
         if (deps.noSpectrum()) { deps.windowBands.forgetWindowBands(); return; }
-        const band = deps.windowBands.windowBand(row.index, channel);
+        const band = deps.windowBands.windowBand(row.index);
         if (band) drawAnalysisWindowBand(ctx, band, deps.shown(), width, height, deps.light());
     };
     return (row, channel, lanes) => {
@@ -63,7 +63,7 @@ export function createRowLayer(deps: RowLayerDeps): TrackRowsScreenDeps['layer']
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, window.devicePixelRatio || 1, lanes, (ctx, width, height, lane) => {
             if (lane === TRACK_WAVE_LANE) {
                 if (deps.regionOff()) paintLoopOff(ctx, width, height); else paintLoop(ctx, width, height);
-                paintAnalysisWindow(ctx, width, height, row, channel);
+                paintAnalysisWindow(ctx, width, height, row);
                 paintCursor(ctx, width, height, waveformCursorLineStyle(window.getComputedStyle(document.body).getPropertyValue('--text').trim()));
                 return;
             }

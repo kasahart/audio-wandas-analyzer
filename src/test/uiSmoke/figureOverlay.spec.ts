@@ -794,6 +794,26 @@ test('a step pressed for as long as a hold and then dragged moves: the bar stays
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
+test('a chip pressed for a while and then dragged is moved: the steps stay under the pointer, and are not drawn anew under it (#1250)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    const stop = await openComparison(page);
+    await settled(page);
+    const bar = page.locator('.track-stage-bar');
+    const filter = bar.locator('.step-chip', { hasText: 'HPF' }), spectrum = bar.locator('[data-step-id="node-2"]');
+    const from = (await spectrum.boundingBox())!, to = (await filter.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    // Longer than a tap: the picture without the step is shown, which has no sentence over the steps.
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-held', 'node-2');
+    await settled(page);
+    expect(await spectrum.boundingBox(), 'Rule: a chip held stays under the pointer. Fix: of(), held, in src/webview/runtime/compare/conclusionLine.ts').toEqual(from);
+    await page.mouse.move(to.x + 14, to.y + 8);
+    await page.mouse.move(to.x + 4, to.y + 8);
+    await page.mouse.up();
+    await expect(filter, 'Rule: a drag moves the step however long the chip was pressed before it. Fix: attachStepGrip in src/webview/runtime/steps/stepGestures.ts').toHaveClass(/is-invalid/);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
 test('a step let go beside a chip, where the mark stands in the gap before it, is moved there as on the chip itself', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     const stop = await openComparison(page);
@@ -849,6 +869,8 @@ test('the spectrum overlay\'s CSV is every bin of every line exactly as the back
     const stop = await openComparison(page);
     await page.locator('[data-action="stage-diff"]').click();
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.lanes.map(lane => lane.id).join(); }, { timeout: 30_000 }).toBe('overlay,delta');
+    // (Drawn again at another size, no picture is on screen for a moment: the one that stays is meant.)
+    await settled(page);
     const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
     expect(shown).toMatch(/^[0-9a-f]{32}$/u);
     // The CSV: named by the picture's data id.
@@ -933,6 +955,7 @@ test('「One lane per track」 shows the same lines a lane a recording on the on
     expect(read.mark!.line).toBe('compare1');
     expect(read.readout).toMatch(/^compare\.wav \/ .+ k?Hz \/ .+ dBFS$/u);
     // The CSV and the PNG are of this picture (its data id): each recording's every bin, no Δ column.
+    await settled(page);
     const shown = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { dataId: string } }).__figureInspect().dataId);
     await exportFrom(page, 'stage-export-csv');
     await expect.poll(async () => (await downloads(page)).map(item => item.download)).toContain(`spectrum-overlay_${shown}.csv`);

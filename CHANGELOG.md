@@ -6,6 +6,9 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Compare: a step's chip is not drawn anew while it is pressed or dragged. When an answer came just then, the drag was lost (#1250).
+- Compare: 1–6 and 0 pressed right after opening it choose what to compare. They could go to the button last pressed in Tracks and give that recording a role (#1250).
+- Tracks: opening a track's **…** menu while another's is open no longer closes both now and then, and after a pause the analysis window shows on every channel, not on the first alone for a moment (#1250).
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
 - Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
 - VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).

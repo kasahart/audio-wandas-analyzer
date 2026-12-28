@@ -142,6 +142,7 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     await expect(note).not.toContainText('heights differ');
     await expect(note).toContainText('Faint is not silent');
     // The comparison's own lines and Δ are as they were: no value changed.
+    await settled(page);
     const after = await seen(page, LINES);
     expect(after.headline).toBe(before.headline);
     expect(after.headlineBand).toEqual(before.headlineBand);

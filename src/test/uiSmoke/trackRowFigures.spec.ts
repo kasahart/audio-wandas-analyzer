@@ -829,8 +829,9 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
     for (const key of ['ArrowRight', 'ArrowUp']) {
         await handle.focus();
         // Eight presses in one go: sent one by one, a busy machine can leave more than the keys' rest (200 ms) between two of them, and the run is then two runs.
-        await handle.evaluate((element, pressed) => {
-            for (let i = 0; i < 8; i += 1) for (const type of ['keydown', 'keyup']) element.dispatchEvent(new KeyboardEvent(type, { key: pressed, code: pressed, bubbles: true, cancelable: true }));
+        // (On what has the focus, as keys are: the handle is written anew as its sound comes, and an old one hears nothing.)
+        await page.evaluate(pressed => {
+            for (let i = 0; i < 8; i += 1) for (const type of ['keydown', 'keyup']) document.activeElement!.dispatchEvent(new KeyboardEvent(type, { key: pressed, code: pressed, bubbles: true, cancelable: true }));
         }, key);
         await expect.poll(() => bandAsks(page), { message: `${keysRule} (${key})` }).toBe(asks + 1);
         await expect(first).toHaveText('…');

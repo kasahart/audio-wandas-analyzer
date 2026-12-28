@@ -74,6 +74,8 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             line.hidden = !next;
         },
         paint(peak, playing, band) {
+            // (Only its room is kept while a step is held: with other words it could be of another height.)
+            if (line.classList.contains('is-kept')) return;
             const html = now ? conclusionHtml(strings, peak, now) : '';
             if (html !== written) say.innerHTML = written = html;
             note.textContent = now ? conclusionOf(strings, peak, now) : '';
@@ -85,6 +87,6 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             listen.hidden = !band;
             base.hidden = !band || !now?.base.heard;
         },
-        words: () => ({ said: line.hidden ? '' : say.textContent ?? '', of: line.hidden ? '' : note.textContent || delta.textContent || '' }),
+        words: () => ({ said: !now ? '' : say.textContent ?? '', of: !now ? '' : note.textContent || delta.textContent || '' }),
     };
 }
