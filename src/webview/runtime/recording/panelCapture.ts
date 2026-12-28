@@ -79,7 +79,7 @@ export function createPanelCapture(deps: PanelCaptureDeps): PanelCapture {
                     stopPolling();
                     const kept = await ask('keep', { name, maxFrames, limitReached });
                     if (kept.seconds > 0) {
-                        announce((interrupted ? strings.recordingInterrupted : '') + (limitReached ? strings.recordingLimitReachedFile : '')
+                        announce((kept.cut ? strings.recordingCut.replace('{reason}', kept.cut) : interrupted ? strings.recordingInterrupted : '') + (limitReached ? strings.recordingLimitReachedFile : '')
                             + strings.recordingSaved.replace('{name}', name).replace('{time}', clockText(kept.seconds)).replace('{path}', kept.path ?? name)
                             + (kept.gaps ? strings.recordingGaps.replace('{count}', String(kept.gaps)) : ''));
                     }

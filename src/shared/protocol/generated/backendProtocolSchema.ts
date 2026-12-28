@@ -4388,6 +4388,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "overflows": {
                     "type": "integer",
                     "minimum": 0
+                },
+                "cut": {
+                    "type": "string"
+                },
+                "notWritten": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -5674,6 +5680,8 @@ export interface RecordStopPayload {
 export interface RecordStopResult {
     frames: number;
     overflows: number;
+    cut?: string;
+    notWritten?: string;
 }
 
 export interface RecordCancelPayload {
