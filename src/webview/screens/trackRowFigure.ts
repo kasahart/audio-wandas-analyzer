@@ -139,7 +139,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
         const made = createFigure({
             document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
             margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0 }, acrossAxis: deps.timeAxis === true, pressFocuses: true, leaveForgets: true,
-            laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepWhileWaiting: true, waitingWords: true, ahead: ROW_AHEAD, lineUnder: true,
+            laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepsEmptyLanes: true, keepWhileWaiting: true, waitingWords: true, ahead: ROW_AHEAD, lineUnder: true,
             ...(deps.readout ? { readout: deps.readout } : {}),
             ...(deps.hint ? { hint: deps.hint } : {}),
             ...(deps.under ? { imageUnder: () => deps.under?.() } : {}),

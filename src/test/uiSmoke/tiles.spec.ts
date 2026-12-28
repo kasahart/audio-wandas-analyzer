@@ -1485,6 +1485,8 @@ test('the tiles settle where the ranges\' row decides whether one more line of t
         await page.setViewportSize({ width: 1000, height: 900 + (2 * line - 6) - settled.height });
         await expect.poll(async () => (await room()).height).toBe(2 * line - 6);
         await expect.poll(drawn, { timeout: 60_000 }).toBe(true);
+        // The third line, on screen before, is taken away once, a moment after the window is lower: watched from there on.
+        await expect.poll(async () => (await room()).tops.length, 'the lines of tiles in the room').toBe(2);
         const heights = await page.evaluate(async () => {
             const box = document.querySelector<HTMLElement>('[data-entry-tiles]')!;
             const seen: number[] = [];

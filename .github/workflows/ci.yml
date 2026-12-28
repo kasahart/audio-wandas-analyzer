@@ -32,10 +32,11 @@ jobs:
         # macOS is a target OS, but GitHub often has no hosted macOS runner free: the job then waits 15 minutes and is
         # cancelled with "The job was not acquired by Runner of type hosted even after multiple attempts", although no
         # step ran. So pull requests and pushes to main run Linux and Windows only, and macOS runs where a wait does
-        # no harm: weekly on main (schedule), on demand (workflow_dispatch: Actions > CI > Run workflow), and on the
+        # no harm: weekly on main (schedule), on demand (workflow_dispatch: Actions > CI > Run workflow; not python-pins.yml's, whose run
+        # stands for a pull request's), and on the
         # tagged commit of a release (release.yml calls this workflow on a tag push, so the ref is refs/tags/...).
         os: >-
-          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+          ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/automation/python-pins') || startsWith(github.ref, 'refs/tags/'))
           && '["ubuntu-latest", "windows-latest", "macos-latest"]'
           || '["ubuntu-latest", "windows-latest"]') }}
     env:

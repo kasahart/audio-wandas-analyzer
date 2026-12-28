@@ -53,6 +53,12 @@ export interface UiStrings {
     recordingStoppedReplaced: string;
     recordingInterrupted: string;
     recordingLeft: string;
+    recordingCut: string;
+    recordingNoRoom: string;
+    recordingNotWritten: string;
+    recordingDropAsk: string;
+    recordingDropSave: string;
+    recordingDrop: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -174,7 +180,7 @@ export interface UiStrings {
     reanalyzingStft: string;
     /** A lane whose file changed on disk after it was analysed: nothing more is asked of it until it is analysed again. */
     sourceChangedLane: string;
-    /** A row whose answers are over what the backend keeps: it draws nothing and says so. */
+    /** A row's lane whose samples or levels found no room, in memory or on disk, beside the other rows': it draws nothing and says so. */
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
@@ -1464,7 +1470,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNeedsSounddevice: 'Recording needs the Python package sounddevice in {command}. Analysis does not need it.',
         recordingNeedsPortAudio: 'Recording needs the PortAudio library, which sounddevice uses. On Ubuntu: sudo apt install libportaudio2',
         recordingInstall: 'Install sounddevice',
-        recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
+        recordingNotSaved: 'The recording was dropped.',
         recordingSaveLabel: 'Save recording',
         recordingElsewhere: 'Another Audio Analyzer panel is recording. Stop or cancel that recording first.',
         recordingGaps: ' The input dropped {count} block(s) that were not taken in time, so the take has gaps there.',
@@ -1472,6 +1478,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStoppedReplaced: 'Something else was opened in the panel, so recording stopped. ',
         recordingInterrupted: 'Recording was cut off, because Python stopped. What had been recorded until then is kept. ',
         recordingLeft: 'An earlier recording had been cut off before it was saved. ',
+        recordingCut: 'Recording was cut off, because its temporary file could not be written ({reason}). What had been recorded until then is kept. ',
+        recordingNoRoom: 'Nothing was recorded, because the temporary file could not be written ({reason}).',
+        recordingNotWritten: 'The recording could not be saved as {path}: {reason}. It is still kept: choose another place.',
+        recordingDropAsk: 'The recording ({time}) is not saved yet. Drop it?',
+        recordingDropSave: 'Choose where to save…',
+        recordingDrop: 'Drop the recording',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -1562,7 +1574,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'These recompute when you press Apply; the display below changes as you type.',
         reanalyzingStft: 'Recomputing STFT…',
         sourceChangedLane: 'The file changed after it was analysed',
-        rowTooLarge: 'Too long to draw',
+        rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
@@ -2092,7 +2104,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'Help',
         helpOpen: '? Help',
         hintHelpOpen: 'How to use, keys and symbols (? / F1)',
-        helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (legend chips, keys 0–3)\nClick a step to see its result; ＋ adds a wandas step; then Export',
+        helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (legend chips, keys 0–3); its first line says where they differ most, ▶ beside it plays that band\n“Steps: …” opens the step bar: click a step to see its result, ＋ adds a wandas step; then “Export this result”',
         helpSpectrogramTitle: 'How to read a spectrogram',
         helpSpectrogram: 'Time runs across. Frequency goes up: low sounds at the bottom, high ones at the top\nThe colour is the level: the louder, the darker in a light theme and the brighter in a dark one\nA horizontal line is a steady tone; a vertical stripe is a knock\nA slanted line is a sound that follows the speed, as when a motor runs up',
         screenHelpSymbols: '☐ / ☑ (first column)\ta row\'s file off / on a track (T, or Enter / Space on it); the head\'s ⊟: some of them\n● ■ ◆ (on a step)\ta step\'s output: a time signal / an image / a spectrum\ndistribution\tthe chosen value per group: bars, a dot per recording when a group has few, a tick per recording below them\nAlt+drag on it\ta range of the value: a chip that narrows the table (× or Esc takes it off)\n┃ (coloured)\ta row with a role, in the role\'s colour\n0–3\tthe roles: 0 the base, 1–3 the recordings to compare (keys 0–3 on a row, or the legend chips in Compare)\nblue\tbase\nyellow / purple / magenta\tcompare 1 / 2 / 3 (badge and line)\ngreen\tΔ (compare − base), not good or bad\norange\ta step that cannot run, or a recording that could not be read',
@@ -2722,7 +2734,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNeedsSounddevice: '録音には {command} に Python パッケージ sounddevice が要ります。解析には要りません。',
         recordingNeedsPortAudio: '録音には sounddevice が使う PortAudio ライブラリが要ります。Ubuntu では sudo apt install libportaudio2 で入ります。',
         recordingInstall: 'sounddevice を入れる',
-        recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
+        recordingNotSaved: '録音を捨てました。',
         recordingSaveLabel: '録音を保存',
         recordingElsewhere: '別の Audio Analyzer のパネルで録音中です。先にそちらを止めるか取り消してください。',
         recordingGaps: '取り込みが間に合わず入力が {count} 回落ちたので、録音にはその分の抜けがあります。',
@@ -2730,6 +2742,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStoppedReplaced: 'パネルで別のものを開いたので録音を止めました。',
         recordingInterrupted: 'Python が止まったため、録音が途中で終わりました。そこまでの音は残っています。',
         recordingLeft: '前の録音が、保存される前に途中で終わっていました。',
+        recordingCut: '一時ファイルに書けなくなったため ({reason})、録音が途中で終わりました。そこまでの音は残っています。',
+        recordingNoRoom: '一時ファイルに書けなかったため ({reason})、何も録音できませんでした。',
+        recordingNotWritten: '録音を {path} に保存できませんでした: {reason}。録音はまだ残っています。別の保存先を選んでください。',
+        recordingDropAsk: '録音 ({time}) はまだ保存していません。捨てますか？',
+        recordingDropSave: '保存先を選ぶ…',
+        recordingDrop: '録音を捨てる',
         recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
         recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
@@ -2820,7 +2838,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'ここは「適用」で再計算します。下の表示は入力するとすぐ変わります',
         reanalyzingStft: 'STFT を再計算中…',
         sourceChangedLane: 'ファイルが解析の後に変わりました',
-        rowTooLarge: '長すぎて描けません',
+        rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
@@ -3350,7 +3368,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'ヘルプ',
         helpOpen: '? ヘルプ',
         hintHelpOpen: '使い方・キー・記号（? / F1）',
-        helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例のチップ、キー 0–3）\n手順を押すとその手順の結果。＋ で wandas の処理を足し、書き出す',
+        helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例のチップ、キー 0–3）。1 行目に差がいちばん大きい所が出て、横の ▶ でその帯を聴ける\n「手順：…」で手順バーを開く。手順を押すとその結果、＋ で wandas の処理を足す。最後に「この結果を書き出す」',
         helpSpectrogramTitle: 'スペクトログラムの見方',
         helpSpectrogram: '横は時間、縦は周波数。下が低い音、上が高い音\n色は音の大きさ。大きいほど、明るいテーマでは濃く、暗いテーマでは明るい\n横に続く線は鳴り続ける音、縦の筋は打音\n斜めの線は回転数や速度につれて変わる音（モーターの立ち上がりなど）',
         screenHelpSymbols: '☐ / ☑（先頭の列）\t行のファイルがトラックにない / ある（T、またはそこで Enter / Space）。見出しの ⊟ は一部だけ\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布の Alt+ドラッグ\t値の範囲。表を絞るチップになる（× か Esc で解除）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または「重ねる」の凡例のチップ）\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',

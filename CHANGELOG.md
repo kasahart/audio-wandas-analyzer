@@ -4,21 +4,25 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
-**Changed**
-
-- Updated to wandas 0.16.0 (#1227).
-- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
-
 **Fixed**
 
 - VS Code: a recording is no longer lost when Python stops while it is made (out of memory on another recording, or restarted because it did not answer). The recording ends there, and what had been recorded is saved and added as on Stop, with a word that it was cut off. If VS Code itself was gone too, the next Record saves it first (#1225).
 - Tracks: about 100 or more tracks no longer freeze the panel. Every row read its sound file as it was made; a recording's sound is now read when it is played (#1217).
+- VS Code: a recording that could not be saved (a write-protected card, a full disk, a drive that was pulled) is no longer deleted. The panel says why and asks for another place, and closing the save dialog asks before the recording is dropped. When the disk of its temporary file fills while recording, what had been written is saved (#1228).
 - **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
 - Opening a folder works when one of its subfolders cannot be read (`lost+found`, a restricted folder on a share): the rest is listed, and a message names what was left out. Nothing was listed before. The browser version does the same (#1229).
+- Compare: a step pressed for a moment before it is dragged moves. The sentence above the steps went away while the step was held, the bar jumped up from under the pointer, and the drag never began (#1285).
 - When the computer runs out of memory and the system stops Python, the panel says so in the display language, with the recording it was working on and what helps, instead of "exited unexpectedly (signal SIGKILL)". Linux and macOS; the technical words stay in the log (#1221).
+- Trend: a damaged file of the folder's summary no longer blocks the view for good. The summary starts empty and *Update summary* computes it again (#1241).
 - Tiles: the position in the bar at the bottom goes along with the tile that plays. It stood where Tracks or Compare last played (#1226).
+- Tracks: **the waveforms stay when several long recordings or many channels are shown.** All rows shared 768 MiB for their samples and levels, and what came last pushed out the others, also rows on the screen; what does not fit in memory is now kept in temporary files on the disk (up to 16 GiB, always leaving 2 GiB free; gone when Python lets go of the row or ends), so a recording of over an hour is drawn too. A row that really has no room says so, in the waveform's own place, instead of "Too long to draw" over the spectrogram, and is asked again when another row leaves the screen. The browser version has no disk to use: only the words and their place change there (#1222).
 - VS Code: exporting a second region of a recording as WAV into the same folder no longer replaces the first. The name now says the region (`fan_loop_0.500-1.200s.wav`), and where a file of that name is there already the new one gets a number (#1232).
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
+- Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
+- README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
+- Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
+- Updated to wandas 0.16.0 (#1227).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
 - Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
 
 ## 0.4.0

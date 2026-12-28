@@ -767,6 +767,33 @@ test('a step dragged to where the next cannot run, that one pressed to read why,
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
+test('a step pressed for as long as a hold and then dragged moves: the bar stays under the pointer while the step is held (#1285)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
+    const stop = await openComparison(page);
+    const bar = page.locator('.track-stage-bar'), stage = page.locator('.track-stage');
+    const moving = bar.locator('.step-chip[data-step-id="node-2"]'), filter = bar.locator('.step-chip', { hasText: 'HPF' });
+    await expect(page.locator('.stage-conclusion')).toBeVisible();
+    const from = (await moving.boundingBox())!, to = (await filter.boundingBox())!;
+    // (Where the step stands in every frame: the line above it goes only until the picture without the step is in, however soon that is.)
+    await moving.evaluate(chip => {
+        const tops = new Set<number>();
+        (window as unknown as { __chipTops: Set<number> }).__chipTops = tops;
+        const look = (): void => { tops.add(chip.getBoundingClientRect().top); requestAnimationFrame(look); };
+        look();
+    });
+    await page.mouse.move(from.x + 12, from.y + from.height / 2);
+    await page.mouse.down();
+    await expect(stage).toHaveClass(/is-step-held/);
+    await expect(stage, 'the picture without the held step is in').toHaveAttribute('data-pending', '', { timeout: 15_000 });
+    const rule = 'Rule: the bar does not move under the pointer that holds a step. Fix: conclusionLine.ts of(), held';
+    expect(await page.evaluate(() => [...(window as unknown as { __chipTops: Set<number> }).__chipTops]), rule).toEqual([from.y]);
+    await page.mouse.move(to.x + 4, to.y + 8, { steps: 6 });
+    await page.mouse.up();
+    await expect(filter, rule).toHaveClass(/is-invalid/);
+    await expect(stage).not.toHaveClass(/is-step-held/);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
 test('a step let go beside a chip, where the mark stands in the gap before it, is moved there as on the chip itself', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     const stop = await openComparison(page);

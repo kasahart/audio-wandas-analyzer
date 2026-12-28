@@ -689,7 +689,8 @@ test('spectrogram settings apply posts a reanalyze request', async ({ page }) =>
     await page.locator('#spec-overlap').selectOption('50');
     await page.locator('#spec-apply').click({ force: true });
 
-    expect((await getPostedActionTypes(page)).at(-1)).toBe('request-reanalyze');
+    // (Not the last message: a row on screen may ask for its detail right after.)
+    expect((await getPostedActionTypes(page)).filter(type => type === 'request-reanalyze')).toHaveLength(1);
     const stft = await page.evaluate(() => {
         const messages = (window as typeof window & {
             __uiSmokePostedMessages?: Array<{ type?: string; settings?: { stft?: unknown } }>;

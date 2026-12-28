@@ -1,6 +1,8 @@
 # Pins CI's Python packages (pip install -c python-backend/constraints.txt -e ".[dev]") so its runs are reproducible.
-# Regenerate after changing pyproject.toml, or let Dependabot bump it:
-#   uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --no-header --no-annotate -o python-backend/constraints.txt
+# Regenerate after changing pyproject.toml with `node scripts/update-python-pins.mjs`, which runs the command below and
+# keeps these lines (`--upgrade` moves every pin: python-pins.yml does that once a week and opens the pull request).
+# Built packages only: with a package's sources allowed, uv keeps the newest NumPy and goes back to a numba of 2021.
+#   uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --only-binary :all: --no-header --no-annotate -o python-backend/constraints.txt
 attrs==26.1.0
 audioread==3.1.0 ; python_full_version < '3.12'
 certifi==2026.11.20
