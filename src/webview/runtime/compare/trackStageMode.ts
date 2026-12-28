@@ -44,7 +44,7 @@ export type { StageTrack } from './trackStagePainter';
 import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from '../common/figureModel';
 import { zoomNormalizedRange, ZOOM_IN_FACTOR } from '../common/waveformInteraction';
 import { keyRouterFor } from '../../shell/keyRouter';
-import { COMPARE_KEYS, keyAction } from '../common/shortcuts';
+import { COMPARE_KEYS, keyAction, PRESSABLE } from '../common/shortcuts';
 import { legendHtml, type LegendItem } from './comparePanes';
 import type { LevelInput } from '../common/figureModel';
 import { regionLabel } from './compareBasics';
@@ -649,7 +649,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 event.preventDefault();
                 comparison.setGroupBase(!comparison.groupBase());
                 deps.rerender();
-            } else if (action === 'play' && (event.target as Element | null)?.closest?.('button, summary, a')) {
+            } else if (action === 'play' && (event.target as Element | null)?.closest?.(PRESSABLE)) {
                 // A focused button (a legend ▶ among them) takes Space as its own press: the tracks' playback key leaves it alone.
                 return true;
             } else if (action === 'play') {
