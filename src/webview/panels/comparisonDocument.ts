@@ -1225,6 +1225,17 @@ export function renderComparisonStyles(): string {
         #ruler-spacer { width: ${trackHeaderBeside(Infinity)}px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--track-header-bg); }
         #ruler-canvas { flex: 1; height: 20px; display: block; }
 
+        /*
+         * A short window (200 % zoom, an editor over an open terminal) with the cursor spectrum open: the tracks keep
+         * the room pageLayout.ts TRACKS_MIN_VISIBLE names, and what does not fit is scrolled to, the bars going out of
+         * view first. In a higher window the menus of the bars may reach over the list beside, so nothing is cut there.
+         */
+        @media (max-height: 620px) {
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) { overflow: hidden auto; }
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > #tracks-wrapper { min-height: 120px; }
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > :is(#selection-toolbar, #toolbar, #sample-note) { flex-shrink: 0; }
+        }
+
         .track-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; position: relative; }
         /* The recording chosen (the table's picked row, its tile): a bar at its header's edge, in the text's colour (no role's). */
         .track-row.is-chosen > .track-header { box-shadow: inset 3px 0 0 var(--text); }

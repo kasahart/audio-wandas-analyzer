@@ -15,6 +15,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Tracks: in a short window (200 % zoom, an editor over an open terminal) the open cursor spectrum no longer squeezes the tracks to a strip of 40 to 60 px. They keep 120 px, and the page is scrolled to what does not fit (#1235).
 - A CSV of values that cannot be read says why in the display language; the English screens said it in Japanese (#1242).
 - Recordings that could not be read are told of with why. **Unreadable** is there in Trend too, and pressed in Trend, Distribution or Tiles it opens its list in the table (nothing was shown there before); the reasons are in the display language. Trend lists what failed under its notes, Compare says what it has words for ("too short for this step") after the recording's name, and the browser version says that a file was changed, moved or deleted after it was opened (#1243).
 - Tracks: opening 1,000 tracks no longer stops the panel for most of a minute over their names. The names shown are the same (#1218).
