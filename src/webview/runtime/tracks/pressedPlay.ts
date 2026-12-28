@@ -10,7 +10,7 @@ export interface PressedPlayDeps {
     sounds: Pick<ReturnType<typeof createTrackSounds>, 'player' | 'playingFile' | 'globalNorm'>;
     tracks: Pick<ReturnType<typeof createTrackLookup>, 'ofFile' | 'indexOf' | 'offsets'>;
     region: Pick<ReturnType<typeof createRegionInView>, 'event' | 'show' | 'hear'>;
-    band: Pick<ListenBandState, 'now' | 'set'>;
+    band: Pick<ListenBandState, 'heard' | 'set'>;
     /** The table covers the window: no cursor is seen. */
     tableOpen(): boolean;
     /** The tiles, where there are any: whether they show, and a recording played by its tile or its small picture. */
@@ -48,7 +48,7 @@ export function createPressedPlay(deps: PressedPlayDeps) {
          * the band becomes the one every ▶ plays through (what plays stops: listenBand.ts) and the recording starts.
          */
         lineThrough(this: void, key: string, through: ListenBand, fromStart?: boolean): void {
-            const heard = band.now();
+            const heard = band.heard();
             if (!(sounds.playingFile() === fileOfKey(key) && heard?.low === through.low && heard.high === through.high)) band.set(through);
             line(key, null, fromStart);
         },

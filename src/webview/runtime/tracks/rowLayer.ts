@@ -4,7 +4,7 @@
  */
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../../charts/trackRow';
 import type { ScreenRow, TrackRowsScreen, TrackRowsScreenDeps } from '../../screens/trackRowsScreen';
-import { drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from '../common/canvasOverlays';
+import { drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from '../common/canvasOverlays';
 import type { NormalizedRange } from '../common/waveformInteraction';
 import type { CursorAnswersKeeper } from './cursorAnswers';
 import type { createFrameControlsBox } from './frameControlsBox';
@@ -22,6 +22,8 @@ export interface RowLayerDeps {
     /** A frame is being dragged, and a band is listened through. */
     frameDragged(): boolean;
     banded(): boolean;
+    /** The region is placed and not listened through. */
+    regionOff(): boolean;
     picture: Pick<ReturnType<typeof createPictureTouch>, 'paintFrame' | 'frameWords'>;
     controls: Pick<ReturnType<typeof createFrameControlsBox>, 'row' | 'place'>;
     windowBands: Pick<CursorAnswersKeeper, 'windowBand' | 'forgetWindowBands'>;
@@ -35,6 +37,11 @@ export function createRowLayer(deps: RowLayerDeps): TrackRowsScreenDeps['layer']
     const paintLoop = (ctx: CanvasRenderingContext2D, width: number, height: number, outside?: string): void => {
         const loop = deps.loop(), shown = deps.shown();
         if (loop) paintLoopRegion(ctx, width, height, loop.start, loop.end, shown.start, shown.end, outside);
+    };
+    /** A loop not listened through: its two ends alone, dashed, nothing dimmed. */
+    const paintLoopOff = (ctx: CanvasRenderingContext2D, width: number, height: number): void => {
+        const loop = deps.loop(), shown = deps.shown(), across = (norm: number): number => (norm - shown.start) / (shown.end - shown.start) * width;
+        if (loop) paintFrameOutline(ctx, { left: across(loop.start), right: across(loop.end), top: -height, bottom: 2 * height }, window.devicePixelRatio || 1, true);
     };
     const paintCursor = (ctx: CanvasRenderingContext2D, width: number, height: number, style = levelCursorLineStyle()): void => drawDashedTimeLine(ctx, deps.cursor(), deps.shown(), width, height, style);
     /** The span behind the spectrum currently shown for this track, on the tracks' time; none when that spectrum is not a backend slice. */
@@ -55,13 +62,14 @@ export function createRowLayer(deps: RowLayerDeps): TrackRowsScreenDeps['layer']
         const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, window.devicePixelRatio || 1, lanes, (ctx, width, height, lane) => {
             if (lane === TRACK_WAVE_LANE) {
-                paintLoop(ctx, width, height);
+                if (deps.regionOff()) paintLoopOff(ctx, width, height); else paintLoop(ctx, width, height);
                 paintAnalysisWindow(ctx, width, height, row, channel);
                 paintCursor(ctx, width, height, waveformCursorLineStyle(window.getComputedStyle(document.body).getPropertyValue('--text').trim()));
                 return;
             }
-            if (spectrogram && box && box.top !== null && box.bottom !== null) deps.picture.paintFrame(ctx, width, height, { ...box, top: box.top, bottom: box.bottom }, spectrogram, deps.picture.frameWords());
-            else if (!boxed || !deps.banded()) paintLoop(ctx, width, height, levelLoopOutside());
+            const loopAlone = (): void => paintLoop(ctx, width, height, levelLoopOutside());
+            if (spectrogram && box) deps.picture.paintFrame(ctx, width, height, box, spectrogram, deps.picture.frameWords(), loopAlone);
+            else if (!boxed || !deps.banded()) loopAlone();
             paintCursor(ctx, width, height);
         });
         if (channel === 0 && row.id === deps.controls.row()) deps.controls.place(row, host, lanes);

@@ -61,8 +61,10 @@ export interface TrackRowsScreenDeps {
     colour: (row: ScreenRow, channel: number) => Ends;
     /** The recordings whose rows share their automatic scales now (Link scales), in view or not; null while each has its own. */
     linked: () => readonly TrackRowsLinkedTrack[] | null;
-    /** The band every ▶ plays through (null: none), drawn across each row's spectrogram. */
+    /** The band placed (null: none), the frame's height on each row's spectrogram. */
     listen?: () => { low: number; high: number } | null;
+    /** That band while it is listened through (left out: always), whose edges the picture draws across. */
+    heard?: () => { low: number; high: number } | null;
     /** A plain drag on a row picks its loop (and band) and an Alt+drag zooms while this says so; no: the other way round (Zoom armed). */
     picksRange?: () => boolean;
     /** A plain drag zoomed into its box while `picksRange` said no: the screen's Zoom ends. */
@@ -192,7 +194,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
         host: (track, channel) => deps.host(track.index, channel),
         readout: deps.readout, heights: deps.heights, analysisId: deps.analysisId, settingsSignature: deps.settingsSignature,
         requestId: track => deps.requestId(track),
-        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.listen } : {}), ...(deps.picksRange ? { picksRange: deps.picksRange } : {}), ...(deps.dragZoomed ? { dragZoomed: deps.dragZoomed } : {}),
+        post: deps.post, failures: deps.failures, linked: deps.linked, ...(deps.listen ? { listen: deps.heard ?? deps.listen } : {}), ...(deps.picksRange ? { picksRange: deps.picksRange } : {}), ...(deps.dragZoomed ? { dragZoomed: deps.dragZoomed } : {}),
         zoomWindow: (track, whole, width) => (rowOf(track)?.changed ? null : deps.zoomWindow(track, whole, width)),
         serves: deps.serves,
         ranges: (track, channel) => {

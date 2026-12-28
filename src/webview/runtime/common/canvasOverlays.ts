@@ -291,13 +291,13 @@ export function paintListened(
 /**
  * The frame over a spectrogram lane: the box where the loop and the band listened to cross, outlined in the theme's
  * ink for a level picture on its halo (R5), so the frame reads as one thing a press can grab. `box`: its edges in the
- * lane's own pixels (they may lie outside the lane, whose clip cuts them).
+ * lane's own pixels (they may lie outside the lane, whose clip cuts them). `off`: placed and not listened through, dashed.
  */
-export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number }, ratio = 1): void {
+export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number }, ratio = 1, off = false): void {
     if (!(box.right > box.left) || !(box.bottom > box.top)) return;
     const { ink, halo } = levelInk();
     ctx.save();
-    ctx.setLineDash([]);
+    ctx.setLineDash(off ? [6 * ratio, 5 * ratio] : []);
     for (const [colour, width] of [[halo, 4], [ink, 2]] as const) {
         ctx.strokeStyle = colour;
         ctx.lineWidth = width * ratio;

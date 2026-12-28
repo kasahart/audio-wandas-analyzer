@@ -82,7 +82,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
 const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; offPlots?: string }> = {
     'shell/rangePopover.ts': { layers: ['popover'], why: 'Esc closes the axis range popover, Enter in a field applies it' },
     'runtime/tracks/pageKeys.ts': { layers: ['entry', 'lanes', 'step-bar', 'widget'], why: 'Esc closes the recordings\' list open over the figures, and leaves the maximized spectrum; the lanes\' shortcuts (shortcuts.ts) run here; the arrow keys and Delete on the focused handle beside the frame (a button, no plot) move the frame or take it away; Esc takes back a sound being made before it closes the table or the comparison' },
-    'runtime/common/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
+    'runtime/common/bottomControls.ts': { layers: ['widget'], why: 'the bar of controls over the footer: A switches the region and the band listened through, in every arrangement; Esc closes its Details menu, and Space or Enter on one of its focused controls is that control\'s own press' },
     'runtime/arrange/arrangeTravel.ts': { layers: ['help'], why: 'sees every key first and takes none: a key ends a motion between two arrangements, and Enter or Esc may start one' },
     'runtime/arrange/arrangeSwitch.ts': { layers: ['widget'], why: 'the switch at the top: [ and ] go to the neighbouring arrangement, and the arrow keys choose on a focused stop' },
     'runtime/entry/entryRuntime.ts': { layers: ['entry'], why: 'the entry table\'s keys (Esc closes its innermost popover, form or list)' },

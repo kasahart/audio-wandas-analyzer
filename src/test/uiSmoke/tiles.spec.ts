@@ -1113,6 +1113,20 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect.poll(source, { message: `${rule}: a click in the frame plays from there` }).toMatch(/^blob:.*#t=0\.[34]/);
         await expect(playingTiles).toHaveCount(1);
         expect((await asks()).length, rule).toBe(2);
+        // A: the tile goes on through neither the region nor the band, from the same place; again: through both, just as they were.
+        const framed = [await region.textContent(), await band.textContent()];
+        const heardRule = 'Rule: the frame switched off and on, a tile goes on from the same place, and the frame stays placed (docs/display-rules.md R1). Fix: heardChanged in src/webview/runtime/tiles/tilePanel.ts';
+        await page.keyboard.press('a');
+        await expect.poll(source, { message: heardRule }).toMatch(/^data:audio.*#t=1\.\d+$/);
+        await expect(playingTiles).toHaveCount(1);
+        expect([await region.textContent(), await band.textContent(), await marked(0)], heardRule).toEqual([...framed, true]);
+        await page.keyboard.press('a');
+        await expect.poll(async () => (await asks()).length > 2 || /^blob:/.test(await source()), { message: heardRule }).toBe(true);
+        if ((await asks()).length > 2) {
+            const { requestId } = (await asks()).slice(-1)[0];
+            await page.evaluate(message => window.postMessage(message, '*'), { ...again, type: 'band-audio-result', requestId });
+        }
+        await expect.poll(source, { message: heardRule }).toMatch(/^blob:/);
         // The same click let go just over the picture's edge is still one click of the picture: it goes on sounding, from there.
         const [edgeX, edgeY] = await at(1, 1, 4000);
         await page.mouse.move(edgeX, edgeY + 1);

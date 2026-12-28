@@ -1167,6 +1167,11 @@ export function renderComparisonStyles(): string {
         .bottom-controls .bc-chip > .bc-chip-body { display: inline-flex; align-items: center; gap: 6px; }
         .bottom-controls .bc-chip > .bc-chip-body:hover { color: var(--text); }
         .bc-chip-name { color: var(--muted); }
+        .bottom-controls .bc-chip > .bc-chip-on { width: 24px; padding: 0 0 0 7px; }
+        .bc-chip-on::before { content: ''; display: block; box-sizing: border-box; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 700; line-height: 12px; text-align: center; }
+        .bc-chip-on[aria-checked="true"]::before { content: '✓'; }
+        .bc-chip.is-off { border-style: dashed; border-color: var(--edge); color: var(--muted); }
+        .bc-chip.is-off .bc-chip-said { text-decoration: line-through; }
         .bc-chip-said { font-family: var(--font-mono); }
         .bc-chip.is-set .bc-chip-whole, .bc-chip:not(.is-set) .bc-chip-said { display: none !important; }
         .bottom-controls .bc-chip > .bc-chip-x { padding: 0; border-left: 1px solid var(--line); border-radius: 0 5px 5px 0; }

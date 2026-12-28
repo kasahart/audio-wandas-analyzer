@@ -24,6 +24,7 @@ function mount(options: { hidden?: boolean; tile?: boolean } = {}) {
         playback: { soundsFrom: () => true, toggle: id => { started.push(id); sounding = id; } },
         trackStore: { get: () => record, require: () => record } as never,
         loop: () => loop,
+        heardLoop: () => loop,
         setLoop: next => { loop = next; },
         sounding: () => sounding,
         tileSounds: () => options.tile === true,

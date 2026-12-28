@@ -61,7 +61,7 @@ function touchable(touchPlays: boolean) {
     const playback = { trackId: null as TrackId | null, waitingTrackId: null, soundsFrom: (id: TrackId, norm: number) => norm < 0.5, playFrom: (id: TrackId) => { calls.push(`plays ${String(id)}`); playback.trackId = id; }, stop: (id: TrackId) => { calls.push(`stops ${String(id)}`); } };
     const touch = createPictureTouch({
         window: { devicePixelRatio: 1 }, strings: getStrings('en'), layout: { touchPlays }, view: page.view, comparison: page.comparison, region: page.region,
-        band: { now: () => null }, playback, sounding: () => playback.trackId, recordOf: path => page.records.get(path),
+        band: { now: () => null, off: () => false }, playback, sounding: () => playback.trackId, recordOf: path => page.records.get(path),
         moveCursor: norm => page.view.setCursor(norm), askAtCursor: () => undefined, placeFrame: () => undefined, redraw: () => undefined,
     });
     return { ...page, touch, calls };
@@ -87,4 +87,33 @@ test('with "touch plays" off a press puts the cursor there silently', () => {
     touch.touched(0.3, 'a' as unknown as TrackId);
     assert.equal(view.cursor, 0.3);
     assert.deepEqual(calls, []);
+});
+
+test('switched off, the region stays placed and playback goes round nothing; another region, or an event, is heard', () => {
+    const { view, comparison, region, span } = mount();
+    const loop = { start: 0.25, end: 0.5 }, placed = { start: 2, end: 4 };
+    region.setLoop(loop);
+    region.listenThrough(false);
+    assert.deepEqual([view.loop, comparison.region(), region.heardLoop(), region.heard()], [loop, placed, null, null]);
+    region.keepTimes(true);
+    region.setLoop({ ...loop });
+    assert.equal(region.off(), true, 'the same region put again (an undo, an offset): as it was');
+    region.hear({ path: '/a.wav', start: 1, end: 1.5 }, { start: 0.125, end: 0.1875 });
+    assert.deepEqual([region.off(), region.heardLoop()], [false, { start: 0.125, end: 0.1875 }]);
+    region.show();
+    assert.equal(region.off(), true);
+    region.setLoop({ start: 0.25, end: 0.75 });
+    assert.deepEqual(region.heard(), { start: 2, end: 6 });
+    assert.equal(span.spanSec, 8);
+});
+
+test('a press anywhere leaves a region switched off where it is, and plays from the press', () => {
+    const { touch, view, region, calls } = touchable(true);
+    region.setLoop({ start: 0.25, end: 0.5 });
+    region.listenThrough(false);
+    for (const at of [0.1, 0.3]) {
+        touch.touched(at, 'a' as unknown as TrackId);
+        assert.deepEqual([view.loop, view.cursor, region.off()], [{ start: 0.25, end: 0.5 }, at, true], 'Rule: a region switched off is not lost to a press (docs/display-rules.md R1). Fix: src/webview/runtime/tracks/pictureTouch.ts touched');
+    }
+    assert.deepEqual(calls.filter(call => call.startsWith('plays')), ['plays a', 'plays a']);
 });

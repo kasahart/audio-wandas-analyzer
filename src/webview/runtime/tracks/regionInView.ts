@@ -45,7 +45,17 @@ export function createRegionInView(deps: RegionInViewDeps) {
     function setLoop(region: LoopRegion | null): void {
         comparison.setRegion(region && { start: secondsAt(region.start), end: secondsAt(region.end) });
     }
-    comparison.onRegionSet(show);
+    /** Whether the region placed is listened through; off, it stays placed, drawn and computed over. Another region is on. */
+    let through = true;
+    let placed = comparison.region();
+    comparison.onRegionSet(() => {
+        const next = comparison.region();
+        if (next?.start !== placed?.start || next?.end !== placed?.end) through = true;
+        placed = next;
+        show();
+    });
+    /** The region is placed and not listened through (an event heard is over its own stretch, whatever the region). */
+    const off = (): boolean => !through && !event;
     /** The view's loop: the region as far as the tracks' time span has it; one it does not reach is out of sight until it does. */
     function show(): void {
         // (The span the loop's places are of, for keepTimes to know when it changes.)
@@ -93,6 +103,16 @@ export function createRegionInView(deps: RegionInViewDeps) {
         /** The view's cursor was put somewhere: these are its seconds. */
         cursorMoved(): void { held.cursor = secondsAt(view.cursor); },
         event: () => event,
+        off,
+        /** The loop playback goes round: the view's, or none while the region is switched off. */
+        heardLoop: (): LoopRegion | null => (off() ? null : view.loop),
+        /** The region listened to, in seconds; null: none is placed, it is switched off, or an event is heard. */
+        heard: (): LoopRegion | null => (off() || event ? null : comparison.region()),
+        /** Listens through the region placed, or not; an event heard is over. Who switches tells what plays (bottomBar.ts). */
+        listenThrough(on: boolean): void {
+            through = on || comparison.region() === null;
+            if (event) show();
+        },
         /** The view's loop is this event's stretch (`loop`: its places on the time span) until the region is shown again. */
         hear(next: { path: string; start: number; end: number }, loop: LoopRegion): void { view.setLoop(loop); event = next; },
     };

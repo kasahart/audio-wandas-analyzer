@@ -58,7 +58,7 @@ async function soundsWatched(page: Page): Promise<void> {
     });
 }
 const EVERY = ['play-chosen', 'play-moderepeat', 'play-modethrough', 'play-modefollow', 'touch-plays', 'role-chip0', 'role-chip1', 'role-chip2', 'role-chip3', 'entry-tiles-chain', 'play-stop-back',
-    'play-region-open', 'play-region-set', 'play-region-clear', 'play-band-open', 'play-band-set', 'play-band-clear'];
+    'play-region-through', 'play-region-open', 'play-region-set', 'play-region-clear', 'play-band-through', 'play-band-open', 'play-band-set', 'play-band-clear'];
 
 test('the bar is one line right above the footer, 40 px high, whole at 1400 px and at 900 px but for Touch plays, in Tracks and Compare; what has no room waits under Details and nothing is lost', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
@@ -76,6 +76,8 @@ test('the bar is one line right above the footer, 40 px high, whole at 1400 px a
             // (Touch plays is a setting, left alone once chosen: the first to give way.)
             const mayWait = width === 900 ? ['touch'] : [];
             await expect.poll(async () => (await laid(page)).more.filter(name => !mayWait.includes(name!)), { message: `${RULE} At ${width} px every other part is in the row (${arrangement}). Fix: comparisonDocument.ts .bottom-controls / .bc-items` }).toEqual([]);
+            // (The bar lays itself out a frame after the window's new width.)
+            await expect.poll(async () => (await laid(page)).oneLine, { message: `${RULE} One line at ${width} px (${arrangement}).` }).toBe(true);
             const seen = await laid(page);
             expect(seen.row).toEqual(['play', 'at', 'modes', 'touch', 'roles', 'region', 'band'].filter(name => !seen.more.includes(name)));
             expect(seen.oneLine, `${RULE} One line at ${width} px (${arrangement}).`).toBe(true);
@@ -129,7 +131,7 @@ test('the bar is one line right above the footer, 40 px high, whole at 1400 px a
     await expect.poll(async () => (await laid(page)).more, { message: 'with room again every part is back in the row' }).toEqual([]);
 });
 
-test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, Play through takes it away and Repeat brings it back; Follow is F; Touch plays is the setting', async ({ page }) => {
+test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, Play through and A switch it off, still placed, and Repeat and A on again; Follow is F; Touch plays is the setting', async ({ page }) => {
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row').first()).toBeVisible();
     await soundsWatched(page);
@@ -166,10 +168,24 @@ test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, P
     expect(await page.locator('#loop-time-display').evaluate(element => !!element.closest('#bottom-controls'))).toBe(true);
     await mode(page, 'through').click();
     await expect(mode(page, 'through')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#loop-time-display'), 'Play through takes the loop away').toBeHidden();
-    await mode(page, 'repeat').click();
-    await expect(mode(page, 'repeat'), `Rule: Repeat brings the loop last taken away back. ${FIX} act (regionTakenAway, state/comparison.ts)`).toHaveAttribute('aria-pressed', 'true');
+    const hears = bar(page).locator('[data-action="play-region-through"]');
+    await expect(hears, `Rule: Play through switches the loop off; it stays placed. ${FIX} act (switchTo)`).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('#loop-time-display')).toHaveText(times!);
+    await mode(page, 'repeat').click();
+    await expect(mode(page, 'repeat'), `Rule: Repeat switches the loop on again. ${FIX} act`).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#loop-time-display')).toHaveText(times!);
+    // A: the same switch, from the keyboard.
+    for (const [checked, pressed] of [['false', 'through'], ['true', 'repeat']] as const) {
+        await page.keyboard.press('a');
+        await expect(hears, `Rule: A switches what is heard. ${FIX} keydown`).toHaveAttribute('aria-checked', checked);
+        await expect(mode(page, pressed)).toHaveAttribute('aria-pressed', 'true');
+    }
+    // One taken away by its × comes back by Repeat too.
+    await bar(page).locator('[data-action="play-region-clear"]').click();
+    await expect(page.locator('#loop-time-display')).toBeHidden();
+    await expect(hears).toBeHidden();
+    await mode(page, 'repeat').click();
+    await expect(page.locator('#loop-time-display'), `Rule: Repeat brings the loop last taken away back. ${FIX} act (regionTakenAway, state/comparison.ts)`).toHaveText(times!);
 
     // Follow is the F key's.
     await expect(mode(page, 'follow')).toHaveAttribute('aria-pressed', 'false');

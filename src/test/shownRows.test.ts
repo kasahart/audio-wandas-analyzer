@@ -87,7 +87,7 @@ test('the layer draws the window of the cursor spectrum on the waveform only, an
     const heard = { silent: false, forgotten: 0 };
     const paint = createRowLayer({
         document, window: window as unknown as Window, rows: { inspect: () => null, frameBox: () => null },
-        cursor: () => 0.5, loop: () => null, shown: () => ({ start: 0, end: 1 }), frameDragged: () => false, banded: () => false,
+        cursor: () => 0.5, loop: () => null, shown: () => ({ start: 0, end: 1 }), frameDragged: () => false, banded: () => false, regionOff: () => false,
         picture: { paintFrame: () => { calls.push('frame'); }, frameWords: () => null }, controls: { row: () => null, place: () => { calls.push('controls'); } },
         windowBands: { windowBand: () => ({ startNorm: 0.4, endNorm: 0.405, window: 'hann' }), forgetWindowBands: () => { heard.forgotten++; } },
         noSpectrum: () => heard.silent, light: () => false,
