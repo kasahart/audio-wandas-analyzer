@@ -24,6 +24,7 @@ from services.calibration_profile import (
     resolve_calibration_profile,
 )
 from services.free_memory import free_memory_bytes
+from services.machine_turn import LARGE_STFT
 
 StftKey = tuple[str, int, int, str]
 SpectrumSliceKey = tuple[str, int, str, int, int, int | None]
@@ -278,8 +279,6 @@ class AnalysisEngine:
         self._lock = threading.RLock()
         # One build lock per file path or STFT key while requests for it are in flight; the last one out removes it.
         self._loading: dict[Hashable, _LoadSlot] = {}
-        #: Held while a large STFT and its levels are computed (``large_stft``).
-        self._large_stft = threading.RLock()
 
     @contextmanager
     def _single_flight(self, key: Hashable) -> Iterator[None]:
@@ -484,9 +483,10 @@ class AnalysisEngine:
     @contextmanager
     def large_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
         """Around computing an STFT and what is made of all of it (its levels take as much memory again): large ones
-        are computed one after another, since each is held to the memory free now (``stft_fits``)."""
+        are computed one after another, those of the tiles' worker processes too, since each is held to the memory
+        free now (``stft_fits``)."""
         cells = (length // hop_length + 2) * (n_fft // 2 + 1) * channels
-        with self._large_stft if cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES else nullcontext():
+        with LARGE_STFT.taken() if cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES else nullcontext():
             yield
 
     @contextmanager

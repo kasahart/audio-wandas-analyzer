@@ -11,6 +11,9 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+import threading
 from pathlib import Path
 from typing import Any, cast
 
@@ -300,6 +303,10 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
     monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
     none = answers(67)
     assert none["noLevels"] == "no-memory" and "fittingOverlapPercent" not in none, rule
+    # The automatic settings name none: they are what "use the default analysis" would say.
+    automatic = dict(service.track_answers(SOUND, scale="log"))
+    assert "noLevels" not in automatic and "fittingOverlapPercent" not in automatic, rule
+    assert all("image" not in channel for channel in cast(list[dict[str, object]], automatic["channels"])), rule
     # The memory would do, and nothing could keep the levels.
     monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: None)
     monkeypatch.setattr(type(STORE), "has_room", lambda _store, _nbytes: False)
@@ -309,8 +316,6 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
 def test_large_stfts_are_computed_one_after_another_with_their_levels(
     service: AnalysisService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import threading
-
     rule = (
         "Rule: a large STFT is held to the memory free now, so the next one waits until the levels of the one before"
         " are made and kept too (issue #1220). Fix: large_stft around all that is made of a whole STFT"
@@ -352,3 +357,43 @@ def test_large_stfts_are_computed_one_after_another_with_their_levels(
         thread.join(30)
     assert second.is_set() and sorted(replies) == [256, 512], rule
     assert all("noLevels" not in reply for reply in replies.values())
+
+
+def test_a_large_stft_waits_for_another_process_of_the_app(tmp_path: Path) -> None:
+    from services.machine_turn import MachineTurn
+
+    rule = (
+        "Rule: the tiles' worker processes and the panel's process take turns at large STFTs (issue #1220)."
+        " Fix: services/machine_turn.py"
+    )
+    lock = tmp_path / "turn.lock"
+    code = (
+        "import sys, time; from pathlib import Path; from services.machine_turn import MachineTurn\n"
+        "with MachineTurn(Path(sys.argv[1])).taken():\n    print('taken', flush=True); sys.stdin.read()"
+    )
+    other = subprocess.Popen(  # noqa: S603 - this Python, on the code above.
+        [sys.executable, "-c", code, str(lock)],
+        cwd=Path(__file__).parent,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert other.stdin is not None and other.stdout is not None
+    taken = threading.Event()
+
+    def take() -> None:
+        turn = MachineTurn(lock)
+        with turn.taken(), turn.taken():  # A thread that has it may take it again.
+            taken.set()
+
+    try:
+        assert other.stdout.readline().strip() == "taken"
+        waiting = threading.Thread(target=take, daemon=True)
+        waiting.start()
+        assert not taken.wait(0.5), rule
+        other.kill()  # A process that is ended gives its turn back too.
+        assert taken.wait(30), rule
+        waiting.join(30)
+    finally:
+        other.kill()
+        other.communicate()

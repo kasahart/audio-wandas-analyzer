@@ -945,7 +945,9 @@ class AnalysisService:
                 image_keys, image_extent_keys = [], []
             except MemoryBudgetError as error:
                 # Said before computing: the samples are drawn, and the row names a setting that fits.
-                no_levels, fitting_overlap = "no-memory", error.fitting_overlap
+                # With the automatic settings there is none to name: the row says there is not enough memory.
+                if normalize_stft_options(stft_options) is not None:
+                    no_levels, fitting_overlap = "no-memory", error.fitting_overlap
                 image_keys, image_extent_keys = [], []
 
         channels: list[TrackChannelAnswer] = []
