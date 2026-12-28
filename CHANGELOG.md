@@ -15,6 +15,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tracks: **Link axes is on from the start**, so one colour means one level (and one height one amplitude) in every row, per unit. The button still turns it off, and off stays off (#1130).
 - Compare: the two-colour bar of the overlaid spectrograms says which colour is which recording (#1130).
 - Tracks: ⚙ (analysis settings) and ◎ (transfer function reference) have a word beside the symbol (#1130).
+- Steps: `a_weighting` is called A-weighting (A特性 in Japanese) in the ＋ menu and on its chip, and is found by that word (#1156).
 
 **Fixed**
 

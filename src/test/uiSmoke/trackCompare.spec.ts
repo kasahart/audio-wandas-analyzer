@@ -603,7 +603,7 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     await expect(earlier.locator('.step-menu-hint')).toHaveText(STR.stepGoesBefore.replace('{step}', 'fft'));
     await bar.locator('[data-step-menu-filter]').press('Escape');
     // The whole file is no region: no region chip.
-    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', 'a_weighting', 'fft']);
+    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', STR.stepAWeighting, 'fft']);
     await expect.poll(lastRecipe).toEqual(['get_channel', 'highpass_filter', 'time_slice', 'a_weighting', 'fft']);
     await answer(page);
     // The base group (98 recordings, ungrouped) is scanned once asked.

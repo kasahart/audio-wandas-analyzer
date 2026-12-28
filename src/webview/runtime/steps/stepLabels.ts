@@ -97,6 +97,7 @@ export function stepShortName(name: string, strings: StepBarStrings): string | u
         case 'highpass_filter': return strings.stepHighpass;
         case 'lowpass_filter': return strings.stepLowpass;
         case 'bandpass_filter': return strings.stepBandpass;
+        case 'a_weighting': return strings.stepAWeighting;
         case 'welch': return strings.stepAverage;
         case 'trigger': return strings.stepTrigger;
         case 'loudness_zwtv': return strings.stepLoudness;

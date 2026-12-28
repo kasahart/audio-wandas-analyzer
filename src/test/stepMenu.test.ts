@@ -51,6 +51,13 @@ test('the menu names an operation as its chip will, with the wandas name beside 
     assert.equal(item?.querySelector('.step-menu-id')?.textContent, 'highpass_filter');
     const typed = { ...stepMenuAt(entry, { recipe: entry }, null), filter: ja.stepLowpass };
     assert.deepEqual(ops(parse(stepMenuListHtml(typed, context({ strings: ja }))), '.step-menu-item'), ['wandas.audio.lowpass_filter']);
+    // A-weighting by the word the Recipe presets use, and by its wandas name.
+    for (const [language, filter] of [['ja', 'A特性'], ['en', 'A-weighting'], ['ja', 'a_weighting']] as const) {
+        const found = parse(stepMenuListHtml({ ...typed, filter }, context({ strings: getStrings(language) })));
+        const weighting = found.querySelector('[data-op="wandas.audio.a_weighting"]');
+        assert.deepEqual([weighting?.querySelector('.step-menu-name')?.textContent, weighting?.querySelector('.step-menu-id')?.textContent], [language === 'ja' ? 'A特性' : 'A-weighting', 'a_weighting'],
+            `Rule: a step goes by the word the page uses for it (#1156). Fix: stepShortName in stepLabels.ts, for "${filter}"`);
+    }
 });
 
 test('on the comparison the region is set from the menu: here at the input, at an earlier place, or greyed once there is one', () => {

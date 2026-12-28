@@ -349,6 +349,7 @@ export interface UiStrings {
     stepRoughness: string;
     stepRoughnessBands: string;
     stepSharpness: string;
+    stepAWeighting: string;
     stepTriggerChannel: string;
     stepRemove: string;
     stepNeedFrame: string;
@@ -1692,6 +1693,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepRoughness: 'Roughness',
         stepRoughnessBands: 'Roughness by band',
         stepSharpness: 'Sharpness',
+        stepAWeighting: 'A-weighting',
         stepTriggerChannel: 'Trigger channel',
         stepRemove: 'Delete this step',
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
@@ -2928,6 +2930,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepRoughness: 'ラフネス',
         stepRoughnessBands: 'ラフネス（帯域ごと）',
         stepSharpness: 'シャープネス',
+        stepAWeighting: 'A特性',
         stepTriggerChannel: 'トリガーのチャンネル',
         stepRemove: 'この手順を削除',
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか、削除してください',
