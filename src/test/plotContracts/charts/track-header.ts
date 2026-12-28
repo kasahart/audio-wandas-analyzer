@@ -40,7 +40,7 @@ export const trackHeader: ChartContract = {
         },
         {
             id: 'track-header.offset', value: 'label', what: 'トラックのずらし（+0.000s。重ねるでは録音の名前の後ろの −0.100 s）',
-            computedIn: [`${RT}:updateOffsetDisplays`, 'src/webview/runtime/compare/trackStageMode.ts:named', 'src/webview/runtime/compare/trackStageMode.ts:offsetNote'],
+            computedIn: ['src/webview/runtime/tracks/trackRowsBox.ts:syncOffsets', 'src/webview/runtime/compare/trackStageMode.ts:named', 'src/webview/runtime/compare/trackStageMode.ts:offsetNote'],
             from: 'input', trace: '利用者が入れたずらし。',
             tests: [
                 t('src/test/renderScript.integration.test.ts', 'renderScript: Enter commits inline offset edit'),
