@@ -79,6 +79,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'stage-delta-listen',
     'stage-delta-listen-base',
     'stage-conclusion-report',
+    'stage-steps',
     'stage-stack',
     'stage-stack-png',
     'stage-stack-with',
@@ -518,6 +519,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'In Compare, where the step shown is a spectrum of the sound, lay the compared recording\'s spectrogram over the base\'s: the heights where the Δ of the spectra is small are drawn faint and grey, the others in the colour of the louder one (the row above the picture says the two levels and that faint is not silent); a click on a height that stays plays the compared recording through its band; where the two cannot be laid over one another the row says why and they are shown one above the other; its PNG button writes the picture; the recordings with a line that are not in the picture are named above it, and Overlay this recording makes one the compared one',
         entryPoints: ['results-toolbar', 'canvas-gesture'],
         triggers: ['stage-stack', 'stage-stack-png', 'stage-stack-with', 'Click'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'compare-steps-fold',
+        label: 'Open the bar of steps in Compare, folded to one line of words until then, and fold it again; what was chosen is kept',
+        entryPoints: ['results-toolbar'],
+        triggers: ['stage-steps'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

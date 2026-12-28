@@ -765,6 +765,13 @@ export function renderComparisonStyles(): string {
         .track-stage-words > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
         .track-stage.is-step-held .track-stage-panel, .track-stage.is-step-held ~ #stacked-wrap { outline: 2px solid var(--entry-delta); outline-offset: -2px; }
         .track-stage-headline { flex: 0 1 auto; margin-left: 2px; font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* The steps: one line of words, or their bar (stepsFold.ts). */
+        .track-stage[data-steps="folded"] > .track-stage-bar { display: none; }
+        .stage-steps-fold { display: inline-flex; align-items: center; gap: 6px; max-width: min(44ch, 60%); border-style: dashed; }
+        @media (max-width: 1100px) { .stage-steps-fold { max-width: min(28ch, 60%); } }
+        .stage-steps-fold > [data-stage-steps-said] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .stage-steps-mark::before { content: '▾'; }
+        .stage-steps-fold[aria-expanded="true"] > .stage-steps-mark::before { content: '▴'; }
         .stage-view, .stage-view-choices { display: contents; }
         .stage-view-open { display: none; }
         .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 var(--page-side) 8px; border: 1px solid var(--line); border-radius: 4px; position: relative; }

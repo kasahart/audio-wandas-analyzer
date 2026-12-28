@@ -690,6 +690,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 
 - テスト: `src/test/layoutSettings.test.ts` › the list stands beside the figures from 1200 px; narrower it is out of sight until opened, and neither width changes what the user folded (D02)
 - テスト: `src/test/uiSmoke/figureStack.spec.ts` › the two figures keep their room at every width: both in the first screen, the steps in one row, nothing past the page's side (D02–D04)
+- テスト: `src/test/uiSmoke/figureStack.spec.ts` › the steps are one line of words until it is pressed: the bar then opens and stays, and folded the figures have its room (#1118)
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › Tracks in a narrow window: a track's name and buttons stand over its figures, which take the width; the ruler's times stay over them (D02)
 - テスト: `src/test/uiSmoke/arrangeSwitch.spec.ts` › narrower than 1200 px the list opens by itself where nothing is shown yet, and folds when the host shows tracks: they are not covered
 - テスト: `src/test/uiSmoke/figureStack.spec.ts` › narrower than 1200 px the recordings' list opens over the figures, and its close, a press beside it and Esc give the keyboard back to its button (D02)

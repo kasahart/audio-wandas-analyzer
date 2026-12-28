@@ -67,6 +67,8 @@ export interface OpenEntryOptions {
     headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] }> | null;
     /** The table opens beside the tracks; most table checks widen it first (the switch's Table), as a user looking at many rows does. */
     docked?: boolean;
+    /** The page as a new panel opens it, with none of the settings the smoke pages start with (buildHtml.ts). */
+    fresh?: boolean;
 }
 
 type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] };
@@ -83,9 +85,10 @@ function headerOf(file: ScannedFile): Header | undefined {
 }
 
 export async function openEntry(page: Page, files: ScannedFile[], options: OpenEntryOptions | string = {}): Promise<number> {
-    const { language = 'en', table = null, metadataPath, recipe, headers = {}, session, csv, docked = false } = typeof options === 'string' ? { language: options } : options;
+    const { language = 'en', table = null, metadataPath, recipe, headers = {}, session, csv, docked = false, fresh = false } = typeof options === 'string' ? { language: options } : options;
     const listed = [...files.map(file => file.filePath), ...(metadataPath ? [metadataPath] : [])];
-    await page.setContent(buildUiSmokeEntryHtml(listed, language), { waitUntil: 'domcontentloaded' });
+    const html = buildUiSmokeEntryHtml(listed, language);
+    await page.setContent(fresh ? html.replace('<head>', '<head><script>window.__uiSmokeViewState = null;</script>') : html, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     if (!docked) await toggleTableSize(page);

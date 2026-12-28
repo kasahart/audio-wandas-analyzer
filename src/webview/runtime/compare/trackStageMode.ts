@@ -35,6 +35,7 @@ import { createStageSource, type StageSource, type StageSpec } from './stageSour
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
+import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
 import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
@@ -214,6 +215,8 @@ export interface TrackStageDeps {
     offsets?(): ReadonlyMap<string, number>;
     /** Whether the two spectrograms are laid over one another, as kept beyond the page; without it the choice is the page's, off at first. */
     stackKept?: { on(): boolean; set(on: boolean): void };
+    /** Whether the bar of steps is open, kept with the page's settings; absent: open, for as long as this one lives. */
+    stepsKept?: { open(): boolean; set(open: boolean): void };
     /** A short notice that stays a moment (the task status): what an edit did besides what was asked. */
     notify?(text: string): void;
     /** The task status while something asked for runs (the report's files measured), until the next notice. */
@@ -304,6 +307,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         document, strings, mode: 'compare',
         onChange: recipe => deps.recipeChanged(recipe),
         notify: text => deps.notify?.(text),
+        onOpened: () => foldSteps(),
         onStepSelect: step => { state.stage = step.id; wholeZoom(); deps.rerender(); },
         // A step added or moved is shown at once: its result is what the user wants to see next.
         onStepShown: id => { state.stage = id; wholeZoom(); deps.rerender(); },
@@ -321,6 +325,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     root.hidden = true;
     // Focused as the comparison opens from the table (not a stop of Tab): the controls are the next ones Tab reaches.
     root.innerHTML = `<div class="track-stage-controls" role="group" aria-label="${escapeHtml(strings.btnStage)}" tabindex="-1">`
+        + stepsFoldHtml(strings)
         // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (comparisonDocument.ts).
         + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
         + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="true">${escapeHtml(strings.stageLayoutSide)}</button>`
@@ -351,6 +356,15 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     root.insertAdjacentHTML('afterbegin', conclusionLineHtml(strings, fillTemplate(strings.compareReportHint, { ends: SKIPPED_ENDS_S })));
     const dom = stageDom(root, stepBar.element);
     const { query, panel } = dom;
+    let stepsOpen = true;
+    const fold = createStepsFold(root, stepBar.element, query<HTMLElement>('[data-action="stage-steps"]'), strings, deps.stepsKept ?? { open: () => stepsOpen, set: next => { stepsOpen = next; } });
+    /** No picture is drawn of the step on screen: the steps say why, and are where it is put right. */
+    let stepsNeeded = false;
+    function foldSteps(needed = stepsNeeded): void {
+        stepsNeeded = needed;
+        // (The bar draws itself once as it is made, before there is a line to fold it to.)
+        if (root.isConnected || state.on) fold.paint(stepBar.chain(), needed || stepBar.opened());
+    }
     // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts): the first line says it.
     const conclusion = createConclusionLine(query<HTMLElement>('[data-stage-figure-head]'), strings);
     /** The base's line, where it is one recording: what its ▶ in the first line plays. */
@@ -531,7 +545,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const action = (event.target as HTMLElement).closest('[data-action]')?.getAttribute('data-action');
         if (action === 'stage-view-menu') { openView(!viewOpen()); return; }
         openView(false);
-        if (action === 'stage-layout') { state.overlaid = !state.overlaid; deps.rerender(); }
+        if (action === 'stage-steps') fold.toggle();
+        else if (action === 'stage-layout') { state.overlaid = !state.overlaid; deps.rerender(); }
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
         else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
@@ -756,6 +771,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {
+            foldSteps(true);
             // No chain to show yet: the panel says how to start.
             leaveFigure();
             deps.showLanes(false);
@@ -774,6 +790,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const slotStep = steps.find((step, index) => step.reference === 'slot' && !step.bypassed && step.invalid === undefined && index <= shownIndex);
         const referencePath = slotStep && !comparison.groupBase() ? comparison.slots()[0] ?? null : null;
         const needBase = !!slotStep && !referencePath;
+        foldSteps(!!cannot || needBase);
         if (cannot || needBase) {
             leaveFigure();
             deps.showLanes(false);

@@ -846,7 +846,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
         lengthOf: filePath => { const own = tracks.ofFile(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
         offsets: tracks.offsets,
-        stackKept: { on: () => layout.stackSpectrograms, set: on => layout.setStackSpectrograms(on) },
+        stackKept: { on: () => layout.stackSpectrograms, set: on => layout.setStackSpectrograms(on) }, stepsKept: { open: () => layout.stepsOpen, set: open => layout.setStepsOpen(open) },
         ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
         strings: STR,
         post: message => messaging.post(message),

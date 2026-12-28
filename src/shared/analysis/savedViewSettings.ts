@@ -11,6 +11,8 @@ export interface ViewSettings {
     touchPlays?: boolean;
     /** Compare lays the compared recording's spectrogram over the base's, where the two can be laid so; absent: it does. */
     stackSpectrograms?: boolean;
+    /** Compare shows its bar of steps; absent: folded to one line. */
+    stepsOpen?: boolean;
     /** The cursor spectrum's peak marks (and the harmonic lines a click on one draws); absent: shown. */
     peakMarks?: boolean;
     /** How every figure draws a frequency axis (one setting for all of them); absent: linear. */
@@ -19,7 +21,7 @@ export interface ViewSettings {
     frequencyScaleOwn?: Record<string, 'log' | 'linear'>;
 }
 
-const VIEW_SETTING_NAMES: ReadonlyArray<keyof ViewSettings> = ['touchPlays', 'stackSpectrograms', 'peakMarks', 'frequencyScale', 'frequencyScaleOwn'];
+const VIEW_SETTING_NAMES: ReadonlyArray<keyof ViewSettings> = ['touchPlays', 'stackSpectrograms', 'stepsOpen', 'peakMarks', 'frequencyScale', 'frequencyScaleOwn'];
 
 /** Whether a change of the page's state is of one of them. */
 export const changesViewSettings = (patch: object): boolean => VIEW_SETTING_NAMES.some(name => name in patch);
@@ -44,6 +46,7 @@ export function savedViewSettings(saved: unknown): ViewSettings {
     return {
         ...(typeof raw['touchPlays'] === 'boolean' ? { touchPlays: raw['touchPlays'] } : {}),
         ...(typeof raw['stackSpectrograms'] === 'boolean' ? { stackSpectrograms: raw['stackSpectrograms'] } : {}),
+        ...(typeof raw['stepsOpen'] === 'boolean' ? { stepsOpen: raw['stepsOpen'] } : {}),
         ...(typeof raw['peakMarks'] === 'boolean' ? { peakMarks: raw['peakMarks'] } : {}),
         ...(raw['frequencyScale'] === 'log' || raw['frequencyScale'] === 'linear' ? { frequencyScale: raw['frequencyScale'] } : {}),
         ...(own ? { frequencyScaleOwn: own } : {}),

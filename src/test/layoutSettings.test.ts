@@ -102,6 +102,17 @@ test('a press on a picture plays it until that is switched off: on by default, a
     assert.equal(setup({ touchPlays: true }).layout.touchPlays, true);
 });
 
+test('Compare\'s steps are folded to one line until opened, and what was chosen is kept and comes back', () => {
+    const fresh = setup();
+    assert.equal(fresh.layout.stepsOpen, false, 'Rule: the steps start as one line (docs/design-spec.md D04). Fix: LayoutSettings in src/webview/runtime/common/layoutSettings.ts.');
+    fresh.layout.setStepsOpen(true);
+    fresh.layout.setStepsOpen(true);
+    assert.deepEqual([fresh.layout.stepsOpen, fresh.saved], [true, [{ stepsOpen: true }]]);
+    assert.equal(setup({ stepsOpen: true }).layout.stepsOpen, true);
+    assert.equal(changesViewSettings({ stepsOpen: true }), true);
+    assert.deepEqual([savedViewSettings({ stepsOpen: true }), savedViewSettings({ stepsOpen: 'yes' })], [{ stepsOpen: true }, {}]);
+});
+
 test('the two spectrograms are laid over one another in Compare until that is switched off: on by default, and what was set is kept and comes back', () => {
     const fresh = setup();
     assert.equal(fresh.layout.stackSpectrograms, true, 'Rule: Compare lays the two spectrograms over one another where it can (docs/display-rules.md R6). Fix: LayoutSettings in src/webview/runtime/common/layoutSettings.ts.');

@@ -68,9 +68,9 @@ const ROW = { base: 0, differs: 1, same: 2, shorter: 3 } as const;
 const DURATION = [3, 3, 3, 2];
 
 /** The base in slot 0, `compared` in slot 1, the comparison opened on the average spectrum with its Δ shown. */
-async function openComparison(page: Page, compared: keyof typeof ROW, options: { language?: string; theme?: 'light' | 'dark'; size?: { width: number; height: number } } = {}): Promise<() => Promise<string[]>> {
+async function openComparison(page: Page, compared: keyof typeof ROW, options: { language?: string; theme?: 'light' | 'dark'; size?: { width: number; height: number }; fresh?: boolean } = {}): Promise<() => Promise<string[]>> {
     await page.setViewportSize(options.size ?? { width: 1400, height: 900 });
-    await openEntry(page, files!, { language: options.language ?? 'en', recipe });
+    await openEntry(page, files!, { language: options.language ?? 'en', recipe, fresh: options.fresh ?? false });
     if (options.theme) await page.evaluate(theme => document.body.setAttribute('data-theme-kind', theme), options.theme);
     const stop = await bridgeComparison(page, backend!, recipe);
     await page.keyboard.press('0');
@@ -417,6 +417,34 @@ test('the two figures keep their room at every width: both in the first screen, 
     await page.keyboard.press('Escape');
     await expect(side).toBeHidden();
     await expect(page.locator('[data-action="stage-view-menu"]')).toBeFocused();
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
+test('the steps are one line of words until it is pressed: the bar then opens and stays, and folded the figures have its room (#1118)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the stackPair fixture: ${fixtureError}`);
+    test.setTimeout(180_000);
+    const rule = 'Rule: docs/design-spec.md D04 (手順は 1 行にたたんで始まる). Fix: src/webview/runtime/compare/stepsFold.ts';
+    const stop = await openComparison(page, 'differs', { fresh: true });
+    await drawnStack(page);
+    const fold = page.locator('[data-action="stage-steps"]'), bar = page.locator('.track-stage-bar'), height = async (): Promise<number> => (await page.locator(LINES).boundingBox())!.height;
+    await expect(bar, rule).toBeHidden();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(fold, 'the steps up to the one on screen, in their order').toHaveText(/^Steps: .+ → Average spectrum/u);
+    const folded = await height();
+    await fold.click();
+    await expect(bar, rule).toBeVisible();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(height, { message: 'the open bar takes its room from the figures' }).toBeLessThan(folded);
+    // The input shown, and folded again: the line says what is on screen now.
+    await bar.locator('[data-step-hold="node-input"]').click();
+    await fold.click();
+    await expect(bar).toBeHidden();
+    await expect(fold).toHaveText(/^Steps: input$/iu);
+    // From the keyboard: Enter opens it, and the focus stays on the line.
+    await fold.focus();
+    await page.keyboard.press('Enter');
+    await expect(bar).toBeVisible();
+    await expect(fold).toBeFocused();
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
