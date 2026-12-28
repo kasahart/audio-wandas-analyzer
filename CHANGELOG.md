@@ -10,6 +10,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Tracks: opening 1,000 tracks no longer stops the panel for most of a minute over their names. The names shown are the same (#1218).
 - Browser version: a sample set pressed while another is still being read opens in its place, with its own scores and tracks. The press was lost, or recordings of the set before stayed (#1216).
 - Keyboard: ↓, Space and the other keys go on from the table after a memo, the role menu or a column's filter closes; the analysis settings take the focus as they open and give it back to their button; Backspace excludes a row as Delete does. Read by a screen reader, ▶, ■ and ☑ say which recording they are for (#1234).
 - Compare: a step's chip is not drawn anew while it is pressed or dragged. When an answer came just then, the drag was lost (#1250).
