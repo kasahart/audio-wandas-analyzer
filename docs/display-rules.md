@@ -24,6 +24,7 @@
 - テスト: `python-backend/test_numpy_reference.py` › test_every_value_of_the_difference_is_the_frames_unrounded_difference_bin_by_bin
 - 重ねる（Compare）の値は、録音の始めと終わりの 0.15 秒を使いません（フィルタの鳴りが残るため。`analysis_spec.py` の `EDGE_GUARD_S`）。手順だけのファイル（`.recipe.json`）にはこの決まりが入らず、単独で実行すると値が少し変わります。そこで、手順を書き出す所と、書き出したフォルダの説明に、そのことを書きます。比べた結果を渡す形は「フォルダに書き出し」です。
 - テスト: `src/test/toolbarHtml.test.ts` › the folder a comparison is handed over in says what its Recipe alone computes otherwise (R1)
+- テスト: `src/test/recipePresets.test.ts` › the recipe menu saves the chain on the bar, and says what the file alone computes otherwise (R1)
 - シャープネスは、計算が立ち上がる始めの 0.3 秒を使いません（`src/shared/recipe/settledStart.ts` の `SETTLING_S`）。この間の値は音の値の何倍にもなり、「最大の差」も縦の範囲もそこで決まってしまうためです。除くのは wandas の `trim` で、画面に出す計算と書き出す手順の両方に、シャープネスの直後へ同じ 1 手を入れます。アプリは値を切りません。手順バーでは 1 つの手順のままで、書き出したファイルを開いても 2 回は除きません。
   - 時間変化のラウドネスは除きません。同じ立ち上がりでも 0 から上がるだけで、音の値を超えないため、「最大の差」は変わりません（サンプルの fan-09 と fan-01 では、除いても除かなくても 2.006 秒の 7.30 sone）。縦の範囲が 0 から始まり、平均はわずかに下がります（同じ 2 本で 2% 以内）。
   - 図の横軸は区間の始めから始まり、除いた所を網掛けにして、除いたことと理由を書きます（図の指定の `settling`）。

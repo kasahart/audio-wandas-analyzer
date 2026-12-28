@@ -142,6 +142,8 @@ export interface UiStrings {
     recipeOpenNotChain: string;
     recipeOpenPair: string;
     btnSaveRecipe: string;
+    /** The steps of Compare alone, from its recipe menu; btnSaveRecipe is the Tracks panel's analysis. */
+    btnSaveSteps: string;
     cursorDisplayHint: string;
     toolbarCursorLabel: string;
     trackPlayTitle: string;
@@ -1207,6 +1209,10 @@ export interface UiStrings {
     hintZoomReset: string;
     hintOpenRecipe: string;
     hintSaveRecipe: string;
+    /** {ends}: the seconds at each end of a recording Compare leaves out (R1). */
+    hintSaveSteps: string;
+    /** {name}: the file, or the folder of several. */
+    stepsSaved: string;
     hintSpecZoomOut: string;
     hintSpecZoomIn: string;
     hintSpecZoomReset: string;
@@ -1482,7 +1488,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recipeOpenInputs: '{name} has {count} inputs and cannot open in the step bar: it takes a recipe with one input, or two (a reference and a response)',
         recipeOpenNotChain: '{name} branches or leaves steps unused, and the step bar runs one line of steps, so it cannot open',
         recipeOpenPair: '{name} cannot open in the step bar: its two inputs must take the same single channel, through the same steps, into one cross-channel step (the response over the reference)',
-        btnSaveRecipe: 'Save as recipe',
+        btnSaveRecipe: 'Save analysis settings as recipe',
+        btnSaveSteps: 'Save this recipe…',
         toolbarCursorLabel: 'Cursor',
         cursorDisplayHint: 'Cursor time: click a track, then fine-tune with ← → (Shift: 100 ms)',
         trackPlayTitle: 'Play / pause (to hear only part of the sound: drag a box on the spectrogram)',
@@ -2437,7 +2444,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintZoomIn: 'Zoom in in time (key: +)',
         hintZoomReset: 'Show the whole time range of the tracks (key: R, or double-click a lane)',
         hintOpenRecipe: 'Put a wandas .recipe.json in the step bar and run it on the compared recordings',
-        hintSaveRecipe: 'Save the bottom panel analysis over whole files, with its current settings, as a recipe',
+        hintSaveRecipe: 'Save the bottom panel analysis over whole files, with its current settings, as a recipe. The steps made in Compare are not in it: save those from the recipe menu there',
+        hintSaveSteps: 'Save the steps on the bar, with the region, as a wandas .recipe.json. Run by itself it also uses the first and last {ends} s of each recording, which Compare does not, so its numbers differ a little',
+        stepsSaved: 'Recipe saved: {name}',
         hintSpecZoomOut: 'Zoom the spectrum out',
         hintSpecZoomIn: 'Zoom the spectrum in (or drag a box on the spectrum)',
         hintSpecZoomReset: 'Show the whole spectrum (or double-click the plot)',
@@ -2700,7 +2709,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recipeOpenInputs: '{name} は入力が {count} つあるため、手順バーでは開けません（開けるのは入力が 1 つか、基準と応答の 2 つのレシピです）',
         recipeOpenNotChain: '{name} は途中で分かれているか使われない手順があり、手順バーは一列の手順だけを扱うため開けません',
         recipeOpenPair: '{name} は手順バーで開けません（2 つの入力が同じ 1 チャンネルを同じ手順で取り、1 つの 2 チャンネル解析で応答／基準を求める形である必要があります）',
-        btnSaveRecipe: 'レシピとして保存',
+        btnSaveRecipe: '解析の設定をレシピとして保存',
+        btnSaveSteps: 'このレシピを保存…',
         toolbarCursorLabel: 'カーソル',
         cursorDisplayHint: 'カーソル時刻: トラックをクリックし、← → で微調整（Shift: 100 ms）',
         trackPlayTitle: '再生 / 一時停止（一部の音だけを聞く: スペクトログラムをドラッグで囲む）',
@@ -3655,7 +3665,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintZoomIn: '時間方向にズームイン（キー: +）',
         hintZoomReset: 'トラックの時間を全体に戻す（キー: R、またはレーンをダブルクリック）',
         hintOpenRecipe: '手元の wandas .recipe.json を手順バーに読み込み、比較中の録音に適用する',
-        hintSaveRecipe: '下のパネルの解析を、今の設定でファイル全体を計算するレシピとして保存',
+        hintSaveRecipe: '下のパネルの解析を、今の設定でファイル全体を計算するレシピとして保存。「重ねる」で作った手順は入らないので、そちらのレシピのメニューから保存する',
+        hintSaveSteps: 'バーの手順を、区間も含めて wandas の .recipe.json に保存する。単独で実行すると、比較では使わない録音の始めと終わりの {ends} 秒も計算に入り、値が少し変わります',
+        stepsSaved: 'レシピを保存しました: {name}',
         hintSpecZoomOut: 'スペクトルをズームアウト',
         hintSpecZoomIn: 'スペクトルをズームイン（スペクトル上のドラッグでも可）',
         hintSpecZoomReset: 'スペクトル全体を表示（グラフのダブルクリックでも可）',

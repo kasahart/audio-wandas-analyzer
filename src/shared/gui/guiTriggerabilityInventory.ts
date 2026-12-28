@@ -207,6 +207,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'step-preset-open',
     'step-preset',
     'step-open-recipe',
+    'step-save-recipe',
 ] as const;
 
 export const GUI_TRIGGERABILITY_SCOPED_SHORTCUTS = [
@@ -530,9 +531,16 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'recipe-opener',
-        label: 'Open a wandas recipe file in the Compare step bar (the last item of its recipe menu, beside the presets)',
+        label: 'Open a wandas recipe file in the Compare step bar (in its recipe menu, after the presets)',
         entryPoints: ['results-toolbar', 'dialog'],
         triggers: ['step-open-recipe'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'steps-saver',
+        label: 'Save the steps of Compare as a wandas recipe file (the last item of its recipe menu)',
+        entryPoints: ['results-toolbar', 'dialog'],
+        triggers: ['step-save-recipe'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

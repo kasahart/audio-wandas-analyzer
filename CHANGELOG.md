@@ -8,6 +8,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - **Compare opens with its conclusion as a sentence**: "fan-09 is 25.8 dB louder than fan-01 at 3.5 kHz", with the step and the region it is of, and that no absolute level can be said when the recordings are not calibrated. Beside it are a button for each recording to hear that band, and one to export the result. The numbers are the ones the largest Δ gave before (#1118).
 - Compare's steps are folded to one line, "Steps: HPF 20 Hz → Average spectrum", and open at a press; which of the two you left is kept (#1118).
+- Compare: the recipe menu saves the steps on the bar as a `.recipe.json` (**Save this recipe…**), the same file as in the folder export (#1150).
 
 **Changed**
 
@@ -15,6 +16,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare: the two-colour bar of the overlaid spectrograms says which colour is which recording (#1130).
 - Tracks: ⚙ (analysis settings) and ◎ (transfer function reference) have a word beside the symbol (#1130).
 - Steps: `a_weighting` is called A-weighting (A特性 in Japanese) in the ＋ menu and on its chip, and is found by that word (#1156).
+- Tracks: Export › Save as recipe is now **Save analysis settings as recipe**, and says that Compare's steps are not in it (#1150).
 
 **Fixed**
 

@@ -174,6 +174,8 @@ export interface TrackStageDeps {
      * (null: none is drawn, a folder of words). So the words and the figure of a folder are of one moment.
      */
     report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null; eventsOut: ReadonlySet<string> }): (figure: ReportFigure | null) => void;
+    /** The steps on the bar alone, as the folder's own Recipe files (its recipe menu's last item). */
+    saveRecipe?(...asked: Parameters<TrackStageDeps['report']>): void;
     sampleRate(): number | undefined;
     /** The highest rate of the recordings (`sampleRate`: the lowest). */
     fastestRate?(): number | undefined;
@@ -318,6 +320,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
         ...(deps.openRecipe ? { openRecipe: () => deps.openRecipe?.() } : {}),
+        ...(deps.saveRecipe ? { saveRecipe: () => { const asked = reportable(); if (asked) deps.saveRecipe?.(...asked); } } : {}),
     });
     stepBar.element.classList.add('track-stage-bar');
     const root = document.createElement('div');
@@ -488,20 +491,28 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         conclusion.of(null);
     };
     /**
+     * What is written of the comparison, now (the slots, the base, the chain and its step shown): never of a later one.
+     * Null, with the reason said, for a chain that cannot run.
+     * (The figure's lines share one base, the active comparison's: every row of the report is written against it.
+     * The input shown is no step of the Recipe: said as none.)
+     */
+    function reportable(): Parameters<TrackStageDeps['report']> | null {
+        const recipe = deps.recipe()?.recipe;
+        if (recipe && brokenStep(recipe, limits())) { deps.hint(strings.stepOctaveBroken); return null; }
+        const stage = chosen();
+        return [liveRegion(), { groupBase: comparison.groupBase(), stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut }];
+    }
+    /**
      * The comparison written as a folder (the toolbar's 書き出し menu): a chain that cannot run has no values to report.
      * With the figure on show, as its own exports write it (exportFigure): its PNG and the table of its lines, of the
      * one data id the screen's picture has. A figure that cannot be written (not drawn yet, its answers changed, too
      * large) writes no folder and says why, as its own export does; no figure on show, a folder of words.
      */
     function report(): void {
-        const recipe = deps.recipe()?.recipe;
-        if (recipe && brokenStep(recipe, limits())) { deps.hint(strings.stepOctaveBroken); return; }
         const screen = overlayScreen;
-        // The words now (the slots, the base, the chain and its step shown): never those of a later comparison.
-        // (The figure's lines share one base, the active comparison's: every row of the report is written against it.
-        // The input shown is no step of the Recipe: said as none.)
-        const stage = chosen();
-        const write = deps.report(liveRegion(), { groupBase: comparison.groupBase(), stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut });
+        const asked = reportable();
+        if (!asked) return;
+        const write = deps.report(...asked);
         if (!screen.shown()) { write(null); return; }
         deps.busy?.(strings.exportPngBusy);
         void Promise.all([screen.exportPng(FIGURE_PNG_SIZE, 'report', stepBar.conditions()), screen.exportCsv()]).then(([png, table]) => {

@@ -905,10 +905,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         gestures: pictureTouch.gestures, pictureHint: pictureTouch.pictureHint,
         listenThrough: pressedPlay.lineThrough,
         listenBand: () => listenBand.now(),
-        report: createComparisonReport({
+        ...createComparisonReport({
             strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
             runRecipe: () => comparedRecipes()?.runRecipe,
             save: (folder, files) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => STR.reportSaved + saved); },
+            saveRecipes: (folder, files, done) => {
+                if (files.length === 1) saving.save({ name: files[0].name, json: files[0].text }, done);
+                else if (files.length) saving.sayOnceSaved(messaging.saveReportFolder(folder, [...files]), saved => done.replace('{name}', () => saved));
+            },
         }),
     });
     // The lanes' surface takes the shared plot gestures too; they act only in the steps mode.

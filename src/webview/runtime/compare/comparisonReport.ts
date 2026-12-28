@@ -7,11 +7,11 @@ import { activeSlotReferenced } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { ComparisonState } from '../../state/comparison';
 import type { ReportRow } from '../common/reportRow';
-import { reportFiles, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
+import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { stepRecipeName: string };
+    strings: ReportStrings & { stepRecipeName: string; stepsSaved: string };
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: {
@@ -24,11 +24,14 @@ export interface ComparisonReportDeps {
     runRecipe(): RecipeDocument | undefined;
     offsets(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }>;
     save(folder: string, files: ReportFile[]): void;
+    /** The chain's Recipe files alone: one is a file, several a folder of them. `done` is said once saved, its {name} the name. */
+    saveRecipes(folder: string, files: ReadonlyArray<{ name: string; text: string }>, done: string): void;
 }
 
-export function createComparisonReport(deps: ComparisonReportDeps): TrackStageDeps['report'] {
+export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackStageDeps, 'report' | 'saveRecipe'> {
     const { strings } = deps;
-    return (region, shown) => {
+    type Asked = Parameters<TrackStageDeps['report']>;
+    const taken = (region: Asked[0], shown: Asked[1]): Omit<ReportInput, 'figure'> => {
         const data = deps.entry.compareData();
         // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
         // row read here, none when the figure's exports come (the slots or the chain may be others by then).
@@ -36,16 +39,25 @@ export function createComparisonReport(deps: ComparisonReportDeps): TrackStageDe
         const slots = [...deps.comparison.slots()];
         // (Words of the table, a few: the recording's name, memo, channel and base.)
         const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
-        const words = {
+        return {
             slots, region, recipe: deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),
             slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
             offsets: deps.offsets(slots, shown.groupBase),
         };
-        // The figure on show as the figure service wrote it. No number is made here.
-        return figure => {
-            const { folder, files } = reportFiles({ ...words, figure }, strings);
-            deps.save(folder, files);
-        };
+    };
+    return {
+        report(region, shown) {
+            const words = taken(region, shown);
+            // The figure on show as the figure service wrote it. No number is made here.
+            return figure => {
+                const { folder, files } = reportFiles({ ...words, figure }, strings);
+                deps.save(folder, files);
+            };
+        },
+        saveRecipe(region, shown) {
+            const words = taken(region, shown);
+            deps.saveRecipes(reportFolderName(words.recipeName, words.now), reportRecipes(words), strings.stepsSaved);
+        },
     };
 }
