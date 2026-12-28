@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Literal, NotRequired, TypedDict, cast
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
+from typing import Literal, NotRequired, TypedDict, TypeVar, cast
 
 import numpy as np
 
@@ -35,6 +35,9 @@ from frames.stage_view import floored_db
 from services.answer_store import EXTENTS, STORE
 
 XScale = Literal["log", "linear"]
+
+#: What keeps an array on disk (disk_arrays.DiskArrays.hold): the same numbers read from there, or None.
+Hold = Callable[[np.ndarray], np.ndarray | None]
 
 
 @dataclass(frozen=True)
@@ -76,10 +79,21 @@ class SignalData:
     unit: str
     #: Where the first sample is, s into the recording: 0 for a file; a recording's live window starts later.
     start: float = 0.0
+    #: The samples are on disk, not in memory (answer_store.py moves them there where memory is short).
+    on_disk: bool = False
+
+    @property
+    def size(self) -> int:
+        """The bytes of its arrays, wherever they are."""
+        return int(self.values.nbytes)
 
     @property
     def nbytes(self) -> int:
-        return int(self.values.nbytes)
+        """What it takes of memory."""
+        return 0 if self.on_disk else self.size
+
+    def to_disk(self, hold: Hold) -> SignalData | None:
+        return _on_disk(self, hold)
 
 
 @dataclass(frozen=True)
@@ -116,11 +130,31 @@ class ImageData:
     #: no 0 Hz bin (a DC offset), so its level axis is not set by a bin it never shows (#1060).
     log_extent: tuple[float, float] | None = None
     log_extent_known: bool = False
+    #: The cells are on disk, not in memory (as ``SignalData.on_disk``; the axes stay in memory).
+    on_disk: bool = False
+
+    @property
+    def size(self) -> int:
+        """The bytes of its arrays, wherever they are."""
+        edges = 0 if self.x_edges is None else int(self.x_edges.nbytes)
+        return int(self.xs.nbytes + self.ys.nbytes + self.values.nbytes) + edges
 
     @property
     def nbytes(self) -> int:
-        edges = 0 if self.x_edges is None else int(self.x_edges.nbytes)
-        return int(self.xs.nbytes + self.ys.nbytes + self.values.nbytes) + edges
+        """What it takes of memory."""
+        return self.size - (int(self.values.nbytes) if self.on_disk else 0)
+
+    def to_disk(self, hold: Hold) -> ImageData | None:
+        return _on_disk(self, hold)
+
+
+_OnDisk = TypeVar("_OnDisk", SignalData, ImageData)
+
+
+def _on_disk(data: _OnDisk, hold: Hold) -> _OnDisk | None:
+    """``data`` with its values where ``hold`` keeps them (services/disk_arrays.py); None where it has no room."""
+    held = hold(data.values)
+    return None if held is None else replace(data, values=held, on_disk=True)
 
 
 def level_extent(levels_db: np.ndarray) -> tuple[float, float] | None:

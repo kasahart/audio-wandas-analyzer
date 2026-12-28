@@ -207,7 +207,8 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     await button.click();
     await expect(page.locator('.track-stage-stack')).toBeHidden();
     await expect(page.locator(STACK)).toHaveCount(0);
-    expect((await seen(page, LINES)).headline).toBe(before.headline);
+    // (They are drawn again at the height the picture leaves, and say nothing until they are.)
+    await expect.poll(async () => (await seen(page, LINES)).headline, { timeout: 15_000 }).toBe(before.headline);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 

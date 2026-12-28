@@ -129,6 +129,33 @@ test('a row on the Figure path draws its waveform and spectrogram from the answe
     expect(await stop()).toEqual([]);
 });
 
+test('samples with no room to be kept: the words stand in the waveform\'s own lane, and the spectrogram stays under it', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setContent(buildUiSmokeRowFiguresHtml(sound, { sampleRateHz: RATE, durationSeconds: SECONDS }), { waitUntil: 'domcontentloaded' });
+    // The backend's own answers, but for the samples' key: as it answers where the store could not keep them.
+    const short = Object.create(backend!) as RealBackend;
+    short.request = async command => {
+        const reply = await backend!.request(command);
+        if (command.cmd === 'track-answers') for (const channel of reply.channels as Array<{ signal?: string }>) delete channel.signal;
+        return reply;
+    };
+    const stop = await bridgeComparison(page, short, {}, true);
+  await expect.poll(async () => { const now = await seenFigure(page, ROW).catch(() => null); return !!now && !now.waiting && !!now.lanes[0]?.image; }, { timeout: 30_000, message: 'the row drew its spectrogram' }).toBe(true);
+    const [spectrogram] = (await seenFigure(page, ROW)).lanes;
+    expect(spectrogram.id).toBe('spectrogram');
+    const says = page.locator('#track-row-figure-0 .track-row-says');
+    await expect(says).toHaveText(getStrings('en').rowTooLarge);
+    const canvas = (await page.locator(ROW).boundingBox())!, words = (await says.boundingBox())!;
+    const waveHeight = Number.parseFloat(await page.locator('#tracks-wrapper').evaluate(el => (el as HTMLElement).style.getPropertyValue('--row-wave')));
+    expect(waveHeight).toBeGreaterThan(20);
+    expect(spectrogram.frame.top, 'Rule: the spectrogram keeps its place under the waveform\'s lane. Fix: figure.ts, keepsEmptyLanes.').toBeGreaterThanOrEqual(waveHeight);
+    expect(words.height).toBeCloseTo(waveHeight, 0);
+    expect(words.y + words.height, 'Rule: words about a lane stand in that lane. Fix: trackRowsScreen.ts, says.').toBeLessThanOrEqual(canvas.y + spectrogram.frame.top);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    expect(await stop()).toEqual([]);
+});
+
 test('Tracks in a narrow window: a track\'s name and buttons stand over its figures, which take the width; the ruler\'s times stay over them (D02)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     const stop = await openRows(page);
