@@ -248,7 +248,7 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     // The row above the plots names no difference: its numbers are the pointer's readout (R7).
     await expect(page.locator('[data-stage-headline]')).toHaveText('');
     await expect(page.locator('[data-stage-legend] .compare-legend-item')).toHaveText([/^Base group/, new RegExp(`^Compare 1 ▾▶${first.split('/').pop()} ch1`), new RegExp(`^Compare 2 ▾▶${second.split('/').pop()} ch1`)]);
-    expect(await page.locator('[data-stage-legend] line').evaluateAll(lines => lines.map(line => line.getAttribute('stroke')))).toEqual(['#3b82f6', '#d4b20f', '#a371f7']);
+    expect(await page.locator('[data-stage-legend] line').evaluateAll(lines => lines.map(line => line.getAttribute('stroke')))).toEqual(['#3b82f6', '#d4b20f', '#dcc6ff']);
     // The base group's ▾ says how its curve is made; "Show on the list" lists the compared files and their base on the table.
     const STR = getStrings('en');
     await expect(page.locator('[data-stage-legend] .compare-legend-item').first()).toContainText(new RegExp(STR.entryBaseMedian.replace('{count}', '\\d+')));

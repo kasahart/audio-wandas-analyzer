@@ -1,7 +1,11 @@
-/** The roles' colours: the base blue, slots 1–3 yellow, purple and magenta; a difference green; a failure orange. */
-const DARK_ROLE_COLORS: Readonly<Record<number, string>> = { 0: '#3b82f6', 1: '#d4b20f', 2: '#a371f7', 3: '#e85aad' };
+/**
+ * The roles' colours: the base blue, slots 1–3 yellow, purple and magenta; a difference green; a failure orange.
+ * The purple is pale on dark and deep on light: one as light as the blue is the blue to those who do not tell red from
+ * green (#1292; the test keeps any two roles apart).
+ */
+const DARK_ROLE_COLORS: Readonly<Record<number, string>> = { 0: '#3b82f6', 1: '#d4b20f', 2: '#dcc6ff', 3: '#e85aad' };
 /** The same roles darkened for a light background, each at least 3:1 against it (the yellow is 1.9:1 otherwise). */
-export const LIGHT_ROLE_COLORS: Readonly<Record<number, string>> = { 0: '#3b82f6', 1: '#a08300', 2: '#8957e5', 3: '#d0428f' };
+export const LIGHT_ROLE_COLORS: Readonly<Record<number, string>> = { 0: '#3b82f6', 1: '#a08300', 2: '#4c1d95', 3: '#d0428f' };
 export const LIGHT_DIFF_COLOR = '#2f8f3e';
 export const ROLE_COLORS: Readonly<Record<number, string>> = { ...DARK_ROLE_COLORS };
 export const DIFF_COLOR = '#3fb950';
@@ -10,6 +14,8 @@ export const roleColorOf = (role: string | undefined): string | undefined => {
     const slot = role === 'base' ? 0 : /^compare([1-3])$/u.exec(role ?? '')?.[1];
     return slot === undefined ? undefined : ROLE_COLORS[Number(slot)];
 };
+/** The ink of a role's number written on its colour: black, but white on the light theme's deep purple. */
+export const inkOnRole = (slot: number): string => (ROLE_COLORS[slot] === LIGHT_ROLE_COLORS[2] ? '#fff' : '#000');
 /** A failure and an outlier, as words too: on a light ground #e8833a is 2.7:1, so the light theme has its own (at least 4.5:1 on each of its grounds). */
 export const FLAG_COLOR = '#e8833a';
 export const LIGHT_FLAG_COLOR = '#a84400';
