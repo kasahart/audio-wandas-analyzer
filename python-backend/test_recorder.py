@@ -486,6 +486,33 @@ def other_process(temporary: Path) -> Any:
         process.stdout.close()
 
 
+def _left_once_let_go(recorder: Recorder) -> Any:
+    """What was left, once the system has let go of the ended process's locks (on Windows a moment later)."""
+    for _ in range(100):
+        if left := recorder.inputs().get("left"):
+            return left
+        threading.Event().wait(0.05)
+    return []
+
+
+def test_a_take_is_saved_though_the_locks_of_its_ended_process_go_a_moment_later(
+    other_process: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    process, opened = other_process
+    process.kill()
+    process.wait()
+    module, _ = _sounddevice()
+    hold, asked = recorder_module._hold, []
+
+    def held_a_moment_longer(note: Any) -> bool:
+        asked.append(note)
+        return len(asked) > 3 and hold(note)
+
+    monkeypatch.setattr(recorder_module, "_hold", held_a_moment_longer)
+    stopped = Recorder(lambda: module).stop(opened["takeId"], str(tmp_path / "rec.wav"), 10**9)
+    assert stopped["frames"] == RATE, "Fix: recorder.py _current_or_left waits for the lock (_LET_GO_SECONDS)"
+
+
 def test_a_take_whose_process_ended_is_saved_by_the_next_one(
     other_process: Any, temporary: Path, tmp_path: Path
 ) -> None:
@@ -498,7 +525,7 @@ def test_a_take_whose_process_ended_is_saved_by_the_next_one(
     process.kill()
     process.wait()
 
-    [left] = recorder.inputs()["left"]  # type: ignore[misc]
+    [left] = _left_once_let_go(recorder)
     assert {key: left[key] for key in ("takeId", "rate", "channels")} == {
         "takeId": opened["takeId"],
         "rate": RATE,
@@ -527,7 +554,7 @@ def test_a_take_whose_process_ended_can_be_dropped_and_a_new_start_leaves_it(
     recorder = Recorder(lambda: module)
     new = str(recorder.start(None)["takeId"])
     assert recorder.cancel(new) == {"cancelled": True}
-    assert len(recorder.left()) == 1, "Rule: a take is never removed before it was saved. Fix: recorder.py"
+    assert len(_left_once_let_go(recorder)) == 1, "Rule: a take is never removed before it was saved. Fix: recorder.py"
     assert recorder.cancel(opened["takeId"]) == {"cancelled": True}
     assert list(temporary.iterdir()) == []
 

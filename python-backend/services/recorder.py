@@ -88,6 +88,8 @@ _RAW_PREFIX = "awa-recording-"
 # A take's raw file is written every block (a fraction of a second); one left untouched this long belongs to no
 # running take. Without a note nothing says how to read it, so it is removed.
 _STALE_RAW_SECONDS = 600
+# Windows lets go of an ended process's locks a moment after it ended.
+_LET_GO_SECONDS = 2.0
 # Past any note's text: Windows refuses to read a byte another process holds.
 _HELD_BYTE = 1 << 20
 
@@ -171,6 +173,17 @@ class _Note:
             pass
         file.close()
         return None
+
+    @classmethod
+    def exists(cls, take_id: str) -> bool:
+        """Whether a raw file is there for ``take_id``, whoever holds its note."""
+        for raw in _raw_files():
+            try:
+                if json.dumps(take_id).encode() in cls.path(raw).read_bytes():
+                    return True
+            except OSError:
+                continue
+        return False
 
     def remove(self) -> None:
         try:
@@ -503,7 +516,12 @@ class Recorder:
         """The take ``take_id``: this process's, or one its own process left, which is this one's from now on."""
         if self._take is not None and self._take.take_id == take_id:
             return self._take
-        take = None if self._take is not None else self._left_take(take_id)
+        take = None
+        until = time.monotonic() + _LET_GO_SECONDS
+        while self._take is None and (take := self._left_take(take_id)) is None:
+            if time.monotonic() > until or not _Note.exists(take_id):
+                break
+            time.sleep(0.05)
         if take is None:
             raise InputError("no recording is running")
         self._take = take
