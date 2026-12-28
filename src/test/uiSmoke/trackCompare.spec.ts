@@ -365,13 +365,13 @@ test('報告に hands the host one folder at once: the compared files in words, 
     await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Standard_\\d{8}-\\d{6}-2$`));
     const report = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
     expect(report.folder).toMatch(/^Standard_\d{8}-\d{6}$/);
-    expect(report.files!.map(file => file.name)).toEqual(['report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv']);
-    const csv = report.files![0].text!;
+    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv']);
+    const csv = report.files![1].text!;
     expect(csv).not.toContain('Δ');
     expect(csv).not.toMatch(/\bLeq\b/u);
     // The figure's files are of the picture on screen: its data id, a PNG, and every answer of its lines.
     expect(shown).not.toBeNull();
-    const definitions = JSON.parse(report.files![2].text!) as { figure: unknown; recipes: Record<string, string>; shownStep?: string | null; comparisons: Array<{ base: unknown }> };
+    const definitions = JSON.parse(report.files![3].text!) as { figure: unknown; recipes: Record<string, string>; shownStep?: string | null; comparisons: Array<{ base: unknown }> };
     expect(definitions.figure).toEqual({ dataId: shown, files: ['figure.png', 'figure.csv'] });
     // Which step of the chain the figure shows, and the Recipe file the folder holds.
     expect(definitions.shownStep).toBe(await page.locator('.track-stage-bar').getAttribute('data-stage'));
@@ -379,8 +379,8 @@ test('報告に hands the host one folder at once: the compared files in words, 
     expect(definitions.comparisons).toHaveLength(2);
     expect(new Set(definitions.comparisons.map(item => JSON.stringify(item.base))).size).toBe(1);
     expect(Object.keys(definitions.recipes)).toEqual(['Standard.recipe.json']);
-    expect(report.files![3].base64!.startsWith('iVBORw0KGgo')).toBe(true);
-    expect(report.files![4].text!.split('\r\n').length).toBeGreaterThan(2);
+    expect(report.files![4].base64!.startsWith('iVBORw0KGgo')).toBe(true);
+    expect(report.files![5].text!.split('\r\n').length).toBeGreaterThan(2);
     // Nothing was measured for it.
     expect((await posted(page)).filter(message => message.type === 'compare-scan').length).toBe(scansBefore);
     // Back on the table no row of a fixed difference is added.

@@ -1,0 +1,103 @@
+/**
+ * The first file to open of a comparison's folder: one page that says the result (Compare's own sentence, taken with the
+ * picture on show), shows the figure, and says what it is of: the recordings and their base, the region, the steps, the
+ * calibration, the memos, and which files of the folder repeat the calculation (#1131). It stands alone (the figure is
+ * in it), runs nothing and loads nothing. This module makes no number: every one is a word it is handed.
+ */
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+
+export type ReportPageStrings = Pick<UiStrings,
+    | 'uiLocale' | 'entryColFile' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
+    | 'reportPage' | 'reportCsv' | 'reportPageNoResult' | 'reportPageRecordings' | 'reportPageOf' | 'reportPageSteps' | 'reportPageCalibration' | 'reportPageCalibrated' | 'stageConclusionUncalibrated'
+    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageMade'>;
+
+/** What Compare says of the picture on show, in its own words, taken at the click. */
+export interface ReportResult {
+    /** The conclusion's sentence, or the largest Δ as the figure words it; empty where the picture names none. */
+    said: string;
+    /** What the sentence is of; empty with none. */
+    of: string;
+    /** The steps up to the one on screen. */
+    steps: string;
+    /** Whether every recording compared is calibrated; null: not known. */
+    calibrated: boolean | null;
+}
+
+type Level = { calibrationStatus?: string } | undefined;
+export interface ReportLevels {
+    /** The compared recording and every one of its base. */
+    sides: readonly Level[];
+    /** The other compare slots' recordings: rows of the report, and not of the Δ. */
+    slotted: readonly Level[];
+}
+
+/**
+ * Whether every recording of the report is calibrated (null: not known of one, and none is known not to be). Of a base
+ * group the Δ was taken of some: `delta` is the figure service's word on those, and goes before the sides' own.
+ */
+export function reportCalibrated(delta: boolean | undefined, { sides, slotted }: ReportLevels): boolean | null {
+    const known = (level: Level): boolean | null => (level ? level.calibrationStatus === 'calibrated' : null);
+    const each = [...(delta === undefined ? sides.map(known) : [delta]), ...slotted.map(known)];
+    return each.includes(false) ? false : !each.length || each.includes(null) ? null : true;
+}
+
+export interface ReportPageInput {
+    result: ReportResult;
+    /** The compared recordings by slot, each with its base in words. */
+    recordings: ReadonlyArray<{ slot: number; name: string; conditions: ReadonlyArray<{ column: string; value: string }>; base: string; offsetS: number; memo: string }>;
+    /** Whether any recording stands at a time offset. */
+    offsets: boolean;
+    /** The region's start and end (s), as the report's CSV writes them; null: the whole recordings. */
+    region: readonly [string, string] | null;
+    /** How many events were left out of a trigger's. */
+    excluded: number;
+    /** The figure's PNG in base64; null with none on show. */
+    png: string | null;
+    /** The folder's other files. */
+    files: readonly string[];
+    now: Date;
+}
+
+const STYLE = 'body{margin:0 auto;padding:24px;max-width:960px;font:15px/1.6 system-ui,sans-serif;color:#1c2128;background:#fff}h1{font-size:24px;line-height:1.4;margin:0 0 4px}h2{font-size:16px;margin:24px 0 6px}p{margin:4px 0}'
+    + 'img{display:block;width:100%;height:auto;margin:16px 0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f6f8fa;font-weight:600}'
+    + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table{break-inside:avoid}}';
+
+/** What one file of the folder is for. */
+function fileWords(name: string, strings: ReportPageStrings): string {
+    if (name.endsWith('.recipe.json')) return strings.reportPageRecipe;
+    if (name.endsWith('.png')) return strings.reportPageFigure;
+    if (name.endsWith('.json')) return strings.reportPageDefinitions;
+    return name.startsWith(strings.reportCsv) ? strings.reportPageCsv : strings.reportPageTable;
+}
+
+/** The minute it was written, in the machine's own time, the same in every language. */
+function minuteText(at: Date): string {
+    const two = (value: number): string => String(value).padStart(2, '0');
+    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+export function reportPageHtml(input: ReportPageInput, strings: ReportPageStrings): string {
+    const { result } = input, text = escapeHtml;
+    const said = result.said || strings.reportPageNoResult;
+    const columns = [...new Set(input.recordings.flatMap(item => item.conditions.map(cell => cell.column)))];
+    const row = (cells: readonly string[], tag = 'td'): string => `<tr>${cells.map(cell => `<${tag}>${text(cell)}</${tag}>`).join('')}</tr>`;
+    const recordings = row(['', strings.entryColFile, ...columns, strings.entryBase, ...(input.offsets ? [strings.reportOffset] : []), strings.reportMemo], 'th')
+        + input.recordings.map(item => row([strings.dsSlotCompare.replace('{n}', String(item.slot)), item.name, ...columns.map(column => item.conditions.find(cell => cell.column === column)?.value ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
+    const calibration = result.calibrated === null ? '' : result.calibrated ? strings.reportPageCalibrated : strings.stageConclusionUncalibrated;
+    const facts: Array<[string, string]> = [
+        [strings.stepRegion, `${input.region ? `${input.region[0]}–${input.region[1]} s` : strings.stepAll} · ${fillTemplate(strings.reportPageEnds, { ends: SKIPPED_ENDS_S })}`],
+        [strings.reportPageSteps, result.steps],
+        ...(calibration ? [[strings.reportPageCalibration, calibration] as [string, string]] : []),
+        ...(input.excluded ? [[strings.reportPageExcluded, String(input.excluded)] as [string, string]] : []),
+    ];
+    return `<!DOCTYPE html>\n<html lang="${text(strings.uiLocale)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
+        + `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${text(said)}</title><style>${STYLE}</style></head><body>\n`
+        + `<h1>${text(said)}</h1>\n${result.of ? `<p${result.calibrated === false ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
+        + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
+        + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
+        + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`
+        + `<h2>${text(strings.reportPageFiles)}</h2>\n<table class="files">${input.files.map(name => row([name, fileWords(name, strings)])).join('')}</table>\n`
+        + `<footer>${text(fillTemplate(strings.reportPageMade, { when: minuteText(input.now) }))}</footer>\n</body></html>\n`;
+}

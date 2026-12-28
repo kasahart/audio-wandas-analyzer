@@ -16,6 +16,7 @@ import { baseName } from '../../../shared/analysis/entryMetadata';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { csvFile } from '../../../shared/utils/csv';
 import { regionCells, type BaseDefinition, type ReportRow } from '../common/reportRow';
+import { reportPageHtml, type ReportPageStrings, type ReportResult } from './reportPage';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
 export type ReportFile = { name: string; text: string } | { name: string; base64: string };
@@ -31,7 +32,7 @@ export interface ReportFigure {
 
 export type ReportStrings = Pick<UiStrings,
     | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd' | 'reportOffset'
-    | 'reportDefinitions' | 'reportMemo' | 'reportShownValue' | 'dsCh' | 'reportBaseDefinition' | 'reportFigure'>;
+    | 'reportDefinitions' | 'reportMemo' | 'reportShownValue' | 'dsCh' | 'reportBaseDefinition' | 'reportFigure'> & ReportPageStrings;
 
 export interface ReportInput {
     /** The slots' rows (a channel row's key, a file of one channel its path, #1027): 0 the base (or null for a group), 1–3 the compared. */
@@ -62,6 +63,8 @@ export interface ReportInput {
     offsets?: ReadonlyArray<{ path: string; seconds: number }>;
     /** The figure on show (null or absent: none is, and the folder is of words only). */
     figure?: ReportFigure | null;
+    /** What Compare says of the picture on show: the folder then has a page to open first. */
+    result?: ReportResult;
 }
 
 /** A base as one line: the slot-0 recording, or the group, its channel and the filters it was taken within. */
@@ -159,6 +162,21 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
     };
 }
 
+/** The page to open first (reportPage.ts), of the same rows and region as the CSV. */
+function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], strings: ReportStrings): string {
+    return reportPageHtml({
+        result, files, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
+        excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
+        recordings: compared(input).map(({ slot, path }) => {
+            const row = input.row(path);
+            return {
+                slot, name: row.label || baseName(fileOfKey(path)), base: baseDefinitionText(row.base, strings), offsetS: offsetIn(input, path), memo: row.memo,
+                conditions: input.columns.map((column, index) => ({ column: column || strings.entryColCondition.replace('{n}', String(index + 1)), value: row.cells[index] ?? '' })),
+            };
+        }),
+    }, strings);
+}
+
 /** Every file of the report folder, in the order they are listed. */
 export function reportFiles(input: ReportInput, strings: ReportStrings): { folder: string; files: ReportFile[] } {
     const files: ReportFile[] = [{ name: `${strings.reportCsv}.csv`, text: reportCsv(input, strings) }];
@@ -188,5 +206,6 @@ export function reportFiles(input: ReportInput, strings: ReportStrings): { folde
         : [];
     files.push({ name: `${strings.reportDefinitions}.json`, text: JSON.stringify(reportDefinitions(input, figureFiles.map(file => file.name), files.filter(file => file.name.endsWith('.recipe.json')).map(file => file.name)), null, 2) + '\n' });
     files.push(...figureFiles);
+    if (input.result) files.unshift({ name: `${strings.reportPage}.html`, text: reportPage(input, input.result, files.map(file => file.name), strings) });
     return { folder: reportFolderName(input.recipeName, input.now), files };
 }
