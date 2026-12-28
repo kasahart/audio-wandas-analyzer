@@ -987,14 +987,18 @@ for (const language of ['en', 'ja'] as const) {
         const link = menu.locator('[data-cond-over] [data-action="link-scales"]');
         await expect(link, `${ROW_RULE} A condition in the menu is in reach.`).toBeVisible();
         // (On from the start: a press turns it off, the next on again.)
+        const marked = await page.locator('[data-action="zoom-drag"]').evaluate(() => { const probe = document.createElement('button'); probe.className = 'tb-btn is-active'; document.body.append(probe); const colour = getComputedStyle(probe).backgroundColor; probe.remove(); return colour; });
+        const summary = menu.locator('> summary');
         for (const pressed of ['false', 'true']) {
+            if (pressed === 'true') await summary.click();
             await link.click();
             await expect(link, 'used from the menu, its state is written on it').toHaveAttribute('aria-pressed', pressed);
+            await expect(menu, 'the menu stays open for a condition used in it').toHaveAttribute('open', '');
+            await page.keyboard.press('Escape');
+            await expect(menu).not.toHaveAttribute('open', '');
+            const seen = expect(summary, 'a switch in the menu that is not as the page starts with it shows on the "…", one that is does not');
+            await (pressed === 'false' ? seen : seen.not).toHaveCSS('background-color', marked);
         }
-        await expect(menu, 'the menu stays open for a condition used in it').toHaveAttribute('open', '');
-        await page.keyboard.press('Escape');
-        await expect(menu).not.toHaveAttribute('open', '');
-        await expect(menu.locator('> summary'), 'a switch that is on in the menu shows on the "…"').toHaveCSS('background-color', await page.locator('[data-action="zoom-drag"]').evaluate(() => { const probe = document.createElement('button'); probe.className = 'tb-btn is-active'; document.body.append(probe); const colour = getComputedStyle(probe).backgroundColor; probe.remove(); return colour; }));
         // Wide again: every condition is back in the row, in its order.
         await page.setViewportSize({ width: 1400, height: 900 });
         await expect.poll(async () => (await rowSeen(page)).row).toEqual(every);

@@ -214,8 +214,9 @@ export function renderComparisonStyles(): string {
         /* In Compare the row lies in the comparison's own line of controls: one line for both. */
         .track-stage-controls > #toolbar, .track-stage-controls > #toolbar > .tb-conds { display: contents; }
         .tb-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
-        /* A mode chosen on a condition that waits in the menu (box zoom, linked axes) stays in sight once the menu closes. */
-        #tb-more-menu:has([data-cond-over] :is([aria-pressed="true"], .is-active)) > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        /* A condition in the menu that is not as the page starts with it (box zoom on, linked axes off) stays in sight once the menu closes. */
+        #tb-more-menu:has([data-cond-over] :is([aria-pressed="true"], .is-active):not([data-action="link-scales"])) > summary,
+        #tb-more-menu:has([data-cond-over] [data-action="link-scales"][aria-pressed="false"]) > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         summary.tb-btn, summary.track-btn { display: inline-flex; align-items: center; }
         .tb-btn {
             box-sizing: border-box; min-height: 28px; min-width: 28px; font-size: 12px; padding: 2px 8px; border-radius: 3px;
