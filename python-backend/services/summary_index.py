@@ -16,21 +16,25 @@ not tried again until the file changes.
 from __future__ import annotations
 
 import json
+import logging
 import math
-import multiprocessing
 import sqlite3
 import time
-from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, TypeVar
 
 import numpy as np
 import wandas as wd
 
 from services.analysis_engine import file_content_id, file_version, read_source
 from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
+from services.worker_processes import Lost, run_each
+
+LOG = logging.getLogger(__name__)
+Answer = TypeVar("Answer")
 
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
 #: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
@@ -285,18 +289,38 @@ def levels(summary: Summary, calibration: ResolvedChannelCalibration | None = No
 Made = list[tuple[Summary | None, str]]
 
 
-def _summarize_task(root: str, target: Target, definition: Definition) -> tuple[Target, Made]:
+#: Why a recording has no row when its process was ended from outside, which on Linux is what too little memory does.
+LOST_REASON = (
+    "The computer probably ran out of memory while reading this recording, so the system stopped it"
+    " (a damaged file can do the same). If the recording is long, cut it into shorter files."
+)
+
+
+def _each(
+    task: Callable[[Target], Made], targets: Sequence[Target], jobs: int | None, should_stop: Callable[[], bool]
+) -> Iterator[tuple[Target, Made]]:
+    if jobs is None:
+        for target in targets:
+            if should_stop():
+                return
+            yield target, task(target)
+        return
+    for target, made in run_each(task, targets, jobs, should_stop):
+        yield target, [(None, LOST_REASON)] if isinstance(made, Lost) else made
+
+
+def _summarize_task(root: str, target: Target, definition: Definition) -> Made:
     file = Path(root) / target.path
     try:
         made = summarize_recording(file, definition)
         # Read again after the answers: a file moved or deleted meanwhile is this row's failure, not the build's.
         stat = file.stat()
     except Exception as error:  # noqa: BLE001 - a recording that cannot be summarised is a row, not a failed build
-        return target, [(None, _reason(error))]
+        return [(None, _reason(error))]
     if file_version(stat) != target.version:
         # Answers of a file that is not the version planned: the next plan sees it as changed and asks again.
-        return target, [(None, "the file changed while it was read")]
-    return target, made
+        return [(None, "the file changed while it was read")]
+    return made
 
 
 class Row(TypedDict):
@@ -309,13 +333,58 @@ class Row(TypedDict):
     wandas: str
 
 
+def _damaged(error: sqlite3.DatabaseError) -> bool:
+    """Whether the file itself is at fault: not a database, or cut short or overwritten in places."""
+    # The extended code holds the kind of error in its lowest byte. A locked file, or one not writable, is no damage.
+    return (getattr(error, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+
+
 class SummaryIndex:
-    """The table in one SQLite file. One writer at a time: the backend that builds it."""
+    """The table in one SQLite file. One writer at a time: the backend that builds it.
+
+    Every row can be computed again, so a damaged file holds nothing worth keeping: the step that meets the damage
+    (opening it, or a part that is only read later) removes the file and goes on with an empty table, and the next
+    ``plan`` asks for every recording.
+    """
 
     def __init__(self, file: str | Path, definition: Definition = DEFAULT_DEFINITION) -> None:
-        self._db = sqlite3.connect(str(file))
+        self._file = str(file)
         self._definition = definition
         self._key = definition_key(definition)
+        self._db = sqlite3.connect(self._file)
+        try:
+            self._prepare()
+        except sqlite3.DatabaseError as error:
+            self._start_afresh(error)
+
+    def _start_afresh(self, error: sqlite3.DatabaseError) -> None:
+        if not _damaged(error):
+            raise error
+        self._db.close()
+        try:
+            for name in (self._file, f"{self._file}-journal", f"{self._file}-wal", f"{self._file}-shm"):
+                Path(name).unlink(missing_ok=True)
+        except OSError as removing:
+            raise error from removing
+        LOG.warning("a damaged summary table is made afresh (%s): %s", self._file, error)
+        self._db = sqlite3.connect(self._file)
+        self._prepare()
+
+    def _with_table(self, step: Callable[[sqlite3.Connection], Answer]) -> Answer:
+        try:
+            return step(self._db)
+        except sqlite3.DatabaseError as error:
+            if getattr(error, "sqlite_errorcode", 0) == sqlite3.SQLITE_READONLY_DBMOVED:
+                # Another connection made the file afresh meanwhile (a screen read the table during an update): on
+                # with the new file.
+                self._db.close()
+                self._db = sqlite3.connect(self._file)
+                self._prepare()
+            else:
+                self._start_afresh(error)
+            return step(self._db)
+
+    def _prepare(self) -> None:
         self._db.executescript(
             """
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -330,7 +399,8 @@ class SummaryIndex:
         )
         found = self._db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
         if found is None:
-            self._db.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
+            # (Two connections may prepare the same new file at once: the first one's row stands.)
+            self._db.execute("INSERT OR IGNORE INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
             self._db.commit()
         elif found[0] == "3":
             # Schema 3 held one channel of each recording. The table only keeps what the recordings answer: its rows
@@ -351,9 +421,12 @@ class SummaryIndex:
     def plan(self, targets: Iterable[Target]) -> Plan:
         # Per recording: the version its rows were read at (one build writes them all), and whether any has answers.
         held: dict[str, tuple[tuple[int, int, int, int], bool]] = {}
-        for path, size, mtime_ns, ctime_ns, inode, status in self._db.execute(
-            "SELECT path, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?", (self._key,)
-        ):
+        rows = self._with_table(
+            lambda db: db.execute(
+                "SELECT path, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?", (self._key,)
+            ).fetchall()
+        )
+        for path, size, mtime_ns, ctime_ns, inode, status in rows:
             answered = status != "failed" or held.get(path, ((0, 0, 0, 0), False))[1]
             held[path] = ((size, mtime_ns, ctime_ns, inode), answered)
         new: list[Target] = []
@@ -377,78 +450,64 @@ class SummaryIndex:
         self,
         root: str | Path,
         targets: Sequence[Target],
-        jobs: int = 1,
+        jobs: int | None = None,
         should_stop: Callable[[], bool] = lambda: False,
         on_row: Callable[[int, int], None] = lambda done, total: None,
         on_result: Callable[[Target, bool], None] = lambda target, ok: None,
     ) -> int:
-        """Computes ``targets`` (``jobs`` processes at a time) and writes each recording's rows when it is done.
+        """Computes ``targets`` and writes each recording's rows when it is done; returns how many were written.
 
-        Returns how many recordings were written. ``should_stop`` is asked between rows: the rows written stay.
+        In ``jobs`` processes of their own, so that a recording too long for the computer's memory ends its process,
+        not this one, and is a failed row; without ``jobs`` in this process. ``should_stop`` is asked between rows:
+        the rows written stay.
         """
         written = 0
-        root_text = str(root)
-        if jobs <= 1:
-            for target in targets:
-                if should_stop():
-                    break
-                done_target, made = _summarize_task(root_text, target, self._definition)
-                self._write(done_target, made)
-                written += 1
-                on_result(done_target, any(summary is not None for summary, _reason_why in made))
-                on_row(written, len(targets))
-            return written
-        # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
-        with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
-            pending: set[Future[tuple[Target, Made]]] = set()
-            queue = list(targets)
-            while queue or pending:
-                while queue and len(pending) < jobs * 2 and not should_stop():
-                    pending.add(pool.submit(_summarize_task, root_text, queue.pop(0), self._definition))
-                if not pending:
-                    break
-                done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                for future in done:
-                    done_target, made = future.result()
-                    self._write(done_target, made)
-                    written += 1
-                    on_result(done_target, any(summary is not None for summary, _reason_why in made))
-                    on_row(written, len(targets))
-                if should_stop():
-                    queue.clear()
+        task = partial(_summarize_task, str(root), definition=self._definition)
+        for target, made in _each(task, targets, jobs, should_stop):
+            self._write(target, made)
+            written += 1
+            on_result(target, any(summary is not None for summary, _reason_why in made))
+            on_row(written, len(targets))
         return written
 
     def _write(self, target: Target, made: Made) -> None:
-        # The recording's rows are replaced together: a channel it no longer has leaves no row behind.
-        self._db.execute("DELETE FROM rows WHERE path = ? AND definition = ?", (target.path, self._key))
         now = time.time()
-        self._db.executemany(
-            "INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    target.path,
-                    channel,
-                    self._key,
-                    *target.version,
-                    "ok" if summary is not None else "failed",
-                    reason,
-                    json.dumps(summary, allow_nan=False) if summary is not None else None,
-                    now,
-                    wd.__version__,
-                )
-                for channel, (summary, reason) in enumerate(made)
-            ],
-        )
-        self._db.commit()
+        rows = [
+            (
+                target.path,
+                channel,
+                self._key,
+                *target.version,
+                "ok" if summary is not None else "failed",
+                reason,
+                json.dumps(summary, allow_nan=False) if summary is not None else None,
+                now,
+                wd.__version__,
+            )
+            for channel, (summary, reason) in enumerate(made)
+        ]
+
+        def replace(db: sqlite3.Connection) -> None:
+            # The recording's rows are replaced together: a channel it no longer has leaves no row behind.
+            db.execute("DELETE FROM rows WHERE path = ? AND definition = ?", (target.path, self._key))
+            db.executemany("INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            db.commit()
+
+        self._with_table(replace)
 
     def seconds_per_row(self) -> float | None:
         """Seconds of one process one recording (all its channels) took in the last update; None before one."""
-        found = self._db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
+        found = self._with_table(
+            lambda db: db.execute("SELECT value FROM meta WHERE key = 'seconds_per_row'").fetchone()
+        )
         return float(found[0]) if found is not None else None
 
     def keep_seconds_per_row(self, seconds: float) -> None:
-        self._db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', ?)", (repr(float(seconds)),))
-        self._db.commit()
+        def keep(db: sqlite3.Connection) -> None:
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('seconds_per_row', ?)", (repr(float(seconds)),))
+            db.commit()
+
+        self._with_table(keep)
 
     def rows(self) -> list[Row]:
         return [
@@ -461,9 +520,11 @@ class SummaryIndex:
                 "computedAt": computed_at,
                 "wandas": version,
             }
-            for path, channel, status, reason, summary, computed_at, version in self._db.execute(
-                "SELECT path, channel, status, reason, summary, computed_at, wandas FROM rows"
-                " WHERE definition = ? ORDER BY path, channel",
-                (self._key,),
+            for path, channel, status, reason, summary, computed_at, version in self._with_table(
+                lambda db: db.execute(
+                    "SELECT path, channel, status, reason, summary, computed_at, wandas FROM rows"
+                    " WHERE definition = ? ORDER BY path, channel",
+                    (self._key,),
+                ).fetchall()
             )
         ]

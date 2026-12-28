@@ -13,19 +13,19 @@ One making at a time: a second ``start`` while one runs is refused.
 
 from __future__ import annotations
 
-import multiprocessing
 import os
 import threading
 import time
 import uuid
 from collections.abc import Mapping, Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass, field
+from functools import partial
 from typing import NotRequired, TypedDict
 
 from services.backend_errors import InputError
 from services.tile_store import TileStore, asked_of, source_of
 from services.tracks_answers import XScale
+from services.worker_processes import run_each
 
 #: Processes the rest is made with unless the host names a number: half the cores, so the screen stays usable.
 DEFAULT_JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))
@@ -108,9 +108,7 @@ def _kept(store_path: str, item: TileItem, scale: XScale, stft_options: Mapping[
         store.close()
 
 
-def _make_task(
-    item: TileItem, scale: XScale, stft_options: Mapping[str, object] | None, store_path: str
-) -> tuple[TileItem, bool]:
+def _make_task(item: TileItem, scale: XScale, stft_options: Mapping[str, object] | None, store_path: str) -> bool:
     """Makes one tile's picture in a process of its own and keeps it in the folder's file; whether it was made."""
     from services.analysis_engine import AnalysisEngine
     from services.analysis_service import AnalysisService
@@ -129,9 +127,9 @@ def _make_task(
             store_path=store_path,
         )
         # Made is not enough: the screen's path only tries to keep a picture, so look that it is in the file now.
-        return item, _kept(store_path, item, scale, stft_options)
+        return _kept(store_path, item, scale, stft_options)
     except Exception:  # noqa: BLE001 - a recording that cannot be made into a tile is counted, not a failed making
-        return item, False
+        return False
     finally:
         # Kept on disk only: this process's memory is not the screen's.
         STORE.clear()
@@ -263,24 +261,12 @@ class TileBuilds:
         started = time.monotonic()
         used = min(jobs, max(1, len(todo)))
         if todo:
-            # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
-            with ProcessPoolExecutor(max_workers=used, mp_context=multiprocessing.get_context("spawn")) as pool:
-                pending: set[Future[tuple[TileItem, bool]]] = set()
-                queue = list(todo)
-                while queue or pending:
-                    # No more than the processes take at once: a stop then leaves no picture waiting its turn.
-                    while queue and len(pending) < used and not build.stop.is_set():
-                        pending.add(pool.submit(_make_task, queue.pop(0), scale, stft_options, store_path))
-                    if not pending:
-                        break
-                    done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                    for future in done:
-                        _item, ok = future.result()
-                        build.done += 1
-                        build.failed += 0 if ok else 1
-                    if build.stop.is_set():
-                        queue.clear()
-                        pending = {future for future in pending if not future.cancel()}
+            task = partial(_make_task, scale=scale, stft_options=stft_options, store_path=store_path)
+            for _item, made in run_each(task, todo, used, build.stop.is_set):
+                build.done += 1
+                # Not True either when the recording's process was ended for its memory (``Lost``): counted, and the
+                # making goes on.
+                build.failed += 0 if made is True else 1
         if build.done:
             store = TileStore.open(store_path)
             if store is not None:

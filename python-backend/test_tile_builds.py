@@ -5,11 +5,13 @@
   picture took is kept for the next estimate. A recording that cannot be read is counted as failed.
 - Other settings or a changed recording are to be made again.
 - One making at a time; a stop keeps what was made.
+- A recording whose process the system ends is counted as failed too, and the others are made.
 - The commands are on the summary table's own lane, and their replies keep to the protocol.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,12 +19,16 @@ import pytest
 import soundfile as sf
 
 from backend_server import _SUMMARY_LANE, _lanes_of
+from services import tile_builds
 from services.answer_store import STORE
 from services.backend_errors import InputError
 from services.tile_builds import TileBuilds, TileItem
 from services.tile_store import TileStore
 from transport import command_dispatch
 from transport.protocol_schema import DEFINITIONS, first_violation
+
+#: The recording that is too long for the computer's memory, by its name.
+ENDS_ITS_PROCESS = "too-long.wav"
 
 
 def _write(path: Path, frequency: float = 440.0) -> Path:
@@ -158,3 +164,29 @@ def test_the_commands_keep_to_the_protocol_on_the_summary_lane(tmp_path: Path) -
             "Fix: backend_server._lanes_of gives tile-plan/start/status/stop the summary table's own lane"
         )
     assert _lanes_of({"cmd": "tile-answers", "filePath": items[0]["filePath"]}) != _SUMMARY_LANE
+
+
+_make = tile_builds._make_task  # noqa: SLF001 - the making's own task, for every recording but one
+
+
+def _make_or_be_ended(item: TileItem, **options: object) -> bool:
+    if Path(item["filePath"]).name == ENDS_ITS_PROCESS:
+        os._exit(9)  # as the system ends a process that takes too much memory: no answer, no exception
+    return _make(item, **options)  # type: ignore[arg-type]
+
+
+def test_a_recording_that_ends_its_process_is_counted_as_failed_and_the_making_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, items = _folder(tmp_path, count=4)
+    Path(items[1]["filePath"]).rename(tmp_path / ENDS_ITS_PROCESS)
+    items[1]["filePath"] = str(tmp_path / ENDS_ITS_PROCESS)
+    monkeypatch.setattr(tile_builds, "_make_task", _make_or_be_ended)
+    builds = TileBuilds()
+
+    started = builds.start(store, items, "linear", None, jobs=2)
+    builds.wait(120)
+    ended = builds.status(started["buildId"])
+
+    assert (ended["done"], ended["failed"], ended["running"], ended["failure"]) == (4, 1, False, "")
+    assert _rows(store) == 3
