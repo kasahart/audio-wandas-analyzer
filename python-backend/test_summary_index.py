@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from pathlib import Path
 
 import numpy as np
@@ -377,3 +378,83 @@ def test_a_table_of_the_schema_that_held_one_channel_is_emptied_so_every_channel
     assert reopened.rows() == []
     assert reopened.seconds_per_row() is None  # timed for one channel: no estimate until an update times a recording
     assert [t.path for t in reopened.plan([_target(tmp_path, "a.wav")]).new] == ["a.wav"]
+
+
+def _cut_in_half(file: Path) -> None:
+    held = file.read_bytes()
+    file.write_bytes(held[: len(held) // 2])
+
+
+def _overwrite(file: Path) -> None:
+    file.write_bytes(b"not a database" * 1000)
+
+
+def _spoil_all_but_the_first_page(file: Path) -> None:
+    held = file.read_bytes()
+    file.write_bytes(held[:4096] + b"\xa5" * (len(held) - 4096))
+
+
+@pytest.mark.parametrize("damage", [_cut_in_half, _overwrite, _spoil_all_but_the_first_page])
+@pytest.mark.parametrize("first", ["plan", "rows", "build"])
+def test_a_damaged_table_is_made_afresh_by_whichever_step_meets_it(tmp_path: Path, damage, first: str) -> None:
+    file = tmp_path / "t.sqlite"
+    names = [f"r{i}.wav" for i in range(4)]
+    for name in names:
+        _write(tmp_path / name, seconds=0.3)
+    targets = [_target(tmp_path, name) for name in names]
+    index = SummaryIndex(file)
+    index.build(tmp_path, targets)
+    index.close()
+    damage(file)
+
+    index = SummaryIndex(file)
+    if first == "plan":
+        assert len(index.plan(targets).new) == 4
+    elif first == "rows":
+        assert index.rows() == []
+    index.build(tmp_path, targets)
+    assert {row["path"] for row in index.rows()} == set(names)
+    index.close()
+    reopened = SummaryIndex(file)
+    assert reopened.plan(targets).unchanged == 4, "the table made afresh is kept like any other"
+
+
+def test_a_table_that_is_locked_is_not_taken_for_a_damaged_one(tmp_path: Path) -> None:
+    file = tmp_path / "t.sqlite"
+    _write(tmp_path / "a.wav", seconds=0.3)
+    index = SummaryIndex(file)
+    index.build(tmp_path, [_target(tmp_path, "a.wav")])
+    with sqlite3.connect(file) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        index._db.execute("PRAGMA busy_timeout = 0")  # noqa: SLF001 - no need to wait for the refusal
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            index.rows()
+        other.rollback()
+    assert len(index.rows()) == 2
+
+
+def test_an_update_goes_on_when_another_connection_makes_the_damaged_table_afresh(tmp_path: Path) -> None:
+    file = tmp_path / "t.sqlite"
+    names = [f"r{i}.wav" for i in range(3)]
+    for name in names:
+        _write(tmp_path / name, seconds=0.3)
+    targets = [_target(tmp_path, name) for name in names]
+    update = SummaryIndex(file)
+    update.build(tmp_path, targets)
+    held = file.read_bytes()
+    # The last page, of the last rows: a screen that reads them all meets it, the update's first row does not.
+    file.write_bytes(held[:-4096] + b"\xa5" * 4096)
+    if os.name == "nt":
+        with pytest.raises(sqlite3.DatabaseError):  # a file an update holds open cannot be removed there
+            SummaryIndex(file).rows()
+        return
+    assert SummaryIndex(file).rows() == []
+    update.build(tmp_path, targets[:1])
+    update.keep_seconds_per_row(2.0)
+    assert {row["path"] for row in SummaryIndex(file).rows()} == {"r0.wav"}
+    assert update.seconds_per_row() == 2.0
+
+
+def test_a_table_that_cannot_be_opened_says_so(tmp_path: Path) -> None:
+    with pytest.raises(sqlite3.OperationalError, match="unable to open database file"):
+        SummaryIndex(tmp_path / "no-such-folder" / "t.sqlite")
