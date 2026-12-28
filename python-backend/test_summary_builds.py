@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 from pathlib import Path
 
@@ -8,10 +9,10 @@ import pytest
 import soundfile as sf
 
 from backend_server import _SUMMARY_LANE, _lanes_of
-from services import summary_builds
+from services import summary_builds, summary_index
 from services.backend_errors import InputError
 from services.summary_builds import SummaryBuilds
-from services.summary_index import SummaryIndex
+from services.summary_index import LOST_REASON, Definition, Made, SummaryIndex, Target
 from transport import command_dispatch
 from transport.protocol_schema import COMMANDS, DEFINITIONS, first_violation
 
@@ -166,3 +167,44 @@ def test_a_recording_named_twice_or_in_two_spellings_is_one_row(tmp_path: Path) 
     plan = SummaryBuilds().plan(index, root, ["r0.wav", "r0.wav", "./r0.wav", "sub/a.wav", "./sub/a.wav"])
 
     assert plan["new"] == 2
+
+
+_summarize = summary_index._summarize_task  # noqa: SLF001 - the update's own task, for every recording but one
+
+
+def _summarize_or_be_ended(root: str, target: Target, definition: Definition) -> Made:
+    if target.path == "r1.wav":
+        os._exit(9)  # as the system ends a process that takes too much memory: no answer, no exception
+    return _summarize(root, target, definition)
+
+
+@pytest.mark.parametrize("count", [2, 5])
+def test_a_recording_that_ends_its_process_is_a_failed_row_and_the_update_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, count: int
+) -> None:
+    index, root, names = _folder(tmp_path, count=count)
+    monkeypatch.setattr(summary_index, "_summarize_task", _summarize_or_be_ended)
+    builds = SummaryBuilds()
+
+    started = builds.start(index, root, names, jobs=2)
+    builds.wait(120)
+    ended = builds.status(started["buildId"])
+
+    assert (ended["done"], ended["failed"], ended["running"], ended["failure"]) == (count, 1, False, "")
+    rows = {row["path"]: (row["status"], row["reason"]) for row in SummaryIndex(index).rows()}
+    assert rows == {name: ("failed", LOST_REASON) if name == "r1.wav" else ("ok", "") for name in names}
+    plan = builds.plan(index, root, names)
+    assert (plan["new"], plan["failed"]) == (0, 1), "the next update does not start with the same recording again"
+
+
+def test_an_update_of_one_recording_does_not_end_the_backend_with_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    index, root, _names = _folder(tmp_path, count=2)
+    monkeypatch.setattr(summary_index, "_summarize_task", _summarize_or_be_ended)
+    builds = SummaryBuilds()
+
+    started = builds.start(index, root, ["r1.wav"])
+    builds.wait(120)
+
+    assert builds.status(started["buildId"])["failed"] == 1
