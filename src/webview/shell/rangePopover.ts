@@ -44,6 +44,8 @@ export interface RangePopoverRequest {
     /** Receives validated bounds (null = auto); return a message to keep the popover open with that error. */
     apply(min: number | null, max: number | null): string | void;
     auto(): void;
+    /** The axis open now, filled again by a new picture and not by the user: the focus stays where the user has it. */
+    refill?: boolean;
     /** On a frequency axis: its place's scale choice, and what a new one does (the popover closes after it). */
     scale?: { choice: ScaleChoice; choose(next: ScaleChoice): void };
     /**
@@ -57,7 +59,6 @@ export interface RangePopoverRequest {
 }
 
 export interface RangePopover {
-    /** Opened while it is open, it is filled again: the focus stays where the user has it. */
     open(request: RangePopoverRequest): void;
     close(): void;
     /** Takes off its key context (keyRouter's clean-up promise), its press-outside listener and its element. */
@@ -95,6 +96,7 @@ export function openAxisPart(popover: RangePopover, axis: {
     past?: boolean;
     set: (part: { start: number; end: number }) => void;
     scale?: RangePopoverRequest['scale'];
+    refill?: boolean;
 }): void {
     const { mapping, current, set, shown } = axis;
     popover.open({
@@ -113,6 +115,7 @@ export function openAxisPart(popover: RangePopover, axis: {
         },
         auto() { set({ start: 0, end: 1 }); },
         ...(axis.scale ? { scale: axis.scale } : {}),
+        ...(axis.refill ? { refill: true } : {}),
     });
 }
 
@@ -268,7 +271,6 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
     return {
         dispose(): void { removeKeys(); doc.removeEventListener('mousedown', pressOutside); pop.remove(); },
         open(request: RangePopoverRequest): void {
-            const refilled = pop.style.display !== 'none';
             active = request;
             badge.textContent = request.axisLabel;
             badge.style.background = request.badgeColor || '#0e639c';
@@ -276,7 +278,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
                 if (input.value === text) continue;
                 input.value = text;
                 // Writing a value drops the user's selection: selected again, the next key replaces the new number.
-                if (refilled && doc.activeElement === input) input.select();
+                if (request.refill && doc.activeElement === input) input.select();
             }
             inputs.style.flexDirection = request.horizontal ? 'row' : 'column';
             minLabel.style.order = request.horizontal ? '0' : '1';
@@ -324,7 +326,7 @@ export function installRangePopover(doc: Document, config: RangePopoverConfig): 
                 view ? view.innerWidth : 0, view ? view.innerHeight : 0);
             pop.style.left = position.left + 'px';
             pop.style.top = position.top + 'px';
-            if (!refilled) (request.horizontal ? minInput : maxInput).focus();
+            if (!request.refill) (request.horizontal ? minInput : maxInput).focus();
         },
         close,
     };

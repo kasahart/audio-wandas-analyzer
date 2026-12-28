@@ -2669,7 +2669,7 @@ export function createFigure(options: FigureOptions): Figure {
     let openField: { lane: string; axis: 'x' | 'y' | 'colour'; at: { clientX: number; clientY: number }; shown: { min: string; max: string } } | null = null;
     const fieldElement = (suffix: string): HTMLInputElement | null => doc.getElementById(`${requests.figureId}-range-${suffix}`) as HTMLInputElement | null;
     const fieldOpen = (): boolean => (doc.getElementById(`${requests.figureId}-range-popover`)?.style.display ?? 'none') !== 'none';
-    const openRange = (lane: LaneView, axis: 'x' | 'y' | 'colour', event: { clientX: number; clientY: number }): void => {
+    const openRange = (lane: LaneView, axis: 'x' | 'y' | 'colour', event: { clientX: number; clientY: number }, refill = false): void => {
         const whole = wholeScale(lane, axis);
         const choice = requests.frequencyScaleChoice();
         const ends = axis === 'x' ? lane.range.x : axis === 'y' ? lane.range.y : lane.lane.range?.colour ?? lane.range.y;
@@ -2679,7 +2679,7 @@ export function createFigure(options: FigureOptions): Figure {
         const wholeNow = (): AxisScale => { const now = laneViews().find(item => item.id === lane.id); return now ? wholeScale(now, axis) : whole; };
         openAxisPart(popover, {
             mapping: { at: fraction => wholeNow().at(fraction), of: value => wholeNow().fraction(value), label: axis === 'colour' ? levelName(lane.lane) : axisNames(lane.lane)[axis] },
-            horizontal: axis === 'x', current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid, outside: words.range.outside,
+            horizontal: axis === 'x', refill, current, clientX: event.clientX, clientY: event.clientY, shown: { min: ends[0], max: ends[1] }, invalid: words.range.invalid, outside: words.range.outside,
             // Up a waveform or a lane of lines any values may be typed: wider than the automatic range too (to full
             // scale, a level range fixed for every comparison). Frequency up an image, and counts, end where they do.
             // So may a picture's colours of levels: their automatic range leaves out levels the picture has.
@@ -2701,7 +2701,7 @@ export function createFigure(options: FigureOptions): Figure {
         if (!openField || !fieldOpen()) { openField = null; return; }
         const lane = laneViews().find(item => item.id === openField?.lane);
         const untouched = fieldElement('min')?.value === openField.shown.min && fieldElement('max')?.value === openField.shown.max;
-        if (lane && untouched) openRange(lane, openField.axis, openField.at);
+        if (lane && untouched) openRange(lane, openField.axis, openField.at, true);
     };
     /** The part of the whole axis across shown on `lane` (fractions, for the zoom and pan steps). */
     const shownPart = (lane: LaneView): NormalizedRange => {

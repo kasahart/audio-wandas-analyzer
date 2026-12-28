@@ -579,7 +579,7 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 **比較台のスペクトルの重ね図。** 自動の端は図のサービスが決めます（`python-backend/figures/ranges.py`）。範囲の入力欄やズームで指定した端は、Webview がこれまでの規則（`fieldWindow`、`src/webview/figure/fieldWindow.ts`）で作り、図のサービスはそれを丸め直さずにそのまま使います。123.456789 Hz と打てば、確定範囲は 123.457 Hz です。
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a range typed in the axis's popover is the confirmed range today's rule makes, taken by the figure service as given (R9)
 
-**範囲の入力欄を開いている間に、新しい絵が届いたとき。** まだ何も打っていなければ、欄の数を新しい絵の両端に書き直します。打ったあとなら、打った数を残します。どちらでも、入力の場所（フォーカス）は動かしません。動かすと、最小値のつもりで打った数が最大値の欄に入ります（`src/webview/shell/rangePopover.ts` の `open`）。
+**範囲の入力欄を開いている間に、新しい絵が届いたとき。** まだ何も打っていなければ、欄の数を新しい絵の両端に書き直します。打ったあとなら、打った数を残します。どちらでも、入力の場所（フォーカス）は動かしません。動かすと、最小値のつもりで打った数が最大値の欄に入ります。利用者が自分で開いたときは、別の軸の欄が開いたままでも、いちばん上（左右の軸では左）の欄へ移します（`src/webview/shell/rangePopover.ts` の `refill`）。
 - テスト: `src/test/figureComponent.test.ts` › a new picture while a range field is open leaves the focus where the user put it, its text selected for the next key (R9)
 - テスト: `src/test/uiSmoke/figureOverlay.spec.ts` › a new picture drawn while a range field is open leaves the field the user is in: what is typed next goes to that field (R9)
 

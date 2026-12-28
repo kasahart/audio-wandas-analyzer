@@ -1281,7 +1281,7 @@ test('a new picture while a range field is open leaves the focus where the user 
     const element = (suffix: string): HTMLElement => page.document.getElementById(`${figure.figureId}-range-${suffix}`)!;
     const min = element('min') as HTMLInputElement;
     page.mouse(figure.canvas, 'dblclick', FRAMES.overlay.left / 2, FRAMES.overlay.top + FRAMES.overlay.height / 2, { detail: 2 });
-    const rule = 'Rule: a new picture never moves the focus of an open range field (docs/display-rules.md R9). Fix: open() of installRangePopover, src/webview/shell/rangePopover.ts';
+    const rule = 'Rule: a new picture never moves the focus of an open range field (docs/display-rules.md R9). Fix: refreshField of src/webview/figure/figure.ts opens with refill, which open() of src/webview/shell/rangePopover.ts obeys';
     assert.equal(page.document.activeElement, element('max'), 'opened, the field on top has the focus');
     min.focus();
     let selected = 0;
@@ -1301,7 +1301,17 @@ test('a new picture while a range field is open leaves the focus where the user 
     figure.show(sceneSpec({}, { b1: 'v4' }), null);
     answerDraws(page);
     assert.equal(page.document.activeElement, element('apply'), rule);
-    // Closed and opened again, it starts on the top field as ever.
+    // Outside the popover (Tab past its last button), a new picture does not take it back in.
+    figure.canvas.focus();
+    figure.show(sceneSpec({}, { b1: 'v5' }), null);
+    answerDraws(page);
+    assert.equal(page.document.activeElement, figure.canvas, rule);
+    // Opened by the user, it starts on the top field: also while it is open (a key press closes nothing), also after ×.
+    const opener = page.document.createElement('button');
+    page.document.body.append(opener);
+    opener.focus();
+    page.mouse(figure.canvas, 'dblclick', FRAMES.overlay.left / 2, FRAMES.overlay.top + FRAMES.overlay.height / 2, { detail: 2 });
+    assert.equal(page.document.activeElement, element('max'), 'opened by the user while open: the focus goes in');
     element('close').click();
     page.mouse(figure.canvas, 'dblclick', FRAMES.overlay.left / 2, FRAMES.overlay.top + FRAMES.overlay.height / 2, { detail: 2 });
     assert.equal(page.document.activeElement, element('max'));
