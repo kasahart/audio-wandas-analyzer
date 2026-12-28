@@ -29,6 +29,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - In a very low window the top of Details is no longer cut off (#1122).
 - A folder that holds one mono recording is handed over with a Recipe that uses the second channel; the whole folder was refused. The mono recording is reported as failed and the others run (#1144).
 - Two channels of one file in two roles keep them on the way back from Compare; both became the file's first channel (#1139).
+- Compare: with a menu over the overlaid spectrogram open (How to read, Choose one to overlay), Esc closes the menu; it left Compare (#1158).
 
 ## 0.3.0
 
