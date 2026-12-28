@@ -87,7 +87,7 @@ const limitRows = {
         `| Per file | Up to ${mib(constants.MAX_INPUT_BYTES)} MiB; tried with mono and stereo files |`,
         `| Sample rate | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
         `| Comparison | Up to ${constants.MAX_SOURCES} tracks, ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB of input files and about ${stereoMinutes} minutes of 48 kHz stereo audio in total |`,
-        `| WAV export | Uncalibrated audio, 16-bit PCM of a 16-bit file, else 32-bit float; up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
+        `| WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
     ],
     'README.ja.md': [
         '| 制限 | ブラウザー版 |',
